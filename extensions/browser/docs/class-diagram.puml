@@ -1,0 +1,318 @@
+@startuml Hosanna Debugger Class Diagram
+
+title Hosanna UI Browser Extension Debugger - Component Architecture
+
+package "React Components" as ReactComponents {
+    class App {
+        +useWebSocket()
+        +renderPage()
+        -activeTab: NavTab
+    }
+
+    class NavTabs {
+        +tabs: Tab[]
+        +activeTab: NavTab
+        +handleTabClick()
+        +render()
+    }
+
+    abstract class BasePage {
+        #render()
+    }
+
+    class HosannaPage extends BasePage {
+        +selectedId: string
+    }
+
+    class SGNodePage extends BasePage {
+        +selectedId: string
+    }
+
+    class IoCPage extends BasePage
+    class CollectionViewPanel extends BasePage
+    class RegistryPage extends BasePage
+    class SendEventPage extends BasePage
+    class SettingsPage extends BasePage
+}
+
+package "Store Layer (Zustand)" as Stores {
+    class HosannaStore {
+        +tree: ShortTreeNodeType
+        +selectedId: string
+        +selectedElement: TreeNodeData
+        +setTree()
+        +setSelectedId()
+        +setSelectedElement()
+    }
+
+    class NavStore {
+        +tabs: Tab[]
+        +activeTab: NavTab
+        +setActiveTab()
+    }
+
+    class SettingsStore {
+        +wsType: "device" | "web"
+        +setWsType()
+    }
+
+    class ElementPropertiesStore {
+        +objDetails: any
+        +setObjDetails()
+    }
+
+    class LoadingStore {
+        +isLoading: boolean
+        +setIsLoading()
+    }
+
+    class ErrorsStore {
+        +errors: ErrorComponentType[]
+        +setErrors()
+    }
+
+    class SGNodeStore {
+        +tree: ShortTreeNodeType
+        +setTree()
+    }
+
+    class IoCStore {
+        +list: any[]
+        +setList()
+    }
+
+    class RegistryStore {
+        +registry: any
+        +setRegistry()
+    }
+
+    class CollectionViewsStore {
+        +collectionViews: any
+        +setCollectionViews()
+    }
+
+    class FragmentStore {
+        +fragmentData: any
+        +setFragmentData()
+    }
+}
+
+package "WebSocket Layer" as WebSocketLayer {
+    class WebSocketUtils {
+        +{static} getWebSocket(): WebSocket
+        +{static} sendMessageToServer()
+        +{static} sendEventToServer()
+        +{static} handleParseSocketMessage()
+        -{static} wsInstance: WebSocket
+        -{static} subscribers: Set<Function>
+    }
+
+    class useWebSocket {
+        +useEffect()
+        -handleHosannaMessage()
+        -handleSGNodeMessage()
+        -handleCollectionViewMessage()
+        -handleIoCMessage()
+        -handleInspectMessage()
+        -handleRegistryMessage()
+        -handleTextToSpeechMessage()
+        -handleFragmentMessage()
+        -handleFocusManagerMessage()
+        -handleSetError()
+        -handleSendLogs()
+    }
+}
+
+package "Tree Components" as TreeComponents {
+    class HosannaTreeComponent {
+        +tree: ShortTreeNodeType
+        +selectedId: string
+        +searchQuery: string
+        +handleReload()
+        +handleSearch()
+        +handleNavigateToError()
+    }
+
+    class SGTreeComponent {
+        +tree: ShortTreeNodeType
+        +selectedId: string
+    }
+
+    class IoCTreeComponent {
+        +iocList: any[]
+        +selectedId: string
+    }
+
+    class TreeNode {
+        +nodeTree: ShortTreeNodeType
+        +selectedId: string
+        +setSelectedId()
+        +searchQuery: string
+        +render()
+    }
+}
+
+package "Shared Components" as SharedComponents {
+    class ElementDetails {
+        +type: NavTab
+        +selectedId: string
+        +render()
+    }
+
+    class ResizableColumns {
+        +left: ReactNode
+        +right: ReactNode
+        +render()
+    }
+
+    class SearchInput {
+        +onChange: Function
+        +render()
+    }
+
+    class UpdatePanelButton {
+        +onClick: Function
+        +text: string
+        +render()
+    }
+
+    class ErrorDetailsComponent {
+        +error: any
+        +render()
+    }
+
+    class Loader {
+        +render()
+    }
+
+    class CustomInput {
+        +value: any
+        +onChange: Function
+        +render()
+    }
+}
+
+package "Types & Interfaces" as Types {
+    class WebSocketMessage {
+        +command: WebSocketMessageEnum
+        +message: string
+    }
+
+    enum WebSocketMessageEnum {
+        GetHsViews
+        GetHsViewByHid
+        GetSGViews
+        GetSGViewById
+        GetIOC
+        GetIoCDetails
+        SendEvent
+        SetError
+        GetRegistry
+        GetCollectionView
+        ...
+    }
+
+    class TreeNodeData {
+        +id: string
+        +hid: string
+        +label: string
+        +children: TreeNodeData[]
+        +item: object
+        +errors: ErrorItemType[]
+    }
+
+    class ShortTreeNodeType {
+        +id: string
+        +hid: string
+        +label: string
+        +children: ShortTreeNodeType[]
+        +isCompositeView: boolean
+    }
+
+    enum NavTab {
+        Hosanna
+        SGNode
+        CollectionView
+        IoC
+        Registry
+        SendEvent
+        Settings
+        ...
+    }
+}
+
+package "Hooks" as Hooks {
+    class useDebounce {
+        +value: any
+        +delay: number
+        -debouncedValue: any
+    }
+
+    class useSocket {
+        -socket: WebSocket
+        -isConnected: boolean
+        +connect()
+        +disconnect()
+        +send()
+    }
+}
+
+package "Utils" as Utils {
+    class socketUtils {
+        +getWebSocket()
+        +sendMessageToServer()
+        +sendEventToServer()
+        +handleParseSocketMessage()
+    }
+
+    class highlighter {
+        +{static} highlightElement()
+        +{static} clearHighlights()
+    }
+
+    class highlightMatch {
+        +{static} highlight()
+    }
+}
+
+' Relationships
+App --> NavTabs : renders
+App --> BasePage : renders
+App --> useWebSocket : uses
+
+BasePage --> HosannaPage : extends
+BasePage --> SGNodePage : extends
+
+HosannaPage --> HosannaTreeComponent : contains
+HosannaPage --> ElementDetails : contains
+HosannaPage --> ResizableColumns : uses
+
+HosannaTreeComponent --> TreeNode : renders
+HosannaTreeComponent --> SearchInput : contains
+HosannaTreeComponent --> UpdatePanelButton : contains
+HosannaTreeComponent --> ErrorsBlock : contains
+HosannaTreeComponent --> Loader : contains
+
+TreeNode --> HosannaStore : reads from
+TreeNode --> HosannaStore : updates
+
+ElementDetails --> ElementPropertiesStore : reads from
+
+useWebSocket --> WebSocketUtils : uses
+useWebSocket --> Stores : updates all stores
+
+WebSocketUtils --> WebSocketMessage : sends/receives
+WebSocketUtils --> WebSocketMessageEnum : uses
+
+HosannaStore ..|> ZustandStore : implements
+NavStore ..|> ZustandStore : implements
+SettingsStore ..|> ZustandStore : implements
+
+NavTabs --> NavStore : uses
+App --> NavStore : uses
+
+WebSocketLayer --> Types : uses
+TreeComponents --> Types : uses
+Stores --> Types : uses
+
+@enduml

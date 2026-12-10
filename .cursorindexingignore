@@ -1,0 +1,5 @@
+# Exclude from indexing only - agent can still access when @-mentioned
+# Reduces file descriptor load from large transpiled output
+.claude/
+.claude/worktrees/
+platforms/roku/

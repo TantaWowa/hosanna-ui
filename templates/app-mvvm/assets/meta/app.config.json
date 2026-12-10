@@ -1,0 +1,870 @@
+{
+  "app": {
+    "language": "en"
+  },
+  "appSettings": {
+    "backgroundRectangleColor": "#091318",
+    "expression": "tv"
+  },
+  "theme": {
+    "colors": {
+      "black": "#000000",
+      "white": "#FFFFFF"
+    },
+    "fonts": {
+      "body": "Medium,28",
+      "title": "LargeBold,56",
+      "caption": "MediumBold,22",
+      "card": "MediumBold,30"
+    }
+  },
+  "nodePoolPristineDefaults": {
+    "*": {
+      "clippingRect": [
+        -1000000000,
+        -1000000000,
+        2147483000,
+        2147483000
+      ]
+    },
+    "Poster": {
+      "bitmapMargins": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      }
+    },
+    "Video": {
+      "audioSelectionPreferences": {
+        "values": [],
+        "overrideSystem": false
+      },
+      "subtitleSelectionPreferences": {
+        "values": [],
+        "overrideSystem": false
+      }
+    }
+  },
+  "performance": {
+    "low": {
+      "forceHDGraphics": false,
+      "animationsEnabled": true,
+      "cellPoolSettings": [],
+      "instancePoolSettings": []
+    },
+    "medium": {
+      "forceHDGraphics": false,
+      "animationsEnabled": true,
+      "cellPoolSettings": [],
+      "instancePoolSettings": []
+    },
+    "high": {
+      "forceHDGraphics": false,
+      "animationsEnabled": true,
+      "cellPoolSettings": [],
+      "instancePoolSettings": []
+    }
+  },
+  "starter": {
+    "screen": {
+      "normal": {
+        "width": 1920,
+        "height": 1080
+      }
+    },
+    "background": {
+      "normal": {
+        "width": 1920,
+        "height": 1080,
+        "color": "#091318"
+      }
+    },
+    "brand": {
+      "normal": {
+        "translation": [
+          96,
+          50
+        ],
+        "width": 740,
+        "height": 60,
+        "fontKey": "LargeBold,42",
+        "color": "#E7F0ED"
+      }
+    },
+    "tagline": {
+      "normal": {
+        "translation": [
+          96,
+          111
+        ],
+        "width": 740,
+        "height": 32,
+        "fontKey": "MediumBold,18",
+        "color": "#8DA69F"
+      }
+    },
+    "menu": {
+      "normal": {
+        "translation": [
+          1370,
+          58
+        ],
+        "width": 454,
+        "height": 64,
+        "itemSpacing": 18
+      }
+    },
+    "tabs": {
+      "normal": {
+        "translation": [
+          0,
+          176
+        ],
+        "width": 1920,
+        "height": 824
+      }
+    },
+    "collection": {
+      "normal": {
+        "width": 1920,
+        "height": 824,
+        "viewportHeight": 824,
+        "rowSpacing": 24,
+        "clippingRect": [
+          0,
+          0,
+          1920,
+          824
+        ],
+        "baseAnimationDuration": 250,
+        "fastScrollDuration": 160
+      }
+    },
+    "footer": {
+      "normal": {
+        "translation": [
+          96,
+          1030
+        ],
+        "width": 1728,
+        "height": 32,
+        "fontKey": "Medium,21",
+        "color": "#8DA69F"
+      }
+    },
+    "detailsImage": {
+      "normal": {
+        "translation": [
+          710,
+          80
+        ],
+        "width": 1114,
+        "height": 840,
+        "loadDisplayMode": "ScaleToFill"
+      }
+    },
+    "detailsShade": {
+      "normal": {
+        "translation": [
+          96,
+          80
+        ],
+        "width": 820,
+        "height": 840,
+        "color": "#091318",
+        "opacity": 0.94
+      }
+    },
+    "detailsEyebrow": {
+      "normal": {
+        "translation": [
+          136,
+          190
+        ],
+        "width": 700,
+        "height": 36,
+        "fontKey": "MediumBold,22",
+        "color": "#94E7D5"
+      }
+    },
+    "detailsTitle": {
+      "normal": {
+        "translation": [
+          136,
+          250
+        ],
+        "width": 700,
+        "height": 160,
+        "fontKey": "LargeBold,68",
+        "color": "#E7F0ED",
+        "wrap": true,
+        "maxLines": 2
+      }
+    },
+    "detailsMetadata": {
+      "normal": {
+        "translation": [
+          136,
+          430
+        ],
+        "width": 660,
+        "height": 42,
+        "fontKey": "Medium,25",
+        "color": "#ABC0B9"
+      }
+    },
+    "detailsDescription": {
+      "normal": {
+        "translation": [
+          136,
+          500
+        ],
+        "width": 650,
+        "height": 160,
+        "fontKey": "Medium,30",
+        "color": "#E7F0ED",
+        "wrap": true,
+        "maxLines": 4
+      }
+    },
+    "demoNote": {
+      "normal": {
+        "translation": [
+          136,
+          686
+        ],
+        "width": 650,
+        "height": 96,
+        "fontKey": "Medium,22",
+        "color": "#ABC0B9",
+        "wrap": true,
+        "maxLines": 3
+      }
+    },
+    "detailsActions": {
+      "normal": {
+        "translation": [
+          136,
+          824
+        ],
+        "width": 700,
+        "height": 76,
+        "itemSpacing": 20
+      }
+    },
+    "playerShade": {
+      "normal": {
+        "translation": [
+          0,
+          750
+        ],
+        "width": 1920,
+        "height": 330,
+        "color": "#091318",
+        "opacity": 0.94
+      }
+    },
+    "playerTitle": {
+      "normal": {
+        "translation": [
+          96,
+          780
+        ],
+        "width": 1100,
+        "height": 50,
+        "fontKey": "MediumBold,34",
+        "color": "#E7F0ED"
+      }
+    },
+    "playerStatus": {
+      "normal": {
+        "translation": [
+          96,
+          837
+        ],
+        "width": 1300,
+        "height": 40,
+        "fontKey": "Medium,25",
+        "color": "#B7D3C9"
+      }
+    },
+    "playbackTime": {
+      "normal": {
+        "translation": [
+          1480,
+          837
+        ],
+        "width": 344,
+        "height": 40,
+        "fontKey": "Medium,25",
+        "color": "#E7F0ED",
+        "horizontalAlignment": "right"
+      }
+    },
+    "progressTrack": {
+      "normal": {
+        "translation": [
+          96,
+          895
+        ],
+        "width": 1728,
+        "height": 6,
+        "color": "#45605A"
+      }
+    },
+    "progressFill": {
+      "normal": {
+        "translation": [
+          96,
+          895
+        ],
+        "height": 6,
+        "color": "#94E7D5"
+      }
+    },
+    "playerActions": {
+      "normal": {
+        "translation": [
+          96,
+          936
+        ],
+        "width": 1728,
+        "height": 76,
+        "itemSpacing": 20
+      }
+    },
+    "primaryButton": {
+      "normal": {
+        "width": 300,
+        "height": 76,
+        "titleFontKey": "MediumBold,28",
+        "color": "#FFFFFF",
+        "backgroundRectangleStyleKey": "starter.primaryBackground"
+      }
+    },
+    "secondaryButton": {
+      "normal": {
+        "width": 300,
+        "height": 76,
+        "titleFontKey": "MediumBold,28",
+        "color": "#FFFFFF",
+        "backgroundRectangleStyleKey": "starter.secondaryBackground"
+      }
+    },
+    "menuButton": {
+      "normal": {
+        "width": 210,
+        "height": 64,
+        "titleFontKey": "MediumBold,26",
+        "color": "#CFDDD7",
+        "backgroundRectangleStyleKey": "starter.menuBackground"
+      }
+    },
+    "menuSelected": {
+      "normal": {
+        "width": 210,
+        "height": 64,
+        "titleFontKey": "MediumBold,26",
+        "color": "#FFFFFF",
+        "backgroundRectangleStyleKey": "starter.menuSelectedBackground"
+      }
+    },
+    "primaryBackground": {
+      "normal": {
+        "color": "#2D6159"
+      },
+      "focused": {
+        "color": "#458E7F"
+      }
+    },
+    "secondaryBackground": {
+      "normal": {
+        "color": "#253933"
+      },
+      "focused": {
+        "color": "#458E7F"
+      }
+    },
+    "menuBackground": {
+      "normal": {
+        "color": "#16251F"
+      },
+      "focused": {
+        "color": "#458E7F"
+      }
+    },
+    "menuSelectedBackground": {
+      "normal": {
+        "color": "#2D6159"
+      },
+      "focused": {
+        "color": "#458E7F"
+      }
+    },
+    "playerCredit": {
+      "normal": {
+        "translation": [
+          1130,
+          791
+        ],
+        "width": 694,
+        "height": 34,
+        "fontKey": "Medium,20",
+        "color": "#ABC0B9",
+        "horizontalAlignment": "right"
+      }
+    }
+  },
+  "controls": {
+    "DialogManager": {
+      "default": {
+        "normal": {
+          "backgroundColor": "#000000CC"
+        }
+      }
+    },
+    "NavController": {
+      "transition": {
+        "default": {
+          "transitionType": "Simple"
+        }
+      }
+    }
+  },
+  "rows": {
+    "starter": {
+      "hero": {
+        "rowType": "HorizontalRow",
+        "focusSettings": {
+          "hideFocusIndicator": true,
+          "indicatorImageUri": "",
+          "focusedScale": 1,
+          "horizAnimSettings": "floating",
+          "vertAnimSettings": "fixed"
+        },
+        "headerSettings": {
+          "headerAppearance": "none",
+          "height": 0,
+          "labelOffset": [
+            96,
+            0
+          ]
+        },
+        "contentOffset": [
+          96,
+          0
+        ],
+        "cellSize": [
+          1728,
+          460
+        ],
+        "height": 460,
+        "spacing": 24,
+        "screenPosition": [
+          0,
+          0
+        ],
+        "viewportWidth": 1920,
+        "floatingFocusAreaWidth": 1728,
+        "cellSettingsKey": "cells.starter.hero"
+      },
+      "rail": {
+        "rowType": "HorizontalRow",
+        "focusSettings": {
+          "hideFocusIndicator": true,
+          "indicatorImageUri": "",
+          "focusedScale": 1,
+          "horizAnimSettings": "floating",
+          "vertAnimSettings": "fixed"
+        },
+        "headerSettings": {
+          "headerAppearance": "onTop",
+          "height": 66,
+          "labelOffset": [
+            96,
+            0
+          ],
+          "headerComponent": "headerComponents.starterSection"
+        },
+        "contentOffset": [
+          96,
+          0
+        ],
+        "cellSize": [
+          414,
+          252
+        ],
+        "height": 318,
+        "spacing": 24,
+        "screenPosition": [
+          0,
+          0
+        ],
+        "viewportWidth": 1920,
+        "floatingFocusAreaWidth": 1728,
+        "cellSettingsKey": "cells.starter.card"
+      },
+      "grid": {
+        "rowType": "GridRow",
+        "focusSettings": {
+          "hideFocusIndicator": true,
+          "indicatorImageUri": "",
+          "focusedScale": 1,
+          "horizAnimSettings": "floating",
+          "vertAnimSettings": "fixed"
+        },
+        "headerSettings": {
+          "headerAppearance": "onTop",
+          "height": 66,
+          "labelOffset": [
+            96,
+            0
+          ],
+          "headerComponent": "headerComponents.starterSection"
+        },
+        "contentOffset": [
+          96,
+          0
+        ],
+        "cellSize": [
+          552,
+          330
+        ],
+        "height": 726,
+        "spacing": 24,
+        "screenPosition": [
+          0,
+          0
+        ],
+        "viewportWidth": 1920,
+        "floatingFocusAreaWidth": 1728,
+        "cellSettingsKey": "cells.starter.grid",
+        "numCols": 3
+      }
+    }
+  },
+  "cells": {
+    "starter": {
+      "hero": {
+        "$supportsDataMap": true,
+        "views": {
+          "base": [
+            {
+              "id": "focusBorder",
+              "subType": "Rectangle",
+              "translation": [
+                0,
+                0
+              ],
+              "width": 1728,
+              "height": 460,
+              "color": "#94E7D5",
+              "opacity": 0
+            },
+            {
+              "id": "poster",
+              "subType": "Poster",
+              "loadSync": true,
+              "loadDisplayMode": "ScaleToFill",
+              "loadWidth": 1728,
+              "loadHeight": 460,
+              "translation": [
+                4,
+                4
+              ],
+              "width": 1720,
+              "height": 452,
+              "uri": "${data.heroUrl}"
+            },
+            {
+              "id": "shade",
+              "subType": "Rectangle",
+              "translation": [
+                4,
+                4
+              ],
+              "width": 740,
+              "height": 452,
+              "color": "#091318",
+              "opacity": 0.88
+            },
+            {
+              "id": "eyebrow",
+              "subType": "Label",
+              "translation": [
+                48,
+                44
+              ],
+              "width": 650,
+              "height": 34,
+              "text": "${data.eyebrow}",
+              "fontKey": "MediumBold,22",
+              "color": "${data.accentColor}"
+            },
+            {
+              "id": "title",
+              "subType": "Label",
+              "translation": [
+                48,
+                104
+              ],
+              "width": 650,
+              "height": 88,
+              "text": "${data.title}",
+              "fontKey": "LargeBold,62",
+              "color": "#E7F0ED"
+            },
+            {
+              "id": "description",
+              "subType": "Label",
+              "translation": [
+                48,
+                214
+              ],
+              "width": 620,
+              "height": 104,
+              "text": "${data.description}",
+              "fontKey": "Medium,27",
+              "color": "#D0DED8",
+              "wrap": true,
+              "maxLines": 3
+            },
+            {
+              "id": "ctaBackground",
+              "subType": "Rectangle",
+              "translation": [
+                48,
+                352
+              ],
+              "width": 260,
+              "height": 62,
+              "color": "#2D6159"
+            },
+            {
+              "id": "cta",
+              "subType": "Label",
+              "translation": [
+                48,
+                352
+              ],
+              "width": 260,
+              "height": 62,
+              "text": "Explore journey",
+              "fontKey": "MediumBold,24",
+              "color": "#E7F0ED",
+              "horizAlign": "center",
+              "vertAlign": "center"
+            }
+          ],
+          "normal": {
+            "focusBorder": {
+              "opacity": 0
+            },
+            "poster": {
+              "opacity": 0.8
+            }
+          },
+          "focused": {
+            "focusBorder": {
+              "opacity": 1
+            },
+            "poster": {
+              "opacity": 1
+            }
+          }
+        }
+      },
+      "card": {
+        "$supportsDataMap": true,
+        "views": {
+          "base": [
+            {
+              "id": "focusBorder",
+              "subType": "Rectangle",
+              "translation": [
+                0,
+                0
+              ],
+              "width": 414,
+              "height": 252,
+              "color": "${data.accentColor}",
+              "opacity": 0
+            },
+            {
+              "id": "poster",
+              "subType": "Poster",
+              "loadSync": true,
+              "loadDisplayMode": "ScaleToFill",
+              "loadWidth": 414,
+              "loadHeight": 252,
+              "translation": [
+                4,
+                4
+              ],
+              "width": 406,
+              "height": 244,
+              "uri": "${data.imageUrl}"
+            },
+            {
+              "id": "shade",
+              "subType": "Rectangle",
+              "translation": [
+                4,
+                168
+              ],
+              "width": 406,
+              "height": 80,
+              "color": "#091318",
+              "opacity": 0.9
+            },
+            {
+              "id": "title",
+              "subType": "Label",
+              "translation": [
+                24,
+                182
+              ],
+              "width": 366,
+              "height": 40,
+              "text": "${data.title}",
+              "fontKey": "MediumBold,28",
+              "color": "#E7F0ED"
+            }
+          ],
+          "normal": {
+            "focusBorder": {
+              "opacity": 0
+            },
+            "poster": {
+              "opacity": 0.8
+            }
+          },
+          "focused": {
+            "focusBorder": {
+              "opacity": 1
+            },
+            "poster": {
+              "opacity": 1
+            }
+          }
+        }
+      },
+      "grid": {
+        "$supportsDataMap": true,
+        "views": {
+          "base": [
+            {
+              "id": "focusBorder",
+              "subType": "Rectangle",
+              "translation": [
+                0,
+                0
+              ],
+              "width": 552,
+              "height": 330,
+              "color": "${data.accentColor}",
+              "opacity": 0
+            },
+            {
+              "id": "poster",
+              "subType": "Poster",
+              "loadSync": true,
+              "loadDisplayMode": "ScaleToFill",
+              "loadWidth": 552,
+              "loadHeight": 330,
+              "translation": [
+                4,
+                4
+              ],
+              "width": 544,
+              "height": 322,
+              "uri": "${data.imageUrl}"
+            },
+            {
+              "id": "shade",
+              "subType": "Rectangle",
+              "translation": [
+                4,
+                232
+              ],
+              "width": 544,
+              "height": 94,
+              "color": "#091318",
+              "opacity": 0.9
+            },
+            {
+              "id": "eyebrow",
+              "subType": "Label",
+              "translation": [
+                24,
+                242
+              ],
+              "width": 504,
+              "height": 30,
+              "text": "${data.eyebrow}",
+              "fontKey": "MediumBold,18",
+              "color": "${data.accentColor}"
+            },
+            {
+              "id": "title",
+              "subType": "Label",
+              "translation": [
+                24,
+                274
+              ],
+              "width": 504,
+              "height": 40,
+              "text": "${data.title}",
+              "fontKey": "MediumBold,30",
+              "color": "#E7F0ED"
+            }
+          ],
+          "normal": {
+            "focusBorder": {
+              "opacity": 0
+            },
+            "poster": {
+              "opacity": 0.8
+            }
+          },
+          "focused": {
+            "focusBorder": {
+              "opacity": 1
+            },
+            "poster": {
+              "opacity": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  "headerComponents": {
+    "starterSection": {
+      "$supportsDataMap": true,
+      "views": {
+        "base": [
+          {
+            "id": "sectionTitle",
+            "subType": "Label",
+            "translation": [
+              0,
+              10
+            ],
+            "width": 1728,
+            "height": 48,
+            "text": "${data.label}",
+            "fontKey": "MediumBold,32",
+            "color": "#E7F0ED"
+          }
+        ]
+      }
+    }
+  },
+  "classMap": {
+    "DynamicCell": "@hs-src/hosanna-list/DynamicCell,DynamicCell",
+    "HorizontalRow": "@hs-src/hosanna-list/HorizontalRow,HorizontalRow",
+    "GridRow": "@hs-src/hosanna-list/GridRow,GridRow"
+  }
+}

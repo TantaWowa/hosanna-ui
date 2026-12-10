@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 657" role="img" aria-labelledby="constraint-match-size-title constraint-match-size-desc">
+  <title id="constraint-match-size-title">Match a source size</title>
+  <desc id="constraint-match-size-desc">MatchSize copies the source width and height to the result without copying the source position.</desc>
+  <metadata>{&quot;id&quot;:&quot;constraint-match-size&quot;,&quot;output&quot;:&quot;constraint-examples/match-size&quot;,&quot;renderer&quot;:&quot;constraint&quot;,&quot;docs&quot;:[&quot;docs/appconfig-and-styles/fragment-constraint-catalog.md&quot;],&quot;sources&quot;:[&quot;docs/appconfig-and-styles/fragment-constraint-catalog.md&quot;,&quot;../hosanna-ui/src/hosanna-ui/lib/FragmentComputed.ts&quot;,&quot;../hosanna-ui/src/hosanna-ui/lib/fragment-constraint-benchmark-fixtures.ts&quot;],&quot;reviewedBy&quot;:&quot;DIAGRAM-FOLLOW-UP.md and source-aligned documentation review&quot;,&quot;lastVerified&quot;:&quot;2026-07-25&quot;,&quot;sourceVersion&quot;:&quot;hosanna-ui@c3f1dcaf6a; hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a; hosanna-ui-samples@56bfc411ea; hosanna-transpiler@619d24f6d7; hosanna-ui/extensions/browser@93c5440d183381bf275c2778047c7aab49b6165a&quot;}</metadata>
+  <defs>
+    <marker id="constraint-match-size-arrow-neutral" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8d68b5"/></marker>
+<marker id="constraint-match-size-arrow-primary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#bf92ff"/></marker>
+<marker id="constraint-match-size-arrow-secondary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#e878cf"/></marker>
+<marker id="constraint-match-size-arrow-info" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8ec8ff"/></marker>
+<marker id="constraint-match-size-arrow-success" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#88d7ad"/></marker>
+<marker id="constraint-match-size-arrow-warning" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#f4cd73"/></marker>
+<marker id="constraint-match-size-arrow-danger" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#ff9aaa"/></marker>
+    <filter id="constraint-match-size-shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#03030766"/>
+    </filter>
+    <style>
+      text{font-family:Sora,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#fafafc}
+      .diagram-title{font-size:30px;font-weight:700}
+      .diagram-title-compact{font-size:24px;font-weight:700}
+      .diagram-kicker{font-size:13px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;fill:#bf92ff}
+      .card-title{font-size:20px;font-weight:700}
+      .card-title-small{font-size:17px;font-weight:700}
+      .body{font-size:16px;font-weight:400;fill:#c7c1d0}
+      .body-small{font-size:14px;font-weight:400;fill:#c7c1d0}
+      .eyebrow{font-size:12px;font-weight:700;letter-spacing:1px;fill:#aaa4b7}
+      .edge-label{font-size:13px;font-weight:600;fill:#c7c1d0}
+      .lane-title{font-size:17px;font-weight:700}
+      .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;font-weight:500;fill:#fafafc}
+    </style>
+  </defs>
+  <rect width="1200" height="657" rx="22" fill="#0c0b1a"/>
+  <rect x="1" y="1" width="1198" height="655" rx="21" fill="none" stroke="#4c3c67" stroke-width="2"/>
+  <text class="diagram-kicker" x="48" y="42">HOSANNA UI · fragment constraints</text>
+  <text class="diagram-title" x="48" y="79">Match a source size</text>
+
+      <rect x="48" y="112" width="536" height="340" rx="18" fill="#151423" stroke="#4c3c67" stroke-width="2"/>
+      <text class="card-title-small" x="70" y="146">Compact cell</text>
+      <rect x="118" y="192" width="396" height="210" rx="10" fill="#172c43" stroke="#8ec8ff" stroke-width="2"/>
+      <text class="eyebrow" x="130" y="214">TARGET</text>
+
+        <rect x="339.76" y="229.8" width="102.96000000000001" height="71.4" rx="8" fill="#392e18" stroke="#f4cd73" stroke-width="2" stroke-dasharray="7 5"/>
+        <text class="eyebrow" x="391.24" y="270.5" text-anchor="middle">SOURCE</text>
+        <rect x="140" y="322.2" width="102.96000000000001" height="71.4" rx="8" fill="#2b2140" stroke="#bf92ff" stroke-width="3"/>
+        <text class="eyebrow" x="191.48000000000002" y="362.9" text-anchor="middle">RESULT</text>
+
+
+
+      <rect x="616" y="112" width="536" height="340" rx="18" fill="#151423" stroke="#4c3c67" stroke-width="2"/>
+      <text class="card-title-small" x="638" y="146">Expanded cell</text>
+      <rect x="686" y="192" width="427.68" height="226.8" rx="10" fill="#172c43" stroke="#8ec8ff" stroke-width="2"/>
+      <text class="eyebrow" x="698" y="214">TARGET</text>
+
+        <rect x="907.76" y="229.8" width="102.96000000000001" height="71.4" rx="8" fill="#392e18" stroke="#f4cd73" stroke-width="2" stroke-dasharray="7 5"/>
+        <text class="eyebrow" x="959.24" y="270.5" text-anchor="middle">SOURCE</text>
+        <rect x="708" y="322.2" width="102.96000000000001" height="71.4" rx="8" fill="#2b2140" stroke="#bf92ff" stroke-width="3"/>
+        <text class="eyebrow" x="759.48" y="362.9" text-anchor="middle">RESULT</text>
+
+
+<rect x="48" y="474" width="22" height="22" rx="5" fill="#392e18" stroke="#f4cd73" stroke-width="2"/><text class="body-small" x="82" y="491">Source/reference frame</text>
+<rect x="408" y="474" width="22" height="22" rx="5" fill="#172c43" stroke="#8ec8ff" stroke-width="2"/><text class="body-small" x="442" y="491">Target/container frame</text>
+<rect x="768" y="474" width="22" height="22" rx="5" fill="#2b2140" stroke="#bf92ff" stroke-width="2"/><text class="body-small" x="802" y="491">Result with copied size</text>
+<text class="mono" x="48" y="534">result.width = source.width · result.height = source.height</text>
+
+      <g>
+        <rect x="48" y="576" width="1104" height="53" rx="14" fill="#172c43" stroke="#8ec8ff" stroke-width="1.5"/>
+        <circle cx="68" cy="599" r="5" fill="#8ec8ff"/>
+        <text class="body-small" x="84" y="604" text-anchor="start">Position remains independent. Combine MatchSize with pin or another positional constraint when both size and placement are required.</text>
+      </g>
+</svg>

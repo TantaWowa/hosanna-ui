@@ -1,0 +1,41 @@
+# Cursor should index only the active Hosanna UI source/config surface.
+*
+
+# Source and runtime data this workspace actively edits.
+!src/
+!src/**
+!assets/
+!assets/**
+!asset-bundles/
+!asset-bundles/**
+!build-config/
+!build-config/**
+!platforms/
+!platforms/*.json
+
+# Editor/tooling config required to understand this workspace.
+!.cursorignore
+!.cursor/
+!.cursor/mcp.json
+!.cursor/mcp.sample.json
+!.cursor/rules/
+!.cursor/rules/*.mdc
+!.vscode/
+!.vscode/settings.json
+!*.code-workspace
+!package.json
+!package-lock.json
+!tsconfig*.json
+!eslint.config.mjs
+!vite.config.ts
+!vitest.config.ts
+
+# Keep generated/vendor/output/platform implementation folders out of Cursor indexing.
+node_modules/
+**/node_modules/
+dist/
+src-generated/
+worktrees/
+.claude/
+.claude/worktrees/
+platforms/*/

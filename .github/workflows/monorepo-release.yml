@@ -1,0 +1,102 @@
+name: Monorepo package release
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Package to release
+        required: true
+        type: choice
+        options: [tools, eslint-plugin, supported-apis, vscode, browser]
+      bump:
+        description: Stable version increment
+        required: true
+        type: choice
+        options: [current, patch, minor, major]
+      source_sha:
+        description: Exact main commit approved for publication, optional for preview
+        required: false
+        type: string
+      publish:
+        description: Publish the validated artifact; increments also open a version-update pull request
+        required: true
+        default: false
+        type: boolean
+
+# Serialize registry publication and release bookkeeping across imported packages.
+concurrency:
+  group: hosanna-monorepo-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    if: inputs.publish == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Test release coordinator
+        run: npm run test:monorepo
+      - name: Validate and package without publication
+        env:
+          PACKAGE: ${{ inputs.package }}
+          BUMP: ${{ inputs.bump }}
+        run: node scripts/monorepo-release.mjs "$PACKAGE" "$BUMP" --dry-run
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-preview-${{ inputs.package }}
+          path: artifacts/monorepo-releases/${{ inputs.package }}/
+          if-no-files-found: error
+
+  publish:
+    if: inputs.publish == true && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: monorepo-release
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+      - name: Configure release commit identity
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+      - name: Test release coordinator
+        run: npm run test:monorepo
+      - name: Validate, tag and publish approved package
+        env:
+          PACKAGE: ${{ inputs.package }}
+          BUMP: ${{ inputs.bump }}
+          RELEASE_SOURCE_SHA: ${{ inputs.source_sha }}
+          GH_TOKEN: ${{ github.token }}
+          VSCE_PAT: ${{ inputs.package == 'vscode' && secrets.VSCE_PAT || '' }}
+          CHROME_EXTENSION_ID: ${{ inputs.package == 'browser' && secrets.CHROME_EXTENSION_ID || '' }}
+          CHROME_PUBLISHER_ID: ${{ inputs.package == 'browser' && secrets.CHROME_PUBLISHER_ID || '' }}
+          CHROME_CLIENT_ID: ${{ inputs.package == 'browser' && secrets.CHROME_CLIENT_ID || '' }}
+          CHROME_CLIENT_SECRET: ${{ inputs.package == 'browser' && secrets.CHROME_CLIENT_SECRET || '' }}
+          CHROME_REFRESH_TOKEN: ${{ inputs.package == 'browser' && secrets.CHROME_REFRESH_TOKEN || '' }}
+          EDGE_PRODUCT_ID: ${{ inputs.package == 'browser' && secrets.EDGE_PRODUCT_ID || '' }}
+          EDGE_CLIENT_ID: ${{ inputs.package == 'browser' && secrets.EDGE_CLIENT_ID || '' }}
+          EDGE_API_KEY: ${{ inputs.package == 'browser' && secrets.EDGE_API_KEY || '' }}
+        run: node scripts/monorepo-release.mjs "$PACKAGE" "$BUMP" --publish
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-${{ inputs.package }}
+          path: artifacts/monorepo-releases/${{ inputs.package }}/
+          if-no-files-found: warn

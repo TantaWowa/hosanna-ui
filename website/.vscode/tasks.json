@@ -1,0 +1,29 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Generate Custom Doc",
+			"type": "shell",
+			"command": "npx",
+			"args": [
+				"node",
+				"scripts/generateCustomDoc.js",
+				"${input:targetFile}"
+			],
+			"presentation": {
+				"echo": true,
+				"reveal": "always",
+				"focus": true,
+				"panel": "shared"
+			},
+			"problemMatcher": []
+		}
+	],
+	"inputs": [
+		{
+			"id": "targetFile",
+			"type": "promptString",
+			"description": "Enter the Markdown filename (e.g., mydoc.md)"
+		}
+	]
+}

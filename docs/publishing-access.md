@@ -1,0 +1,77 @@
+# Publishing access
+
+The GitHub team [Hosanna release maintainers](https://github.com/orgs/TantaWowa/teams/hosanna-release-maintainers)
+owns release workflows, publishing scripts and their access configuration.
+The initial member is `georgejecook`, with the team maintainer role. The team
+has write access to `TantaWowa/hosanna-ui`; ordinary contributor access does
+not add someone to this team.
+
+## Publishing configuration
+
+- Framework npm publication uses `release.yml` and `monorepo-release`.
+- Tooling and extension publication uses `monorepo-release.yml` and
+  `monorepo-release`. Edge recovery uses the same environment.
+- Website publication uses `website.yml` and `github-pages`.
+- Restrict deployment branches for both environments to `main`.
+- Configure the npm trusted publisher for each package. Store extension publishing credentials in `monorepo-release`.
+- Pages deploys with the GitHub job token and OIDC.
+
+Verify protection rules in the public repository after cutover. CODEOWNERS and team membership identify release owners. The environment rules control approval of the publishing jobs.
+
+## Runner access before public pull requests
+
+The public repository uses GitHub-hosted runners, including macOS for browser
+regressions and nightly checks. Forks can edit workflow files in a pull request.
+Before creating the public repository, open organization **Settings → Actions →
+Runner groups**. Keep self-hosted groups private or select only the repositories
+that need them. Check inherited enterprise groups too. Leave the public
+repository out of those groups and its repository-level runner list empty.
+[GitHub runner group access](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/manage-access)
+
+From an account with runner-administration read access, confirm both counts
+are zero for the new public repository before accepting pull requests.
+
+```sh
+gh api repos/TantaWowa/hosanna-ui/actions/runners --jq .total_count
+gh api 'orgs/TantaWowa/actions/runner-groups?visible_to_repository=hosanna-ui' --jq .total_count
+```
+
+Fork CI publishes benchmark results to the workflow summary and artifacts.
+Same-repository pull requests also receive the performance status, comment
+and label. Keep fork tokens read-only.
+
+## Configure public release approvals
+
+In repository **Settings → Environments**, update both `monorepo-release` and
+`github-pages`:
+
+1. Enable **Required reviewers** and select
+   `TantaWowa/hosanna-release-maintainers`.
+2. Retain the deployment branch restriction to `main`, with no tag rule.
+3. Disable administrator bypass of the environment protection rules.
+4. Leave **Prevent self-review** disabled while the team has one maintainer.
+   Enable it only when a second-person approval process is intended and
+   another maintainer is available.
+
+One listed reviewer can approve a waiting deployment. Writers can request
+publication, but the protected job cannot run until approved. GitHub documents
+the plan requirements and review behavior in
+[Reviewing deployments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/review-deployments).
+
+The CODEOWNERS file identifies the release owners. Require code-owner review
+in the `main` ruleset when the team has enough maintainers to review each
+other's pull requests. Protect CODEOWNERS itself and review administrator
+bypass rules when enabling that policy. A sole author cannot approve their own
+pull request.
+
+Keep npm package write access limited to designated release maintainers and
+owners. After verifying trusted publication, use npm's **Require two-factor
+authentication and disallow tokens** package setting and revoke unused
+publishing tokens. This controls direct npm publication, which GitHub
+environment approval does not cover. See
+[npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) and
+[npm team access](https://docs.npmjs.com/managing-team-access-to-organization-packages/).
+
+After activation, verify both a permitted release and a request that remains
+waiting for approval. Do not mark the gates active merely because the team or
+CODEOWNERS file exists.

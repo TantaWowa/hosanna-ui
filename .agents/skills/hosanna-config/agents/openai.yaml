@@ -1,0 +1,3 @@
+display_name: Hosanna Config
+short_description: Work with Hosanna build config, secrets, profiles, and CI.
+default_prompt: Use hosanna-config to inspect or update Hosanna app config/build config setup, resolve generated build-config.json, restore CI secrets, and migrate away from legacy debug-flags behavior.

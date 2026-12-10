@@ -1,0 +1,41 @@
+node_modules
+hosanna-ui
+src-generated
+public/asset-bundles
+# Compiler-generated Roku theme bundle packaged into the channel
+assets/packaged-bundles
+assets/meta/build-config.json
+assets/meta/build-info.json
+dist
+dist-*
+.hosanna-tools/build
+.build-config
+test-results
+artifacts
+secrets
+.hosanna-tools/source.local.json
+
+/hosanna-ui
+src/hosanna-bridge-core
+src/hosanna-bridge-http
+src/hosanna-bridge-lib
+src/hosanna-bridge-targets
+src/hosanna-list
+src/hosanna-ui
+# hosanna sources
+source_*.brs
+source_*.brs.map
+hs_bridge*.brs
+hs_bridge*.brs.map
+platforms/roku/src/assets
+platforms/roku/.vscode/launch.json
+platforms/roku/src/components
+coverage
+hosanna_ui
+
+# Hosanna Tools compiler-owned embedded raster assets
+assets/generated/
+
+# Generated button comparison fixtures
+assets/images/rigs/button-shadows/
+/hosanna-ui.before-npm

@@ -1,0 +1,85 @@
+{
+  "isVirtualBuild": false,
+  "isWritingFiles": true,
+  "generateReflectionData": true,
+  "logLevel": "info",
+  "outDir": "./platforms/roku/src/source",
+  "files": [
+    "src/**/*.ts",
+    "src-generated/**/*.ts"
+  ],
+  "staticFiles": [
+    {
+      "src": "platforms/roku/main.brs",
+      "dest": "main.brs"
+    },
+    {
+      "src": "assets/meta",
+      "dest": "../assets/meta"
+    }
+  ],
+  "tsConfig": "./tsconfig.roku.json",
+  "rootDir": "..",
+  "cwd": "..",
+  "excludedFiles": [
+    "node_modules/**",
+    "src-generated/types/**",
+    "src-generated/node-library/**",
+    "**/*.test.ts",
+    "**/*.spec.ts",
+    "src/index.ts",
+    "src/hosanna-bridge-targets/web/**",
+    "src/hosanna-ui/targets/web/**",
+    "src/hosanna-ui/targets/browser/**",
+    "**/web/**",
+    "**/browser/**",
+    "**/test-utils.ts",
+    "src/hosanna-game/index.ts"
+  ],
+  "transpileOptions": {
+    "indent": true,
+    "generateIndividualSourceWhenBundling": true,
+    "includeComments": false,
+    "_logLevel": "off",
+    "logLevel": "info",
+    "emitConsoleFilePathPrintStatements": true,
+    "remoteLogging": false,
+    "optimizeExpressionLowering": true
+  },
+  "sourceGenerationOptions": {
+    "platform": "roku",
+    "sourceMode": "bundle",
+    "maxLines": 20000,
+    "maxKb": 400,
+    "bundlePath": "",
+    "bundleFileTemplate": "source_${index}.brs",
+    "xmlScriptTemplates": []
+  },
+  "buildFlags": {
+    "ROKU": true,
+    "WEB": false,
+    "DEV": true,
+    "TELEMETRY": false,
+    "ROKU_RENDER_LOOP_EVENT": false,
+    "ROKU_RENDER_LOOP_MAIN_THREAD": false,
+    "REMOTE_DEBUG_CV_RECORDING": false,
+    "REMOTE_DEBUG_SCREEN_RECORDING": false,
+    "REMOTE_LOGGING": false,
+    "SCROLL_JANK_TELEMETRY": false,
+    "PERF_TRACE_CV": false,
+    "PERF_LOG_CV": false
+  },
+  "diagnosticFilters": [
+    "HS-1038",
+    "HS-1058",
+    "HS-1037",
+    "HS-1097",
+    "HS-1100",
+    "HS-1113",
+    "HS-1112",
+    "HS-1099"
+  ],
+  "diagnosticExcludePaths": [
+    "**/hosanna-bridge-lib/sg-field-copy.ts"
+  ]
+}

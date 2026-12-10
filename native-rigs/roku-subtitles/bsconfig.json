@@ -1,0 +1,6 @@
+{
+  "rootDir": "app",
+  "files": ["manifest", "source/**/*", "components/**/*", "fonts/**/*", "subtitles/**/*"],
+  "createPackage": false,
+  "copyToStaging": false
+}

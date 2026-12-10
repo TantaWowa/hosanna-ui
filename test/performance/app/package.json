@@ -1,0 +1,7 @@
+{
+  "name": "hosanna-ui-performance-host",
+  "private": true,
+  "devDependencies": {
+    "@tantawowa/hsc": "1.58.0"
+  }
+}

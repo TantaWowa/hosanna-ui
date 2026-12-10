@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "bundles": [
+    {
+      "bundleId": "comp-lib-default",
+      "sourceDir": "../../assets",
+      "outputFormat": "compLib",
+      "assets": [
+        {
+          "key": "image",
+          "source": "images/loading-spinner-hd.png",
+          "fileName": "default.png"
+        },
+        {
+          "key": "font",
+          "source": "fonts/Poppins-Italic.ttf",
+          "fileName": "default.ttf"
+        }
+      ]
+    }
+  ]
+}

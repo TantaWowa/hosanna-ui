@@ -1,0 +1,155 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 642" role="img" aria-labelledby="first-app-lifecycle-title first-app-lifecycle-desc">
+  <title id="first-app-lifecycle-title">From clean checkout to a target package</title>
+  <desc id="first-app-lifecycle-desc">A Hosanna application restores the npm framework, tools and compiler from its lockfile, connects its source paths, generates code, iterates in the browser emulator, and packages a native Roku channel.</desc>
+  <metadata>{&quot;id&quot;:&quot;first-app-lifecycle&quot;,&quot;output&quot;:&quot;first-app-lifecycle&quot;,&quot;renderer&quot;:&quot;flow&quot;,&quot;docs&quot;:[&quot;docs/environment-setup-getting-started.md&quot;,&quot;docs/environment-setup-setup.md&quot;,&quot;docs/workflow-running-on-device.md&quot;],&quot;sources&quot;:[&quot;docs/environment-setup-getting-started.md&quot;,&quot;docs/environment-setup-setup.md&quot;,&quot;docs/workflow-running-on-device.md&quot;,&quot;../hosanna-ui/README.md&quot;,&quot;../hosanna-ui/LICENSE&quot;,&quot;../hosanna-ui/packages/tools/src/updater/npm-framework.ts&quot;,&quot;../hosanna-ui/packages/tools/src/updater/sdk-manager.ts&quot;,&quot;../hosanna-ui/packages/tools/src/run/planner.ts&quot;,&quot;../hosanna-ui/packages/tools/src/run/executor.ts&quot;,&quot;../hosanna-ui/packages/tools/src/run/targets.ts&quot;],&quot;reviewedBy&quot;:&quot;DIAGRAM-FOLLOW-UP.md and source-aligned documentation review&quot;,&quot;lastVerified&quot;:&quot;2026-11-14&quot;,&quot;sourceVersion&quot;:&quot;hosanna-ui@93c5440d183381bf275c2778047c7aab49b6165a; hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a&quot;}</metadata>
+  <defs>
+    <marker id="first-app-lifecycle-arrow-neutral" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8d68b5"/></marker>
+<marker id="first-app-lifecycle-arrow-primary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#bf92ff"/></marker>
+<marker id="first-app-lifecycle-arrow-secondary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#e878cf"/></marker>
+<marker id="first-app-lifecycle-arrow-info" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8ec8ff"/></marker>
+<marker id="first-app-lifecycle-arrow-success" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#88d7ad"/></marker>
+<marker id="first-app-lifecycle-arrow-warning" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#f4cd73"/></marker>
+<marker id="first-app-lifecycle-arrow-danger" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#ff9aaa"/></marker>
+    <filter id="first-app-lifecycle-shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#03030766"/>
+    </filter>
+    <style>
+      text{font-family:Sora,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#fafafc}
+      .diagram-title{font-size:30px;font-weight:700}
+      .diagram-title-compact{font-size:24px;font-weight:700}
+      .diagram-kicker{font-size:13px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;fill:#bf92ff}
+      .card-title{font-size:20px;font-weight:700}
+      .card-title-small{font-size:17px;font-weight:700}
+      .body{font-size:16px;font-weight:400;fill:#c7c1d0}
+      .body-small{font-size:14px;font-weight:400;fill:#c7c1d0}
+      .eyebrow{font-size:12px;font-weight:700;letter-spacing:1px;fill:#aaa4b7}
+      .edge-label{font-size:13px;font-weight:600;fill:#c7c1d0}
+      .lane-title{font-size:17px;font-weight:700}
+      .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;font-weight:500;fill:#fafafc}
+    </style>
+  </defs>
+  <rect width="1200" height="642" rx="22" fill="#0c0b1a"/>
+  <rect x="1" y="1" width="1198" height="640" rx="21" fill="none" stroke="#4c3c67" stroke-width="2"/>
+  <text class="diagram-kicker" x="48" y="42">HOSANNA UI · getting started</text>
+  <text class="diagram-title" x="48" y="79">From clean checkout to a target package</text>
+
+    <path d="M254.6 195 H265.6" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#first-app-lifecycle-arrow-neutral)"/>
+
+
+    <path d="M480.20000000000005 195 H491.2" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#first-app-lifecycle-arrow-neutral)"/>
+
+
+    <path d="M705.8 195 H716.8" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#first-app-lifecycle-arrow-neutral)"/>
+
+
+    <path d="M931.4 195 H942.4" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#first-app-lifecycle-arrow-neutral)"/>
+
+
+    <path d="M1051.2 283 V314 H148.8 V342" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#first-app-lifecycle-arrow-neutral)"/>
+
+
+    <path d="M254.6 433 H265.6" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#first-app-lifecycle-arrow-neutral)"/>
+
+
+    <path d="M480.20000000000005 433 H491.2" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#first-app-lifecycle-arrow-neutral)"/>
+
+
+    <path d="M705.8 433 H716.8" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#first-app-lifecycle-arrow-neutral)"/>
+
+
+    <g>
+      <rect x="48" y="112" width="201.6" height="166" rx="16" fill="#151423" stroke="#4c3c67" stroke-width="2"/>
+      <rect x="48" y="112" width="7" height="166" rx="3.5" fill="#8d68b5"/>
+      <text class="card-title" x="70" y="148" text-anchor="start">Clean checkout</text>
+
+      <text class="body" x="70" y="181" text-anchor="start">app source +</text>
+<text class="body" x="70" y="204" text-anchor="start">lockfile</text>
+    </g>
+
+    <g>
+      <rect x="273.6" y="112" width="201.6" height="166" rx="16" fill="#172c43" stroke="#8ec8ff" stroke-width="2"/>
+      <rect x="273.6" y="112" width="7" height="166" rx="3.5" fill="#8ec8ff"/>
+      <text class="card-title" x="295.6" y="148" text-anchor="start">npm ci</text>
+
+      <text class="body" x="295.6" y="181" text-anchor="start">SDK · Tools · hsc</text>
+<text class="body" x="295.6" y="204" text-anchor="start">locked</text>
+<text class="body" x="295.6" y="227" text-anchor="start">dependencies</text>
+    </g>
+
+    <g>
+      <rect x="499.2" y="112" width="201.6" height="166" rx="16" fill="#2b2140" stroke="#bf92ff" stroke-width="2"/>
+      <rect x="499.2" y="112" width="7" height="166" rx="3.5" fill="#bf92ff"/>
+      <text class="card-title" x="521.2" y="148" text-anchor="start">hst</text>
+<text class="card-title" x="521.2" y="171" text-anchor="start">sdk:install</text>
+
+      <text class="body" x="521.2" y="204" text-anchor="start">connect npm SDK</text>
+<text class="body" x="521.2" y="227" text-anchor="start">preserve source</text>
+<text class="body" x="521.2" y="250" text-anchor="start">paths</text>
+    </g>
+
+    <g>
+      <rect x="724.8" y="112" width="201.6" height="166" rx="16" fill="#2b2140" stroke="#bf92ff" stroke-width="2"/>
+      <rect x="724.8" y="112" width="7" height="166" rx="3.5" fill="#bf92ff"/>
+      <text class="card-title" x="746.8" y="148" text-anchor="start">Generate +</text>
+<text class="card-title" x="746.8" y="171" text-anchor="start">check</text>
+
+      <text class="body" x="746.8" y="204" text-anchor="start">generated source</text>
+<text class="body" x="746.8" y="227" text-anchor="start">lint · unit tests</text>
+    </g>
+
+    <g>
+      <rect x="950.4" y="112" width="201.6" height="166" rx="16" fill="#173527" stroke="#88d7ad" stroke-width="2"/>
+      <rect x="950.4" y="112" width="7" height="166" rx="3.5" fill="#88d7ad"/>
+      <text class="card-title" x="972.4" y="148" text-anchor="start">Browser loop</text>
+
+      <text class="body" x="972.4" y="181" text-anchor="start">hst run browser</text>
+<text class="body" x="972.4" y="204" text-anchor="start">dev emulator</text>
+    </g>
+
+    <g>
+      <rect x="48" y="350" width="201.6" height="166" rx="16" fill="#172c43" stroke="#8ec8ff" stroke-width="2"/>
+      <rect x="48" y="350" width="7" height="166" rx="3.5" fill="#8ec8ff"/>
+      <text class="card-title" x="70" y="386" text-anchor="start">Select Roku</text>
+
+      <text class="body" x="70" y="419" text-anchor="start">target:list</text>
+<text class="body" x="70" y="442" text-anchor="start">--platform roku</text>
+    </g>
+
+    <g>
+      <rect x="273.6" y="350" width="201.6" height="166" rx="16" fill="#172c43" stroke="#8ec8ff" stroke-width="2"/>
+      <rect x="273.6" y="350" width="7" height="166" rx="3.5" fill="#8ec8ff"/>
+      <text class="card-title" x="295.6" y="386" text-anchor="start">Check compiler</text>
+
+      <text class="body" x="295.6" y="419" text-anchor="start">hst doctor</text>
+<text class="body" x="295.6" y="442" text-anchor="start">npx hsc --version</text>
+    </g>
+
+    <g>
+      <rect x="499.2" y="350" width="201.6" height="166" rx="16" fill="#392e18" stroke="#f4cd73" stroke-width="2"/>
+      <rect x="499.2" y="350" width="7" height="166" rx="3.5" fill="#f4cd73"/>
+      <text class="card-title" x="521.2" y="386" text-anchor="start">Physical</text>
+<text class="card-title" x="521.2" y="409" text-anchor="start">device</text>
+
+      <text class="body" x="521.2" y="442" text-anchor="start">input · lifecycle</text>
+<text class="body" x="521.2" y="465" text-anchor="start">media ·</text>
+<text class="body" x="521.2" y="488" text-anchor="start">performance</text>
+    </g>
+
+    <g>
+      <rect x="724.8" y="350" width="201.6" height="166" rx="16" fill="#173527" stroke="#88d7ad" stroke-width="2"/>
+      <rect x="724.8" y="350" width="7" height="166" rx="3.5" fill="#88d7ad"/>
+      <text class="card-title" x="746.8" y="386" text-anchor="start">Package</text>
+<text class="card-title" x="746.8" y="409" text-anchor="start">release</text>
+
+      <text class="body" x="746.8" y="442" text-anchor="start">prod build</text>
+<text class="body" x="746.8" y="465" text-anchor="start">sign · certify ·</text>
+<text class="body" x="746.8" y="488" text-anchor="start">store</text>
+    </g>
+
+      <g>
+        <rect x="48" y="544" width="1104" height="74" rx="14" fill="#172c43" stroke="#8ec8ff" stroke-width="1.5"/>
+        <circle cx="68" cy="567" r="5" fill="#8ec8ff"/>
+        <text class="body-small" x="84" y="572" text-anchor="start">package.json and the lockfile own SDK, tools and compiler versions. npm ci installs hsc without activation. The framework source uses</text>
+<text class="body-small" x="84" y="593" text-anchor="start">Apache-2.0. The proprietary compiler ships with its own binary license.</text>
+      </g>
+</svg>

@@ -1,0 +1,9 @@
+{
+  "exceptions": [
+    {
+      "fingerprint": "d1c12ef1822243104549",
+      "reason": "BaseApp is the process/application shell and lifecycle root, not a declarative view. It requires scene and launch construction and intentionally extends BaseView only to reuse root view ownership.",
+      "approvedBy": "User approval on 2026-08-31"
+    }
+  ]
+}

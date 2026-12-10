@@ -1,0 +1,391 @@
+import { WebSGNode } from './WebSGNode';
+import { I2DRectangle } from '@hs-src/hosanna-bridge-core/brs-api';
+import { ISGNGroup, ISGROSGNode } from '../../common/sg-api';
+import { sgField } from '@hs-src/hosanna-bridge-lib/decorators';
+import { getWebDpiScaleFromGlobalAa } from '../lib/web-design-resolution';
+const GROUP_DIRTY_NONE = 0;
+const GROUP_DIRTY_POSITION = 1 << 0;
+const GROUP_DIRTY_TRANSFORM = 1 << 1;
+const GROUP_DIRTY_ORIGIN = 1 << 2;
+const GROUP_DIRTY_CLIPPING = 1 << 3;
+const GROUP_DIRTY_OPACITY = 1 << 4;
+const GROUP_DIRTY_SIZE = 1 << 5;
+const GROUP_DIRTY_VISIBILITY = 1 << 6;
+const GROUP_DIRTY_ALL =
+  GROUP_DIRTY_POSITION |
+  GROUP_DIRTY_TRANSFORM |
+  GROUP_DIRTY_ORIGIN |
+  GROUP_DIRTY_CLIPPING |
+  GROUP_DIRTY_OPACITY |
+  GROUP_DIRTY_SIZE |
+  GROUP_DIRTY_VISIBILITY;
+
+export class WebSGGroup extends WebSGNode implements ISGNGroup {
+  @sgField childRenderOrder = 'renderLast';
+  @sgField clippingRect = [0, 0, 0, 0];
+  @sgField enableRenderTracking = false;
+  @sgField height = 0;
+  @sgField inheritParentOpacity = true;
+  @sgField inheritParentTransform = true;
+  @sgField muteAudioGuide = false;
+  @sgField opacity = 1;
+  @sgField renderPass = -1;
+  @sgField renderTracking = 'disabled';
+  @sgField rotation = 0;
+  @sgField scale: [number, number] = [1, 1];
+  @sgField scaleRotateCenter: [number, number] = [0, 0];
+  @sgField translation: [number, number] = [0, 0];
+  @sgField visible = true;
+  @sgField width = 0;
+
+  protected _style: CSSStyleDeclaration = {} as CSSStyleDeclaration;
+
+  private pendingVisualDomains = GROUP_DIRTY_NONE;
+  private hasScheduledVisualCommit = false;
+  private visualCommitVersion = 0;
+
+  constructor() {
+    super();
+  }
+
+  override get _subType(): string {
+    return 'Group';
+  }
+
+  override mount() {
+    const createsVisualBacking = !this.div;
+    if (!this.div) {
+      this.div = document.createElement('div');
+      this.div.id = this.id;
+      this._style = this.div.style;
+    }
+    if (createsVisualBacking && this.constructor === WebSGGroup) {
+      this.pendingVisualDomains |= GROUP_DIRTY_ALL;
+    }
+    //TODO - check if the parent.div is the parent or not..
+    if (this.parent instanceof WebSGGroup) {
+      this.parent.div?.appendChild(this.div);
+    }
+  }
+
+  override unmount(): void {
+    this.cancelScheduledVisualCommit();
+    this.pendingVisualDomains = GROUP_DIRTY_NONE;
+    if (this.div) {
+      this.div.remove();
+      this.div = undefined;
+      this._style = {} as CSSStyleDeclaration;
+    }
+  }
+
+  protected getDpiScale(): number {
+    return getWebDpiScaleFromGlobalAa();
+  }
+
+  protected toCssPx(value: number): number {
+    return value * this.getDpiScale();
+  }
+
+  protected toDesignPx(value: number): number {
+    const d = this.getDpiScale();
+    return d > 0 ? value / d : value;
+  }
+
+  /**
+   * Coalesce plain Group field writes until the current synchronous work is
+   * complete. Subtypes retain immediate rendering because several of them use
+   * render() for operational side effects in addition to visual styling.
+   */
+  protected override prepareRenderAfterFieldChange(fieldName?: string): void {
+    if (this.constructor === WebSGGroup) {
+      this.pendingVisualDomains |= this.dirtyDomainsForField(fieldName);
+    }
+  }
+
+  protected override renderAfterFieldChange(): void {
+    if (this.constructor !== WebSGGroup) {
+      super.renderAfterFieldChange();
+      return;
+    }
+
+    if (this.pendingVisualDomains !== GROUP_DIRTY_NONE) {
+      this.scheduleVisualCommit();
+    }
+  }
+
+  private scheduleVisualCommit(): void {
+    if (
+      this.pendingVisualDomains === GROUP_DIRTY_NONE ||
+      this.hasScheduledVisualCommit
+    ) {
+      return;
+    }
+
+    this.hasScheduledVisualCommit = true;
+    const version = ++this.visualCommitVersion;
+    Promise.resolve().then(() => {
+      if (
+        this.pendingVisualDomains === GROUP_DIRTY_NONE ||
+        !this.hasScheduledVisualCommit ||
+        version !== this.visualCommitVersion
+      ) {
+        return;
+      }
+      this.render();
+    });
+  }
+
+  private cancelScheduledVisualCommit(): void {
+    if (!this.hasScheduledVisualCommit) {
+      return;
+    }
+
+    this.hasScheduledVisualCommit = false;
+    this.visualCommitVersion++;
+  }
+
+  private flushScheduledVisualCommit(): void {
+    if (this.pendingVisualDomains !== GROUP_DIRTY_NONE) {
+      this.render();
+    }
+  }
+
+  private flushScheduledVisualCommitHierarchy(): void {
+    const parent = this.parent;
+    if (parent instanceof WebSGGroup && parent !== this) {
+      parent.flushScheduledVisualCommitHierarchy();
+    }
+    this.flushScheduledVisualCommit();
+  }
+
+  render(): void {
+    this.cancelScheduledVisualCommit();
+    const isInitialRender = !this.div;
+    if (!this.div) {
+      this.mount();
+    }
+    if (this.div) {
+      const domains = isInitialRender ||
+        this.pendingVisualDomains === GROUP_DIRTY_NONE
+        ? GROUP_DIRTY_ALL
+        : this.pendingVisualDomains;
+      if (domains & GROUP_DIRTY_ORIGIN) {
+        this.setScaleRotateCenter();
+      }
+      if (domains & GROUP_DIRTY_TRANSFORM) {
+        this.setRotationAndScale();
+      }
+      if (domains & GROUP_DIRTY_POSITION) {
+        this.setPosition();
+      }
+      if (domains & GROUP_DIRTY_CLIPPING) {
+        this.applyClippingRect();
+      }
+      if (domains & GROUP_DIRTY_OPACITY) {
+        this.setStyleValue('opacity', this.opacity.toString());
+      }
+      if (domains & GROUP_DIRTY_SIZE) {
+        const d = this.getDpiScale();
+        this.setStyleValue('width', `${this.width * d}px`);
+        this.setStyleValue('height', `${this.height * d}px`);
+      }
+      if (domains & GROUP_DIRTY_VISIBILITY) {
+        this.setStyleValue('visibility', this.visible ? 'visible' : 'hidden');
+        this.setStyleValue('display', this.visible ? 'block' : 'none');
+      }
+    }
+    this.pendingVisualDomains = GROUP_DIRTY_NONE;
+  }
+
+  private dirtyDomainsForField(fieldName?: string): number {
+    switch (fieldName) {
+      case 'translation':
+        return GROUP_DIRTY_POSITION;
+      case 'rotation':
+      case 'scale':
+        return GROUP_DIRTY_TRANSFORM;
+      case 'scaleRotateCenter':
+        return GROUP_DIRTY_ORIGIN;
+      case 'clippingRect':
+        return GROUP_DIRTY_CLIPPING;
+      case 'opacity':
+        return GROUP_DIRTY_OPACITY;
+      case 'width':
+      case 'height':
+        return GROUP_DIRTY_SIZE;
+      case 'visible':
+        return GROUP_DIRTY_VISIBILITY;
+      case 'childRenderOrder':
+      case 'enableRenderTracking':
+      case 'inheritParentOpacity':
+      case 'inheritParentTransform':
+      case 'muteAudioGuide':
+      case 'renderPass':
+      case 'renderTracking':
+        return GROUP_DIRTY_NONE;
+      default:
+        return GROUP_DIRTY_ALL;
+    }
+  }
+
+  protected setPosition() {
+    this.setStyleValue('left', this.toCssPx(this.translation[0]) + 'px');
+    this.setStyleValue('top', this.toCssPx(this.translation[1]) + 'px');
+    this.setStyleValue('position', 'absolute');
+  }
+
+  protected setScaleRotateCenter() {
+    const d = this.getDpiScale();
+    this.setStyleValue('transformOrigin', `${this.scaleRotateCenter[0] * d}px ${this.scaleRotateCenter[1] * d}px`);
+  }
+
+  protected setRotationAndScale() {
+    this.applyTransform();
+  }
+
+  private applyTransform() {
+    this.setStyleValue('transform', `rotate(${(-this.rotation * 180) / Math.PI}deg) scale(${this.scale[0]}, ${this.scale[1]})`);
+  }
+
+  protected setStyleValue(property: string, value: string): void {
+    const style = this._style as unknown as Record<string, string>;
+    if (style[property] !== value) {
+      style[property] = value;
+    }
+  }
+
+  private applyClippingRect() {
+    const [x, y, width, height] = this.clippingRect;
+    if (x === 0 && y === 0 && width === 0 && height === 0) {
+      this.setStyleValue('clip', 'auto');
+    } else {
+      const d = this.getDpiScale();
+      this.setStyleValue('clip', `rect(${y * d}px, ${(x + width) * d}px, ${(y + height) * d}px, ${x * d}px)`);
+    }
+  }
+
+  /*******************************************************************
+   * Bounds
+   *******************************************************************/
+
+  override localBoundingRect(): I2DRectangle {
+    this.flushScheduledVisualCommit();
+    if (this.div) {
+      return {
+        x: 0,
+        y: 0,
+        width: this.toDesignPx(this.div.clientWidth),
+        height: this.toDesignPx(this.div.clientHeight),
+      };
+    } else {
+      return { x: 0, y: 0, width: 0, height: 0 };
+    }
+  }
+
+  override boundingRect(): I2DRectangle {
+    this.flushScheduledVisualCommitHierarchy();
+    const localRect = this.localBoundingRect();
+    const transform = this.div?.getBoundingClientRect();
+    const parentTransform = this.parent?.div?.getBoundingClientRect();
+
+    if (transform) {
+      let x = transform.left;
+      let y = transform.top;
+
+      let width = transform.width;
+      let height = transform.height;
+
+      if (parentTransform) {
+        const parentRotation = this.parent.rotation;
+        const cos = Math.cos(parentRotation);
+        const sin = Math.sin(parentRotation);
+
+        const dx = transform.left - parentTransform.left;
+        const dy = transform.top - parentTransform.top;
+
+        x = dx * cos + dy * sin;
+        y = dy * cos - dx * sin;
+
+        const cos2 = cos * cos;
+        const sin2 = sin * sin;
+
+        width = Math.abs((transform.width * cos - transform.height * sin) / (cos2 - sin2));
+        height = Math.abs((transform.height * cos - transform.width * sin) / (cos2 - sin2));
+      }
+
+      return {
+        x: x,
+        y: y,
+        width: width,
+        height: height,
+      };
+    } else {
+      return localRect;
+    }
+  }
+
+  override sceneBoundingRect(): I2DRectangle {
+    this.flushScheduledVisualCommitHierarchy();
+    const localRect = this.localBoundingRect();
+    const transform = this.div?.getBoundingClientRect();
+
+    if (transform) {
+      return {
+        x: transform.left,
+        y: transform.top,
+        width: transform.width,
+        height: transform.height,
+      };
+    } else {
+      return localRect;
+    }
+  }
+
+  override ancestorBoundingRect(ancestor: ISGROSGNode | undefined | null): I2DRectangle {
+    this.flushScheduledVisualCommitHierarchy();
+    if (!this.div) {
+      return this.boundingRect();
+    }
+
+    if (ancestor instanceof WebSGGroup) {
+      ancestor.flushScheduledVisualCommitHierarchy();
+    }
+
+    const ancestorDiv = ancestor?.div;
+    if (!ancestorDiv) {
+      return this.boundingRect();
+    }
+
+    const ancestorRect = ancestorDiv.getBoundingClientRect();
+    const sceneRect = this.div.getBoundingClientRect();
+
+    let x = sceneRect.left - ancestorRect.left;
+    let y = sceneRect.top - ancestorRect.top;
+
+    let ancestorRotation = 0;
+    if (ancestor instanceof WebSGGroup) {
+      ancestorRotation = ancestor.rotation;
+    }
+    const cos = Math.cos(ancestorRotation);
+    const sin = Math.sin(ancestorRotation);
+
+    const dx = sceneRect.left - ancestorRect.left;
+    const dy = sceneRect.top - ancestorRect.top;
+
+    x = dx * cos + dy * sin;
+    y = dy * cos - dx * sin;
+
+    const cos2 = cos * cos;
+    const sin2 = sin * sin;
+
+    const width = Math.abs((sceneRect.width * cos - sceneRect.height * sin) / (cos2 - sin2));
+    const height = Math.abs((sceneRect.height * cos - sceneRect.width * sin) / (cos2 - sin2));
+
+    return {
+      x: x,
+      y: y,
+      width: width,
+      height: height,
+    };
+  }
+}

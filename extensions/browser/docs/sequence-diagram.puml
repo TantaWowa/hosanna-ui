@@ -1,0 +1,97 @@
+@startuml Hosanna Debugger Sequence Diagram
+
+title Hosanna UI Browser Extension Debugger - WebSocket Communication Flow
+
+actor Developer
+participant "Chrome DevTools" as DevTools
+participant "Extension Panel" as Panel
+participant "React App" as React
+participant "WebSocket Hook" as WS_Hook
+participant "WebSocket Utils" as WS_Utils
+participant "Hosanna Server" as Server
+participant "Hosanna App" as HosannaApp
+database "Zustand Stores" as Stores
+
+== Extension Loading ==
+Developer -> DevTools: Opens DevTools on web page
+DevTools -> Panel: Loads devtools.html
+Panel -> React: Loads main.tsx (React app)
+React -> WS_Hook: Initializes useWebSocket()
+
+== WebSocket Connection ==
+WS_Hook -> WS_Utils: getWebSocket()
+WS_Utils -> WS_Utils: Create WebSocket instance\n(ws://localhost:59153)
+WS_Utils -> Server: WebSocket connection established
+
+== Initial Data Synchronization ==
+Server -> WS_Utils: Connection opened
+WS_Utils -> Server: Send GetHsViews command
+WS_Utils -> Server: Send GetSGViews command
+Server -> HosannaApp: Request Hosanna tree data
+HosannaApp -> Server: Return tree structure
+Server -> WS_Utils: Send tree data (JSON)
+WS_Utils -> WS_Hook: Notify subscribers
+WS_Hook -> Stores: Update Hosanna store
+Stores -> React: Trigger re-render
+React -> Developer: Display tree in UI
+
+== User Interaction Flow ==
+Developer -> React: Click on tree node
+React -> WS_Hook: Handle selection
+WS_Hook -> Stores: Update selectedId
+Stores -> React: Update UI selection
+React -> WS_Utils: sendMessageToServer(GetHsViewByHid)
+WS_Utils -> Server: Send element details request
+Server -> HosannaApp: Request element properties
+HosannaApp -> Server: Return element data
+Server -> WS_Utils: Send element details
+WS_Utils -> WS_Hook: Notify subscribers
+WS_Hook -> Stores: Update element properties
+Stores -> React: Display properties panel
+
+== Property Modification ==
+Developer -> React: Modify property value
+React -> WS_Utils: sendMessageToServer(SetHSFields)
+WS_Utils -> Server: Send update command
+Server -> HosannaApp: Update component property
+HosannaApp -> Server: Confirm update
+Server -> WS_Utils: Send confirmation
+WS_Utils -> WS_Hook: Notify subscribers
+WS_Hook -> Stores: Update local state
+Stores -> React: Update UI
+
+== Real-time Error Handling ==
+HosannaApp -> Server: Runtime error occurs
+Server -> WS_Utils: Send error message (SetError)
+WS_Utils -> WS_Hook: Notify subscribers
+WS_Hook -> Stores: Update errors store
+Stores -> React: Display error notification
+React -> Developer: Show toast + highlight errors
+
+== Event Dispatching ==
+Developer -> React: Click "Send Event" button
+React -> WS_Utils: sendEventToServer()
+WS_Utils -> Server: Send custom event
+Server -> HosannaApp: Dispatch event to component
+HosannaApp -> Server: Event processing result
+Server -> WS_Utils: Send response
+WS_Utils -> WS_Hook: Notify subscribers
+
+== Connection Management ==
+Server -> WS_Utils: Connection issues/errors
+WS_Utils -> WS_Hook: Handle connection events
+WS_Hook -> React: Display connection status
+React -> Developer: Show connection warnings
+
+== Panel Updates ==
+Developer -> React: Click "Update Tree" button
+React -> WS_Utils: sendMessageToServer(GetHsViews)
+WS_Utils -> Server: Request fresh tree data
+Server -> HosannaApp: Get current tree state
+HosannaApp -> Server: Return updated tree
+Server -> WS_Utils: Send tree update
+WS_Utils -> WS_Hook: Notify subscribers
+WS_Hook -> Stores: Refresh tree data
+Stores -> React: Re-render tree view
+
+@enduml

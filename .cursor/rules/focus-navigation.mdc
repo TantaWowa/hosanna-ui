@@ -1,0 +1,113 @@
+---
+description: Focus navigation pitfalls and patterns for Hosanna UI views, GridGroup, nextFocusMap, and keyboard components
+globs:
+  - "src/**/*.ts"
+alwaysApply: false
+---
+
+# Focus Navigation — Pitfalls & Patterns
+
+## GridGroup: only direct children should be focusable
+
+GridGroup uses `getChildIndex(event.previousView)` to locate the focused view among its direct children. If focus drills into a grandchild (e.g., a Label inside a wrapper Group), `getChildIndex` returns `-1` and all directional navigation breaks.
+
+```typescript
+// BAD — inner Label also focusable; focus drills into Label, GridGroup loses track
+GridGroup([
+  Group([
+    Rectangle({ ... }),
+    Label({ canReceiveFocus: true }),  // <-- causes -1 childIndex
+  ]).canReceiveFocus(true)
+])
+
+// GOOD — only the direct child Group is focusable
+GridGroup([
+  Group([
+    Rectangle({ ... }),
+    Label({ ... }),  // no canReceiveFocus
+  ]).canReceiveFocus(true)
+])
+```
+
+## GridGroup nextFocusMap is dead code for directional keys
+
+GridGroup's `findNextFocusable` handles Left/Right/Up/Down internally and always returns (a view or `undefined`) before reaching `findNextFocusableUsingFocusMap`. Putting `nextFocusMap` on a GridGroup for directional keys has no effect.
+
+- Place directional `nextFocusMap` on a **parent group** (HGroup, VGroup, Group) instead.
+- HGroup correctly falls through to `nextFocusMap` when its internal scan finds nothing.
+
+## nextFocusMap resolution scope
+
+`findNextFocusableUsingFocusMap` resolves targets via `this.viewOwner?.getSubView(targetId)`. The target must be a direct subView of the viewOwner. If unresolvable, it silently returns `undefined` and focus is swallowed.
+
+- Target `@view` component IDs (registered as subViews) rather than deeply nested groups.
+- Verify the target is findable from the level where the map is declared.
+- Use `NextViewFocus.None` to explicitly block a direction, `NextViewFocus.Maintain` to keep focus.
+
+## Focus bubble-up chain
+
+`findNextFocusableViewByDirection` walks up the parent chain. When a view returns `undefined`, its parent's `findNextFocusable` is called. First ancestor that resolves a target wins.
+
+- Don't place unresolvable `nextFocusMap` entries — they return `undefined` and the bubble-up continues, which may resolve at an unexpected level.
+- Place `nextFocusMap` at the level where the target ID is resolvable by `viewOwner.getSubView()`.
+
+## isInitialFocus controls drill-down destination
+
+When focus arrives at a composite view from external navigation, it goes to the child with `.isInitialFocus()`. Getting this wrong sends focus to the wrong child.
+
+```typescript
+// Focus from keyboard goes to searchContentGroup → which child gets it?
+Group([
+  suggestionsRow,                       // Focus lands HERE if isInitialFocus
+  collectionView.isInitialFocus(),      // Set this to get focus here instead
+]).id('searchContentGroup')
+```
+
+### `.isInitialFocus()` scope (buildView)
+
+During `buildView`, `isInitialFocus` sets `initialFocusId` on **the composite view that is building that child** (`this.initialFocusId = struct.state.id`). It does **not** propagate to the screen root. It only answers “when focus enters **this** parent, which direct child first?” — not “where should the whole app start.”
+
+### Root / screen initial focus (`getInitialFocusId()`)
+
+**Stipulated in code:** `BaseView.getInitialFocusId()` returns `this.initialFocusId` if set, else **`children[0].id`** (or pending id). That is **intentional** default behavior for composites, not a framework bug: there must be some deterministic first child when nothing else is specified.
+
+**Pitfall:** If `getViews()` lists a **background `Rectangle` or other decorative view first**, the default root cascade targets that child’s id — often wrong for UX and confusing for **remote debugging** (MCP shows focus on a non-interactive or wrong control).
+
+**Fixes (pick one or combine):**
+
+1. **Override on the screen:** `protected override getInitialFocusId(): string { return 'myTabSelector'; }` so the first cascade step is a real control (same pattern as `trailerBtn` on details screens).
+2. **Structure:** Put the desired first-focus branch earlier in the array **only if** it matches z-order / design (later siblings draw on top; see `hosanna-patterns.mdc` render order).
+3. **Decorative views:** `canReceiveFocus(false)` on backgrounds so they do not participate in focus — still prefer (1) if `getInitialFocusId` would otherwise return a non-focusable or wrong id.
+
+Nested composites (e.g. `TabSelector`) apply their **own** `getInitialFocusId()` / inner `isInitialFocus()` only **after** that composite is the one receiving the focus cascade — not when focus is still on an ancestor.
+
+## @state mutations in event handlers trigger full rebuilds
+
+Setting `@state` fields inside high-frequency handlers (key events, timers) marks the view dirty and triggers `getViews()` rebuild. During rebuild, focus restoration cycles through all children, causing visual glitches (e.g., keyboard keys "disappearing").
+
+```typescript
+// BAD — modifying @state text triggers rebuild
+onKeyboardKeyEvent(keyEvent: KeyEvent) {
+  this.text += customData.key;  // @state → rebuild → keys flash
+}
+
+// GOOD — use private field, update child directly
+private _kbText = '';
+onKeyboardKeyEvent(keyEvent: KeyEvent) {
+  this._kbText += customData.key;
+  const textBox = this.getSubView('textEditBox', true);
+  if (textBox) (textBox as { text?: string }).text = this._kbText;
+  this.adjustFocusIndicator(customData);
+  this.onTextChange?.(this.createDataEvent('textEvent', this._kbText));
+  keyEvent.preventDefault = true;
+}
+```
+
+## Keyboard component pattern (SmallKeyboard)
+
+When subclassing SmallKeyboard for styled keyboards:
+- Override `onKeyboardKeyEvent` to avoid `@state text` mutation
+- Override `onVoiceTextChange` to sync the private text field
+- Use `getSubView('textEditBox', true)` to update the NativeVoiceTextEditBox directly
+- `SmallKeyboard.adjustFocusIndicator` is `protected` — call it from subclasses
+- `KeyboardKey` interface is exported from SmallKeyboard for type imports

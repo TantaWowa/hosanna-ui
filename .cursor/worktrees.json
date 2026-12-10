@@ -1,0 +1,1 @@
+{"setup-worktree":["source ~/.nvm/nvm.sh && nvm use && npm install"]}

@@ -1,0 +1,24 @@
+@startuml
+actor User
+participant Main
+participant AppController
+participant DeepLinkingScreen
+
+User -> Main : Launch app
+
+' Normal app launch flow (see app-launch-flow.wsd)
+Main -> AppController : Create app controller and main UI
+
+AppController -> AppController : Observe DeepLinkInfo (observable)
+
+alt DeepLinkInfo.status == pending
+    AppController -> AppController : Switch tab to DeepLinkingScreen
+    AppController -> DeepLinkingScreen : Show deep linking UI\nBegin resolving deep link
+    DeepLinkingScreen -> DeepLinkingScreen : Resolve and execute deep link
+    DeepLinkingScreen -> AppController : Notify on completion
+    AppController -> AppController : Switch back to previous tab
+else
+    AppController -> AppController : Show default tab
+end
+
+@enduml

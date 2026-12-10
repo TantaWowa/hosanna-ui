@@ -1,0 +1,53 @@
+{
+  "compilerOptions": {
+    "noImplicitAny": false,
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "target": "ES2017",
+    "esModuleInterop": true,
+    "sourceMap": true,
+    "rootDir": "src",
+    "outDir": "dist",
+    "declaration": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "strictNullChecks": false,
+    "forceConsistentCasingInFileNames": true,
+    "experimentalDecorators": true,
+    "preserveConstEnums": true,
+    "downlevelIteration": true,
+    "noUnusedLocals": false,
+    "allowSyntheticDefaultImports": true,
+    "resolveJsonModule": true,
+    "noUnusedParameters": false,
+    "lib": [
+      "ESNext",
+      "es2019.array",
+      "dom"
+    ]
+  },
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.mts"
+  ],
+  "ts-node": {
+    "transpileOnly": true
+  },
+  "exclude": [
+    "node_modules",
+    "node_modules/**/*",
+    "node_modules/**/*",
+    "node_modules/vite/**/*", // Exclude vite package
+
+    "**/*.test.ts",
+    "**/*.test.mts",
+    "src/**/*.test.ts",
+    "**/*.spec.ts",
+    "src/**/*.spec.ts",
+    "**/tests",
+    "src/tests/**/*.ts",
+    "src/brs-tests/*/*.ts",
+    "src/AsyncManager-generated-map.ts",
+    "src/AsyncManagerCommands.ts"
+  ]
+}

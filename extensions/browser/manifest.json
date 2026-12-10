@@ -1,0 +1,16 @@
+{
+  "name": "Hosanna DevTools",
+  "version": "2.0.0",
+  "manifest_version": 3,
+  "description": "DevTools for Hosanna UI (Roku framework)",
+  "devtools_page": "devtools.html",
+  "host_permissions": [
+    "*://localhost/*"
+  ],
+  "icons": {
+    "16": "logo.jpg",
+    "48": "logo.jpg",
+    "128": "logo.jpg"
+  },
+  "version_name": "2.0.0"
+}

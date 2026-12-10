@@ -1,0 +1,47 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Hosanna: browser development",
+      "type": "npm",
+      "script": "dev",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      }
+    },
+    {
+      "label": "Hosanna: build browser",
+      "type": "npm",
+      "script": "build:browser",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": "$tsc"
+    },
+    {
+      "label": "Hosanna: build Roku",
+      "type": "npm",
+      "script": "build:roku",
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "Hosanna: run Roku",
+      "type": "npm",
+      "script": "run:roku",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Hosanna: tests",
+      "type": "npm",
+      "script": "test",
+      "group": "test",
+      "problemMatcher": []
+    }
+  ]
+}

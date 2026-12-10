@@ -1,0 +1,341 @@
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  width: 100%;
+  background: #07111f;
+  color: #e2e8f0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  touch-action: none;
+}
+
+body {
+  position: fixed;
+}
+
+.controller {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  height: 100dvh;
+  min-height: 100vh;
+  overflow: hidden;
+  padding: 18px;
+}
+
+.status {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+}
+
+.surface {
+  align-items: center;
+  display: flex;
+  flex: 1;
+  gap: 24px;
+  justify-content: space-between;
+}
+
+.stick {
+  align-items: center;
+  aspect-ratio: 1;
+  background: #0f172a;
+  border: 2px solid #334155;
+  border-radius: 999px;
+  display: flex;
+  justify-content: center;
+  width: min(46vw, 260px);
+}
+
+.stick span {
+  background: #38bdf8;
+  border-radius: 999px;
+  height: 42%;
+  transform: translate(var(--stick-x, 0), var(--stick-y, 0));
+  width: 42%;
+}
+
+.buttons {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, 72px);
+}
+
+button {
+  background: #1e293b;
+  border: 2px solid #475569;
+  border-radius: 999px;
+  color: #f8fafc;
+  font: inherit;
+  font-weight: 700;
+  height: 72px;
+}
+
+button.primary {
+  background: #2563eb;
+  border-color: #60a5fa;
+}
+
+.system {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+
+.motion-controls {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+
+.motion-controls .motion-toggle {
+  border-radius: 10px;
+  height: 52px;
+  min-width: 150px;
+  padding: 0 18px;
+}
+
+.motion-controls span {
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+.controller.motion-enabled .stick {
+  opacity: 0.18;
+  pointer-events: none;
+}
+
+.system button {
+  border-radius: 8px;
+  height: 48px;
+  min-width: 96px;
+}
+
+.system .select-button {
+  background: #2563eb;
+  border-color: #93c5fd;
+}
+
+.system .fullscreen-button {
+  min-width: 118px;
+}
+
+@media (display-mode: fullscreen), (display-mode: standalone) {
+  .fullscreen-button {
+    display: none;
+  }
+}
+
+button {
+  touch-action: none;
+}
+
+.controller-gauntlet,
+.controller-outrun {
+  isolation: isolate;
+  padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  position: relative;
+}
+
+.controller-gauntlet::before,
+.controller-outrun::before,
+.controller-gauntlet::after,
+.controller-outrun::after {
+  content: "";
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: -2;
+}
+
+.controller-gauntlet::before,
+.controller-outrun::before {
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+  filter: saturate(0.9) contrast(1.1);
+  transform: scale(1.04);
+}
+
+.controller-gauntlet::before { background-image: url("/asset-bundles/core/menu/screenshots/gauntlet-dungeon.png"); }
+.controller-gauntlet::after { background: linear-gradient(180deg, #080503b8 0, #120b08df 40%, #050303ed 100%); }
+.controller-outrun::before { background-image: url("/asset-bundles/core/menu/screenshots/outrun.png"); filter: saturate(1.18) contrast(1.08); }
+.controller-outrun::after { background: linear-gradient(180deg, #090c173d 0, #08101c78 42%, #050711e8 72%, #02030af5 100%); }
+
+.controller-gauntlet > .status,
+.controller-outrun > .status {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  position: relative;
+  text-transform: uppercase;
+  z-index: 4;
+}
+
+.controller-gauntlet .system,
+.controller-outrun .system {
+  gap: 6px;
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right));
+  top: 44px;
+  z-index: 5;
+}
+
+.controller-gauntlet .system button,
+.controller-outrun .system button {
+  background: #020617bb;
+  border-color: #ffffff38;
+  border-radius: 999px;
+  font-size: 10px;
+  height: 32px;
+  min-width: 64px;
+}
+
+.controller-gauntlet .generic-actions,
+.controller-outrun .generic-actions { display: none; }
+
+.controller-gauntlet .gauntlet-hud {
+  align-items: center;
+  background: linear-gradient(135deg, #21160ef2, #49311eee);
+  border: 2px solid #997244;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 2px #1b0e07, 0 12px 24px #0009;
+  display: grid;
+  gap: 5px 10px;
+  grid-template-columns: 64px 1fr 84px;
+  margin-top: 22px;
+  padding: 10px;
+  position: relative;
+  z-index: 2;
+}
+
+.hero-avatar {
+  background: radial-gradient(circle, #f59e0b, #3f1d0b);
+  border: 2px solid #f8d58c;
+  border-radius: 12px;
+  height: 64px;
+  image-rendering: pixelated;
+  object-fit: contain;
+  width: 64px;
+}
+
+.gauntlet-identity { min-width: 0; }
+.gauntlet-identity span,
+.gauntlet-stat span { color: #d7b77b; display: block; font-size: 8px; letter-spacing: 0.14em; }
+.gauntlet-identity strong { display: block; font-family: Georgia, serif; font-size: 20px; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 3px #000; white-space: nowrap; }
+.gauntlet-stat { background: #0b0605a8; border: 1px solid #8b653b; border-radius: 7px; padding: 6px 8px; }
+.gauntlet-stat i { font-style: normal; }
+.gauntlet-stat.score { grid-column: 3; grid-row: 1 / span 2; text-align: right; }
+.gauntlet-stat.score b { color: #ffe39b; font-size: 19px; }
+.gauntlet-loot { color: #e7d8bd; display: flex; font-size: 10px; gap: 8px; grid-column: 1 / span 3; justify-content: space-between; }
+.gauntlet-loot b { color: #ffd166; }
+
+.controller-gauntlet .surface,
+.controller-outrun .surface {
+  bottom: max(18px, env(safe-area-inset-bottom));
+  height: clamp(190px, 38vh, 280px);
+  left: max(16px, env(safe-area-inset-left));
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  z-index: 2;
+}
+
+.controller-gauntlet .stick { bottom: 0; left: 0; position: absolute; width: clamp(158px, 46vw, 220px); }
+.controller-gauntlet .stick::before { color: #c9a66b; content: "MOVE"; font-size: 10px; font-weight: 900; letter-spacing: 0.18em; position: absolute; top: -24px; }
+.controller-gauntlet .gauntlet-actions { align-items: flex-end; bottom: 0; display: flex; flex-direction: column; gap: 12px; position: absolute; right: 0; }
+.gauntlet-actions .inventory { background: linear-gradient(#55422c, #2c1e13); border-color: #a98454; border-radius: 13px; height: 54px; width: 104px; }
+.gauntlet-actions .inventory span,
+.gauntlet-actions .inventory small { display: block; }
+.gauntlet-actions .attack { align-items: center; background: radial-gradient(circle at 40% 30%, #ef6a3b, #8e1d14 68%, #4b0c09); border: 3px solid #ffb29b; display: flex; flex-direction: column; height: clamp(136px, 34vw, 176px); justify-content: center; width: clamp(136px, 34vw, 176px); }
+.gauntlet-actions .attack span { font-size: 38px; }
+.gauntlet-actions .attack strong { font-size: 15px; margin-top: 6px; }
+
+.controller-outrun .outrun-hud { align-items: center; display: flex; gap: 12px; justify-content: center; margin-top: 28px; position: relative; z-index: 2; }
+.speedometer { align-items: baseline; background: linear-gradient(145deg, #171922f2, #05060af5); border: 3px solid #e3e7ef; border-radius: 16px; box-shadow: inset 0 0 0 4px #2f3442, 0 10px 28px #000b; display: grid; grid-template-columns: 1fr auto; min-width: 174px; padding: 10px 14px; }
+.speedometer span { color: #73e5ff; font-size: 9px; grid-column: 1 / span 2; letter-spacing: 0.2em; }
+.speedometer strong { color: #fff; font-family: "Arial Narrow", sans-serif; font-size: 46px; font-style: italic; line-height: 0.9; text-shadow: 0 0 12px #4edfff99; }
+.speedometer small { color: #cbd5e1; font-size: 10px; margin-left: 5px; }
+.outrun-readouts { background: #090b11e8; border: 2px solid #3f485d; border-radius: 12px; display: grid; font-size: 10px; gap: 6px; min-width: 116px; padding: 10px; }
+.outrun-readouts span { display: flex; justify-content: space-between; }
+.outrun-readouts b { color: #fef08a; }
+.outrun-readouts .turbo { color: #70e8ff; font-weight: 900; justify-content: center; text-shadow: 0 0 8px #00c8ff; }
+.controller-outrun .stick { display: none; }
+.controller-outrun .outrun-actions { bottom: 0; display: flex; justify-content: space-between; left: 0; position: absolute; right: 0; }
+.steering > span { color: #a8b1c4; display: block; font-size: 9px; font-weight: 900; letter-spacing: 0.18em; margin: 0 0 8px 7px; }
+.steering > div,
+.pedals { align-items: flex-end; display: flex; gap: 10px; }
+.steering button { background: linear-gradient(#293143, #111620); border-color: #b8c1d1; border-radius: 18px; font-size: 31px; height: 92px; width: clamp(72px, 21vw, 104px); }
+.pedals .brake { background: linear-gradient(#5b2626, #250c0c); border-color: #f08b83; border-radius: 14px; font-size: 10px; height: 72px; width: 74px; }
+.pedals .gas { align-items: center; background: linear-gradient(160deg, #44d978, #08752f); border-color: #a7f3c0; border-radius: 18px; display: flex; flex-direction: column; height: 132px; justify-content: center; width: 94px; }
+.pedals .gas span { font-size: 25px; }
+
+@media (max-height: 540px) {
+  .controller-gauntlet .gauntlet-hud,
+  .controller-outrun .outrun-hud { margin-top: 0; transform: scale(0.82); transform-origin: top center; }
+  .controller-gauntlet .surface,
+  .controller-outrun .surface { height: 170px; }
+  .controller { gap: 8px; padding-bottom: max(8px, env(safe-area-inset-bottom)); padding-top: max(8px, env(safe-area-inset-top)); }
+  .system button { height: 42px; min-width: 74px; }
+  .controller-gauntlet .system button,
+  .controller-outrun .system button { min-width: 58px; }
+}
+
+/* Landscape phones (e.g. iPhone 15 landscape, 852x393): the portrait layout
+   stacks the HUD, system buttons and thumb controls vertically, which collide
+   in the short landscape height. Reflow the gauntlet controller so nothing
+   overlaps the HUD banner. */
+@media (orientation: landscape) and (max-height: 540px) {
+  /* Compact the HUD with real sizing instead of the blunt scale() so its text
+     stays crisp and its true height is small enough to clear the controls. */
+  .controller-gauntlet .gauntlet-hud {
+    transform: none;
+    margin-top: 2px;
+    padding: 7px 12px;
+    gap: 2px 10px;
+    grid-template-columns: 48px 1fr 72px;
+  }
+  .controller-gauntlet .hero-avatar { height: 48px; width: 48px; }
+  .controller-gauntlet .gauntlet-identity strong { font-size: 16px; }
+  .controller-gauntlet .gauntlet-stat { padding: 3px 8px; }
+  .controller-gauntlet .gauntlet-stat.score b { font-size: 15px; }
+
+  /* Utility buttons drop into the empty band beneath the HUD, between the two
+     thumb controls, so they no longer float on top of the banner. */
+  .controller-gauntlet .system {
+    top: auto;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    right: 50%;
+    transform: translateX(50%);
+    gap: 8px;
+    z-index: 6;
+  }
+  .controller-gauntlet .system button { height: 30px; min-width: 56px; }
+
+  /* Shrink the stick so it — and its MOVE label at top:-24px — sit inside the
+     170px surface instead of spilling up into the HUD loot row. */
+  .controller-gauntlet .stick { width: min(148px, 42vh); }
+
+  /* Lay the satchel beside the attack rather than stacked above it, so the
+     column no longer pokes into the HUD and cover the weapon text. */
+  .controller-gauntlet .gauntlet-actions {
+    align-items: flex-end;
+    flex-direction: row;
+    gap: 14px;
+  }
+  .controller-gauntlet .gauntlet-actions .attack {
+    height: min(150px, 42vh);
+    width: min(150px, 42vh);
+  }
+}

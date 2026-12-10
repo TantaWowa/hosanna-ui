@@ -1,0 +1,45 @@
+{
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": true,
+  "typescript.validate.enable": true,
+  "typescript.preferences.excludePackageJsonAutoImports": "off",
+  "typescript.preferences.includePackageJsonAutoImports": "on",
+  "files.exclude": {
+    "**/hosanna-ui/**/*.test.ts": true,
+    "**/hosanna-ui/**/*.test.tsx": true,
+    "**/hosanna-ui/**/*.spec.ts": true,
+    "**/hosanna-ui/**/*.spec.tsx": true,
+    "**/hosanna-ui/**/__tests__/**": true,
+    "**/hosanna-ui/**/test/**": true
+  },
+  "files.watcherExclude": {
+    "**/hosanna-ui/**/*.test.ts": true,
+    "**/hosanna-ui/**/*.test.tsx": true,
+    "**/hosanna-ui/**/*.spec.ts": true,
+    "**/hosanna-ui/**/*.spec.tsx": true,
+    "**/hosanna-ui/**/__tests__/**": true,
+    "**/hosanna-ui/**/test/**": true
+  },
+  "search.exclude": {
+    "**/hosanna-ui/**/*.test.ts": true,
+    "**/hosanna-ui/**/*.test.tsx": true,
+    "**/hosanna-ui/**/*.spec.ts": true,
+    "**/hosanna-ui/**/*.spec.tsx": true,
+    "**/hosanna-ui/**/__tests__/**": true,
+    "**/hosanna-ui/**/test/**": true
+  },
+  "[typescript]": {
+    "editor.defaultFormatter": "vscode.typescript-language-features"
+  },
+  "eslint.workingDirectories": [
+    {
+      "pattern": "./"
+    }
+  ],
+  "eslint.validate": [
+    "javascript",
+    "javascriptreact",
+    "typescript",
+    "typescriptreact"
+  ]
+}

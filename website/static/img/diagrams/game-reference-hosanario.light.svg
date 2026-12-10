@@ -1,0 +1,193 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 716" role="img" aria-labelledby="game-reference-hosanario-title game-reference-hosanario-desc">
+  <title id="game-reference-hosanario-title">Hosanario: authored level to headless platformer</title>
+  <desc id="game-reference-hosanario-desc">Hosanario selects one of three prepared levels, converts authored objects into a retained headless model once, and lets its level scene project snapshots into Hs2d rendering.</desc>
+  <metadata>{&quot;id&quot;:&quot;game-reference-hosanario&quot;,&quot;output&quot;:&quot;game-reference-hosanario&quot;,&quot;renderer&quot;:&quot;lanes&quot;,&quot;docs&quot;:[&quot;docs/hosanna-game/example-hosanario.md&quot;],&quot;sources&quot;:[&quot;docs/hosanna-game/example-hosanario.md&quot;,&quot;../hosanna-ui-game-samples/src/hosanna-game-examples/hosanario/HosanarioBrosGame.ts&quot;,&quot;../hosanna-ui-game-samples/src/hosanna-game-examples/hosanario/HosanarioScenes.ts&quot;,&quot;../hosanna-ui-game-samples/src/hosanna-game-examples/hosanario/HosanarioLevelScene.ts&quot;,&quot;../hosanna-ui-game-samples/src/hosanna-game-examples/hosanario/HosanarioLevel.ts&quot;,&quot;../hosanna-ui-game-samples/src/hosanna-game-examples/hosanario/HosanarioGame.ts&quot;,&quot;../hosanna-ui-game-samples/src/hosanna-game-examples/hosanario/HosanarioCameraTarget.ts&quot;,&quot;../hosanna-ui-game-samples/src/hosanna-game-examples/hosanario/HosanarioDust.ts&quot;,&quot;../hosanna-ui-game-samples/src/hosanna-game-examples/hosanario/HosanarioAssets.ts&quot;],&quot;reviewedBy&quot;:&quot;DIAGRAM-FOLLOW-UP.md and source-aligned documentation review&quot;,&quot;lastVerified&quot;:&quot;2026-07-25&quot;,&quot;sourceVersion&quot;:&quot;games/hosanna-ui@fc15750e54; hosanna-ui-game-samples@7399225fe1; hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a&quot;}</metadata>
+  <defs>
+    <marker id="game-reference-hosanario-arrow-neutral" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9d76bc"/></marker>
+<marker id="game-reference-hosanario-arrow-primary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#7d24d3"/></marker>
+<marker id="game-reference-hosanario-arrow-secondary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#b52690"/></marker>
+<marker id="game-reference-hosanario-arrow-info" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2367a5"/></marker>
+<marker id="game-reference-hosanario-arrow-success" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#27724b"/></marker>
+<marker id="game-reference-hosanario-arrow-warning" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8a5b00"/></marker>
+<marker id="game-reference-hosanario-arrow-danger" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#a13245"/></marker>
+    <filter id="game-reference-hosanario-shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#3622471f"/>
+    </filter>
+    <style>
+      text{font-family:Sora,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#21162c}
+      .diagram-title{font-size:30px;font-weight:700}
+      .diagram-title-compact{font-size:24px;font-weight:700}
+      .diagram-kicker{font-size:13px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;fill:#7d24d3}
+      .card-title{font-size:20px;font-weight:700}
+      .card-title-small{font-size:17px;font-weight:700}
+      .body{font-size:16px;font-weight:400;fill:#665c70}
+      .body-small{font-size:14px;font-weight:400;fill:#665c70}
+      .eyebrow{font-size:12px;font-weight:700;letter-spacing:1px;fill:#695d74}
+      .edge-label{font-size:13px;font-weight:600;fill:#665c70}
+      .lane-title{font-size:17px;font-weight:700}
+      .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;font-weight:500;fill:#21162c}
+    </style>
+  </defs>
+  <rect width="1200" height="716" rx="22" fill="#f8f6fb"/>
+  <rect x="1" y="1" width="1198" height="714" rx="21" fill="none" stroke="#d8c8e6" stroke-width="2"/>
+  <text class="diagram-kicker" x="48" y="42">HOSANNA UI · hosanna game</text>
+  <text class="diagram-title" x="48" y="79">Hosanario: authored level to headless platformer</text>
+
+      <rect x="48" y="112" width="1104" height="146" rx="18" fill="#f3eef8" stroke="#d8c8e6" stroke-width="1.5"/>
+      <rect x="48" y="112" width="190" height="146" rx="18" fill="#e2f0fb"/>
+      <rect x="220" y="112" width="18" height="146" fill="#e2f0fb"/>
+      <text class="lane-title" x="70" y="150">Navigation</text>
+
+
+
+    <g>
+      <rect x="262" y="128" width="209" height="114" rx="16" fill="#e2f0fb" stroke="#2367a5" stroke-width="2"/>
+      <rect x="262" y="128" width="7" height="114" rx="3.5" fill="#2367a5"/>
+      <text class="card-title-small" x="284" y="157" text-anchor="start">Title scene</text>
+
+      <text class="body-small" x="284" y="185" text-anchor="start">paged level chooser</text>
+    </g>
+
+    <g>
+      <rect x="489" y="128" width="209" height="114" rx="16" fill="#e2f0fb" stroke="#2367a5" stroke-width="2"/>
+      <rect x="489" y="128" width="7" height="114" rx="3.5" fill="#2367a5"/>
+      <text class="card-title-small" x="511" y="157" text-anchor="start">Optional overlays</text>
+
+      <text class="body-small" x="511" y="185" text-anchor="start">pair + pick players</text>
+    </g>
+
+    <path d="M475 185 H482" fill="none" stroke="#2367a5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-reference-hosanario-arrow-info)"/>
+
+
+    <g>
+      <rect x="716" y="128" width="209" height="114" rx="16" fill="#e2f0fb" stroke="#2367a5" stroke-width="2"/>
+      <rect x="716" y="128" width="7" height="114" rx="3.5" fill="#2367a5"/>
+      <text class="card-title-small" x="738" y="157" text-anchor="start">Selected level</text>
+
+      <text class="body-small" x="738" y="185" text-anchor="start">replace title</text>
+    </g>
+
+    <path d="M702 185 H709" fill="none" stroke="#2367a5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-reference-hosanario-arrow-info)"/>
+
+
+    <g>
+      <rect x="943" y="128" width="209" height="114" rx="16" fill="#e2f0fb" stroke="#2367a5" stroke-width="2"/>
+      <rect x="943" y="128" width="7" height="114" rx="3.5" fill="#2367a5"/>
+      <text class="card-title-small" x="965" y="157" text-anchor="start">Pause actions</text>
+
+      <text class="body-small" x="965" y="185" text-anchor="start">continue / restart</text>
+<text class="body-small" x="965" y="205" text-anchor="start">choose / quit</text>
+    </g>
+
+    <path d="M929 185 H936" fill="none" stroke="#2367a5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-reference-hosanario-arrow-info)"/>
+
+
+      <rect x="48" y="278" width="1104" height="146" rx="18" fill="#f3eef8" stroke="#d8c8e6" stroke-width="1.5"/>
+      <rect x="48" y="278" width="190" height="146" rx="18" fill="#fbefcf"/>
+      <rect x="220" y="278" width="18" height="146" fill="#fbefcf"/>
+      <text class="lane-title" x="70" y="316">One-time setup</text>
+
+
+
+    <g>
+      <rect x="262" y="294" width="209" height="114" rx="16" fill="#fbefcf" stroke="#8a5b00" stroke-width="2"/>
+      <rect x="262" y="294" width="7" height="114" rx="3.5" fill="#8a5b00"/>
+      <text class="card-title-small" x="284" y="323" text-anchor="start">Prepared level</text>
+
+      <text class="body-small" x="284" y="351" text-anchor="start">one of three maps</text>
+    </g>
+
+    <g>
+      <rect x="489" y="294" width="209" height="114" rx="16" fill="#fbefcf" stroke="#8a5b00" stroke-width="2"/>
+      <rect x="489" y="294" width="7" height="114" rx="3.5" fill="#8a5b00"/>
+      <text class="card-title-small" x="511" y="323" text-anchor="start">Model definition</text>
+
+      <text class="body-small" x="511" y="351" text-anchor="start">objects + zones</text>
+<text class="body-small" x="511" y="371" text-anchor="start">copied once</text>
+    </g>
+
+    <path d="M475 351 H482" fill="none" stroke="#8a5b00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-reference-hosanario-arrow-warning)"/>
+
+
+    <g>
+      <rect x="716" y="294" width="209" height="114" rx="16" fill="#fbefcf" stroke="#8a5b00" stroke-width="2"/>
+      <rect x="716" y="294" width="7" height="114" rx="3.5" fill="#8a5b00"/>
+      <text class="card-title-small" x="738" y="323" text-anchor="start">Gate + builder</text>
+
+      <text class="body-small" x="738" y="351" text-anchor="start">auto terrain</text>
+<text class="body-small" x="738" y="371" text-anchor="start">retained groups</text>
+    </g>
+
+    <path d="M702 351 H709" fill="none" stroke="#8a5b00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-reference-hosanario-arrow-warning)"/>
+
+
+    <g>
+      <rect x="943" y="294" width="209" height="114" rx="16" fill="#fbefcf" stroke="#8a5b00" stroke-width="2"/>
+      <rect x="943" y="294" width="7" height="114" rx="3.5" fill="#8a5b00"/>
+      <text class="card-title-small" x="965" y="323" text-anchor="start">Scene systems</text>
+
+      <text class="body-small" x="965" y="351" text-anchor="start">player pool</text>
+<text class="body-small" x="965" y="371" text-anchor="start">particles + text</text>
+    </g>
+
+    <path d="M929 351 H936" fill="none" stroke="#8a5b00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-reference-hosanario-arrow-warning)"/>
+
+
+      <rect x="48" y="444" width="1104" height="146" rx="18" fill="#f3eef8" stroke="#d8c8e6" stroke-width="1.5"/>
+      <rect x="48" y="444" width="190" height="146" rx="18" fill="#eee3f8"/>
+      <rect x="220" y="444" width="18" height="146" fill="#eee3f8"/>
+      <text class="lane-title" x="70" y="482">Ready frame</text>
+
+
+
+    <g>
+      <rect x="262" y="460" width="209" height="114" rx="16" fill="#eee3f8" stroke="#7d24d3" stroke-width="2"/>
+      <rect x="262" y="460" width="7" height="114" rx="3.5" fill="#7d24d3"/>
+      <text class="card-title-small" x="284" y="489" text-anchor="start">Input state</text>
+
+      <text class="body-small" x="284" y="517" text-anchor="start">retained controls</text>
+    </g>
+
+    <g>
+      <rect x="489" y="460" width="209" height="114" rx="16" fill="#eee3f8" stroke="#7d24d3" stroke-width="2"/>
+      <rect x="489" y="460" width="7" height="114" rx="3.5" fill="#7d24d3"/>
+      <text class="card-title-small" x="511" y="489" text-anchor="start">Headless tick</text>
+
+      <text class="body-small" x="511" y="517" text-anchor="start">same snapshot</text>
+<text class="body-small" x="511" y="537" text-anchor="start">counted events</text>
+    </g>
+
+    <path d="M475 517 H482" fill="none" stroke="#7d24d3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-reference-hosanario-arrow-primary)"/>
+
+
+    <g>
+      <rect x="716" y="460" width="209" height="114" rx="16" fill="#eee3f8" stroke="#7d24d3" stroke-width="2"/>
+      <rect x="716" y="460" width="7" height="114" rx="3.5" fill="#7d24d3"/>
+      <text class="card-title-small" x="738" y="489" text-anchor="start">Scene projection</text>
+
+      <text class="body-small" x="738" y="517" text-anchor="start">follow or snap</text>
+<text class="body-small" x="738" y="537" text-anchor="start">sync groups</text>
+    </g>
+
+    <path d="M702 517 H709" fill="none" stroke="#7d24d3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-reference-hosanario-arrow-primary)"/>
+
+
+    <g>
+      <rect x="943" y="460" width="209" height="114" rx="16" fill="#eee3f8" stroke="#7d24d3" stroke-width="2"/>
+      <rect x="943" y="460" width="7" height="114" rx="3.5" fill="#7d24d3"/>
+      <text class="card-title-small" x="965" y="489" text-anchor="start">World render</text>
+
+      <text class="body-small" x="965" y="517" text-anchor="start">effects + audio</text>
+<text class="body-small" x="965" y="537" text-anchor="start">HUD + telemetry</text>
+    </g>
+
+    <path d="M929 517 H936" fill="none" stroke="#7d24d3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-reference-hosanario-arrow-primary)"/>
+
+
+      <g>
+        <rect x="48" y="618" width="1104" height="74" rx="14" fill="#fbefcf" stroke="#8a5b00" stroke-width="1.5"/>
+        <circle cx="68" cy="641" r="5" fill="#8a5b00"/>
+        <text class="body-small" x="84" y="646" text-anchor="start">Debug zoom can make auto mode choose cached chunks.</text>
+<text class="body-small" x="84" y="667" text-anchor="start">Hosanario does not boot directly into level one and does not force a ring-surface renderer.</text>
+      </g>
+</svg>

@@ -1,0 +1,41 @@
+{
+  "name": "@tantawowa/hosanna-rigs",
+  "version": "0.0.0-private",
+  "private": true,
+  "engines": {
+    "node": ">=24.17.0 <25"
+  },
+  "scripts": {
+    "test:assets:roku": "node runner/verify-roku-asset-rendering.mjs",
+    "test": "node --test test/*.node-test.mjs",
+    "verify": "npm test && node runner/verify-runtime.mjs",
+    "verify:web": "node runner/verify-builds.mjs web",
+    "verify:roku": "node runner/verify-builds.mjs roku",
+    "verify:runtime": "node runner/verify-runtime.mjs",
+    "materialize": "node runner/materialize-runtime.mjs --keep",
+    "test:web": "node runner/launch-web.mjs",
+    "test:journeys:web": "node runner/run-semantic-journeys.mjs"
+  },
+  "dependencies": {
+    "buffer": "6.0.3",
+    "crc": "4.3.2",
+    "crypto-js": "^4.2.0",
+    "dashjs": "^5.0.3",
+    "dayjs": "1.11.13",
+    "fflate": "0.8.3",
+    "hls.js": "1.5.11",
+    "lottie-web": "^5.13.0"
+  },
+  "devDependencies": {
+    "@tantawowa/hosanna-tools": "5.1.1",
+    "@types/crypto-js": "^4.2.2",
+    "@types/node": "^24.5.2",
+    "esbuild": "0.28.2",
+    "playwright": "1.62.1",
+    "sharp": "^0.33.5",
+    "typescript": "5.9.3",
+    "vite": "6.4.3",
+    "vitest": "4.1.11",
+    "@tantawowa/hsc": "1.58.0"
+  }
+}

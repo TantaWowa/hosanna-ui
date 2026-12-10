@@ -1,0 +1,93 @@
+.DS_Store
+build
+assets
+###BrightScript specific
+dist/apps
+out/
+plugins-dist/
+
+#Rooibos generated
+rooibosFunctionMap.brs
+
+### Eclipse project files
+
+.metadata
+bin/
+tmp/
+*.tmp
+*.bak
+*.swp
+*~.nib
+local.properties
+.settings/
+.loadpath
+.recommenders
+
+# Eclipse Core
+.project
+.classpath
+
+# External tool builders
+.externalToolBuilders/
+
+# Locally stored "Eclipse launch configurations"
+*.launch
+
+node_modules/
+out
+**/roku_modules/
+
+!.vscode
+.vscode/.env
+dist/
+bsconfig-tdd.json
+.history
+build-dist/
+build-dist
+bridge-http/
+bridge-lib/
+bridge-targets/
+src/hosanna/bridge-http
+src/hosanna/bridge-lib
+src/hosanna/bridge-targets
+src/hosanna/list
+src/hosanna/list-lib
+
+*-generated-*.*
+**/*-generated-*.*
+
+.prettierrc
+
+src/AsyncManagerCommands.ts
+test-sg-project/src/components/hs_bridge_core.brs
+public/roku.jpg
+
+# Test files directory
+__test_files__/
+
+# 9-patch test generated images (regenerated on each test run)
+__tests__/patch9-verify/generated/
+
+# hosanna sources
+source_*.brs
+source_*.brs.map
+hs_bridge*.brs
+hs_bridge*.brs.map
+platforms/roku/src/assets
+platforms/roku/.vscode/launch.json
+platforms/roku/src/components
+coverage
+*-generated-*.*
+**/*-generated-*.*
+src-generated/**
+.env
+.secrets
+test-quick-release-event.json
+.hrt-state.json
+.claude/
+
+# Tracked package sources that overlap root development-artifact ignores.
+!scripts/debug-mcp-command.mjs
+
+# Generated npm payload; authored starters live at the monorepo root.
+/templates/

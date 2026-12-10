@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="MainScene" extends="Scene">
+    <script type="text/brightscript" uri="pkg:/components/MainScene.brs" />
+    <children>
+        <ComponentLibrary id="StarterComponents" />
+        <Label id="status" translation="[60,60]" width="1160" height="300" wrap="true" text="Loading library..." />
+        <Timer id="deadline" duration="30" repeat="false" />
+    </children>
+</component>

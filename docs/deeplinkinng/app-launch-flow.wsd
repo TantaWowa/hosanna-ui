@@ -1,0 +1,17 @@
+@startuml
+actor User
+participant "main.brs" as MainBRS
+participant "HosannaApp (Scene)" as HosannaApp
+participant "Application" as App
+participant BaseApp
+
+User -> MainBRS : Launch channel
+MainBRS -> HosannaApp : Create main scene
+HosannaApp -> App : Create app instance (extends BaseApp)
+App -> BaseApp : Initialize base app
+
+BaseApp -> BaseApp : Check if user is logged in
+BaseApp -> BaseApp : Determine initial screen\n(launch video, profile selection, etc.)
+BaseApp -> App : Show initial screen
+
+@enduml

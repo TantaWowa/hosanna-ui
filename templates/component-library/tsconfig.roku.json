@@ -1,0 +1,80 @@
+{
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "target": "es2020",
+    "module": "CommonJS",
+    "noResolve": false,
+    "sourceMap": false,
+    "declaration": false,
+    "strict": true,
+    "noImplicitAny": false,
+    "strictNullChecks": false,
+    "experimentalDecorators": true,
+    "preserveConstEnums": true,
+    "downlevelIteration": true,
+    "allowSyntheticDefaultImports": true,
+    "resolveJsonModule": true,
+    "rootDir": "src",
+    "lib": [
+      "es2017",
+      "es2019.array",
+      "es2019.string",
+      "dom"
+    ],
+    "types": [],
+    "typeRoots": [
+      "./src/types"
+    ],
+    "outDir": "dist",
+    "paths": {
+      "@hs-platform/PlatformAppInitializer": [
+        "./src/hosanna-ui/targets/roku/app/AppInitializer.roku.ts"
+      ],
+      "@hs-platform/PlatformTaskAppInitializer": [
+        "./src/hosanna-ui/targets/roku/app/TaskAppInitializer.roku.ts"
+      ],
+      "@hs-generated/*": [
+        "./src-generated/runtime/*"
+      ],
+      "@hs-generated-async/*": [
+        "./src-generated/async/*"
+      ],
+      "@hs-generated-reflection/*": [
+        "./src-generated/reflection/*"
+      ],
+      "@hs-src/*": [
+        "./src/*"
+      ]
+    }
+  },
+  "include": [
+    "src/hosanna-ui/globals.d.ts",
+    "src/library/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "src-generated/types/**",
+    "src-generated/node-library/**",
+    "**/*.test.ts",
+    "**/*.spec.ts",
+    "src/index.ts",
+    "src/hosanna-bridge-targets/web/**",
+    "src/hosanna-ui/targets/web/**",
+    "src/hosanna-ui/targets/browser/**",
+    "**/web/**",
+    "**/browser/**",
+    "**/test-utils.ts"
+  ],
+  "ts-node": {
+    "transpileOnly": true,
+    "compilerOptions": {
+      "lib": [
+        "es2017",
+        "es2019.array",
+        "es2019.string",
+        "dom"
+      ]
+    }
+  }
+}

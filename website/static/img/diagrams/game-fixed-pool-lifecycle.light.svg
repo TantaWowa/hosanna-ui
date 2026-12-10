@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 690" role="img" aria-labelledby="game-fixed-pool-lifecycle-title game-fixed-pool-lifecycle-desc">
+  <title id="game-fixed-pool-lifecycle-title">Fixed logical slots, reused render slots</title>
+  <desc id="game-fixed-pool-lifecycle-desc">Hs2dEntityPool activates and deactivates preallocated logical slots while matching Hs2dSpritePool entries are synchronized, hidden, and reused without frame-time allocation.</desc>
+  <metadata>{&quot;id&quot;:&quot;game-fixed-pool-lifecycle&quot;,&quot;output&quot;:&quot;game-fixed-pool-lifecycle&quot;,&quot;renderer&quot;:&quot;flow&quot;,&quot;docs&quot;:[&quot;docs/hosanna-game/sprites-and-sprite-pools.md&quot;,&quot;docs/hosanna-game/performance-covenant.md&quot;],&quot;sources&quot;:[&quot;docs/hosanna-game/sprites-and-sprite-pools.md&quot;,&quot;docs/hosanna-game/performance-covenant.md&quot;,&quot;../games/hosanna-ui/src/hosanna-game/core/Hs2dEntityPool.ts&quot;,&quot;../games/hosanna-ui/src/hosanna-game/hosanna2d/Hs2dSpritePool.ts&quot;,&quot;../games/hosanna-ui/src/hosanna-game/hosanna2d/Hs2dSpriteLayer.ts&quot;,&quot;../hosanna-ui-game-samples/src/hosanna-game-examples/native-shoot-em-up/VerticalShooterGameLogic.ts&quot;,&quot;../hosanna-ui-game-samples/src/hosanna-game-examples/native-shoot-em-up/VerticalShooterLevelScene.ts&quot;],&quot;reviewedBy&quot;:&quot;DIAGRAM-FOLLOW-UP.md and source-aligned documentation review&quot;,&quot;lastVerified&quot;:&quot;2026-07-25&quot;,&quot;sourceVersion&quot;:&quot;games/hosanna-ui@fc15750e54; hosanna-ui-game-samples@7399225fe1; hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a&quot;}</metadata>
+  <defs>
+    <marker id="game-fixed-pool-lifecycle-arrow-neutral" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9d76bc"/></marker>
+<marker id="game-fixed-pool-lifecycle-arrow-primary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#7d24d3"/></marker>
+<marker id="game-fixed-pool-lifecycle-arrow-secondary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#b52690"/></marker>
+<marker id="game-fixed-pool-lifecycle-arrow-info" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2367a5"/></marker>
+<marker id="game-fixed-pool-lifecycle-arrow-success" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#27724b"/></marker>
+<marker id="game-fixed-pool-lifecycle-arrow-warning" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8a5b00"/></marker>
+<marker id="game-fixed-pool-lifecycle-arrow-danger" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#a13245"/></marker>
+    <filter id="game-fixed-pool-lifecycle-shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#3622471f"/>
+    </filter>
+    <style>
+      text{font-family:Sora,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#21162c}
+      .diagram-title{font-size:30px;font-weight:700}
+      .diagram-title-compact{font-size:24px;font-weight:700}
+      .diagram-kicker{font-size:13px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;fill:#7d24d3}
+      .card-title{font-size:20px;font-weight:700}
+      .card-title-small{font-size:17px;font-weight:700}
+      .body{font-size:16px;font-weight:400;fill:#665c70}
+      .body-small{font-size:14px;font-weight:400;fill:#665c70}
+      .eyebrow{font-size:12px;font-weight:700;letter-spacing:1px;fill:#695d74}
+      .edge-label{font-size:13px;font-weight:600;fill:#665c70}
+      .lane-title{font-size:17px;font-weight:700}
+      .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;font-weight:500;fill:#21162c}
+    </style>
+  </defs>
+  <rect width="1200" height="690" rx="22" fill="#f8f6fb"/>
+  <rect x="1" y="1" width="1198" height="688" rx="21" fill="none" stroke="#d8c8e6" stroke-width="2"/>
+  <text class="diagram-kicker" x="48" y="42">HOSANNA UI · hosanna game</text>
+  <text class="diagram-title" x="48" y="79">Fixed logical slots, reused render slots</text>
+
+    <path d="M311 207 H322" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-fixed-pool-lifecycle-arrow-neutral)"/>
+
+
+    <path d="M593 207 H604" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-fixed-pool-lifecycle-arrow-neutral)"/>
+
+
+    <path d="M875 207 H886" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-fixed-pool-lifecycle-arrow-neutral)"/>
+
+
+    <path d="M1023 307 V338 H177 V366" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-fixed-pool-lifecycle-arrow-neutral)"/>
+
+
+    <path d="M311 469 H322" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-fixed-pool-lifecycle-arrow-neutral)"/>
+
+
+    <path d="M593 469 H604" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-fixed-pool-lifecycle-arrow-neutral)"/>
+
+
+    <g>
+      <rect x="48" y="112" width="258" height="190" rx="16" fill="#e2f0fb" stroke="#2367a5" stroke-width="2"/>
+      <rect x="48" y="112" width="7" height="190" rx="3.5" fill="#2367a5"/>
+      <text class="card-title" x="70" y="148" text-anchor="start">Allocate once</text>
+
+      <text class="body" x="70" y="181" text-anchor="start">create capacity slots</text>
+<text class="body" x="70" y="204" text-anchor="start">active = false</text>
+<text class="body" x="70" y="227" text-anchor="start">sprites hidden</text>
+    </g>
+
+    <g>
+      <rect x="330" y="112" width="258" height="190" rx="16" fill="#eee3f8" stroke="#7d24d3" stroke-width="2"/>
+      <rect x="330" y="112" width="7" height="190" rx="3.5" fill="#7d24d3"/>
+      <text class="card-title" x="352" y="148" text-anchor="start">Activate</text>
+
+      <text class="body" x="352" y="181" text-anchor="start">scan inactive slot</text>
+<text class="body" x="352" y="204" text-anchor="start">initialize in place</text>
+    </g>
+
+    <g>
+      <rect x="612" y="112" width="258" height="190" rx="16" fill="#fbefcf" stroke="#8a5b00" stroke-width="2"/>
+      <rect x="612" y="112" width="7" height="190" rx="3.5" fill="#8a5b00"/>
+      <text class="card-title" x="634" y="148" text-anchor="start">Pool full?</text>
+
+      <text class="body" x="634" y="181" text-anchor="start">drop or defer</text>
+<text class="body" x="634" y="204" text-anchor="start">or reuse oldest</text>
+<text class="body" x="634" y="227" text-anchor="start">by explicit policy</text>
+    </g>
+
+    <g>
+      <rect x="894" y="112" width="258" height="190" rx="16" fill="#eee3f8" stroke="#7d24d3" stroke-width="2"/>
+      <rect x="894" y="112" width="7" height="190" rx="3.5" fill="#7d24d3"/>
+      <text class="card-title" x="916" y="148" text-anchor="start">Update active slots</text>
+
+      <text class="body" x="916" y="181" text-anchor="start">flat retained loop</text>
+<text class="body" x="916" y="204" text-anchor="start">skip inactive entries</text>
+    </g>
+
+    <g>
+      <rect x="48" y="374" width="258" height="190" rx="16" fill="#e1f2e8" stroke="#27724b" stroke-width="2"/>
+      <rect x="48" y="374" width="7" height="190" rx="3.5" fill="#27724b"/>
+      <text class="card-title" x="70" y="410" text-anchor="start">Synchronize sprite</text>
+
+      <text class="body" x="70" y="443" text-anchor="start">same stable index</text>
+<text class="body" x="70" y="466" text-anchor="start">position + frame + data</text>
+    </g>
+
+    <g>
+      <rect x="330" y="374" width="258" height="190" rx="16" fill="#f8e3e7" stroke="#a13245" stroke-width="2"/>
+      <rect x="330" y="374" width="7" height="190" rx="3.5" fill="#a13245"/>
+      <text class="card-title" x="352" y="410" text-anchor="start">Deactivate</text>
+
+      <text class="body" x="352" y="443" text-anchor="start">active = false</text>
+<text class="body" x="352" y="466" text-anchor="start">park sprite</text>
+<text class="body" x="352" y="489" text-anchor="start">disable collision</text>
+    </g>
+
+    <g>
+      <rect x="612" y="374" width="258" height="190" rx="16" fill="#e1f2e8" stroke="#27724b" stroke-width="2"/>
+      <rect x="612" y="374" width="7" height="190" rx="3.5" fill="#27724b"/>
+      <text class="card-title" x="634" y="410" text-anchor="start">Reuse</text>
+
+      <text class="body" x="634" y="443" text-anchor="start">next activation</text>
+<text class="body" x="634" y="466" text-anchor="start">same logical + render</text>
+<text class="body" x="634" y="489" text-anchor="start">slot</text>
+    </g>
+
+      <g>
+        <rect x="48" y="592" width="1104" height="74" rx="14" fill="#fbefcf" stroke="#8a5b00" stroke-width="1.5"/>
+        <circle cx="68" cy="615" r="5" fill="#8a5b00"/>
+        <text class="body-small" x="84" y="620" text-anchor="start">Transient release belongs to Hs2dEntityPool.activate/deactivate.</text>
+<text class="body-small" x="84" y="641" text-anchor="start">Hs2dSpritePool.acquire(id) keeps its ID mapping and has no matching release API.</text>
+      </g>
+</svg>

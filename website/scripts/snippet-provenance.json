@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "sourceRepository": "TantaWowa/hosanna-samples",
+  "sourceRevision": "3809954d5e2efaa0ac04b5ff08aec21cd83b90c0",
+  "snapshotSha256": "52cb90162a2ccfa4f2e5cf7ec0d7fed8d08becef8296079fa843cab9d980ec1a",
+  "mappingSha256": "f71aa0189d2a0273c725f7b46980d2ae86de527ff1a8a2498fccc2c18f2b27cd",
+  "reviewedKeys": [
+    "controls-button",
+    "controls-checkbox",
+    "controls-combobox",
+    "controls-popup",
+    "controls-scrollview",
+    "ui-and-interaction-animations",
+    "ui-and-interaction-animations-viewjson-animator",
+    "ui-and-interaction-focus-management",
+    "ui-and-interaction-primitives-image",
+    "ui-and-interaction-primitives-label",
+    "ui-and-interaction-primitives-rectangle",
+    "ui-and-interaction-primitives-skeleton"
+  ],
+  "sourceFiles": [
+    {
+      "path": "controls/ButtonRig.ts",
+      "sha256": "7765a1d7052263299e5afcbd36d51402d32ad1e59d6e2b133b2002aed7d676a3"
+    },
+    {
+      "path": "controls/CheckBoxRig.ts",
+      "sha256": "6e81df0881231002359399ff7851c6ee467b6858f8bb5b77ad2b89e537d39d3d"
+    },
+    {
+      "path": "controls/ComboBoxRig.ts",
+      "sha256": "279f870aa620a4aa9c881b2f87d6b59ce173a91f149c39d93265add1c1c32b77"
+    },
+    {
+      "path": "rigs/animation/AnimatedRectangle.ts",
+      "sha256": "8d7ba37e8d557e9bb092ddb41252d359b43d63dfefd4a69beccf9bb5d60491b4"
+    },
+    {
+      "path": "rigs/animation/HosannaViewAnimationRig.ts",
+      "sha256": "fc59715849db551d4ef79da2f7ee48e8a2386f4ea479d9c99f1e9fe9ac80f8f6"
+    },
+    {
+      "path": "rigs/controls/ScrollerRig.ts",
+      "sha256": "59d8e7f0c82917f1f845594447d9e7168054da7d9eff8036aecd37601163e18c"
+    },
+    {
+      "path": "rigs/focus/ScrollViewFocusRig.ts",
+      "sha256": "f1a3c7b287777defc708096c43865a18b5b987480be61f24f5a74e17c20a0541"
+    },
+    {
+      "path": "rigs/views/HosannaLabelsRigView.ts",
+      "sha256": "2a75498fc41bc503ab89888d3a5acbb2396c0a26cd3d7e99cc1313bb7e7eb140"
+    },
+    {
+      "path": "rigs/views/ImageRig.ts",
+      "sha256": "00aa466c205c52178cdb7eb51479f91122412cac802a6c7926297c7d3159937e"
+    },
+    {
+      "path": "rigs/views/MeasureRig.ts",
+      "sha256": "bdc41f4add352c4fe0836667f17cb926091d803942bdc83c5a14e51d6fe96879"
+    },
+    {
+      "path": "rigs/views/SkeletonRig.ts",
+      "sha256": "e53536e63bfc990cd7bf2e0f9575e6bc29371cfa9fef002dc31de4dd7fc3af61"
+    },
+    {
+      "path": "rigs/wow-samples/LumenTextToSpeechDetailsPage.ts",
+      "sha256": "9648e6b2a267bd2818fba365a529582ea42c44ec13bab2f340d879779462c510"
+    }
+  ]
+}

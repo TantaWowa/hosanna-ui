@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 Hosanna UI contributors -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 1190" data-aperture-x="40" data-aperture-y="30" data-aperture-width="1920" data-aperture-height="1080" data-device-class="tv-shared">
+  <defs>
+    <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#42464d"/>
+      <stop offset="0.16" stop-color="#14161a"/>
+      <stop offset="1" stop-color="#08090b"/>
+    </linearGradient>
+    <linearGradient id="stand" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4c5057"/>
+      <stop offset="0.5" stop-color="#16181c"/>
+      <stop offset="1" stop-color="#373a40"/>
+    </linearGradient>
+    <mask id="frame-cutout" maskUnits="userSpaceOnUse" x="0" y="0" width="2000" height="1190">
+      <rect x="1" y="1" width="1998" height="1138" rx="28" fill="#fff"/>
+      <rect x="40" y="30" width="1920" height="1080" rx="10" fill="#000"/>
+    </mask>
+  </defs>
+  <rect id="aperture" x="40" y="30" width="1920" height="1080" rx="10" fill="none" pointer-events="none"/>
+  <g data-layer="foreground">
+    <rect x="1" y="1" width="1998" height="1138" rx="28" fill="url(#panel)" mask="url(#frame-cutout)"/>
+    <rect x="40" y="30" width="1920" height="1080" rx="10" fill="none" stroke="#555b64" stroke-width="4"/>
+    <circle cx="1000" cy="1124" r="5" fill="#151b22" stroke="#3f4855" stroke-width="2"/>
+    <path d="M950 1138h100l22 30H928z" fill="url(#stand)"/>
+    <rect x="850" y="1165" width="300" height="24" rx="12" fill="url(#stand)" stroke="#555a62" stroke-width="2"/>
+    <rect x="2" y="2" width="1996" height="1136" rx="27" fill="none" stroke="#696e77" stroke-width="4"/>
+  </g>
+</svg>

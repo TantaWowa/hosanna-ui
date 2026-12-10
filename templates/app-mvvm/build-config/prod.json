@@ -1,0 +1,13 @@
+{
+  "env": "prod",
+  "build": {
+    "stripLogs": true
+  },
+  "remoteDebug": {
+    "isEnabled": false,
+    "isStartServerByDefault": false
+  },
+  "mcp": {
+    "isEnabled": false
+  }
+}

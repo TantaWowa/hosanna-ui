@@ -1,0 +1,38 @@
+{
+  "$comment": "One npm source SDK for native Roku and the browser emulator. Only tracked files selected below enter the package; npm dependencies and metadata are generated for the staged artifact.",
+  "version": 2,
+  "packageName": "@tantawowa/hosanna-ui",
+  "license": "Apache-2.0",
+  "fullSource": {
+    "artifact": "npm-sdk",
+    "include": [
+      "src/hosanna-bridge-core/**",
+      "src/hosanna-bridge-http/**",
+      "src/hosanna-bridge-lib/**",
+      "src/hosanna-bridge-targets/**",
+      "src/hosanna-game/**",
+      "src/hosanna-list/**",
+      "src/hosanna-ui/**",
+      "src/*.d.ts",
+      "platforms/roku/**",
+      "platforms/web/**",
+      "public/device-chrome/v1/**",
+      "hosanna-consumer-dependencies.json",
+      "hosanna.json",
+      "tsconfig.json",
+      "tsconfig.roku.json",
+      "tsconfig.web.json",
+      "tsconfig.browser.json",
+      "scripts/postprocess-core-imports.mjs",
+      "LICENSE",
+      "NOTICE"
+    ],
+    "exclude": [
+      "**/*.test.*",
+      "**/*.spec.*",
+      "**/__test__/**",
+      "**/__tests__/**",
+      "**/.DS_Store"
+    ]
+  }
+}

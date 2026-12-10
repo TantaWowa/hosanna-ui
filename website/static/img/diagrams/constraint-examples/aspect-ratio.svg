@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 657" role="img" aria-labelledby="constraint-aspect-ratio-title constraint-aspect-ratio-desc">
+  <title id="constraint-aspect-ratio-title">Preserve an aspect ratio</title>
+  <desc id="constraint-aspect-ratio-desc">AspectRatio derives one dimension from the other and the declared ratio, preserving the requested shape as the target changes.</desc>
+  <metadata>{&quot;id&quot;:&quot;constraint-aspect-ratio&quot;,&quot;output&quot;:&quot;constraint-examples/aspect-ratio&quot;,&quot;renderer&quot;:&quot;constraint&quot;,&quot;docs&quot;:[&quot;docs/appconfig-and-styles/fragment-constraint-catalog.md&quot;],&quot;sources&quot;:[&quot;docs/appconfig-and-styles/fragment-constraint-catalog.md&quot;,&quot;../hosanna-ui/src/hosanna-ui/lib/FragmentComputed.ts&quot;,&quot;../hosanna-ui/src/hosanna-ui/lib/fragment-constraint-benchmark-fixtures.ts&quot;],&quot;reviewedBy&quot;:&quot;DIAGRAM-FOLLOW-UP.md and source-aligned documentation review&quot;,&quot;lastVerified&quot;:&quot;2026-07-25&quot;,&quot;sourceVersion&quot;:&quot;hosanna-ui@c3f1dcaf6a; hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a; hosanna-ui-samples@56bfc411ea; hosanna-transpiler@619d24f6d7; hosanna-ui/extensions/browser@93c5440d183381bf275c2778047c7aab49b6165a&quot;}</metadata>
+  <defs>
+    <marker id="constraint-aspect-ratio-arrow-neutral" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8d68b5"/></marker>
+<marker id="constraint-aspect-ratio-arrow-primary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#bf92ff"/></marker>
+<marker id="constraint-aspect-ratio-arrow-secondary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#e878cf"/></marker>
+<marker id="constraint-aspect-ratio-arrow-info" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8ec8ff"/></marker>
+<marker id="constraint-aspect-ratio-arrow-success" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#88d7ad"/></marker>
+<marker id="constraint-aspect-ratio-arrow-warning" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#f4cd73"/></marker>
+<marker id="constraint-aspect-ratio-arrow-danger" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#ff9aaa"/></marker>
+    <filter id="constraint-aspect-ratio-shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#03030766"/>
+    </filter>
+    <style>
+      text{font-family:Sora,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#fafafc}
+      .diagram-title{font-size:30px;font-weight:700}
+      .diagram-title-compact{font-size:24px;font-weight:700}
+      .diagram-kicker{font-size:13px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;fill:#bf92ff}
+      .card-title{font-size:20px;font-weight:700}
+      .card-title-small{font-size:17px;font-weight:700}
+      .body{font-size:16px;font-weight:400;fill:#c7c1d0}
+      .body-small{font-size:14px;font-weight:400;fill:#c7c1d0}
+      .eyebrow{font-size:12px;font-weight:700;letter-spacing:1px;fill:#aaa4b7}
+      .edge-label{font-size:13px;font-weight:600;fill:#c7c1d0}
+      .lane-title{font-size:17px;font-weight:700}
+      .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;font-weight:500;fill:#fafafc}
+    </style>
+  </defs>
+  <rect width="1200" height="657" rx="22" fill="#0c0b1a"/>
+  <rect x="1" y="1" width="1198" height="655" rx="21" fill="none" stroke="#4c3c67" stroke-width="2"/>
+  <text class="diagram-kicker" x="48" y="42">HOSANNA UI · fragment constraints</text>
+  <text class="diagram-title" x="48" y="79">Preserve an aspect ratio</text>
+
+      <rect x="48" y="112" width="536" height="340" rx="18" fill="#151423" stroke="#4c3c67" stroke-width="2"/>
+      <text class="card-title-small" x="70" y="146">Compact cell</text>
+      <rect x="118" y="192" width="396" height="210" rx="10" fill="#172c43" stroke="#8ec8ff" stroke-width="2"/>
+      <text class="eyebrow" x="130" y="214">TARGET</text>
+
+
+        <rect x="146" y="288.6" width="190.07999999999998" height="106.92" rx="8" fill="#2b2140" stroke="#bf92ff" stroke-width="3"/>
+        <text class="eyebrow" x="241.04" y="347.06" text-anchor="middle">RESULT</text>
+
+
+
+      <rect x="616" y="112" width="536" height="340" rx="18" fill="#151423" stroke="#4c3c67" stroke-width="2"/>
+      <text class="card-title-small" x="638" y="146">Expanded cell</text>
+      <rect x="686" y="192" width="427.68" height="226.8" rx="10" fill="#172c43" stroke="#8ec8ff" stroke-width="2"/>
+      <text class="eyebrow" x="698" y="214">TARGET</text>
+
+
+        <rect x="714" y="288.6" width="205.2864" height="115.4736" rx="8" fill="#2b2140" stroke="#bf92ff" stroke-width="3"/>
+        <text class="eyebrow" x="816.6432" y="351.33680000000004" text-anchor="middle">RESULT</text>
+
+
+<rect x="48" y="474" width="22" height="22" rx="5" fill="#172c43" stroke="#8ec8ff" stroke-width="2"/><text class="body-small" x="82" y="491">Target/container frame</text>
+<rect x="588" y="474" width="22" height="22" rx="5" fill="#2b2140" stroke="#bf92ff" stroke-width="2"/><text class="body-small" x="622" y="491">Constrained result</text>
+<text class="mono" x="48" y="534">height = width / ratio  ·  or  ·  width = height × ratio</text>
+
+      <g>
+        <rect x="48" y="576" width="1104" height="53" rx="14" fill="#392e18" stroke="#f4cd73" stroke-width="1.5"/>
+        <circle cx="68" cy="599" r="5" fill="#f4cd73"/>
+        <text class="body-small" x="84" y="604" text-anchor="start">The driving dimension must already resolve. Constraint priority determines which value wins when several rules can set the same field.</text>
+      </g>
+</svg>

@@ -1,0 +1,101 @@
+---
+alwaysApply: true
+---
+
+## Workspace purpose
+
+This workspace is dedicated to editing the Hosanna documentation site (Docusaurus) for the Hosanna UI framework.
+
+- Primary repo: `hosanna-website` (this workspace)
+- Sources referenced: `hosanna-ui` and its proof rigs
+- API docs are generated into `hosanna-website/static/api` from the `hosanna-ui` sources
+
+## Where to put content
+
+- Markdown docs live in: `hosanna-website/docs`
+  - Prefer organizing by existing sections (e.g., `ui-and-interaction-*.mdx`, `environment-setup-*.mdx`, etc.)
+  - New topic groups can use subfolders (e.g., `docs/animations/`)
+- API docs output lives in: `hosanna-website/static/api` (auto-generated; do not hand-edit)
+- Sample app runner assets live in: `hosanna-website/static/hosanna-runner`
+
+## Creating/editing docs
+
+- To update an existing page: edit the relevant file in `docs/`
+- To add a new page:
+  1) Create a new `.md` or `.mdx` under `docs/` (or a suitable subfolder)
+  2) Add Docusaurus frontmatter (`id`, `title`, `description`, `sidebar_position` if needed)
+  3) Update `hosanna-website/sidebars.ts` to include it in the left nav
+     - Use either a direct doc id or create a category with `type: 'category'`
+  4) Run `npm start` to preview locally
+
+## Sidebar management
+
+- Sidebar is defined in: `hosanna-website/sidebars.ts`
+- To add a new document to the sidebar:
+  - Add the doc id (file name without extension) to the relevant array/category in `sidebars.ts`
+  - For nested groups, use a `type: 'category'` block with `items: [ ... ]`
+
+Example (add a new animations doc):
+
+```ts
+// sidebars.ts excerpt
+{
+  type: 'category',
+  label: 'Interactions',
+  collapsible: false,
+  items: [
+    'ui-and-interaction-animations',
+    // add new doc ids here, e.g. 'animations/transitions', 'animations/viewjson-animator'
+  ],
+}
+```
+
+## Using examples and sources
+
+- When writing docs, pull code examples from:
+  - `hosanna-ui/src/**` (framework source and example rigs under `hosanna-ui/src/hosanna-ui-examples/rigs/**`)
+- Prefer citing exact code ranges in docs using the code citation format already used in this repo.
+
+## API docs generation
+
+- Command: `npm run _api-types-docs` (regenerates `static/api`)
+- Ensure `hosanna-ui` exists sibling to `hosanna-website`
+- Do not manually edit files in `static/api`
+
+## Sample apps in docs
+
+- Insert sample apps via the SnippetViewer component:
+
+```tsx
+import SnippetViewer from '@site/src/components/shared/SnippetViewer';
+
+<SnippetViewer dataKey='sample-app-name' />
+```
+
+- Update the sample runner bundle after creating apps in `hosanna-ui/src/hosanna-ui-examples/docs`:
+
+```bash
+npm run generate-hosanna-runner
+```
+
+## Style and process
+
+- Write one document at a time unless the user explicitly requests multiple changes
+- Ask for confirmation before editing multiple files or creating multiple docs
+- Keep style consistent with existing docs (headings, code fences with exact ranges, concise explanatory text)
+- Prefer referencing the Hosanna proof rigs to demonstrate APIs
+
+## Configuration files to know
+
+- Site config: `hosanna-website/docusaurus.config.ts`
+- Sidebar: `hosanna-website/sidebars.ts`
+- TypeDoc config: `hosanna-website/typedoc.json`
+
+## Preview locally
+
+```bash
+npm install
+npm start
+```
+
+Open the local site to review changes.

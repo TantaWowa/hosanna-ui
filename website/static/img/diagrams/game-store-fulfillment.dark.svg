@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 776" role="img" aria-labelledby="game-store-fulfillment-title game-store-fulfillment-desc">
+  <title id="game-store-fulfillment-title">Store fulfillment and persistence order</title>
+  <desc id="game-store-fulfillment-desc">Store transactions are matched to packages, deduplicated by a persistent ledger, applied through validated grants, and marked processed only after grant persistence completes.</desc>
+  <metadata>{&quot;id&quot;:&quot;game-store-fulfillment&quot;,&quot;output&quot;:&quot;game-store-fulfillment&quot;,&quot;renderer&quot;:&quot;flow&quot;,&quot;docs&quot;:[&quot;docs/hosanna-game/settings-and-store-fulfillment.md&quot;,&quot;docs/hosanna-game/items-inventory-and-persistence.md&quot;],&quot;sources&quot;:[&quot;docs/hosanna-game/settings-and-store-fulfillment.md&quot;,&quot;docs/hosanna-game/items-inventory-and-persistence.md&quot;,&quot;../games/hosanna-ui/src/hosanna-game/store/Hs2dStoreService.ts&quot;,&quot;../games/hosanna-ui/src/hosanna-game/store/Hs2dStoreFulfillment.ts&quot;,&quot;../games/hosanna-ui/src/hosanna-game/store/Hs2dStoreTypes.ts&quot;,&quot;../games/hosanna-ui/src/hosanna-game/store/Hs2dGameInventoryGrantHandler.ts&quot;,&quot;../games/hosanna-ui/src/hosanna-game/items/GameInventory.ts&quot;,&quot;../hosanna-ui-game-samples/src/hosanna-game-examples/GameInventoryPersistence.ts&quot;],&quot;reviewedBy&quot;:&quot;DIAGRAM-FOLLOW-UP.md and source-aligned documentation review&quot;,&quot;lastVerified&quot;:&quot;2026-07-25&quot;,&quot;sourceVersion&quot;:&quot;games/hosanna-ui@fc15750e54; hosanna-ui-game-samples@7399225fe1; hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a&quot;}</metadata>
+  <defs>
+    <marker id="game-store-fulfillment-arrow-neutral" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8d68b5"/></marker>
+<marker id="game-store-fulfillment-arrow-primary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#bf92ff"/></marker>
+<marker id="game-store-fulfillment-arrow-secondary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#e878cf"/></marker>
+<marker id="game-store-fulfillment-arrow-info" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8ec8ff"/></marker>
+<marker id="game-store-fulfillment-arrow-success" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#88d7ad"/></marker>
+<marker id="game-store-fulfillment-arrow-warning" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#f4cd73"/></marker>
+<marker id="game-store-fulfillment-arrow-danger" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#ff9aaa"/></marker>
+    <filter id="game-store-fulfillment-shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#03030766"/>
+    </filter>
+    <style>
+      text{font-family:Sora,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#fafafc}
+      .diagram-title{font-size:30px;font-weight:700}
+      .diagram-title-compact{font-size:24px;font-weight:700}
+      .diagram-kicker{font-size:13px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;fill:#bf92ff}
+      .card-title{font-size:20px;font-weight:700}
+      .card-title-small{font-size:17px;font-weight:700}
+      .body{font-size:16px;font-weight:400;fill:#c7c1d0}
+      .body-small{font-size:14px;font-weight:400;fill:#c7c1d0}
+      .eyebrow{font-size:12px;font-weight:700;letter-spacing:1px;fill:#aaa4b7}
+      .edge-label{font-size:13px;font-weight:600;fill:#c7c1d0}
+      .lane-title{font-size:17px;font-weight:700}
+      .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;font-weight:500;fill:#fafafc}
+    </style>
+  </defs>
+  <rect width="1200" height="776" rx="22" fill="#0c0b1a"/>
+  <rect x="1" y="1" width="1198" height="774" rx="21" fill="none" stroke="#4c3c67" stroke-width="2"/>
+  <text class="diagram-kicker" x="48" y="42">HOSANNA UI · hosanna game</text>
+  <text class="diagram-title" x="48" y="79">Store fulfillment and persistence order</text>
+
+    <path d="M311 207 H322" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-store-fulfillment-arrow-neutral)"/>
+
+
+    <path d="M593 207 H604" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-store-fulfillment-arrow-neutral)"/>
+
+
+    <path d="M875 207 H886" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-store-fulfillment-arrow-neutral)"/>
+
+
+    <path d="M1023 307 V338 H177 V366" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-store-fulfillment-arrow-neutral)"/>
+
+
+    <path d="M311 469 H322" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-store-fulfillment-arrow-neutral)"/>
+
+
+    <path d="M593 469 H604" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-store-fulfillment-arrow-neutral)"/>
+
+
+    <path d="M875 469 H886" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-store-fulfillment-arrow-neutral)"/>
+
+
+    <g>
+      <rect x="48" y="112" width="258" height="190" rx="16" fill="#172c43" stroke="#8ec8ff" stroke-width="2"/>
+      <rect x="48" y="112" width="7" height="190" rx="3.5" fill="#8ec8ff"/>
+      <text class="card-title" x="70" y="148" text-anchor="start">Purchase or restore</text>
+
+      <text class="body" x="70" y="181" text-anchor="start">provider returns</text>
+<text class="body" x="70" y="204" text-anchor="start">transaction list</text>
+    </g>
+
+    <g>
+      <rect x="330" y="112" width="258" height="190" rx="16" fill="#2b2140" stroke="#bf92ff" stroke-width="2"/>
+      <rect x="330" y="112" width="7" height="190" rx="3.5" fill="#bf92ff"/>
+      <text class="card-title" x="352" y="148" text-anchor="start">Match package</text>
+
+      <text class="body" x="352" y="181" text-anchor="start">product ID → config</text>
+<text class="body" x="352" y="204" text-anchor="start">unknown: skip</text>
+    </g>
+
+    <g>
+      <rect x="612" y="112" width="258" height="190" rx="16" fill="#392e18" stroke="#f4cd73" stroke-width="2"/>
+      <rect x="612" y="112" width="7" height="190" rx="3.5" fill="#f4cd73"/>
+      <text class="card-title" x="634" y="148" text-anchor="start">Deduplicate</text>
+
+      <text class="body" x="634" y="181" text-anchor="start">processed ID: skip</text>
+<text class="body" x="634" y="204" text-anchor="start">restored consumable:</text>
+<text class="body" x="634" y="227" text-anchor="start">skip</text>
+    </g>
+
+    <g>
+      <rect x="894" y="112" width="258" height="190" rx="16" fill="#382039" stroke="#e878cf" stroke-width="2"/>
+      <rect x="894" y="112" width="7" height="190" rx="3.5" fill="#e878cf"/>
+      <text class="card-title" x="916" y="148" text-anchor="start">Scale grants</text>
+
+      <text class="body" x="916" y="181" text-anchor="start">quantity ≥ 1</text>
+<text class="body" x="916" y="204" text-anchor="start">entitlement vs external</text>
+    </g>
+
+    <g>
+      <rect x="48" y="374" width="258" height="190" rx="16" fill="#392e18" stroke="#f4cd73" stroke-width="2"/>
+      <rect x="48" y="374" width="7" height="190" rx="3.5" fill="#f4cd73"/>
+      <text class="card-title" x="70" y="410" text-anchor="start">Validate handler</text>
+
+      <text class="body" x="70" y="443" text-anchor="start">known currency + item</text>
+<text class="body" x="70" y="466" text-anchor="start">missing handler: reject</text>
+    </g>
+
+    <g>
+      <rect x="330" y="374" width="258" height="190" rx="16" fill="#2b2140" stroke="#bf92ff" stroke-width="2"/>
+      <rect x="330" y="374" width="7" height="190" rx="3.5" fill="#bf92ff"/>
+      <text class="card-title" x="352" y="410" text-anchor="start">Apply grants</text>
+
+      <text class="body" x="352" y="443" text-anchor="start">inventory / currency</text>
+<text class="body" x="352" y="466" text-anchor="start">custom callback</text>
+    </g>
+
+    <g>
+      <rect x="612" y="374" width="258" height="190" rx="16" fill="#173527" stroke="#88d7ad" stroke-width="2"/>
+      <rect x="612" y="374" width="7" height="190" rx="3.5" fill="#88d7ad"/>
+      <text class="card-title" x="634" y="410" text-anchor="start">Persist grant state</text>
+
+      <text class="body" x="634" y="443" text-anchor="start">onChanged completes</text>
+<text class="body" x="634" y="466" text-anchor="start">failure stops commit</text>
+    </g>
+
+    <g>
+      <rect x="894" y="374" width="258" height="190" rx="16" fill="#173527" stroke="#88d7ad" stroke-width="2"/>
+      <rect x="894" y="374" width="7" height="190" rx="3.5" fill="#88d7ad"/>
+      <text class="card-title" x="916" y="410" text-anchor="start">Commit store ledger</text>
+
+      <text class="body" x="916" y="443" text-anchor="start">entitlements</text>
+<text class="body" x="916" y="466" text-anchor="start">processed transaction</text>
+<text class="body" x="916" y="489" text-anchor="start">save ledger</text>
+    </g>
+
+      <g>
+        <rect x="48" y="592" width="1104" height="74" rx="14" fill="#172c43" stroke="#8ec8ff" stroke-width="1.5"/>
+        <circle cx="68" cy="615" r="5" fill="#8ec8ff"/>
+        <text class="body-small" x="84" y="620" text-anchor="start">Restore first reconciles subscription entitlements against currently active transactions.</text>
+<text class="body-small" x="84" y="641" text-anchor="start">Ledger changes persist only after grants and their persistence callback succeed.</text>
+      </g>
+
+      <g>
+        <rect x="48" y="678" width="1104" height="74" rx="14" fill="#392e18" stroke="#f4cd73" stroke-width="1.5"/>
+        <circle cx="68" cy="701" r="5" fill="#f4cd73"/>
+        <text class="body-small" x="84" y="706" text-anchor="start">This is ledger-backed idempotence and ordered persistence.</text>
+<text class="body-small" x="84" y="727" text-anchor="start">Inventory persistence and the store ledger are not one cross-store atomic transaction.</text>
+      </g>
+</svg>

@@ -1,0 +1,266 @@
+{
+  "name": "vsc-hosanna-ui",
+  "displayName": "Hosanna-ui",
+  "description": "VS Code extension for Hosanna-ui",
+  "version": "2.0.0",
+  "license": "Apache-2.0",
+  "publisher": "tantawowa",
+  "private": true,
+  "engines": {
+    "vscode": "^1.85.0",
+    "node": ">=24.17.0 <25"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onStartupFinished",
+    "onLanguage:typescript",
+    "onLanguage:typescriptreact",
+    "onLanguage:javascript",
+    "onLanguage:javascriptreact",
+    "onCommand:vsc-hosanna-ui.navigateToRokuCode",
+    "onCommand:vsc-hosanna-ui.navigateToSourceCode",
+    "onCommand:vsc-hosanna-ui.toggleTranspiledCodeSync",
+    "onCommand:vsc-hosanna-ui.reloadSourceMaps",
+    "onCommand:vsc-hosanna-ui.runEnvironmentPreflight",
+    "onCommand:transpiledCodeNavigator.toggleIgnoreWhiteSpaceInSelections",
+    "onCommand:vsc-hosanna-ui.processJsonStyleFiles",
+    "onCommand:vsc-hosanna-ui.lang-extractor",
+    "onCommand:vsc-hosanna-ui.createView",
+    "onCommand:vsc-hosanna-ui.filterJson",
+    "onCommand:vsc-hosanna-ui.goToSymbolInJson"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TantaWowa/hosanna-ui.git",
+    "directory": "extensions/vscode"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "vsc-hosanna-ui.navigateToRokuCode",
+        "title": "Navigate to Roku Code"
+      },
+      {
+        "command": "vsc-hosanna-ui.navigateToSourceCode",
+        "title": "Navigate to Source Code"
+      },
+      {
+        "command": "vsc-hosanna-ui.toggleTranspiledCodeSync",
+        "title": "Toggle Transpiled Code Sync"
+      },
+      {
+        "command": "vsc-hosanna-ui.reloadSourceMaps",
+        "title": "Reload Source Maps"
+      },
+      {
+        "command": "vsc-hosanna-ui.runEnvironmentPreflight",
+        "title": "Run Hosanna UI Environment Check"
+      },
+      {
+        "command": "transpiledCodeNavigator.toggleIgnoreWhiteSpaceInSelections",
+        "title": "Toggle Ignore White Space In Selections"
+      },
+      {
+        "command": "vsc-hosanna-ui.processJsonStyleFiles",
+        "title": "Process JSON Style Files"
+      },
+      {
+        "command": "vsc-hosanna-ui.lang-extractor",
+        "title": "Replace strings with keys"
+      },
+      {
+        "command": "vsc-hosanna-ui.createView",
+        "title": "Create Hosanna View"
+      },
+      {
+        "command": "vsc-hosanna-ui.openDocumentation",
+        "title": "Open Hosanna Documentation"
+      },
+      {
+        "command": "vsc-hosanna-ui.showWelcome",
+        "title": "Show Welcome Screen"
+      },
+      {
+        "command": "vsc-hosanna-ui.openHosannaDocs",
+        "title": "Open Hosanna UI Documentation"
+      },
+      {
+        "command": "vsc-hosanna-ui.openHosannaApi",
+        "title": "Open Hosanna UI API Reference"
+      },
+      {
+        "command": "vsc-hosanna-ui.filterJson",
+        "title": "Filter JSON"
+      },
+      {
+        "command": "vsc-hosanna-ui.goToSymbolInJson",
+        "title": "Go to Symbol in JSON"
+      }
+    ],
+    "keybindings": [],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "vsc-hosanna-ui.createView",
+          "when": "resourceLangId == typescript || resourceLangId == json || resourceScheme == file",
+          "group": "navigation"
+        }
+      ]
+    },
+    "views": {
+      "explorer": [
+        {
+          "id": "hosanna.whatsNew",
+          "name": "What's New",
+          "icon": "$(lightbulb)",
+          "contextualTitle": "Hosanna UI Extension"
+        }
+      ]
+    },
+    "configuration": {
+      "type": "object",
+      "title": "Hosanna UI Settings",
+      "properties": {
+        "vsc-hosanna-ui.buildFolder": {
+          "type": "string",
+          "default": "src/components",
+          "description": "The folder where the build files are located."
+        },
+        "vsc-hosanna-ui.defaultMapLocation": {
+          "type": "string",
+          "default": "",
+          "description": "Optional default folder containing .brs.map files. Checked before auto-detecting from the active file and build folder. Supports absolute paths and paths relative to workspace folders."
+        },
+        "vsc-hosanna-ui.sourceMapRoot": {
+          "type": "string",
+          "default": "",
+          "description": "Optional project root to search for source maps. Leave blank to auto-detect from the active file and open workspace folders. Relative paths are resolved from workspace folders when available."
+        },
+        "transpiledCodeNavigator.ignoreWhiteSpaceInSelections": {
+          "type": "boolean",
+          "default": true,
+          "description": "Ignore white space in selections when navigating."
+        },
+        "vsc-hosanna-ui.propRegex": {
+          "type": "string",
+          "default": "(title|text|name|placeholderText|placeholder|message)\\s*[:=]\\s*(\"[^\"]*\"|'[^']*'|`[^`]*`)",
+          "description": "Regex to match props for language extraction"
+        },
+        "vsc-hosanna-ui.jsonFilePath": {
+          "type": "string",
+          "default": "./assets/meta/app.config.json",
+          "description": "Path to the JSON file for language strings"
+        },
+        "vsc-hosanna-ui.jsonSection": {
+          "type": "string",
+          "default": "translations.en",
+          "description": "Section in JSON file to store keys"
+        },
+        "vsc-hosanna-ui.keyPrefix": {
+          "type": "string",
+          "default": "this.translate('{{locale.",
+          "description": "Prefix to add to keys"
+        },
+        "vsc-hosanna-ui.keySuffix": {
+          "type": "string",
+          "default": "}}')",
+          "description": "Suffix to add to keys"
+        },
+        "vsc-hosanna-ui.switchToJsonFile": {
+          "type": "boolean",
+          "default": false,
+          "description": "Switch to the JSON file after updating it"
+        },
+        "vsc-hosanna-ui.excludeDiagnosticsGlobs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Glob patterns for files to exclude from diagnostics."
+        },
+        "vsc-hosanna-ui.showWelcomeScreen": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the welcome screen when the extension is first installed or updated."
+        },
+        "vsc-hosanna-ui.performance.enableLargeFileOptimizations": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable performance optimizations for large files (prevents blocking on save/typing). When enabled, files exceeding configured limits will skip expensive operations."
+        },
+        "vsc-hosanna-ui.performance.maxLinesForCompletions": {
+          "type": "number",
+          "default": 50000,
+          "description": "Maximum number of lines in a file before completions are disabled. Set to 0 to disable this limit."
+        },
+        "vsc-hosanna-ui.performance.maxFileSizeForCompletions": {
+          "type": "number",
+          "default": 10,
+          "description": "Maximum file size in MB before completions are disabled. Set to 0 to disable this limit."
+        },
+        "vsc-hosanna-ui.performance.maxSymbolsForDocumentSymbols": {
+          "type": "number",
+          "default": 10000,
+          "description": "Maximum number of document symbols returned (prevents blocking save). Set to 0 to disable this limit."
+        },
+        "vsc-hosanna-ui.performance.maxFileSizeForParsing": {
+          "type": "number",
+          "default": 2,
+          "description": "Maximum file size in MB before JSON parsing is skipped. Set to 0 to disable this limit."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "node esbuild.config.mjs",
+    "watch": "node esbuild.config.mjs --watch",
+    "watch-build": "node -e \"const { spawn } = require('child_process'); const child = spawn('node', ['esbuild.config.mjs', '--watch'], { stdio: 'inherit' }); child.stdout?.on('data', (data) => { if (data.toString().includes('Watching for changes')) { process.exit(0); } });\"",
+    "pretest": "npm run compile",
+    "lint": "eslint src --ext ts --ignore-path .eslintignore",
+    "test": "ROLLUP_WASM=1 vitest run",
+    "test:watch": "ROLLUP_WASM=1 vitest",
+    "changelog": "npx ai-changelog-generator --write",
+    "changelog:dry": "npx ai-changelog-generator --dry-run",
+    "package": "node scripts/package.mjs",
+    "release": "bash scripts/release.sh",
+    "publish": "npm run release --",
+    "publish:local": "npm run lint && npm test && npm run package",
+    "unpublish": "echo '⚠️  WARNING: This removes the ENTIRE extension from VS Code marketplace!' && echo 'For version-specific unpublishing, use the web interface:' && echo 'https://marketplace.visualstudio.com/manage/publishers/tantawowa' && echo '' && echo 'To unpublish ENTIRE extension:' && echo 'npx @vscode/vsce unpublish --pat YOUR_TOKEN tantawowa.vsc-hosanna-ui'",
+    "build": "npm run compile",
+    "publish:artifact": "vsce publish --packagePath"
+  },
+  "devDependencies": {
+    "@tantawowa/hosanna-release-tool": "^0.8.0",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^20.11.19",
+    "@types/vscode": "^1.50.0",
+    "@typescript-eslint/eslint-plugin": "^5.62.0",
+    "@typescript-eslint/parser": "^5.62.0",
+    "ai-changelog-generator": "^0.3.0",
+    "esbuild": "^0.25.10",
+    "eslint": "^7.32.0",
+    "resolve-version-number": "^1.0.0",
+    "tslint": "^6.1.3",
+    "vitest": "^1.6.0",
+    "vscode-test": "^1.4.0",
+    "@vscode/vsce": "4.1.0"
+  },
+  "dependencies": {
+    "@vscode/test-cli": "^0.0.11",
+    "jsonc-parser": "^3.2.0",
+    "minimatch": "^10.0.1",
+    "source-map": "^0.7.4",
+    "typescript": "^4.0.3"
+  },
+  "optionalDependencies": {
+    "@rollup/rollup-linux-x64-gnu": "*"
+  },
+  "bugs": {
+    "url": "https://github.com/TantaWowa/hosanna-ui/issues"
+  }
+}

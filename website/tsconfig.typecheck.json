@@ -1,0 +1,30 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@site/*": ["./*"]
+    },
+    "resolveJsonModule": true
+  },
+  "include": [
+    "docusaurus.config.ts",
+    "sidebars.ts",
+    "sidebars-for-docs.ts",
+    "plugins/**/*.js",
+    "scripts/**/*.js",
+    "src/**/*.ts",
+    "src/**/*.tsx"
+  ],
+  "exclude": [
+    ".docusaurus",
+    "build",
+    "node_modules",
+    "src/shared/**",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/*.spec.ts",
+    "**/*.spec.tsx",
+    "**/__tests__/**",
+    "**/test/**"
+  ]
+}

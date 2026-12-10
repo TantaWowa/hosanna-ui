@@ -1,0 +1,295 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 898" role="img" aria-labelledby="regression-testing-architecture-title regression-testing-architecture-desc">
+  <title id="regression-testing-architecture-title">Vitest launch, app control, and reporting have separate owners</title>
+  <desc id="regression-testing-architecture-desc">Global setup owns the target lifecycle and exact readiness handshake, workers own semantic assertions, host transports handle host-only actions, and the reporter assembles evidence.</desc>
+  <metadata>{&quot;id&quot;:&quot;regression-testing-architecture&quot;,&quot;output&quot;:&quot;regression-testing-architecture&quot;,&quot;renderer&quot;:&quot;lanes&quot;,&quot;docs&quot;:[&quot;docs/testing/regression-testing/architecture.md&quot;,&quot;docs/testing/regression-testing/overview.md&quot;],&quot;sources&quot;:[&quot;docs/testing/regression-testing/architecture.md&quot;,&quot;docs/testing/regression-testing/overview.md&quot;,&quot;../hosanna-ui/packages/tools/src/testing/global-setup.ts&quot;,&quot;../hosanna-ui/packages/tools/src/testing/launcher.ts&quot;,&quot;../hosanna-ui/packages/tools/src/testing/vitest-fixture.mts&quot;,&quot;../hosanna-ui/packages/tools/src/testing/client.ts&quot;,&quot;../hosanna-ui/packages/tools/src/testing/vitest-reporter.mts&quot;,&quot;../hosanna-ui/packages/tools/src/testing/types.ts&quot;,&quot;../hosanna-ui-samples/integration/hosanna-test.config.ts&quot;,&quot;../hosanna-ui-samples/integration/fixture.ts&quot;,&quot;../hosanna-ui-samples/integration/global-setup.ts&quot;],&quot;reviewedBy&quot;:&quot;DIAGRAM-FOLLOW-UP.md and source-aligned documentation review&quot;,&quot;lastVerified&quot;:&quot;2026-07-25&quot;,&quot;sourceVersion&quot;:&quot;hosanna-ui@c3f1dcaf6a; hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a; hosanna-ui-samples@56bfc411ea; hosanna-transpiler@619d24f6d7; hosanna-ui/extensions/browser@93c5440d183381bf275c2778047c7aab49b6165a&quot;}</metadata>
+  <defs>
+    <marker id="regression-testing-architecture-arrow-neutral" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9d76bc"/></marker>
+<marker id="regression-testing-architecture-arrow-primary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#7d24d3"/></marker>
+<marker id="regression-testing-architecture-arrow-secondary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#b52690"/></marker>
+<marker id="regression-testing-architecture-arrow-info" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2367a5"/></marker>
+<marker id="regression-testing-architecture-arrow-success" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#27724b"/></marker>
+<marker id="regression-testing-architecture-arrow-warning" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8a5b00"/></marker>
+<marker id="regression-testing-architecture-arrow-danger" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#a13245"/></marker>
+    <filter id="regression-testing-architecture-shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#3622471f"/>
+    </filter>
+    <style>
+      text{font-family:Sora,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#21162c}
+      .diagram-title{font-size:30px;font-weight:700}
+      .diagram-title-compact{font-size:24px;font-weight:700}
+      .diagram-kicker{font-size:13px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;fill:#7d24d3}
+      .card-title{font-size:20px;font-weight:700}
+      .card-title-small{font-size:17px;font-weight:700}
+      .body{font-size:16px;font-weight:400;fill:#665c70}
+      .body-small{font-size:14px;font-weight:400;fill:#665c70}
+      .eyebrow{font-size:12px;font-weight:700;letter-spacing:1px;fill:#695d74}
+      .edge-label{font-size:13px;font-weight:600;fill:#665c70}
+      .lane-title{font-size:17px;font-weight:700}
+      .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;font-weight:500;fill:#21162c}
+    </style>
+  </defs>
+  <rect width="1200" height="898" rx="22" fill="#f8f6fb"/>
+  <rect x="1" y="1" width="1198" height="896" rx="21" fill="none" stroke="#d8c8e6" stroke-width="2"/>
+  <text class="diagram-kicker" x="48" y="42">HOSANNA UI · testing</text>
+  <text class="diagram-title-compact" x="48" y="79">Vitest launch, app control, and reporting have separate owners</text>
+
+      <rect x="48" y="112" width="1104" height="150" rx="18" fill="#f3eef8" stroke="#d8c8e6" stroke-width="1.5"/>
+      <rect x="48" y="112" width="190" height="150" rx="18" fill="#eee3f8"/>
+      <rect x="220" y="112" width="18" height="150" fill="#eee3f8"/>
+      <text class="lane-title" x="70" y="150">Global setup</text>
+      <text class="body-small" x="70" y="178" text-anchor="start">target owner</text>
+
+
+    <g>
+      <rect x="262" y="128" width="163.6" height="118" rx="16" fill="#eee3f8" stroke="#7d24d3" stroke-width="2"/>
+      <rect x="262" y="128" width="7" height="118" rx="3.5" fill="#7d24d3"/>
+      <text class="card-title-small" x="284" y="157" text-anchor="start">Vitest setup</text>
+
+      <text class="body-small" x="284" y="185" text-anchor="start">create launcher</text>
+    </g>
+
+    <g>
+      <rect x="443.6" y="128" width="163.6" height="118" rx="16" fill="#eee3f8" stroke="#7d24d3" stroke-width="2"/>
+      <rect x="443.6" y="128" width="7" height="118" rx="3.5" fill="#7d24d3"/>
+      <text class="card-title-small" x="465.6" y="157" text-anchor="start">Reserve</text>
+
+      <text class="body-small" x="465.6" y="185" text-anchor="start">lock + ports</text>
+    </g>
+
+    <path d="M429.6 187 H436.6" fill="none" stroke="#7d24d3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#regression-testing-architecture-arrow-primary)"/>
+
+
+    <g>
+      <rect x="625.2" y="128" width="163.6" height="118" rx="16" fill="#eee3f8" stroke="#7d24d3" stroke-width="2"/>
+      <rect x="625.2" y="128" width="7" height="118" rx="3.5" fill="#7d24d3"/>
+      <text class="card-title-small" x="647.2" y="157" text-anchor="start">Start target</text>
+
+      <text class="body-small" x="647.2" y="185" text-anchor="start">proxy + hst run</text>
+    </g>
+
+    <path d="M611.2 187 H618.2" fill="none" stroke="#7d24d3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#regression-testing-architecture-arrow-primary)"/>
+
+
+    <g>
+      <rect x="806.8" y="128" width="163.6" height="118" rx="16" fill="#eee3f8" stroke="#7d24d3" stroke-width="2"/>
+      <rect x="806.8" y="128" width="7" height="118" rx="3.5" fill="#7d24d3"/>
+      <text class="card-title-small" x="828.8" y="157" text-anchor="start">Handshake</text>
+
+      <text class="body-small" x="828.8" y="185" text-anchor="start">appId +</text>
+<text class="body-small" x="828.8" y="205" text-anchor="start">testRunId</text>
+<text class="body-small" x="828.8" y="225" text-anchor="start">phase ready</text>
+    </g>
+
+    <path d="M792.8000000000001 187 H799.8" fill="none" stroke="#7d24d3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#regression-testing-architecture-arrow-primary)"/>
+
+
+    <g>
+      <rect x="988.4" y="128" width="163.6" height="118" rx="16" fill="#e1f2e8" stroke="#27724b" stroke-width="2"/>
+      <rect x="988.4" y="128" width="7" height="118" rx="3.5" fill="#27724b"/>
+      <text class="card-title-small" x="1010.4" y="157" text-anchor="start">Descriptor</text>
+
+      <text class="body-small" x="1010.4" y="185" text-anchor="start">inject run.json</text>
+    </g>
+
+    <path d="M974.4 187 H981.4" fill="none" stroke="#7d24d3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#regression-testing-architecture-arrow-primary)"/>
+
+
+      <rect x="48" y="282" width="1104" height="150" rx="18" fill="#f3eef8" stroke="#d8c8e6" stroke-width="1.5"/>
+      <rect x="48" y="282" width="190" height="150" rx="18" fill="#e2f0fb"/>
+      <rect x="220" y="282" width="18" height="150" fill="#e2f0fb"/>
+      <text class="lane-title" x="70" y="320">Test worker</text>
+      <text class="body-small" x="70" y="348" text-anchor="start">semantic API</text>
+
+
+    <g>
+      <rect x="262" y="298" width="163.6" height="118" rx="16" fill="#e2f0fb" stroke="#2367a5" stroke-width="2"/>
+      <rect x="262" y="298" width="7" height="118" rx="3.5" fill="#2367a5"/>
+      <text class="card-title-small" x="284" y="327" text-anchor="start">Vitest</text>
+<text class="card-title-small" x="284" y="347" text-anchor="start">fixture</text>
+
+      <text class="body-small" x="284" y="375" text-anchor="start">create hs</text>
+    </g>
+
+    <g>
+      <rect x="443.6" y="298" width="163.6" height="118" rx="16" fill="#e2f0fb" stroke="#2367a5" stroke-width="2"/>
+      <rect x="443.6" y="298" width="7" height="118" rx="3.5" fill="#2367a5"/>
+      <text class="card-title-small" x="465.6" y="327" text-anchor="start">Test client</text>
+
+      <text class="body-small" x="465.6" y="355" text-anchor="start">apply</text>
+<text class="body-small" x="465.6" y="375" text-anchor="start">precondition</text>
+    </g>
+
+    <path d="M429.6 357 H436.6" fill="none" stroke="#2367a5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#regression-testing-architecture-arrow-info)"/>
+
+
+    <g>
+      <rect x="625.2" y="298" width="163.6" height="118" rx="16" fill="#e2f0fb" stroke="#2367a5" stroke-width="2"/>
+      <rect x="625.2" y="298" width="7" height="118" rx="3.5" fill="#2367a5"/>
+      <text class="card-title-small" x="647.2" y="327" text-anchor="start">App command</text>
+
+      <text class="body-small" x="647.2" y="355" text-anchor="start">semantic</text>
+<text class="body-small" x="647.2" y="375" text-anchor="start">locator</text>
+    </g>
+
+    <path d="M611.2 357 H618.2" fill="none" stroke="#2367a5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#regression-testing-architecture-arrow-info)"/>
+
+
+    <g>
+      <rect x="806.8" y="298" width="163.6" height="118" rx="16" fill="#e2f0fb" stroke="#2367a5" stroke-width="2"/>
+      <rect x="806.8" y="298" width="7" height="118" rx="3.5" fill="#2367a5"/>
+      <text class="card-title-small" x="828.8" y="327" text-anchor="start">Assertion</text>
+
+      <text class="body-small" x="828.8" y="355" text-anchor="start">runtime state</text>
+    </g>
+
+    <path d="M792.8000000000001 357 H799.8" fill="none" stroke="#2367a5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#regression-testing-architecture-arrow-info)"/>
+
+
+    <g>
+      <rect x="988.4" y="298" width="163.6" height="118" rx="16" fill="#e1f2e8" stroke="#27724b" stroke-width="2"/>
+      <rect x="988.4" y="298" width="7" height="118" rx="3.5" fill="#27724b"/>
+      <text class="card-title-small" x="1010.4" y="327" text-anchor="start">Hooks</text>
+
+      <text class="body-small" x="1010.4" y="355" text-anchor="start">failure +</text>
+<text class="body-small" x="1010.4" y="375" text-anchor="start">finish</text>
+    </g>
+
+    <path d="M974.4 357 H981.4" fill="none" stroke="#2367a5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#regression-testing-architecture-arrow-info)"/>
+
+
+      <rect x="48" y="452" width="1104" height="150" rx="18" fill="#f3eef8" stroke="#d8c8e6" stroke-width="1.5"/>
+      <rect x="48" y="452" width="190" height="150" rx="18" fill="#fbefcf"/>
+      <rect x="220" y="452" width="18" height="150" fill="#fbefcf"/>
+      <text class="lane-title" x="70" y="490">Host-only action</text>
+      <text class="body-small" x="70" y="518" text-anchor="start">capability-gated</text>
+
+
+    <g>
+      <rect x="262" y="468" width="163.6" height="118" rx="16" fill="#fbefcf" stroke="#8a5b00" stroke-width="2"/>
+      <rect x="262" y="468" width="7" height="118" rx="3.5" fill="#8a5b00"/>
+      <text class="card-title-small" x="284" y="497" text-anchor="start">Request</text>
+
+      <text class="body-small" x="284" y="525" text-anchor="start">image · input</text>
+<text class="body-small" x="284" y="545" text-anchor="start">lifecycle ·</text>
+<text class="body-small" x="284" y="565" text-anchor="start">video</text>
+    </g>
+
+    <g>
+      <rect x="443.6" y="468" width="163.6" height="118" rx="16" fill="#fbefcf" stroke="#8a5b00" stroke-width="2"/>
+      <rect x="443.6" y="468" width="7" height="118" rx="3.5" fill="#8a5b00"/>
+      <text class="card-title-small" x="465.6" y="497" text-anchor="start">Capability</text>
+
+      <text class="body-small" x="465.6" y="525" text-anchor="start">target support</text>
+    </g>
+
+    <path d="M429.6 527 H436.6" fill="none" stroke="#8a5b00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#regression-testing-architecture-arrow-warning)"/>
+
+
+    <g>
+      <rect x="625.2" y="468" width="163.6" height="118" rx="16" fill="#fbefcf" stroke="#8a5b00" stroke-width="2"/>
+      <rect x="625.2" y="468" width="7" height="118" rx="3.5" fill="#8a5b00"/>
+      <text class="card-title-small" x="647.2" y="497" text-anchor="start">Transport</text>
+
+      <text class="body-small" x="647.2" y="525" text-anchor="start">Playwright /</text>
+<text class="body-small" x="647.2" y="545" text-anchor="start">CDP</text>
+<text class="body-small" x="647.2" y="565" text-anchor="start">ECP / developer</text>
+<text class="body-small" x="647.2" y="585" text-anchor="start">API</text>
+    </g>
+
+    <path d="M611.2 527 H618.2" fill="none" stroke="#8a5b00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#regression-testing-architecture-arrow-warning)"/>
+
+
+    <g>
+      <rect x="806.8" y="468" width="163.6" height="118" rx="16" fill="#fbefcf" stroke="#8a5b00" stroke-width="2"/>
+      <rect x="806.8" y="468" width="7" height="118" rx="3.5" fill="#8a5b00"/>
+      <text class="card-title-small" x="828.8" y="497" text-anchor="start">Host</text>
+<text class="card-title-small" x="828.8" y="517" text-anchor="start">operation</text>
+
+      <text class="body-small" x="828.8" y="545" text-anchor="start">outside app</text>
+<text class="body-small" x="828.8" y="565" text-anchor="start">plane</text>
+    </g>
+
+    <path d="M792.8000000000001 527 H799.8" fill="none" stroke="#8a5b00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#regression-testing-architecture-arrow-warning)"/>
+
+
+    <g>
+      <rect x="988.4" y="468" width="163.6" height="118" rx="16" fill="#e1f2e8" stroke="#27724b" stroke-width="2"/>
+      <rect x="988.4" y="468" width="7" height="118" rx="3.5" fill="#27724b"/>
+      <text class="card-title-small" x="1010.4" y="497" text-anchor="start">Result</text>
+
+      <text class="body-small" x="1010.4" y="525" text-anchor="start">artifact or</text>
+<text class="body-small" x="1010.4" y="545" text-anchor="start">state</text>
+    </g>
+
+    <path d="M974.4 527 H981.4" fill="none" stroke="#8a5b00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#regression-testing-architecture-arrow-warning)"/>
+
+
+      <rect x="48" y="622" width="1104" height="150" rx="18" fill="#f3eef8" stroke="#d8c8e6" stroke-width="1.5"/>
+      <rect x="48" y="622" width="190" height="150" rx="18" fill="#f8e5f3"/>
+      <rect x="220" y="622" width="18" height="150" fill="#f8e5f3"/>
+      <text class="lane-title" x="70" y="660">Reporter</text>
+      <text class="body-small" x="70" y="688" text-anchor="start">artifact owner</text>
+
+
+    <g>
+      <rect x="262" y="638" width="163.6" height="118" rx="16" fill="#f8e5f3" stroke="#b52690" stroke-width="2"/>
+      <rect x="262" y="638" width="7" height="118" rx="3.5" fill="#b52690"/>
+      <text class="card-title-small" x="284" y="667" text-anchor="start">Vitest</text>
+<text class="card-title-small" x="284" y="687" text-anchor="start">result</text>
+
+      <text class="body-small" x="284" y="715" text-anchor="start">status + error</text>
+    </g>
+
+    <g>
+      <rect x="443.6" y="638" width="163.6" height="118" rx="16" fill="#f8e5f3" stroke="#b52690" stroke-width="2"/>
+      <rect x="443.6" y="638" width="7" height="118" rx="3.5" fill="#b52690"/>
+      <text class="card-title-small" x="465.6" y="667" text-anchor="start">Proof</text>
+<text class="card-title-small" x="465.6" y="687" text-anchor="start">records</text>
+
+      <text class="body-small" x="465.6" y="715" text-anchor="start">attach evidence</text>
+    </g>
+
+    <path d="M429.6 697 H436.6" fill="none" stroke="#b52690" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#regression-testing-architecture-arrow-secondary)"/>
+
+
+    <g>
+      <rect x="625.2" y="638" width="163.6" height="118" rx="16" fill="#f8e5f3" stroke="#b52690" stroke-width="2"/>
+      <rect x="625.2" y="638" width="7" height="118" rx="3.5" fill="#b52690"/>
+      <text class="card-title-small" x="647.2" y="667" text-anchor="start">report.json</text>
+
+      <text class="body-small" x="647.2" y="695" text-anchor="start">machine-readable</text>
+    </g>
+
+    <path d="M611.2 697 H618.2" fill="none" stroke="#b52690" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#regression-testing-architecture-arrow-secondary)"/>
+
+
+    <g>
+      <rect x="806.8" y="638" width="163.6" height="118" rx="16" fill="#f8e5f3" stroke="#b52690" stroke-width="2"/>
+      <rect x="806.8" y="638" width="7" height="118" rx="3.5" fill="#b52690"/>
+      <text class="card-title-small" x="828.8" y="667" text-anchor="start">report.html</text>
+
+      <text class="body-small" x="828.8" y="695" text-anchor="start">self-contained</text>
+    </g>
+
+    <path d="M792.8000000000001 697 H799.8" fill="none" stroke="#b52690" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#regression-testing-architecture-arrow-secondary)"/>
+
+
+    <g>
+      <rect x="988.4" y="638" width="163.6" height="118" rx="16" fill="#e1f2e8" stroke="#27724b" stroke-width="2"/>
+      <rect x="988.4" y="638" width="7" height="118" rx="3.5" fill="#27724b"/>
+      <text class="card-title-small" x="1010.4" y="667" text-anchor="start">Latest</text>
+<text class="card-title-small" x="1010.4" y="687" text-anchor="start">pointers</text>
+
+      <text class="body-small" x="1010.4" y="715" text-anchor="start">completed run</text>
+    </g>
+
+    <path d="M974.4 697 H981.4" fill="none" stroke="#b52690" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#regression-testing-architecture-arrow-secondary)"/>
+
+
+      <g>
+        <rect x="48" y="800" width="1104" height="74" rx="14" fill="#e2f0fb" stroke="#2367a5" stroke-width="1.5"/>
+        <circle cx="68" cy="823" r="5" fill="#2367a5"/>
+        <text class="body-small" x="84" y="828" text-anchor="start">Global teardown stops the owned target and transports. Web simulator host work uses Playwright/CDP; Roku uses ECP and developer</text>
+<text class="body-small" x="84" y="849" text-anchor="start">interfaces.</text>
+      </g>
+</svg>

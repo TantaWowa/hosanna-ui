@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="HosannaApp" extends="Scene">
+  <interface>
+    <function name="hosanna_app_init" />
+    <function name="hs_app_tick" />
+    <function name="hs_onSystemEvent" />
+    <function name="hs_onCurrentDesignResolutionChanged" />
+    <field id="maincommand" type="assocarray" />
+  </interface>
+
+  <script type="text/brightscript" uri="pkg:/components/hs_bridge_core.brs" />
+  <!-- Hosanna script imports for the UI -->
+  <!-- HOSANNA_SCRIPT_IMPORTS -->
+  <children>
+    <!-- Cover the initial scene until BaseApp establishes its black background. -->
+    <Rectangle id="hs_startupBackdrop" width="1920" height="1080" color="0x000000FF" />
+  </children>
+</component>

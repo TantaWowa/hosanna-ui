@@ -1,0 +1,262 @@
+@startuml Remote Debugger Class Diagram
+
+title Remote Debugger Architecture
+
+package "Core Components" as Core {
+    class RemoteDebugClient {
+        - app: BaseApp
+        - scene: ISGNScene
+        - wsClient: IWebSocketClient
+        - debugUrl: string
+        - isConnected: boolean
+        - reconnectAttempts: number
+
+        + configure(app: BaseApp): void
+        + connect(ip: string, port: number): void
+        + disconnect(): void
+        + getIsConnected(): boolean
+        + processRemoteDebugCommand(command: IRemoteDebugCommand): void
+        + sendExternalDebugResponse(command: RemoteDebugCommand, data: JsonData): void
+
+        - send(data: JsonData): void
+        - sendDebugResponse(command: RemoteDebugCommand, data: JsonData): void
+        - onWsOpen(event: IROSGNodeEvent): void
+        - onWsClose(event: IROSGNodeEvent): void
+        - onWsMessage(event: IROSGNodeEvent): void
+        - onWsError(event: IROSGNodeEvent): void
+    }
+
+    class BaseApp {
+        - remoteDebugClient: RemoteDebugClient
+        - rootView: BaseView
+        - focusManager: IFocusManager
+        - textToSpeechManager: ITextToSpeechManager
+
+        + connectRemoteDebugClient(isWeb?: boolean): void
+        + processRemoteDebugCommand(command: IRemoteDebugCommand): void
+        + getSubView(id: string, recursive?: boolean): BaseView
+
+        - loadDebugFlags(): DebugConfig
+    }
+
+    interface IRemoteDebugCommand {
+        + id?: string
+        + command: RemoteDebugCommand
+        + message?: string
+    }
+
+    enum RemoteDebugCommand {
+        GetHsViews
+        GetHsViewById
+        SetHSFields
+        GetSGViews
+        GetSGViewById
+        SetSGFields
+        GetCollectionView
+        GetCollectionViewRowDetails
+        SetCollectionViewFields
+        RefreshCollectionView
+        GetIOC
+        GetIoCDetails
+        SetIoCFields
+        GetRegistry
+        UpdateRegistry
+        ClearRegistry
+        AddRegistryItem
+        SendEvent
+        SelectItem
+        HighlightElementById
+        HighlightItem
+        StartHighlighting
+        StopHighlighting
+        GetTextToSpeech
+        ToggleTextToSpeech
+        GetFragment
+        SetFocusedView
+        SetHibernate
+        SetWakeUp
+        SimulateKeyEvent
+    }
+}
+
+package "WebSocket Communication" as WS {
+    interface IWebSocketClient {
+        + on_open: JsonData
+        + on_close: string
+        + on_message: JsonData
+        + on_error: JsonData
+        + ready_state: number
+        + protocols: string[]
+        + headers: string[]
+        + open: string
+        + send: string[]
+        + close: any[]
+    }
+
+    class WebSocketClient {
+        + observeFieldScoped(field: string, callback: Function): void
+        + unobserveFieldScoped(field: string): void
+    }
+}
+
+package "Command Handlers & Data" as Handlers {
+    class RemoteDebugAPI {
+        + {static} getHSTreeData(view: BaseView): JsonData
+        + {static} setHSField(data: any, view: BaseView): Result
+        + {static} getRemoteSGViewData(scene: ISGNScene): any
+        + {static} updateSGFields(data: any, scene: ISGNScene): Result
+        + {static} getRemoteIoCDataTree(): JsonData
+        + {static} getRemoteIoCDataById(data: any): JsonData
+        + {static} updateIoCField(data: any): Result
+        + {static} getRegistryView(registry: IDeviceRegistry): JsonData
+        + {static} updateRegistry(key: string, value: any, registry: IDeviceRegistry): void
+        + {static} clearRegistry(registry: IDeviceRegistry): Result
+        + {static} getCollectionViewData(view: BaseView): JsonData
+        + {static} getCollectionViewRowDetails(data: any, view: BaseView): any
+        + {static} updateCollectionViewRowFields(data: any, view: BaseView): Result
+        + {static} refreshCollectionView(view: BaseView): Result
+        + {static} selectHsElementByHid(hid: string, view: BaseView): void
+        + {static} selectSGElementById(node: any): void
+        + {static} highlightHsElementByHid(hid: string | null, view: BaseView): void
+        + {static} highlightSGElementById(node: any): void
+        + {static} startHighlighting(): void
+        + {static} stopHighlighting(): void
+        + {static} getHighlightItem(x: number, y: number, view: BaseView): void
+        + {static} getHighlightItemSelect(coords: any, view: BaseView): string
+        + {static} findElementAtCoordinates(x: number, y: number, view: BaseView): BaseView
+        + {static} simulatePressOKById(id: string, view: BaseView): void
+        + {static} simulatePressOKByCoordinates(x: number, y: number, view: BaseView): void
+        + {static} getTextToSpeechData(): JsonData
+        + {static} getFragmentData(view: BaseView): JsonData
+        + {static} getErrorsList(): any[]
+        + {static} safe_get_path_not_nested(path: string, obj: any): JsonData
+        + {static} safe_set_path(path: string, field: string, value: any, obj: any): Result
+        + {static} deepCopySafe(value: any, depth: number, maxDepth: number): any
+    }
+}
+
+package "UI Framework" as UI {
+    class BaseView {
+        + id: string
+        + _hid: string
+        + visible: boolean
+        + children: BaseView[]
+        + subViews: BaseView[]
+        + parent: BaseView
+        + canReceiveFocus: boolean
+
+        + getBoundsInApp(): I2DRectangle
+        + getSubView(id: string, recursive?: boolean): BaseView
+        + onKeyEvent(event: KeyEvent): boolean
+        + setState(state: any): void
+        + hibernateView(): void
+        + wakeView(): void
+    }
+
+    class CollectionView {
+        + focusedIndices: [number, number]
+        + getRows(): any[]
+        + getRowForIndex(index: number): any
+        + refreshVisibleRows(): void
+    }
+
+    interface IFocusManager {
+        + setFocus(view: BaseView, force?: boolean): void
+        + focusedView: BaseView
+    }
+
+    interface ITextToSpeechManager {
+        + getEnabled(): boolean
+        + setEnabled(enabled: boolean): void
+        + getDebugState(): any
+    }
+}
+
+package "SceneGraph" as SG {
+    interface ISGNScene {
+        + findNode(id: string): ISGNNode
+        + getChildren(start: number, count: number): ISGNNode[]
+    }
+
+    interface ISGNNode {
+        + id: string
+        + subtype(): string
+        + getFields(): string[]
+        + getField(field: string): any
+        + setField(field: string, value: any): void
+        + getChildren(start: number, count: number): ISGNNode[]
+        + translation: number[]
+        + width: number
+        + height: number
+        + opacity: number
+        + scale: number[]
+        + localBoundingRect(): any
+    }
+}
+
+package "IoC & Services" as IoC {
+    interface IDeviceRegistry {
+        + readAll(): JsonData
+        + read(section: string, key: string): any
+        + write(section: string, key: string, value: any): void
+        + delete(section: string, key: string): void
+        + deleteAll(): void
+    }
+
+    interface IViewManager {
+        + getViewsWithErrors(): BaseView[]
+    }
+
+    interface IViewFragmentProvider {
+        + getFragmentCounts(): JsonData
+    }
+}
+
+package "External Components" as External {
+    class "Browser Extension" as BrowserExt
+    class "Proxy Server" as Proxy
+    class "NativeDebugHighlighter" as Highlighter
+}
+
+' Relationships
+RemoteDebugClient --> BaseApp: configures
+RemoteDebugClient --> IWebSocketClient: communicates
+RemoteDebugClient --> RemoteDebugAPI: uses handlers
+BaseApp --> RemoteDebugClient: owns
+BaseApp --> IFocusManager: injects
+BaseApp --> ITextToSpeechManager: injects
+BaseApp --> IDeviceRegistry: uses
+BaseApp --> BaseView: rootView
+
+RemoteDebugAPI --> BaseView: inspects
+RemoteDebugAPI --> ISGNScene: inspects
+RemoteDebugAPI --> IDeviceRegistry: reads/writes
+RemoteDebugAPI --> IFocusManager: controls focus
+RemoteDebugAPI --> ITextToSpeechManager: controls TTS
+RemoteDebugAPI --> IViewManager: gets error views
+RemoteDebugAPI --> IViewFragmentProvider: gets fragments
+
+CollectionView --|> BaseView: extends
+BaseView --> BaseView: parent/child relationship
+
+BrowserExt --> Proxy: connects to
+Proxy --> RemoteDebugClient: routes commands
+RemoteDebugClient --> Proxy: sends responses
+
+Highlighter --> RemoteDebugAPI: used for highlighting
+
+note right of RemoteDebugClient
+    Main orchestrator for remote debugging.
+    Handles WebSocket communication and
+    routes commands to appropriate handlers.
+end note
+
+note bottom of RemoteDebugCommand
+    Enum containing all available debug commands.
+    Commands are grouped by functionality:
+    - Hosanna Panel, SceneGraph Panel
+    - CollectionView, IoC, Registry
+    - Highlighting, Events, TTS, etc.
+end note
+
+@enduml

@@ -1,0 +1,44 @@
+{
+  "name": "__APP_NAME__",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A Hosanna UI application for Roku and its browser emulator",
+  "engines": {
+    "node": ">=24.17.0 <25"
+  },
+  "scripts": {
+    "setup": "hst sdk:install && npm run generate",
+    "generate": "hst generate:all --rootFolder ./src",
+    "dev": "hst run browser dev emulator",
+    "build:browser": "npm run generate && tsc --project tsconfig.json && hst build browser prod emulator && vite build",
+    "build:roku": "npm run generate && hst build roku dev device --hsc-project platforms/hsconfig-roku.json",
+    "run:roku": "hst run roku dev device --hsc-project platforms/hsconfig-roku.json",
+    "lint": "eslint src/app src/index.ts",
+    "test": "vitest run",
+    "test:ui": "vitest run --config vitest.ui.config.ts",
+    "typecheck": "tsc --project tsconfig.json"
+  },
+  "devDependencies": {
+    "@tantawowa/hosanna-ui": "__FRAMEWORK_VERSION__",
+    "@tantawowa/hosanna-tools": "__TOOLS_VERSION__",
+    "@tantawowa/hosanna-eslint-plugin": "2.0.1",
+    "@types/node": "^24.5.2",
+    "@types/crypto-js": "^4.2.2",
+    "eslint": "^9.39.4",
+    "typescript-eslint": "^8.61.0",
+    "typescript": "5.9.3",
+    "vite": "^6.4.1",
+    "vitest": "^4.1.9",
+    "@tantawowa/hsc": "1.58.0"
+  },
+  "dependencies": {
+    "buffer": "6.0.3",
+    "crc": "4.3.2",
+    "crypto-js": "^4.2.0",
+    "dashjs": "^5.0.3",
+    "dayjs": "1.11.13",
+    "fflate": "0.8.3",
+    "hls.js": "1.5.11",
+    "lottie-web": "^5.13.0"
+  }
+}

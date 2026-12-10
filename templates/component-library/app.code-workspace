@@ -1,0 +1,18 @@
+{
+  "folders": [
+    {
+      "path": "."
+    }
+  ],
+  "settings": {
+    "typescript.tsdk": "node_modules/typescript/lib",
+    "typescript.enablePromptUseWorkspaceTsdk": true,
+    "vsc-hosanna-ui.buildFolder": "platforms/roku-complib/pkg/components"
+  },
+  "extensions": {
+    "recommendations": [
+      "tantawowa.vsc-hosanna-ui",
+      "rokucommunity.brightscript"
+    ]
+  }
+}

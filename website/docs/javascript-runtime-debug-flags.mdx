@@ -1,0 +1,15 @@
+---
+id: javascript-runtime-debug-flags
+title: Compatibility Notes
+description: Deprecated compatibility notes for older runtime settings.
+---
+
+import Admonition from '@theme/Admonition';
+
+# Compatibility Notes
+
+<Admonition type="warning" title="Deprecated">
+Debug flags have been replaced by [Build Config](./javascript-runtime-build-config). New code should use `build-config/*.json`, `assets/meta/build-config.json`, `@injectBuildConfig`, and `AppUtils.getBuildConfig`. `@injectFlag` and `AppUtils.getDebugFlag` remain as deprecated compatibility wrappers during migration.
+</Admonition>
+
+This page is kept only so older links do not break. Use [Build Config](./javascript-runtime-build-config) for current runtime settings guidance.

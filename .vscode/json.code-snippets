@@ -1,0 +1,160 @@
+{
+  "CollectionView Row": {
+    "prefix": "cv-row",
+    "body": [
+      "\"focusSettings\": {",
+      "  \"feedbackOffsets\": [",
+      "    ${1:4},",
+      "    ${2:4},",
+      "    ${3:-4},",
+      "    ${4:-4}",
+      "  ],",
+      "  \"color\": \"${5:#ffffff}\",",
+      "  \"indicatorImageUri\": \"${6:pkg:/assets/images/input-focusrect.9.png}\"",
+      "},",
+      "\"headerSettings\": {",
+      "  \"headerClass\": \"${7:}\",",
+      "  \"headerAppearance\": \"${8:onTop}\",",
+      "  \"positionOffset\": [",
+      "    ${9:0},",
+      "    ${10:0}",
+      "  ],",
+      "  \"height\": ${11:51},",
+      "  \"labelOffset\": [",
+      "    ${12:255},",
+      "    ${13:0}",
+      "  ],",
+      "  \"textColor\": \"${14:#FFFFFF}\",",
+      "  \"fontKey\": \"${15:MediumBold, 30}\"",
+      "},",
+      "\"contentOffset\": [",
+      "  ${16:255},",
+      "  ${17:0}",
+      "],",
+      "\"cellSize\": [",
+      "  ${18:384},",
+      "  ${19:216}",
+      "],",
+      "\"height\": ${20:317},",
+      "\"spacing\": ${21:15},",
+      "\"screenPosition\": [",
+      "  ${22:0},",
+      "  ${23:100}",
+      "],",
+      "\"cellSettingsKey\": \"${24:cells.regular}\""
+    ],
+    "description": "CollectionView row configuration",
+    "scope": ["json"]
+  },
+  "CollectionView Cell": {
+    "prefix": "cv-cell",
+    "body": [
+      "\"$supportsDataMap\": ${1:true},",
+      "\"views\": {",
+      "  \"base\": [",
+      "    $0",
+      "  ],",
+      "  \"normal\": {",
+      "  },",
+      "  \"focused\": {",
+      "  }",
+      "}"
+    ],
+    "description": "CollectionView cell fragment structure",
+    "scope": ["json"]
+  },
+  "SceneGraph Poster": {
+    "prefix": "sgposter",
+    "body": [
+      "{",
+      "  \"id\": \"${1:poster}\",",
+      "  \"subType\": \"Poster\",",
+      "  \"loadSync\": ${2:true},",
+      "  \"loadDisplayMode\": \"${3:ScaleToFill}\",",
+      "  \"loadWidth\": \"${4:384}\",",
+      "  \"loadHeight\": \"${5:216}\",",
+      "  \"width\": \"${6:384}\",",
+      "  \"height\": \"${7:216}\",",
+      "  \"scaleRotateCenter\": [",
+      "    ${8:192},",
+      "    ${9:108}",
+      "  ],",
+      "  \"uri\": \"${10:\\${data.imageUrl}}\",",
+      "  \"scale\": [",
+      "    ${11:1.0},",
+      "    ${12:1.0}",
+      "  ],",
+      "  \"opacity\": ${13:0.8}",
+      "}"
+    ],
+    "description": "SceneGraph Poster view fragment",
+    "scope": ["json"]
+  },
+  "SceneGraph Label": {
+    "prefix": "sglabel",
+    "body": [
+      "{",
+      "  \"id\": \"${1:label}\",",
+      "  \"subType\": \"${2:Label}\",",
+      "  \"text\": \"${3:\\${data.title}}\",",
+      "  \"fontKey\": \"${4:~theme.fonts.text-regular-20}\",",
+      "  \"color\": \"${5:~theme.colors.lightGrey}\"$0",
+      "}"
+    ],
+    "description": "SceneGraph Label view fragment",
+    "scope": ["json"]
+  },
+  "SceneGraph Rectangle": {
+    "prefix": "sgrectangle",
+    "body": [
+      "{",
+      "  \"id\": \"${1:background}\",",
+      "  \"subType\": \"Rectangle\",",
+      "  \"width\": ${2:384},",
+      "  \"height\": ${3:51},",
+      "  \"color\": \"${4:#000000}\"$0",
+      "}"
+    ],
+    "description": "SceneGraph Rectangle view fragment",
+    "scope": ["json"]
+  },
+  "Focus Settings": {
+    "prefix": "cv-focussettings",
+    "body": [
+      "\"focusSettings\": {",
+      "  \"feedbackOffsets\": [",
+      "    ${1:4},",
+      "    ${2:4},",
+      "    ${3:-4},",
+      "    ${4:-4}",
+      "  ],",
+      "  \"color\": \"${5:#ffffff}\",",
+      "  \"indicatorImageUri\": \"${6:pkg:/assets/images/input-focusrect.9.png}\"$0",
+      "}"
+    ],
+    "description": "CollectionView focus settings",
+    "scope": ["json"]
+  },
+  "Header Settings": {
+    "prefix": "cv-headersettings",
+    "body": [
+      "\"headerSettings\": {",
+      "  \"headerClass\": \"${1:}\",",
+      "  \"headerAppearance\": \"${2:onTop}\",",
+      "  \"positionOffset\": [",
+      "    ${3:0},",
+      "    ${4:0}",
+      "  ],",
+      "  \"height\": ${5:51},",
+      "  \"labelOffset\": [",
+      "    ${6:255},",
+      "    ${7:0}",
+      "  ],",
+      "  \"textColor\": \"${8:#FFFFFF}\",",
+      "  \"fontKey\": \"${9:MediumBold, 30}\"$0",
+      "}"
+    ],
+    "description": "CollectionView header settings",
+    "scope": ["json"]
+  }
+}

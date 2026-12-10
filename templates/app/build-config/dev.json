@@ -1,0 +1,15 @@
+{
+  "env": "dev",
+  "remoteDebug": {
+    "isEnabled": true,
+    "isStartServerByDefault": true,
+    "appName": "__APP_DISPLAY_NAME__",
+    "host": "localhost",
+    "managementServerPort": 59150,
+    "deviceAppServerPort": 59152,
+    "webAppServerPort": 59151
+  },
+  "mcp": {
+    "isEnabled": true
+  }
+}

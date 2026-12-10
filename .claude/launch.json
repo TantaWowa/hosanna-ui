@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web-sim",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "port": 5170
+    },
+    {
+      "name": "web-sim-alt",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "HS_VITE_PORT=5172 npm run dev"],
+      "port": 5172
+    },
+    {
+      "name": "rigs-web",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": ["-c", "HS_VITE_PORT=5178 npm --prefix rigs run dev:browser"],
+      "port": 5178
+    }
+  ]
+}

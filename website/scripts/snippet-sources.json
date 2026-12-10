@@ -1,0 +1,99 @@
+{
+  "controls-button": {
+    "title": "ButtonRig",
+    "source": "controls/ButtonRig.ts",
+    "className": "ButtonRigView",
+    "extract": {
+      "kind": "view-to-end"
+    }
+  },
+  "controls-checkbox": {
+    "title": "CheckBoxRig",
+    "source": "controls/CheckBoxRig.ts",
+    "className": "CheckBoxRigView",
+    "extract": {
+      "kind": "view-to-end"
+    }
+  },
+  "controls-combobox": {
+    "title": "ComboBoxRig",
+    "source": "controls/ComboBoxRig.ts",
+    "className": "ComboBoxRigView",
+    "extract": {
+      "kind": "view-to-end"
+    }
+  },
+  "controls-popup": {
+    "title": "Lumen settings popup",
+    "source": "rigs/wow-samples/LumenTextToSpeechDetailsPage.ts",
+    "className": "LumenTextToSpeechDetailsPageView",
+    "extract": {
+      "kind": "class-method",
+      "member": "buildSettingsPopup"
+    }
+  },
+  "controls-scrollview": {
+    "title": "ScrollerRig",
+    "source": "rigs/controls/ScrollerRig.ts",
+    "className": "ScrollerRigView",
+    "extract": {
+      "kind": "view-to-end"
+    }
+  },
+  "ui-and-interaction-animations": {
+    "title": "HosannaViewAnimationRig",
+    "source": "rigs/animation/HosannaViewAnimationRig.ts",
+    "className": "HosannaViewAnimationRigView",
+    "extract": {
+      "kind": "view-to-end"
+    }
+  },
+  "ui-and-interaction-animations-viewjson-animator": {
+    "title": "AnimatedRectangle",
+    "source": "rigs/animation/AnimatedRectangle.ts",
+    "className": "AnimatedRectangleView",
+    "extract": {
+      "kind": "view-to-end"
+    }
+  },
+  "ui-and-interaction-focus-management": {
+    "title": "ScrollViewFocusRig",
+    "source": "rigs/focus/ScrollViewFocusRig.ts",
+    "className": "ScrollViewFocusRigView",
+    "extract": {
+      "kind": "view-to-end"
+    }
+  },
+  "ui-and-interaction-primitives-image": {
+    "title": "ImageRig",
+    "source": "rigs/views/ImageRig.ts",
+    "className": "ImageRigView",
+    "extract": {
+      "kind": "view-to-end"
+    }
+  },
+  "ui-and-interaction-primitives-label": {
+    "title": "HosannaLabelsRigView",
+    "source": "rigs/views/HosannaLabelsRigView.ts",
+    "className": "HosannaLabelsRigViewView",
+    "extract": {
+      "kind": "view-to-end"
+    }
+  },
+  "ui-and-interaction-primitives-rectangle": {
+    "title": "MeasureRig",
+    "source": "rigs/views/MeasureRig.ts",
+    "className": "MeasureRigView",
+    "extract": {
+      "kind": "view-to-end"
+    }
+  },
+  "ui-and-interaction-primitives-skeleton": {
+    "title": "SkeletonRig",
+    "source": "rigs/views/SkeletonRig.ts",
+    "className": "SkeletonRigView",
+    "extract": {
+      "kind": "view-to-end"
+    }
+  }
+}

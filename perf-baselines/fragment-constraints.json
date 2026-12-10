@@ -1,0 +1,77 @@
+{
+  "updatedAt": "2026-05-27T21:59:22.733Z",
+  "config": {
+    "warmupIterations": 3,
+    "timedIterations": 5,
+    "uncachedInnerIterations": 200,
+    "layoutCacheCellCount": 128
+  },
+  "scenarios": {
+    "uncached_single": {
+      "medianMs": 0.3859160000000088,
+      "p95Ms": 0.4163749999999595,
+      "applyFragmentConstraintsPasses": 1000,
+      "constraintRulesApplied": 2000,
+      "constraintLayoutCacheHits": 0,
+      "constraintLayoutCacheMisses": 0,
+      "getNodeBoundsCalls": 4000,
+      "getMeasuredBoundsCalls": 3000,
+      "constraintNodeUpdates": 2000
+    },
+    "layout_cache_row": {
+      "medianMs": 0.007584000000008473,
+      "p95Ms": 0.013749999999959073,
+      "applyFragmentConstraintsPasses": 0,
+      "constraintRulesApplied": 0,
+      "constraintLayoutCacheHits": 640,
+      "constraintLayoutCacheMisses": 0,
+      "getNodeBoundsCalls": 0,
+      "getMeasuredBoundsCalls": 0,
+      "constraintNodeUpdates": 0
+    },
+    "compiled_vs_uncompiled": {
+      "medianMs": 0.432042000000024,
+      "p95Ms": 0.4716250000000173,
+      "applyFragmentConstraintsPasses": 1000,
+      "constraintRulesApplied": 2000,
+      "constraintLayoutCacheHits": 0,
+      "constraintLayoutCacheMisses": 0,
+      "getNodeBoundsCalls": 4000,
+      "getMeasuredBoundsCalls": 3000,
+      "constraintNodeUpdates": 2000
+    },
+    "bind_same_key_twice": {
+      "medianMs": 0.00033400000000938235,
+      "p95Ms": 0.001167000000009466,
+      "applyFragmentConstraintsPasses": 0,
+      "constraintRulesApplied": 0,
+      "constraintLayoutCacheHits": 10,
+      "constraintLayoutCacheMisses": 0,
+      "getNodeBoundsCalls": 0,
+      "getMeasuredBoundsCalls": 0,
+      "constraintNodeUpdates": 0
+    },
+    "full_cell_fill_pair": {
+      "medianMs": 0.11924999999996544,
+      "p95Ms": 0.1446250000000191,
+      "applyFragmentConstraintsPasses": 1000,
+      "constraintRulesApplied": 1000,
+      "constraintLayoutCacheHits": 0,
+      "constraintLayoutCacheMisses": 0,
+      "getNodeBoundsCalls": 0,
+      "getMeasuredBoundsCalls": 0,
+      "constraintNodeUpdates": 1000
+    },
+    "full_cell_match_frame": {
+      "medianMs": 0.09962499999994634,
+      "p95Ms": 0.10229100000003655,
+      "applyFragmentConstraintsPasses": 1000,
+      "constraintRulesApplied": 1000,
+      "constraintLayoutCacheHits": 0,
+      "constraintLayoutCacheMisses": 0,
+      "getNodeBoundsCalls": 0,
+      "getMeasuredBoundsCalls": 0,
+      "constraintNodeUpdates": 1000
+    }
+  }
+}

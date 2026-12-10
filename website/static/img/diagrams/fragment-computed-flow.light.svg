@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 916" role="img" aria-labelledby="fragment-computed-flow-title fragment-computed-flow-desc">
+  <title id="fragment-computed-flow-title">Fragment computed value flow</title>
+  <desc id="fragment-computed-flow-desc">A fragment host samples data, geometry, focus, and safe-area inputs, evaluates declarations in order, and applies results only to exact fields or numeric constraint arguments.</desc>
+  <metadata>{&quot;id&quot;:&quot;fragment-computed-flow&quot;,&quot;output&quot;:&quot;fragment-computed-flow&quot;,&quot;renderer&quot;:&quot;hierarchy&quot;,&quot;docs&quot;:[&quot;docs/appconfig-and-styles/fragment-computed-values.md&quot;],&quot;sources&quot;:[&quot;docs/appconfig-and-styles/fragment-computed-values.md&quot;,&quot;../hosanna-ui/src/hosanna-ui/lib/FragmentComputed.ts&quot;,&quot;../hosanna-ui/src/hosanna-list/DynamicCell.ts&quot;,&quot;../hosanna-ui/src/hosanna-list/BaseCollectionViewLayout.ts&quot;,&quot;../hosanna-ui/src/hosanna-ui/views/controls/FragmentView.ts&quot;,&quot;../hosanna-ui/src/hosanna-ui/views/lib/ViewFragmentProvider.ts&quot;],&quot;reviewedBy&quot;:&quot;DIAGRAM-FOLLOW-UP.md and source-aligned documentation review&quot;,&quot;lastVerified&quot;:&quot;2026-07-25&quot;,&quot;sourceVersion&quot;:&quot;hosanna-ui@c3f1dcaf6a; hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a; hosanna-ui-samples@56bfc411ea; hosanna-transpiler@619d24f6d7; hosanna-ui/extensions/browser@93c5440d183381bf275c2778047c7aab49b6165a&quot;}</metadata>
+  <defs>
+    <marker id="fragment-computed-flow-arrow-neutral" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9d76bc"/></marker>
+<marker id="fragment-computed-flow-arrow-primary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#7d24d3"/></marker>
+<marker id="fragment-computed-flow-arrow-secondary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#b52690"/></marker>
+<marker id="fragment-computed-flow-arrow-info" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2367a5"/></marker>
+<marker id="fragment-computed-flow-arrow-success" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#27724b"/></marker>
+<marker id="fragment-computed-flow-arrow-warning" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8a5b00"/></marker>
+<marker id="fragment-computed-flow-arrow-danger" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#a13245"/></marker>
+    <filter id="fragment-computed-flow-shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#3622471f"/>
+    </filter>
+    <style>
+      text{font-family:Sora,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#21162c}
+      .diagram-title{font-size:30px;font-weight:700}
+      .diagram-title-compact{font-size:24px;font-weight:700}
+      .diagram-kicker{font-size:13px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;fill:#7d24d3}
+      .card-title{font-size:20px;font-weight:700}
+      .card-title-small{font-size:17px;font-weight:700}
+      .body{font-size:16px;font-weight:400;fill:#665c70}
+      .body-small{font-size:14px;font-weight:400;fill:#665c70}
+      .eyebrow{font-size:12px;font-weight:700;letter-spacing:1px;fill:#695d74}
+      .edge-label{font-size:13px;font-weight:600;fill:#665c70}
+      .lane-title{font-size:17px;font-weight:700}
+      .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;font-weight:500;fill:#21162c}
+    </style>
+  </defs>
+  <rect width="1200" height="916" rx="22" fill="#f8f6fb"/>
+  <rect x="1" y="1" width="1198" height="914" rx="21" fill="none" stroke="#d8c8e6" stroke-width="2"/>
+  <text class="diagram-kicker" x="48" y="42">HOSANNA UI · AppConfig fragments</text>
+  <text class="diagram-title" x="48" y="79">Fragment computed value flow</text>
+
+    <path d="M600 606 V639 H738.5 V668" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#fragment-computed-flow-arrow-neutral)"/>
+
+
+    <path d="M600 606 V639 H461.5 V668" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#fragment-computed-flow-arrow-neutral)"/>
+
+
+    <path d="M600 418 V451 H600 V480" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#fragment-computed-flow-arrow-neutral)"/>
+
+
+    <path d="M738.5 230 V263 H600 V292" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#fragment-computed-flow-arrow-neutral)"/>
+
+
+    <path d="M461.5 230 V263 H600 V292" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#fragment-computed-flow-arrow-neutral)"/>
+
+
+    <g>
+      <rect x="334" y="112" width="255" height="114" rx="16" fill="#e2f0fb" stroke="#2367a5" stroke-width="2"/>
+      <rect x="334" y="112" width="7" height="114" rx="3.5" fill="#2367a5"/>
+      <text class="card-title-small" x="356" y="141" text-anchor="start">Host-triggered inputs</text>
+
+      <text class="body-small" x="356" y="169" text-anchor="start">data.* + cell width/height</text>
+<text class="body-small" x="356" y="189" text-anchor="start">focus + screen dimensions</text>
+    </g>
+
+    <g>
+      <rect x="611" y="112" width="255" height="114" rx="16" fill="#fbefcf" stroke="#8a5b00" stroke-width="2"/>
+      <rect x="611" y="112" width="7" height="114" rx="3.5" fill="#8a5b00"/>
+      <text class="card-title-small" x="633" y="141" text-anchor="start">Environment sample</text>
+
+      <text class="body-small" x="633" y="169" text-anchor="start">safeArea.insets.*</text>
+<text class="body-small" x="633" y="189" text-anchor="start">safeArea.interactionInsets.*</text>
+    </g>
+
+    <g>
+      <rect x="472.5" y="300" width="255" height="114" rx="16" fill="#eee3f8" stroke="#7d24d3" stroke-width="2"/>
+      <rect x="472.5" y="300" width="7" height="114" rx="3.5" fill="#7d24d3"/>
+      <text class="card-title-small" x="494.5" y="329" text-anchor="start">Ordered evaluator</text>
+
+      <text class="body-small" x="494.5" y="357" text-anchor="start">declaration order</text>
+<text class="body-small" x="494.5" y="377" text-anchor="start">prior computed values only</text>
+    </g>
+
+    <g>
+      <rect x="472.5" y="488" width="255" height="114" rx="16" fill="#f8e5f3" stroke="#b52690" stroke-width="2"/>
+      <rect x="472.5" y="488" width="7" height="114" rx="3.5" fill="#b52690"/>
+      <text class="card-title-small" x="494.5" y="517" text-anchor="start">Stored computedValues</text>
+
+      <text class="body-small" x="494.5" y="545" text-anchor="start">named primitive values</text>
+    </g>
+
+    <g>
+      <rect x="334" y="676" width="255" height="114" rx="16" fill="#e1f2e8" stroke="#27724b" stroke-width="2"/>
+      <rect x="334" y="676" width="7" height="114" rx="3.5" fill="#27724b"/>
+      <text class="card-title-small" x="356" y="705" text-anchor="start">Exact field target</text>
+
+      <text class="body-small" x="356" y="733" text-anchor="start">computed.name replaces</text>
+<text class="body-small" x="356" y="753" text-anchor="start">one view-map value</text>
+    </g>
+
+    <g>
+      <rect x="611" y="676" width="255" height="114" rx="16" fill="#e1f2e8" stroke="#27724b" stroke-width="2"/>
+      <rect x="611" y="676" width="7" height="114" rx="3.5" fill="#27724b"/>
+      <text class="card-title-small" x="633" y="705" text-anchor="start">Constraint argument</text>
+
+      <text class="body-small" x="633" y="733" text-anchor="start">numeric values only</text>
+    </g>
+
+      <g>
+        <rect x="48" y="818" width="1104" height="74" rx="14" fill="#fbefcf" stroke="#8a5b00" stroke-width="1.5"/>
+        <circle cx="68" cy="841" r="5" fill="#8a5b00"/>
+        <text class="body-small" x="84" y="846" text-anchor="start">Forward references are invalid. Device metrics are sampled on the next host-triggered pass; the computed declaration is not an</text>
+<text class="body-small" x="84" y="867" text-anchor="start">independent subscription.</text>
+      </g>
+</svg>

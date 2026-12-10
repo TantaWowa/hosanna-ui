@@ -1,0 +1,3243 @@
+{
+  "presets": [
+    {
+      "id": "feed-glass-pill",
+      "title": "Feed glass pill",
+      "text": "Feed",
+      "textColor": "#252526FF",
+      "figma": {
+        "width": 130,
+        "height": 64,
+        "cornerRadius": 999,
+        "effects": [
+          {
+            "type": "DROP_SHADOW",
+            "visible": true,
+            "radius": 8,
+            "color": {
+              "r": 0,
+              "g": 0,
+              "b": 0,
+              "a": 0.05000000074505806
+            },
+            "offset": {
+              "x": 0,
+              "y": 4
+            },
+            "spread": 0,
+            "blendMode": "NORMAL",
+            "showShadowBehindNode": false
+          },
+          {
+            "type": "DROP_SHADOW",
+            "visible": true,
+            "radius": 4,
+            "color": {
+              "r": 0,
+              "g": 0,
+              "b": 0,
+              "a": 0.05000000074505806
+            },
+            "offset": {
+              "x": 0,
+              "y": 4
+            },
+            "spread": 0,
+            "blendMode": "NORMAL",
+            "showShadowBehindNode": false
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 1,
+              "g": 1,
+              "b": 1,
+              "a": 0.699999988079071
+            },
+            "offset": {
+              "x": 0,
+              "y": 3
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 1,
+              "g": 1,
+              "b": 1,
+              "a": 0.699999988079071
+            },
+            "offset": {
+              "x": 0,
+              "y": -3
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 0.5490196347236633,
+              "g": 0.6666666865348816,
+              "b": 0.8392156958580017,
+              "a": 1
+            },
+            "offset": {
+              "x": -1,
+              "y": 0
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 0.5490196347236633,
+              "g": 0.6666666865348816,
+              "b": 0.8392156958580017,
+              "a": 1
+            },
+            "offset": {
+              "x": 1,
+              "y": 0
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "BACKGROUND_BLUR",
+            "visible": true,
+            "radius": 16,
+            "blurType": "NORMAL"
+          }
+        ]
+      },
+      "displayScale": 1,
+      "shadows": [
+        {
+          "inset": false,
+          "x": 0,
+          "y": 4,
+          "blur": 8,
+          "spread": 0,
+          "color": "#0000000D"
+        },
+        {
+          "inset": false,
+          "x": 0,
+          "y": 4,
+          "blur": 4,
+          "spread": 0,
+          "color": "#0000000D"
+        },
+        {
+          "inset": true,
+          "x": 0,
+          "y": 3,
+          "blur": 0,
+          "spread": 0,
+          "color": "#FFFFFFB2"
+        },
+        {
+          "inset": true,
+          "x": 0,
+          "y": -3,
+          "blur": 0,
+          "spread": 0,
+          "color": "#FFFFFFB2"
+        },
+        {
+          "inset": true,
+          "x": -1,
+          "y": 0,
+          "blur": 0,
+          "spread": 0,
+          "color": "#8CAAD6FF"
+        },
+        {
+          "inset": true,
+          "x": 1,
+          "y": 0,
+          "blur": 0,
+          "spread": 0,
+          "color": "#8CAAD6FF"
+        }
+      ],
+      "backdropBlur": 16,
+      "outerShadows": [
+        {
+          "inset": false,
+          "x": 0,
+          "y": 4,
+          "blur": 8,
+          "spread": 0,
+          "color": "#0000000D",
+          "linearEffect": {
+            "borderRadius": [
+              32
+            ],
+            "gradientStyle": "linear",
+            "gradientAngle": 180,
+            "gradientColors": [
+              "#0000000D",
+              "#0000000D",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.8333333333333334,
+              1
+            ]
+          },
+          "radialEffect": {
+            "borderRadius": [
+              40
+            ],
+            "gradientStyle": "radial",
+            "gradientCentre": [
+              0.5,
+              0.5
+            ],
+            "gradientRadius": [
+              0.5,
+              0.5
+            ],
+            "gradientColors": [
+              "#0000000D",
+              "#00000008",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.55,
+              1
+            ]
+          }
+        },
+        {
+          "inset": false,
+          "x": 0,
+          "y": 4,
+          "blur": 4,
+          "spread": 0,
+          "color": "#0000000D",
+          "linearEffect": {
+            "borderRadius": [
+              32
+            ],
+            "gradientStyle": "linear",
+            "gradientAngle": 180,
+            "gradientColors": [
+              "#0000000D",
+              "#0000000D",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.8823529411764706,
+              1
+            ]
+          },
+          "radialEffect": {
+            "borderRadius": [
+              36
+            ],
+            "gradientStyle": "radial",
+            "gradientCentre": [
+              0.5,
+              0.5
+            ],
+            "gradientRadius": [
+              0.5,
+              0.5
+            ],
+            "gradientColors": [
+              "#0000000D",
+              "#00000008",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.55,
+              1
+            ]
+          }
+        }
+      ],
+      "diagnosticOuterShadows": [
+        {
+          "inset": false,
+          "x": 0,
+          "y": 4,
+          "blur": 8,
+          "spread": 0,
+          "color": "#00000034",
+          "linearEffect": {
+            "borderRadius": [
+              32
+            ],
+            "gradientStyle": "linear",
+            "gradientAngle": 180,
+            "gradientColors": [
+              "#00000034",
+              "#00000034",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.8333333333333334,
+              1
+            ]
+          },
+          "radialEffect": {
+            "borderRadius": [
+              40
+            ],
+            "gradientStyle": "radial",
+            "gradientCentre": [
+              0.5,
+              0.5
+            ],
+            "gradientRadius": [
+              0.5,
+              0.5
+            ],
+            "gradientColors": [
+              "#00000034",
+              "#0000001F",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.55,
+              1
+            ]
+          }
+        },
+        {
+          "inset": false,
+          "x": 0,
+          "y": 4,
+          "blur": 4,
+          "spread": 0,
+          "color": "#00000034",
+          "linearEffect": {
+            "borderRadius": [
+              32
+            ],
+            "gradientStyle": "linear",
+            "gradientAngle": 180,
+            "gradientColors": [
+              "#00000034",
+              "#00000034",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.8823529411764706,
+              1
+            ]
+          },
+          "radialEffect": {
+            "borderRadius": [
+              36
+            ],
+            "gradientStyle": "radial",
+            "gradientCentre": [
+              0.5,
+              0.5
+            ],
+            "gradientRadius": [
+              0.5,
+              0.5
+            ],
+            "gradientColors": [
+              "#00000034",
+              "#0000001F",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.55,
+              1
+            ]
+          }
+        }
+      ],
+      "bevel": {
+        "rings": [
+          {
+            "width": 1,
+            "effect": {
+              "borderRadius": [
+                31
+              ],
+              "borderWidth": 1,
+              "borderPadding": 0,
+              "gradientStyle": "linear",
+              "gradientAngle": 90,
+              "gradientColors": [
+                "#8CAAD6FF",
+                "#8CAAD600",
+                "#8CAAD600",
+                "#8CAAD6FF"
+              ],
+              "gradientStops": [
+                0,
+                0.25,
+                0.75,
+                1
+              ],
+              "gradientFillContent": false,
+              "gradientFillBorder": true
+            }
+          },
+          {
+            "width": 3,
+            "effect": {
+              "borderRadius": [
+                29
+              ],
+              "borderWidth": 3,
+              "borderPadding": 0,
+              "gradientStyle": "linear",
+              "gradientAngle": 180,
+              "gradientColors": [
+                "#FFFFFFB2",
+                "#FFFFFF00",
+                "#FFFFFF00",
+                "#FFFFFFB2"
+              ],
+              "gradientStops": [
+                0,
+                0.25,
+                0.75,
+                1
+              ],
+              "gradientFillContent": false,
+              "gradientFillBorder": true
+            }
+          }
+        ]
+      },
+      "surface": {
+        "kind": "roundRect",
+        "width": 130,
+        "height": 64,
+        "fillColor": "#FFFFFF4D",
+        "cornerRadius": 32,
+        "strokeColor": "#8CAAD6FF",
+        "strokeWidth": 1
+      },
+      "nativeArrow": false
+    },
+    {
+      "id": "follow-primary-pill",
+      "title": "Follow primary pill",
+      "text": "Follow",
+      "textColor": "#FFFFFFFF",
+      "figma": {
+        "width": 295.5,
+        "height": 80,
+        "cornerRadius": 1998,
+        "effects": [
+          {
+            "type": "DROP_SHADOW",
+            "visible": true,
+            "radius": 8,
+            "color": {
+              "r": 0.0117647061124444,
+              "g": 0.15294118225574493,
+              "b": 0.35686275362968445,
+              "a": 0.1599999964237213
+            },
+            "offset": {
+              "x": 0,
+              "y": 8
+            },
+            "spread": 0,
+            "blendMode": "NORMAL",
+            "showShadowBehindNode": false
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 0.01568627543747425,
+              "g": 0.19607843458652496,
+              "b": 0.4588235318660736,
+              "a": 1
+            },
+            "offset": {
+              "x": -4,
+              "y": 0
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 0.01568627543747425,
+              "g": 0.19607843458652496,
+              "b": 0.4588235318660736,
+              "a": 1
+            },
+            "offset": {
+              "x": 4,
+              "y": 0
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 0.4470588266849518,
+              "g": 0.7098039388656616,
+              "b": 0.9882352948188782,
+              "a": 1
+            },
+            "offset": {
+              "x": 0,
+              "y": 4
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 0.4470588266849518,
+              "g": 0.7098039388656616,
+              "b": 0.9882352948188782,
+              "a": 1
+            },
+            "offset": {
+              "x": 0,
+              "y": -4
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          }
+        ]
+      },
+      "displayScale": 1,
+      "shadows": [
+        {
+          "inset": false,
+          "x": 0,
+          "y": 8,
+          "blur": 8,
+          "spread": 0,
+          "color": "#03275B29"
+        },
+        {
+          "inset": true,
+          "x": -4,
+          "y": 0,
+          "blur": 0,
+          "spread": 0,
+          "color": "#043275FF"
+        },
+        {
+          "inset": true,
+          "x": 4,
+          "y": 0,
+          "blur": 0,
+          "spread": 0,
+          "color": "#043275FF"
+        },
+        {
+          "inset": true,
+          "x": 0,
+          "y": 4,
+          "blur": 0,
+          "spread": 0,
+          "color": "#72B5FCFF"
+        },
+        {
+          "inset": true,
+          "x": 0,
+          "y": -4,
+          "blur": 0,
+          "spread": 0,
+          "color": "#72B5FCFF"
+        }
+      ],
+      "backdropBlur": 0,
+      "outerShadows": [
+        {
+          "inset": false,
+          "x": 0,
+          "y": 8,
+          "blur": 8,
+          "spread": 0,
+          "color": "#03275B29",
+          "linearEffect": {
+            "borderRadius": [
+              40
+            ],
+            "gradientStyle": "linear",
+            "gradientAngle": 180,
+            "gradientColors": [
+              "#03275B29",
+              "#03275B29",
+              "#03275B00"
+            ],
+            "gradientStops": [
+              0,
+              0.8181818181818182,
+              1
+            ]
+          },
+          "radialEffect": {
+            "borderRadius": [
+              48
+            ],
+            "gradientStyle": "radial",
+            "gradientCentre": [
+              0.5,
+              0.5
+            ],
+            "gradientRadius": [
+              0.5,
+              0.5
+            ],
+            "gradientColors": [
+              "#03275B29",
+              "#03275B19",
+              "#03275B00"
+            ],
+            "gradientStops": [
+              0,
+              0.55,
+              1
+            ]
+          }
+        }
+      ],
+      "diagnosticOuterShadows": [
+        {
+          "inset": false,
+          "x": 0,
+          "y": 8,
+          "blur": 8,
+          "spread": 0,
+          "color": "#03275BA4",
+          "linearEffect": {
+            "borderRadius": [
+              40
+            ],
+            "gradientStyle": "linear",
+            "gradientAngle": 180,
+            "gradientColors": [
+              "#03275BA4",
+              "#03275BA4",
+              "#03275B00"
+            ],
+            "gradientStops": [
+              0,
+              0.8181818181818182,
+              1
+            ]
+          },
+          "radialEffect": {
+            "borderRadius": [
+              48
+            ],
+            "gradientStyle": "radial",
+            "gradientCentre": [
+              0.5,
+              0.5
+            ],
+            "gradientRadius": [
+              0.5,
+              0.5
+            ],
+            "gradientColors": [
+              "#03275BA4",
+              "#03275B62",
+              "#03275B00"
+            ],
+            "gradientStops": [
+              0,
+              0.55,
+              1
+            ]
+          }
+        }
+      ],
+      "bevel": {
+        "rings": [
+          {
+            "width": 4,
+            "effect": {
+              "borderRadius": [
+                36
+              ],
+              "borderWidth": 4,
+              "borderPadding": 0,
+              "gradientStyle": "linear",
+              "gradientAngle": 90,
+              "gradientColors": [
+                "#043275FF",
+                "#04327500",
+                "#04327500",
+                "#043275FF"
+              ],
+              "gradientStops": [
+                0,
+                0.25,
+                0.75,
+                1
+              ],
+              "gradientFillContent": false,
+              "gradientFillBorder": true
+            }
+          },
+          {
+            "width": 4,
+            "effect": {
+              "borderRadius": [
+                36
+              ],
+              "borderWidth": 4,
+              "borderPadding": 0,
+              "gradientStyle": "linear",
+              "gradientAngle": 180,
+              "gradientColors": [
+                "#72B5FCFF",
+                "#72B5FC00",
+                "#72B5FC00",
+                "#72B5FCFF"
+              ],
+              "gradientStops": [
+                0,
+                0.25,
+                0.75,
+                1
+              ],
+              "gradientFillContent": false,
+              "gradientFillBorder": true
+            }
+          }
+        ]
+      },
+      "surface": {
+        "kind": "roundRect",
+        "width": 296,
+        "height": 80,
+        "fillColor": "#0646A5FF",
+        "cornerRadius": 40,
+        "strokeWidth": 0
+      },
+      "nativeArrow": false
+    },
+    {
+      "id": "watch-glass-pill",
+      "title": "Watch glass pill",
+      "text": "Watch",
+      "textColor": "#252526FF",
+      "figma": {
+        "width": 295.5,
+        "height": 80,
+        "cornerRadius": 1998,
+        "effects": [
+          {
+            "type": "DROP_SHADOW",
+            "visible": true,
+            "radius": 16,
+            "color": {
+              "r": 0,
+              "g": 0,
+              "b": 0,
+              "a": 0.05000000074505806
+            },
+            "offset": {
+              "x": 0,
+              "y": 8
+            },
+            "spread": 0,
+            "blendMode": "NORMAL",
+            "showShadowBehindNode": false
+          },
+          {
+            "type": "DROP_SHADOW",
+            "visible": true,
+            "radius": 8,
+            "color": {
+              "r": 0,
+              "g": 0,
+              "b": 0,
+              "a": 0.05000000074505806
+            },
+            "offset": {
+              "x": 0,
+              "y": 8
+            },
+            "spread": 0,
+            "blendMode": "NORMAL",
+            "showShadowBehindNode": false
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 1,
+              "g": 1,
+              "b": 1,
+              "a": 0.699999988079071
+            },
+            "offset": {
+              "x": 0,
+              "y": 6
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 1,
+              "g": 1,
+              "b": 1,
+              "a": 0.699999988079071
+            },
+            "offset": {
+              "x": 0,
+              "y": -6
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 0.5490196347236633,
+              "g": 0.6666666865348816,
+              "b": 0.8392156958580017,
+              "a": 1
+            },
+            "offset": {
+              "x": -2,
+              "y": 0
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 0.5490196347236633,
+              "g": 0.6666666865348816,
+              "b": 0.8392156958580017,
+              "a": 1
+            },
+            "offset": {
+              "x": 2,
+              "y": 0
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "BACKGROUND_BLUR",
+            "visible": true,
+            "radius": 32,
+            "blurType": "NORMAL"
+          }
+        ]
+      },
+      "displayScale": 1,
+      "shadows": [
+        {
+          "inset": false,
+          "x": 0,
+          "y": 8,
+          "blur": 16,
+          "spread": 0,
+          "color": "#0000000D"
+        },
+        {
+          "inset": false,
+          "x": 0,
+          "y": 8,
+          "blur": 8,
+          "spread": 0,
+          "color": "#0000000D"
+        },
+        {
+          "inset": true,
+          "x": 0,
+          "y": 6,
+          "blur": 0,
+          "spread": 0,
+          "color": "#FFFFFFB2"
+        },
+        {
+          "inset": true,
+          "x": 0,
+          "y": -6,
+          "blur": 0,
+          "spread": 0,
+          "color": "#FFFFFFB2"
+        },
+        {
+          "inset": true,
+          "x": -2,
+          "y": 0,
+          "blur": 0,
+          "spread": 0,
+          "color": "#8CAAD6FF"
+        },
+        {
+          "inset": true,
+          "x": 2,
+          "y": 0,
+          "blur": 0,
+          "spread": 0,
+          "color": "#8CAAD6FF"
+        }
+      ],
+      "backdropBlur": 32,
+      "outerShadows": [
+        {
+          "inset": false,
+          "x": 0,
+          "y": 8,
+          "blur": 16,
+          "spread": 0,
+          "color": "#0000000D",
+          "linearEffect": {
+            "borderRadius": [
+              40
+            ],
+            "gradientStyle": "linear",
+            "gradientAngle": 180,
+            "gradientColors": [
+              "#0000000D",
+              "#0000000D",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.75,
+              1
+            ]
+          },
+          "radialEffect": {
+            "borderRadius": [
+              56
+            ],
+            "gradientStyle": "radial",
+            "gradientCentre": [
+              0.5,
+              0.5
+            ],
+            "gradientRadius": [
+              0.5,
+              0.5
+            ],
+            "gradientColors": [
+              "#0000000D",
+              "#00000008",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.55,
+              1
+            ]
+          }
+        },
+        {
+          "inset": false,
+          "x": 0,
+          "y": 8,
+          "blur": 8,
+          "spread": 0,
+          "color": "#0000000D",
+          "linearEffect": {
+            "borderRadius": [
+              40
+            ],
+            "gradientStyle": "linear",
+            "gradientAngle": 180,
+            "gradientColors": [
+              "#0000000D",
+              "#0000000D",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.8181818181818182,
+              1
+            ]
+          },
+          "radialEffect": {
+            "borderRadius": [
+              48
+            ],
+            "gradientStyle": "radial",
+            "gradientCentre": [
+              0.5,
+              0.5
+            ],
+            "gradientRadius": [
+              0.5,
+              0.5
+            ],
+            "gradientColors": [
+              "#0000000D",
+              "#00000008",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.55,
+              1
+            ]
+          }
+        }
+      ],
+      "diagnosticOuterShadows": [
+        {
+          "inset": false,
+          "x": 0,
+          "y": 8,
+          "blur": 16,
+          "spread": 0,
+          "color": "#00000034",
+          "linearEffect": {
+            "borderRadius": [
+              40
+            ],
+            "gradientStyle": "linear",
+            "gradientAngle": 180,
+            "gradientColors": [
+              "#00000034",
+              "#00000034",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.75,
+              1
+            ]
+          },
+          "radialEffect": {
+            "borderRadius": [
+              56
+            ],
+            "gradientStyle": "radial",
+            "gradientCentre": [
+              0.5,
+              0.5
+            ],
+            "gradientRadius": [
+              0.5,
+              0.5
+            ],
+            "gradientColors": [
+              "#00000034",
+              "#0000001F",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.55,
+              1
+            ]
+          }
+        },
+        {
+          "inset": false,
+          "x": 0,
+          "y": 8,
+          "blur": 8,
+          "spread": 0,
+          "color": "#00000034",
+          "linearEffect": {
+            "borderRadius": [
+              40
+            ],
+            "gradientStyle": "linear",
+            "gradientAngle": 180,
+            "gradientColors": [
+              "#00000034",
+              "#00000034",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.8181818181818182,
+              1
+            ]
+          },
+          "radialEffect": {
+            "borderRadius": [
+              48
+            ],
+            "gradientStyle": "radial",
+            "gradientCentre": [
+              0.5,
+              0.5
+            ],
+            "gradientRadius": [
+              0.5,
+              0.5
+            ],
+            "gradientColors": [
+              "#00000034",
+              "#0000001F",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.55,
+              1
+            ]
+          }
+        }
+      ],
+      "bevel": {
+        "rings": [
+          {
+            "width": 2,
+            "effect": {
+              "borderRadius": [
+                38
+              ],
+              "borderWidth": 2,
+              "borderPadding": 0,
+              "gradientStyle": "linear",
+              "gradientAngle": 90,
+              "gradientColors": [
+                "#8CAAD6FF",
+                "#8CAAD600",
+                "#8CAAD600",
+                "#8CAAD6FF"
+              ],
+              "gradientStops": [
+                0,
+                0.25,
+                0.75,
+                1
+              ],
+              "gradientFillContent": false,
+              "gradientFillBorder": true
+            }
+          },
+          {
+            "width": 6,
+            "effect": {
+              "borderRadius": [
+                34
+              ],
+              "borderWidth": 6,
+              "borderPadding": 0,
+              "gradientStyle": "linear",
+              "gradientAngle": 180,
+              "gradientColors": [
+                "#FFFFFFB2",
+                "#FFFFFF00",
+                "#FFFFFF00",
+                "#FFFFFFB2"
+              ],
+              "gradientStops": [
+                0,
+                0.25,
+                0.75,
+                1
+              ],
+              "gradientFillContent": false,
+              "gradientFillBorder": true
+            }
+          }
+        ]
+      },
+      "surface": {
+        "kind": "roundRect",
+        "width": 296,
+        "height": 80,
+        "fillColor": "#FFFFFF4D",
+        "cornerRadius": 40,
+        "strokeColor": "#8CAAD6FF",
+        "strokeWidth": 2
+      },
+      "nativeArrow": false
+    },
+    {
+      "id": "host-glass-surface",
+      "title": "Host glass surface",
+      "text": "Guest host",
+      "textColor": "#252526FF",
+      "figma": {
+        "width": 631,
+        "height": 120,
+        "cornerRadius": 40,
+        "effects": [
+          {
+            "type": "DROP_SHADOW",
+            "visible": true,
+            "radius": 8,
+            "color": {
+              "r": 0,
+              "g": 0,
+              "b": 0,
+              "a": 0.05000000074505806
+            },
+            "offset": {
+              "x": 0,
+              "y": 4
+            },
+            "spread": 0,
+            "blendMode": "NORMAL",
+            "showShadowBehindNode": false
+          },
+          {
+            "type": "DROP_SHADOW",
+            "visible": true,
+            "radius": 4,
+            "color": {
+              "r": 0,
+              "g": 0,
+              "b": 0,
+              "a": 0.05000000074505806
+            },
+            "offset": {
+              "x": 0,
+              "y": 4
+            },
+            "spread": 0,
+            "blendMode": "NORMAL",
+            "showShadowBehindNode": false
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 1,
+              "g": 1,
+              "b": 1,
+              "a": 0.699999988079071
+            },
+            "offset": {
+              "x": 0,
+              "y": 3
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 1,
+              "g": 1,
+              "b": 1,
+              "a": 0.699999988079071
+            },
+            "offset": {
+              "x": 0,
+              "y": -3
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 0.5490196347236633,
+              "g": 0.6666666865348816,
+              "b": 0.8392156958580017,
+              "a": 1
+            },
+            "offset": {
+              "x": -1,
+              "y": 0
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 0.5490196347236633,
+              "g": 0.6666666865348816,
+              "b": 0.8392156958580017,
+              "a": 1
+            },
+            "offset": {
+              "x": 1,
+              "y": 0
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 48,
+            "color": {
+              "r": 1,
+              "g": 1,
+              "b": 1,
+              "a": 0.6000000238418579
+            },
+            "offset": {
+              "x": 0,
+              "y": 20
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "BACKGROUND_BLUR",
+            "visible": true,
+            "radius": 4,
+            "blurType": "NORMAL"
+          }
+        ]
+      },
+      "displayScale": 1,
+      "shadows": [
+        {
+          "inset": false,
+          "x": 0,
+          "y": 4,
+          "blur": 8,
+          "spread": 0,
+          "color": "#0000000D"
+        },
+        {
+          "inset": false,
+          "x": 0,
+          "y": 4,
+          "blur": 4,
+          "spread": 0,
+          "color": "#0000000D"
+        },
+        {
+          "inset": true,
+          "x": 0,
+          "y": 3,
+          "blur": 0,
+          "spread": 0,
+          "color": "#FFFFFFB2"
+        },
+        {
+          "inset": true,
+          "x": 0,
+          "y": -3,
+          "blur": 0,
+          "spread": 0,
+          "color": "#FFFFFFB2"
+        },
+        {
+          "inset": true,
+          "x": -1,
+          "y": 0,
+          "blur": 0,
+          "spread": 0,
+          "color": "#8CAAD6FF"
+        },
+        {
+          "inset": true,
+          "x": 1,
+          "y": 0,
+          "blur": 0,
+          "spread": 0,
+          "color": "#8CAAD6FF"
+        },
+        {
+          "inset": true,
+          "x": 0,
+          "y": 20,
+          "blur": 48,
+          "spread": 0,
+          "color": "#FFFFFF99"
+        }
+      ],
+      "backdropBlur": 4,
+      "outerShadows": [
+        {
+          "inset": false,
+          "x": 0,
+          "y": 4,
+          "blur": 8,
+          "spread": 0,
+          "color": "#0000000D",
+          "linearEffect": {
+            "borderRadius": [
+              40
+            ],
+            "gradientStyle": "linear",
+            "gradientAngle": 180,
+            "gradientColors": [
+              "#0000000D",
+              "#0000000D",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.90625,
+              1
+            ]
+          },
+          "radialEffect": {
+            "borderRadius": [
+              48
+            ],
+            "gradientStyle": "radial",
+            "gradientCentre": [
+              0.5,
+              0.5
+            ],
+            "gradientRadius": [
+              0.5,
+              0.5
+            ],
+            "gradientColors": [
+              "#0000000D",
+              "#00000008",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.55,
+              1
+            ]
+          }
+        },
+        {
+          "inset": false,
+          "x": 0,
+          "y": 4,
+          "blur": 4,
+          "spread": 0,
+          "color": "#0000000D",
+          "linearEffect": {
+            "borderRadius": [
+              40
+            ],
+            "gradientStyle": "linear",
+            "gradientAngle": 180,
+            "gradientColors": [
+              "#0000000D",
+              "#0000000D",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.9354838709677419,
+              1
+            ]
+          },
+          "radialEffect": {
+            "borderRadius": [
+              44
+            ],
+            "gradientStyle": "radial",
+            "gradientCentre": [
+              0.5,
+              0.5
+            ],
+            "gradientRadius": [
+              0.5,
+              0.5
+            ],
+            "gradientColors": [
+              "#0000000D",
+              "#00000008",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.55,
+              1
+            ]
+          }
+        }
+      ],
+      "diagnosticOuterShadows": [
+        {
+          "inset": false,
+          "x": 0,
+          "y": 4,
+          "blur": 8,
+          "spread": 0,
+          "color": "#00000034",
+          "linearEffect": {
+            "borderRadius": [
+              40
+            ],
+            "gradientStyle": "linear",
+            "gradientAngle": 180,
+            "gradientColors": [
+              "#00000034",
+              "#00000034",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.90625,
+              1
+            ]
+          },
+          "radialEffect": {
+            "borderRadius": [
+              48
+            ],
+            "gradientStyle": "radial",
+            "gradientCentre": [
+              0.5,
+              0.5
+            ],
+            "gradientRadius": [
+              0.5,
+              0.5
+            ],
+            "gradientColors": [
+              "#00000034",
+              "#0000001F",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.55,
+              1
+            ]
+          }
+        },
+        {
+          "inset": false,
+          "x": 0,
+          "y": 4,
+          "blur": 4,
+          "spread": 0,
+          "color": "#00000034",
+          "linearEffect": {
+            "borderRadius": [
+              40
+            ],
+            "gradientStyle": "linear",
+            "gradientAngle": 180,
+            "gradientColors": [
+              "#00000034",
+              "#00000034",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.9354838709677419,
+              1
+            ]
+          },
+          "radialEffect": {
+            "borderRadius": [
+              44
+            ],
+            "gradientStyle": "radial",
+            "gradientCentre": [
+              0.5,
+              0.5
+            ],
+            "gradientRadius": [
+              0.5,
+              0.5
+            ],
+            "gradientColors": [
+              "#00000034",
+              "#0000001F",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.55,
+              1
+            ]
+          }
+        }
+      ],
+      "bevel": {
+        "rings": [
+          {
+            "width": 1,
+            "effect": {
+              "borderRadius": [
+                39
+              ],
+              "borderWidth": 1,
+              "borderPadding": 0,
+              "gradientStyle": "linear",
+              "gradientAngle": 90,
+              "gradientColors": [
+                "#8CAAD6FF",
+                "#8CAAD600",
+                "#8CAAD600",
+                "#8CAAD6FF"
+              ],
+              "gradientStops": [
+                0,
+                0.25,
+                0.75,
+                1
+              ],
+              "gradientFillContent": false,
+              "gradientFillBorder": true
+            }
+          },
+          {
+            "width": 3,
+            "effect": {
+              "borderRadius": [
+                37
+              ],
+              "borderWidth": 3,
+              "borderPadding": 0,
+              "gradientStyle": "linear",
+              "gradientAngle": 180,
+              "gradientColors": [
+                "#FFFFFFB2",
+                "#FFFFFF00",
+                "#FFFFFF00",
+                "#FFFFFFB2"
+              ],
+              "gradientStops": [
+                0,
+                0.25,
+                0.75,
+                1
+              ],
+              "gradientFillContent": false,
+              "gradientFillBorder": true
+            }
+          }
+        ],
+        "glowEffect": {
+          "borderRadius": [
+            40
+          ],
+          "gradientStyle": "linear",
+          "gradientAngle": 180,
+          "gradientColors": [
+            "#FFFFFF99",
+            "#FFFFFF00"
+          ],
+          "gradientStops": [
+            0,
+            0.5666666666666667
+          ]
+        }
+      },
+      "surface": {
+        "kind": "roundRect",
+        "width": 631,
+        "height": 120,
+        "fillColor": "#FFFFFF4D",
+        "cornerRadius": 40,
+        "strokeColor": "#8CAAD6FF",
+        "strokeWidth": 1
+      },
+      "nativeArrow": false
+    },
+    {
+      "id": "watch-full-video-dark-pill",
+      "title": "Watch full video dark pill",
+      "text": "Watch full video",
+      "textColor": "#FFFFFFFF",
+      "figma": {
+        "width": 381,
+        "height": 80,
+        "cornerRadius": 1998,
+        "effects": [
+          {
+            "type": "DROP_SHADOW",
+            "visible": false,
+            "radius": 16,
+            "color": {
+              "r": 0,
+              "g": 0,
+              "b": 0,
+              "a": 0.05000000074505806
+            },
+            "offset": {
+              "x": 0,
+              "y": 8
+            },
+            "spread": 0,
+            "blendMode": "NORMAL",
+            "showShadowBehindNode": false
+          },
+          {
+            "type": "DROP_SHADOW",
+            "visible": false,
+            "radius": 8,
+            "color": {
+              "r": 0,
+              "g": 0,
+              "b": 0,
+              "a": 0.05000000074505806
+            },
+            "offset": {
+              "x": 0,
+              "y": 8
+            },
+            "spread": 0,
+            "blendMode": "NORMAL",
+            "showShadowBehindNode": false
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 1,
+              "g": 1,
+              "b": 1,
+              "a": 0.47999998927116394
+            },
+            "offset": {
+              "x": 0,
+              "y": 4
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 1,
+              "g": 1,
+              "b": 1,
+              "a": 0.47999998927116394
+            },
+            "offset": {
+              "x": 0,
+              "y": -4
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 0.0117647061124444,
+              "g": 0.15294118225574493,
+              "b": 0.35686275362968445,
+              "a": 0.6399999856948853
+            },
+            "offset": {
+              "x": -2,
+              "y": 0
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 0.0117647061124444,
+              "g": 0.15294118225574493,
+              "b": 0.35686275362968445,
+              "a": 0.6399999856948853
+            },
+            "offset": {
+              "x": 2,
+              "y": 0
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "BACKGROUND_BLUR",
+            "visible": true,
+            "radius": 24,
+            "blurType": "NORMAL"
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 32,
+            "color": {
+              "r": 1,
+              "g": 1,
+              "b": 1,
+              "a": 0.1599999964237213
+            },
+            "offset": {
+              "x": 0,
+              "y": 16
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          }
+        ]
+      },
+      "displayScale": 1,
+      "shadows": [
+        {
+          "inset": true,
+          "x": 0,
+          "y": 4,
+          "blur": 0,
+          "spread": 0,
+          "color": "#FFFFFF7A"
+        },
+        {
+          "inset": true,
+          "x": 0,
+          "y": -4,
+          "blur": 0,
+          "spread": 0,
+          "color": "#FFFFFF7A"
+        },
+        {
+          "inset": true,
+          "x": -2,
+          "y": 0,
+          "blur": 0,
+          "spread": 0,
+          "color": "#03275BA3"
+        },
+        {
+          "inset": true,
+          "x": 2,
+          "y": 0,
+          "blur": 0,
+          "spread": 0,
+          "color": "#03275BA3"
+        },
+        {
+          "inset": true,
+          "x": 0,
+          "y": 16,
+          "blur": 32,
+          "spread": 0,
+          "color": "#FFFFFF29"
+        }
+      ],
+      "backdropBlur": 24,
+      "outerShadows": [],
+      "diagnosticOuterShadows": [],
+      "bevel": {
+        "rings": [
+          {
+            "width": 2,
+            "effect": {
+              "borderRadius": [
+                38
+              ],
+              "borderWidth": 2,
+              "borderPadding": 0,
+              "gradientStyle": "linear",
+              "gradientAngle": 90,
+              "gradientColors": [
+                "#03275BA3",
+                "#03275B00",
+                "#03275B00",
+                "#03275BA3"
+              ],
+              "gradientStops": [
+                0,
+                0.25,
+                0.75,
+                1
+              ],
+              "gradientFillContent": false,
+              "gradientFillBorder": true
+            }
+          },
+          {
+            "width": 4,
+            "effect": {
+              "borderRadius": [
+                36
+              ],
+              "borderWidth": 4,
+              "borderPadding": 0,
+              "gradientStyle": "linear",
+              "gradientAngle": 180,
+              "gradientColors": [
+                "#FFFFFF7A",
+                "#FFFFFF00",
+                "#FFFFFF00",
+                "#FFFFFF7A"
+              ],
+              "gradientStops": [
+                0,
+                0.25,
+                0.75,
+                1
+              ],
+              "gradientFillContent": false,
+              "gradientFillBorder": true
+            }
+          }
+        ],
+        "glowEffect": {
+          "borderRadius": [
+            40
+          ],
+          "gradientStyle": "linear",
+          "gradientAngle": 180,
+          "gradientColors": [
+            "#FFFFFF29",
+            "#FFFFFF00"
+          ],
+          "gradientStops": [
+            0,
+            0.6
+          ]
+        }
+      },
+      "surface": {
+        "kind": "roundRect",
+        "width": 381,
+        "height": 80,
+        "fillColor": "#41414166",
+        "cornerRadius": 40,
+        "strokeColor": "#0646A54D",
+        "strokeWidth": 2
+      },
+      "nativeArrow": false
+    },
+    {
+      "id": "follow-rounded-button",
+      "title": "Follow rounded button",
+      "text": "Follow",
+      "textColor": "#FFFFFFFF",
+      "figma": {
+        "width": 157,
+        "height": 80,
+        "cornerRadius": 80,
+        "effects": [
+          {
+            "type": "DROP_SHADOW",
+            "visible": true,
+            "radius": 8,
+            "color": {
+              "r": 0.0117647061124444,
+              "g": 0.15294118225574493,
+              "b": 0.35686275362968445,
+              "a": 0.1599999964237213
+            },
+            "offset": {
+              "x": 0,
+              "y": 8
+            },
+            "spread": 0,
+            "blendMode": "NORMAL",
+            "showShadowBehindNode": false
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 0.01568627543747425,
+              "g": 0.19607843458652496,
+              "b": 0.4588235318660736,
+              "a": 1
+            },
+            "offset": {
+              "x": -4,
+              "y": 0
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 0.01568627543747425,
+              "g": 0.19607843458652496,
+              "b": 0.4588235318660736,
+              "a": 1
+            },
+            "offset": {
+              "x": 4,
+              "y": 0
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 0.4470588266849518,
+              "g": 0.7098039388656616,
+              "b": 0.9882352948188782,
+              "a": 1
+            },
+            "offset": {
+              "x": 0,
+              "y": 4
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 0.4470588266849518,
+              "g": 0.7098039388656616,
+              "b": 0.9882352948188782,
+              "a": 1
+            },
+            "offset": {
+              "x": 0,
+              "y": -4
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          }
+        ]
+      },
+      "displayScale": 1,
+      "shadows": [
+        {
+          "inset": false,
+          "x": 0,
+          "y": 8,
+          "blur": 8,
+          "spread": 0,
+          "color": "#03275B29"
+        },
+        {
+          "inset": true,
+          "x": -4,
+          "y": 0,
+          "blur": 0,
+          "spread": 0,
+          "color": "#043275FF"
+        },
+        {
+          "inset": true,
+          "x": 4,
+          "y": 0,
+          "blur": 0,
+          "spread": 0,
+          "color": "#043275FF"
+        },
+        {
+          "inset": true,
+          "x": 0,
+          "y": 4,
+          "blur": 0,
+          "spread": 0,
+          "color": "#72B5FCFF"
+        },
+        {
+          "inset": true,
+          "x": 0,
+          "y": -4,
+          "blur": 0,
+          "spread": 0,
+          "color": "#72B5FCFF"
+        }
+      ],
+      "backdropBlur": 0,
+      "outerShadows": [
+        {
+          "inset": false,
+          "x": 0,
+          "y": 8,
+          "blur": 8,
+          "spread": 0,
+          "color": "#03275B29",
+          "linearEffect": {
+            "borderRadius": [
+              40
+            ],
+            "gradientStyle": "linear",
+            "gradientAngle": 180,
+            "gradientColors": [
+              "#03275B29",
+              "#03275B29",
+              "#03275B00"
+            ],
+            "gradientStops": [
+              0,
+              0.8181818181818182,
+              1
+            ]
+          },
+          "radialEffect": {
+            "borderRadius": [
+              48
+            ],
+            "gradientStyle": "radial",
+            "gradientCentre": [
+              0.5,
+              0.5
+            ],
+            "gradientRadius": [
+              0.5,
+              0.5
+            ],
+            "gradientColors": [
+              "#03275B29",
+              "#03275B19",
+              "#03275B00"
+            ],
+            "gradientStops": [
+              0,
+              0.55,
+              1
+            ]
+          }
+        }
+      ],
+      "diagnosticOuterShadows": [
+        {
+          "inset": false,
+          "x": 0,
+          "y": 8,
+          "blur": 8,
+          "spread": 0,
+          "color": "#03275BA4",
+          "linearEffect": {
+            "borderRadius": [
+              40
+            ],
+            "gradientStyle": "linear",
+            "gradientAngle": 180,
+            "gradientColors": [
+              "#03275BA4",
+              "#03275BA4",
+              "#03275B00"
+            ],
+            "gradientStops": [
+              0,
+              0.8181818181818182,
+              1
+            ]
+          },
+          "radialEffect": {
+            "borderRadius": [
+              48
+            ],
+            "gradientStyle": "radial",
+            "gradientCentre": [
+              0.5,
+              0.5
+            ],
+            "gradientRadius": [
+              0.5,
+              0.5
+            ],
+            "gradientColors": [
+              "#03275BA4",
+              "#03275B62",
+              "#03275B00"
+            ],
+            "gradientStops": [
+              0,
+              0.55,
+              1
+            ]
+          }
+        }
+      ],
+      "bevel": {
+        "rings": [
+          {
+            "width": 4,
+            "effect": {
+              "borderRadius": [
+                36
+              ],
+              "borderWidth": 4,
+              "borderPadding": 0,
+              "gradientStyle": "linear",
+              "gradientAngle": 90,
+              "gradientColors": [
+                "#043275FF",
+                "#04327500",
+                "#04327500",
+                "#043275FF"
+              ],
+              "gradientStops": [
+                0,
+                0.25,
+                0.75,
+                1
+              ],
+              "gradientFillContent": false,
+              "gradientFillBorder": true
+            }
+          },
+          {
+            "width": 4,
+            "effect": {
+              "borderRadius": [
+                36
+              ],
+              "borderWidth": 4,
+              "borderPadding": 0,
+              "gradientStyle": "linear",
+              "gradientAngle": 180,
+              "gradientColors": [
+                "#72B5FCFF",
+                "#72B5FC00",
+                "#72B5FC00",
+                "#72B5FCFF"
+              ],
+              "gradientStops": [
+                0,
+                0.25,
+                0.75,
+                1
+              ],
+              "gradientFillContent": false,
+              "gradientFillBorder": true
+            }
+          }
+        ]
+      },
+      "surface": {
+        "kind": "roundRect",
+        "width": 157,
+        "height": 80,
+        "fillColor": "#0646A5FF",
+        "cornerRadius": 40,
+        "strokeWidth": 0
+      },
+      "nativeArrow": false
+    },
+    {
+      "id": "offer-glass-surface",
+      "title": "Offer glass surface",
+      "text": "Get Our Free Offer",
+      "textColor": "#252526FF",
+      "figma": {
+        "width": 1819,
+        "height": 208,
+        "cornerRadius": 64,
+        "effects": [
+          {
+            "type": "DROP_SHADOW",
+            "visible": true,
+            "radius": 32,
+            "color": {
+              "r": 0,
+              "g": 0,
+              "b": 0,
+              "a": 0.05000000074505806
+            },
+            "offset": {
+              "x": 0,
+              "y": 16
+            },
+            "spread": 0,
+            "blendMode": "NORMAL",
+            "showShadowBehindNode": false
+          },
+          {
+            "type": "DROP_SHADOW",
+            "visible": true,
+            "radius": 16,
+            "color": {
+              "r": 0,
+              "g": 0,
+              "b": 0,
+              "a": 0.05000000074505806
+            },
+            "offset": {
+              "x": 0,
+              "y": 16
+            },
+            "spread": 0,
+            "blendMode": "NORMAL",
+            "showShadowBehindNode": false
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 1,
+              "g": 1,
+              "b": 1,
+              "a": 0.6399999856948853
+            },
+            "offset": {
+              "x": 0,
+              "y": 8
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 1,
+              "g": 1,
+              "b": 1,
+              "a": 0.6399999856948853
+            },
+            "offset": {
+              "x": 0,
+              "y": -8
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 0.5490196347236633,
+              "g": 0.6666666865348816,
+              "b": 0.8392156958580017,
+              "a": 1
+            },
+            "offset": {
+              "x": -4,
+              "y": 0
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 0.5490196347236633,
+              "g": 0.6666666865348816,
+              "b": 0.8392156958580017,
+              "a": 1
+            },
+            "offset": {
+              "x": 4,
+              "y": 0
+            },
+            "spread": 0,
+            "blendMode": "NORMAL"
+          },
+          {
+            "type": "BACKGROUND_BLUR",
+            "visible": true,
+            "radius": 16,
+            "blurType": "NORMAL"
+          }
+        ]
+      },
+      "displayScale": 0.3518416712479384,
+      "shadows": [
+        {
+          "inset": false,
+          "x": 0,
+          "y": 5.629466739967015,
+          "blur": 11.25893347993403,
+          "spread": 0,
+          "color": "#0000000D"
+        },
+        {
+          "inset": false,
+          "x": 0,
+          "y": 5.629466739967015,
+          "blur": 5.629466739967015,
+          "spread": 0,
+          "color": "#0000000D"
+        },
+        {
+          "inset": true,
+          "x": 0,
+          "y": 2.8147333699835073,
+          "blur": 0,
+          "spread": 0,
+          "color": "#FFFFFFA3"
+        },
+        {
+          "inset": true,
+          "x": 0,
+          "y": -2.8147333699835073,
+          "blur": 0,
+          "spread": 0,
+          "color": "#FFFFFFA3"
+        },
+        {
+          "inset": true,
+          "x": -1.4073666849917537,
+          "y": 0,
+          "blur": 0,
+          "spread": 0,
+          "color": "#8CAAD6FF"
+        },
+        {
+          "inset": true,
+          "x": 1.4073666849917537,
+          "y": 0,
+          "blur": 0,
+          "spread": 0,
+          "color": "#8CAAD6FF"
+        }
+      ],
+      "backdropBlur": 16,
+      "outerShadows": [
+        {
+          "inset": false,
+          "x": 0,
+          "y": 5.629466739967015,
+          "blur": 11.25893347993403,
+          "spread": 0,
+          "color": "#0000000D",
+          "linearEffect": {
+            "borderRadius": [
+              22.51786695986806
+            ],
+            "gradientStyle": "linear",
+            "gradientAngle": 180,
+            "gradientColors": [
+              "#0000000D",
+              "#0000000D",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.799565464189943,
+              1
+            ]
+          },
+          "radialEffect": {
+            "borderRadius": [
+              33.77680043980209
+            ],
+            "gradientStyle": "radial",
+            "gradientCentre": [
+              0.5,
+              0.5
+            ],
+            "gradientRadius": [
+              0.5,
+              0.5
+            ],
+            "gradientColors": [
+              "#0000000D",
+              "#00000008",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.55,
+              1
+            ]
+          }
+        },
+        {
+          "inset": false,
+          "x": 0,
+          "y": 5.629466739967015,
+          "blur": 5.629466739967015,
+          "spread": 0,
+          "color": "#0000000D",
+          "linearEffect": {
+            "borderRadius": [
+              22.51786695986806
+            ],
+            "gradientStyle": "linear",
+            "gradientAngle": 180,
+            "gradientColors": [
+              "#0000000D",
+              "#0000000D",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.8568102526096472,
+              1
+            ]
+          },
+          "radialEffect": {
+            "borderRadius": [
+              28.147333699835073
+            ],
+            "gradientStyle": "radial",
+            "gradientCentre": [
+              0.5,
+              0.5
+            ],
+            "gradientRadius": [
+              0.5,
+              0.5
+            ],
+            "gradientColors": [
+              "#0000000D",
+              "#00000008",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.55,
+              1
+            ]
+          }
+        }
+      ],
+      "diagnosticOuterShadows": [
+        {
+          "inset": false,
+          "x": 0,
+          "y": 5.629466739967015,
+          "blur": 11.25893347993403,
+          "spread": 0,
+          "color": "#00000034",
+          "linearEffect": {
+            "borderRadius": [
+              22.51786695986806
+            ],
+            "gradientStyle": "linear",
+            "gradientAngle": 180,
+            "gradientColors": [
+              "#00000034",
+              "#00000034",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.799565464189943,
+              1
+            ]
+          },
+          "radialEffect": {
+            "borderRadius": [
+              33.77680043980209
+            ],
+            "gradientStyle": "radial",
+            "gradientCentre": [
+              0.5,
+              0.5
+            ],
+            "gradientRadius": [
+              0.5,
+              0.5
+            ],
+            "gradientColors": [
+              "#00000034",
+              "#0000001F",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.55,
+              1
+            ]
+          }
+        },
+        {
+          "inset": false,
+          "x": 0,
+          "y": 5.629466739967015,
+          "blur": 5.629466739967015,
+          "spread": 0,
+          "color": "#00000034",
+          "linearEffect": {
+            "borderRadius": [
+              22.51786695986806
+            ],
+            "gradientStyle": "linear",
+            "gradientAngle": 180,
+            "gradientColors": [
+              "#00000034",
+              "#00000034",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.8568102526096472,
+              1
+            ]
+          },
+          "radialEffect": {
+            "borderRadius": [
+              28.147333699835073
+            ],
+            "gradientStyle": "radial",
+            "gradientCentre": [
+              0.5,
+              0.5
+            ],
+            "gradientRadius": [
+              0.5,
+              0.5
+            ],
+            "gradientColors": [
+              "#00000034",
+              "#0000001F",
+              "#00000000"
+            ],
+            "gradientStops": [
+              0,
+              0.55,
+              1
+            ]
+          }
+        }
+      ],
+      "bevel": {
+        "rings": [
+          {
+            "width": 1.4073666849917537,
+            "effect": {
+              "borderRadius": [
+                21.110500274876305
+              ],
+              "borderWidth": 1.4073666849917537,
+              "borderPadding": 0,
+              "gradientStyle": "linear",
+              "gradientAngle": 90,
+              "gradientColors": [
+                "#8CAAD6FF",
+                "#8CAAD600",
+                "#8CAAD600",
+                "#8CAAD6FF"
+              ],
+              "gradientStops": [
+                0,
+                0.25,
+                0.75,
+                1
+              ],
+              "gradientFillContent": false,
+              "gradientFillBorder": true
+            }
+          },
+          {
+            "width": 2.8147333699835073,
+            "effect": {
+              "borderRadius": [
+                19.70313358988455
+              ],
+              "borderWidth": 2.8147333699835073,
+              "borderPadding": 0,
+              "gradientStyle": "linear",
+              "gradientAngle": 180,
+              "gradientColors": [
+                "#FFFFFFA3",
+                "#FFFFFF00",
+                "#FFFFFF00",
+                "#FFFFFFA3"
+              ],
+              "gradientStops": [
+                0,
+                0.25,
+                0.75,
+                1
+              ],
+              "gradientFillContent": false,
+              "gradientFillBorder": true
+            }
+          }
+        ]
+      },
+      "surface": {
+        "kind": "roundRect",
+        "width": 640,
+        "height": 73,
+        "fillColor": "#F1F1F1D1",
+        "cornerRadius": 22.51786695986806,
+        "strokeColor": "#0646A54D",
+        "strokeWidth": 1.4073666849917537
+      },
+      "nativeArrow": false
+    },
+    {
+      "id": "offer-arrow-button",
+      "title": "Offer arrow button",
+      "text": "",
+      "textColor": "#FFFFFFFF",
+      "figma": {
+        "width": 128,
+        "height": 128,
+        "cornerRadius": 48,
+        "effects": [
+          {
+            "type": "DROP_SHADOW",
+            "visible": true,
+            "radius": 16,
+            "color": {
+              "r": 0.011764705882352941,
+              "g": 0.15294117647058825,
+              "b": 0.3568627450980392,
+              "a": 0.16
+            },
+            "offset": {
+              "x": 0,
+              "y": 16
+            },
+            "spread": 0,
+            "showShadowBehindNode": false
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 0.01568627450980392,
+              "g": 0.19607843137254902,
+              "b": 0.4588235294117647,
+              "a": 1
+            },
+            "offset": {
+              "x": -8,
+              "y": 0
+            },
+            "spread": 0
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 0.01568627450980392,
+              "g": 0.19607843137254902,
+              "b": 0.4588235294117647,
+              "a": 1
+            },
+            "offset": {
+              "x": 8,
+              "y": 0
+            },
+            "spread": 0
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 0.4470588235294118,
+              "g": 0.7098039215686275,
+              "b": 0.9882352941176471,
+              "a": 1
+            },
+            "offset": {
+              "x": 0,
+              "y": 4
+            },
+            "spread": 0
+          },
+          {
+            "type": "INNER_SHADOW",
+            "visible": true,
+            "radius": 0,
+            "color": {
+              "r": 0.4470588235294118,
+              "g": 0.7098039215686275,
+              "b": 0.9882352941176471,
+              "a": 1
+            },
+            "offset": {
+              "x": 0,
+              "y": -4
+            },
+            "spread": 0
+          }
+        ]
+      },
+      "displayScale": 1,
+      "shadows": [
+        {
+          "inset": false,
+          "x": 0,
+          "y": 16,
+          "blur": 16,
+          "spread": 0,
+          "color": "#03275B29"
+        },
+        {
+          "inset": true,
+          "x": -8,
+          "y": 0,
+          "blur": 0,
+          "spread": 0,
+          "color": "#043275FF"
+        },
+        {
+          "inset": true,
+          "x": 8,
+          "y": 0,
+          "blur": 0,
+          "spread": 0,
+          "color": "#043275FF"
+        },
+        {
+          "inset": true,
+          "x": 0,
+          "y": 4,
+          "blur": 0,
+          "spread": 0,
+          "color": "#72B5FCFF"
+        },
+        {
+          "inset": true,
+          "x": 0,
+          "y": -4,
+          "blur": 0,
+          "spread": 0,
+          "color": "#72B5FCFF"
+        }
+      ],
+      "backdropBlur": 0,
+      "outerShadows": [
+        {
+          "inset": false,
+          "x": 0,
+          "y": 16,
+          "blur": 16,
+          "spread": 0,
+          "color": "#03275B29",
+          "linearEffect": {
+            "borderRadius": [
+              48
+            ],
+            "gradientStyle": "linear",
+            "gradientAngle": 180,
+            "gradientColors": [
+              "#03275B29",
+              "#03275B29",
+              "#03275B00"
+            ],
+            "gradientStops": [
+              0,
+              0.7777777777777778,
+              1
+            ]
+          },
+          "radialEffect": {
+            "borderRadius": [
+              64
+            ],
+            "gradientStyle": "radial",
+            "gradientCentre": [
+              0.5,
+              0.5
+            ],
+            "gradientRadius": [
+              0.5,
+              0.5
+            ],
+            "gradientColors": [
+              "#03275B29",
+              "#03275B19",
+              "#03275B00"
+            ],
+            "gradientStops": [
+              0,
+              0.55,
+              1
+            ]
+          }
+        }
+      ],
+      "diagnosticOuterShadows": [
+        {
+          "inset": false,
+          "x": 0,
+          "y": 16,
+          "blur": 16,
+          "spread": 0,
+          "color": "#03275BA4",
+          "linearEffect": {
+            "borderRadius": [
+              48
+            ],
+            "gradientStyle": "linear",
+            "gradientAngle": 180,
+            "gradientColors": [
+              "#03275BA4",
+              "#03275BA4",
+              "#03275B00"
+            ],
+            "gradientStops": [
+              0,
+              0.7777777777777778,
+              1
+            ]
+          },
+          "radialEffect": {
+            "borderRadius": [
+              64
+            ],
+            "gradientStyle": "radial",
+            "gradientCentre": [
+              0.5,
+              0.5
+            ],
+            "gradientRadius": [
+              0.5,
+              0.5
+            ],
+            "gradientColors": [
+              "#03275BA4",
+              "#03275B62",
+              "#03275B00"
+            ],
+            "gradientStops": [
+              0,
+              0.55,
+              1
+            ]
+          }
+        }
+      ],
+      "bevel": {
+        "rings": [
+          {
+            "width": 8,
+            "effect": {
+              "borderRadius": [
+                40
+              ],
+              "borderWidth": 8,
+              "borderPadding": 0,
+              "gradientStyle": "linear",
+              "gradientAngle": 90,
+              "gradientColors": [
+                "#043275FF",
+                "#04327500",
+                "#04327500",
+                "#043275FF"
+              ],
+              "gradientStops": [
+                0,
+                0.25,
+                0.75,
+                1
+              ],
+              "gradientFillContent": false,
+              "gradientFillBorder": true
+            }
+          },
+          {
+            "width": 4,
+            "effect": {
+              "borderRadius": [
+                44
+              ],
+              "borderWidth": 4,
+              "borderPadding": 0,
+              "gradientStyle": "linear",
+              "gradientAngle": 180,
+              "gradientColors": [
+                "#72B5FCFF",
+                "#72B5FC00",
+                "#72B5FC00",
+                "#72B5FCFF"
+              ],
+              "gradientStops": [
+                0,
+                0.25,
+                0.75,
+                1
+              ],
+              "gradientFillContent": false,
+              "gradientFillBorder": true
+            }
+          }
+        ]
+      },
+      "surface": {
+        "kind": "roundRect",
+        "width": 128,
+        "height": 128,
+        "fillColor": "#0646A5FF",
+        "cornerRadius": 48,
+        "strokeWidth": 0
+      },
+      "nativeArrow": true
+    },
+    {
+      "id": "translucent-shadow-probe",
+      "title": "Translucent blue glass",
+      "text": "TRANSLUCENT",
+      "textColor": "#172A40FF",
+      "provenance": "Rig-only transparency/shadow probe, not a Figma node.",
+      "displayScale": 1,
+      "shadows": [
+        {
+          "inset": false,
+          "x": 0,
+          "y": 12,
+          "blur": 20,
+          "spread": 0,
+          "color": "#03275B66"
+        },
+        {
+          "inset": true,
+          "x": -2,
+          "y": 0,
+          "blur": 0,
+          "spread": 0,
+          "color": "#04327566"
+        },
+        {
+          "inset": true,
+          "x": 2,
+          "y": 0,
+          "blur": 0,
+          "spread": 0,
+          "color": "#04327566"
+        },
+        {
+          "inset": true,
+          "x": 0,
+          "y": 3,
+          "blur": 0,
+          "spread": 0,
+          "color": "#FFFFFF99"
+        },
+        {
+          "inset": true,
+          "x": 0,
+          "y": -3,
+          "blur": 0,
+          "spread": 0,
+          "color": "#FFFFFF99"
+        },
+        {
+          "inset": true,
+          "x": 0,
+          "y": 8,
+          "blur": 16,
+          "spread": 0,
+          "color": "#FFFFFF59"
+        }
+      ],
+      "backdropBlur": 0,
+      "backdropProbe": true,
+      "outerShadows": [
+        {
+          "inset": false,
+          "x": 0,
+          "y": 12,
+          "blur": 20,
+          "spread": 0,
+          "color": "#03275B66",
+          "linearEffect": {
+            "borderRadius": [
+              40
+            ],
+            "gradientStyle": "linear",
+            "gradientAngle": 180,
+            "gradientColors": [
+              "#03275B66",
+              "#03275B66",
+              "#03275B00"
+            ],
+            "gradientStops": [
+              0,
+              0.7037037037037037,
+              1
+            ]
+          },
+          "radialEffect": {
+            "borderRadius": [
+              60
+            ],
+            "gradientStyle": "radial",
+            "gradientCentre": [
+              0.5,
+              0.5
+            ],
+            "gradientRadius": [
+              0.5,
+              0.5
+            ],
+            "gradientColors": [
+              "#03275B66",
+              "#03275B3D",
+              "#03275B00"
+            ],
+            "gradientStops": [
+              0,
+              0.55,
+              1
+            ]
+          }
+        }
+      ],
+      "diagnosticOuterShadows": [
+        {
+          "inset": false,
+          "x": 0,
+          "y": 12,
+          "blur": 20,
+          "spread": 0,
+          "color": "#03275BFF",
+          "linearEffect": {
+            "borderRadius": [
+              40
+            ],
+            "gradientStyle": "linear",
+            "gradientAngle": 180,
+            "gradientColors": [
+              "#03275BFF",
+              "#03275BFF",
+              "#03275B00"
+            ],
+            "gradientStops": [
+              0,
+              0.7037037037037037,
+              1
+            ]
+          },
+          "radialEffect": {
+            "borderRadius": [
+              60
+            ],
+            "gradientStyle": "radial",
+            "gradientCentre": [
+              0.5,
+              0.5
+            ],
+            "gradientRadius": [
+              0.5,
+              0.5
+            ],
+            "gradientColors": [
+              "#03275BFF",
+              "#03275B99",
+              "#03275B00"
+            ],
+            "gradientStops": [
+              0,
+              0.55,
+              1
+            ]
+          }
+        }
+      ],
+      "bevel": {
+        "rings": [
+          {
+            "width": 2,
+            "effect": {
+              "borderRadius": [
+                38
+              ],
+              "borderWidth": 2,
+              "borderPadding": 0,
+              "gradientStyle": "linear",
+              "gradientAngle": 90,
+              "gradientColors": [
+                "#04327566",
+                "#04327500",
+                "#04327500",
+                "#04327566"
+              ],
+              "gradientStops": [
+                0,
+                0.25,
+                0.75,
+                1
+              ],
+              "gradientFillContent": false,
+              "gradientFillBorder": true
+            }
+          },
+          {
+            "width": 3,
+            "effect": {
+              "borderRadius": [
+                37
+              ],
+              "borderWidth": 3,
+              "borderPadding": 0,
+              "gradientStyle": "linear",
+              "gradientAngle": 180,
+              "gradientColors": [
+                "#FFFFFF99",
+                "#FFFFFF00",
+                "#FFFFFF00",
+                "#FFFFFF99"
+              ],
+              "gradientStops": [
+                0,
+                0.25,
+                0.75,
+                1
+              ],
+              "gradientFillContent": false,
+              "gradientFillBorder": true
+            }
+          }
+        ],
+        "glowEffect": {
+          "borderRadius": [
+            40
+          ],
+          "gradientStyle": "linear",
+          "gradientAngle": 180,
+          "gradientColors": [
+            "#FFFFFF59",
+            "#FFFFFF00"
+          ],
+          "gradientStops": [
+            0,
+            0.2727272727272727
+          ]
+        }
+      },
+      "surface": {
+        "kind": "roundRect",
+        "width": 360,
+        "height": 88,
+        "fillColor": "#0646A54D",
+        "cornerRadius": 40,
+        "strokeColor": "#72B5FC99",
+        "strokeWidth": 1
+      },
+      "nativeArrow": false
+    }
+  ]
+}

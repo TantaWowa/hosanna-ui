@@ -1,0 +1,69 @@
+.contactButton {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 9999;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 3rem;
+  padding: 0.85rem 1.15rem;
+  border: 1px solid #9c5eef;
+  border-radius: 999px;
+  background: #9c5eef;
+  box-shadow: 0 16px 42px rgba(3, 3, 7, 0.42), 0 10px 30px rgba(156, 94, 239, 0.26);
+  color: #fafafc;
+  font-family: 'Sora', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+}
+
+.contactButton span {
+  color: #f3b4e5;
+  font-size: 1rem;
+  transition: transform 160ms ease;
+}
+
+.contactButton:hover,
+.contactButton:focus-visible {
+  border-color: #bf92ff;
+  background: #aa70f3;
+  box-shadow: 0 20px 52px rgba(3, 3, 7, 0.48), 0 12px 34px rgba(156, 94, 239, 0.38);
+  color: #fff;
+  outline: none;
+  text-decoration: none;
+  transform: translateY(-2px);
+}
+
+.contactButton:hover span,
+.contactButton:focus-visible span {
+  transform: translateX(3px);
+}
+
+:global(html[data-theme='light']) .contactButton {
+  box-shadow: 0 14px 36px rgba(54, 34, 71, 0.18), 0 8px 24px rgba(125, 36, 211, 0.2);
+}
+
+:global(html[data-theme='light']) .contactButton:hover,
+:global(html[data-theme='light']) .contactButton:focus-visible {
+  box-shadow: 0 18px 44px rgba(54, 34, 71, 0.2), 0 10px 28px rgba(125, 36, 211, 0.25);
+}
+
+@media (max-width: 640px) {
+  .contactButton {
+    right: 0.85rem;
+    bottom: 0.85rem;
+    min-height: 2.75rem;
+    padding: 0.75rem 1rem;
+    font-size: 0.72rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .contactButton,
+  .contactButton span {
+    transition: none;
+  }
+}

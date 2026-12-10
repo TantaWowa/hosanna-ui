@@ -1,0 +1,4 @@
+interface:
+  display_name: "Write Hosanna UI Tests"
+  short_description: "Author real-service Hosanna Vitest regressions"
+  default_prompt: "Use $write-hosanna-ui-tests to create or repair a deterministic Hosanna Vitest regression using live-service fuzzy assertions or a controlled platform precondition."

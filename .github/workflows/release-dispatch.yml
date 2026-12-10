@@ -1,0 +1,41 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_type:
+        description: Version increment for the release from the current main tip (patch or minor)
+        required: true
+        type: choice
+        options:
+          - patch
+          - minor
+        default: patch
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  dispatch:
+    name: Dispatch release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Start trusted release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TYPE: ${{ inputs.release_type }}
+        run: |
+          case "${RELEASE_TYPE}" in
+            patch|minor) ;;
+            *)
+              echo "::error::release_type must be patch or minor, got '${RELEASE_TYPE}'"
+              exit 1
+              ;;
+          esac
+          SOURCE_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
+          gh workflow run release.yml --repo "${GITHUB_REPOSITORY}" --ref main \
+            -f bump="${RELEASE_TYPE}" \
+            -f source_sha="${SOURCE_SHA}" \
+            -f release_mode=main \
+            -f target_branch=main

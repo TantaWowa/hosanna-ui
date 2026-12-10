@@ -1,0 +1,27 @@
+export {
+  DEFAULT_VIDEO_CAPTURE_TIMEOUT_SECONDS,
+  VideoCaptureManager,
+  VideoCaptureSession,
+  defaultCaptureOutputPath,
+  listAvFoundationDevices,
+  parseAvFoundationDevices,
+  resolveMacWindowId,
+  resolveVideoCapturePlan,
+  resolveVideoCaptureSource,
+  startVideoCapture,
+  videoCaptureManager,
+} from './video-capture.js';
+export type {
+  AvFoundationDeviceList,
+  ResolvedVideoCapturePlan,
+  StartVideoCaptureOptions,
+  VideoCaptureDependencies,
+  VideoCaptureMarker,
+  VideoCapturePlatform,
+  VideoCaptureRect,
+  VideoCaptureResult,
+  VideoCaptureSource,
+  VideoCaptureState,
+  VideoCaptureStatus,
+  VideoCaptureStopReason,
+} from './video-capture.js';

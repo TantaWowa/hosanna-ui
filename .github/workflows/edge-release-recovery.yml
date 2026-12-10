@@ -1,0 +1,57 @@
+name: Recover Edge browser release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing browser/vX.Y.Z release tag
+        required: true
+        type: string
+      release_commit:
+        description: Exact commit shared by the existing release tag and release branch
+        required: true
+        type: string
+      artifact_sha256:
+        description: Approved SHA256 of the existing GitHub release ZIP
+        required: true
+        type: string
+
+concurrency:
+  group: hosanna-monorepo-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  recover-edge:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: monorepo-release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Test Edge recovery coordinator
+        run: node --test test/edge-release-recovery/*.node-test.mjs
+      - name: Verify the existing artifact and recover Edge publication
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          RELEASE_COMMIT: ${{ inputs.release_commit }}
+          ARTIFACT_SHA256: ${{ inputs.artifact_sha256 }}
+          GH_TOKEN: ${{ github.token }}
+          EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+        run: node scripts/edge-release-recovery.mjs "$RELEASE_TAG" "$RELEASE_COMMIT" "$ARTIFACT_SHA256" --publish
+      - name: Retain recovery receipt and exact artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: edge-recovery-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/edge-recovery/
+          if-no-files-found: warn

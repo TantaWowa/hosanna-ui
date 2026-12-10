@@ -1,0 +1,4 @@
+interface:
+  display_name: "Add Regression Contract Suite"
+  short_description: "Build deterministic behavioral regression contracts"
+  default_prompt: "Use $add-regression-contract-suite to assess a Hosanna component and build a human-approved regression contract suite."

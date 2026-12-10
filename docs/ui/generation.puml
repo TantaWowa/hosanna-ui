@@ -1,0 +1,41 @@
+@startuml transpile overview
+!define RECTANGLE class
+
+RECTANGLE Program {
+  +state: any
+  +sourceGenerator: SourceGenerator
+  +run(): void
+}
+
+RECTANGLE BabelProgram {
+  +state: any
+  +ast: any
+  +walkAst(): void
+}
+
+RECTANGLE SourceGenerator {
+  -config: HsConfig
+  -generatedFiles: Map<string, SourceNode>
+  -currentBundleIndex: number
+  -currentBundleSize: number
+  -currentBundleLines: number
+  +transpile(file: HsFile): void
+  +writeFiles(): void
+  +getPredictedFileSizeAfterTranspilingFile(file: HsFile): void
+  +addToBundle(file: HsFile, codeSize: number, lineCount: number): void
+  +createNewBundle(): void
+}
+
+RECTANGLE HsFile {
+  +srcPath: string
+  +transpiledCode: string
+  +fileContents: string
+  +moduleName: string
+  +transpile(options: HsFileTranspileOptions): void
+}
+
+Program --> "1" BabelProgram
+Program --> "1" SourceGenerator
+BabelProgram --> "many" HsFile
+SourceGenerator --> "many" HsFile
+@enduml

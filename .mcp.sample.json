@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "hosanna-debugger": {
+      "command": "hosanna-mcp",
+      "args": [ ],
+      "env": {
+        "HOSANNA_PROJECT_PATH": ".",
+        "HOSANNA_ROKU_DEVICE_IP": "<ROKU_DEVICE_IP>",
+        "HOSANNA_ROKU_DEV_PASSWORD": "<ROKU_DEV_PASSWORD>",
+        "HOSANNA_PLAYWRIGHT_CDP": "http://127.0.0.1:9223"
+      }
+    }
+  }
+}

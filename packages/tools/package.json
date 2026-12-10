@@ -1,0 +1,170 @@
+{
+  "name": "@tantawowa/hosanna-tools",
+  "version": "5.3.2",
+  "license": "Apache-2.0",
+  "bugs": {
+    "url": "https://github.com/TantaWowa/hosanna-ui/issues"
+  },
+  "type": "commonjs",
+  "engines": {
+    "node": ">=24.17.0 <25"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js",
+      "require": "./dist/index.js"
+    },
+    "./cli": {
+      "types": "./dist/cli.d.ts",
+      "import": "./dist/cli.js",
+      "default": "./dist/cli.js",
+      "require": "./dist/cli.js"
+    },
+    "./build-config": {
+      "types": "./dist/support-tools/build-config-resolver.d.ts",
+      "import": "./dist/support-tools/build-config-resolver.js",
+      "default": "./dist/support-tools/build-config-resolver.js",
+      "require": "./dist/support-tools/build-config-resolver.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "import": "./dist/vite.js",
+      "default": "./dist/vite.js",
+      "require": "./dist/vite.js"
+    },
+    "./app-config": {
+      "types": "./dist/lib/app-config.d.ts",
+      "import": "./dist/lib/app-config.js",
+      "default": "./dist/lib/app-config.js",
+      "require": "./dist/lib/app-config.js"
+    },
+    "./generation": {
+      "types": "./dist/generation/generation-utils.d.ts",
+      "import": "./dist/generation/generation-utils.js",
+      "default": "./dist/generation/generation-utils.js",
+      "require": "./dist/generation/generation-utils.js"
+    },
+    "./roku": {
+      "types": "./dist/support-tools/run-roku.d.ts",
+      "import": "./dist/support-tools/run-roku.js",
+      "default": "./dist/support-tools/run-roku.js",
+      "require": "./dist/support-tools/run-roku.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "import": "./dist/testing/index.js",
+      "default": "./dist/testing/index.js",
+      "require": "./dist/testing/index.js"
+    },
+    "./testing/vitest": {
+      "types": "./dist/testing/vitest.d.ts",
+      "import": "./dist/testing/vitest.js",
+      "default": "./dist/testing/vitest.js",
+      "require": "./dist/testing/vitest.js"
+    },
+    "./testing/vitest/fixture": {
+      "types": "./dist/testing/vitest-fixture.d.mts",
+      "import": "./dist/testing/vitest-fixture.mjs",
+      "default": "./dist/testing/vitest-fixture.mjs"
+    },
+    "./testing/vitest/reporter": {
+      "types": "./dist/testing/vitest-reporter.d.mts",
+      "import": "./dist/testing/vitest-reporter.mjs",
+      "default": "./dist/testing/vitest-reporter.mjs"
+    },
+    "./capture": {
+      "types": "./dist/capture/index.d.ts",
+      "import": "./dist/capture/index.js",
+      "default": "./dist/capture/index.js",
+      "require": "./dist/capture/index.js"
+    },
+    "./artwork": {
+      "types": "./dist/artwork/app-artwork.d.ts",
+      "import": "./dist/artwork/app-artwork.js",
+      "default": "./dist/artwork/app-artwork.js",
+      "require": "./dist/artwork/app-artwork.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "templates"
+  ],
+  "bin": {
+    "hst": "dist/cli.js",
+    "hosanna-mcp": "dist/support-tools/mcp-server/index.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TantaWowa/hosanna-ui.git",
+    "directory": "packages/tools"
+  },
+  "peerDependencies": {
+    "vitest": ">=3.2.0 <5"
+  },
+  "scripts": {
+    "build": "rm -rf dist && npx tsc --project tsconfig.build.json && chmod +x dist/cli.js && chmod +x dist/support-tools/mcp-server/index.js && mkdir -p dist/support-tools && cp src/support-tools/minimal-roku-app.zip dist/support-tools/ && node scripts/generateBuildInfo.js && node scripts/stage-templates.mjs",
+    "start": "node dist/cli.js",
+    "test": "node scripts/stage-templates.mjs && vitest --run --maxWorkers=20",
+    "testFast": "node scripts/stage-templates.mjs && vitest --run --maxWorkers=40",
+    "lint": "eslint --config eslint.config.mjs --ignore-pattern \"node_modules/**\" --ignore-pattern \"dist/**\" --ignore-pattern \"**/*.d.ts\" --ignore-pattern \"**/*.js\"",
+    "lint-fix": "eslint --config eslint.config.mjs --ignore-pattern \"node_modules/**\" --ignore-pattern \"dist/**\" --ignore-pattern \"**/*.d.ts\" --ignore-pattern \"**/*.js\" --fix",
+    "lint-ide": "eslint --config eslint.config.mjs --ignore-pattern \"node_modules/**\" --ignore-pattern \"dist/**\" --ignore-pattern \"**/*.d.ts\" --ignore-pattern \"**/*.js\" --format compact",
+    "watch": "npx tsc --project tsconfig.build.json --watch & chokidar 'dist/cli.js' -c 'chmod +x dist/cli.js && node scripts/generateBuildInfo.js'",
+    "dev": "concurrently \"npm run watch\" \"vitest --watch --reporter=verbose\" \"npm run lint-ide\"",
+    "release": "./scripts/release.sh"
+  },
+  "devDependencies": {
+    "@release-it/conventional-changelog": "^11.0.1",
+    "@tantawowa/hosanna-eslint-plugin": "^2.0.1",
+    "@types/node": "^24.5.2",
+    "@types/pixelmatch": "^5.2.6",
+    "@types/pngjs": "^6.0.5",
+    "@types/readline-sync": "^1.4.8",
+    "@types/semver": "^7.8.0",
+    "@types/ws": "^8.5.10",
+    "chokidar-cli": "^3.0.0",
+    "eslint": "^9.17.0",
+    "eslint-formatter-compact": "^8.40.0",
+    "eslint-plugin-unused-imports": "^4.1.4",
+    "release-it": "^20.2.0",
+    "ts-node": "^10.9.2",
+    "typescript-eslint": "^8.18.1",
+    "vitest": "^4.1.9"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "adm-zip": "^0.5.14",
+    "chokidar": "^4.0.3",
+    "concurrently": "^9.0.1",
+    "digest-fetch": "^2.0.3",
+    "dotenv": "^16.6.1",
+    "minimatch": "^9.0.9",
+    "node-fetch": "^2.7.0",
+    "pixelmatch": "^5.3.0",
+    "playwright": "^1.49.1",
+    "pngjs": "^7.0.0",
+    "readline-sync": "^1.4.10",
+    "roku-deploy": "^3.17.6",
+    "semver": "^7.8.5",
+    "sharp": "^0.33.5",
+    "source-map": "^0.7.6",
+    "typescript": "^5.9.3",
+    "ws": "^8.18.0",
+    "yargs": "^17.7.2"
+  },
+  "overrides": {
+    "postman-request": "2.88.1-postman.48",
+    "qs": "6.15.2",
+    "uuid": "11.1.1",
+    "undici": "7.28.0"
+  },
+  "optionalDependencies": {
+    "@rollup/rollup-darwin-x64": "4.40.1",
+    "@rollup/rollup-linux-x64-gnu": "4.40.1"
+  }
+}

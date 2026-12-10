@@ -1,0 +1,343 @@
+import type { SidebarsConfig } from '@docusaurus/plugin-content-docs';
+
+const sidebars: SidebarsConfig = {
+  docs: {
+    'The Basics': [
+      'introduction',
+      'the-basics-comparison-to-roku-sdk',
+      'the-basics-hosanna-audience',
+      'the-basics-core-components-and-native-components',
+      'the-basics-hosanna-fundamentals', // copy react-fundamentals - be sure to mention shared objects in here
+      'the-basics-handling-text-input',
+      'the-basics-using-a-scrollview',
+      'the-basics-using-a-repeater',
+      'the-basics-views-subviews-and-children',
+      'the-basics-troubleshooting',
+      'the-basics-platformspecific-code',
+      'the-basics-pricing-and-licensing',
+      'the-basics-more-resources',
+    ],
+    'Environment setup': [
+      'environment-setup-getting-started',
+      'environment-setup-setup',
+      'environment-setup-building-for-roku',
+      'environment-setup-building-for-web',
+      'environment-setup-transpiler-license-and-tool-setup',
+    ],
+    'Roku development': [
+      'platforms/platforms-overview',
+      'platforms/platforms-roku-simulator-runtime',
+      'platforms/platforms-roku',
+      'platforms/platforms-web',
+    ],
+    Workflow: [
+      'workflow-running-on-device',
+      'workflow-white-label-apps',
+      'workflow-fast-refresh',
+      'workflow-using-native-libraries',
+      'workflow-upgrading-to-new-versions', //ruslan to write
+      'workflow-sdk-source-distribution',
+    ],
+    'UI and Interaction': [
+      {
+        type: 'category',
+        label: 'Styles and AppConfig',
+        collapsible: true,
+        link: { type: 'doc', id: 'ui-and-interaction-style' },
+        items: [
+          'appconfig-and-styles/appconfig-styles-syntax',
+          {
+            type: 'category',
+            label: 'View Fragments',
+            collapsible: true,
+            link: {
+              type: 'doc',
+              id: 'appconfig-and-styles/appconfig-styles-fragments',
+            },
+            items: [
+              'appconfig-and-styles/appconfig-styles-fragment-first-fragment',
+              'appconfig-and-styles/appconfig-styles-fragment-bindings',
+              'appconfig-and-styles/appconfig-styles-fragment-computed-values',
+              'appconfig-and-styles/appconfig-styles-fragment-constraints',
+              'appconfig-and-styles/appconfig-styles-fragment-constraint-catalog',
+              'appconfig-and-styles/appconfig-styles-fragment-callbacks-lifecycle',
+              'controls/controls-fragmentview',
+              'appconfig-and-styles/appconfig-styles-cells',
+              'appconfig-and-styles/appconfig-styles-fragment-performance-debugging',
+            ],
+          },
+          'appconfig-and-styles/appconfig-styles-rows',
+          'appconfig-and-styles/appconfig-styles-shapes',
+          'ui-and-interaction-fonts',
+          'appconfig-and-styles/appconfig-styles-translations',
+          'appconfig-and-styles/appconfig-styles-node-pool-defaults',
+        ],
+      },
+      'ui-and-interaction-primitives', // overview
+      'ui-and-interaction-image',
+      'ui-and-interaction-layout-with-groups', //describe Group, HGroup, VGroup, GridGroup
+      'ui-and-interaction-safe-areas',
+      'ui-and-interaction-tv-video-and-captions',
+      // merged into Controls category landing doc
+      {
+        type: 'category',
+        label: 'Controls',
+        collapsible: true,
+        link: { type: 'doc', id: 'controls/controls-overview' },
+        items: [
+          'controls/controls-button',
+          'controls/controls-button-group',
+          'controls/controls-checkbox',
+          'controls/controls-combobox',
+          'controls/controls-combobox-button',
+          'controls/controls-combobox-card',
+          'controls/controls-labellist',
+          'controls/controls-minikeyboard',
+          'controls/controls-native-voice-text-editbox',
+          'controls/controls-pinpad',
+          'controls/controls-popup',
+          'controls/controls-scrollcontainer',
+          'controls/controls-scrollview',
+          'controls/controls-tabselector',
+          'controls/controls-tag',
+          'controls/controls-texteditbox',
+          'controls/controls-textinput',
+          'controls/controls-voice-text-button',
+        ],
+      },
+
+      {
+        type: 'category',
+        label: 'Collections',
+        collapsible: true,
+        items: [
+          'collections/collections-collectionview-overview',
+          'collections/collections-collectionview-rows-and-settings',
+          'collections/collections-collectionview-datasource-and-events',
+          'collections/collections-collectionview-architecture',
+        ],
+      },
+
+      {
+        type: 'category',
+        label: 'Interactions',
+        collapsible: false,
+        items: [
+          'ui-and-interaction-handling-remote-control',
+          'ui-and-interaction-input-adapters',
+          'web-expression-dpi-touch-input',
+          'ui-and-interaction-focus-management',
+          'ui-and-interaction-navigating-between-screens', //tabcontroller, navcontroller
+          {
+            type: 'category',
+            label: 'Animations',
+            collapsible: true,
+            link: { type: 'doc', id: 'ui-and-interaction-animations' },
+            items: [
+              'ui-and-interaction-animations-transitions',
+              'ui-and-interaction-animations-viewjson-animator',
+              'ui-and-interaction-animations-hosanna-view-animator',
+            ],
+          },
+          'ui-and-interaction-keyboard', //different keyboard types
+          'ui-and-interaction-handling-native-controls', //channel store, video player
+          'ui-and-interaction-other-dialogues', //show dialog, keyboard dialog
+        ],
+      },
+      {
+        type: 'category',
+        label: 'Connectivity',
+        collapsible: false,
+        items: [
+          'ui-and-interaction-networking',
+          'ui-and-interaction-background-commands', //i.e tasks
+        ],
+      },
+      {
+        type: 'category',
+        label: 'Application Architecture',
+        collapsible: false,
+        items: [
+          'ui-and-interaction-application-architecture-base-app-and-launch',
+          'ui-and-interaction-observableObjects',
+          'ui-and-interaction-injection',
+          'ui-and-interaction-notifications',
+          'ui-and-interaction-action-manager',
+        ],
+      },
+      {
+        type: 'category',
+        label: 'Accessibility',
+        collapsible: false,
+        items: [
+          'ui-and-interaction-inclusion', //how screen reader works @ruslan to do this
+        ],
+      },
+    ],
+    Debugging: [
+      'debugging-basics',
+      {
+        type: 'category',
+        label: 'Remote Debugger',
+        collapsible: true,
+        link: { type: 'doc', id: 'debugging-hosanna-dev-tools' },
+        items: [
+          'debugging-remote-debugger-architecture',
+          'debugging-remote-control-and-simulator',
+          'debugging-remote-logging-and-recorders',
+        ],
+      },
+      'debugging-roku-apps',
+    ],
+    Deployment: [
+      'deployment-packaging',
+      'deployment-versioning',
+      'deployment-ci-integration',
+    ],
+    Testing: [
+      'testing-unit-testing',
+      'testing-integration-testing',
+      {
+        type: 'category',
+        label: 'Regression Testing',
+        collapsible: true,
+        link: { type: 'doc', id: 'testing/regression-testing/testing-regression-overview' },
+        items: [
+          'testing/regression-testing/testing-regression-setup',
+          'testing/regression-testing/testing-regression-writing-and-running',
+          'testing/regression-testing/testing-regression-architecture',
+          'testing/regression-testing/testing-regression-reports-and-failures',
+          'testing/regression-testing/testing-regression-images',
+          'testing/regression-testing/testing-regression-video',
+          'testing/regression-testing/testing-regression-devices-and-input',
+          'testing/regression-testing/testing-regression-ci',
+          'testing/regression-testing/testing-regression-troubleshooting',
+        ],
+      },
+    ],
+    Performance: ['performance-overview', 'performance-optimizing-lists', 'performance-optimizing-memory'],
+    'Hosanna Game': [
+      'hosanna-game-hs2d',
+      {
+        type: 'category',
+        label: 'Foundations',
+        collapsible: true,
+        items: [
+          'hosanna-game/hosanna-game-runtime-frame-loop',
+          'hosanna-game/hosanna-game-game-and-scene-stack',
+          'hosanna-game/hosanna-game-level-scene-lifecycle',
+          'hosanna-game/hosanna-game-level-scene-frame-hooks',
+          'hosanna-game/hosanna-game-architecture-scenes-and-frame-loop',
+          'hosanna-game/hosanna-game-worlds-layers-and-camera',
+          'hosanna-game/hosanna-game-building-a-new-game',
+          'hosanna-game/hosanna-game-menus-overlays-and-pause',
+          'hosanna-game/hosanna-game-roku-web-host-integration',
+        ],
+      },
+      {
+        type: 'category',
+        label: 'Rendering And Layers',
+        collapsible: true,
+        items: [
+          'hosanna-game/hosanna-game-sprites-and-sprite-pools',
+          'hosanna-game/hosanna-game-layers-overview',
+          'hosanna-game/hosanna-game-layers-sky',
+          'hosanna-game/hosanna-game-layers-direct-parallax',
+          'hosanna-game/hosanna-game-layers-surface-parallax',
+          'hosanna-game/hosanna-game-layers-parallax-sprite-groups',
+          'hosanna-game/hosanna-game-layers-sprite',
+          'hosanna-game/hosanna-game-layers-dynamic-tile',
+          'hosanna-game/hosanna-game-layers-static-tile',
+          'hosanna-game/hosanna-game-layers-cached-chunk-tile',
+          'hosanna-game/hosanna-game-layers-particle',
+          'hosanna-game/hosanna-game-layers-hud',
+          'hosanna-game/hosanna-game-layers-cached-surface',
+          'hosanna-game/hosanna-game-layers-custom',
+        ],
+      },
+      {
+        type: 'category',
+        label: 'Systems',
+        collapsible: true,
+        items: [
+          'hosanna-game/hosanna-game-assets-and-asset-bundles',
+          'hosanna-game/hosanna-game-asset-gates-and-bitmap-cache',
+          'hosanna-game/hosanna-game-audio-manager',
+          'hosanna-game/hosanna-game-game-input',
+          'hosanna-game/hosanna-game-controller-pairing',
+          'hosanna-game/hosanna-game-controller-pairing-scenes-and-presentation',
+          'hosanna-game/hosanna-game-input-and-controller-pairing',
+          'hosanna-game/hosanna-game-collisions',
+          'hosanna-game/hosanna-game-particles-and-effects',
+          'hosanna-game/hosanna-game-text-hud-and-floating-labels',
+          'hosanna-game/hosanna-game-economy-progression-drops-and-modifiers',
+          'hosanna-game/hosanna-game-items-inventory-and-persistence',
+          'hosanna-game/hosanna-game-settings-and-store-fulfillment',
+          'hosanna-game/hosanna-game-minimap-and-core-utilities',
+          'hosanna-game/hosanna-game-telemetry-and-debugging',
+          'hosanna-game/hosanna-game-performance-covenant',
+        ],
+      },
+      {
+        type: 'category',
+        label: 'Tiled And Levels',
+        collapsible: true,
+        items: [
+          'hosanna-game/hosanna-game-tiled-map-requirements',
+          'hosanna-game/hosanna-game-tiled-layer-properties',
+          'hosanna-game/hosanna-game-world-builder-and-level-loading',
+          'hosanna-game/hosanna-game-entity-bindings-decor-and-zones',
+          'hosanna-game/hosanna-game-tiled-levels-and-world-builder',
+        ],
+      },
+      {
+        type: 'category',
+        label: 'Examples',
+        collapsible: true,
+        items: [
+          'hosanna-game/hosanna-game-example-vertical-shooter',
+          'hosanna-game/hosanna-game-vertical-shooter-reference',
+          'hosanna-game/hosanna-game-example-hosanario',
+          'hosanna-game/hosanna-game-example-diagnostics-and-pairing',
+        ],
+      },
+    ],
+    'Javascript Runtime': [
+      'javascript-runtime-implementation',
+      'javascript-runtime-conditional-compilation',
+      'javascript-runtime-async-function-pointers',
+      'javascript-runtime-long-integers',
+      'javascript-runtime-async-await',
+      'javascript-runtime-limitations',
+      'javascript-runtime-build-config',
+      'javascript-runtime-device-and-resolution',
+    ],
+    'Native Development': [
+      'native-development-roku',
+      'native-development-roku-component-libraries',
+      'native-development-roku-code-libraries',
+    ],
+    Tools: [
+      'tools-vs-code-extension',
+      'tools-transpiler',
+      {
+        type: 'category',
+        label: 'Hosanna Tools',
+        collapsible: true,
+        link: { type: 'doc', id: 'tools-hosanna-tools' },
+        items: ['tools-hst-command-reference', 'tools-app-artwork', 'tools-roku-stack-source-maps', 'tools-linter-and-diagnostics'],
+      },
+      {
+        type: 'category',
+        label: 'MCP Debugger',
+        collapsible: true,
+        link: { type: 'doc', id: 'tools-mcp-debugger-overview' },
+        items: ['tools-mcp-debugger-agent-workflows', 'tools-mcp-debugger-tool-reference'],
+      },
+    ],
+    References: ['references-api-docs', 'references-npm'],
+    Thanks: ['thanks-and-notices', 'thanks-contact-us'],
+  },
+};
+
+export default sidebars;

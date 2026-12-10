@@ -1,0 +1,3 @@
+display_name: PR BrightScript Map Check
+short_description: Check PR TypeScript against generated BrightScript.
+default_prompt: Use pr-brightscript-map-check to build Roku output, map changed PR lines to generated BrightScript, and review for obvious transpiler mistranslations.

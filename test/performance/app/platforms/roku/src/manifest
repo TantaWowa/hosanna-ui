@@ -1,0 +1,14 @@
+# Channel Details
+title=Hosanna UI Performance Test
+major_version=1
+minor_version=28
+build_version=0
+ui_resolutions=fhd
+uri_resolution_autosub=@res,-sd,-hd,-fhd
+
+# Channel Assets
+splash_color=#2255B1
+splash_min_time=0
+run_as_process=1
+rsg_version=1.3
+supports_input_launch=1

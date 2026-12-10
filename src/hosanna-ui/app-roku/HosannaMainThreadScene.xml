@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="HosannaMainThreadScene" extends="Scene">
+  <interface>
+    <field id="keyPressInfo" type="assocarray" alwaysNotify="true" />
+    <field id="mainCommand" type="assocarray" alwaysNotify="true" />
+    <field id="systemEvent" type="assocarray" alwaysNotify="true" />
+  </interface>
+  <script type="text/brightscript"><![CDATA[
+    function onKeyEvent(key as string, pressed as boolean) as boolean
+      m.top.keyPressInfo = {key: key, press: pressed}
+      return true
+    end function
+  ]]></script>
+</component>

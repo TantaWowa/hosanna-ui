@@ -1,0 +1,165 @@
+@startuml Release Process Flow
+
+!theme plain
+skinparam activity {
+    BackgroundColor #E8F4F8
+    BorderColor #2C5F8D
+    FontSize 11
+}
+skinparam arrow {
+    Color #2C5F8D
+    Thickness 2
+}
+skinparam note {
+    BackgroundColor #FFF9E6
+    BorderColor #D4A574
+    FontSize 10
+}
+
+title Browser Extension Release Process Flow
+
+start
+
+:User triggers "Release Start" workflow;
+note right
+  Inputs:
+  - version: major/minor/patch or specific version
+  - source-branch: default "main"
+end note
+
+:Determine base version\n(e.g., 1.1.0);
+
+:Create release branch\nrelease/{version}\n(e.g., release/1.1.0);
+
+:Bump to prerelease version\n(e.g., 1.1.0-rc.1);
+
+:Update package.json\nand manifest.json\n(via hosanna-release-tool);
+
+:Generate changelog automatically\n(via hosanna-release-tool);
+
+:Create extension.zip artifact;
+
+:Create git tag\nv{prerelease-version}\n(e.g., v1.1.0-rc.1);
+
+:Commit and push branch + tag;
+
+:Create draft GitHub Release\nwith artifact;
+
+:Download and test extension;
+
+if (Issues found or\nchanges needed?) then (yes)
+  :**MANUAL STEP**\nMerge fixes into release branch;
+  note right
+    Options:
+    1. git merge main
+    2. git cherry-pick <commits>
+    3. Merge PR to main, then merge main
+  end note
+
+  :User triggers "Release Bump" workflow;
+  note right
+    Input:
+    - release-branch: release/1.1.0
+  end note
+
+  :Checkout release branch\n(with merged changes);
+
+  :Automatically bump version\n(e.g., 1.1.0-rc.1 → 1.1.0-rc.2);
+
+:Update package.json\nand manifest.json\n(via hosanna-release-tool);
+
+:Regenerate changelog automatically\n(via hosanna-release-tool);
+
+  :Run lint, tests, build;
+
+  :Create updated extension.zip;
+
+  :Create git tag\nv{new-version};
+
+  :Delete old draft release;
+
+  :Create new draft GitHub Release;
+
+  :Commit and push changes;
+
+  :Download and test updated extension;
+
+  if (More issues found?) then (yes)
+    :**MANUAL STEP**\nMerge more fixes;
+    :Trigger "Release Bump" again;
+    :Bump to next RC version\n(e.g., 1.1.0-rc.3);
+  else (no)
+  endif
+
+else (no)
+endif
+
+:User triggers "Release Finish" workflow;
+note right
+  Inputs:
+  - release-branch: release/1.1.0
+  - submit-to-stores: true/false (default: false)
+  - sync-to-main: true/false (default: false)
+end note
+
+:Extract version from branch\n(e.g., release/1.1.0 → 1.1.0);
+
+:Verify tag exists\n(create final tag if needed);
+
+:Run lint, tests, build;
+
+:Create final extension.zip;
+
+if (submit-to-stores = true?) then (yes)
+  :Publish to Chrome Web Store;
+  :Publish to Microsoft Edge Add-ons;
+else (no)
+endif
+
+:Finalize GitHub Release\n(convert draft to published);
+
+:Upload artifact to release;
+
+:Clean up RC draft releases\n(preserve RC tags);
+
+if (sync-to-main = true?) then (yes)
+  :Trigger "Update Main" workflow;
+  note right
+    Automatically triggered with:
+    - version: 1.1.0
+    - merge-code: false (version-only)
+  end note
+else (no)
+  if (Manual update needed?) then (yes)
+    :User triggers "Update Main" workflow;
+    note right
+      Inputs:
+      - version: 1.1.0
+      - merge-code: true/false (default: false)
+    end note
+
+    :Find release tag\n(e.g., v1.1.0);
+
+    if (merge-code = true?) then (yes)
+      :Merge release tag into main\n(for hotfixes);
+    else (no)
+      :Skip code merge\n(assumes code already in main);
+    endif
+
+    :Update package.json version\nto {version}-latest\n(e.g., 1.1.0-latest);
+
+    :Update manifest.json version;
+
+    :Build extension\n(to ensure correct version);
+
+    :Commit and push to main;
+  else (no)
+  endif
+endif
+
+:Release complete!;
+
+stop
+
+@enduml
+

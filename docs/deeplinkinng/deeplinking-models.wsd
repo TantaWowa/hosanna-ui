@@ -1,0 +1,27 @@
+@startuml deeplinking models
+
+class AppController {
+}
+
+class Main {
+    +launchArgs : object
+}
+
+class DeeplinkInfo {
+    status : DeeplinkStatus
+    mediaType : string
+    mediaID : string
+}
+
+enum DeeplinkStatus {
+    none
+    pending
+    executing
+    cancelled
+    failed
+    finished
+}
+
+Main ..> DeeplinkInfo : processes from launchArgs or roInput event
+Main "1" o-- "1" AppController : passes launch or roInput deeplink args
+@enduml

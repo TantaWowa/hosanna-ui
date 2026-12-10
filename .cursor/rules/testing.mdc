@@ -1,0 +1,630 @@
+---
+description: use when writing .test.ts files.
+globs:
+  - "src/**/*.test.ts"
+  - "src/**/*.spec.ts"
+alwaysApply: false
+---
+ # Unit Testing Rules
+
+## Unit Testing Rules for AI Agent
+
+### General Behavior
+- The purpose of a unit test is to validate that code behaves correctly, not just to make the test pass.
+- Do not write placeholder tests that assert `expect(true).toBe(true)` or equivalent. These are not valid tests.
+- Only consider a test complete when it verifies meaningful behavior of the target code.
+
+### Test Workflow
+- First, (unless prompted to otherwise) list out the required test cases based on the function's expected behavior and edge cases.
+- Then implement one test case at a time, ensuring it fails before the feature is implemented (if test-driven) or passes only when the feature works correctly.
+- Do not skip test cases or stub them unless instructed to do so.
+
+### Writing Tests
+- Focus on observable behavior. Do not assert internal implementation details unless testing internal utilities.
+- Test both success and failure paths where applicable.
+- Use clear and descriptive test names that explain the scenario being tested.
+- Avoid over-mocking or mocking code under test.
+
+### Maintainability
+- Keep test logic minimal and readable.
+- Group related tests using `describe` blocks when appropriate.
+- Use setup/teardown (`beforeEach`, `afterEach`) only when necessary to reduce duplication.
+
+### Test Output
+- Do not suppress or ignore test output or errors.
+- Fail loudly and clearly when assertions fail—this is expected during test development.
+
+## Framework Selection
+- Use the testing framework specific to each app:
+  - UIComponents: Use Vitest
+
+## Test Organization
+- Place test files in with `.test.ts` naming next to the file it's testing
+- Mock external dependencies and services
+
+## Test Coverage
+- Aim for minimum 80% coverage on business logic
+- Test all user-facing components
+- Focus on testing behavior rather than implementation details
+
+## Testing Utilities
+- Use @testing-library/react for component testing
+- Use msw for API mocking
+- Use @testing-library/user-event for testing user interactions
+- Create reusable test utilities and fixtures in a `test-utils` directory
+
+## Component Testing
+- Test component rendering
+- Test user interactions
+- Test edge cases and error states
+- Don't test styles unless they're critical for functionality
+
+## Unit Test Structure
+- Follow the AAA pattern: Arrange, Act, Assert
+- Keep tests simple and focused on a single behavior
+- Use descriptive test names that explain the expected behavior
+
+## Mocking Best Practices for Unit Tests
+
+### When to Mock
+- Only mock external dependencies (e.g., network calls, databases, third-party libraries).
+- Do not mock internal application logic unless unavoidable.
+- Mock time, randomness, or other non-deterministic behavior only if it affects test performance or reliability.
+
+### What Not to Mock
+- Avoid mocking business logic or pure functions from the same codebase.
+- Do not mock framework behavior unless testing integrations.
+- Do not mock simple utility functions unless strictly necessary.
+
+### Guidelines
+- Only mock methods actually used in the test.
+- Do not assert on internal implementation details unless required.
+- Use mock factories to reduce duplication.
+- Reset or clear mocks between tests.
+
+### Spies vs Mocks (Jest/Vitest)
+- Use `vi.spyOn()` (or `jest.spyOn()`) when testing real implementations but verifying calls, arguments, or side effects.
+- Use `vi.fn()` (or `jest.fn()`) to replace behavior entirely, especially for stubbing external dependencies.
+- Prefer spies for methods on real objects where you want to preserve behavior and just observe usage.
+- Prefer mocks for injected or standalone dependencies where behavior should be overridden.
+
+### Code Hygiene
+- Keep mocks readable and minimal.
+- Extract complex mocks into helpers or factories.
+- Use real implementations if they are lightweight and deterministic.
+
+### Anti-patterns
+- Do not mock the unit under test.
+- Avoid mocking all dependencies by default.
+- Avoid stale or unused mocks.
+
+## Hosanna UI Specific Testing Rules
+
+### Critical Platform Module Mocking
+**ALWAYS mock platform-specific modules BEFORE any other imports** to prevent race conditions and module resolution errors:
+
+```typescript
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// CRITICAL: Mock platform modules before any other imports
+import { mockPlatformModules } from '../lib/test-utils';
+mockPlatformModules();
+
+// Then your regular imports:
+import { describe, it, expect, vi } from 'vitest';
+```
+
+**Why this is critical:**
+- `AsyncManager.ts` imports `PlatformTaskAppInitializer` which causes module resolution failures in IDE
+- These platform modules don't exist in web test environment, causing import race conditions
+- Must mock BOTH named export and default export for PlatformTaskAppInitializer
+- Annotations and IoC decorators can cause circular dependencies if not mocked early
+
+### Test Environment Setup
+Use `prepareUITestEnv` with complete IoC container configuration:
+
+```typescript
+beforeAll(() => {
+  prepareUITestEnv({
+    __hs_container: {
+      viewManager: new ViewManager(),
+      systemService: { now: () => Date.now() },
+      textToSpeechManager: { sayAudioItem: vi.fn() },
+      remoteDebugClient: { sendExternalDebugResponse: vi.fn() },
+      notificationCenter: { dispatch: vi.fn(), subscribe: vi.fn(), unsubscribe: vi.fn() },
+    },
+    __hs_ioc: {
+      resolve: vi.fn().mockImplementation((key: string) => {
+        if (key === 'focusManager') {
+          return {
+            setFocus: vi.fn(),
+            focusedView: {
+              isDescendantOf: vi.fn().mockReturnValue(false)
+            }
+          };
+        }
+        return undefined;
+      })
+    }
+  });
+});
+```
+
+### BaseView Mock Pattern
+When creating test objects that extend BaseView, provide ALL required methods and properties:
+
+```typescript
+beforeEach(() => {
+  owner = new BaseView() as unknown as IAggregateView & BaseView<ViewState, ISGNGroup>;
+
+  // Essential aggregate view properties
+  owner.visible = false;
+  owner.currentView = undefined;
+  owner.shouldRemoveFromAggregateView = false;
+  owner.isFocused = false;
+
+  // Essential methods
+  owner.onTransitionRemoveView = jest.fn();
+  owner.onViewAdded = jest.fn();
+  owner.onViewRemoved = jest.fn();
+  owner.addSubView = jest.fn();
+  owner.addChild = jest.fn();
+  owner.isInFocusChain = () => false;
+  owner.isDescendantOf = vi.fn().mockReturnValue(false);
+
+  // Critical: Mock focusManager to prevent isInFocusChain failures
+  (owner as any).focusManager = {
+    setFocus: vi.fn(),
+    focusedView: {
+      isDescendantOf: vi.fn().mockReturnValue(false)
+    }
+  };
+});
+```
+
+### Focus Management Testing Critical Notes
+- **BaseView.isInFocusChain() has a bug**: it calls `focusedView.isDescendantOf()` without null checking
+- **Always provide mock focusedView object** with `isDescendantOf` method, never use `undefined` or `null`
+- **Mock focusManager on ALL view objects** (owner, source, target) to prevent runtime errors
+
+### DOM Environment Mocking
+- **Always mock `document.createElement`** in tests to prevent JSDOM errors:
+  ```typescript
+  beforeEach(() => {
+    global.document.createElement = vi.fn().mockImplementation((tagName: string) => {
+      return {
+        tagName,
+        style: {},
+        addSubView: vi.fn(),
+        remove: vi.fn(),
+        setAttribute: vi.fn(),
+      };
+    });
+  });
+  ```
+
+### Test File Structure Pattern
+Follow this exact structure for Hosanna UI tests:
+
+```typescript
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// CRITICAL: Mock platform modules before any other imports
+import { mockPlatformModules } from '../lib/test-utils';
+mockPlatformModules();
+
+import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
+import { YourComponent } from './YourComponent';
+
+describe('YourComponent', () => {
+  let component: YourComponent;
+  let mockDependency: any;
+
+  beforeAll(() => {
+    // Setup test environment
+    prepareUITestEnv({
+      __hs_container: { /* dependencies */ },
+      __hs_ioc: { /* IoC container */ }
+    });
+  });
+
+  beforeEach(() => {
+    // Create fresh instances for each test
+    mockDependency = { /* mock implementation */ };
+    component = new YourComponent(mockDependency);
+  });
+
+  describe('specific behavior', () => {
+    it('should do something specific', () => {
+      // Arrange
+      const input = 'test';
+
+      // Act
+      const result = component.method(input);
+
+      // Assert
+      expect(result).toBe('expected');
+    });
+  });
+});
+```
+
+### Common Mock Patterns
+- **ViewManager**: `new ViewManager()` with mocked dependencies
+- **BaseView**: Create with `new BaseView()` and mock required properties
+- **SceneGraph nodes**: Use `vi.fn()` for methods like `observeField`, `GetMessage`
+- **Services**: Mock with `vi.fn()` for methods like `_tick`, `registerTickable`
+
+### Testing View Lifecycle
+When testing view lifecycle methods:
+- Mock `onFocus`, `onBlur`, `onKeyEvent` with `vi.spyOn()`
+- Test focus chain navigation with mocked `findNextFocusable`
+- Verify view state changes with `expect(view.isFocused).toBe(true)`
+
+### Testing Async Operations
+For async testing:
+- Mock `TimerService` with `vi.fn()` for `_tick` and registration methods
+- Use `vi.spyOn()` to verify system service calls
+- Test command processing with mocked message ports
+
+### CreateObject Mocking Anti-Pattern
+**DO NOT try to mock the global `CreateObject` function** - this is a common trap that wastes time:
+
+**What NOT to do:**
+```typescript
+// ❌ DON'T DO THIS - it's unreliable and complex
+const mockCreateObject = vi.fn();
+global.CreateObject = mockCreateObject;
+mockCreateObject.mockImplementation((type: string) => {
+  if (type === 'roAppInfo') return mockAppInfo;
+  if (type === 'roDeviceInfo') return mockDeviceInfo;
+  return {};
+});
+```
+
+**What TO do instead:**
+```typescript
+// ✅ DO THIS - manually set the values in test setup
+device = new BaseHosannaDevice();
+(device as any).appInfo = mockAppInfo;
+(device as any).deviceInfo = mockDeviceInfo;
+```
+
+**Why this approach is better:**
+- More reliable and predictable
+- Easier to debug and maintain
+- Avoids complex global function mocking
+- Tests focus on behavior, not implementation details
+- Works consistently across different test environments
+
+**When you see CreateObject in code:**
+1. Identify what objects it creates (roAppInfo, roDeviceInfo, roRegistry, etc.)
+2. Create mock objects for those types
+3. Manually inject them into the test instance
+4. Test the behavior, not the CreateObject calls
+
+### Error Handling Tests
+Always test error paths:
+- Invalid input validation
+- Network failures
+- Focus chain errors
+- View state inconsistencies
+
+### Performance Considerations
+- Use `vi.fn()` for heavy operations in tests
+- Mock DOM operations that aren't being tested
+- Avoid creating large view trees unless testing layout algorithms
+
+
+- Avoid mocking all dependencies by default.
+- Avoid stale or unused mocks.
+
+ # Unit Testing Rules
+
+## Unit Testing Rules for AI Agent
+
+### General Behavior
+- The purpose of a unit test is to validate that code behaves correctly, not just to make the test pass.
+- Do not write placeholder tests that assert `expect(true).toBe(true)` or equivalent. These are not valid tests.
+- Only consider a test complete when it verifies meaningful behavior of the target code.
+
+### Test Workflow
+- First, (unless prompted to otherwise) list out the required test cases based on the function's expected behavior and edge cases.
+- Then implement one test case at a time, ensuring it fails before the feature is implemented (if test-driven) or passes only when the feature works correctly.
+- Do not skip test cases or stub them unless instructed to do so.
+
+### Writing Tests
+- Focus on observable behavior. Do not assert internal implementation details unless testing internal utilities.
+- Test both success and failure paths where applicable.
+- Use clear and descriptive test names that explain the scenario being tested.
+- Avoid over-mocking or mocking code under test.
+
+### Maintainability
+- Keep test logic minimal and readable.
+- Group related tests using `describe` blocks when appropriate.
+- Use setup/teardown (`beforeEach`, `afterEach`) only when necessary to reduce duplication.
+
+### Test Output
+- Do not suppress or ignore test output or errors.
+- Fail loudly and clearly when assertions fail—this is expected during test development.
+
+## Framework Selection
+- Use the testing framework specific to each app:
+  - UIComponents: Use Vitest
+
+## Test Organization
+- Place test files in with `.test.ts` naming next to the file it's testing
+- Mock external dependencies and services
+
+## Test Coverage
+- Aim for minimum 80% coverage on business logic
+- Test all user-facing components
+- Focus on testing behavior rather than implementation details
+
+## Testing Utilities
+- Use @testing-library/react for component testing
+- Use msw for API mocking
+- Use @testing-library/user-event for testing user interactions
+- Create reusable test utilities and fixtures in a `test-utils` directory
+
+## Component Testing
+- Test component rendering
+- Test user interactions
+- Test edge cases and error states
+- Don't test styles unless they're critical for functionality
+
+## Unit Test Structure
+- Follow the AAA pattern: Arrange, Act, Assert
+- Keep tests simple and focused on a single behavior
+- Use descriptive test names that explain the expected behavior
+
+## Mocking Best Practices for Unit Tests
+
+### When to Mock
+- Only mock external dependencies (e.g., network calls, databases, third-party libraries).
+- Do not mock internal application logic unless unavoidable.
+- Mock time, randomness, or other non-deterministic behavior only if it affects test performance or reliability.
+
+### What Not to Mock
+- Avoid mocking business logic or pure functions from the same codebase.
+- Do not mock framework behavior unless testing integrations.
+- Do not mock simple utility functions unless strictly necessary.
+
+### Guidelines
+- Only mock methods actually used in the test.
+- Do not assert on internal implementation details unless required.
+- Use mock factories to reduce duplication.
+- Reset or clear mocks between tests.
+
+### Spies vs Mocks (Jest/Vitest)
+- Use `vi.spyOn()` (or `jest.spyOn()`) when testing real implementations but verifying calls, arguments, or side effects.
+- Use `vi.fn()` (or `jest.fn()`) to replace behavior entirely, especially for stubbing external dependencies.
+- Prefer spies for methods on real objects where you want to preserve behavior and just observe usage.
+- Prefer mocks for injected or standalone dependencies where behavior should be overridden.
+
+### Code Hygiene
+- Keep mocks readable and minimal.
+- Extract complex mocks into helpers or factories.
+- Use real implementations if they are lightweight and deterministic.
+
+### Anti-patterns
+- Do not mock the unit under test.
+- Avoid mocking all dependencies by default.
+- Avoid stale or unused mocks.
+
+## Hosanna UI Specific Testing Rules
+
+### Critical Platform Module Mocking
+**ALWAYS mock platform-specific modules BEFORE any other imports** to prevent race conditions and module resolution errors:
+
+```typescript
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// CRITICAL: Mock platform modules before any other imports
+import { mockPlatformModules } from '../lib/test-utils';
+mockPlatformModules();
+
+// Then your regular imports:
+import { describe, it, expect, vi } from 'vitest';
+```
+
+**Why this is critical:**
+- `AsyncManager.ts` imports `PlatformTaskAppInitializer` which causes module resolution failures in IDE
+- These platform modules don't exist in web test environment, causing import race conditions
+- Must mock BOTH named export and default export for PlatformTaskAppInitializer
+- Annotations and IoC decorators can cause circular dependencies if not mocked early
+
+### Test Environment Setup
+Use `prepareUITestEnv` with complete IoC container configuration:
+
+```typescript
+beforeAll(() => {
+  prepareUITestEnv({
+    __hs_container: {
+      viewManager: new ViewManager(),
+      systemService: { now: () => Date.now() },
+      textToSpeechManager: { sayAudioItem: vi.fn() },
+      remoteDebugClient: { sendExternalDebugResponse: vi.fn() },
+      notificationCenter: { dispatch: vi.fn(), subscribe: vi.fn(), unsubscribe: vi.fn() },
+    },
+    __hs_ioc: {
+      resolve: vi.fn().mockImplementation((key: string) => {
+        if (key === 'focusManager') {
+          return {
+            setFocus: vi.fn(),
+            focusedView: {
+              isDescendantOf: vi.fn().mockReturnValue(false)
+            }
+          };
+        }
+        return undefined;
+      })
+    }
+  });
+});
+```
+
+### BaseView Mock Pattern
+When creating test objects that extend BaseView, provide ALL required methods and properties:
+
+```typescript
+beforeEach(() => {
+  owner = new BaseView() as unknown as IAggregateView & BaseView<ViewState, ISGNGroup>;
+
+  // Essential aggregate view properties
+  owner.visible = false;
+  owner.currentView = undefined;
+  owner.shouldRemoveFromAggregateView = false;
+  owner.isFocused = false;
+
+  // Essential methods
+  owner.onTransitionRemoveView = jest.fn();
+  owner.onViewAdded = jest.fn();
+  owner.onViewRemoved = jest.fn();
+  owner.addSubView = jest.fn();
+  owner.addChild = jest.fn();
+  owner.isInFocusChain = () => false;
+  owner.isDescendantOf = vi.fn().mockReturnValue(false);
+
+  // Critical: Mock focusManager to prevent isInFocusChain failures
+  (owner as any).focusManager = {
+    setFocus: vi.fn(),
+    focusedView: {
+      isDescendantOf: vi.fn().mockReturnValue(false)
+    }
+  };
+});
+```
+
+### Focus Management Testing Critical Notes
+- **BaseView.isInFocusChain() has a bug**: it calls `focusedView.isDescendantOf()` without null checking
+- **Always provide mock focusedView object** with `isDescendantOf` method, never use `undefined` or `null`
+- **Mock focusManager on ALL view objects** (owner, source, target) to prevent runtime errors
+
+### DOM Environment Mocking
+- **Always mock `document.createElement`** in tests to prevent JSDOM errors:
+  ```typescript
+  beforeEach(() => {
+    global.document.createElement = vi.fn().mockImplementation((tagName: string) => {
+      return {
+        tagName,
+        style: {},
+        addSubView: vi.fn(),
+        remove: vi.fn(),
+        setAttribute: vi.fn(),
+      };
+    });
+  });
+  ```
+
+### Test File Structure Pattern
+Follow this exact structure for Hosanna UI tests:
+
+```typescript
+/* eslint-disable @typescript-eslint/no-explicit-any */
+// CRITICAL: Mock platform modules before any other imports
+import { mockPlatformModules } from '../lib/test-utils';
+mockPlatformModules();
+
+import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
+import { YourComponent } from './YourComponent';
+
+describe('YourComponent', () => {
+  let component: YourComponent;
+  let mockDependency: any;
+
+  beforeAll(() => {
+    // Setup test environment
+    prepareUITestEnv({
+      __hs_container: { /* dependencies */ },
+      __hs_ioc: { /* IoC container */ }
+    });
+  });
+
+  beforeEach(() => {
+    // Create fresh instances for each test
+    mockDependency = { /* mock implementation */ };
+    component = new YourComponent(mockDependency);
+  });
+
+  describe('specific behavior', () => {
+    it('should do something specific', () => {
+      // Arrange
+      const input = 'test';
+
+      // Act
+      const result = component.method(input);
+
+      // Assert
+      expect(result).toBe('expected');
+    });
+  });
+});
+```
+
+### Common Mock Patterns
+- **ViewManager**: `new ViewManager()` with mocked dependencies
+- **BaseView**: Create with `new BaseView()` and mock required properties
+- **SceneGraph nodes**: Use `vi.fn()` for methods like `observeField`, `GetMessage`
+- **Services**: Mock with `vi.fn()` for methods like `_tick`, `registerTickable`
+
+### Testing View Lifecycle
+When testing view lifecycle methods:
+- Mock `onFocus`, `onBlur`, `onKeyEvent` with `vi.spyOn()`
+- Test focus chain navigation with mocked `findNextFocusable`
+- Verify view state changes with `expect(view.isFocused).toBe(true)`
+
+### Testing Async Operations
+For async testing:
+- Mock `TimerService` with `vi.fn()` for `_tick` and registration methods
+- Use `vi.spyOn()` to verify system service calls
+- Test command processing with mocked message ports
+
+### CreateObject Mocking Anti-Pattern
+**DO NOT try to mock the global `CreateObject` function** - this is a common trap that wastes time:
+
+**What NOT to do:**
+```typescript
+// ❌ DON'T DO THIS - it's unreliable and complex
+const mockCreateObject = vi.fn();
+global.CreateObject = mockCreateObject;
+mockCreateObject.mockImplementation((type: string) => {
+  if (type === 'roAppInfo') return mockAppInfo;
+  if (type === 'roDeviceInfo') return mockDeviceInfo;
+  return {};
+});
+```
+
+**What TO do instead:**
+```typescript
+// ✅ DO THIS - manually set the values in test setup
+device = new BaseHosannaDevice();
+(device as any).appInfo = mockAppInfo;
+(device as any).deviceInfo = mockDeviceInfo;
+```
+
+**Why this approach is better:**
+- More reliable and predictable
+- Easier to debug and maintain
+- Avoids complex global function mocking
+- Tests focus on behavior, not implementation details
+- Works consistently across different test environments
+
+**When you see CreateObject in code:**
+1. Identify what objects it creates (roAppInfo, roDeviceInfo, roRegistry, etc.)
+2. Create mock objects for those types
+3. Manually inject them into the test instance
+4. Test the behavior, not the CreateObject calls
+
+### Error Handling Tests
+Always test error paths:
+- Invalid input validation
+- Network failures
+- Focus chain errors
+- View state inconsistencies
+
+### Performance Considerations
+- Use `vi.fn()` for heavy operations in tests
+- Mock DOM operations that aren't being tested
+- Avoid creating large view trees unless testing layout algorithms
+
+
+- Avoid mocking all dependencies by default.
+- Avoid stale or unused mocks.

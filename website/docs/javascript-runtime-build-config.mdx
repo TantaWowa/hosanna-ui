@@ -1,0 +1,236 @@
+---
+id: javascript-runtime-build-config
+title: Build Config
+description: Resolve environment, platform, developer, and runtime settings into the canonical Hosanna build config file.
+---
+
+import Admonition from '@theme/Admonition';
+
+# Build Config
+
+Build config resolves environment, platform, developer, and runtime settings into one generated file. The Roku device and its browser emulator read the same canonical runtime path:
+
+```text
+pkg:/assets/meta/build-config.json
+```
+
+Roku is the only application platform. Its browser emulator provides the development execution path. Keep their implementations behind the existing runtime contracts.
+
+## Concepts
+
+Hosanna separates these configuration layers:
+
+| Concept | Purpose |
+| --- | --- |
+| App config | Existing app, theming, layout, rows, cells, fragments, translations, and runtime app structure. `app.config.*.json` selection and `$extendFile` inheritance remain separate from build config. |
+| Build info | Generated metadata about the build. This remains generated. |
+| Build config | Environment, platform, developer, and runtime settings needed by the app or toolchain: remote debug, MCP, service URLs, config base URL, mock HTTP, device overrides, tasks, Perfetto, live playlist flags, and similar values. |
+| Secrets | Secret overlays merged into generated build config at build or dev-server time. Source secret files are never bundled directly as `secrets.json`. |
+
+Do not use one layer to solve another layer's job:
+
+| Layer | Selected by | Owns |
+| --- | --- | --- |
+| Run config | `.hosanna-tools/run.json`, `--app`, `--device`, `--target` | which app/flavor, platform, target kind, device, ports, and build/deploy inputs HST uses |
+| Build config | `--env`, `--platform`, `--profile` | runtime services, remote debug, MCP, mocks, flags, device overrides, and secret overlays |
+| App config | `--app-config`, expression, platform, default file | UI structure, theme, fragments, rows, cells, translations, and app-specific selectors |
+
+`hst run` and `hst build` resolve build config before running their platform actions, so daily launch commands normally do not need a separate `build-config:resolve` call.
+
+## Source Files
+
+Source overlays live in `build-config/`. Generated outputs and local profile data stay out of git.
+
+```text
+build-config/
+  base.json
+  dev.json
+  qa.json
+  prod.json
+  dev.web.json
+  dev.roku.json
+  profiles/
+    studio.json        # ignored
+
+secrets/
+  dev.json             # ignored or CI-provided
+  profiles/
+    studio.json        # ignored
+
+.build-config/
+  resolved/            # ignored generated metadata
+
+assets/meta/
+  build-config.json    # ignored generated runtime copy
+```
+
+Do not put source config under `.build-config/`; that directory is for generated/internal output.
+
+## CI Secret Restore
+
+CI should restore ignored secret overlays before resolving the runtime file. `build-config:restore-secrets` reads base64-encoded JSON environment variables and writes ignored files under `secrets/`:
+
+```bash
+BUILD_CONFIG_SECRETS_DEV_BASE64=... npx hst build-config:restore-secrets --env dev
+npx hst build-config:restore-secrets
+```
+
+Supported names are:
+
+| Environment variable | Restored file |
+| --- | --- |
+| `BUILD_CONFIG_SECRETS_<ENV>_BASE64` | `secrets/<env>.json` |
+| `BUILD_CONFIG_PROFILE_SECRETS_<PROFILE>_BASE64` | `secrets/profiles/<profile>.json` |
+
+The values must decode to JSON objects. The restore command does not print secret values.
+
+## Merge Order
+
+`hst` resolves build config in this order. Later files override earlier files:
+
+![Six ordered BuildConfig overlays merging into the canonical runtime file, with tracked and secret sources kept distinct](/img/diagrams/build-config-resolution.svg "diagram:build-config-resolution")
+
+Profiles are never loaded automatically. Use a profile only when explicitly requested with `--profile <name>` or the matching dev-server environment/query setting.
+
+<Admonition type="warning" title="Production Safety">
+Profiles are rejected for `prod` by default. Only use a production profile with an explicit danger flag, and never commit secrets or local profile files.
+</Admonition>
+
+## Resolving Config
+
+Use `hst build-config:resolve` from the app repo:
+
+```bash
+npx hst build-config:resolve --env dev --platform web --format json
+npx hst build-config:resolve --env prod --platform roku --out assets/meta/build-config.json
+npx hst build-config:resolve --env dev --platform roku --profile studio --out assets/meta/build-config.json
+npx hst build-config:resolve --env dev --platform web --profile studio --explain
+```
+
+You can also provide the target as shell environment variables before the command. CLI flags win when both forms are present.
+
+| CLI option | Environment fallback |
+| --- | --- |
+| `--env` | `HS_ENV` or `HOSANNA_BUILD_ENV` |
+| `--platform` | `HS_PLATFORM` or `HOSANNA_BUILD_PLATFORM` |
+| `--profile` | `HS_BUILD_PROFILE` |
+| `--allow-profile-in-prod` | `HS_ALLOW_PROFILE_IN_PROD=true` |
+
+```bash
+HS_ENV=dev HS_PLATFORM=roku npx hst build-config:resolve --out assets/meta/build-config.json
+HS_ENV=dev HS_PLATFORM=web HS_BUILD_PROFILE=studio npx hst build-config:resolve --format json
+```
+
+The generated config includes metadata describing how it was resolved:
+
+```json
+{
+  "$buildConfig": {
+    "env": "dev",
+    "platform": "web",
+    "profile": "studio",
+    "sources": [
+      "build-config/base.json",
+      "build-config/dev.json",
+      "build-config/dev.web.json",
+      "secrets/dev.json",
+      "build-config/profiles/studio.json",
+      "secrets/profiles/studio.json"
+    ]
+  }
+}
+```
+
+Source file names are safe to log. Secret values are not.
+
+## Browser emulator development
+
+Vite serves `/assets/meta/build-config.json` dynamically in development. The middleware calls the resolver on each request, so developers can edit build config, profiles, or secrets and refresh the browser without restarting Vite.
+
+```text
+GET /assets/meta/build-config.json?env=dev&profile=studio
+```
+
+Equivalent resolver command:
+
+```bash
+npx hst build-config:resolve --env dev --platform web --profile studio --format json
+```
+
+For browser emulator previews built in production mode, resolve once during
+the build and include the generated `assets/meta/build-config.json`. These
+previews validate the Roku application; they are not a separate web release.
+
+## Roku builds
+
+Resolve the Roku configuration before invoking the app's compiler build script.
+
+```bash
+npx hst build-config:resolve --env dev --platform roku --out assets/meta/build-config.json
+npm run roku:build
+
+
+```
+
+With a developer profile:
+
+```bash
+HS_ENV=dev HS_PLATFORM=roku HS_BUILD_PROFILE=studio npx hst build-config:resolve --out assets/meta/build-config.json
+npm run roku:build
+```
+
+## Runtime APIs
+
+Use build-config named APIs for new code:
+
+```ts
+@injectBuildConfig('remoteDebug.isEnabled')
+private remoteDebugEnabled?: boolean;
+
+const host = AppUtils.getBuildConfig<string>('remoteDebug.host');
+
+configurationLoader.loadBuildConfig();
+configurationValidator.validateBuildConfig();
+```
+
+## Remote App Config
+
+Build config can say where remote app configs are loaded from:
+
+```json
+{
+  "config": {
+    "baseUrl": "https://cdn.example.com/hosanna/config"
+  }
+}
+```
+
+`config.remoteAppConfigBaseUrl` is accepted as a legacy fallback. There is no `defaultAppConfig` build-config field; the default file name comes from the app-config candidate rules.
+
+The runtime selects the remote app-config target from launch arguments and
+the resolved device platform:
+
+```ts
+const target = buildConfig.resolveRemoteAppConfigTarget({
+  expression: launchArgs.expression,
+  platform: device.platform,
+  appConfig: launchArgs.appConfig
+});
+```
+
+Resolution order matches local app config resolution:
+
+```text
+1. explicit appConfig override
+2. app.config.<expression>.json
+3. app.config.<platform>.json
+4. app.config.json
+```
+
+Remote loaders should try each candidate in order until one loads successfully.
+
+## Deprecations
+
+<Admonition type="info" title="Deprecated Compatibility">
+Older projects may still contain `debug-flags.*.json` files or APIs such as `@injectFlag`, `AppUtils.getDebugFlag`, `configurationLoader.loadDebugFlags`, and `configurationValidator.validateDebugFlags`. These remain as temporary compatibility wrappers only. New code should use `build-config/*.json`, `@injectBuildConfig`, `AppUtils.getBuildConfig`, and the generated `assets/meta/build-config.json` runtime file.
+</Admonition>

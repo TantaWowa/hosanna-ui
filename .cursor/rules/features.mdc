@@ -1,0 +1,294 @@
+---
+description: |
+  Living feature inventory for AI agents. Lists available features, APIs,
+  and capabilities. Check here before implementing to avoid duplication.
+globs:
+  - "src/**/*.ts"
+  - "assets/**/*.json"
+  - "asset-bundles/**/*.json"
+  - "build-config/**/*.json"
+  - "platforms/*.json"
+alwaysApply: false
+---
+
+# Hosanna UI Feature Inventory
+
+## Core Features
+
+### Declarative UI System
+- **SwiftUI-inspired** declarative view composition
+- **State-driven** rendering with automatic updates
+- **Location**: `src/hosanna-ui/views/`
+
+### Native Roku and browser-emulator rendering
+- **Browser emulator**: DOM-based emulation of Roku for development and tests
+- **Roku**: BrightScript/SceneGraph transpilation
+- **Web SG shim — MonoSpaceLabel**: Roku `MonoSpaceLabel` node is implemented as `WebSGMonoSpaceLabel` (`hosanna-bridge-targets/web/sg/WebSGMonoSpaceLabel.ts`); `CreateObject('roSGNode', 'MonoSpaceLabel')` maps via `WebFactoryFunctions.monospacelabel`. Interface `ISGNMonoSpaceLabel` extends `ISGNLabel` in `common/sg-api.ts`. Example rig: `hosanna-ui-examples/rigs/sceneGraph/MonoSpaceLabelRig.ts` (Examples springboard → Text → MonoSpaceLabel (SG)).
+- **Web SG shim — SimpleLabel**: Roku `SimpleLabel` is implemented as `WebSGSimpleLabel` (`hosanna-bridge-targets/web/sg/WebSGSimpleLabel.ts`); `CreateObject('roSGNode', 'SimpleLabel')` maps via `WebFactoryFunctions.simplelabel` (Hosanna `Label` uses this renderer). `ISGNSimpleLabel` in `common/sg-api.ts` matches Roku: `text`, `color`, `fontUri`, `fontSize`, `horizOrigin` (`SGSimpleLabelHorizOrigin`), `vertOrigin` (`SGSimpleLabelVertOrigin`), plus optional `width`/`height` for Hosanna layout on web. Example rigs: `SimpleLabelRig.ts` (Hosanna `SimpleLabel` in a `VGroup`) and `SimpleLabelSGRig.ts` (raw SG nodes via `SimpleLabelSGRigView`).
+
+### Animation System
+- **HosannaViewAnimator**: Multi-view state animations
+- **ViewAnimator**: Single view animations
+- **Location**: `src/hosanna-ui/lib/animation.ts`
+- **Pattern**: Bind logical state to renderer, persist on completion
+
+## View Components
+
+### Primitives (`src/hosanna-ui/views/primitives/`)
+| Component       | File                    | Purpose                    |
+|-----------------|-------------------------|----------------------------|
+| Label           | `Label.ts`              | Text display               |
+| SimpleLabel     | `SimpleLabel.ts`        | Single-line text (`SimpleLabel` SG node; `fontUri` / `fontSize`, origins) |
+| Image           | `Image.ts`              | Image/poster display       |
+| Rectangle       | `Rectangle.ts`          | Colored rectangle          |
+| VideoPlayer     | `VideoPlayer.ts`        | Video playback component   |
+| NativeKeyboard  | `NativeKeyboard.ts`     | Platform keyboard          |
+
+### Controls (`src/hosanna-ui/views/controls/`)
+| Component            | File                       | Purpose                         |
+|----------------------|----------------------------|---------------------------------|
+| Button               | `Button.ts`                | Tappable/focusable button       |
+| ButtonGroup          | `ButtonGroup.ts`           | Group of buttons                |
+| TextInput            | `TextInput.ts`             | Text input field                |
+| TextEditBox          | `TextEditBox.ts`           | Editable text box               |
+| CheckBox             | `CheckBox.ts`              | Boolean checkbox control        |
+| ComboBox             | `ComboBox/ComboBox.ts`     | Dropdown selection              |
+| PinPad               | `PinPad.ts`                | PIN entry pad                   |
+| Popup                | `Popup.ts`                 | Popup overlay                   |
+| TabSelector          | `TabSelector.ts`           | Tab selection control           |
+| Tag                  | `Tag.ts`                   | Tag/badge component             |
+| LabelList            | `LabelList.ts`             | List of labels                  |
+| ScrollContainer      | `ScrollContainer.ts`       | Fixed-height scrollable viewport with optional scrollbar |
+| ScrollView           | `ScrollView.ts`            | Scrollable content area         |
+| MiniKeyboard         | `MiniKeyboard.ts`          | Compact on-screen keyboard      |
+| FragmentView         | `FragmentView.ts`          | Style-driven fragments; single computed+constraint pass on status change when item content + constraints (otherwise prefetch computed); opt-in layout cache (`cacheFragmentConstraintLayout`) — cache key is style + cell size + `stableComputedSignature(computed)` (+ focus-aware status when the data map references focus), not size alone; anchor refs compiled at fragment creation (`FragmentConstraintPlan.ts`) |
+| VoiceTextButton      | `VoiceTextButton.ts`       | Voice-enabled text input        |
+| NativeVoiceTextEditBox | `NativeVoiceTextEditBox.ts` | Native voice text edit        |
+
+### Groups (`src/hosanna-ui/views/groups/`)
+| Component      | File              | Purpose                    |
+|----------------|-------------------|----------------------------|
+| Group          | `Group.ts`        | Basic container            |
+| VGroup         | `VGroup.ts`       | Vertical stack layout      |
+| HGroup         | `HGroup.ts`       | Horizontal stack layout    |
+| GridGroup      | `GridGroup.ts`    | Grid layout                |
+| Repeater       | `Repeater.ts`     | Repeat views from data     |
+| GridRepeater   | `GridRepeater.ts` | Grid-based repeater        |
+| MemoizedGroup  | `MemoizedGroup.ts`| Cached/optimized group     |
+| Mask           | `Mask.ts`         | Clipping mask container    |
+| Spacer         | `Spacer.ts`       | Layout spacing             |
+
+- **Preset next focused child**: `BaseView.requestFocusedChild()` with enum `ChildFocusTarget` (`First`, `Last`, `Default`, `Specific`) in `src/hosanna-ui/views/lib/view-api.ts` — sets `focusedChildId` when not in the focus chain, or `setFocus` when in chain; `Default` clears memory for the next cascade. Inherits to `VGroup` / `HGroup` / `GridGroup` without per-type wrappers.
+
+### Aggregate Views (`src/hosanna-ui/views/aggregate-views/`)
+| Component              | File                        | Purpose                       |
+|------------------------|-----------------------------|-------------------------------|
+| BaseAggregateView      | `BaseAggregateView.ts`      | Base for view switching       |
+| NavController          | `NavController.ts`          | Stack-based navigation        |
+| TabController          | `TabController.ts`          | Tab-based navigation          |
+| SimpleTransition       | `SimpleTransition.ts`       | Basic view transition         |
+| FadeTransition         | `FadeTransition.ts`         | Fade in/out transition        |
+| AggregateViewTransition| `AggregateViewTransition.ts`| Base transition class         |
+
+- **Aggregate transition lifecycle** (`IHosannaView` / `BaseView`): `onDidAppearInAggregateView` / `onDidReappearInAggregateView` when a child becomes the NavController stack top (first time vs returning); `onDisappearFromAggregateView` when hidden during a transition or `BaseAggregateView.hideView`. Defaults delegate to deprecated `onAppear` / `onDisappear` / `onFirstAppear` / `onAppearAgain`; non-Nav aggregate transitions still call `onAppear()` only.
+
+### Dialogs (`src/hosanna-ui/views/dialogs/`)
+| Component        | File               | Purpose                    |
+|------------------|--------------------| ---------------------------|
+| Dialog           | `Dialog.ts`        | Base dialog component      |
+| DialogManager    | `DialogManager.ts` | Dialog overlay management  |
+
+## Services (IOC Injected)
+
+### Core Services
+| Service          | Purpose                                     | Access                              |
+|------------------|---------------------------------------------|-------------------------------------|
+| viewManager      | Layout coordination and lifecycle           | `@inject viewManager: IViewManager` |
+| viewBuilder      | Declarative view hierarchy building         | `@inject viewBuilder: ViewBuilder`  |
+| focusManager     | Focus navigation and tracking               | `@inject focusManager: IFocusManager` |
+| appConfig        | App configuration/theming                   | `@inject appConfig: IAppConfig`; `resetCache()` / `setConfig` / `set` bump `getStyleLayoutRevision()` and clear fragment constraint layout cache; constraint replay keys include that revision |
+| nodePool         | SceneGraph node recycling                   | `@inject nodePool: INodePool`       |
+| instancePool     | View instance recycling                     | `@inject instancePool: IInstancePool` |
+| timerService     | Framework timer abstraction            | `@inject timerService: TimerService` |
+| measurementUtils | Text and view measurement                   | `@inject measurementUtils: MeasurementUtils` |
+| fontManager      | Font loading and management                 | `@inject fontManager: IFontManager` |
+| systemService    | Platform system services                    | `@inject systemService: ISystemService` |
+| thumbnailManager | Video thumbnail generation                  | `@inject thumbnailManager: ThumbnailManager` |
+| developerUtils   | Development utilities                       | `@inject developerUtils: IDeveloperUtils` |
+| hosannaDevice    | Device information abstraction              | `@inject hosannaDevice: IHosannaDevice` |
+
+## High-Performance Lists (`src/hosanna-list/`)
+
+### CollectionView
+- **Purpose**: Efficient large dataset rendering with view recycling
+- **Key Classes**: `CollectionView`, `CollectionViewDataSource`
+- **When to use**: Large lists, grids, carousels, any scrolling content
+
+### Row Types
+| Row Type        | File                   | Purpose                    |
+|-----------------|------------------------|----------------------------|
+| GridRow         | `GridRow.ts`           | Grid layout row            |
+| HorizontalRow   | `HorizontalRow.ts`     | Horizontal scrolling row   |
+| ListRow         | `ListRow.ts`           | Vertical list row          |
+| CustomViewRow   | `CustomViewRow.ts`     | Custom row implementation  |
+| EPGProgramRow   | `EPGProgramRow.ts`     | EPG timeline row           |
+
+### EPGView
+- **Purpose**: Electronic Program Guide component
+- **Location**: `src/hosanna-list/EPGView.ts`
+- **Use case**: TV schedule displays
+
+### Data Loading
+- **DataSourceRowLoadingManager**: Async row data loading
+- **CollectionViewDSLManager**: DSL-based collection configuration
+- **CollectionViewDSLValidator**: Validates DSL commands before execution (`validateAppCommand`, `validateCollectionViewCommand`, `validateDataSourceCommand`)
+
+## Action & Selection Systems
+
+### ActionManager (`src/hosanna-ui/action/`)
+- **Purpose**: Centralized action handling (Play, Display, Focus, etc.)
+- **Pattern**: Extend and override handlers for custom behavior
+- **Actions**: Display, Play, PlayLive, ContentFocusIn, ContentBlur, ContentClick
+
+### SelectionManager (`src/hosanna-ui/selection/`)
+- **Purpose**: User selection handling across the app
+- **Pattern**: Manage selection state and dispatch to handlers
+- **Location**: `src/hosanna-ui/selection/SelectionManager.ts`
+
+## Async System (`src/hosanna-ui/async/`)
+
+### AsyncManager
+- **Purpose**: Async operation management
+- **Key Classes**: `AsyncManager`, `AsyncCommandHandler`, `AsyncCommandQueue`
+
+### AsyncCommand
+- **Purpose**: Declarative async command definition
+- **Location**: `src/hosanna-ui/async/AsyncApi.ts`
+
+### HttpCommands
+- **Purpose**: HTTP request utilities with async pattern
+- **Location**: `src/hosanna-ui/async/HttpCommands.ts`
+- **Options**: `postProcessFunction` (exported `AsyncFunctionPointer<(response: IHsFetchResponse) => void>`), `postProcessFunctionParams` (JsonData passed as second argument to the function); `hs_resolveAsyncFunctionPointer` preserves the pointer’s function type
+
+## Deeplinking (`src/hosanna-ui/deeplinking/`)
+- **DeeplinkInfo**: Deeplink data structure
+- **DeeplinkScreen**: Screen navigation from deeplinks
+- **SharedDeeplinkInfo**: Shared deeplink state
+
+## Utilities
+
+### Logging (`src/hosanna-ui/lib/`)
+- **HsLogger**: Configurable logging utility
+- **Remote logging**: WebSocket-based remote log streaming
+
+### Fragment helpers (`src/hosanna-ui/lib/`)
+- **FragmentUtils**: `applyDataMap` iterates `getDataMapBindingViewIds` (non-empty `data` / `fn` maps only), not every `dataMapViewsById` entry — constraint-only SG nodes stay in `dataMapViewsById` for constraints/computed/debug (`ViewFragmentProvider` unchanged).
+- **FragmentConstraintLayoutCache**: process-local store for `applyFragmentConstraintsWithLayoutCache` replay entries; **`clearFragmentConstraintLayoutCache`** from **`AppConfig.resetCache()`**.
+- **FragmentConstraintPlan**: `compileConstraintPlan` attaches **`compiledConstraintPlan`** on fragments when created (`ViewFragmentProvider`).
+- **Fragment constraint perf**: layout replay cache (`cacheFragmentConstraintLayout`), tiered keys (`FragmentConstraintLayoutKey.ts`), static/dynamic split (`FragmentConstraintRuleSplit.ts`), session bounds (`FragmentConstraintSession.ts`), `FragmentConstraintBenchmark.ts`. CI: **`npm run test:perf:ci`** vs **`perf-baselines/fragment-constraints.json`**.
+- **FragmentPerfInstrumentation**: optional counters/timers — **`{ "fragmentPerf": { "instrumentation": true, "abMode": "cacheOnly" } }`** (`off` | `cacheOnly` | `fullPipeline`). See **`docs/fragment-constraint-performance-handoff.md`**.
+
+### Configuration
+- **ConfigurationLoader**: Load app config
+- **ConfigurationValidator**: Validate config structure
+
+### Pooling
+- **NodePool**: SceneGraph node recycling
+- **InstancePool**: View instance recycling
+
+### Crypto (`src/hosanna-bridge-lib/hs-crypto.ts`)
+- Platform-agnostic cryptographic utilities
+
+### Date/Time (`src/hosanna-bridge-lib/`)
+- **hs-date.ts**: Date utilities
+- **date-time-utils.ts**: Time formatting helpers
+
+## Configuration Files
+
+### App Config (`assets/meta/app.config.json`)
+- Theme colors and tokens
+- Font definitions
+- Component style keys
+- View defaults
+- **`@locale` in string values**: `AppConfig` replaces with `-{currentLanguage}` only for URL-like strings (`pkg:`, `http(s):`, `//`, or root-relative `/…`) so arbitrary copy (e.g. text containing `@locale`) is not rewritten; applies to nested fields and top-level string style entries from `get()`
+
+### Debug Flags (`assets/meta/debug-flags.*.json`)
+- Runtime logging toggles
+- Development features
+- Feature flags
+
+## Debug Tools
+
+### Rigs (`src/hosanna-ui-examples/rigs/`)
+Categories of example rigs:
+- `animation/` - Animation examples
+- `async/` - Async operation examples
+- `audio/` - Audio/TTS examples
+- `collection-view/` - Collection examples
+- `controls/` - Control widget examples
+- `crypto/` - Crypto utility examples
+- `dialogs/` - Dialog examples
+- `focus/` - Focus management examples
+- `navigation/` - Navigation examples
+- `video/` - Video player examples
+- `views/` - General view examples
+
+### Sample Apps (`src/hosanna-ui-examples/sample-apps/`)
+| App                 | Location                          | Purpose                                      |
+|---------------------|-----------------------------------|----------------------------------------------|
+| Hosanna Screensaver | `roku-home/screensaver/`          | 3-layer parallax cityscape, infinite scroll, random vehicles |
+
+### Remote Debugging
+- **RemoteDebugClient**: Base WebSocket debug command handling; **`MCPRemoteDebugClient`** (`src/hosanna-ui/lib/debugger/MCPRemoteDebugClient.ts`) extends it for **hosanna-debugger MCP** (response `id` correlation + **`GetDebugContext`**). **`BaseApp`** uses **`MCPRemoteDebugClient`** only when debug flags set **`mcp.isEnabled`: true**; otherwise **`RemoteDebugClient`**.
+- **Debugger hidden subtrees** (hosanna-ui-browser-extension devtools): context menu can hide/show subtrees by `_hid`/`id`; **`SetDebuggerHiddenSubtrees`** syncs to the app; **`findElementAtCoordinates`** / **`findElementInCollectionView`** / **`getHighlightItemSelect`** skip those roots and descendants so simulator hover and coordinate picking reach views underneath — see `remote-debug-utils.ts` (`setDebuggerHiddenSubtrees`, `isViewExcludedFromDebuggerHitTest`).
+- **Browser extension `pkg:/` completions (web dev only):** Vite dev-only plugin **`pkgAssetsManifestPlugin`** (`platforms/web/lib/vite-pkg-assets-manifest.ts`) serves **`GET /__hosanna-pkg-assets.json`** with `{ ready, paths }` (filesystem scan runs after server start; not used on `vite build`). The extension fetches this from the inspected page origin (CORS on that route) to autocomplete `pkg:/assets/...` strings in property editors; Roku/device has no equivalent without a packaged manifest.
+- **NativeDebugHighlighter**: Visual debug highlighting. **Web** (`BaseApp.addMouseInspectionListeners`): hover rects clear on **pointer leaving the scene or document**, **Escape**, or **`?noDebugHover=1`** / **`?noDebugHover=true`** (disables hover listeners only; click-to-inspect unchanged). Helper: `isNoDebugHoverQueryParamSet` in `remote-debug-utils.ts`.
+- **GetInstancePool** (pool debug): **`RemoteDebugClient`** returns legacy **`properties`** plus **`instancePool`** (counts, per-class **`inUseSnapshot`**, **`danglingInstances`**), **`nodePool`** (counts, **`inUseSnapshot`**, **`danglingNodes`**), and **`fragmentDangling`** from **`ViewFragmentProvider`**. **`InstancePool`** / **`NodePool`** track checked-out entries with `Record` indexes (`getInUseSnapshotForDebug`, `getDanglingRowsForDebug`). **hosanna-ui-browser-extension** Instance Pool panel toggles instance vs node pool, expandable class/type rows, dangling-only filter, hover highlight, HS/SG/parent navigation, and fragment dangling list.
+- **GetCollectionView** rows may include **`rowLabel`** (from `content.data.label`) and **`dataSourceRowId`** (`content.id`); CV entries may include **`totalRowCount`**, **`serializedRowCount`**, **`rowsTruncatedInPayload`**; cells may include **`cellTitle`** / **`cellContentId`** from data-source items
+- **GetDebugContext**: **`navigation`** (tab id, stack depths, dialog open) + **`route`** (top bar labels when ids exist) — additive only
+- Documentation: `docs/remote-debugger.md` (**GetCollectionView**, multi-CV, agent notes); focus navigation pitfalls: `.cursor/rules/focus-navigation.mdc`
+- **Protocol vs navigation model:** **`GetFocusedView`** / **`GetCollectionView`** report **current focus** and **CV indices/rows** (subject to limits). **Tab + stack + dialog** state is the framework model — see `.cursor/rules/architecture.mdc` *Navigation vs remote debugger* (same content previously in `docs/ui/navigation-and-remote-debug.md`).
+- Sample apps under `hosanna-ui-examples` are **illustrative**; automation should follow **framework** navigation/focus docs (`.cursor/rules/architecture.mdc` *Navigation Architecture* and *Navigation vs remote debugger*), not demo-specific ids or key behavior.
+- **Cursor + hosanna-debugger MCP**: Agent workflow (minimal tool use, loop-stop rules; sample tab ids are examples only) — `.cursor/rules/hosanna-debugger-mcp.mdc` — MCP implementation: **`hosanna-tools`** (`hosanna-mcp`); §15 **Reference** subsection mirrors the old standalone doc with **`get_*`** tool names. **`get_debug_context`** maps to **`GetDebugContext`**; **`find_and_navigate`** may search **`GetCollectionView`** when the HS tree has no match (rebuild **`hosanna-tools`** after protocol changes).
+- **`diff_state`** (hosanna-tools): default **`format: "table"`** (ANSI); **`format: "markdown"`** for chat UI; **`format: "both"`** — one response with markdown **+** fenced structured JSON — **keys are sent once**; no standalone JSON-only format; do not re-run `diff_state` with the same keys only to change format. **`watch_renderer: true`** (default) auto-watches `_renderer.X` for scalar fields (opacity, visible, rotation, width, height, color) alongside view values — captures animation-driven renderer changes that `animateViews` applies per-tick before persisting to the view.
+- **`render_frequency`** (hosanna-tools): Detects render hotspots by wrapping `render()` and `@sgField` setters during a trace window. Tracks **Renderer level** (render() calls, trigger fields, state cycling) and **View level** (setState calls, getViews rebuilds). Identifies high-frequency renders (>threshold/sec, default 10), which `@sgField` triggers each render, and state cycling patterns (value A→B→A within 250ms). Use for image flicker bugs (like WebSGPoster flicker from animation triggering render() 60/sec). Commands: **`SetRenderFrequencyTracing`**, **`GetRenderFrequencyTrace`**.
+- **GetAppStructure** (springboard): **`gridNavigation`** reports **`primaryGridColumns`**, **`secondaryGridColumns`**, **`secondaryEntryRightCount`**, **`source`** (`introspected` | `override` | `heuristic`) — from walking mounted **`GridGroupView`** trees, optional **`SpringboardScreen.getRemoteDebugGridNavigationMeta()`**, or last-resort heuristics. MCP **`navigate_to_target`** / **`find_path_to`** use this for row-major grid keys (not a fixed Springboard-only formula).
+- **CV Recording & Diagnostics** (hosanna-tools + browser extension): Extension records CV snapshots → **Investigate** button → diff-based MCP engine analyzes (5 checks: row-vanished, unexpected-row-exit, cell-count-dropped, focus-jumped, scroll-jumped) → prompt copied for agent. Agent calls `get_cv_diagnostic_report()` (cached report with issues + `replay.keys`) → replays key sequence with `drive()` + `diff_state`/`trace_cv_rows` → reads code → fixes → replays to verify. Diagnostic engine: `hosanna-tools/src/support-tools/mcp-server/cv-diagnostic-engine.ts`. Proxy endpoints: `POST /tools/analyze_cv_recording`, `GET /tools/cv_diagnostic_report`. Full investigation skill: `.cursor/skills/investigate-cv/` (25 scenarios + 3 internals docs + general methodology).
+- **Roku Build & Deploy** (hosanna-tools MCP): `deploy_roku()` builds + deploys to a configured Roku device without leaving the MCP session. `roku_build()` verifies compilation only. Requires `configure_roku_device` first. Implementation: `hosanna-tools/src/support-tools/mcp-server/roku-deploy-tool.ts`.
+- **GetFocusGraph** (`remote-debug-focus-graph.ts`): Walks the mounted view tree and returns a JSON-serializable focus graph — every node with `_hid`, `id`, `type`, `layoutType` (`hgroup` | `vgroup` | `gridgroup` | `scrollview` | `generic`), `gridColumns`, `focusableChildHids`, `nextFocusMap`, `text`, and layout dimensions. **`MCPRemoteDebugClient`** handles the command. MCP tools **`get_focus_graph`**, **`find_views`**, **`plan_key_path`** consume this graph; **`navigate_to_target`** / **`find_path_to`** fall back to BFS on the focus graph for `appType: 'custom'` / `'navController'`.
+
+## Testing Utilities
+
+### prepareUITestEnv (`src/hosanna-ui/lib/test-utils.ts`)
+- Test environment setup helper
+- IOC container mocking
+- Required for view unit tests
+
+---
+
+## Quick Lookup
+
+| Need...                | Use...                                          |
+|------------------------|-------------------------------------------------|
+| Button                 | `Button` in `views/controls/`                   |
+| List/Grid              | `CollectionView` in `hosanna-list/`             |
+| Layout                 | `VGroup`, `HGroup`, `GridGroup` in `views/groups/` |
+| Animation              | `HosannaViewAnimator` in `lib/animation.ts`     |
+| HTTP requests          | `HttpCommands` in `async/`                      |
+| State management       | `@state` decorator, see `BaseView`              |
+| Navigation             | `NavController` in `views/aggregate-views/`     |
+| Tabs                   | `TabController` in `views/aggregate-views/`     |
+| Dialogs                | `DialogManager` in `views/dialogs/`             |
+| Text input             | `TextInput` or `TextEditBox` in `views/controls/` |
+| Video playback         | `VideoPlayer` in `views/primitives/`            |
+| EPG/TV guide           | `EPGView` in `hosanna-list/`                    |
+
+## Planned/In-Progress
+
+<!-- Add features currently being developed to avoid conflicts -->
+- None currently documented
+
+## Deprecated
+
+<!-- Features being phased out -->
+- None currently documented

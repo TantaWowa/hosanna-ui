@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="NativeButtonShadowScene" extends="Scene">
+  <interface>
+    <field id="nativeOnly" type="boolean" value="true" />
+  </interface>
+  <script type="text/brightscript" uri="ButtonShadowScene.brs" />
+</component>

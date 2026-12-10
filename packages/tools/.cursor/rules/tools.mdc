@@ -1,0 +1,106 @@
+---
+alwaysApply: true
+---
+
+## Hosanna Tools – toolset overview
+
+This project is the toolset for the Hosanna framework tools. It scans Hosanna app source code to generate required files for declarative UI and async command handling across Hosanna framework projects.
+
+### Sibling project boundaries
+
+- `../hosanna-ui` is the main framework/app repo that consumes `hst`.
+- `../hosanna-transpiler` owns the Roku compiler (`hsc`) and local compiler install workflow (`npm run install-local-hsc`).
+- `../hosanna-lint` owns the Hosanna ESLint plugin.
+- `../hosanna-transpiler/packages/hosanna-supported-apis` owns shared lint/compiler metadata and HS diagnostic mappings.
+
+Keep generation/debugger/MCP changes here. Put compiler diagnostics in `../hosanna-transpiler`, lint rules in `../hosanna-lint`, and shared diagnostic mappings in `hosanna-supported-apis`.
+
+### What gets generated
+
+- **View structs for declarative code**
+  - Trigger: any `.ts` file that contains `@view('Name')` or `@aggregateView('Name')`.
+  - Output: a sibling file named `YourFile-generated-struct.ts`.
+  - Purpose: provides strongly-typed struct classes and helpers used to build Hosanna views declaratively.
+
+- **Async command handler maps and enums**
+  - Trigger: classes decorated with `@commandCategory('Category')` and methods decorated with `@command('Command')`.
+  - Outputs (in your root folder, typically `src/`):
+    - `AsyncManager-generated-map.ts`: imports handler classes and emits two maps:
+      - `handlerMap`: maps category name to its handler class.
+      - `functionMap`: maps `category -> command -> methodName`.
+      - Also exports `__hosanna_integrateGeneratedInfo()` which calls `hs_SetAsyncManagerGeneratedInfo({ handlerMap, functionMap })` to register the data at runtime.
+    - `AsyncManagerCommands.ts`: TypeScript enums for each command category with members like `Category.Command = 'Category.Command'` for convenient, type-safe usage.
+
+### CLI commands
+
+Binary name: `hst`
+
+- **generate**: Generate structs and command handler maps
+  - Options: `--rootFolder <path>` (defaults to `./src`), `--watch` (regenerate on changes)
+  - Example: `hst generate --rootFolder ./src --watch`
+
+- **clean**: Remove generated struct files (files containing `-generated-` in their name) under `--rootFolder` (defaults to `./src`).
+
+- **create-view**: Interactive scaffold for a new view TypeScript file under a target folder. Accepts `--rootFolder` (defaults to project `src`).
+
+- **prepare-gitignore**: Ensures `.gitignore` contains entries required by Hosanna SDK-linked sources/symlinks.
+
+- **update**: Updates the Hosanna SDK checkout/symlinks according to `hosanna.json`.
+
+- **install**: Guides creation of `hosanna.json`, then runs the SDK update steps.
+
+- **create-template-app**: Clones a Hosanna template app, initializes it, installs deps, runs SDK install, and runs generation in the new app.
+
+### Notes and reminders
+
+- **Why structs are needed**: Generated structs provide the typed building blocks for Hosanna’s declarative UI composition. Do not hand-edit these files; re-run generation instead.
+- **Why command maps are needed**: Generated maps and enums provide the linkage from enum-like command identifiers to background task handler classes and methods used by the framework’s async manager.
+- **Watch mode**: `hst generate --watch` keeps the artifacts up to date. Deleting a source file removes its `-generated-struct.ts`; handler maps/enum files regenerate when decorated command sources change.
+
+
+## Hosanna Tools – toolset overview
+
+This project is the toolset for the Hosanna framework tools. It scans Hosanna app source code to generate required files for declarative UI and async command handling across Hosanna framework projects.
+
+### What gets generated
+
+- **View structs for declarative code**
+  - Trigger: any `.ts` file that contains `@view('Name')` or `@aggregateView('Name')`.
+  - Output: a sibling file named `YourFile-generated-struct.ts`.
+  - Purpose: provides strongly-typed struct classes and helpers used to build Hosanna views declaratively.
+
+- **Async command handler maps and enums**
+  - Trigger: classes decorated with `@commandCategory('Category')` and methods decorated with `@command('Command')`.
+  - Outputs (in your root folder, typically `src/`):
+    - `AsyncManager-generated-map.ts`: imports handler classes and emits two maps:
+      - `handlerMap`: maps category name to its handler class.
+      - `functionMap`: maps `category -> command -> methodName`.
+      - Also exports `__hosanna_integrateGeneratedInfo()` which calls `hs_SetAsyncManagerGeneratedInfo({ handlerMap, functionMap })` to register the data at runtime.
+    - `AsyncManagerCommands.ts`: TypeScript enums for each command category with members like `Category.Command = 'Category.Command'` for convenient, type-safe usage.
+
+### CLI commands
+
+Binary name: `hst`
+
+- **generate**: Generate structs and command handler maps
+  - Options: `--rootFolder <path>` (defaults to `./src`), `--watch` (regenerate on changes)
+  - Example: `hst generate --rootFolder ./src --watch`
+
+- **clean**: Remove generated struct files (files containing `-generated-` in their name) under `--rootFolder` (defaults to `./src`).
+
+- **create-view**: Interactive scaffold for a new view TypeScript file under a target folder. Accepts `--rootFolder` (defaults to project `src`).
+
+- **prepare-gitignore**: Ensures `.gitignore` contains entries required by Hosanna SDK-linked sources/symlinks.
+
+- **update**: Updates the Hosanna SDK checkout/symlinks according to `hosanna.json`.
+
+- **install**: Guides creation of `hosanna.json`, then runs the SDK update steps.
+
+- **create-template-app**: Clones a Hosanna template app, initializes it, installs deps, runs SDK install, and runs generation in the new app.
+
+### Notes and reminders
+
+- **Why structs are needed**: Generated structs provide the typed building blocks for Hosanna’s declarative UI composition. Do not hand-edit these files; re-run generation instead.
+- **Why command maps are needed**: Generated maps and enums provide the linkage from enum-like command identifiers to background task handler classes and methods used by the framework’s async manager.
+- **Watch mode**: `hst generate --watch` keeps the artifacts up to date. Deleting a source file removes its `-generated-struct.ts`; handler maps/enum files regenerate when decorated command sources change.
+

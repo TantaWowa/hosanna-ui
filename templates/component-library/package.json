@@ -1,0 +1,45 @@
+{
+  "name": "__APP_NAME__",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Standalone Roku SceneGraph components with browser contract tests",
+  "engines": {
+    "node": ">=24.17.0 <25"
+  },
+  "scripts": {
+    "setup": "hst sdk:install && npm run generate",
+    "generate": "hst generate:all --rootFolder ./src",
+    "lint": "eslint src/library",
+    "test": "npm run generate && vitest run",
+    "typecheck": "tsc --project tsconfig.json",
+    "build:roku": "npm run generate && hsc --project platforms/hsconfig-roku.json",
+    "package:roku": "npm run build:roku && hst complib:package --src platforms/roku-complib/pkg --out dist/starter-components.zip",
+    "serve": "hst complib:serve --dir dist --port 8061",
+    "package:consumer": "node scripts/package-consumer.mjs"
+  },
+  "devDependencies": {
+    "@tantawowa/hosanna-ui": "__FRAMEWORK_VERSION__",
+    "@tantawowa/hosanna-tools": "__TOOLS_VERSION__",
+    "@tantawowa/hosanna-eslint-plugin": "2.0.1",
+    "@types/node": "^24.5.2",
+    "@types/crypto-js": "^4.2.2",
+    "eslint": "^9.39.4",
+    "typescript-eslint": "^8.61.0",
+    "typescript": "5.9.3",
+    "vite": "^6.4.1",
+    "vitest": "^4.1.9",
+    "jsdom": "^26.1.0",
+    "adm-zip": "^0.5.16",
+    "@tantawowa/hsc": "1.58.0"
+  },
+  "dependencies": {
+    "buffer": "6.0.3",
+    "crc": "4.3.2",
+    "crypto-js": "^4.2.0",
+    "dashjs": "^5.0.3",
+    "dayjs": "1.11.13",
+    "fflate": "0.8.3",
+    "hls.js": "1.5.11",
+    "lottie-web": "^5.13.0"
+  }
+}

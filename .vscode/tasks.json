@@ -1,0 +1,165 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "apply-worktree-color",
+      "type": "shell",
+      "command": "node ${workspaceFolder}/scripts/apply-worktree-color.js",
+      "problemMatcher": [],
+      "detail": "Applies worktree color to workspace file (from gitignored .worktree-color.json)"
+    },
+    {
+      "label": "npm: dev",
+      "type": "shell",
+      "command": "npm run dev",
+      "group": "build",
+      "detail": "Runs the development server",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "vite",
+        "pattern": [
+          {
+            "regexp": "^\\[\\d+\\]\\s.*VITE.*ready.*$",
+            "file": 1,
+            "line": 1,
+            "message": 0
+          }
+        ],
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^\\[\\d+\\]\\s.*VITE.*ready.*$",
+          "endsPattern": "^\\[\\d+\\]\\s.*Local:.*http:\\/\\/localhost:\\d+.*$"
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "showReuseMessage": false
+      }
+    },
+    {
+      "label": "npm: roku:build",
+      "type": "npm",
+      "script": "roku:build",
+      "group": "build",
+      "detail": "Runs the roku:build script and outputs diagnostics",
+      "isBackground": false,
+      "problemMatcher": {
+        "owner": "typescript",
+        "pattern": [
+          {
+            "regexp": "^(.*):(\\d+):(\\d+)-(\\d+):(\\d+) - (warning|error) (.*)$",
+            "file": 1,
+            "line": 2,
+            "column": 3,
+            "endLine": 4,
+            "endColumn": 5,
+            "severity": 6,
+            "message": 7
+          }
+        ]
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "showReuseMessage": false
+      }
+    },
+    {
+      "label": "npm: roku:build:local",
+      "type": "npm",
+      "script": "roku:build:local",
+      "group": "build",
+      "detail": "Runs the roku:build:local script (local transpiler)",
+      "isBackground": false,
+      "problemMatcher": {
+        "owner": "typescript",
+        "pattern": [
+          {
+            "regexp": "^(.*):(\\d+):(\\d+)-(\\d+):(\\d+) - (warning|error) (.*)$",
+            "file": 1,
+            "line": 2,
+            "column": 3,
+            "endLine": 4,
+            "endColumn": 5,
+            "severity": 6,
+            "message": 7
+          }
+        ]
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "showReuseMessage": false
+      }
+    },
+    {
+      "label": "npm: roku:run:local",
+      "type": "npm",
+      "script": "roku:run:local",
+      "group": "build",
+      "detail": "Build with local transpiler and deploy to Roku",
+      "isBackground": false,
+      "problemMatcher": {
+        "owner": "typescript",
+        "pattern": [
+          {
+            "regexp": "^(.*):(\\d+):(\\d+)-(\\d+):(\\d+) - (warning|error) (.*)$",
+            "file": 1,
+            "line": 2,
+            "column": 3,
+            "endLine": 4,
+            "endColumn": 5,
+            "severity": 6,
+            "message": 7
+          }
+        ]
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared",
+        "showReuseMessage": false
+      }
+    },
+    {
+      "label": "Run Lint",
+      "type": "npm",
+      "script": "lint-ide",
+      "problemMatcher": {
+        "owner": "eslint",
+        "fileLocation": [
+          "absolute"
+        ],
+        "pattern": [
+          {
+            "regexp": "^(.+):\\s+line\\s+(\\d+),\\s+col\\s+(\\d+),\\s+(Error|Warning)\\s+-\\s+(.+?)\\s+\\((.+?)\\)\\$",
+            "file": 1,
+            "line": 2,
+            "column": 3,
+            "severity": 4,
+            "message": 5,
+            "code": 6
+          }
+        ]
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "npm: device-debug-proxy",
+      "type": "npm",
+      "script": "device-debug-proxy",
+      "group": "build",
+      "detail": "Runs the device debug proxy",
+      "isBackground": false,
+      "presentation": {
+        "reveal": "always",
+        "panel": "new",
+        "showReuseMessage": false,
+        "focus": false
+      }
+    }
+  ]
+}

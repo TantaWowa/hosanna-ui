@@ -1,0 +1,16 @@
+{
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": true,
+  "files.watcherExclude": {
+    "**/src-generated/**": true,
+    "**/hosanna-ui/**": true,
+    "**/.hosanna-tools/**": true,
+    "**/platforms/roku/src/components/**": true
+  },
+  "search.exclude": {
+    "src-generated": true,
+    "hosanna-ui": true,
+    ".hosanna-tools": true
+  },
+  "vsc-hosanna-ui.buildFolder": "platforms/roku/src/source"
+}

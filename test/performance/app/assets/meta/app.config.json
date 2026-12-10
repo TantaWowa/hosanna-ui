@@ -1,0 +1,204 @@
+{
+  "app": { "language": "en" },
+  "appSettings": { "backgroundRectangleColor": "#101820" },
+  "nodePoolPristineDefaults": {
+    "*": { "clippingRect": [-1000000000, -1000000000, 2147483000, 2147483000] },
+    "Poster": { "bitmapMargins": { "left": 0, "top": 0, "right": 0, "bottom": 0 } },
+    "Video": { "audioSelectionPreferences": [], "subtitleSelectionPreferences": [] }
+  },
+  "rows": {
+    "performanceHorizontal": {
+      "rowType": "HorizontalRow",
+      "focusSettings": { "horizAnimSettings": "fixed", "hideFocusIndicator": true, "focusedScale": 1 },
+      "headerSettings": { "headerAppearance": "onTop", "height": 60, "positionOffset": [60, 0], "headerComponent": "headerComponents.performance" },
+      "contentOffset": [60, 60],
+      "cellSize": [320, 180],
+      "height": 280,
+      "spacing": 16,
+      "screenPosition": [0, 170],
+      "viewportWidth": 1920,
+      "cellSettingsKey": "cells.performance"
+    },
+    "performanceHorizontalFloating": {
+      "$extends": "rows.performanceHorizontal",
+      "focusSettings": { "horizAnimSettings": "floating", "hideFocusIndicator": true, "focusedScale": 1 }
+    },
+    "performanceHorizontalHybrid": {
+      "$extends": "rows.performanceHorizontal",
+      "focusSettings": { "horizAnimSettings": "hybrid", "hideFocusIndicator": true, "focusedScale": 1 }
+    },
+    "performanceMixed": {
+      "$extends": "rows.performanceHorizontal",
+      "useMixedCellStyleKeys": true
+    },
+    "performanceMixedGrid": {
+      "$extends": "rows.performanceMixed",
+      "rowType": "GridRow",
+      "numCols": 5,
+      "cellSize": [320, 180],
+      "height": -1,
+      "screenPosition": [0, 100],
+      "headerSettings": { "headerAppearance": "none", "height": 0 }
+    },
+    "performanceMixedListener": {
+      "$extends": "rows.performanceMixed",
+      "headerSettings": { "headerComponent": "headerComponents.performanceListener" }
+    },
+    "performanceHero": {
+      "rowType": "CustomViewRow",
+      "customViewType": "PerformanceHeroRow",
+      "focusSettings": { "hideFocusIndicator": true },
+      "headerSettings": { "headerAppearance": "none", "height": 0 },
+      "contentOffset": [0, 0],
+      "cellSize": [1920, 870],
+      "height": 870,
+      "spacing": 0,
+      "cellSettingsKey": "cells.performance"
+    },
+    "performanceStickyHeader": {
+      "rowType": "HorizontalRow",
+      "sectionHeader": true,
+      "sectionName": "performanceStickySection",
+      "tabGroupName": "performanceStickyTabs",
+      "tabGroupSelector": true,
+      "defaultSelectedTab": "supplementsTab",
+      "focusSettings": { "hideFocusIndicator": true, "focusedScale": 1 },
+      "headerSettings": { "headerAppearance": "onTop", "height": 60, "positionOffset": [60, 0], "headerComponent": "headerComponents.performance" },
+      "contentOffset": [60, 60],
+      "cellSize": [320, 120],
+      "height": 210,
+      "spacing": 16,
+      "screenPosition": [0, 100],
+      "viewportWidth": 1920,
+      "cellSettingsKey": "cells.performance"
+    },
+    "performanceStickyHeaderFocusable": {
+      "$extends": "rows.performanceStickyHeader",
+      "headerSettings": { "isFocusable": true }
+    },
+    "performanceVerticalGrid": {
+      "rowType": "GridRow",
+      "parentSectionName": "performanceStickySection",
+      "parentTabGroupName": "performanceStickyTabs",
+      "focusSettings": { "hideFocusIndicator": true, "focusedScale": 1 },
+      "headerSettings": { "headerAppearance": "onTop", "height": 60, "positionOffset": [60, 0], "headerComponent": "headerComponents.performance" },
+      "contentOffset": [60, 60],
+      "cellSize": [320, 180],
+      "height": 480,
+      "spacing": 16,
+      "screenPosition": [0, 250],
+      "viewportWidth": 1920,
+      "cellSettingsKey": "cells.performance"
+    },
+    "performanceVerticalGridFocusable": {
+      "$extends": "rows.performanceVerticalGrid",
+      "headerSettings": { "isFocusable": true }
+    },
+    "performanceVerticalHorizontal": {
+      "$extends": "rows.performanceVerticalGrid",
+      "rowType": "HorizontalRow",
+      "height": 410
+    },
+    "performanceVerticalHorizontalFocusable": {
+      "$extends": "rows.performanceVerticalHorizontal",
+      "headerSettings": { "isFocusable": true }
+    },
+    "performanceRegularHorizontal": {
+      "rowType": "HorizontalRow",
+      "focusSettings": { "hideFocusIndicator": true, "focusedScale": 1 },
+      "headerSettings": { "headerAppearance": "onTop", "height": 60, "positionOffset": [60, 0], "headerComponent": "headerComponents.performance" },
+      "contentOffset": [60, 60],
+      "cellSize": [320, 180],
+      "height": 377,
+      "spacing": 16,
+      "screenPosition": [0, 100],
+      "viewportWidth": 1920,
+      "cellSettingsKey": "cells.performance"
+    },
+    "performanceRegularHorizontalFocusable": {
+      "$extends": "rows.performanceRegularHorizontal",
+      "headerSettings": { "isFocusable": true }
+    },
+    "performanceList": {
+      "rowType": "ListRow",
+      "focusSettings": { "hideFocusIndicator": true, "focusedScale": 1 },
+      "headerSettings": { "headerAppearance": "onTop", "height": 60, "positionOffset": [60, 0], "headerComponent": "headerComponents.performance" },
+      "contentOffset": [60, 60],
+      "cellSize": [320, 180],
+      "spacing": 16,
+      "screenPosition": [0, 100],
+      "cellSettingsKey": "cells.performance"
+    },
+    "performanceListFocusable": {
+      "$extends": "rows.performanceList",
+      "headerSettings": { "isFocusable": true }
+    },
+    "performanceGrid": {
+      "$extends": "rows.performanceVerticalGrid",
+      "parentSectionName": "",
+      "parentTabGroupName": ""
+    },
+    "performanceGridFocusable": {
+      "$extends": "rows.performanceGrid",
+      "headerSettings": { "isFocusable": true }
+    }
+  },
+  "cells": {
+    "performanceItemListener": {
+      "$extends": "cells.performance",
+      "callbacks": { "onFocusPercentChanged": ["performanceMixedCellFocus"] }
+    },
+    "performanceRowListener": {
+      "$extends": "cells.performance",
+      "callbacks": { "onRowFocusPercentChanged": ["performanceMixedCellRowFocus"] }
+    },
+    "performanceListener": {
+      "$extends": "cells.performance",
+      "callbacks": {
+        "onFocusPercentChanged": ["performanceMixedCellFocus"],
+        "onRowFocusPercentChanged": ["performanceMixedCellRowFocus"]
+      }
+    },
+    "performance": {
+      "$supportsDataMap": true,
+      "views": {
+        "base": [
+          { "id": "background", "subType": "Rectangle", "width": 320, "height": 180, "color": "#243447" }
+        ],
+        "focused": {
+          "background": { "color": "#2E86DE" }
+        }
+      }
+    }
+  },
+  "headerComponents": {
+    "performanceListener": {
+      "$extends": "headerComponents.performance",
+      "callbacks": {
+        "onRowFocusPercentChanged": ["performanceMixedHeaderRowFocus"]
+      }
+    },
+    "performance": {
+      "$supportsDataMap": true,
+      "views": {
+        "base": [
+          { "id": "background", "subType": "Rectangle", "width": 600, "height": 52, "color": "#1B2A38" },
+          { "id": "title", "subType": "Label", "text": "${data.label}", "width": 560, "height": 52, "translation": [20, 0], "color": "#FFFFFF" }
+        ]
+      }
+    }
+  },
+  "performance": {
+    "low": { "forceHDGraphics": false, "animationsEnabled": true, "cellPoolSettings": [], "instancePoolSettings": [] },
+    "medium": { "forceHDGraphics": false, "animationsEnabled": true, "cellPoolSettings": [], "instancePoolSettings": [] },
+    "high": { "forceHDGraphics": false, "animationsEnabled": true, "cellPoolSettings": [], "instancePoolSettings": [] }
+  },
+  "classMap": {
+    "DynamicCell": "@hs-src/hosanna-list/DynamicCell,DynamicCell",
+    "HorizontalRow": "@hs-src/hosanna-list/HorizontalRow,HorizontalRow",
+    "GridRow": "@hs-src/hosanna-list/GridRow,GridRow",
+    "ListRow": "@hs-src/hosanna-list/ListRow,ListRow",
+    "CustomViewRow": "@hs-src/hosanna-list/CustomViewRow,CustomViewRow",
+    "PerformanceHeroRow": "@hs-src/performance/PerformanceHeroRow,PerformanceHeroRowView"
+  }
+}

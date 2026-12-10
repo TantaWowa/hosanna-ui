@@ -1,0 +1,40 @@
+{
+  "dynamic": [
+    "component-libraries/comp-lib-default/library.zip",
+    "component-libraries/roku-glass-rendering/asset-bundle.json",
+    "component-libraries/roku-glass-rendering/library.zip",
+    "images/animated-image/lottie-checkout.json",
+    "images/animated-image/player-loop.webp",
+    "images/video/thumbnail-mask-fhd.png",
+    "images/video/thumbnail-mask-hd.png",
+    "images/video/thumbnail-background-hd.png",
+    "video/thumbnail-proof/images.m3u8",
+    "video/thumbnail-proof/master.m3u8",
+    "video/thumbnail-proof/media.m3u8",
+    "video/thumbnail-proof/segment00.ts",
+    "video/thumbnail-proof/segment01.ts",
+    "video/thumbnail-proof/segment02.ts",
+    "video/thumbnail-proof/segment03.ts",
+    "video/thumbnail-proof/segment04.ts",
+    "video/thumbnail-proof/segment05.ts",
+    "video/thumbnail-proof/segment06.ts",
+    "video/thumbnail-proof/segment07.ts",
+    "video/thumbnail-proof/segment08.ts",
+    "video/thumbnail-proof/segment09.ts",
+    "video/thumbnail-proof/segment10.ts",
+    "video/thumbnail-proof/segment11.ts",
+    "video/thumbnail-proof/thumbnail-sprite000.jpg",
+    "video/thumbnail-proof/thumbnail-sprite001.jpg",
+    "video/thumbnail-proof/thumbnail-sprite002.jpg",
+    "video/thumbnail-proof/thumbnail-sprite003.jpg"
+  ],
+  "platformRequired": [
+    "fonts-web/NotoSans_Condensed-Bold.ttf",
+    "fonts-web/NotoSans_Condensed-Regular.ttf"
+  ],
+  "intentionalMissing": [
+    "images/does-not-exist-parity-lab.png",
+    "images/icons/does-not-exist@res.png",
+    "meta/build-config.nonexistent.json"
+  ]
+}

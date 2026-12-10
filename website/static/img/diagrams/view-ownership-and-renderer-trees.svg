@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 895" role="img" aria-labelledby="view-ownership-and-renderer-trees-title view-ownership-and-renderer-trees-desc">
+  <title id="view-ownership-and-renderer-trees-title">View ownership and renderer trees</title>
+  <desc id="view-ownership-and-renderer-trees-desc">Declared subview ownership, the mounted child hierarchy, and the platform renderer tree are related structures with different responsibilities.</desc>
+  <metadata>{&quot;id&quot;:&quot;view-ownership-and-renderer-trees&quot;,&quot;output&quot;:&quot;view-ownership-and-renderer-trees&quot;,&quot;renderer&quot;:&quot;hierarchy&quot;,&quot;docs&quot;:[&quot;docs/the-basics-views-subviews-and-children.md&quot;],&quot;sources&quot;:[&quot;docs/the-basics-views-subviews-and-children.md&quot;,&quot;../hosanna-ui/src/hosanna-ui/views/lib/BaseView.ts&quot;,&quot;../hosanna-ui/src/hosanna-ui/views/lib/view-api.ts&quot;,&quot;../hosanna-ui/src/hosanna-bridge-targets/web/sg/WebFactoryFunctions.ts&quot;,&quot;../hosanna-ui/src/hosanna-bridge-targets/web/sg/WebSGNode.ts&quot;,&quot;../hosanna-ui/src/hosanna-bridge-targets/common-native/sg/VirtualSGNode.ts&quot;],&quot;reviewedBy&quot;:&quot;DIAGRAM-FOLLOW-UP.md and source-aligned documentation review&quot;,&quot;lastVerified&quot;:&quot;2026-07-25&quot;,&quot;sourceVersion&quot;:&quot;hosanna-ui@c3f1dcaf6a; hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a; hosanna-ui-samples@56bfc411ea; hosanna-transpiler@619d24f6d7; hosanna-ui/extensions/browser@93c5440d183381bf275c2778047c7aab49b6165a&quot;}</metadata>
+  <defs>
+    <marker id="view-ownership-and-renderer-trees-arrow-neutral" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8d68b5"/></marker>
+<marker id="view-ownership-and-renderer-trees-arrow-primary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#bf92ff"/></marker>
+<marker id="view-ownership-and-renderer-trees-arrow-secondary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#e878cf"/></marker>
+<marker id="view-ownership-and-renderer-trees-arrow-info" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8ec8ff"/></marker>
+<marker id="view-ownership-and-renderer-trees-arrow-success" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#88d7ad"/></marker>
+<marker id="view-ownership-and-renderer-trees-arrow-warning" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#f4cd73"/></marker>
+<marker id="view-ownership-and-renderer-trees-arrow-danger" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#ff9aaa"/></marker>
+    <filter id="view-ownership-and-renderer-trees-shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#03030766"/>
+    </filter>
+    <style>
+      text{font-family:Sora,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#fafafc}
+      .diagram-title{font-size:30px;font-weight:700}
+      .diagram-title-compact{font-size:24px;font-weight:700}
+      .diagram-kicker{font-size:13px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;fill:#bf92ff}
+      .card-title{font-size:20px;font-weight:700}
+      .card-title-small{font-size:17px;font-weight:700}
+      .body{font-size:16px;font-weight:400;fill:#c7c1d0}
+      .body-small{font-size:14px;font-weight:400;fill:#c7c1d0}
+      .eyebrow{font-size:12px;font-weight:700;letter-spacing:1px;fill:#aaa4b7}
+      .edge-label{font-size:13px;font-weight:600;fill:#c7c1d0}
+      .lane-title{font-size:17px;font-weight:700}
+      .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;font-weight:500;fill:#fafafc}
+    </style>
+  </defs>
+  <rect width="1200" height="895" rx="22" fill="#0c0b1a"/>
+  <rect x="1" y="1" width="1198" height="893" rx="21" fill="none" stroke="#4c3c67" stroke-width="2"/>
+  <text class="diagram-kicker" x="48" y="42">HOSANNA UI · views</text>
+  <text class="diagram-title" x="48" y="79">View ownership and renderer trees</text>
+
+    <path d="M600 606 V639 H738.5 V668" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#view-ownership-and-renderer-trees-arrow-neutral)"/>
+
+
+    <path d="M600 606 V639 H461.5 V668" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#view-ownership-and-renderer-trees-arrow-neutral)"/>
+
+
+    <path d="M600 418 V451 H600 V480" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 7" marker-end="url(#view-ownership-and-renderer-trees-arrow-neutral)"/>
+    <text class="edge-label" x="600" y="443" text-anchor="middle">backed by</text>
+
+    <path d="M600 230 V263 H600 V292" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#view-ownership-and-renderer-trees-arrow-neutral)"/>
+    <text class="edge-label" x="600" y="255" text-anchor="middle">declares and mounts</text>
+
+    <g>
+      <rect x="472.5" y="112" width="255" height="114" rx="16" fill="#2b2140" stroke="#bf92ff" stroke-width="2"/>
+      <rect x="472.5" y="112" width="7" height="114" rx="3.5" fill="#bf92ff"/>
+      <text class="card-title-small" x="494.5" y="141" text-anchor="start">Authored owner</text>
+<text class="card-title-small" x="494.5" y="161" text-anchor="start">BaseView</text>
+
+      <text class="body-small" x="494.5" y="189" text-anchor="start">viewOwner</text>
+<text class="body-small" x="494.5" y="209" text-anchor="start">subViews + ID map</text>
+    </g>
+
+    <g>
+      <rect x="472.5" y="300" width="255" height="114" rx="16" fill="#172c43" stroke="#8ec8ff" stroke-width="2"/>
+      <rect x="472.5" y="300" width="7" height="114" rx="3.5" fill="#8ec8ff"/>
+      <text class="card-title-small" x="494.5" y="329" text-anchor="start">Mounted view tree</text>
+
+      <text class="body-small" x="494.5" y="357" text-anchor="start">parent / children</text>
+<text class="body-small" x="494.5" y="377" text-anchor="start">layout + focus + lifecycle</text>
+    </g>
+
+    <g>
+      <rect x="472.5" y="488" width="255" height="114" rx="16" fill="#382039" stroke="#e878cf" stroke-width="2"/>
+      <rect x="472.5" y="488" width="7" height="114" rx="3.5" fill="#e878cf"/>
+      <text class="card-title-small" x="494.5" y="517" text-anchor="start">Renderer tree</text>
+
+      <text class="body-small" x="494.5" y="545" text-anchor="start">view.renderer</text>
+<text class="body-small" x="494.5" y="565" text-anchor="start">renderer parent / children</text>
+    </g>
+
+    <g>
+      <rect x="334" y="676" width="255" height="114" rx="16" fill="#392e18" stroke="#f4cd73" stroke-width="2"/>
+      <rect x="334" y="676" width="7" height="114" rx="3.5" fill="#f4cd73"/>
+      <text class="card-title-small" x="356" y="705" text-anchor="start">Roku</text>
+
+      <text class="body-small" x="356" y="733" text-anchor="start">SceneGraph nodes</text>
+<text class="body-small" x="356" y="753" text-anchor="start">generated factories</text>
+    </g>
+
+    <g>
+      <rect x="611" y="676" width="255" height="114" rx="16" fill="#173527" stroke="#88d7ad" stroke-width="2"/>
+      <rect x="611" y="676" width="7" height="114" rx="3.5" fill="#88d7ad"/>
+      <text class="card-title-small" x="633" y="705" text-anchor="start">Web</text>
+
+      <text class="body-small" x="633" y="733" text-anchor="start">virtual SG nodes</text>
+<text class="body-small" x="633" y="753" text-anchor="start">DOM-backed renderers</text>
+    </g>
+
+      <g>
+        <rect x="48" y="818" width="1104" height="53" rx="14" fill="#392e18" stroke="#f4cd73" stroke-width="1.5"/>
+        <circle cx="68" cy="841" r="5" fill="#f4cd73"/>
+        <text class="body-small" x="84" y="846" text-anchor="start">Subview ownership, mounted children, and renderer parentage often align, but they are not interchangeable lookup or mutation APIs.</text>
+      </g>
+</svg>

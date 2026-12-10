@@ -1,0 +1,16 @@
+{
+  "environment": "production",
+  "debugFlagsSource": "debug-flags.prod.json",
+  "features": {
+    "remoteDebug": false,
+    "verboseLogging": false,
+    "mockServices": false,
+    "uiInspector": false,
+    "performanceMonitoring": false
+  },
+  "build": {
+    "sourcemaps": false,
+    "minify": true,
+    "optimize": true
+  }
+}

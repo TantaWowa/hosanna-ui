@@ -1,0 +1,24 @@
+{
+  "git": {
+    "commitMessage": "chore(release): v${version}",
+    "tagName": "v${version}",
+    "requireCleanWorkingDir": true,
+    "push": true,
+    "pushArgs": [
+      "--follow-tags"
+    ]
+  },
+  "github": {
+    "release": false,
+    "releaseName": "Release v${version}",
+    "draft": false
+  },
+  "npm": {
+    "publish": false
+  },
+  "hooks": {
+    "after:bump": "npm run generate && npm run lint && node scripts/package-source.mjs --version ${version} && npm run test:strict-sdk-consumer -- --artifact dist/source/tantawowa-hosanna-ui-${version}.tgz && node scripts/release-generate-changelog.js ${version}",
+    "after:release": "node scripts/release-source-policy.mjs --verify-published-tag ${version} && npm publish dist/source/tantawowa-hosanna-ui-${version}.tgz --access public --ignore-scripts --tag \"$HOSANNA_NPM_DIST_TAG\" && node scripts/release-create-github-release.js ${version} && node scripts/release-bump-next.js ${version}",
+    "before:git:release": "node scripts/release-source-policy.mjs --assert-tag-absent ${version}"
+  }
+}

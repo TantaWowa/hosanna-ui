@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="SubtitleLauncher" extends="Scene">
+ <interface><field id="startup" type="assocarray" onChange="onStartup" /></interface>
+ <script type="text/brightscript" uri="SubtitleLauncher.brs" />
+ <children>
+ <Group id="menu">
+  <Label translation="[120,140]" width="1700" text="Subtitle rendering comparison" />
+  <Label id="choices" translation="[120,280]" width="1700" height="420" wrap="true" />
+  <Label translation="[120,800]" width="1700" text="UP/DOWN choose | OK open | BACK exit" />
+ </Group>
+ <Group id="screenSlot" />
+ </children>
+</component>

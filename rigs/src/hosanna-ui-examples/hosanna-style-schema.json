@@ -1,0 +1,852 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "Hosanna Style Schema",
+    "description": "JSON Schema for assets/meta/app.config.json styling sections. Reconciled with the runtime styling format used by the Hosanna UI: theme (colors/fonts/shapes/glass), controls, view-fragment cells (base + state maps + _dataMap constraints/computed + callbacks) and the legacy collectionViews section. The schema is intentionally permissive (additionalProperties are allowed on style objects) because concrete view props vary by subType.",
+    "type": "object",
+    "properties": {
+        "version": {
+            "type": "string",
+            "description": "Version of the style schema/config."
+        },
+        "theme": {
+            "type": "object",
+            "description": "Design tokens shared across the app: colors, fonts, shapes and (draft) glass materials.",
+            "properties": {
+                "colors": {
+                    "type": "object",
+                    "patternProperties": {
+                        "^.*$": {
+                            "oneOf": [
+                                { "type": "string", "description": "Hex color value (#RGB, #RGBA, #RRGGBB or #RRGGBBAA) or token reference using ~ notation." },
+                                {
+                                    "type": "object",
+                                    "patternProperties": {
+                                        "^.*$": { "type": "string" }
+                                    },
+                                    "description": "Named color palette (for example, primary or secondary)."
+                                }
+                            ]
+                        }
+                    },
+                    "description": "Collection of color tokens."
+                },
+                "fonts": {
+                    "type": "object",
+                    "patternProperties": {
+                        "^.*$": {
+                            "oneOf": [
+                                {
+                                    "type": "string",
+                                    "description": "Font family and size (e.g. 'pkg:/assets/fonts/Poppins-SemiBold.ttf, 56' or 'LargeBold,40'), or a reference using ~ notation."
+                                },
+                                { "$ref": "#/definitions/themeFont" }
+                            ]
+                        }
+                    },
+                    "description": "Collection of font tokens."
+                },
+                "shapes": {
+                    "type": "object",
+                    "description": "Named vector shape styles compiled into theme.compiledShapes at load time and referenced by view fields via shapeStyleKey (see ShapeRig / subType 'hs_shape'). Each key is a shape style name.",
+                    "patternProperties": {
+                        "^.*$": { "$ref": "#/definitions/shapeStyle" }
+                    }
+                },
+                "compiledShapes": {
+                    "type": "object",
+                    "description": "Compiler/runtime-owned shape artifacts. Author theme.shapes instead.",
+                    "additionalProperties": true
+                },
+                "glass": {
+                    "type": "object",
+                    "description": "DRAFT / PROPOSED. Named glass (material/blur) styles. Not yet consumed by the current runtime; included so the schema can document the proposed shape. Each key is a glass style name.",
+                    "patternProperties": {
+                        "^.*$": { "$ref": "#/definitions/glassStyle" }
+                    }
+                }
+            },
+            "required": [
+                "colors",
+                "fonts"
+            ]
+        },
+        "translations": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Collection of localized text entries."
+        },
+        "assetBundles": {
+            "type": "object",
+            "description": "Asset bundles that must be ensured before shape and view initialization.",
+            "patternProperties": {
+                "^.*$": { "$ref": "#/definitions/appConfigAssetBundle" }
+            }
+        },
+        "controls": {
+            "type": "object",
+            "description": "Reusable control styles (buttons, inputs, icons).",
+            "properties": {
+                "buttons": {
+                    "type": "object",
+                    "patternProperties": {
+                        "^.*$": {
+                            "type": "object",
+                            "properties": {
+                                "size": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "integer"
+                                    },
+                                    "minItems": 2,
+                                    "maxItems": 2
+                                },
+                                "textOffset": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "integer"
+                                    },
+                                    "minItems": 2,
+                                    "maxItems": 2
+                                },
+                                "iconOffset": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "integer"
+                                    },
+                                    "minItems": 2,
+                                    "maxItems": 2
+                                },
+                                "normal": {
+                                    "$ref": "#/definitions/stateStyle"
+                                },
+                                "focused": {
+                                    "$ref": "#/definitions/stateStyle"
+                                },
+                                "disabled": {
+                                    "$ref": "#/definitions/stateStyle"
+                                },
+                                "selected": {
+                                    "$ref": "#/definitions/stateStyle"
+                                }
+                            }
+                        }
+                    }
+                },
+                "inputs": {
+                    "type": "object",
+                    "patternProperties": {
+                        "^.*$": {
+                            "type": "object",
+                            "properties": {
+                                "size": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "integer"
+                                    },
+                                    "minItems": 2,
+                                    "maxItems": 2
+                                },
+                                "normal": {
+                                    "$ref": "#/definitions/stateStyle"
+                                },
+                                "focused": {
+                                    "$ref": "#/definitions/stateStyle"
+                                },
+                                "error": {
+                                    "$ref": "#/definitions/stateStyle"
+                                },
+                                "disabled": {
+                                    "$ref": "#/definitions/stateStyle"
+                                }
+                            }
+                        }
+                    }
+                },
+                "icons": {
+                    "type": "object",
+                    "patternProperties": {
+                        "^.*$": {
+                            "type": "object",
+                            "properties": {
+                                "uri": {
+                                    "type": "string",
+                                    "description": "URI for the icon image."
+                                },
+                                "size": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "integer"
+                                    },
+                                    "minItems": 2,
+                                    "maxItems": 2,
+                                    "description": "Width and height of the icon."
+                                },
+                                "blendColor": {
+                                    "type": "string",
+                                    "description": "Optional blend color for the icon, can use token reference."
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "cells": {
+            "type": "object",
+            "description": "Runtime view-fragment cell styles used by collection views. Each key is a cell style name whose value is either a view-fragment definition or a bare string (e.g. a placeholder image URI such as backgroundPlaceholderUri).",
+            "patternProperties": {
+                "^.*$": {
+                    "oneOf": [
+                        { "type": "string", "description": "Shared value such as a placeholder image URI." },
+                        { "$ref": "#/definitions/viewFragment" }
+                    ]
+                }
+            }
+        },
+        "collectionViews": {
+            "type": "object",
+            "description": "Legacy collection view styling (rows + cells). Prefer the top-level 'cells' view-fragment format for new work; this section is retained for backward compatibility.",
+            "properties": {
+                "rows": {
+                    "type": "object",
+                    "patternProperties": {
+                        "^.*$": {
+                            "type": "object",
+                            "properties": {
+                                "$extends": {
+                                    "type": "string",
+                                    "description": "Base style to extend."
+                                },
+                                "cellStyleKey": {
+                                    "type": "string",
+                                    "description": "Key to reference the cell style within this row."
+                                },
+                                "settings": {
+                                    "type": "object",
+                                    "properties": {
+                                        "class": {
+                                            "type": "string",
+                                            "description": "Class to use for this row."
+                                        },
+                                        "cell": {
+                                            "type": "string",
+                                            "description": "Cell style to use for this row."
+                                        },
+                                        "cellSize": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "integer"
+                                            },
+                                            "minItems": 2,
+                                            "maxItems": 2,
+                                            "description": "Width and height of the cell."
+                                        },
+                                        "space": {
+                                            "type": "integer"
+                                        },
+                                        "height": {
+                                            "type": "integer"
+                                        }
+                                    }
+                                },
+                                "header": {
+                                    "$ref": "#/definitions/headerStyle"
+                                },
+                                "focus": {
+                                    "$ref": "#/definitions/focusStyle"
+                                }
+                            }
+                        }
+                    }
+                },
+                "cells": {
+                    "type": "object",
+                    "patternProperties": {
+                        "^.*$": {
+                            "type": "object",
+                            "properties": {
+                                "class": {
+                                    "type": "string",
+                                    "default": "DynamicCell",
+                                    "description": "Class to use for this cell. Will amost always be DynamicCell."
+                                },
+                                "views": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "id": {
+                                                "type": "string"
+                                            },
+                                            "subType": {
+                                                "type": "string",
+                                                "description": "Runtime view primitive/subType (e.g. Poster, Label, Rectangle, hs_shape). Renamed from the old '_type'."
+                                            },
+                                            "size": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "integer"
+                                                },
+                                                "minItems": 2,
+                                                "maxItems": 2
+                                            },
+                                            "translation": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "integer"
+                                                },
+                                                "minItems": 2,
+                                                "maxItems": 2
+                                            },
+                                            "fontKey": {
+                                                "type": "string",
+                                                "description": "Font reference or token. Renamed from the old 'fontStyleKey'."
+                                            },
+                                            "color": {
+                                                "type": "string",
+                                                "description": "Color reference or token."
+                                            },
+                                            "horizAlign": {
+                                                "type": "string",
+                                                "description": "Horizontal alignment of the label text (e.g., left, center, right)."
+                                            },
+                                            "vertAlign": {
+                                                "type": "string",
+                                                "description": "Vertical alignment of the label text (e.g., top, center, bottom)."
+                                            }
+                                        },
+                                        "additionalProperties": true
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "definitions": {
+        "themeFont": {
+            "type": "object",
+            "properties": {
+                "uri": { "type": "string", "minLength": 1 },
+                "size": { "type": "number", "exclusiveMinimum": 0 },
+                "delivery": { "type": "string", "enum": ["embedded", "bundled"] }
+            },
+            "required": ["uri", "size"],
+            "additionalProperties": false
+        },
+        "appConfigAssetBundle": {
+            "type": "object",
+            "properties": {
+                "bundleId": { "type": "string", "minLength": 1 },
+                "version": { "type": "string" },
+                "assets": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "key": { "type": "string", "minLength": 1 },
+                            "url": { "type": "string", "minLength": 1 },
+                            "fileName": { "type": "string" },
+                            "required": { "type": "boolean" }
+                        },
+                        "required": ["key", "url"],
+                        "additionalProperties": true
+                    }
+                }
+            },
+            "required": ["bundleId", "assets"],
+            "additionalProperties": true
+        },
+        "hexColor": {
+            "type": "string",
+            "description": "Hex color, optionally with 8-digit (RRGGBBAA) alpha, or a token reference using ~ notation.",
+            "pattern": "^(#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|~.*)$"
+        },
+        "dimension": {
+            "description": "A dimension expressed as a number, or a string (token reference, template expression like '${data.x}', or computed reference like 'computed.cellWidth').",
+            "oneOf": [
+                { "type": "number" },
+                { "type": "string" }
+            ]
+        },
+        "point2": {
+            "type": "array",
+            "description": "A two-element [x, y] pair.",
+            "items": { "type": "number" },
+            "minItems": 2,
+            "maxItems": 2
+        },
+        "shadow": {
+            "type": "object",
+            "description": "A single drop or inner shadow.",
+            "properties": {
+                "x": { "type": "number" },
+                "y": { "type": "number" },
+                "blur": { "type": "number" },
+                "spread": { "type": "number" },
+                "color": { "$ref": "#/definitions/hexColor" },
+                "inset": { "type": "boolean", "description": "When true the shadow is drawn inside the shape (inner shadow)." }
+            },
+            "additionalProperties": true
+        },
+        "cornerRadius": {
+            "description": "Corner radius: a single number, an array of four numbers [topLeft, topRight, bottomRight, bottomLeft], or the string 'pill' for a fully rounded capsule.",
+            "oneOf": [
+                { "type": "number" },
+                {
+                    "type": "array",
+                    "items": { "type": "number" },
+                    "minItems": 4,
+                    "maxItems": 4
+                },
+                { "type": "string", "enum": ["pill"] }
+            ]
+        },
+        "shapeStyle": {
+            "type": "object",
+            "description": "A named vector shape style (theme.shapes.*). Referenced from views via shapeStyleKey (subType 'hs_shape' or a Shape view).",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "enum": ["roundRect"],
+                    "description": "Shape geometry kind. Currently only 'roundRect' is supported."
+                },
+                "width": { "type": "number" },
+                "height": { "type": "number" },
+                "fillColor": { "$ref": "#/definitions/hexColor" },
+                "cornerRadius": { "$ref": "#/definitions/cornerRadius" },
+                "strokeColor": { "$ref": "#/definitions/hexColor" },
+                "strokeWidth": { "type": "number" },
+                "shadows": {
+                    "type": "array",
+                    "items": { "$ref": "#/definitions/shadow" },
+                    "description": "Ordered list of shadows applied to the shape."
+                },
+                "mask": {
+                    "type": "boolean",
+                    "description": "Generate a full-size mask artifact; requires positive width and height."
+                },
+                "delivery": {
+                    "type": "string",
+                    "enum": ["runtime", "embedded", "bundled"],
+                    "description": "Runtime JIT, packaged precompiled asset, or required downloaded asset-bundle delivery."
+                },
+                "$extends": {
+                    "type": "string",
+                    "description": "Dotted path to another shape style to inherit from (e.g. 'theme.shapes.chip')."
+                }
+            },
+            "additionalProperties": true
+        },
+        "glassStyle": {
+            "type": "object",
+            "description": "DRAFT / PROPOSED glass (material/blur) style (theme.glass.*). Not yet consumed by the current runtime.",
+            "properties": {
+                "effect": {
+                    "type": "string",
+                    "enum": ["regular", "prominent", "clear", "none"],
+                    "description": "Glass material intensity."
+                },
+                "tintColor": { "$ref": "#/definitions/hexColor" },
+                "tintOpacity": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Tint opacity in the range 0..1."
+                },
+                "cornerRadius": {
+                    "description": "Corner radius: a single number or the string 'pill'.",
+                    "oneOf": [
+                        { "type": "number" },
+                        { "type": "string", "enum": ["pill"] }
+                    ]
+                },
+                "borderColor": { "$ref": "#/definitions/hexColor" },
+                "borderWidth": { "type": "number" },
+                "interactive": {
+                    "type": "boolean",
+                    "description": "Whether the glass reacts to focus/interaction."
+                },
+                "$extends": {
+                    "type": "string",
+                    "description": "Dotted path to another glass style to inherit from."
+                }
+            },
+            "additionalProperties": true
+        },
+        "fragmentChildView": {
+            "type": "object",
+            "description": "A single child view within a fragment's views.base array. Only 'id' and 'subType' are structural; all other props vary by subType and are allowed. Numeric props may be provided as strings (token/template/computed references).",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "description": "Unique id of the view within the fragment."
+                },
+                "subType": {
+                    "type": "string",
+                    "description": "Runtime view primitive. Common values: 'Poster', 'Label', 'Rectangle', 'hs_shape'. Open/extensible - not restricted to a fixed enum."
+                },
+                "width": { "$ref": "#/definitions/dimension" },
+                "height": { "$ref": "#/definitions/dimension" },
+                "translation": {
+                    "description": "[x, y] offset within the fragment (values may be numbers or expression strings).",
+                    "type": "array",
+                    "items": { "$ref": "#/definitions/dimension" },
+                    "minItems": 2,
+                    "maxItems": 2
+                },
+                "color": { "type": "string", "description": "Text/fill color, hex or token reference." },
+                "fontKey": { "type": "string", "description": "Font reference or token (e.g. '~theme.fonts.text-bold-16')." },
+                "text": { "type": "string", "description": "Literal text or template expression (e.g. '${data.title}')." },
+                "uri": { "type": "string", "description": "Image URI or template expression." },
+                "blendColor": { "type": "string", "description": "Blend/tint color for posters." },
+                "opacity": { "type": "number" },
+                "scale": { "$ref": "#/definitions/point2" },
+                "scaleRotateCenter": { "$ref": "#/definitions/point2" },
+                "loadSync": { "type": "boolean" },
+                "loadDisplayMode": { "type": "string", "description": "Poster load/display mode (e.g. 'ScaleToFill', 'scaleToFill')." },
+                "loadWidth": { "$ref": "#/definitions/dimension" },
+                "loadHeight": { "$ref": "#/definitions/dimension" },
+                "loadingBitmapUri": { "type": "string" },
+                "failedBitmapUri": { "type": "string" },
+                "visible": {
+                    "description": "Visibility flag; may be a boolean or an expression string (e.g. '${data.showBadge}').",
+                    "oneOf": [
+                        { "type": "boolean" },
+                        { "type": "string" }
+                    ]
+                },
+                "wrap": { "type": "boolean" },
+                "maxLines": { "$ref": "#/definitions/dimension" },
+                "lineSpacing": { "type": "number" },
+                "horizAlign": { "type": "string", "description": "Horizontal text alignment (left, center, right)." },
+                "vertAlign": { "type": "string", "description": "Vertical text alignment (top, center, bottom)." },
+                "shapeStyleKey": { "type": "string", "description": "Key into theme.shapes.* for 'hs_shape' / Shape views." }
+            },
+            "required": ["id", "subType"],
+            "additionalProperties": true
+        },
+        "fragmentViewStateMap": {
+            "type": "object",
+            "description": "Per-view-status override map: keys are child view ids, values are partial view prop overrides applied for that status (normal/focused/selected/disabled).",
+            "patternProperties": {
+                "^.*$": {
+                    "type": "object",
+                    "additionalProperties": true
+                }
+            },
+            "additionalProperties": true
+        },
+        "constraintRule": {
+            "type": "object",
+            "description": "A single layout constraint applied to a view within _dataMap.constraints.",
+            "properties": {
+                "viewId": { "type": "string", "description": "Id of the view this rule positions/sizes." },
+                "property": {
+                    "type": "string",
+                    "enum": ["x", "y", "width", "height"],
+                    "description": "The geometric property this rule resolves."
+                },
+                "fn": {
+                    "type": "string",
+                    "enum": ["pin", "fillX", "fillY", "inset", "aspectRatio", "matchSize", "matchFrame"],
+                    "description": "Constraint function."
+                },
+                "args": {
+                    "type": "array",
+                    "description": "Function arguments (mixed strings and numbers, e.g. ['poster','left','right',20]).",
+                    "items": {
+                        "oneOf": [
+                            { "type": "string" },
+                            { "type": "number" }
+                        ]
+                    }
+                },
+                "options": {
+                    "type": "object",
+                    "description": "Optional per-rule options.",
+                    "additionalProperties": true
+                }
+            },
+            "required": ["viewId", "property", "fn", "args"],
+            "additionalProperties": true
+        },
+        "computedRule": {
+            "type": "object",
+            "description": "A single computed value produced within _dataMap.computed and referenced elsewhere as 'computed.<name>'.",
+            "properties": {
+                "name": { "type": "string", "description": "Name of the computed value." },
+                "fn": {
+                    "type": "string",
+                    "enum": ["select", "compare", "clamp", "min", "max", "add", "subtract", "multiply", "divide"],
+                    "description": "Computation function."
+                },
+                "args": {
+                    "type": "array",
+                    "description": "Function arguments (mixed strings and numbers, e.g. ['cell.width', 0]).",
+                    "items": {
+                        "oneOf": [
+                            { "type": "string" },
+                            { "type": "number" }
+                        ]
+                    }
+                }
+            },
+            "required": ["name", "fn", "args"],
+            "additionalProperties": true
+        },
+        "dataMap": {
+            "type": "object",
+            "description": "Runtime data/layout bindings for a fragment (serialized as '_dataMap').",
+            "properties": {
+                "constraints": {
+                    "type": "array",
+                    "items": { "$ref": "#/definitions/constraintRule" },
+                    "description": "Layout constraint rules."
+                },
+                "computed": {
+                    "type": "array",
+                    "items": { "$ref": "#/definitions/computedRule" },
+                    "description": "Computed value definitions."
+                },
+                "data": {
+                    "type": "object",
+                    "description": "Static/data binding map.",
+                    "additionalProperties": true
+                },
+                "view": {
+                    "type": "object",
+                    "description": "View binding map.",
+                    "additionalProperties": true
+                },
+                "fn": {
+                    "type": "object",
+                    "description": "Function binding map.",
+                    "additionalProperties": true
+                }
+            },
+            "additionalProperties": true
+        },
+        "fragmentCallbacks": {
+            "type": "object",
+            "description": "Named lifecycle callback lists resolved by the runtime.",
+            "properties": {
+                "onMount": { "type": "array", "items": { "type": "string" } },
+                "onUnmount": { "type": "array", "items": { "type": "string" } },
+                "onApplyViewStatus": { "type": "array", "items": { "type": "string" } },
+                "onDataChange": { "type": "array", "items": { "type": "string" } }
+            },
+            "additionalProperties": true
+        },
+        "viewFragment": {
+            "type": "object",
+            "description": "A runtime view-fragment (cell) style: a base view list plus per-status override maps, optional data/layout bindings (_dataMap) and lifecycle callbacks.",
+            "properties": {
+                "$supportsDataMap": {
+                    "type": "boolean",
+                    "description": "Whether this fragment participates in the data-map driven layout pipeline."
+                },
+                "id": { "type": "string" },
+                "width": { "$ref": "#/definitions/dimension" },
+                "height": { "$ref": "#/definitions/dimension" },
+                "contentHeightAnchorViewId": {
+                    "type": "string",
+                    "description": "Id of the view whose bottom edge determines the fragment's content height (for auto-height fragments)."
+                },
+                "clippingRect": {
+                    "type": "array",
+                    "description": "[x, y, width, height] clipping rectangle for the fragment.",
+                    "items": { "type": "number" },
+                    "minItems": 4,
+                    "maxItems": 4
+                },
+                "cacheFragmentConstraintLayout": {
+                    "type": "boolean",
+                    "description": "Enables caching of the resolved constraint layout."
+                },
+                "cacheFragmentConstraintLayoutKeyMode": {
+                    "type": "string",
+                    "description": "Cache key mode for constraint layout caching (e.g. 'geometry')."
+                },
+                "views": {
+                    "type": "object",
+                    "description": "View definitions. 'base' is the ordered list of child views; the status maps override props per view status.",
+                    "properties": {
+                        "base": {
+                            "type": "array",
+                            "items": { "$ref": "#/definitions/fragmentChildView" }
+                        },
+                        "normal": { "$ref": "#/definitions/fragmentViewStateMap" },
+                        "focused": { "$ref": "#/definitions/fragmentViewStateMap" },
+                        "selected": { "$ref": "#/definitions/fragmentViewStateMap" },
+                        "disabled": { "$ref": "#/definitions/fragmentViewStateMap" }
+                    },
+                    "required": ["base"],
+                    "additionalProperties": true
+                },
+                "_dataMap": { "$ref": "#/definitions/dataMap" },
+                "callbacks": { "$ref": "#/definitions/fragmentCallbacks" }
+            },
+            "additionalProperties": true
+        },
+        "stateStyle": {
+            "type": "object",
+            "properties": {
+                "label": {
+                    "type": "object",
+                    "properties": {
+                        "fontKey": {
+                            "type": "string",
+                            "description": "Form of 'fontName,size'. e.g. 'Ag-medium, 20'"
+                        },
+                        "font": {
+                            "type": "string",
+                            "description": "Reference to font style as defined in theme.fonts e.g. '~theme.fonts.heading-56'"
+                        },
+                        "color": {
+                            "type": "string",
+                            "description": "Color reference or token, e.g. '#ff0000' or '~theme.colors.red'."
+                        },
+                        "size": {
+                            "type": "array",
+                            "items": {
+                                "type": "integer"
+                            },
+                            "minItems": 2,
+                            "maxItems": 2
+                        }
+                    }
+                },
+                "backgroundPoster": {
+                    "type": "object",
+                    "properties": {
+                        "uri": {
+                            "type": "string"
+                        },
+                        "blendColor": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "headerStyle": {
+            "type": "object",
+            "properties": {
+                "fontKey": {
+                    "type": "string"
+                },
+                "textColor": {
+                    "type": "string"
+                },
+                "class": {
+                    "type": "string",
+                    "default": "RowHeader",
+                    "description": "Class to use for this header."
+                },
+                "size": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                },
+                "appearance": {
+                    "type": "string",
+                    "enum": [
+                        "none",
+                        "below",
+                        "above"
+                    ],
+                    "description": "Appearance of the header"
+                },
+                "offsets": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "description": "Offsets for the header"
+                }
+            }
+        },
+        "focusStyle": {
+            "type": "object",
+            "properties": {
+                "feedbackColor": {
+                    "type": "string"
+                },
+                "feedbackUri": {
+                    "type": "string"
+                },
+                "appearance": {
+                    "type": "string",
+                    "enum": [
+                        "none",
+                        "below",
+                        "above"
+                    ],
+                    "description": "Appearance of the focus style."
+                },
+                "offsets": {
+                    "type": "object",
+                    "properties": {
+                        "left": {
+                            "type": "integer"
+                        },
+                        "top": {
+                            "type": "integer"
+                        },
+                        "right": {
+                            "type": "integer"
+                        },
+                        "bottom": {
+                            "type": "integer"
+                        }
+                    },
+                    "description": "Offsets for the focus style."
+                }
+            }
+        }
+    },
+    "rowSettings": {
+        "type": "object",
+        "properties": {
+            "$extends": {
+                "type": "string"
+            },
+            "cellStyleKey": {
+                "type": "string"
+            },
+            "settings": {
+                "type": "object",
+                "properties": {
+                    "class": {
+                        "type": "string",
+                        "default": "HorizontalRow",
+                        "description": "Class to use for this row."
+                    },
+                    "cell": {
+                        "type": "object"
+                    },
+                    "space": {
+                        "type": "integer"
+                    },
+                    "height": {
+                        "type": "integer"
+                    }
+                }
+            },
+            "header": {
+                "$ref": "#/definitions/headerStyle"
+            },
+            "focus": {
+                "$ref": "#/definitions/focusStyle"
+            }
+        }
+    }
+}

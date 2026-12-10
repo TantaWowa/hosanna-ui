@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 406" role="img" aria-labelledby="platform-support-matrix-title platform-support-matrix-desc">
+  <title id="platform-support-matrix-title">Develop in the web simulator; deploy to Roku</title>
+  <desc id="platform-support-matrix-desc">Hosanna supports Roku applications developed in the web simulator and deployed as native Roku channels.</desc>
+  <metadata>{&quot;id&quot;:&quot;platform-support-matrix&quot;,&quot;output&quot;:&quot;platform-support-matrix&quot;,&quot;renderer&quot;:&quot;matrix&quot;,&quot;docs&quot;:[&quot;docs/platforms/overview.md&quot;,&quot;docs/workflow-running-on-device.md&quot;],&quot;sources&quot;:[&quot;docs/platforms/overview.md&quot;,&quot;docs/workflow-running-on-device.md&quot;,&quot;docs/environment-setup-building-for-web.md&quot;,&quot;docs/environment-setup-building-for-roku.md&quot;,&quot;../hosanna-ui/packages/tools/src/run/targets.ts&quot;,&quot;../hosanna-ui/packages/tools/src/run/planner.ts&quot;,&quot;../hosanna-ui/packages/tools/src/device/drivers/roku-driver.ts&quot;],&quot;reviewedBy&quot;:&quot;DIAGRAM-FOLLOW-UP.md and source-aligned documentation review&quot;,&quot;lastVerified&quot;:&quot;2026-08-14&quot;,&quot;sourceVersion&quot;:&quot;hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a&quot;}</metadata>
+  <defs>
+    <marker id="platform-support-matrix-arrow-neutral" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8d68b5"/></marker>
+<marker id="platform-support-matrix-arrow-primary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#bf92ff"/></marker>
+<marker id="platform-support-matrix-arrow-secondary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#e878cf"/></marker>
+<marker id="platform-support-matrix-arrow-info" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8ec8ff"/></marker>
+<marker id="platform-support-matrix-arrow-success" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#88d7ad"/></marker>
+<marker id="platform-support-matrix-arrow-warning" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#f4cd73"/></marker>
+<marker id="platform-support-matrix-arrow-danger" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#ff9aaa"/></marker>
+    <filter id="platform-support-matrix-shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#03030766"/>
+    </filter>
+    <style>
+      text{font-family:Sora,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#fafafc}
+      .diagram-title{font-size:30px;font-weight:700}
+      .diagram-title-compact{font-size:24px;font-weight:700}
+      .diagram-kicker{font-size:13px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;fill:#bf92ff}
+      .card-title{font-size:20px;font-weight:700}
+      .card-title-small{font-size:17px;font-weight:700}
+      .body{font-size:16px;font-weight:400;fill:#c7c1d0}
+      .body-small{font-size:14px;font-weight:400;fill:#c7c1d0}
+      .eyebrow{font-size:12px;font-weight:700;letter-spacing:1px;fill:#aaa4b7}
+      .edge-label{font-size:13px;font-weight:600;fill:#c7c1d0}
+      .lane-title{font-size:17px;font-weight:700}
+      .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;font-weight:500;fill:#fafafc}
+    </style>
+  </defs>
+  <rect width="1200" height="406" rx="22" fill="#0c0b1a"/>
+  <rect x="1" y="1" width="1198" height="404" rx="21" fill="none" stroke="#4c3c67" stroke-width="2"/>
+  <text class="diagram-kicker" x="48" y="42">HOSANNA UI · platforms</text>
+  <text class="diagram-title" x="48" y="79">Develop in the web simulator; deploy to Roku</text>
+  <rect x="48" y="112" width="1104" height="254" rx="18" fill="#151423" stroke="#4c3c67" stroke-width="2"/>
+<rect x="48" y="112" width="1104" height="66" rx="18" fill="#1d1a30"/>
+<rect x="48" y="160" width="1104" height="18" fill="#1d1a30"/>
+<text class="card-title-small" x="295.8333333333333" y="152" text-anchor="middle">HST path</text>
+<text class="card-title-small" x="451.49999999999994" y="152" text-anchor="middle">Runtime</text>
+<text class="card-title-small" x="607.1666666666666" y="152" text-anchor="middle">Browser</text>
+<text class="card-title-small" x="762.8333333333334" y="152" text-anchor="middle">Vendor sim</text>
+<text class="card-title-small" x="918.5" y="152" text-anchor="middle">Device</text>
+<text class="card-title-small" x="1074.1666666666665" y="152" text-anchor="middle">Package owner</text>
+<text class="card-title-small" x="68" y="211">Web simulator</text>
+<text class="body-small" x="68" y="234" text-anchor="start">development</text>
+<rect x="227" y="188" width="137.66666666666666" height="74" rx="11" fill="#173527" stroke="#88d7ad" stroke-width="1.2"/>
+<text class="body-small" x="295.8333333333333" y="212" text-anchor="middle">first-class</text>
+<rect x="382.66666666666663" y="188" width="137.66666666666666" height="74" rx="11" fill="#151423" stroke="#4c3c67" stroke-width="1.2"/>
+<text class="body-small" x="451.49999999999994" y="212" text-anchor="middle">Web DOM</text>
+<rect x="538.3333333333333" y="188" width="137.66666666666666" height="74" rx="11" fill="#173527" stroke="#88d7ad" stroke-width="1.2"/>
+<text class="body-small" x="607.1666666666666" y="212" text-anchor="middle">primary</text>
+<rect x="694" y="188" width="137.66666666666666" height="74" rx="11" fill="#151423" stroke="#4c3c67" stroke-width="1.2"/>
+<text class="body-small" x="762.8333333333334" y="212" text-anchor="middle">n/a</text>
+<rect x="849.6666666666666" y="188" width="137.66666666666666" height="74" rx="11" fill="#151423" stroke="#4c3c67" stroke-width="1.2"/>
+<text class="body-small" x="918.5" y="212" text-anchor="middle">browser</text>
+<rect x="1005.3333333333333" y="188" width="137.66666666666666" height="74" rx="11" fill="#172c43" stroke="#8ec8ff" stroke-width="1.2"/>
+<text class="body-small" x="1074.1666666666665" y="212" text-anchor="middle">app / host</text>
+<line x1="48" y1="272" x2="1152" y2="272" stroke="#4c3c67" stroke-width="1.5"/>
+<text class="card-title-small" x="68" y="305">Roku</text>
+<text class="body-small" x="68" y="328" text-anchor="start">TV</text>
+<rect x="227" y="282" width="137.66666666666666" height="74" rx="11" fill="#173527" stroke="#88d7ad" stroke-width="1.2"/>
+<text class="body-small" x="295.8333333333333" y="306" text-anchor="middle">first-class</text>
+<rect x="382.66666666666663" y="282" width="137.66666666666666" height="74" rx="11" fill="#151423" stroke="#4c3c67" stroke-width="1.2"/>
+<text class="body-small" x="451.49999999999994" y="306" text-anchor="middle">SceneGraph</text>
+<rect x="538.3333333333333" y="282" width="137.66666666666666" height="74" rx="11" fill="#151423" stroke="#4c3c67" stroke-width="1.2"/>
+<text class="body-small" x="607.1666666666666" y="306" text-anchor="middle">preview</text>
+<rect x="694" y="282" width="137.66666666666666" height="74" rx="11" fill="#392e18" stroke="#f4cd73" stroke-width="1.2"/>
+<text class="body-small" x="762.8333333333334" y="306" text-anchor="middle">no HST sim</text>
+<rect x="849.6666666666666" y="282" width="137.66666666666666" height="74" rx="11" fill="#173527" stroke="#88d7ad" stroke-width="1.2"/>
+<text class="body-small" x="918.5" y="306" text-anchor="middle">physical</text>
+<rect x="1005.3333333333333" y="282" width="137.66666666666666" height="74" rx="11" fill="#172c43" stroke="#8ec8ff" stroke-width="1.2"/>
+<text class="body-small" x="1074.1666666666665" y="306" text-anchor="middle">Roku / app</text>
+
+</svg>

@@ -1,0 +1,18 @@
+{
+  "bundleId": "roku-glass-rendering",
+  "version": "sha256:0447d336616ff8d6031959ec85f9598028d895ce37de93cf51618b7e886f7c4a",
+  "assets": [
+    {
+      "key": "shapes/7ec940dab696fe9d01c8ee1c.9.png",
+      "url": "pkg:/assets/component-libraries/roku-glass-rendering/shapes/7ec940dab696fe9d01c8ee1c.9.png",
+      "fileName": "shapes/7ec940dab696fe9d01c8ee1c.9.png",
+      "required": true,
+      "size": 17839,
+      "crc32": -165012021
+    }
+  ],
+  "compLib": {
+    "uri": "pkg:/assets/component-libraries/roku-glass-rendering/library.zip",
+    "libraryName": "HsAssetsee3a1764d5832e0d"
+  }
+}

@@ -1,0 +1,243 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 866" role="img" aria-labelledby="game-level-scene-lifecycle-title game-level-scene-lifecycle-desc">
+  <title id="game-level-scene-lifecycle-title">Level scene loading, restart, and exit</title>
+  <desc id="game-level-scene-lifecycle-desc">Hs2dLevelScene stays in loading until its assets and world are ready, then reuses that retained world across ready frames and state-only restarts.</desc>
+  <metadata>{&quot;id&quot;:&quot;game-level-scene-lifecycle&quot;,&quot;output&quot;:&quot;game-level-scene-lifecycle&quot;,&quot;renderer&quot;:&quot;lanes&quot;,&quot;docs&quot;:[&quot;docs/hosanna-game/level-scene-lifecycle.md&quot;,&quot;docs/hosanna-game/architecture-scenes-and-frame-loop.md&quot;],&quot;sources&quot;:[&quot;docs/hosanna-game/level-scene-lifecycle.md&quot;,&quot;docs/hosanna-game/architecture-scenes-and-frame-loop.md&quot;,&quot;../games/hosanna-ui/src/hosanna-game/hosanna2d/game/Hs2dLevelScene.ts&quot;,&quot;../games/hosanna-ui/src/hosanna-game/hosanna2d/game/Hs2dGame.ts&quot;,&quot;../hosanna-ui-game-samples/src/hosanna-game-examples/native-shoot-em-up/VerticalShooterLevelScene.ts&quot;,&quot;../hosanna-ui-game-samples/src/hosanna-game-examples/hosanario/HosanarioLevelScene.ts&quot;],&quot;reviewedBy&quot;:&quot;DIAGRAM-FOLLOW-UP.md and source-aligned documentation review&quot;,&quot;lastVerified&quot;:&quot;2026-07-25&quot;,&quot;sourceVersion&quot;:&quot;games/hosanna-ui@fc15750e54; hosanna-ui-game-samples@7399225fe1; hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a&quot;}</metadata>
+  <defs>
+    <marker id="game-level-scene-lifecycle-arrow-neutral" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8d68b5"/></marker>
+<marker id="game-level-scene-lifecycle-arrow-primary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#bf92ff"/></marker>
+<marker id="game-level-scene-lifecycle-arrow-secondary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#e878cf"/></marker>
+<marker id="game-level-scene-lifecycle-arrow-info" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8ec8ff"/></marker>
+<marker id="game-level-scene-lifecycle-arrow-success" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#88d7ad"/></marker>
+<marker id="game-level-scene-lifecycle-arrow-warning" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#f4cd73"/></marker>
+<marker id="game-level-scene-lifecycle-arrow-danger" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#ff9aaa"/></marker>
+    <filter id="game-level-scene-lifecycle-shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#03030766"/>
+    </filter>
+    <style>
+      text{font-family:Sora,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#fafafc}
+      .diagram-title{font-size:30px;font-weight:700}
+      .diagram-title-compact{font-size:24px;font-weight:700}
+      .diagram-kicker{font-size:13px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;fill:#bf92ff}
+      .card-title{font-size:20px;font-weight:700}
+      .card-title-small{font-size:17px;font-weight:700}
+      .body{font-size:16px;font-weight:400;fill:#c7c1d0}
+      .body-small{font-size:14px;font-weight:400;fill:#c7c1d0}
+      .eyebrow{font-size:12px;font-weight:700;letter-spacing:1px;fill:#aaa4b7}
+      .edge-label{font-size:13px;font-weight:600;fill:#c7c1d0}
+      .lane-title{font-size:17px;font-weight:700}
+      .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;font-weight:500;fill:#fafafc}
+    </style>
+  </defs>
+  <rect width="1200" height="866" rx="22" fill="#0c0b1a"/>
+  <rect x="1" y="1" width="1198" height="864" rx="21" fill="none" stroke="#4c3c67" stroke-width="2"/>
+  <text class="diagram-kicker" x="48" y="42">HOSANNA UI · hosanna game</text>
+  <text class="diagram-title" x="48" y="79">Level scene loading, restart, and exit</text>
+
+      <rect x="48" y="112" width="1104" height="142" rx="18" fill="#1d1a30" stroke="#4c3c67" stroke-width="1.5"/>
+      <rect x="48" y="112" width="190" height="142" rx="18" fill="#392e18"/>
+      <rect x="220" y="112" width="18" height="142" fill="#392e18"/>
+      <text class="lane-title" x="70" y="150">Loading</text>
+
+
+
+    <g>
+      <rect x="262" y="128" width="209" height="110" rx="16" fill="#392e18" stroke="#f4cd73" stroke-width="2"/>
+      <rect x="262" y="128" width="7" height="110" rx="3.5" fill="#f4cd73"/>
+      <text class="card-title-small" x="284" y="157" text-anchor="start">Loading input</text>
+
+      <text class="body-small" x="284" y="185" text-anchor="start">onLoadingUpdate</text>
+    </g>
+
+    <g>
+      <rect x="489" y="128" width="209" height="110" rx="16" fill="#392e18" stroke="#f4cd73" stroke-width="2"/>
+      <rect x="489" y="128" width="7" height="110" rx="3.5" fill="#f4cd73"/>
+      <text class="card-title-small" x="511" y="157" text-anchor="start">Asset gate</text>
+
+      <text class="body-small" x="511" y="185" text-anchor="start">poll or stay loading</text>
+    </g>
+
+    <path d="M475 183 H482" fill="none" stroke="#f4cd73" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-level-scene-lifecycle-arrow-warning)"/>
+
+
+    <g>
+      <rect x="716" y="128" width="209" height="110" rx="16" fill="#392e18" stroke="#f4cd73" stroke-width="2"/>
+      <rect x="716" y="128" width="7" height="110" rx="3.5" fill="#f4cd73"/>
+      <text class="card-title-small" x="738" y="157" text-anchor="start">Build world</text>
+
+      <text class="body-small" x="738" y="185" text-anchor="start">undefined: retry</text>
+    </g>
+
+    <path d="M702 183 H709" fill="none" stroke="#f4cd73" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-level-scene-lifecycle-arrow-warning)"/>
+
+
+    <g>
+      <rect x="943" y="128" width="209" height="110" rx="16" fill="#173527" stroke="#88d7ad" stroke-width="2"/>
+      <rect x="943" y="128" width="7" height="110" rx="3.5" fill="#88d7ad"/>
+      <text class="card-title-small" x="965" y="157" text-anchor="start">Become ready</text>
+
+      <text class="body-small" x="965" y="185" text-anchor="start">assign world + HUD</text>
+<text class="body-small" x="965" y="205" text-anchor="start">onWorldReady</text>
+    </g>
+
+    <path d="M929 183 H936" fill="none" stroke="#f4cd73" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-level-scene-lifecycle-arrow-warning)"/>
+
+
+      <rect x="48" y="274" width="1104" height="142" rx="18" fill="#1d1a30" stroke="#4c3c67" stroke-width="1.5"/>
+      <rect x="48" y="274" width="190" height="142" rx="18" fill="#173527"/>
+      <rect x="220" y="274" width="18" height="142" fill="#173527"/>
+      <text class="lane-title" x="70" y="312">Ready frame</text>
+
+
+
+    <g>
+      <rect x="262" y="290" width="209" height="110" rx="16" fill="#173527" stroke="#88d7ad" stroke-width="2"/>
+      <rect x="262" y="290" width="7" height="110" rx="3.5" fill="#88d7ad"/>
+      <text class="card-title-small" x="284" y="319" text-anchor="start">Input + rules</text>
+
+      <text class="body-small" x="284" y="347" text-anchor="start">handleInputs</text>
+<text class="body-small" x="284" y="367" text-anchor="start">onUpdate</text>
+    </g>
+
+    <g>
+      <rect x="489" y="290" width="209" height="110" rx="16" fill="#173527" stroke="#88d7ad" stroke-width="2"/>
+      <rect x="489" y="290" width="7" height="110" rx="3.5" fill="#88d7ad"/>
+      <text class="card-title-small" x="511" y="319" text-anchor="start">Synchronize</text>
+
+      <text class="body-small" x="511" y="347" text-anchor="start">sprites + particles</text>
+    </g>
+
+    <path d="M475 345 H482" fill="none" stroke="#88d7ad" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-level-scene-lifecycle-arrow-success)"/>
+
+
+    <g>
+      <rect x="716" y="290" width="209" height="110" rx="16" fill="#173527" stroke="#88d7ad" stroke-width="2"/>
+      <rect x="716" y="290" width="7" height="110" rx="3.5" fill="#88d7ad"/>
+      <text class="card-title-small" x="738" y="319" text-anchor="start">Render</text>
+
+      <text class="body-small" x="738" y="347" text-anchor="start">onRender</text>
+<text class="body-small" x="738" y="367" text-anchor="start">world.render</text>
+    </g>
+
+    <path d="M702 345 H709" fill="none" stroke="#88d7ad" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-level-scene-lifecycle-arrow-success)"/>
+
+
+    <g>
+      <rect x="943" y="290" width="209" height="110" rx="16" fill="#173527" stroke="#88d7ad" stroke-width="2"/>
+      <rect x="943" y="290" width="7" height="110" rx="3.5" fill="#88d7ad"/>
+      <text class="card-title-small" x="965" y="319" text-anchor="start">Retain</text>
+
+      <text class="body-small" x="965" y="347" text-anchor="start">world + pools</text>
+<text class="body-small" x="965" y="367" text-anchor="start">next frame</text>
+    </g>
+
+    <path d="M929 345 H936" fill="none" stroke="#88d7ad" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-level-scene-lifecycle-arrow-success)"/>
+
+
+      <rect x="48" y="436" width="1104" height="142" rx="18" fill="#1d1a30" stroke="#4c3c67" stroke-width="1.5"/>
+      <rect x="48" y="436" width="190" height="142" rx="18" fill="#172c43"/>
+      <rect x="220" y="436" width="18" height="142" fill="#172c43"/>
+      <text class="lane-title" x="70" y="474">Restart</text>
+
+
+
+    <g>
+      <rect x="262" y="452" width="209" height="110" rx="16" fill="#172c43" stroke="#8ec8ff" stroke-width="2"/>
+      <rect x="262" y="452" width="7" height="110" rx="3.5" fill="#8ec8ff"/>
+      <text class="card-title-small" x="284" y="481" text-anchor="start">Pause action</text>
+
+      <text class="body-small" x="284" y="509" text-anchor="start">pop overlay</text>
+    </g>
+
+    <g>
+      <rect x="489" y="452" width="209" height="110" rx="16" fill="#172c43" stroke="#8ec8ff" stroke-width="2"/>
+      <rect x="489" y="452" width="7" height="110" rx="3.5" fill="#8ec8ff"/>
+      <text class="card-title-small" x="511" y="481" text-anchor="start">Reset state</text>
+
+      <text class="body-small" x="511" y="509" text-anchor="start">logic + camera</text>
+<text class="body-small" x="511" y="529" text-anchor="start">pools + counters</text>
+    </g>
+
+    <path d="M475 507 H482" fill="none" stroke="#8ec8ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-level-scene-lifecycle-arrow-info)"/>
+
+
+    <g>
+      <rect x="716" y="452" width="209" height="110" rx="16" fill="#172c43" stroke="#8ec8ff" stroke-width="2"/>
+      <rect x="716" y="452" width="7" height="110" rx="3.5" fill="#8ec8ff"/>
+      <text class="card-title-small" x="738" y="481" text-anchor="start">Resynchronize</text>
+
+      <text class="body-small" x="738" y="509" text-anchor="start">reuse render slots</text>
+    </g>
+
+    <path d="M702 507 H709" fill="none" stroke="#8ec8ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-level-scene-lifecycle-arrow-info)"/>
+
+
+    <g>
+      <rect x="943" y="452" width="209" height="110" rx="16" fill="#173527" stroke="#88d7ad" stroke-width="2"/>
+      <rect x="943" y="452" width="7" height="110" rx="3.5" fill="#88d7ad"/>
+      <text class="card-title-small" x="965" y="481" text-anchor="start">Ready again</text>
+
+      <text class="body-small" x="965" y="509" text-anchor="start">no rebuild by default</text>
+    </g>
+
+    <path d="M929 507 H936" fill="none" stroke="#8ec8ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-level-scene-lifecycle-arrow-info)"/>
+
+
+      <rect x="48" y="598" width="1104" height="142" rx="18" fill="#1d1a30" stroke="#4c3c67" stroke-width="1.5"/>
+      <rect x="48" y="598" width="190" height="142" rx="18" fill="#3b2028"/>
+      <rect x="220" y="598" width="18" height="142" fill="#3b2028"/>
+      <text class="lane-title" x="70" y="636">Exit</text>
+
+
+
+    <g>
+      <rect x="262" y="614" width="209" height="110" rx="16" fill="#3b2028" stroke="#ff9aaa" stroke-width="2"/>
+      <rect x="262" y="614" width="7" height="110" rx="3.5" fill="#ff9aaa"/>
+      <text class="card-title-small" x="284" y="643" text-anchor="start">Stack change</text>
+
+      <text class="body-small" x="284" y="671" text-anchor="start">pop or replace</text>
+    </g>
+
+    <g>
+      <rect x="489" y="614" width="209" height="110" rx="16" fill="#3b2028" stroke="#ff9aaa" stroke-width="2"/>
+      <rect x="489" y="614" width="7" height="110" rx="3.5" fill="#ff9aaa"/>
+      <text class="card-title-small" x="511" y="643" text-anchor="start">Scene exit</text>
+
+      <text class="body-small" x="511" y="671" text-anchor="start">onExit</text>
+    </g>
+
+    <path d="M475 669 H482" fill="none" stroke="#ff9aaa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-level-scene-lifecycle-arrow-danger)"/>
+
+
+    <g>
+      <rect x="716" y="614" width="209" height="110" rx="16" fill="#3b2028" stroke="#ff9aaa" stroke-width="2"/>
+      <rect x="716" y="614" width="7" height="110" rx="3.5" fill="#ff9aaa"/>
+      <text class="card-title-small" x="738" y="643" text-anchor="start">Dispose</text>
+
+      <text class="body-small" x="738" y="671" text-anchor="start">world + cache</text>
+<text class="body-small" x="738" y="691" text-anchor="start">owned resources</text>
+    </g>
+
+    <path d="M702 669 H709" fill="none" stroke="#ff9aaa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-level-scene-lifecycle-arrow-danger)"/>
+
+
+    <g>
+      <rect x="943" y="614" width="209" height="110" rx="16" fill="#3b2028" stroke="#ff9aaa" stroke-width="2"/>
+      <rect x="943" y="614" width="7" height="110" rx="3.5" fill="#ff9aaa"/>
+      <text class="card-title-small" x="965" y="643" text-anchor="start">Gone</text>
+
+      <text class="body-small" x="965" y="671" text-anchor="start">new root or host</text>
+    </g>
+
+    <path d="M929 669 H936" fill="none" stroke="#ff9aaa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-level-scene-lifecycle-arrow-danger)"/>
+
+
+    <path d="M1047.5 257 V267" fill="none" stroke="#88d7ad" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-level-scene-lifecycle-arrow-success)"/>
+    <text class="edge-label" x="1105.5" y="264" text-anchor="middle">same accepted frame</text>
+
+      <g>
+        <rect x="48" y="768" width="1104" height="74" rx="14" fill="#392e18" stroke="#f4cd73" stroke-width="1.5"/>
+        <circle cx="68" cy="791" r="5" fill="#f4cd73"/>
+        <text class="body-small" x="84" y="796" text-anchor="start">A pause overlay freezes updates below it; it does not replace or rebuild the level.</text>
+<text class="body-small" x="84" y="817" text-anchor="start">restartLevel and disposal are override responsibilities, not automatic universal rebuild steps.</text>
+      </g>
+</svg>

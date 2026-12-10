@@ -1,0 +1,134 @@
+---
+description: |
+  Migration rule for updating projects with latest hosanna.json and hosanna-UI configurations.
+  This rule instructs agents to verify hosanna.json updates, run environment fixes, inspect hosanna-UI for config changes,
+  and apply them to the current project. Designed to be rerun for future UI updates to catch new requirements in package.json or other files.
+globs:
+  - "assets/**/*.json"
+  - "asset-bundles/**/*.json"
+  - "build-config/**/*.json"
+  - "platforms/*.json"
+alwaysApply: false
+---
+
+# Cursor Rule: Migrate Hosanna Updates
+
+**Rule Name:** Migrate
+**Applies To:** Project updates involving hosanna.json (or hosanna.JSON) or hosanna-UI changes
+**Trigger:** When hosanna.json or hosanna.JSON is updated to a new version, or when checking for UI-related config drifts.
+
+## Instructions for the Agent
+
+Follow these steps sequentially to handle updates from the hosanna ecosystem. This rule ensures that the project stays aligned with the latest configurations, dependencies, and settings from hosanna-UI, especially for linting, VITE, package.json, and other critical files.
+
+### Step 1: Verify hosanna.json Update
+
+- Check for either `hosanna.json` or `hosanna.JSON` file in the project root (case-insensitive matching).
+- Confirm that the hosanna.json file has been updated to the correct or latest version.
+- If it's not updated, prompt the user to update it manually or fetch the latest version before proceeding.
+- Log: "hosanna.json verified and updated to version [insert version here]."
+
+### Step 2: Run Environment Fix Script
+
+- Execute the command: `npm run hosanna:env-fix`
+- This should pull down the latest "hauling" (or related dependencies/modules) from the hosanna ecosystem.
+- Handle any errors gracefully: If the command fails, report the error output and suggest troubleshooting (e.g., check npm permissions, network, or package-lock.json).
+- Log: "Executed 'npm hosanna:env-fix' successfully. Latest hauling pulled."
+
+### Step 3: Inspect hosanna-UI Folder for Changes
+
+- Navigate to the `hosanna-UI` folder (assume it's a sibling or submodule in the project; if not found, prompt user for its location).
+- Scan and compare the following key files/configs against the current project's equivalents:
+  - **Linting configs:** Check `.eslintrc`, `.eslintrc.js`, `.prettierrc`, or any other lint-related files (e.g., eslint plugins/rules). Note any new rules, plugins, or overrides.
+  - **VITE configs:** Inspect `vite.config.js` or `vite.config.ts` for changes in build settings, plugins, server options, or environment variables.
+  - **package.json:** Compare dependencies, devDependencies, scripts, and other fields (e.g., engines, resolutions). Highlight new requirements, version bumps, or removals.
+  - **Other important settings or notes:** Look for README.md updates, .env.example, tsconfig.json, babel.config.js, or any changelogs/notes in the folder. Also, check for new files like workflow configs (e.g., .github/workflows) or security-related files (e.g., .npmrc).
+- Use diff tools or manual comparison to identify differences. If automated diff is possible (e.g., via git), suggest it.
+- Summarize changes in a report: List added/removed/updated items with explanations.
+
+### Step 4: Apply Changes to the Current Project
+
+- Based on the inspection in Step 3, apply relevant changes to the project's files:
+  - Merge updates into package.json (e.g., add new deps with `npm install`).
+  - Copy or merge config files like vite.config.js or eslint configs.
+  - Update any notes or documentation in the project.
+  - Run necessary follow-up commands, e.g., `npm install` if package.json changed, or `npm run lint --fix` to apply new lint rules.
+- Prompt the user for confirmation before applying destructive changes (e.g., version downgrades).
+- Log: "Applied [X] changes from hosanna-UI. Project now aligned with latest configs."
+
+### Step 5: Configure Platform Build Flags for Roku Transpilation
+
+**Required for:** Projects using Roku platform transpilation (hosanna 1.15+)
+
+- Check if the project has Roku hsconfig files (`platforms/hsconfig-roku.dev.json` and `platforms/hsconfig-roku.prod.json`).
+- If Roku configs exist, verify they include `buildFlags` configuration. If missing, add:
+  ```json
+  "buildFlags": {
+    "WEB": false,
+    "ROKU": true,
+    "DEV": true  // Set to false for prod config
+  }
+  ```
+- **Why this is needed:** The hosanna transpiler uses `buildFlags` to evaluate platform constants (`__WEB__`, `__ROKU__`, etc.) at compile time. Without this configuration, conditional compilation blocks like `if (__WEB__)` cannot be eliminated, causing runtime errors on Roku devices.
+- **Common error:** `__WEB__` evaluates to `true` on Roku when it should be `false`, or platform-specific code blocks are not removed during transpilation.
+- Log: "Configured buildFlags for Roku platform transpilation."
+
+### Step 6: Add Reflection Module Path Mapping
+
+**Required for:** Projects using reflection features (hosanna 1.15+)
+
+- Check if `tsconfig.roku.json` exists and includes the `@hs-generated-reflection/*` path mapping.
+- If missing, add to the `paths` section:
+  ```json
+  "paths": {
+    // ... existing paths ...
+    "@hs-generated-reflection/*": [ "./src-generated/reflection/*" ]
+  }
+  ```
+- **Why this is needed:** The reflection system generates `state-types.ts` in `src-generated/reflection/`, which must be resolvable via the `@hs-generated-reflection` alias during Roku transpilation.
+- **Common error:** `Cannot find module '@hs-generated-reflection/state-types'` during TypeScript compilation or Roku transpilation.
+- Verify the path exists: Check that `src-generated/reflection/state-types.ts` exists (it should be generated by the reflection system).
+- Log: "Added reflection module path mapping for Roku transpilation."
+
+### Step 7: Update Remote Debug App Initialization
+
+**Required for:** Projects using remote debug functionality (hosanna 1.15+)
+
+- Check if the project imports or uses `RemoteDebugApp` from `@hs-src/hosanna-ui/remote-debug-server/views/RemoteDebugApp`.
+- If found, update the app initialization code:
+  - Remove the `RemoteDebugApp` import.
+  - Remove conditional logic that creates `RemoteDebugApp` vs the main app class.
+  - Always use the main app class (e.g., `GeneralApp` or your custom app class that extends `BaseApp`).
+  - Remote debug functionality is now handled automatically by `BaseApp` when configured via debug flags.
+  - The `?remote=true` query parameter can still be used, but it's informational only (BaseApp handles it automatically).
+- **Why this is needed:** `RemoteDebugApp` was deprecated in hosanna 1.15+. Remote debug functionality is now integrated into `BaseApp` and enabled automatically based on debug flags configuration.
+- **Example change:**
+  ```typescript
+  // Before (hosanna < 1.15):
+  import { RemoteDebugApp } from '@hs-src/hosanna-ui/remote-debug-server/views/RemoteDebugApp';
+  let app: GeneralApp | RemoteDebugApp;
+  if (useRemoteDebug) {
+    app = new RemoteDebugApp(scene, args);
+  } else {
+    app = new GeneralApp(scene, args);
+  }
+
+  // After (hosanna 1.15+):
+  // Remote debug is handled automatically by BaseApp when configured via debug flags
+  const app = new GeneralApp(scene, args);
+  ```
+- Log: "Updated remote debug app initialization for hosanna 1.15+."
+
+### Step 8: Post-Migration Verification
+
+- Run project tests: `npm test` or equivalent.
+- Build the project: `npm run build` and check for errors.
+- For Roku projects, run transpilation: `npm run transpile:dev` (or `transpile:prod`) and verify no errors.
+- Check for any remaining TypeScript compilation errors related to missing modules or platform constants.
+- If issues arise:
+  - Review Steps 5 and 6 to ensure Roku configuration is complete.
+  - Review Step 7 if remote debug functionality is not working.
+  - Revert changes and report if necessary.
+- Log: "Migration complete. Ready for future UI updates—rerun this rule as needed."
+
+This rule is designed to be rerun for future hosanna UI updates. If new requirements appear in package.json or other files, the inspection in Step 3 will catch them automatically.

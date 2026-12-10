@@ -1,0 +1,111 @@
+---
+description: Project-wide rules and context for Hosanna DevTools
+globs:
+alwaysApply: true
+---
+
+# Hosanna DevTools — Project Rules
+
+## What This Project Is
+
+Hosanna DevTools is a **Chrome DevTools extension** (Manifest V3) that provides a custom panel for debugging the **Hosanna UI** framework (a Roku/streaming-device UI framework). The npm package is `@tantawowa/hosanna-devtools`.
+
+The extension communicates with a running Hosanna app over **WebSocket** (default `ws://localhost:59153`) and renders a rich debugging UI inside Chrome DevTools.
+
+## Tech Stack
+
+| Layer | Technology |
+|-------|-----------|
+| Language | TypeScript (strict mode) |
+| UI | React 19, Tailwind CSS v4 |
+| State | Zustand 5 |
+| Build | Vite 6 (`@vitejs/plugin-react`, `@tailwindcss/vite`, `vite-plugin-static-copy`, `vite-plugin-circular-dependency`) |
+| Test | Vitest 3 with `happy-dom`, Testing Library, `@vitest/coverage-v8` |
+| Lint | ESLint 9 flat config + `typescript-eslint` + React Hooks + React Refresh |
+| Git hooks | Husky (pre-commit runs lint + build) |
+| Release | release-it + conventional-changelog |
+| CI | GitHub Actions on PR to `main` — lint, test with coverage, build |
+
+## Key Commands
+
+```bash
+npm install          # Install dependencies
+npm run dev          # Vite dev server on port 3000
+npm run build        # tsc -b && vite build → dist/
+npm run lint         # eslint .
+npm run test         # vitest (watch mode by default)
+npx vitest run       # Single run (non-watch) — use this in CI/agents
+npm run test:coverage # vitest --coverage
+```
+
+## Validation Checklist (run before committing)
+
+1. `npm run lint` — must have **zero errors** (warnings are acceptable)
+2. `npx vitest run` — all tests must pass
+3. `npm run build` — must succeed (includes `tsc -b` type-check)
+
+## Project Structure
+
+```
+src/
+├── main.tsx                 # Entry point — logging init, React root
+├── App.tsx                  # Root component — tab routing, WebSocket init
+├── index.css                # Global styles (Tailwind v4)
+├── pages/                   # Top-level tab pages (HosannaPage, SGNodePage, IoCPage, etc.)
+├── components/              # Reusable UI components
+│   ├── Nav/                 # Navigation bar (AppTopBar, NavTabs)
+│   ├── NodeTree/            # Tree rendering for Hosanna/SG views
+│   ├── ElementDetails/      # Property inspector panel
+│   ├── DeviceSimulator/     # Remote control simulator
+│   ├── shared/              # Shared UI (Loader, SearchInput, toggles, etc.)
+│   ├── InstancePoolContent/ # Instance pool viewer
+│   └── ViewStructPoolPropertySheet/
+├── features/                # Feature modules (self-contained panels)
+│   ├── HosannaPanel/        # Hosanna tree view
+│   ├── SGPanel/             # SceneGraph tree view
+│   ├── CollectionViewPanel/ # CollectionView debugging
+│   ├── ScreenRecorder/      # Screen recording / diff engine
+│   ├── RegistryPanel/       # Registry inspector
+│   ├── IoC/                 # IoC container viewer
+│   ├── TextToSpeechPanel/   # TTS debugging
+│   ├── StylesPanel/         # Styles inspector
+│   └── remout/              # Remote/ECP integration
+├── store/                   # Zustand stores (one per domain)
+├── hooks/                   # Custom React hooks (useSocket, useDebounce, etc.)
+├── utils/                   # Pure utility functions (socketUtils, treeExpander, etc.)
+├── types/                   # TypeScript type definitions
+├── layouts/                 # Layout wrappers (ErrorBoundary)
+└── test/                    # Test setup (setup.ts imports jest-dom)
+```
+
+## Architecture Notes
+
+- **WebSocket** is the primary data channel — see `src/hooks/useSocket.ts` and `src/utils/socketUtils.ts`.
+- **Zustand stores** in `src/store/` manage all application state. Each store is a single file with a clear domain (e.g., `hosanna-store.ts`, `connection-store.ts`, `registry-store.ts`).
+- **Pages** in `src/pages/` are thin wrappers that compose feature components.
+- **Features** in `src/features/` are self-contained modules with their own components, hooks, and utils.
+- **No circular dependencies** — the Vite circular dependency plugin is configured to error on any detected cycles.
+
+## Testing Conventions
+
+- Test files live next to their source: `foo.ts` → `foo.test.ts`, `Bar.tsx` → `Bar.test.tsx`.
+- Tests use `happy-dom` as the environment (configured in `vitest.config.ts`).
+- `@testing-library/react` and `@testing-library/user-event` for component tests.
+- `@testing-library/jest-dom` matchers available globally via `src/test/setup.ts`.
+- Use `vitest` globals (`describe`, `it`, `expect`, `vi`) — no imports needed.
+
+## Coding Conventions
+
+- **Strict TypeScript** — `strict: true`, `noUnusedLocals`, `noUnusedParameters`.
+- **ES modules** — `"type": "module"` in package.json, `verbatimModuleSyntax` in tsconfig.
+- **Tailwind CSS v4** — utility classes directly in JSX, no separate CSS modules.
+- **Console logging** follows the pattern: `[Hosanna Extension] <Module>: <message>`.
+- **No default exports** except for page components and `App.tsx`.
+
+## Extension-Specific Notes
+
+- `manifest.json` at root is the MV3 extension manifest.
+- Build outputs to `dist/` which mirrors the extension structure.
+- `devtools.html` and `devtools.js` bootstrap the DevTools panel.
+- `panel.html` is the main panel entry point rendered inside DevTools.
+- The `extension/` directory contains a pre-built/side-loadable copy.

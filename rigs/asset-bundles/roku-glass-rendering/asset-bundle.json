@@ -1,0 +1,12 @@
+{
+  "bundleId": "roku-glass-rendering",
+  "version": "sha256:0447d336616ff8d6031959ec85f9598028d895ce37de93cf51618b7e886f7c4a",
+  "assets": [
+    {
+      "key": "shapes/7ec940dab696fe9d01c8ee1c.9.png",
+      "url": "/asset-bundles/roku-glass-rendering/shapes/7ec940dab696fe9d01c8ee1c.9.png",
+      "fileName": "shapes/7ec940dab696fe9d01c8ee1c.9.png",
+      "required": true
+    }
+  ]
+}

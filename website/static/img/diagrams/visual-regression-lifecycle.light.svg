@@ -1,0 +1,193 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 553" role="img" aria-labelledby="visual-regression-lifecycle-title visual-regression-lifecycle-desc">
+  <title id="visual-regression-lifecycle-title">Visual comparison and proof capture are related but separate</title>
+  <desc id="visual-regression-lifecycle-desc">A baseline comparison makes a pixel assertion, while proof capture records intentional screenshot and state evidence for the test report.</desc>
+  <metadata>{&quot;id&quot;:&quot;visual-regression-lifecycle&quot;,&quot;output&quot;:&quot;visual-regression-lifecycle&quot;,&quot;renderer&quot;:&quot;lanes&quot;,&quot;docs&quot;:[&quot;docs/testing/regression-testing/images.md&quot;,&quot;docs/testing/regression-testing/reports-and-failures.md&quot;],&quot;sources&quot;:[&quot;docs/testing/regression-testing/images.md&quot;,&quot;docs/testing/regression-testing/reports-and-failures.md&quot;,&quot;../hosanna-ui/packages/tools/src/testing/client.ts&quot;,&quot;../hosanna-ui/packages/tools/src/testing/vitest-reporter.mts&quot;,&quot;../hosanna-ui-samples/integration/visual/navigation.test.ts&quot;],&quot;reviewedBy&quot;:&quot;DIAGRAM-FOLLOW-UP.md and source-aligned documentation review&quot;,&quot;lastVerified&quot;:&quot;2026-07-25&quot;,&quot;sourceVersion&quot;:&quot;hosanna-ui@c3f1dcaf6a; hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a; hosanna-ui-samples@56bfc411ea; hosanna-transpiler@619d24f6d7; hosanna-ui/extensions/browser@93c5440d183381bf275c2778047c7aab49b6165a&quot;}</metadata>
+  <defs>
+    <marker id="visual-regression-lifecycle-arrow-neutral" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9d76bc"/></marker>
+<marker id="visual-regression-lifecycle-arrow-primary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#7d24d3"/></marker>
+<marker id="visual-regression-lifecycle-arrow-secondary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#b52690"/></marker>
+<marker id="visual-regression-lifecycle-arrow-info" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2367a5"/></marker>
+<marker id="visual-regression-lifecycle-arrow-success" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#27724b"/></marker>
+<marker id="visual-regression-lifecycle-arrow-warning" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8a5b00"/></marker>
+<marker id="visual-regression-lifecycle-arrow-danger" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#a13245"/></marker>
+    <filter id="visual-regression-lifecycle-shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#3622471f"/>
+    </filter>
+    <style>
+      text{font-family:Sora,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#21162c}
+      .diagram-title{font-size:30px;font-weight:700}
+      .diagram-title-compact{font-size:24px;font-weight:700}
+      .diagram-kicker{font-size:13px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;fill:#7d24d3}
+      .card-title{font-size:20px;font-weight:700}
+      .card-title-small{font-size:17px;font-weight:700}
+      .body{font-size:16px;font-weight:400;fill:#665c70}
+      .body-small{font-size:14px;font-weight:400;fill:#665c70}
+      .eyebrow{font-size:12px;font-weight:700;letter-spacing:1px;fill:#695d74}
+      .edge-label{font-size:13px;font-weight:600;fill:#665c70}
+      .lane-title{font-size:17px;font-weight:700}
+      .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;font-weight:500;fill:#21162c}
+    </style>
+  </defs>
+  <rect width="1200" height="553" rx="22" fill="#f8f6fb"/>
+  <rect x="1" y="1" width="1198" height="551" rx="21" fill="none" stroke="#d8c8e6" stroke-width="2"/>
+  <text class="diagram-kicker" x="48" y="42">HOSANNA UI · testing</text>
+  <text class="diagram-title-compact" x="48" y="79">Visual comparison and proof capture are related but separate</text>
+
+      <rect x="48" y="112" width="1104" height="158" rx="18" fill="#f3eef8" stroke="#d8c8e6" stroke-width="1.5"/>
+      <rect x="48" y="112" width="190" height="158" rx="18" fill="#eee3f8"/>
+      <rect x="220" y="112" width="18" height="158" fill="#eee3f8"/>
+      <text class="lane-title" x="70" y="150">Pixel assertion</text>
+      <text class="body-small" x="70" y="178" text-anchor="start">pass or fail</text>
+
+
+    <g>
+      <rect x="262" y="128" width="133.33333333333334" height="126" rx="16" fill="#eee3f8" stroke="#7d24d3" stroke-width="2"/>
+      <rect x="262" y="128" width="7" height="126" rx="3.5" fill="#7d24d3"/>
+      <text class="card-title-small" x="284" y="157" text-anchor="start">Stable state</text>
+
+      <text class="body-small" x="284" y="185" text-anchor="start">screen · focus</text>
+<text class="body-small" x="284" y="205" text-anchor="start">hierarchy</text>
+<text class="body-small" x="284" y="225" text-anchor="start">settled</text>
+    </g>
+
+    <g>
+      <rect x="413.33333333333337" y="128" width="133.33333333333334" height="126" rx="16" fill="#eee3f8" stroke="#7d24d3" stroke-width="2"/>
+      <rect x="413.33333333333337" y="128" width="7" height="126" rx="3.5" fill="#7d24d3"/>
+      <text class="card-title-small" x="435.33333333333337" y="157" text-anchor="start">Actual PNG</text>
+
+      <text class="body-small" x="435.33333333333337" y="185" text-anchor="start">target-specific</text>
+    </g>
+
+    <path d="M399.33333333333337 191 H406.33333333333337" fill="none" stroke="#7d24d3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#visual-regression-lifecycle-arrow-primary)"/>
+
+
+    <g>
+      <rect x="564.6666666666667" y="128" width="133.33333333333334" height="126" rx="16" fill="#eee3f8" stroke="#7d24d3" stroke-width="2"/>
+      <rect x="564.6666666666667" y="128" width="7" height="126" rx="3.5" fill="#7d24d3"/>
+      <text class="card-title-small" x="586.6666666666667" y="157" text-anchor="start">Baseline PNG</text>
+
+      <text class="body-small" x="586.6666666666667" y="185" text-anchor="start">approved</text>
+<text class="body-small" x="586.6666666666667" y="205" text-anchor="start">target</text>
+    </g>
+
+    <path d="M550.6666666666667 191 H557.6666666666667" fill="none" stroke="#7d24d3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#visual-regression-lifecycle-arrow-primary)"/>
+
+
+    <g>
+      <rect x="716" y="128" width="133.33333333333334" height="126" rx="16" fill="#eee3f8" stroke="#7d24d3" stroke-width="2"/>
+      <rect x="716" y="128" width="7" height="126" rx="3.5" fill="#7d24d3"/>
+      <text class="card-title-small" x="738" y="157" text-anchor="start">Apply masks</text>
+
+      <text class="body-small" x="738" y="185" text-anchor="start">same bounds to</text>
+<text class="body-small" x="738" y="205" text-anchor="start">both</text>
+    </g>
+
+    <path d="M702.0000000000001 191 H709" fill="none" stroke="#7d24d3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#visual-regression-lifecycle-arrow-primary)"/>
+
+
+    <g>
+      <rect x="867.3333333333334" y="128" width="133.33333333333334" height="126" rx="16" fill="#eee3f8" stroke="#7d24d3" stroke-width="2"/>
+      <rect x="867.3333333333334" y="128" width="7" height="126" rx="3.5" fill="#7d24d3"/>
+      <text class="card-title-small" x="889.3333333333334" y="157" text-anchor="start">Compare</text>
+
+      <text class="body-small" x="889.3333333333334" y="185" text-anchor="start">dimensions</text>
+<text class="body-small" x="889.3333333333334" y="205" text-anchor="start">pixelmatch</text>
+<text class="body-small" x="889.3333333333334" y="225" text-anchor="start">threshold</text>
+    </g>
+
+    <path d="M853.3333333333334 191 H860.3333333333334" fill="none" stroke="#7d24d3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#visual-regression-lifecycle-arrow-primary)"/>
+
+
+    <g>
+      <rect x="1018.6666666666667" y="128" width="133.33333333333334" height="126" rx="16" fill="#e1f2e8" stroke="#27724b" stroke-width="2"/>
+      <rect x="1018.6666666666667" y="128" width="7" height="126" rx="3.5" fill="#27724b"/>
+      <text class="card-title-small" x="1040.6666666666667" y="157" text-anchor="start">Result</text>
+
+      <text class="body-small" x="1040.6666666666667" y="185" text-anchor="start">pass or actual</text>
+<text class="body-small" x="1040.6666666666667" y="205" text-anchor="start">+ diff</text>
+    </g>
+
+    <path d="M1004.6666666666667 191 H1011.6666666666667" fill="none" stroke="#7d24d3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#visual-regression-lifecycle-arrow-primary)"/>
+
+
+      <rect x="48" y="290" width="1104" height="158" rx="18" fill="#f3eef8" stroke="#d8c8e6" stroke-width="1.5"/>
+      <rect x="48" y="290" width="190" height="158" rx="18" fill="#f8e5f3"/>
+      <rect x="220" y="290" width="18" height="158" fill="#f8e5f3"/>
+      <text class="lane-title" x="70" y="328">Report evidence</text>
+      <text class="body-small" x="70" y="356" text-anchor="start">intentional record</text>
+
+
+    <g>
+      <rect x="262" y="306" width="133.33333333333334" height="126" rx="16" fill="#f8e5f3" stroke="#b52690" stroke-width="2"/>
+      <rect x="262" y="306" width="7" height="126" rx="3.5" fill="#b52690"/>
+      <text class="card-title-small" x="284" y="335" text-anchor="start">Named proof</text>
+
+      <text class="body-small" x="284" y="363" text-anchor="start">description</text>
+    </g>
+
+    <g>
+      <rect x="413.33333333333337" y="306" width="133.33333333333334" height="126" rx="16" fill="#f8e5f3" stroke="#b52690" stroke-width="2"/>
+      <rect x="413.33333333333337" y="306" width="7" height="126" rx="3.5" fill="#b52690"/>
+      <text class="card-title-small" x="435.33333333333337" y="335" text-anchor="start">Screenshot</text>
+
+      <text class="body-small" x="435.33333333333337" y="363" text-anchor="start">supported</text>
+<text class="body-small" x="435.33333333333337" y="383" text-anchor="start">transport</text>
+    </g>
+
+    <path d="M399.33333333333337 369 H406.33333333333337" fill="none" stroke="#b52690" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#visual-regression-lifecycle-arrow-secondary)"/>
+
+
+    <g>
+      <rect x="564.6666666666667" y="306" width="133.33333333333334" height="126" rx="16" fill="#f8e5f3" stroke="#b52690" stroke-width="2"/>
+      <rect x="564.6666666666667" y="306" width="7" height="126" rx="3.5" fill="#b52690"/>
+      <text class="card-title-small" x="586.6666666666667" y="335" text-anchor="start">State</text>
+
+      <text class="body-small" x="586.6666666666667" y="363" text-anchor="start">controls ·</text>
+<text class="body-small" x="586.6666666666667" y="383" text-anchor="start">images</text>
+    </g>
+
+    <path d="M550.6666666666667 369 H557.6666666666667" fill="none" stroke="#b52690" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#visual-regression-lifecycle-arrow-secondary)"/>
+
+
+    <g>
+      <rect x="716" y="306" width="133.33333333333334" height="126" rx="16" fill="#f8e5f3" stroke="#b52690" stroke-width="2"/>
+      <rect x="716" y="306" width="7" height="126" rx="3.5" fill="#b52690"/>
+      <text class="card-title-small" x="738" y="335" text-anchor="start">Optional</text>
+<text class="card-title-small" x="738" y="355" text-anchor="start">context</text>
+
+      <text class="body-small" x="738" y="383" text-anchor="start">hierarchy ·</text>
+<text class="body-small" x="738" y="403" text-anchor="start">logs</text>
+    </g>
+
+    <path d="M702.0000000000001 369 H709" fill="none" stroke="#b52690" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#visual-regression-lifecycle-arrow-secondary)"/>
+
+
+    <g>
+      <rect x="867.3333333333334" y="306" width="133.33333333333334" height="126" rx="16" fill="#f8e5f3" stroke="#b52690" stroke-width="2"/>
+      <rect x="867.3333333333334" y="306" width="7" height="126" rx="3.5" fill="#b52690"/>
+      <text class="card-title-small" x="889.3333333333334" y="335" text-anchor="start">proof.json</text>
+
+      <text class="body-small" x="889.3333333333334" y="363" text-anchor="start">paths +</text>
+<text class="body-small" x="889.3333333333334" y="383" text-anchor="start">metadata</text>
+    </g>
+
+    <path d="M853.3333333333334 369 H860.3333333333334" fill="none" stroke="#b52690" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#visual-regression-lifecycle-arrow-secondary)"/>
+
+
+    <g>
+      <rect x="1018.6666666666667" y="306" width="133.33333333333334" height="126" rx="16" fill="#e1f2e8" stroke="#27724b" stroke-width="2"/>
+      <rect x="1018.6666666666667" y="306" width="7" height="126" rx="3.5" fill="#27724b"/>
+      <text class="card-title-small" x="1040.6666666666667" y="335" text-anchor="start">Report</text>
+
+      <text class="body-small" x="1040.6666666666667" y="363" text-anchor="start">HTML + JSON</text>
+    </g>
+
+    <path d="M1004.6666666666667 369 H1011.6666666666667" fill="none" stroke="#b52690" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#visual-regression-lifecycle-arrow-secondary)"/>
+
+
+      <g>
+        <rect x="48" y="476" width="1104" height="53" rx="14" fill="#fbefcf" stroke="#8a5b00" stroke-width="1.5"/>
+        <circle cx="68" cy="499" r="5" fill="#8a5b00"/>
+        <text class="body-small" x="84" y="504" text-anchor="start">Updating a baseline is an explicit review action. A proof can document a state without asserting pixel equality.</text>
+      </g>
+</svg>

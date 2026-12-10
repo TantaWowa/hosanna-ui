@@ -1,0 +1,199 @@
+{
+    "$schema": "./hosanna-style-schema.json",
+    "note": "This file is a generic example Hosanna configuration",
+    "theme": {
+        "colors": {
+            "black": "#000000",
+            "white": "#FFFFFF",
+            "red": "#EA1D2D",
+            "grey1": "#121B24",
+            "grey2": "#2A2323A",
+            "grey3": "#232D38",
+            "background": ""
+        },
+        "fonts": {
+            "heading-56": "Ag-heading, 56",
+            "heading-40": "Ag-heading, 40",
+            "heading-36": "Ag-heading, 36",
+            "heading-32": "Ag-heading, 32",
+            "heading-28": "Ag-heading, 28",
+            "heading-24": "Ag-heading, 24",
+            "body1": "Ag-regular, 32",
+            "body2": "Ag-regular, 28",
+            "body3": "Ag-regular, 24",
+            "body4": "Ag-regular, 20",
+            "body5": "Ag-regular, 16",
+            "body-medium1": "Ag-medium, 28",
+            "body-medium2": "Ag-medium, 24",
+            "body-medium3": "Ag-medium, 20",
+            "body-medium4": "Ag-medium, 16",
+            "body-bold1": "Ag-semibold, 28",
+            "body-bold2": "Ag-semibold, 24",
+            "body-bold3": "Ag-semibold, 20",
+            "body-bold4": "Ag-semibold, 16"
+        }
+    },
+    "text": {
+        "en": {
+            "home": {
+                "title": "Welcome to Example Media",
+                "subtitle": "A sample media library",
+                "description": "Explore sample videos, radio, and news from a fictional media library."
+            },
+            "settings": {
+                "login.title": "Login",
+                "login.subtitle": "Sign in to your account",
+                "login.email": "Email",
+                "register.title": "Register",
+                "register.subtitle": "Create an account",
+                "register.email": "Email",
+                "register.password": "Password",
+                "register.confirmPassword": "Confirm Password"
+            }
+        },
+        "es": {
+            "home": {
+                "title": "Bienvenido a Example Media",
+                "subtitle": "Una biblioteca multimedia de ejemplo",
+                "description": "Explora vídeos, radio y noticias de una biblioteca multimedia ficticia."
+            },
+            "settings": {
+                "login.title": "Iniciar sesión",
+                "login.subtitle": "Inicia sesión en tu cuenta",
+                "login.email": "Correo electrónico",
+                "register.title": "Registro",
+                "register.subtitle": "Crea una cuenta",
+                "register.email": "Correo electrónico",
+                "register.password": "Contraseña",
+                "register.confirmPassword": "Confirmar contraseña"
+            }
+        }
+    },
+    "collectionViews": {
+        "rows": {
+            "regular": {
+                "focus": {
+                    "feedbackColor": "~theme.colors.red",
+                    "feedbackUri": "pkg:/images/feedback.9.png",
+                    "appearance": "above"
+                },
+                "header": {
+                    "font": "~theme.fonts.heading-24",
+                    "textColor": "~theme.colors.white",
+                    "appearance": "above",
+                    "class": "RowHeader"
+                },
+                "settings": {
+                    "class": "HorizontalRow",
+                    "cell": "collectionViews.cells.regular",
+                    "cellSize": [
+                        384,
+                        216
+                    ],
+                    "height": 269,
+                    "width": 1440
+                }
+            },
+            "featured": {
+                "$extends": "collectionViews.rows.regular",
+                "settings": {
+                    "cellSize": [
+                        800,
+                        266
+                    ],
+                    "height": 315
+                }
+            },
+            "tall": {
+                "$extends": "collectionViews.rows.regular",
+                "settings": {
+                    "cellSize": [
+                        300,
+                        450
+                    ],
+                    "height": 500
+                }
+            },
+            "tall-large": {
+                "$extends": "collectionViews.rows.regular",
+                "settings": {
+                    "cellSize": [
+                        500,
+                        750
+                    ],
+                    "height": 799
+                }
+            },
+            "small": {
+                "$extends": "collectionViews.rows.regular",
+                "settings": {
+                    "cellSize": [
+                        384,
+                        216
+                    ],
+                    "height": 265
+                }
+            },
+            "home-hero": {
+                "$extends": "collectionViews.rows.regular",
+                "focus": {
+                    "appearance": "none"
+                },
+                "header": {
+                    "appearance": "none"
+                },
+                "settings": {
+                    "class": "HorizontalRow",
+                    "cell": "collectionViews.cells.home-hero",
+                    "cellSize": [
+                        1440,
+                        800
+                    ],
+                    "height": 800,
+                    "width": 1440
+                }
+            }
+        },
+        "cells": {
+            "regular": {
+                "class": "DynamicCell",
+                "views": [
+                    {
+                        "id": "poster",
+                        "_type": "Poster",
+                        "size": "${view.size}",
+                        "translation": [
+                            0,
+                            0
+                        ],
+                        "loadSync": true,
+                        "loadDisplayMode": "limitSize",
+                        "loadWidth": "${view.width}",
+                        "loadHeight": "${view.height}",
+                        "uri": "${data.posterUrl}"
+                    }
+                ]
+            },
+            "home-hero": {
+                "class": "DynamicCell",
+                "$supportsDataMap": true,
+                "views": [
+                    {
+                        "id": "poster",
+                        "_type": "Poster",
+                        "size": "${view.size}",
+                        "translation": [
+                            0,
+                            0
+                        ],
+                        "loadSync": true,
+                        "loadDisplayMode": "limitSize",
+                        "loadWidth": "${view.width}",
+                        "loadHeight": "${view.height}",
+                        "uri": "${data.posterUrl}"
+                    }
+                ]
+            }
+        }
+    }
+}

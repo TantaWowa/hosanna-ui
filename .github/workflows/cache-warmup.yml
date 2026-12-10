@@ -1,0 +1,42 @@
+name: Cache Warmup
+
+on:
+  workflow_dispatch:
+
+jobs:
+  warmup-cache:
+    if: github.event.repository.private
+    runs-on: self-hosted
+
+    steps:
+      - name: Use job-scoped temporary storage
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          # GitHub clears this runner-owned directory before and after each job.
+          : "${RUNNER_TEMP:?RUNNER_TEMP must be set}"
+          printf 'TMPDIR=%s\nTMP=%s\nTEMP=%s\n' "$RUNNER_TEMP" "$RUNNER_TEMP" "$RUNNER_TEMP" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+
+      # The self-hosted runner keeps this cache between jobs. Remote archives
+      # duplicate that storage and add minutes of upload time.
+      - name: Warm local npm cache
+        run: npm ci --prefer-offline --no-audit --no-fund --cache ~/.npm
+        env:
+          NODE_OPTIONS: "--max-old-space-size=4096"
+
+      - name: Install global tools (warmup)
+        run: npm install -g @tantawowa/hosanna-tools --cache ~/.npm
+
+      - name: Verify cache
+        run: |
+          echo "Cache verification:"
+          echo "~/.npm size: $(du -sh ~/.npm 2>/dev/null || echo 'not accessible')"
+          echo "~/.cache/npm size: $(du -sh ~/.cache/npm 2>/dev/null || echo 'not accessible')"
+          echo "Cache warmup complete!"

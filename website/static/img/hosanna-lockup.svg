@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 90" width="430" height="90">
+  <rect x="0" y="0" width="26" height="26" rx="5" fill="#BF92FF" />
+  <rect x="64" y="0" width="26" height="26" rx="5" fill="#BF92FF" />
+  <rect x="0" y="32" width="26" height="26" rx="5" fill="#BF92FF" />
+  <rect x="32" y="32" width="26" height="26" rx="5" fill="#9C5EEF" />
+  <rect x="64" y="32" width="26" height="26" rx="5" fill="#BF92FF" />
+  <rect x="0" y="64" width="26" height="26" rx="5" fill="#BF92FF" />
+  <rect x="64" y="64" width="26" height="26" rx="5" fill="#BF92FF" />
+  <text x="114" y="62" font-family="Sora, 'Segoe UI', sans-serif" font-size="44" font-weight="700" fill="#FFFFFF">Hosanna</text>
+  <text x="302" y="62" font-family="Sora, 'Segoe UI', sans-serif" font-size="44" font-weight="400" fill="#AE96DA">UI</text>
+</svg>

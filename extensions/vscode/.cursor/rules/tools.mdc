@@ -1,0 +1,50 @@
+---
+alwaysApply: true
+---
+
+## vsc-hosanna-ui – VS Code Extension Features
+
+This repository contains a VS Code extension that enhances developer productivity for Hosanna UI projects.
+
+### Core Capabilities
+- Style navigation: jump from style references (JSON, TS) to locations in `assets/meta/style.config.json`.
+- Style completions: suggest style keys and translation-backed keys in JSON and TS contexts.
+- Mapped source navigation: view transpiled code side-by-side with the original TypeScript and navigate between them.
+- Generated structs awareness: assist workflows that rely on Hosanna-generated struct files.
+- Commands to toggle features and run actions exposed by the extension.
+
+### Important Providers/Modules
+- `StyleDefinitionProvider`: go-to-definition for style paths and `styleKey` fields.
+- `StyleCompletionProvider`: context-aware completion items for style keys/paths.
+- `styleSupport`: maintains per-workspace style maps and file watchers for `style.config.json`.
+- `sourceMapUtils` and `transpiledCodeNavigator`: utilities to correlate transpiled and source files and navigate between them.
+- Diagnostics/hover providers: surface insights and quick navigation for Hosanna projects.
+
+### Commands (see package.json contributes)
+- `vsc-hosanna-ui.navigateToRokuCode`: navigate from TS to transpiled Roku code.
+- `vsc-hosanna-ui.navigateToSourceCode`: navigate from transpiled back to source.
+- `vsc-hosanna-ui.toggleTranspiledCodeSync`: toggle synchronized view between transpiled and source files.
+- `transpiledCodeNavigator.toggleIgnoreWhiteSpaceInSelections`: fine-tune diff/selection behavior.
+- `extension.processJsonStyleFiles`: process or refresh style metadata.
+- `vsc-hosanna-ui.lang-extractor`: assist replacing strings with translation keys.
+- `vsc-hosanna-ui.createView`: scaffold a new Hosanna view file.
+
+### Configuration Settings
+- `vsc-hosanna-ui.buildFolder`: path for build files.
+- `transpiledCodeNavigator.ignoreWhiteSpaceInSelections`: toggles whitespace handling in navigation.
+- `vsc-hosanna-ui.propRegex`: regex for language extraction.
+- Style JSON management settings: `jsonFilePath`, `jsonSection`, `keyPrefix`, `keySuffix`, `switchToJsonFile`.
+- `vsc-hosanna-ui.excludeDiagnosticsGlobs`: exclude patterns for diagnostics.
+
+### Developer Notes
+- Keep provider logic stateless where feasible; rely on `styleSupport` for shared state/watchers.
+- Do not block the extension host; prefer async/await and VS Code APIs.
+- Respect separation between UI logic (providers) and file/index state (`styleSupport`).
+- When adding commands, wire them under `contributes.commands` and implement in `extension.ts`.
+
+### Testing (see testing.mdc)
+- Use Vitest with the included `vscode` mock.
+- Write unit tests for providers/utilities (completion/definition/source-map transforms).
+- Avoid real VS Code runner dependencies for unit tests.
+
+

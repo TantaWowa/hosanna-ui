@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "defaultProfileId": "roku-tv",
+  "profiles": [
+    {
+      "id": "roku-tv",
+      "label": "Roku TV",
+      "description": "Remote-first Roku streaming device class.",
+      "match": {
+        "os": [
+          "roku"
+        ],
+        "formFactors": [
+          "tv"
+        ]
+      },
+      "identity": {
+        "manufacturer": "Roku",
+        "model": "Roku",
+        "displayName": "Roku",
+        "modelType": "STB",
+        "osVersion": "Roku OS 14",
+        "locale": "en_GB",
+        "countryCode": "GB",
+        "timeZone": "Europe/London",
+        "clockFormat": "24hr"
+      },
+      "supported": {
+        "remote": true,
+        "gamepad": true,
+        "keyboard": true,
+        "wifi": true,
+        "ethernet": true,
+        "screenReader": true,
+        "captions": true,
+        "memoryPressure": true,
+        "deepLinks": true,
+        "hdr": true,
+        "hdmi": true
+      },
+      "runtime": {
+        "network": {
+          "connected": true,
+          "linkStatus": true,
+          "internetReachable": true,
+          "connectionType": "ethernet",
+          "ipAddrs": {
+            "eth0": "192.0.2.130"
+          }
+        },
+        "lifecycle": {
+          "state": "active"
+        },
+        "accessibility": {
+          "screenReaderEnabled": false,
+          "captionsMode": "Off",
+          "reducedMotion": false
+        },
+        "memory": {
+          "level": "Normal",
+          "usagePercent": 52
+        },
+        "output": {
+          "hdr": true,
+          "hdmiConnected": true
+        }
+      }
+    }
+  ]
+}

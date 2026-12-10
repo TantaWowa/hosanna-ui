@@ -1,0 +1,73 @@
+---
+description: |
+  Maintenance protocol for AI agents. Ensures agents consult and update
+  living documentation (architecture.mdc, features.mdc) during development.
+globs:
+  - "src/**/*.ts"
+  - "assets/**/*.json"
+  - "asset-bundles/**/*.json"
+  - "build-config/**/*.json"
+  - "platforms/*.json"
+alwaysApply: false
+---
+
+# Maintenance Documentation Protocol
+
+## Before Starting Any Development Work
+
+**ALWAYS check these documents before writing code:**
+
+1. **`.cursor/rules/features.mdc`** - Check if the feature already exists
+   - Search for similar functionality before implementing
+   - Reuse existing components and utilities
+   - Avoid duplicating features
+
+2. **`.cursor/rules/architecture.mdc`** - Understand the system structure
+   - Follow existing architectural patterns
+   - Use established abstractions (don't reinvent)
+   - Respect module boundaries and dependencies
+
+## When to Update Documentation
+
+Update the relevant documentation when you:
+
+- **Add a new feature** → Update `features.mdc`
+- **Create a new component/view** → Update `features.mdc` component table
+- **Add a new service or utility** → Update `features.mdc` services section
+- **Introduce a new architectural pattern** → Update `architecture.mdc`
+- **Add a new module or significant abstraction** → Update `architecture.mdc`
+- **Deprecate or remove functionality** → Update both docs as needed
+- **Discover undocumented features** → Add them to `features.mdc`
+
+## Documentation Update Rules
+
+1. **Keep it concise**: These docs are for quick AI reference, not exhaustive documentation
+2. **Be specific**: Include file paths, class names, and concrete examples
+3. **Stay current**: Remove outdated information, don't let docs drift from code
+4. **Link to details**: Point to detailed docs in `docs/` folder when available
+
+## Quick Reference Checklist
+
+Before implementing:
+- [ ] Searched `features.mdc` for existing similar functionality?
+- [ ] Checked `architecture.mdc` for relevant patterns to follow?
+- [ ] Identified correct module/location for new code?
+
+After implementing:
+- [ ] Updated `features.mdc` if new feature was added?
+- [ ] Updated `architecture.mdc` if new pattern/abstraction was introduced?
+- [ ] Removed/updated outdated documentation if refactoring?
+
+## Document Locations
+
+- Architecture: `.cursor/rules/architecture.mdc`
+- Features: `.cursor/rules/features.mdc`
+- This protocol: `.cursor/rules/maintenance.mdc`
+
+## If Documents Don't Exist
+
+If `architecture.mdc` or `features.mdc` don't exist, run:
+```
+/add-maintenance-docs
+```
+This will analyze the codebase and generate initial documentation.

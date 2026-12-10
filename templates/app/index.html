@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>__APP_DISPLAY_NAME__</title>
+    <style>
+      html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #101827; }
+      #boot-status { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; color: white; background: #101827; font: 24px system-ui, sans-serif; }
+      #boot-status[hidden] { display: none; }
+    </style>
+  </head>
+  <body>
+    <div id="boot-status" role="status">Starting __APP_DISPLAY_NAME__...</div>
+    <div id="offScreenDiv" style="display: none"></div>
+    <script type="module" src="/src/index.ts"></script>
+  </body>
+</html>

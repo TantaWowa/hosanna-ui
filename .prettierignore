@@ -1,0 +1,30 @@
+# Generated files
+src-generated/**
+
+# Build outputs
+dist/**
+
+# Platform-specific files
+platforms/**
+
+# Dependencies
+node_modules/**
+
+# Assets
+assets/**
+
+# Coverage reports
+coverage/**
+
+# Logs
+*.log
+
+# Lock files
+package-lock.json
+
+# Config files that should maintain their formatting
+.eslintrc*
+*.config.js
+*.config.ts
+vite.config.*
+tsconfig*.json

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "dependencies": {
+    "buffer": "6.0.3",
+    "crc": "4.3.2",
+    "crypto-js": "^4.2.0",
+    "dashjs": "^5.0.3",
+    "dayjs": "1.11.13",
+    "fflate": "0.8.3",
+    "hls.js": "1.5.11",
+    "lottie-web": "^5.13.0"
+  },
+  "devDependencies": {
+    "@types/crypto-js": "^4.2.2",
+    "@types/node": "^24.5.2"
+  }
+}

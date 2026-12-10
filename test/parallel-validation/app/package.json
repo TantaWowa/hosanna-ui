@@ -1,0 +1,8 @@
+{
+  "name": "hosanna-ui-parallel-validation-host",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@tantawowa/hsc": "1.58.0"
+  }
+}

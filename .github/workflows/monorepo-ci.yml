@@ -1,0 +1,104 @@
+name: Monorepo packages
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monorepo-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      packages: ${{ steps.plan.outputs.packages }}
+      integration: ${{ steps.plan.outputs.integration }}
+      release_preview: ${{ steps.plan.outputs.release_preview }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Check monorepo contracts
+        run: npm run test:monorepo
+      - name: Select affected packages
+        id: plan
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = workflow_dispatch ] || [ "$BASE_SHA" = 0000000000000000000000000000000000000000 ]; then
+            node scripts/monorepo.mjs plan --all
+          else
+            node scripts/monorepo.mjs plan --base="$BASE_SHA" --head="$HEAD_SHA"
+          fi
+
+      - name: Check Edge recovery contracts
+        if: steps.plan.outputs.edge_recovery == 'true'
+        run: node --test test/edge-release-recovery/*.node-test.mjs
+
+  package:
+    needs: plan
+    if: needs.plan.outputs.packages == 'true'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HUSKY: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ${{ matrix.path }}/package-lock.json
+      - name: Install dependencies and build candidate dependency packages
+        run: node scripts/monorepo.mjs prepare '${{ matrix.id }}'
+      - name: Lint, build and test package
+        run: node scripts/monorepo.mjs check '${{ matrix.id }}'
+      - name: Package release artifact
+        run: node scripts/monorepo.mjs pack '${{ matrix.id }}'
+      - name: Create and validate all npm starters
+        if: matrix.id == 'tools'
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node scripts/package-source.mjs --out-dir artifacts/template-sdk
+          node packages/tools/scripts/check-templates.mjs \
+            --tools "$(find artifacts/monorepo-packages/tools -maxdepth 1 -name '*.tgz' -print -quit)" \
+            --framework "$(find artifacts/template-sdk -maxdepth 1 -name '*.tgz' -print -quit)"
+      - name: Exercise release preview when release orchestration changes
+        if: needs.plan.outputs.release_preview == 'true'
+        run: node scripts/monorepo-release.mjs '${{ matrix.id }}' patch --dry-run
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.id }}
+          path: |
+            artifacts/monorepo-packages/${{ matrix.id }}/
+            artifacts/monorepo-releases/${{ matrix.id }}/
+          if-no-files-found: error
+
+  result:
+    if: always()
+    needs: [plan, package]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require selected checks to pass
+        env:
+          PLAN: ${{ needs.plan.result }}
+          PACKAGES: ${{ needs.package.result }}
+        run: |
+          test "$PLAN" = success
+          case "$PACKAGES" in success|skipped) ;; *) exit 1 ;; esac

@@ -1,0 +1,69 @@
+' filepath: ../../../docs/remote-debug-panel.puml
+@startuml
+
+interface IWebSocketClient {
+    +send(json: String)
+    +on_send(json: String)
+}
+
+class WebSocketClientCL {
+    +send(json: String)
+    +on_send(json: String)
+}
+
+class VirtualWebSocketClient {
+    +send(json: String)
+    +on_send(json: String)
+}
+
+IWebSocketClient <|.. WebSocketClientCL
+IWebSocketClient <|.. VirtualWebSocketClient
+
+class IRemoteDebugClient {
+    +onDebugMessage(json: String)
+    +sendDebugCommand(json: String)
+}
+
+class DebugPanel {
+    +show()
+    +hide()
+    +displayMessage(msg: String)
+    +sendCommand(cmd: String)
+}
+
+class DebugMessage {
+    +type: DebugMessageType
+    +payload: Object
+}
+
+class DebugCommand {
+    +type: DebugCommandType
+    +payload: Object
+}
+
+enum DebugMessageType {
+    LOG
+    ERROR
+    INFO
+    STATE_UPDATE
+    PERFORMANCE
+    CUSTOM
+}
+
+enum DebugCommandType {
+    EVALUATE
+    REFRESH
+    SET_STATE
+    GET_STATE
+    CUSTOM
+}
+
+WebSocketClientCL --> IRemoteDebugClient : communicates
+VirtualWebSocketClient --> IRemoteDebugClient : communicates
+DebugPanel --> IRemoteDebugClient : uses
+IRemoteDebugClient --> DebugMessage : receives
+IRemoteDebugClient --> DebugCommand : sends
+DebugMessage --> DebugMessageType
+DebugCommand --> DebugCommandType
+
+@enduml

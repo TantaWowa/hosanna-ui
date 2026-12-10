@@ -1,0 +1,50 @@
+{
+  "name": "__APP_NAME__",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shared TypeScript services for Hosanna Roku and browser applications",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./source": "./src/index.ts"
+  },
+  "files": [
+    "dist",
+    "src/index.ts",
+    "src/library",
+    "!src/**/*.test.ts"
+  ],
+  "engines": {
+    "node": ">=24.17.0 <25"
+  },
+  "scripts": {
+    "setup": "npm run build",
+    "build": "tsc --project tsconfig.json",
+    "lint": "eslint src",
+    "test": "vitest run",
+    "test:package": "node scripts/test-package.mjs",
+    "prepack": "npm run build",
+    "typecheck": "tsc --project tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@tantawowa/hosanna-ui": "__FRAMEWORK_VERSION__",
+    "@tantawowa/hosanna-tools": "__TOOLS_VERSION__",
+    "@tantawowa/hosanna-eslint-plugin": "2.0.1",
+    "@types/node": "^24.5.2",
+    "eslint": "^9.39.4",
+    "typescript-eslint": "^8.61.0",
+    "typescript": "5.9.3",
+    "vitest": "^4.1.9"
+  },
+  "typesVersions": {
+    "*": {
+      "source": [
+        "src/index.ts"
+      ]
+    }
+  }
+}

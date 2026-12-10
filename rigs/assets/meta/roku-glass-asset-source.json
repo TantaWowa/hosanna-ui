@@ -1,0 +1,34 @@
+{
+  "$schema": "./hosanna-style-schema.json",
+  "note": "Hosanna Tools source for the Roku-only pre-rendered glass surface.",
+  "theme": {
+    "shapes": {
+      "rokuGlassReferenceSurface": {
+        "kind": "roundRect",
+        "width": 1140,
+        "height": 520,
+        "fillColor": "#EAF3FF30",
+        "cornerRadius": 42,
+        "strokeColor": "#FFFFFF8A",
+        "strokeWidth": 3,
+        "shadows": [
+          {
+            "x": 0,
+            "y": 18,
+            "blur": 32,
+            "spread": 0,
+            "color": "#02081299"
+          },
+          {
+            "x": 0,
+            "y": -2,
+            "blur": 8,
+            "spread": 0,
+            "color": "#FFFFFF38"
+          }
+        ],
+        "delivery": "bundled"
+      }
+    }
+  }
+}

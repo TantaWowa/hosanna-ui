@@ -1,0 +1,27 @@
+{
+  "extends": "./tsconfig.roku.json",
+  "include": [
+    "./src/hosanna-ui/globals.d.ts",
+    "src/hosanna-bridge-core/**/*.ts",
+    "src/hosanna-bridge-targets/common/lib/**/*.ts",
+    "src/hosanna-bridge-lib/decorators.ts",
+    "src/hosanna-bridge-lib/sg-field-copy.ts",
+    "src/hosanna-ui-examples/code-library/**/*.ts"
+  ],
+  "compilerOptions": {
+    "noResolve": false,
+    "paths": {
+      "@hs-src/*": [
+        "./src/*"
+      ]
+    }
+  },
+  "exclude": [
+    "node_modules",
+    "**/node_modules",
+    "node_modules/**/*",
+    "src-generated/**",
+    "**/*.test.ts",
+    "src/**/*.test.ts"
+  ]
+}

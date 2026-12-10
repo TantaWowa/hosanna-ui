@@ -1,0 +1,17 @@
+{
+  "debug.javascript.usePreview": false,
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": true,
+  "typescript.preferences.includePackageJsonAutoImports": "off",
+  "typescript.validate.enable": true,
+  "typescript.preferences.useLabelDetailsInCompletionEntries": true,
+  "files.watcherExclude": {
+    "**/node_modules/**": true
+  },
+  "search.exclude": {
+    "**/node_modules": true
+  },
+  "problems.exclude": {
+    "**/node_modules/**": true
+  }
+}

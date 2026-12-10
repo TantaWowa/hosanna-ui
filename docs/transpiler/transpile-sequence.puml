@@ -1,0 +1,21 @@
+@startuml transpile sequence
+actor User
+
+User -> Program: run()
+Program -> BabelProgram: startTranspilation()
+BabelProgram -> BabelVisitor: walkAST()
+BabelVisitor -> FunctionManager: handleFunction()
+FunctionManager --> BabelVisitor: process function
+
+BabelVisitor -> ModuleManager: handleImport()
+ModuleManager --> BabelVisitor: process import
+
+BabelVisitor -> SourceGenerator: generateSourceNode()
+SourceGenerator --> BabelVisitor: return source node
+
+BabelVisitor -> BabelProgram: finish visit
+BabelProgram -> SourceGenerator: finalize and write files
+SourceGenerator --> BabelProgram: write bundled files
+
+Program --> User: Transpilation complete
+@enduml

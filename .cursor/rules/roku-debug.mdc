@@ -1,0 +1,336 @@
+---
+description: Roku debugging guide - remote logging, mistranslation bugs, and device-specific debugging nuances
+alwaysApply: false
+---
+
+# Roku Debugging Guide
+
+When using the **hosanna-debugger MCP** from Cursor to drive or inspect the app, follow **`.cursor/rules/hosanna-debugger-mcp.mdc`** (minimal tool calls, tab ids, timeout handling, **loop-stop rules**, **`GetCollectionView`** semantics — optional **`mcpSerializedRowCount`** from **hosanna-tools** MCP enrichment).
+
+> 🤖 **AGENT INSTRUCTIONS**: When debugging Roku issues, you should attempt to debug as autonomously as possible without requiring human intervention. Use the following workflow:
+> 1. **Use `npm run roku:run`** - **DEVICE environment variables (`ROKU_HOST` and `ROKU_PASSWORD`) are expected to be set**. This builds and deploys automatically. **Always check for compile/transpilation errors** when running `npm run roku:run` - fix any errors before proceeding.
+> 2. **Add instrumentation** using `fetch()` for logging - fetch is polyfilled on Roku and works normally
+> 3. **Capture logs** either by:
+>    - Having the user paste logs from the Roku debug console, OR
+>    - Running `npm run roku:run` and grepping the output for your log messages (ENV vars are all set, it will just work)
+> 4. **Analyze logs** and transpiled code to identify issues
+> 5. **Fix issues** and verify without requiring human assistance
+> Only ask for help if you encounter errors that cannot be resolved programmatically.
+
+> ⚠️ **CRITICAL: Roku Device Networking** ⚠️
+>
+> Roku devices run BrightScript (NOT JavaScript) and have `fetch()` polyfilled - you can use `fetch()` normally for debug logging.
+> - **Use `fetch()` like you would normally** - it's polyfilled on Roku and works as expected
+> - Logs can be captured by:
+>   - Having the user paste logs from the Roku debug console, OR
+>   - Running `npm run roku:run` and grepping the output (ENV vars are all set, it will just work)
+
+## Remote Logging Setup
+
+### Step 0: Start the Debug Proxy (when using Cursor debug ingest)
+
+When debugging in Cursor with the ingest endpoint, **the user MUST run the debug proxy**. The agent must:
+
+1. **Extract the Cursor debug port** from the debug session's server endpoint (e.g. `http://127.0.0.1:7252/ingest/...` → port is `7252`).
+2. **Ensure the .cjs proxy script exists** (project uses `"type": "module"`, so the original `.js` fails):
+   ```bash
+   cp platforms/roku/scripts/start-debug-proxy.js /tmp/start-debug-proxy.cjs
+   sed -i '' 's/const TARGET_PORT = 7246;/const TARGET_PORT = parseInt(process.env.CURSOR_DEBUG_PORT || "7246", 10);/' /tmp/start-debug-proxy.cjs
+   ```
+3. **Print clearly for the user** the exact command to run, with the correct port:
+   ```bash
+   CURSOR_DEBUG_PORT=7252 node /tmp/start-debug-proxy.cjs
+   ```
+   Replace `7252` with the port from step 1 if different.
+
+4. **Tell the user**: "Run the debug proxy in a terminal before reproducing on Roku: `CURSOR_DEBUG_PORT=<port> node /tmp/start-debug-proxy.cjs`"
+
+**Important**: If another debug session already started the proxy, the script will automatically detect and kill the existing instance before starting a new one. If auto-kill fails, you'll see an error message with instructions to kill it manually.
+
+The proxy will:
+- Check for and auto-kill existing instances on port 7247
+- Listen on `0.0.0.0:7247` (accessible from network)
+- Forward requests to `127.0.0.1:7246` (or `CURSOR_DEBUG_PORT` if set)
+- Display your network IP address for use in fetch URLs
+
+### Step 1: Build and Deploy (Automated)
+
+**DEVICE environment variables (`ROKU_HOST` and `ROKU_PASSWORD`) are expected to be set**. Use the automated build and deploy script:
+
+```bash
+npm run roku:run
+```
+
+This will:
+- Build the project (`npm run roku:build`)
+- Deploy to the Roku device specified by `ROKU_HOST`
+- Use the password from `ROKU_PASSWORD` environment variable
+
+**CRITICAL**: **Always check for compile/transpilation errors** when running `npm run roku:run`. The build output will show warnings and errors - fix any compilation errors before proceeding with debugging. Transpilation errors can cause runtime crashes or unexpected behavior.
+
+**Note**: This is the preferred method for automated debugging workflows, as it reduces manual steps and allows for more autonomous debugging.
+
+### Step 2: Add Debug Logging with Fetch
+
+**CRITICAL**: `fetch()` is polyfilled on Roku - use it normally for debug logging. You don't need special networking setup or hardcoded IP addresses.
+
+**🚨 CRITICAL TIMESTAMP REQUIREMENT**: **DO NOT USE `Date.now()`** - Always use `HsDate.now()` from `@hs-src/hosanna-bridge-lib/hs-date`. The Hosanna framework requires `HsDate` for Roku compatibility, and using `Date.now()` may cause issues on Roku devices.
+
+## View Hierarchy Debugging
+
+**HS (Hosanna UI) Views**: ✅ **Supported** - Full view hierarchy available with updated JSON serialization.
+
+**SG (SceneGraph) Views**: ❌ **Not supported** - SG nodes contain complex BrightScript objects that cannot be safely serialized.
+
+- **The Roku browser emulator**: Both HS and SG view hierarchies available
+- **Roku devices**: HS views only (SG debugging unavailable due to platform limitations)
+
+```typescript
+// ✅ CORRECT - Use fetch() normally, it's polyfilled on Roku
+fetch('http://your-debug-endpoint/log', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    location: 'File.ts:42',
+    message: 'Debug message',
+    data: { key: value },
+    timestamp: HsDate.now(),
+    hypothesisId: 'A',
+    sessionId: 'debug-session',
+    runId: 'run1'
+  })
+}).catch(() => {});
+```
+
+**Important Notes**:
+- **Use `fetch()` normally** - it's polyfilled on Roku and works as expected
+- No need for hardcoded IP addresses or special networking setup
+- **🚨 CRITICAL: DO NOT USE `Date.now()` - ALWAYS use `HsDate.now()`** - The Hosanna framework requires `HsDate` for Roku compatibility. Using `Date.now()` may cause issues on Roku devices.
+
+### Step 3: Capture Logs
+
+Logs can be captured in two ways:
+
+1. **User pastes logs**: The user can copy logs from the Roku debug console and paste them
+2. **Agent runs and greps**: The debugging agent can run `npm run roku:run` and grep the output:
+   ```bash
+   npm run roku:run | grep "your-log-pattern"
+   ```
+   ENV vars are all set, it will just work.
+
+### Step 4: Instrumentation Pattern
+
+When debugging Roku-specific issues:
+
+1. **Use `fetch()` normally** - Roku has fetch polyfilled, so use it like you would normally for debug logging
+2. **CRITICAL: Do NOT put fetch statements in app initialization code before IOC mechanism is created** - fetch will crash if called in constructors or init methods of main classes (e.g., `hosanna_app_init`, `ExampleApp` constructor, `BaseApp` constructor). Only add fetch statements after the IOC container and app infrastructure are fully initialized.
+3. **🚨 CRITICAL: DO NOT USE `Date.now()` - ALWAYS use `HsDate.now()`** - The Hosanna framework requires `HsDate` for Roku compatibility. Using `Date.now()` may cause issues on Roku devices:
+   ```typescript
+   import { HsDate } from '@hs-src/hosanna-bridge-lib/hs-date';
+
+   // #region agent log
+   fetch('http://your-debug-endpoint/log', {
+     method: 'POST',
+     headers: { 'Content-Type': 'application/json' },
+     body: JSON.stringify({
+       location: 'File.ts:42',
+       message: 'Debug message',
+       data: { key: value },
+       timestamp: HsDate.now(),  // ✅ Use HsDate.now(), NOT Date.now()
+       hypothesisId: 'A',
+       sessionId: 'debug-session',
+       runId: 'run1'
+     })
+   }).catch(() => {});
+   // #endregion
+   ```
+
+4. **Wrap logs in collapsible regions** to keep editor clean (as shown above)
+5. **Capture logs** by either:
+   - Having the user paste logs from the Roku debug console, OR
+   - Running `npm run roku:run` and grepping the output (ENV vars are all set, it will just work)
+
+## Mistranslation Bugs and Source Maps
+
+> 🚨 **CRITICAL: TypeScript → BrightScript Transpilation** 🚨
+>
+> **Unexpected behavior on Roku may be caused by mistranslation during TypeScript → BrightScript transpilation.**
+> Always check the transpiled BrightScript code when debugging Roku-specific issues.
+
+### When to Check Transpiled Code
+
+Check the `.brs` files if you encounter:
+- Behavior that works on web but not on Roku
+- Logic that seems correct in TypeScript but behaves differently on device
+- Regressions that appeared without TypeScript code changes
+- Issues that match known transpiler bugs or edge cases
+
+### Using Source Maps
+
+Source maps (`.brs.map` files) allow you to trace from BrightScript back to TypeScript:
+
+1. **Locate the issue** in the transpiled BrightScript file:
+   ```bash
+   # Search for specific code patterns in transpiled files
+   grep -n "pattern" platforms/roku/src/components/source_*.brs
+   ```
+
+2. **Use the source map** to find the original TypeScript location:
+   - Source maps are in `platforms/roku/src/components/source_*.brs.map`
+   - They map BrightScript line numbers to TypeScript file:line
+   - Format: `{"version":3,"sources":["..."],"mappings":"..."}`
+
+3. **Example workflow**:
+   ```bash
+   # Find suspicious code in BRS
+   grep -n "node.update" platforms/roku/src/components/source_3.brs
+   # Output: 4248:      node.update(initialState)
+
+   # Check source map for that line
+   # Look at source_3.brs.map to find original TypeScript location
+   ```
+
+### Comparing Transpiled Code
+
+When investigating regressions:
+
+1. **Compare working vs broken versions**:
+   ```bash
+   # Compare specific functions/classes between versions
+   diff -u working/source_3.brs broken/source_3.brs | grep -A 20 "functionName"
+   ```
+
+2. **Look for differences in**:
+   - Property access patterns (`this.field` vs `m.field`)
+   - Method calls (`node.update()` vs `node.setFields()`)
+   - Conditional logic (`if` statements, ternary operators)
+   - Early returns or missing code blocks
+
+3. **Common mistranslation issues**:
+   - Missing null checks
+   - Incorrect property access (instance vs module scope)
+   - Early returns that skip code
+   - Incorrect method name translation
+   - Missing function calls
+
+### Finding Exact Lines with Source Maps
+
+The source map format maps BRS line:column to TS file:line:column:
+
+```json
+{
+  "version": 3,
+  "sources": ["../../src/hosanna-ui/lib/NodePool.ts"],
+  "mappings": "AAAA;AACA;AACA;..."
+}
+```
+
+To find the TypeScript location for a BRS line:
+1. Parse the source map (or use a tool)
+2. Look up the BRS line number in the mappings
+3. Match to the corresponding TypeScript file and line
+
+**Tip**: Many editors and tools can parse source maps automatically. You can also use Node.js tools like `source-map` library.
+
+## Roku-Specific Debugging Nuances
+
+### 1. No Native SceneGraph Nodes
+
+- On Roku, there are **NO VirtualSGNode wrappers**
+- All nodes are **real native roSGNode objects**
+- `node.update()` works directly on native nodes
+- Properties are set via `setFields()` or direct property assignment
+
+### 2. BrightScript Transpilation
+
+- TypeScript is transpiled to BrightScript
+- Check transpiled code in `platforms/roku/src/components/source_*.brs`
+- **Always compare working vs broken versions** to find regressions
+- Use `grep` to search transpiled BrightScript files
+- **Use source maps** to trace BRS lines back to TypeScript
+
+### 3. Network Access
+
+- `fetch()` is polyfilled on Roku - use it normally for debug logging
+- No special networking setup required
+
+### 4. Console Logging
+
+- `console.log()` on Roku outputs to Roku debug console (via telnet/developer tools)
+- For debug logging, use `fetch()` - it's polyfilled and works normally
+- Roku has fetch polyfill in `src/hosanna-bridge-targets/roku/polyfills.roku.ts`
+- Capture logs by having the user paste them, or run `npm run roku:run` and grep the output
+
+## Debugging Workflow
+
+**🤖 AGENT WORKFLOW**: Follow these steps autonomously when debugging Roku issues:
+
+1. **Start debug proxy** (when using Cursor ingest): User must run `CURSOR_DEBUG_PORT=<port> node /tmp/start-debug-proxy.cjs` — use the port from the debug session's ingest URL (e.g. 7252). Print this command clearly for the user.
+2. **Build and deploy** to Roku device:
+   - **Use `npm run roku:run`** - DEVICE environment variables (`ROKU_HOST` and `ROKU_PASSWORD`) are expected to be set
+   - **Always check for compile/transpilation errors** in the build output and fix them before proceeding
+   - **Alternative**: Use VS Code launch configuration `[ROKU]` or `[ROKU] T` if env vars are not set
+3. **Add instrumentation** using `fetch()`:
+   - **CRITICAL**: Do NOT add fetch statements in constructors or init methods of main classes (e.g., `hosanna_app_init`, `ExampleApp` constructor) - fetch will crash before IOC is initialized
+   - Only add fetch statements after app infrastructure is fully initialized (e.g., in `onLaunch()`, view lifecycle methods, event handlers)
+   - Use `fetch()` normally - it's polyfilled on Roku and works as expected
+   - **🚨 DO NOT USE `Date.now()` - ALWAYS use `HsDate.now()`** - Required for Roku compatibility
+4. **Reproduce issue** on device
+5. **Capture logs**:
+   - **Option A**: Have the user paste logs from the Roku debug console
+   - **Option B**: Run `npm run roku:run` and grep the output for your log messages (ENV vars are all set, it will just work)
+6. **If behavior is unexpected**, check transpiled BrightScript code:
+   - Search for relevant code in `platforms/roku/src/components/source_*.brs`
+   - Use source maps (`source_*.brs.map`) to find original TypeScript location
+   - Compare with working version if available
+7. **Analyze logs** to identify root cause
+8. **Fix issue** and verify without requiring human intervention
+9. **Remove instrumentation** after confirmation
+
+**Key Principles for Autonomous Debugging**:
+- Use `npm run roku:run` when env vars are available to automate build/deploy
+- Use `fetch()` normally - it's polyfilled on Roku, no special setup needed
+- Capture logs by having user paste them, or run `npm run roku:run` and grep output
+- Check transpiled code when behavior differs from TypeScript source
+- Use source maps to trace issues back to TypeScript
+- Attempt to resolve issues programmatically before asking for help
+
+## Troubleshooting
+
+### No logs appearing
+- Verify `fetch()` calls are executing (check they're not in constructors before IOC is initialized)
+- If using `npm run roku:run`, check the output for your log messages
+- If user is pasting logs, verify they're copying from the correct Roku debug console
+
+### Unexpected behavior on Roku
+- **First check**: Is this a mistranslation bug?
+  - Compare transpiled BrightScript with TypeScript source
+  - Use source maps to find exact TypeScript location
+  - Compare with known working version
+- Check if the issue exists in transpiled code but not TypeScript
+- Look for differences in property access, method calls, or control flow
+
+## Bridge Core Monkey Patching
+
+When debugging Roku-specific issues, you may need to edit the core BrightScript polyfills and bridge functions. The Hosanna framework supports monkey patching these files:
+
+1. **Edit the source file**: Modify `platforms/roku/hs_bridge_core.brs` directly
+2. **Ensure static file entry**: Verify `hsconfig-roku.json` has a `staticFiles` entry:
+   ```json
+   {
+     "src": "./platforms/roku/hs_bridge_core.brs",
+     "dest": "./hs_bridge_core.brs"
+   }
+   ```
+3. **Rebuild**: Run `npm run roku:build` to include your changes
+4. **Test**: Verify the fix works on device
+
+**⚠️ Important**: Changes to bridge core files are temporary workarounds. Report bugs to Tantawowa Ltd. for proper compiler fixes.
+
+**Example**: Fixed JSON over-escaping bug by removing manual quote escaping in `hs_JSON_escapeQuotesInternal`.
+
+## Related Files
+
+- Roku polyfills: `src/hosanna-bridge-targets/roku/polyfills.roku.ts`
+- Transpiled BrightScript: `platforms/roku/src/components/source_*.brs`
+- Source maps: `platforms/roku/src/components/source_*.brs.map`

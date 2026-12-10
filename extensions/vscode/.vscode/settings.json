@@ -1,0 +1,30 @@
+// Place your settings in this file to overwrite default and user settings.
+{
+	"files.exclude": {
+		"out": false // set this to true to hide the "out" folder with the compiled JS files
+	},
+	"search.exclude": {
+		"out": true // set this to false to include "out" folder in search results
+	},
+	// Turn off tsc task auto detection since we have the necessary tasks as npm scripts
+    "typescript.tsc.autoDetect": "off",
+    "vsc-hosanna-ui.buildFolder": "src/components",
+    "testing.exclude": {
+        "**/out/test/**": true
+    },
+    "github-actions.workflows.pinned.workflows": [
+        ".github/workflows/release.yml"
+    ],
+    "typescript.preferences.includePackageJsonAutoImports": "off",
+    "files.watcherExclude": {
+        "**/test-fixtures/**": true
+    },
+    "typescript.preferences.excludeLibraryFromAutoImport": [
+        "**/test-fixtures/**"
+    ],
+    "typescript.preferences.noSemicolons": "off",
+    "typescript.validate.enable": true,
+    "typescript.preferences.importModuleSpecifier": "relative",
+    "typescript.suggest.autoImports": false,
+    "typescript.preferences.includeCompletionsForImportStatements": false
+}

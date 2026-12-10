@@ -1,0 +1,205 @@
+name: Framework npm release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Stable version increment
+        required: true
+        type: choice
+        options:
+          - current
+          - patch
+          - minor
+          - major
+      source_sha:
+        description: Exact target-branch commit approved by the dispatch wrapper
+        required: true
+        type: string
+      release_mode:
+        description: Release policy to apply
+        required: true
+        type: choice
+        options:
+          - main
+          - maintenance
+      target_branch:
+        description: Branch that owns the release line
+        required: true
+        type: string
+      expected_version:
+        description: Required stable version for maintenance releases or recovery
+        required: false
+        default: ''
+        type: string
+      recovery_run_id:
+        description: Failed framework release run to recover without rebuilding or retagging (optional)
+        required: false
+        default: ''
+        type: string
+      artifact_sha256:
+        description: Approved retained SDK tarball SHA256; required for recovery
+        required: false
+        default: ''
+        type: string
+
+concurrency:
+  group: hosanna-ui-stable-release
+  cancel-in-progress: false
+
+permissions:
+  actions: read
+  contents: write
+  pull-requests: write
+  id-token: write
+
+jobs:
+  release:
+    name: Release ${{ inputs.bump }}
+    if: ${{ github.ref == 'refs/heads/main' && inputs.recovery_run_id == '' }}
+    runs-on: ubuntu-latest
+    environment: monorepo-release
+    steps:
+      - name: Checkout trusted release tooling
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          registry-url: https://registry.npmjs.org
+
+      - name: Verify npm trusted publisher before creating a release tag
+        run: node scripts/npm-oidc-preflight.mjs
+
+      - name: Validate source and configure pinned release branch
+        id: source
+        env:
+          APPROVED_SHA: ${{ inputs.source_sha }}
+          BUMP: ${{ inputs.bump }}
+          EXPECTED_VERSION: ${{ inputs.expected_version }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_MODE: ${{ inputs.release_mode }}
+          TARGET_BRANCH: ${{ inputs.target_branch }}
+        run: |
+          git check-ref-format --branch "${TARGET_BRANCH}"
+          git fetch origin "refs/heads/${TARGET_BRANCH}:refs/remotes/origin/${TARGET_BRANCH}" --tags
+          node scripts/release-source-policy.mjs
+          RELEASE_BRANCH="release/${RELEASE_MODE}-${BUMP}-${GITHUB_RUN_ID}"
+          git checkout -B "${RELEASE_BRANCH}" "${APPROVED_SHA}"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git push --set-upstream origin "${RELEASE_BRANCH}"
+          echo "RELEASE_BRANCH=${RELEASE_BRANCH}" >> "${GITHUB_ENV}"
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund --cache ~/.npm
+
+      - name: Build and link the candidate monorepo toolchain
+        run: npm run monorepo:bootstrap
+
+      - name: Run framework tests
+        run: npm test
+
+      - name: Publish framework npm release
+        env:
+          HOSANNA_NPM_DIST_TAG: ${{ steps.source.outputs.npm_dist_tag }}
+          BUMP: ${{ inputs.bump }}
+          GITHUB_TOKEN: ${{ github.token }}
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+        run: |
+          case "${BUMP}" in
+            current|patch|minor|major) ;;
+            *) echo "::error::Unsupported release increment"; exit 1 ;;
+          esac
+          npm run release -- "${BUMP}" --allow-branch
+
+      - name: Open release bookkeeping pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_BRANCH: ${{ inputs.target_branch }}
+        run: |
+          NEXT_VERSION="$(node -p "require('./package.json').version")"
+          if [[ ! "${NEXT_VERSION}" =~ -next$ ]]; then
+            echo "::error::Release did not prepare the next development version"
+            exit 1
+          fi
+          RELEASED_VERSION="${NEXT_VERSION%-next}"
+          git add package.json package-lock.json
+          git commit -m "chore: bump version to ${NEXT_VERSION}"
+          git push origin "${RELEASE_BRANCH}"
+          PR_URL="$(gh pr create \
+            --base "${TARGET_BRANCH}" \
+            --head "${RELEASE_BRANCH}" \
+            --title "chore(release): v${RELEASED_VERSION}" \
+            --body "Automated stable source release bookkeeping for v${RELEASED_VERSION}.")"
+          echo "Bookkeeping pull request: ${PR_URL}"
+
+      - name: Keep the validated npm artifact
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: framework-npm-sdk
+          path: dist/source/*.tgz
+          if-no-files-found: warn
+
+  recover:
+    name: Recover retained framework release
+    if: ${{ github.ref == 'refs/heads/main' && inputs.recovery_run_id != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: monorepo-release
+    steps:
+      - name: Checkout trusted recovery tooling
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+      - name: Test recovery and authentication guards
+        run: node --test scripts/framework-release-recovery.node-test.mjs scripts/npm-oidc-preflight.node-test.mjs
+      - name: Verify npm trusted publisher
+        run: node scripts/npm-oidc-preflight.mjs
+      - name: Verify and publish the retained artifact
+        id: recovery
+        env:
+          APPROVED_SHA: ${{ inputs.source_sha }}
+          BUMP: ${{ inputs.bump }}
+          RELEASE_MODE: ${{ inputs.release_mode }}
+          TARGET_BRANCH: ${{ inputs.target_branch }}
+          EXPECTED_VERSION: ${{ inputs.expected_version }}
+          RECOVERY_RUN_ID: ${{ inputs.recovery_run_id }}
+          ARTIFACT_SHA256: ${{ inputs.artifact_sha256 }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          node scripts/framework-release-recovery.mjs --publish
+      - name: Complete release notes and bookkeeping
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASED_VERSION: ${{ steps.recovery.outputs.released_version }}
+          RELEASE_BRANCH: ${{ steps.recovery.outputs.release_branch }}
+        run: |
+          node scripts/release-create-github-release.js "${RELEASED_VERSION}"
+          node scripts/release-bump-next.js "${RELEASED_VERSION}"
+          git add package.json package-lock.json
+          git commit -m "chore: bump version to ${RELEASED_VERSION}-next"
+          git push origin "${RELEASE_BRANCH}"
+          gh pr create --base main --head "${RELEASE_BRANCH}" \
+            --title "chore(release): v${RELEASED_VERSION}" \
+            --body "Record the recovered framework npm release v${RELEASED_VERSION}. Publication used the original validated artifact and existing version tag."
+      - name: Keep recovery evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: framework-recovery-${{ github.run_id }}
+          path: artifacts/framework-release-recovery/
+          if-no-files-found: warn

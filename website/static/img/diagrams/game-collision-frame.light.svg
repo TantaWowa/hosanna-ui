@@ -1,0 +1,243 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 850" role="img" aria-labelledby="game-collision-frame-title game-collision-frame-desc">
+  <title id="game-collision-frame-title">Collision work belongs in update</title>
+  <desc id="game-collision-frame-desc">Gameplay updates logical state, synchronizes native collider positions before checks, resolves bounded hits, then synchronizes retained render state without mutating rules during render.</desc>
+  <metadata>{&quot;id&quot;:&quot;game-collision-frame&quot;,&quot;output&quot;:&quot;game-collision-frame&quot;,&quot;renderer&quot;:&quot;lanes&quot;,&quot;docs&quot;:[&quot;docs/hosanna-game/collisions.md&quot;],&quot;sources&quot;:[&quot;docs/hosanna-game/collisions.md&quot;,&quot;../games/hosanna-ui/src/hosanna-game/collision/GameCollisionSystem.ts&quot;,&quot;../games/hosanna-ui/src/hosanna-game/collision/GameCollisionManager.ts&quot;,&quot;../games/hosanna-ui/src/hosanna-game/hosanna2d/Hs2dCollisionBridge.ts&quot;,&quot;../games/hosanna-ui/src/hosanna-game/hosanna2d/Hs2dSprite.ts&quot;,&quot;../games/hosanna-ui/src/hosanna-game/hosanna2d/Hs2dSpritePool.ts&quot;,&quot;../games/hosanna-ui/src/hosanna-game/runtime/GameRuntime.ts&quot;,&quot;../hosanna-ui-game-samples/src/hosanna-game-examples/native-shoot-em-up/VerticalShooterLevelScene.ts&quot;],&quot;reviewedBy&quot;:&quot;DIAGRAM-FOLLOW-UP.md and source-aligned documentation review&quot;,&quot;lastVerified&quot;:&quot;2026-07-25&quot;,&quot;sourceVersion&quot;:&quot;games/hosanna-ui@fc15750e54; hosanna-ui-game-samples@7399225fe1; hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a&quot;}</metadata>
+  <defs>
+    <marker id="game-collision-frame-arrow-neutral" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9d76bc"/></marker>
+<marker id="game-collision-frame-arrow-primary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#7d24d3"/></marker>
+<marker id="game-collision-frame-arrow-secondary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#b52690"/></marker>
+<marker id="game-collision-frame-arrow-info" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2367a5"/></marker>
+<marker id="game-collision-frame-arrow-success" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#27724b"/></marker>
+<marker id="game-collision-frame-arrow-warning" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8a5b00"/></marker>
+<marker id="game-collision-frame-arrow-danger" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#a13245"/></marker>
+    <filter id="game-collision-frame-shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#3622471f"/>
+    </filter>
+    <style>
+      text{font-family:Sora,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#21162c}
+      .diagram-title{font-size:30px;font-weight:700}
+      .diagram-title-compact{font-size:24px;font-weight:700}
+      .diagram-kicker{font-size:13px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;fill:#7d24d3}
+      .card-title{font-size:20px;font-weight:700}
+      .card-title-small{font-size:17px;font-weight:700}
+      .body{font-size:16px;font-weight:400;fill:#665c70}
+      .body-small{font-size:14px;font-weight:400;fill:#665c70}
+      .eyebrow{font-size:12px;font-weight:700;letter-spacing:1px;fill:#695d74}
+      .edge-label{font-size:13px;font-weight:600;fill:#665c70}
+      .lane-title{font-size:17px;font-weight:700}
+      .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;font-weight:500;fill:#21162c}
+    </style>
+  </defs>
+  <rect width="1200" height="850" rx="22" fill="#f8f6fb"/>
+  <rect x="1" y="1" width="1198" height="848" rx="21" fill="none" stroke="#d8c8e6" stroke-width="2"/>
+  <text class="diagram-kicker" x="48" y="42">HOSANNA UI · hosanna game</text>
+  <text class="diagram-title" x="48" y="79">Collision work belongs in update</text>
+
+      <rect x="48" y="112" width="1104" height="138" rx="18" fill="#f3eef8" stroke="#d8c8e6" stroke-width="1.5"/>
+      <rect x="48" y="112" width="190" height="138" rx="18" fill="#eee3f8"/>
+      <rect x="220" y="112" width="18" height="138" fill="#eee3f8"/>
+      <text class="lane-title" x="70" y="150">Logical state</text>
+
+
+
+    <g>
+      <rect x="262" y="128" width="209" height="106" rx="16" fill="#eee3f8" stroke="#7d24d3" stroke-width="2"/>
+      <rect x="262" y="128" width="7" height="106" rx="3.5" fill="#7d24d3"/>
+      <text class="card-title-small" x="284" y="157" text-anchor="start">Input</text>
+
+      <text class="body-small" x="284" y="185" text-anchor="start">movement + actions</text>
+    </g>
+
+    <g>
+      <rect x="489" y="128" width="209" height="106" rx="16" fill="#eee3f8" stroke="#7d24d3" stroke-width="2"/>
+      <rect x="489" y="128" width="7" height="106" rx="3.5" fill="#7d24d3"/>
+      <text class="card-title-small" x="511" y="157" text-anchor="start">Game rules</text>
+
+      <text class="body-small" x="511" y="185" text-anchor="start">advance entities</text>
+    </g>
+
+    <path d="M475 181 H482" fill="none" stroke="#7d24d3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-collision-frame-arrow-primary)"/>
+
+
+    <g>
+      <rect x="716" y="128" width="209" height="106" rx="16" fill="#eee3f8" stroke="#7d24d3" stroke-width="2"/>
+      <rect x="716" y="128" width="7" height="106" rx="3.5" fill="#7d24d3"/>
+      <text class="card-title-small" x="738" y="157" text-anchor="start">Map probes</text>
+
+      <text class="body-small" x="738" y="185" text-anchor="start">tiles + broad phase</text>
+    </g>
+
+    <path d="M702 181 H709" fill="none" stroke="#7d24d3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-collision-frame-arrow-primary)"/>
+
+
+    <g>
+      <rect x="943" y="128" width="209" height="106" rx="16" fill="#e1f2e8" stroke="#27724b" stroke-width="2"/>
+      <rect x="943" y="128" width="7" height="106" rx="3.5" fill="#27724b"/>
+      <text class="card-title-small" x="965" y="157" text-anchor="start">Resolve</text>
+
+      <text class="body-small" x="965" y="185" text-anchor="start">damage + events</text>
+    </g>
+
+    <path d="M929 181 H936" fill="none" stroke="#7d24d3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-collision-frame-arrow-primary)"/>
+
+
+      <rect x="48" y="270" width="1104" height="138" rx="18" fill="#f3eef8" stroke="#d8c8e6" stroke-width="1.5"/>
+      <rect x="48" y="270" width="190" height="138" rx="18" fill="#fbefcf"/>
+      <rect x="220" y="270" width="18" height="138" fill="#fbefcf"/>
+      <text class="lane-title" x="70" y="308">Native collision</text>
+
+
+
+    <g>
+      <rect x="262" y="286" width="209" height="106" rx="16" fill="#fbefcf" stroke="#8a5b00" stroke-width="2"/>
+      <rect x="262" y="286" width="7" height="106" rx="3.5" fill="#8a5b00"/>
+      <text class="card-title-small" x="284" y="315" text-anchor="start">Sync colliders</text>
+
+      <text class="body-small" x="284" y="343" text-anchor="start">position + flags</text>
+<text class="body-small" x="284" y="363" text-anchor="start">typed data</text>
+    </g>
+
+    <g>
+      <rect x="489" y="286" width="209" height="106" rx="16" fill="#fbefcf" stroke="#8a5b00" stroke-width="2"/>
+      <rect x="489" y="286" width="7" height="106" rx="3.5" fill="#8a5b00"/>
+      <text class="card-title-small" x="511" y="315" text-anchor="start">Check</text>
+
+      <text class="body-small" x="511" y="343" text-anchor="start">checkFirst normally</text>
+<text class="body-small" x="511" y="363" text-anchor="start">check for all hits</text>
+    </g>
+
+    <path d="M475 339 H482" fill="none" stroke="#8a5b00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-collision-frame-arrow-warning)"/>
+
+
+    <g>
+      <rect x="716" y="286" width="209" height="106" rx="16" fill="#fbefcf" stroke="#8a5b00" stroke-width="2"/>
+      <rect x="716" y="286" width="7" height="106" rx="3.5" fill="#8a5b00"/>
+      <text class="card-title-small" x="738" y="315" text-anchor="start">Hit?</text>
+
+      <text class="body-small" x="738" y="343" text-anchor="start">apply or continue</text>
+    </g>
+
+    <path d="M702 339 H709" fill="none" stroke="#8a5b00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-collision-frame-arrow-warning)"/>
+
+
+    <g>
+      <rect x="943" y="286" width="209" height="106" rx="16" fill="#e1f2e8" stroke="#27724b" stroke-width="2"/>
+      <rect x="943" y="286" width="7" height="106" rx="3.5" fill="#27724b"/>
+      <text class="card-title-small" x="965" y="315" text-anchor="start">Disable inactive</text>
+
+      <text class="body-small" x="965" y="343" text-anchor="start">hide + park</text>
+    </g>
+
+    <path d="M929 339 H936" fill="none" stroke="#8a5b00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-collision-frame-arrow-warning)"/>
+
+
+      <rect x="48" y="428" width="1104" height="138" rx="18" fill="#f3eef8" stroke="#d8c8e6" stroke-width="1.5"/>
+      <rect x="48" y="428" width="190" height="138" rx="18" fill="#e1f2e8"/>
+      <rect x="220" y="428" width="18" height="138" fill="#e1f2e8"/>
+      <text class="lane-title" x="70" y="466">Render state</text>
+
+
+
+    <g>
+      <rect x="262" y="444" width="209" height="106" rx="16" fill="#e1f2e8" stroke="#27724b" stroke-width="2"/>
+      <rect x="262" y="444" width="7" height="106" rx="3.5" fill="#27724b"/>
+      <text class="card-title-small" x="284" y="473" text-anchor="start">Final sync</text>
+
+      <text class="body-small" x="284" y="501" text-anchor="start">frame + visibility</text>
+    </g>
+
+    <g>
+      <rect x="489" y="444" width="209" height="106" rx="16" fill="#e1f2e8" stroke="#27724b" stroke-width="2"/>
+      <rect x="489" y="444" width="7" height="106" rx="3.5" fill="#27724b"/>
+      <text class="card-title-small" x="511" y="473" text-anchor="start">Effects</text>
+
+      <text class="body-small" x="511" y="501" text-anchor="start">particles + text</text>
+    </g>
+
+    <path d="M475 497 H482" fill="none" stroke="#27724b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-collision-frame-arrow-success)"/>
+
+
+    <g>
+      <rect x="716" y="444" width="209" height="106" rx="16" fill="#e1f2e8" stroke="#27724b" stroke-width="2"/>
+      <rect x="716" y="444" width="7" height="106" rx="3.5" fill="#27724b"/>
+      <text class="card-title-small" x="738" y="473" text-anchor="start">World render</text>
+
+      <text class="body-small" x="738" y="501" text-anchor="start">compose retained</text>
+<text class="body-small" x="738" y="521" text-anchor="start">state</text>
+    </g>
+
+    <path d="M702 497 H709" fill="none" stroke="#27724b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-collision-frame-arrow-success)"/>
+
+
+    <g>
+      <rect x="943" y="444" width="209" height="106" rx="16" fill="#e1f2e8" stroke="#27724b" stroke-width="2"/>
+      <rect x="943" y="444" width="7" height="106" rx="3.5" fill="#27724b"/>
+      <text class="card-title-small" x="965" y="473" text-anchor="start">Present</text>
+
+      <text class="body-small" x="965" y="501" text-anchor="start">no game rules</text>
+    </g>
+
+    <path d="M929 497 H936" fill="none" stroke="#27724b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-collision-frame-arrow-success)"/>
+
+
+      <rect x="48" y="586" width="1104" height="138" rx="18" fill="#f3eef8" stroke="#d8c8e6" stroke-width="1.5"/>
+      <rect x="48" y="586" width="190" height="138" rx="18" fill="#e2f0fb"/>
+      <rect x="220" y="586" width="18" height="138" fill="#e2f0fb"/>
+      <text class="lane-title" x="70" y="624">Dev observation</text>
+
+
+
+    <g>
+      <rect x="262" y="602" width="209" height="106" rx="16" fill="#e2f0fb" stroke="#2367a5" stroke-width="2"/>
+      <rect x="262" y="602" width="7" height="106" rx="3.5" fill="#2367a5"/>
+      <text class="card-title-small" x="284" y="631" text-anchor="start">Toggle</text>
+
+      <text class="body-small" x="284" y="659" text-anchor="start">runtime input</text>
+    </g>
+
+    <g>
+      <rect x="489" y="602" width="209" height="106" rx="16" fill="#e2f0fb" stroke="#2367a5" stroke-width="2"/>
+      <rect x="489" y="602" width="7" height="106" rx="3.5" fill="#2367a5"/>
+      <text class="card-title-small" x="511" y="631" text-anchor="start">Post-render</text>
+
+      <text class="body-small" x="511" y="659" text-anchor="start">collider overlay</text>
+    </g>
+
+    <path d="M475 655 H482" fill="none" stroke="#2367a5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-collision-frame-arrow-info)"/>
+
+
+    <g>
+      <rect x="716" y="602" width="209" height="106" rx="16" fill="#e2f0fb" stroke="#2367a5" stroke-width="2"/>
+      <rect x="716" y="602" width="7" height="106" rx="3.5" fill="#2367a5"/>
+      <text class="card-title-small" x="738" y="631" text-anchor="start">Inspect</text>
+
+      <text class="body-small" x="738" y="659" text-anchor="start">shape alignment</text>
+    </g>
+
+    <path d="M702 655 H709" fill="none" stroke="#2367a5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-collision-frame-arrow-info)"/>
+
+
+    <g>
+      <rect x="943" y="602" width="209" height="106" rx="16" fill="#e2f0fb" stroke="#2367a5" stroke-width="2"/>
+      <rect x="943" y="602" width="7" height="106" rx="3.5" fill="#2367a5"/>
+      <text class="card-title-small" x="965" y="631" text-anchor="start">Observe only</text>
+
+      <text class="body-small" x="965" y="659" text-anchor="start">never resolve hits</text>
+    </g>
+
+    <path d="M929 655 H936" fill="none" stroke="#2367a5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-collision-frame-arrow-info)"/>
+
+
+    <path d="M593.5 253 V263" fill="none" stroke="#8a5b00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-collision-frame-arrow-warning)"/>
+    <text class="edge-label" x="651.5" y="260" text-anchor="middle">before checks</text>
+
+    <path d="M820.5 411 V421" fill="none" stroke="#27724b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-collision-frame-arrow-success)"/>
+    <text class="edge-label" x="878.5" y="418" text-anchor="middle">resolved state</text>
+
+      <g>
+        <rect x="48" y="752" width="1104" height="74" rx="14" fill="#fbefcf" stroke="#8a5b00" stroke-width="1.5"/>
+        <circle cx="68" cy="775" r="5" fill="#8a5b00"/>
+        <text class="body-small" x="84" y="780" text-anchor="start">Use direct map or math probes when registering every tile as a sprite would be wasteful.</text>
+<text class="body-small" x="84" y="801" text-anchor="start">Ordinary Hs2d sprite registrations may not supply geometry to the global debug overlay.</text>
+      </g>
+</svg>

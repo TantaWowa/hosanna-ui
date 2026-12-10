@@ -1,0 +1,227 @@
+name: Nightly Build
+
+# Runs once per day (UTC). Does not run on push — use CI for per-commit checks.
+on:
+  schedule:
+    - cron: '0 0 * * *' # midnight UTC, once daily
+  workflow_dispatch:
+
+jobs:
+  build-test:
+    name: Nightly
+    runs-on: ${{ fromJSON(github.event.repository.private && '["self-hosted","mac-studio"]' || '["macos-15-intel"]') }}
+    timeout-minutes: 180
+    concurrency:
+      group: hosanna-ui-framework-regressions
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    env:
+      NODE_OPTIONS: '--max-old-space-size=4096'
+      HSC_CACHE_DIR: ${{ github.workspace }}/.hsc-cache-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
+      HS_REGRESSION_EVIDENCE_ROOT: ${{ github.workspace }}/test-results/nightly-framework-regression-evidence
+    steps:
+      - name: Use job-scoped temporary storage
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          # GitHub clears this runner-owned directory before and after each job.
+          : "${RUNNER_TEMP:?RUNNER_TEMP must be set}"
+          printf 'TMPDIR=%s\nTMP=%s\nTEMP=%s\n' "$RUNNER_TEMP" "$RUNNER_TEMP" "$RUNNER_TEMP" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          # Reuse the persistent runner's local npm cache without uploading it.
+
+      - name: Plan full regressions
+        id: regressions
+        continue-on-error: true
+        run: >-
+          npm run regressions:plan -- --full --shards=4 --github-output
+
+
+      - name: Install root dependencies once
+        run: npm ci --no-audit --no-fund --cache ~/.npm
+
+      - name: Build and link the candidate monorepo toolchain
+        run: npm run monorepo:bootstrap
+
+      - name: Generate code
+        id: generate
+        continue-on-error: true
+        run: npm run generate
+
+      - name: Run linter
+        id: lint
+        continue-on-error: true
+        run: npm run lint
+
+      - name: Run tests
+        id: unit_tests
+        continue-on-error: true
+        run: npm run test
+
+      - name: Generate Nightly Changelog (preview)
+        id: changelog
+        env:
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+        run: |
+          mkdir -p build
+          if [ -z "${XAI_API_KEY}" ]; then
+            echo "Skipping changelog (XAI_API_KEY not configured)"
+            echo "generated=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          LATEST_TAG=$(git tag -l "v*" | sort -V | tail -1 || echo "")
+
+          if [ -n "$LATEST_TAG" ]; then
+            echo "Generating changelog preview from $LATEST_TAG"
+            if npx ai-changelog-generator --from "$LATEST_TAG" --provider xai > build/CHANGELOG-nightly.md 2>&1; then
+              echo "✅ Changelog generated successfully"
+            else
+              echo "⚠️ Changelog generation failed or no changes detected"
+              echo "No changelog" > build/CHANGELOG-nightly.md
+            fi
+          else
+            echo "No version tags found, generating from beginning"
+            if npx ai-changelog-generator --provider xai > build/CHANGELOG-nightly.md 2>&1; then
+              echo "✅ Changelog generated successfully"
+            else
+              echo "⚠️ Changelog generation failed or no changes detected"
+              echo "No changelog" > build/CHANGELOG-nightly.md
+            fi
+          fi
+          echo "generated=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Nightly Changelog
+        if: ${{ steps.changelog.outputs.generated == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: changelog-nightly-${{ github.run_id }}
+          path: build/CHANGELOG-nightly.md
+          if-no-files-found: ignore
+
+      - name: Test regression planner contracts
+        id: regression_planner
+        continue-on-error: true
+        run: npm run test:framework-regression-planner
+
+      - name: Install rig dependencies once
+        id: rig_setup
+        continue-on-error: true
+        run: |
+          npm --prefix rigs ci --no-audit --no-fund --cache ~/.npm
+          node scripts/monorepo.mjs link-consumer "$PWD/rigs"
+          npm --prefix rigs run sdk:use-local
+          node scripts/monorepo.mjs link-consumer "$PWD/rigs"
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
+
+      - name: Prepare one shared journey runtime
+        id: shared_runtime
+        continue-on-error: true
+        run: TMPDIR="$RUNNER_TEMP" node test/rigs/runner/materialize-runtime.mjs --keep --github-env
+
+      - name: Allocate runner ports once
+        id: ports
+        if: steps.shared_runtime.outcome == 'success'
+        continue-on-error: true
+        run: node test/rigs/runner/allocate-ci-ports.mjs "$RUNNER_NAME" >> "$GITHUB_ENV"
+
+      - name: Private rig contracts
+        id: private_rig_contracts
+        continue-on-error: true
+        run: npm run regressions:run -- --full --shards=1 --only-suite=private-rig-contracts
+
+      - name: Rig unit tests
+        id: rig_unit_tests
+        if: steps.rig_setup.outcome == 'success'
+        continue-on-error: true
+        run: npm run regressions:run -- --full --shards=1 --only-suite=rig-unit-tests
+
+      - name: Web production build
+        id: web_production_build
+        if: steps.shared_runtime.outcome == 'success'
+        continue-on-error: true
+        run: npm run regressions:run -- --full --shards=1 --only-suite=web-production-build
+
+      - name: Roku production build
+        id: roku_production_build
+        if: steps.shared_runtime.outcome == 'success'
+        continue-on-error: true
+        run: npm run regressions:run -- --full --shards=1 --only-suite=roku-production-build
+
+      - name: Browser semantic journeys
+        id: browser_semantic_journeys
+        if: steps.shared_runtime.outcome == 'success' && steps.ports.outcome == 'success'
+        continue-on-error: true
+        run: npm run regressions:run -- --full --shards=4 --only-suite=browser-semantic-journeys
+        env:
+          HS_TEST_HEADED: '0'
+          HS_TEST_VIDEO: '1'
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.tool_cache }}/playwright
+
+      - name: CollectionView runtime contracts
+        id: collection_view_runtime_contracts
+        continue-on-error: true
+        run: npm run regressions:run -- --full --shards=1 --only-suite=collection-view-runtime-contracts
+
+      - name: Fragment constraint performance
+        id: fragment_constraint_performance
+        continue-on-error: true
+        run: npm run regressions:run -- --full --shards=1 --only-suite=fragment-constraint-performance
+
+      - name: Verify regression evidence
+        id: regression_evidence
+        if: always()
+        continue-on-error: true
+        run: >-
+          node scripts/verify-framework-regression-evidence.mjs
+          --root="$HS_REGRESSION_EVIDENCE_ROOT"
+          --suites="private-rig-contracts,rig-unit-tests,web-production-build,roku-production-build,browser-semantic-journeys,collection-view-runtime-contracts,fragment-constraint-performance"
+
+      - name: Upload regression evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-framework-regression-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.HS_REGRESSION_EVIDENCE_ROOT }}
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Report nightly failures
+        if: always()
+        env:
+          NIGHTLY_RESULTS: |
+            Generate code=${{ steps.generate.outcome }}
+            Linter=${{ steps.lint.outcome }}
+            Root tests=${{ steps.unit_tests.outcome }}
+            Regression plan=${{ steps.regressions.outcome }}
+            Regression planner=${{ steps.regression_planner.outcome }}
+            Rig setup=${{ steps.rig_setup.outcome }}
+            Shared journey runtime=${{ steps.shared_runtime.outcome }}
+            Runner ports=${{ steps.ports.outcome }}
+            Private rig contracts=${{ steps.private_rig_contracts.outcome }}
+            Rig unit tests=${{ steps.rig_unit_tests.outcome }}
+            Web production build=${{ steps.web_production_build.outcome }}
+            Roku production build=${{ steps.roku_production_build.outcome }}
+            Browser semantic journeys=${{ steps.browser_semantic_journeys.outcome }}
+            CollectionView runtime contracts=${{ steps.collection_view_runtime_contracts.outcome }}
+            Fragment constraint performance=${{ steps.fragment_constraint_performance.outcome }}
+            Regression evidence=${{ steps.regression_evidence.outcome }}
+        run: |
+          failures=()
+          while IFS='=' read -r task outcome; do
+            [[ "$outcome" == "failure" || "$outcome" == "cancelled" ]] && failures+=("$task")
+          done <<< "$NIGHTLY_RESULTS"
+          if (( ${#failures[@]} > 0 )); then
+            printf 'Failed nightly tasks:\n'
+            printf '  - %s\n' "${failures[@]}"
+            exit 1
+          fi

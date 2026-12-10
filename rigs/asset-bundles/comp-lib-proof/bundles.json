@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "bundles": [{
+    "bundleId": "comp-lib-proof",
+    "sourceDir": "source",
+    "outputFormat": "compLib",
+    "assets": [
+      { "key": "image", "source": "quadrants.png" },
+      { "key": "font", "source": "fraunces-italic.ttf" },
+      { "key": "license", "source": "OFL.txt" },
+      { "key": "proof-a", "source": "proof-a.txt" },
+      { "key": "proof-b", "source": "proof-b.txt" }
+    ]
+  }]
+}

@@ -1,0 +1,2366 @@
+{
+  "source": {
+    "tools": "3.32.0"
+  },
+  "effects": {
+    "recipeRound": {
+      "borderRadius": [
+        40
+      ]
+    },
+    "recipeScrim": {
+      "borderRadius": [
+        40
+      ],
+      "gradientStyle": "linear",
+      "gradientAngle": 180,
+      "gradientStops": [
+        0,
+        0.475,
+        1
+      ],
+      "gradientColors": [
+        "#00000000",
+        "#00000000",
+        "#00000066"
+      ]
+    },
+    "recipe-header-fade": {
+      "borderRadius": [],
+      "gradientStyle": "linear",
+      "gradientAngle": 180,
+      "gradientColors": [
+        "#FFFFFFF5",
+        "#FFFFFFC7",
+        "#FFFFFF5C",
+        "#FFFFFF00"
+      ],
+      "gradientStops": [
+        0,
+        0.42,
+        0.72,
+        1
+      ]
+    },
+    "recipe-live-glow": {
+      "borderRadius": [
+        24
+      ],
+      "gradientStyle": "linear",
+      "gradientAngle": 180,
+      "gradientColors": [
+        "#F0443800",
+        "#F0443866"
+      ],
+      "gradientStops": [
+        0.5279187817258884,
+        1
+      ]
+    },
+    "recipeFillBorder": {
+      "borderRadius": [
+        28
+      ],
+      "borderWidth": 12,
+      "borderPadding": 0,
+      "borderColor": "#F5C542FF"
+    },
+    "recipeProbe": {
+      "borderRadius": [
+        12,
+        64,
+        24,
+        48
+      ],
+      "borderWidth": 12,
+      "borderPadding": 10,
+      "borderColor": "#F5C542CC",
+      "gradientStyle": "linear",
+      "gradientAngle": 120,
+      "gradientColors": [
+        "#FF006620",
+        "#00FF0080",
+        "#0088FFFF"
+      ],
+      "gradientStops": [
+        0,
+        0.35,
+        1
+      ],
+      "gradientFillContent": true,
+      "gradientFillBorder": true
+    },
+    "recipeAlpha-00": {
+      "gradientStyle": "linear",
+      "gradientColors": [
+        "#00FF0000",
+        "#00FF0000"
+      ]
+    },
+    "recipeAlpha-40": {
+      "gradientStyle": "linear",
+      "gradientColors": [
+        "#00FF0040",
+        "#00FF0040"
+      ]
+    },
+    "recipeAlpha-80": {
+      "gradientStyle": "linear",
+      "gradientColors": [
+        "#00FF0080",
+        "#00FF0080"
+      ]
+    },
+    "recipeAlpha-FF": {
+      "gradientStyle": "linear",
+      "gradientColors": [
+        "#00FF00FF",
+        "#00FF00FF"
+      ]
+    },
+    "recipeShadow-sampleNativeLogin-0": {
+      "borderRadius": [
+        14
+      ]
+    },
+    "recipeShape-sampleNativeLogin": {
+      "borderRadius": [
+        14
+      ],
+      "borderColor": "#8CAAD6",
+      "borderWidth": 2,
+      "borderPadding": -2
+    },
+    "recipeShadow-sampleVideoMarkerSurface-0": {
+      "borderRadius": [
+        40
+      ]
+    },
+    "recipeShape-sampleVideoMarkerSurface": {
+      "borderRadius": [
+        40
+      ],
+      "borderColor": "#72B5FC",
+      "borderWidth": 3,
+      "borderPadding": -3
+    },
+    "recipeShadow-sampleVideoMarkerAction-0": {
+      "borderRadius": [
+        40
+      ]
+    },
+    "recipeShape-sampleVideoMarkerAction": {
+      "borderRadius": [
+        40
+      ],
+      "borderColor": "#72B5FC",
+      "borderWidth": 3,
+      "borderPadding": -3
+    },
+    "recipeShadow-sampleShowDetailHeroOutlineButton-0": {
+      "borderRadius": [
+        32
+      ]
+    },
+    "recipeShadow-sampleShowDetailHeroOutlineButton-1": {
+      "borderRadius": [
+        32
+      ]
+    },
+    "recipeShape-sampleShowDetailHeroOutlineButton": {
+      "borderRadius": [
+        32
+      ],
+      "borderColor": "#8CAAD6",
+      "borderWidth": 1,
+      "borderPadding": -1
+    },
+    "recipeShadow-sampleTvTabSelected-0": {
+      "borderRadius": [
+        14
+      ]
+    },
+    "recipeShape-sampleTvTabSelected": {
+      "borderRadius": [
+        14
+      ],
+      "borderPadding": null
+    },
+    "recipeShadow-sampleTvVideoGlassCard-0": {
+      "borderRadius": [
+        16
+      ]
+    },
+    "recipeShape-sampleTvVideoGlassCard": {
+      "borderRadius": [
+        16
+      ],
+      "borderColor": "#8CAAD6",
+      "borderWidth": 2,
+      "borderPadding": -2
+    },
+    "recipeShadow-sampleTvVideoScheduleLiveSurface-0": {
+      "borderRadius": [
+        16
+      ]
+    },
+    "recipeShape-sampleTvVideoScheduleLiveSurface": {
+      "borderRadius": [
+        16
+      ],
+      "borderColor": "#8CAAD6",
+      "borderWidth": 2,
+      "borderPadding": -2
+    },
+    "recipeShape-sampleShortsWatchButton": {
+      "borderRadius": [
+        40
+      ],
+      "borderColor": "#0646A54D",
+      "borderWidth": 2,
+      "borderPadding": -2
+    },
+    "recipeBackdropBase": {
+      "gradientStyle": "linear",
+      "gradientAngle": 180,
+      "gradientColors": [
+        "#0646A5",
+        "#8CAAD6",
+        "#72B5FC",
+        "#EAEFFB"
+      ],
+      "gradientStops": [
+        0,
+        0.322115,
+        0.764423,
+        1
+      ]
+    },
+    "recipe-launch-radial-anchored": {
+      "borderRadius": [
+        198.4
+      ],
+      "gradientStyle": "radial",
+      "gradientCentre": [
+        0.65,
+        0.375
+      ],
+      "gradientRadius": [
+        0.675,
+        0.675
+      ],
+      "gradientColors": [
+        "#0646A5",
+        "#8CAAD6",
+        "#72B5FC",
+        "#EAEFFB"
+      ],
+      "gradientStops": [
+        0,
+        0.322115,
+        0.764423,
+        1
+      ]
+    },
+    "recipe-launch-radial-floating": {
+      "borderRadius": [
+        198.4
+      ],
+      "gradientStyle": "radial",
+      "gradientCentre": [
+        0.65,
+        0.375
+      ],
+      "gradientRadius": [
+        0.675,
+        0.675
+      ],
+      "gradientColors": [
+        "#0646A5",
+        "#8CAAD6",
+        "#72B5FC",
+        "#EAEFFB"
+      ],
+      "gradientStops": [
+        0,
+        0.322115,
+        0.764423,
+        1
+      ]
+    },
+    "recipe-launch-mesh-anchored": {
+      "borderRadius": [
+        198.4
+      ],
+      "gradientStyle": "radial",
+      "gradientCentre": [
+        0.65,
+        0.375
+      ],
+      "gradientRadius": [
+        0.675,
+        0.675
+      ],
+      "gradientColors": [
+        "#0646A5",
+        "#8CAAD6",
+        "#72B5FC",
+        "#EAEFFB"
+      ],
+      "gradientStops": [
+        0,
+        0.322115,
+        0.764423,
+        1
+      ]
+    },
+    "recipe-launch-mesh-floating": {
+      "borderRadius": [
+        198.4
+      ],
+      "gradientStyle": "radial",
+      "gradientCentre": [
+        0.65,
+        0.375
+      ],
+      "gradientRadius": [
+        0.675,
+        0.675
+      ],
+      "gradientColors": [
+        "#0646A5",
+        "#8CAAD6",
+        "#72B5FC",
+        "#EAEFFB"
+      ],
+      "gradientStops": [
+        0,
+        0.322115,
+        0.764423,
+        1
+      ]
+    },
+    "recipe-tv-linear": {
+      "borderRadius": [
+        255.1640625
+      ],
+      "gradientStyle": "radial",
+      "gradientCentre": [
+        0.5,
+        0.8607911576497964
+      ],
+      "gradientRadius": [
+        0.8607969749854567,
+        0.8607969749854567
+      ],
+      "gradientColors": [
+        "#0646A5",
+        "#8CAAD6",
+        "#72B5FC",
+        "#EAEFFB"
+      ],
+      "gradientStops": [
+        0,
+        0.33,
+        0.66,
+        1
+      ]
+    },
+    "recipe-tv-soft-orbit": {
+      "borderRadius": [
+        255.1640625
+      ],
+      "gradientStyle": "radial",
+      "gradientCentre": [
+        0.5,
+        0.8607911576497964
+      ],
+      "gradientRadius": [
+        0.8607969749854567,
+        0.8607969749854567
+      ],
+      "gradientColors": [
+        "#0646A5",
+        "#8CAAD6",
+        "#72B5FC",
+        "#EAEFFB"
+      ],
+      "gradientStops": [
+        0,
+        0.322115,
+        0.764423,
+        1
+      ]
+    },
+    "recipe-tv-onboarding-orbit": {
+      "borderRadius": [
+        255.1640625
+      ],
+      "gradientStyle": "radial",
+      "gradientCentre": [
+        0.5,
+        0.8607911576497964
+      ],
+      "gradientRadius": [
+        0.8607969749854567,
+        0.8607969749854567
+      ],
+      "gradientColors": [
+        "#0646A5",
+        "#8CAAD6",
+        "#72B5FC",
+        "#EAEFFB"
+      ],
+      "gradientStops": [
+        0,
+        0.322115,
+        0.764423,
+        1
+      ]
+    },
+    "recipe-tv-header-glow": {
+      "borderRadius": [
+        255.1640625
+      ],
+      "gradientStyle": "radial",
+      "gradientCentre": [
+        0.5,
+        0.8607911576497964
+      ],
+      "gradientRadius": [
+        0.8607969749854567,
+        0.8607969749854567
+      ],
+      "gradientColors": [
+        "#0646A5",
+        "#8CAAD6",
+        "#72B5FC",
+        "#EAEFFB"
+      ],
+      "gradientStops": [
+        0.15,
+        0.45,
+        0.75,
+        1
+      ]
+    },
+    "recipe-tv-fade-top": {
+      "gradientStyle": "linear",
+      "gradientAngle": 180,
+      "gradientColors": [
+        "#EAEFFBFF",
+        "#EAEFFBCC",
+        "#EAEFFB00"
+      ],
+      "gradientStops": [
+        0,
+        0.44445,
+        1
+      ]
+    },
+    "recipe-tv-fade-side": {
+      "gradientStyle": "linear",
+      "gradientAngle": 90,
+      "gradientColors": [
+        "#EAEFFBFF",
+        "#EAEFFBCC",
+        "#EAEFFB00"
+      ],
+      "gradientStops": [
+        0,
+        0.44445,
+        1
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "card-scrim",
+      "title": "Full-card transparent gradient scrim",
+      "classification": "candidate",
+      "notes": "Same 570 x 320 card, radius 40. Native alpha compositing and shared antialiased corners must match.",
+      "reference": {
+        "views": {
+          "base": [
+            {
+              "subType": "MaskGroup",
+              "maskUri": "pkg:/assets/images/rigs/effect-recipes/788338be2654f139ea4a91e1-mask.png",
+              "maskSize": [
+                570,
+                320
+              ],
+              "clippingRect": [
+                0,
+                0,
+                570,
+                320
+              ],
+              "children": [
+                {
+                  "subType": "Poster",
+                  "loadDisplayMode": "scaleToFill",
+                  "id": "image",
+                  "width": 570,
+                  "height": 320,
+                  "uri": "pkg:/assets/images/rigs/paris.jpg"
+                },
+                {
+                  "subType": "Poster",
+                  "loadDisplayMode": "scaleToFill",
+                  "width": 570,
+                  "height": 168,
+                  "translation": [
+                    0,
+                    152
+                  ],
+                  "uri": "pkg:/assets/images/rigs/effect-recipes/short-scrim.png"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "candidate": {
+        "views": {
+          "base": [
+            {
+              "subType": "Poster",
+              "loadDisplayMode": "scaleToFill",
+              "id": "image",
+              "width": 570,
+              "height": 320,
+              "uri": "pkg:/assets/images/rigs/paris.jpg",
+              "effectStyleKey": "recipeRound"
+            },
+            {
+              "subType": "Rectangle",
+              "width": 570,
+              "height": 320,
+              "color": "#00000000",
+              "effectStyleKey": "recipeScrim"
+            }
+          ]
+        }
+      },
+      "source": {
+        "svg": "sample-tv-short-scrim.svg",
+        "radius": 40,
+        "width": 570,
+        "height": 320
+      }
+    },
+    {
+      "id": "header-fade",
+      "title": "sample-tv-header-fade.svg",
+      "classification": "candidate",
+      "notes": "Compare the authored gradient range and alpha. Background is visible through both panels.",
+      "reference": {
+        "views": {
+          "base": [
+            {
+              "subType": "Poster",
+              "loadDisplayMode": "scaleToFill",
+              "width": 570,
+              "height": 180,
+              "uri": "pkg:/assets/images/rigs/effect-recipes/header-fade.png"
+            }
+          ]
+        }
+      },
+      "candidate": {
+        "views": {
+          "base": [
+            {
+              "subType": "Rectangle",
+              "width": 570,
+              "height": 180,
+              "color": "#00000000",
+              "effectStyleKey": "recipe-header-fade"
+            }
+          ]
+        }
+      },
+      "source": {
+        "svg": "sample-tv-header-fade.svg"
+      }
+    },
+    {
+      "id": "live-glow",
+      "title": "sample-tv-schedule-live-glow.svg",
+      "classification": "candidate",
+      "notes": "Compare the authored gradient range and alpha. Background is visible through both panels.",
+      "reference": {
+        "views": {
+          "base": [
+            {
+              "subType": "Poster",
+              "loadDisplayMode": "scaleToFill",
+              "width": 570,
+              "height": 197,
+              "uri": "pkg:/assets/images/rigs/effect-recipes/live-glow.png"
+            }
+          ]
+        }
+      },
+      "candidate": {
+        "views": {
+          "base": [
+            {
+              "subType": "Rectangle",
+              "width": 570,
+              "height": 197,
+              "color": "#00000000",
+              "effectStyleKey": "recipe-live-glow"
+            }
+          ]
+        }
+      },
+      "source": {
+        "svg": "sample-tv-schedule-live-glow.svg"
+      }
+    },
+    {
+      "id": "fill-border",
+      "title": "Independent fill and border colours",
+      "classification": "candidate",
+      "notes": "Inset content by 12; an outside Effect border preserves authored bounds. Negative padding overlaps fill and adds colours on OS 16.0.4.",
+      "reference": {
+        "views": {
+          "base": [
+            {
+              "subType": "Poster",
+              "loadDisplayMode": "scaleToFill",
+              "width": 570,
+              "height": 260,
+              "translation": [
+                0,
+                0
+              ],
+              "uri": "pkg:/assets/images/rigs/effect-recipes/950cb0d677d0661be9c4cd31.9.png"
+            }
+          ]
+        }
+      },
+      "candidate": {
+        "views": {
+          "base": [
+            {
+              "subType": "Rectangle",
+              "width": 546,
+              "height": 236,
+              "translation": [
+                12,
+                12
+              ],
+              "color": "#215A91CC",
+              "effectStyleKey": "recipeFillBorder"
+            }
+          ]
+        }
+      },
+      "source": {
+        "width": 570,
+        "height": 260,
+        "fillColor": "#215A91CC",
+        "cornerRadius": 40,
+        "strokeColor": "#F5C542FF",
+        "strokeWidth": 12
+      }
+    },
+    {
+      "id": "gradient-fields",
+      "title": "Alpha, stops, angle, padding and scaled geometry",
+      "classification": "native-reference",
+      "notes": "Both panels use identical Effect fields. Right panel scales 1.2 x 0.8; verify the transformation on native and WebSG. Lower controls: ordinary source-over layers (left) versus Effect at alpha 0, 0.25, 0.5, 1 (right).",
+      "reference": {
+        "views": {
+          "base": [
+            {
+              "subType": "Rectangle",
+              "width": 420,
+              "height": 260,
+              "color": "#215A91AA",
+              "effectStyleKey": "recipeProbe"
+            },
+            {
+              "subType": "Rectangle",
+              "width": 90,
+              "height": 70,
+              "translation": [
+                0,
+                310
+              ],
+              "color": "#215A91AA"
+            },
+            {
+              "subType": "Rectangle",
+              "width": 90,
+              "height": 70,
+              "translation": [
+                0,
+                310
+              ],
+              "color": "#00FF0000"
+            },
+            {
+              "subType": "Rectangle",
+              "width": 90,
+              "height": 70,
+              "translation": [
+                120,
+                310
+              ],
+              "color": "#215A91AA"
+            },
+            {
+              "subType": "Rectangle",
+              "width": 90,
+              "height": 70,
+              "translation": [
+                120,
+                310
+              ],
+              "color": "#00FF0040"
+            },
+            {
+              "subType": "Rectangle",
+              "width": 90,
+              "height": 70,
+              "translation": [
+                240,
+                310
+              ],
+              "color": "#215A91AA"
+            },
+            {
+              "subType": "Rectangle",
+              "width": 90,
+              "height": 70,
+              "translation": [
+                240,
+                310
+              ],
+              "color": "#00FF0080"
+            },
+            {
+              "subType": "Rectangle",
+              "width": 90,
+              "height": 70,
+              "translation": [
+                360,
+                310
+              ],
+              "color": "#215A91AA"
+            },
+            {
+              "subType": "Rectangle",
+              "width": 90,
+              "height": 70,
+              "translation": [
+                360,
+                310
+              ],
+              "color": "#00FF00FF"
+            }
+          ]
+        }
+      },
+      "candidate": {
+        "views": {
+          "base": [
+            {
+              "subType": "Rectangle",
+              "width": 420,
+              "height": 260,
+              "scale": [
+                1.2,
+                0.8
+              ],
+              "color": "#215A91AA",
+              "effectStyleKey": "recipeProbe"
+            },
+            {
+              "subType": "Rectangle",
+              "width": 90,
+              "height": 70,
+              "translation": [
+                0,
+                310
+              ],
+              "color": "#215A91AA",
+              "effectStyleKey": "recipeAlpha-00"
+            },
+            {
+              "subType": "Rectangle",
+              "width": 90,
+              "height": 70,
+              "translation": [
+                120,
+                310
+              ],
+              "color": "#215A91AA",
+              "effectStyleKey": "recipeAlpha-40"
+            },
+            {
+              "subType": "Rectangle",
+              "width": 90,
+              "height": 70,
+              "translation": [
+                240,
+                310
+              ],
+              "color": "#215A91AA",
+              "effectStyleKey": "recipeAlpha-80"
+            },
+            {
+              "subType": "Rectangle",
+              "width": 90,
+              "height": 70,
+              "translation": [
+                360,
+                310
+              ],
+              "color": "#215A91AA",
+              "effectStyleKey": "recipeAlpha-FF"
+            }
+          ]
+        }
+      },
+      "source": {
+        "borderRadius": [
+          12,
+          64,
+          24,
+          48
+        ],
+        "borderWidth": 12,
+        "borderPadding": 10,
+        "borderColor": "#F5C542CC",
+        "gradientStyle": "linear",
+        "gradientAngle": 120,
+        "gradientColors": [
+          "#FF006620",
+          "#00FF0080",
+          "#0088FFFF"
+        ],
+        "gradientStops": [
+          0,
+          0.35,
+          1
+        ],
+        "gradientFillContent": true,
+        "gradientFillBorder": true
+      }
+    },
+    {
+      "id": "shadow-sampleNativeLogin",
+      "title": "standardTheme: sampleNativeLogin",
+      "classification": "approximate",
+      "notes": "Effect has no blur/inset fields. Candidate deliberately shows hard outer layers only. Pinned generator also skips authored inset shadows.",
+      "reference": {
+        "views": {
+          "base": [
+            {
+              "subType": "Poster",
+              "loadDisplayMode": "scaleToFill",
+              "width": 528,
+              "height": 248,
+              "translation": [
+                -4,
+                0
+              ],
+              "uri": "pkg:/assets/images/rigs/effect-recipes/c6b97bd6168f0421a8b72398.9.png"
+            }
+          ]
+        }
+      },
+      "candidate": {
+        "views": {
+          "base": [
+            {
+              "subType": "Rectangle",
+              "width": 520,
+              "height": 240,
+              "translation": [
+                0,
+                4
+              ],
+              "color": "#03275B29",
+              "effectStyleKey": "recipeShadow-sampleNativeLogin-0"
+            },
+            {
+              "subType": "Rectangle",
+              "width": 520,
+              "height": 240,
+              "color": "#0646A5",
+              "effectStyleKey": "recipeShape-sampleNativeLogin"
+            }
+          ]
+        }
+      },
+      "source": {
+        "kind": "roundRect",
+        "fillColor": "#0646A5",
+        "cornerRadius": 14,
+        "strokeColor": "#8CAAD6",
+        "strokeWidth": 2,
+        "shadows": [
+          {
+            "x": 0,
+            "y": 4,
+            "blur": 4,
+            "spread": 0,
+            "color": "#03275B29"
+          }
+        ],
+        "width": 520,
+        "height": 240
+      }
+    },
+    {
+      "id": "shadow-sampleVideoMarkerSurface",
+      "title": "standardTheme: sampleVideoMarkerSurface",
+      "classification": "approximate",
+      "notes": "Effect has no blur/inset fields. Candidate deliberately shows hard outer layers only. Pinned generator also skips authored inset shadows.",
+      "reference": {
+        "views": {
+          "base": [
+            {
+              "subType": "Poster",
+              "loadDisplayMode": "scaleToFill",
+              "width": 548,
+              "height": 268,
+              "translation": [
+                -14,
+                -6
+              ],
+              "uri": "pkg:/assets/images/rigs/effect-recipes/4cf2b303fad439d7a9a69b97.9.png"
+            }
+          ]
+        }
+      },
+      "candidate": {
+        "views": {
+          "base": [
+            {
+              "subType": "Rectangle",
+              "width": 520,
+              "height": 240,
+              "translation": [
+                0,
+                8
+              ],
+              "color": "#1C31484D",
+              "effectStyleKey": "recipeShadow-sampleVideoMarkerSurface-0"
+            },
+            {
+              "subType": "Rectangle",
+              "width": 520,
+              "height": 240,
+              "color": "#F1F1F1E6",
+              "effectStyleKey": "recipeShape-sampleVideoMarkerSurface"
+            }
+          ]
+        }
+      },
+      "source": {
+        "kind": "roundRect",
+        "fillColor": "#F1F1F1E6",
+        "cornerRadius": 40,
+        "strokeColor": "#72B5FC",
+        "strokeWidth": 3,
+        "shadows": [
+          {
+            "x": 0,
+            "y": 8,
+            "blur": 14,
+            "spread": 0,
+            "color": "#1C31484D"
+          }
+        ],
+        "width": 520,
+        "height": 240
+      }
+    },
+    {
+      "id": "shadow-sampleVideoMarkerAction",
+      "title": "standardTheme: sampleVideoMarkerAction",
+      "classification": "approximate",
+      "notes": "Effect has no blur/inset fields. Candidate deliberately shows hard outer layers only. Pinned generator also skips authored inset shadows.",
+      "reference": {
+        "views": {
+          "base": [
+            {
+              "subType": "Poster",
+              "loadDisplayMode": "scaleToFill",
+              "width": 528,
+              "height": 252,
+              "translation": [
+                -4,
+                0
+              ],
+              "uri": "pkg:/assets/images/rigs/effect-recipes/bc05c3e5f85d6671cc1a6307.9.png"
+            }
+          ]
+        }
+      },
+      "candidate": {
+        "views": {
+          "base": [
+            {
+              "subType": "Rectangle",
+              "width": 520,
+              "height": 240,
+              "translation": [
+                0,
+                8
+              ],
+              "color": "#0432754D",
+              "effectStyleKey": "recipeShadow-sampleVideoMarkerAction-0"
+            },
+            {
+              "subType": "Rectangle",
+              "width": 520,
+              "height": 240,
+              "color": "#0646A5",
+              "effectStyleKey": "recipeShape-sampleVideoMarkerAction"
+            }
+          ]
+        }
+      },
+      "source": {
+        "kind": "roundRect",
+        "fillColor": "#0646A5",
+        "cornerRadius": 40,
+        "strokeColor": "#72B5FC",
+        "strokeWidth": 3,
+        "shadows": [
+          {
+            "x": 0,
+            "y": 8,
+            "blur": 4,
+            "spread": 0,
+            "color": "#0432754D"
+          },
+          {
+            "inset": true,
+            "x": 0,
+            "y": -4,
+            "blur": 0,
+            "spread": 0,
+            "color": "#72B5FC"
+          },
+          {
+            "inset": true,
+            "x": 0,
+            "y": 4,
+            "blur": 0,
+            "spread": 0,
+            "color": "#043275"
+          }
+        ],
+        "width": 520,
+        "height": 240
+      }
+    },
+    {
+      "id": "shadow-sampleShowDetailHeroOutlineButton",
+      "title": "standardTheme: sampleShowDetailHeroOutlineButton",
+      "classification": "approximate",
+      "notes": "Effect has no blur/inset fields. Candidate deliberately shows hard outer layers only. Pinned generator also skips authored inset shadows.",
+      "reference": {
+        "views": {
+          "base": [
+            {
+              "subType": "Poster",
+              "loadDisplayMode": "scaleToFill",
+              "width": 536,
+              "height": 256,
+              "translation": [
+                -8,
+                -4
+              ],
+              "uri": "pkg:/assets/images/rigs/effect-recipes/88ea3a89304972cd441e62c2.9.png"
+            }
+          ]
+        }
+      },
+      "candidate": {
+        "views": {
+          "base": [
+            {
+              "subType": "Rectangle",
+              "width": 520,
+              "height": 240,
+              "translation": [
+                0,
+                4
+              ],
+              "color": "#0000000D",
+              "effectStyleKey": "recipeShadow-sampleShowDetailHeroOutlineButton-0"
+            },
+            {
+              "subType": "Rectangle",
+              "width": 520,
+              "height": 240,
+              "translation": [
+                0,
+                4
+              ],
+              "color": "#0000000D",
+              "effectStyleKey": "recipeShadow-sampleShowDetailHeroOutlineButton-1"
+            },
+            {
+              "subType": "Rectangle",
+              "width": 520,
+              "height": 240,
+              "color": "#FFFFFFA6",
+              "effectStyleKey": "recipeShape-sampleShowDetailHeroOutlineButton"
+            }
+          ]
+        }
+      },
+      "source": {
+        "kind": "roundRect",
+        "fillColor": "#FFFFFFA6",
+        "cornerRadius": 32,
+        "strokeColor": "#8CAAD6",
+        "strokeWidth": 1,
+        "shadows": [
+          {
+            "x": 0,
+            "y": 4,
+            "blur": 4,
+            "spread": 0,
+            "color": "#0000000D"
+          },
+          {
+            "x": 0,
+            "y": 4,
+            "blur": 8,
+            "spread": 0,
+            "color": "#0000000D"
+          }
+        ],
+        "width": 520,
+        "height": 240
+      }
+    },
+    {
+      "id": "shadow-sampleTvTabSelected",
+      "title": "standardTheme: sampleTvTabSelected",
+      "classification": "approximate",
+      "notes": "Effect has no blur/inset fields. Candidate deliberately shows hard outer layers only. Pinned generator also skips authored inset shadows.",
+      "reference": {
+        "views": {
+          "base": [
+            {
+              "subType": "Poster",
+              "loadDisplayMode": "scaleToFill",
+              "width": 536,
+              "height": 256,
+              "translation": [
+                -8,
+                -4
+              ],
+              "uri": "pkg:/assets/images/rigs/effect-recipes/5e7156bf9d2272ca1ff972b4.9.png"
+            }
+          ]
+        }
+      },
+      "candidate": {
+        "views": {
+          "base": [
+            {
+              "subType": "Rectangle",
+              "width": 520,
+              "height": 240,
+              "translation": [
+                0,
+                4
+              ],
+              "color": "#0000000D",
+              "effectStyleKey": "recipeShadow-sampleTvTabSelected-0"
+            },
+            {
+              "subType": "Rectangle",
+              "width": 520,
+              "height": 240,
+              "color": "#0646A5",
+              "effectStyleKey": "recipeShape-sampleTvTabSelected"
+            }
+          ]
+        }
+      },
+      "source": {
+        "kind": "roundRect",
+        "fillColor": "#0646A5",
+        "cornerRadius": 14,
+        "shadows": [
+          {
+            "x": 0,
+            "y": 4,
+            "blur": 8,
+            "spread": 0,
+            "color": "#0000000D"
+          }
+        ],
+        "width": 520,
+        "height": 240
+      }
+    },
+    {
+      "id": "shadow-sampleTvVideoGlassCard",
+      "title": "standardTheme: sampleTvVideoGlassCard",
+      "classification": "approximate",
+      "notes": "Effect has no blur/inset fields. Candidate deliberately shows hard outer layers only. Pinned generator also skips authored inset shadows.",
+      "reference": {
+        "views": {
+          "base": [
+            {
+              "subType": "Poster",
+              "loadDisplayMode": "scaleToFill",
+              "width": 560,
+              "height": 280,
+              "translation": [
+                -20,
+                -12
+              ],
+              "uri": "pkg:/assets/images/rigs/effect-recipes/bec1ec2f7f6e1d47c5280ffd.9.png"
+            }
+          ]
+        }
+      },
+      "candidate": {
+        "views": {
+          "base": [
+            {
+              "subType": "Rectangle",
+              "width": 520,
+              "height": 240,
+              "translation": [
+                0,
+                8
+              ],
+              "color": "#04327580",
+              "effectStyleKey": "recipeShadow-sampleTvVideoGlassCard-0"
+            },
+            {
+              "subType": "Rectangle",
+              "width": 520,
+              "height": 240,
+              "color": "#FFFFFF26",
+              "effectStyleKey": "recipeShape-sampleTvVideoGlassCard"
+            }
+          ]
+        }
+      },
+      "source": {
+        "kind": "roundRect",
+        "fillColor": "#FFFFFF26",
+        "cornerRadius": 16,
+        "strokeColor": "#8CAAD6",
+        "strokeWidth": 2,
+        "shadows": [
+          {
+            "x": 0,
+            "y": 8,
+            "blur": 20,
+            "spread": 0,
+            "color": "#04327580"
+          },
+          {
+            "inset": true,
+            "x": 0,
+            "y": 12,
+            "blur": 24,
+            "spread": 0,
+            "color": "#FFFFFF29"
+          },
+          {
+            "inset": true,
+            "x": 1,
+            "y": 0,
+            "blur": 0,
+            "spread": 0,
+            "color": "#8CAAD6"
+          },
+          {
+            "inset": true,
+            "x": -1,
+            "y": 0,
+            "blur": 0,
+            "spread": 0,
+            "color": "#8CAAD6"
+          },
+          {
+            "inset": true,
+            "x": 0,
+            "y": -2,
+            "blur": 0,
+            "spread": 0,
+            "color": "#FFFFFFB3"
+          }
+        ],
+        "width": 520,
+        "height": 240
+      }
+    },
+    {
+      "id": "shadow-sampleTvVideoScheduleLiveSurface",
+      "title": "kidsTheme: sampleTvVideoScheduleLiveSurface",
+      "classification": "approximate",
+      "notes": "Effect has no blur/inset fields. Candidate deliberately shows hard outer layers only. Pinned generator also skips authored inset shadows.",
+      "reference": {
+        "views": {
+          "base": [
+            {
+              "subType": "Poster",
+              "loadDisplayMode": "scaleToFill",
+              "width": 576,
+              "height": 296,
+              "translation": [
+                -28,
+                -12
+              ],
+              "uri": "pkg:/assets/images/rigs/effect-recipes/2100ee3efdc2609985b61a3b.9.png"
+            }
+          ]
+        }
+      },
+      "candidate": {
+        "views": {
+          "base": [
+            {
+              "subType": "Rectangle",
+              "width": 520,
+              "height": 240,
+              "translation": [
+                0,
+                16
+              ],
+              "color": "#F0443866",
+              "effectStyleKey": "recipeShadow-sampleTvVideoScheduleLiveSurface-0"
+            },
+            {
+              "subType": "Rectangle",
+              "width": 520,
+              "height": 240,
+              "color": "#FFFFFF26",
+              "effectStyleKey": "recipeShape-sampleTvVideoScheduleLiveSurface"
+            }
+          ]
+        }
+      },
+      "source": {
+        "kind": "roundRect",
+        "fillColor": "#FFFFFF26",
+        "cornerRadius": 16,
+        "strokeColor": "#8CAAD6",
+        "strokeWidth": 2,
+        "shadows": [
+          {
+            "x": 0,
+            "y": 16,
+            "blur": 28,
+            "spread": 0,
+            "color": "#F0443866"
+          },
+          {
+            "inset": true,
+            "x": 0,
+            "y": 12,
+            "blur": 24,
+            "spread": 0,
+            "color": "#FFFFFF29"
+          },
+          {
+            "inset": true,
+            "x": 1,
+            "y": 0,
+            "blur": 0,
+            "spread": 0,
+            "color": "#8CAAD6"
+          },
+          {
+            "inset": true,
+            "x": -1,
+            "y": 0,
+            "blur": 0,
+            "spread": 0,
+            "color": "#8CAAD6"
+          },
+          {
+            "inset": true,
+            "x": 0,
+            "y": -2,
+            "blur": 0,
+            "spread": 0,
+            "color": "#FFFFFFB3"
+          }
+        ],
+        "width": 520,
+        "height": 240
+      }
+    },
+    {
+      "id": "shadow-sampleShortsWatchButton",
+      "title": "standardTheme: sampleShortsWatchButton",
+      "classification": "unsupported-authored",
+      "notes": "Effect has no blur/inset fields. Candidate deliberately shows hard outer layers only. Pinned generator also skips authored inset shadows.",
+      "reference": {
+        "views": {
+          "base": [
+            {
+              "subType": "Poster",
+              "loadDisplayMode": "scaleToFill",
+              "width": 520,
+              "height": 240,
+              "translation": [
+                0,
+                0
+              ],
+              "uri": "pkg:/assets/images/rigs/effect-recipes/9b2e6b2fe780bf7ad7f68444.9.png"
+            }
+          ]
+        }
+      },
+      "candidate": {
+        "views": {
+          "base": [
+            {
+              "subType": "Rectangle",
+              "width": 520,
+              "height": 240,
+              "color": "#41414166",
+              "effectStyleKey": "recipeShape-sampleShortsWatchButton"
+            }
+          ]
+        }
+      },
+      "source": {
+        "kind": "roundRect",
+        "fillColor": "#41414166",
+        "cornerRadius": 40,
+        "strokeColor": "#0646A54D",
+        "strokeWidth": 2,
+        "shadows": [
+          {
+            "inset": true,
+            "x": 0,
+            "y": 16,
+            "blur": 32,
+            "spread": 0,
+            "color": "#FFFFFF29"
+          },
+          {
+            "inset": true,
+            "x": 2,
+            "y": 0,
+            "blur": 0,
+            "spread": 0,
+            "color": "#03275BA3"
+          },
+          {
+            "inset": true,
+            "x": -2,
+            "y": 0,
+            "blur": 0,
+            "spread": 0,
+            "color": "#03275BA3"
+          },
+          {
+            "inset": true,
+            "x": 0,
+            "y": -4,
+            "blur": 0,
+            "spread": 0,
+            "color": "#FFFFFF7A"
+          },
+          {
+            "inset": true,
+            "x": 0,
+            "y": 4,
+            "blur": 0,
+            "spread": 0,
+            "color": "#FFFFFF7A"
+          }
+        ],
+        "width": 520,
+        "height": 240
+      }
+    },
+    {
+      "id": "launch-radial-anchored",
+      "title": "Launch radial / anchored",
+      "classification": "approximate",
+      "notes": "Same independent circle/fill centres and opacity. Right omits Gaussian blur (28.8 px); Effect cannot express that filter.",
+      "reference": {
+        "views": {
+          "base": [
+            {
+              "subType": "Poster",
+              "loadDisplayMode": "scaleToFill",
+              "width": 570,
+              "height": 320,
+              "uri": "pkg:/assets/images/rigs/effect-recipes/launch-radial-anchored.png"
+            }
+          ]
+        }
+      },
+      "candidate": {
+        "views": {
+          "base": [
+            {
+              "subType": "Group",
+              "clippingRect": [
+                0,
+                0,
+                570,
+                320
+              ],
+              "children": [
+                {
+                  "subType": "Rectangle",
+                  "width": 570,
+                  "height": 320,
+                  "color": "#00000000",
+                  "effectStyleKey": "recipeBackdropBase"
+                },
+                {
+                  "subType": "Rectangle",
+                  "translation": [
+                    -84.4,
+                    89.6
+                  ],
+                  "width": 396.8,
+                  "height": 396.8,
+                  "color": "#00000000",
+                  "opacity": 0.62,
+                  "effectStyleKey": "recipe-launch-radial-anchored"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "source": {
+        "type": "radial",
+        "placement": "anchored",
+        "center": {
+          "x": 0.2,
+          "y": 0.9
+        },
+        "radius": 0.62,
+        "fill": {
+          "center": {
+            "x": 0.3,
+            "y": -0.25
+          },
+          "radius": 1.35
+        },
+        "opacity": 0.62,
+        "blur": 0.09,
+        "stops": [
+          {
+            "color": "#0646A5",
+            "position": 0
+          },
+          {
+            "color": "#8CAAD6",
+            "position": 0.322115
+          },
+          {
+            "color": "#72B5FC",
+            "position": 0.764423
+          },
+          {
+            "color": "#EAEFFB",
+            "position": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "launch-radial-floating",
+      "title": "Launch radial / floating",
+      "classification": "approximate",
+      "notes": "Same independent circle/fill centres and opacity. Right omits Gaussian blur (28.8 px); Effect cannot express that filter.",
+      "reference": {
+        "views": {
+          "base": [
+            {
+              "subType": "Poster",
+              "loadDisplayMode": "scaleToFill",
+              "width": 570,
+              "height": 320,
+              "uri": "pkg:/assets/images/rigs/effect-recipes/launch-radial-floating.png"
+            }
+          ]
+        }
+      },
+      "candidate": {
+        "views": {
+          "base": [
+            {
+              "subType": "Group",
+              "clippingRect": [
+                0,
+                0,
+                570,
+                320
+              ],
+              "children": [
+                {
+                  "subType": "Rectangle",
+                  "width": 570,
+                  "height": 320,
+                  "color": "#00000000",
+                  "effectStyleKey": "recipeBackdropBase"
+                },
+                {
+                  "subType": "Rectangle",
+                  "translation": [
+                    143.6,
+                    -38.400000000000006
+                  ],
+                  "width": 396.8,
+                  "height": 396.8,
+                  "color": "#00000000",
+                  "opacity": 0.62,
+                  "effectStyleKey": "recipe-launch-radial-floating"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "source": {
+        "type": "radial",
+        "placement": "floating",
+        "center": {
+          "x": 0.6,
+          "y": 0.5
+        },
+        "radius": 0.62,
+        "fill": {
+          "center": {
+            "x": 0.3,
+            "y": -0.25
+          },
+          "radius": 1.35
+        },
+        "opacity": 0.62,
+        "blur": 0.09,
+        "stops": [
+          {
+            "color": "#0646A5",
+            "position": 0
+          },
+          {
+            "color": "#8CAAD6",
+            "position": 0.322115
+          },
+          {
+            "color": "#72B5FC",
+            "position": 0.764423
+          },
+          {
+            "color": "#EAEFFB",
+            "position": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "launch-mesh-anchored",
+      "title": "Launch mesh / anchored",
+      "classification": "approximate",
+      "notes": "Same independent circle/fill centres and opacity. Right omits Gaussian blur (28.8 px); Effect cannot express that filter.",
+      "reference": {
+        "views": {
+          "base": [
+            {
+              "subType": "Poster",
+              "loadDisplayMode": "scaleToFill",
+              "width": 570,
+              "height": 320,
+              "uri": "pkg:/assets/images/rigs/effect-recipes/launch-mesh-anchored.png"
+            }
+          ]
+        }
+      },
+      "candidate": {
+        "views": {
+          "base": [
+            {
+              "subType": "Group",
+              "clippingRect": [
+                0,
+                0,
+                570,
+                320
+              ],
+              "children": [
+                {
+                  "subType": "Rectangle",
+                  "width": 570,
+                  "height": 320,
+                  "color": "#00000000",
+                  "effectStyleKey": "recipeBackdropBase"
+                },
+                {
+                  "subType": "Rectangle",
+                  "translation": [
+                    -84.4,
+                    89.6
+                  ],
+                  "width": 396.8,
+                  "height": 396.8,
+                  "color": "#00000000",
+                  "opacity": 0.62,
+                  "effectStyleKey": "recipe-launch-mesh-anchored"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "source": {
+        "type": "mesh",
+        "placement": "anchored",
+        "center": {
+          "x": 0.2,
+          "y": 0.9
+        },
+        "radius": 0.62,
+        "fill": {
+          "center": {
+            "x": 0.3,
+            "y": -0.25
+          },
+          "radius": 1.35
+        },
+        "opacity": 0.62,
+        "blur": 0.09,
+        "stops": [
+          {
+            "color": "#0646A5",
+            "position": 0
+          },
+          {
+            "color": "#8CAAD6",
+            "position": 0.322115
+          },
+          {
+            "color": "#72B5FC",
+            "position": 0.764423
+          },
+          {
+            "color": "#EAEFFB",
+            "position": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "launch-mesh-floating",
+      "title": "Launch mesh / floating",
+      "classification": "approximate",
+      "notes": "Same independent circle/fill centres and opacity. Right omits Gaussian blur (28.8 px); Effect cannot express that filter.",
+      "reference": {
+        "views": {
+          "base": [
+            {
+              "subType": "Poster",
+              "loadDisplayMode": "scaleToFill",
+              "width": 570,
+              "height": 320,
+              "uri": "pkg:/assets/images/rigs/effect-recipes/launch-mesh-floating.png"
+            }
+          ]
+        }
+      },
+      "candidate": {
+        "views": {
+          "base": [
+            {
+              "subType": "Group",
+              "clippingRect": [
+                0,
+                0,
+                570,
+                320
+              ],
+              "children": [
+                {
+                  "subType": "Rectangle",
+                  "width": 570,
+                  "height": 320,
+                  "color": "#00000000",
+                  "effectStyleKey": "recipeBackdropBase"
+                },
+                {
+                  "subType": "Rectangle",
+                  "translation": [
+                    143.6,
+                    -38.400000000000006
+                  ],
+                  "width": 396.8,
+                  "height": 396.8,
+                  "color": "#00000000",
+                  "opacity": 0.62,
+                  "effectStyleKey": "recipe-launch-mesh-floating"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "source": {
+        "type": "mesh",
+        "placement": "floating",
+        "center": {
+          "x": 0.6,
+          "y": 0.5
+        },
+        "radius": 0.62,
+        "fill": {
+          "center": {
+            "x": 0.3,
+            "y": -0.25
+          },
+          "radius": 1.35
+        },
+        "opacity": 0.62,
+        "blur": 0.09,
+        "stops": [
+          {
+            "color": "#0646A5",
+            "position": 0
+          },
+          {
+            "color": "#8CAAD6",
+            "position": 0.322115
+          },
+          {
+            "color": "#72B5FC",
+            "position": 0.764423
+          },
+          {
+            "color": "#EAEFFB",
+            "position": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "tv-linear",
+      "title": "TV linear",
+      "classification": "candidate",
+      "notes": "Existing producer, outlines=false to isolate shader geometry. Outlines remain artwork. Candidate omits the authored Gaussian blur.",
+      "reference": {
+        "views": {
+          "base": [
+            {
+              "subType": "Poster",
+              "loadDisplayMode": "scaleToFill",
+              "width": 570,
+              "height": 320,
+              "uri": "pkg:/assets/images/rigs/effect-recipes/tv-linear.png"
+            }
+          ]
+        }
+      },
+      "candidate": {
+        "views": {
+          "base": [
+            {
+              "subType": "Rectangle",
+              "width": 570,
+              "height": 320,
+              "color": "#00000000",
+              "effectStyleKey": "recipeBackdropBase"
+            }
+          ]
+        }
+      },
+      "source": {
+        "background": {
+          "surface": "#EAEFFB",
+          "shape1": "#0646A5",
+          "shape2": "#8CAAD6",
+          "shape3": "#72B5FC",
+          "shape4": "#EAEFFB"
+        },
+        "backgroundRecipe": {
+          "type": "linear",
+          "surfaceSource": "theme",
+          "surface": "#EAEFFB",
+          "opacity": 1,
+          "blur": 0,
+          "positions": [
+            0,
+            0.33,
+            0.66,
+            1
+          ],
+          "outlines": false
+        },
+        "gradient": [
+          {
+            "color": "#0646A5",
+            "position": 0
+          },
+          {
+            "color": "#8CAAD6",
+            "position": 0.322115
+          },
+          {
+            "color": "#72B5FC",
+            "position": 0.764423
+          },
+          {
+            "color": "#EAEFFB",
+            "position": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "tv-soft-orbit",
+      "title": "TV soft-orbit",
+      "classification": "approximate",
+      "notes": "Existing producer, outlines=false to isolate shader geometry. Outlines remain artwork. Candidate omits the authored Gaussian blur.",
+      "reference": {
+        "views": {
+          "base": [
+            {
+              "subType": "Poster",
+              "loadDisplayMode": "scaleToFill",
+              "width": 570,
+              "height": 320,
+              "uri": "pkg:/assets/images/rigs/effect-recipes/tv-soft-orbit.png"
+            }
+          ]
+        }
+      },
+      "candidate": {
+        "views": {
+          "base": [
+            {
+              "subType": "Rectangle",
+              "width": 570,
+              "height": 320,
+              "color": "#E6EDF6"
+            },
+            {
+              "subType": "Group",
+              "clippingRect": [
+                0,
+                0,
+                570,
+                320
+              ],
+              "children": [
+                {
+                  "subType": "Rectangle",
+                  "width": 510.328125,
+                  "height": 510.328125,
+                  "translation": [
+                    29.6875,
+                    -92.921875
+                  ],
+                  "color": "#00000000",
+                  "opacity": 0.3072,
+                  "effectStyleKey": "recipe-tv-soft-orbit"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "source": {
+        "background": {
+          "surface": "#E6EDF6",
+          "shape1": "#0646A5",
+          "shape2": "#8CAAD6",
+          "shape3": "#72B5FC",
+          "shape4": "#EAEFFB"
+        },
+        "backgroundRecipe": {
+          "type": "soft-orbit",
+          "surfaceSource": "theme",
+          "surface": "#E6EDF6",
+          "opacity": 0.3072,
+          "blur": 48,
+          "positions": [
+            0,
+            0.322115,
+            0.764423,
+            1
+          ],
+          "outlines": false
+        },
+        "gradient": [
+          {
+            "color": "#0646A5",
+            "position": 0
+          },
+          {
+            "color": "#8CAAD6",
+            "position": 0.322115
+          },
+          {
+            "color": "#72B5FC",
+            "position": 0.764423
+          },
+          {
+            "color": "#EAEFFB",
+            "position": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "tv-onboarding-orbit",
+      "title": "TV onboarding-orbit",
+      "classification": "approximate",
+      "notes": "Existing producer, outlines=false to isolate shader geometry. Outlines remain artwork. Candidate omits the authored Gaussian blur.",
+      "reference": {
+        "views": {
+          "base": [
+            {
+              "subType": "Poster",
+              "loadDisplayMode": "scaleToFill",
+              "width": 570,
+              "height": 320,
+              "uri": "pkg:/assets/images/rigs/effect-recipes/tv-onboarding-orbit.png"
+            }
+          ]
+        }
+      },
+      "candidate": {
+        "views": {
+          "base": [
+            {
+              "subType": "Rectangle",
+              "width": 570,
+              "height": 320,
+              "color": "#E6EDF6"
+            },
+            {
+              "subType": "Group",
+              "clippingRect": [
+                0,
+                0,
+                570,
+                320
+              ],
+              "children": [
+                {
+                  "subType": "Rectangle",
+                  "width": 510.328125,
+                  "height": 510.328125,
+                  "translation": [
+                    29.6875,
+                    -92.921875
+                  ],
+                  "color": "#00000000",
+                  "opacity": 0.3072,
+                  "effectStyleKey": "recipe-tv-onboarding-orbit"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "source": {
+        "background": {
+          "surface": "#E6EDF6",
+          "shape1": "#0646A5",
+          "shape2": "#8CAAD6",
+          "shape3": "#72B5FC",
+          "shape4": "#EAEFFB"
+        },
+        "backgroundRecipe": {
+          "type": "onboarding-orbit",
+          "surfaceSource": "theme",
+          "surface": "#E6EDF6",
+          "opacity": 0.3072,
+          "blur": 53.617,
+          "positions": [
+            0,
+            0.322115,
+            0.764423,
+            1
+          ],
+          "outlines": false
+        },
+        "gradient": [
+          {
+            "color": "#0646A5",
+            "position": 0
+          },
+          {
+            "color": "#8CAAD6",
+            "position": 0.322115
+          },
+          {
+            "color": "#72B5FC",
+            "position": 0.764423
+          },
+          {
+            "color": "#EAEFFB",
+            "position": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "tv-header-glow",
+      "title": "TV header-glow",
+      "classification": "approximate",
+      "notes": "Existing producer, outlines=false to isolate shader geometry. Outlines remain artwork. Candidate omits the authored Gaussian blur.",
+      "reference": {
+        "views": {
+          "base": [
+            {
+              "subType": "Poster",
+              "loadDisplayMode": "scaleToFill",
+              "width": 570,
+              "height": 320,
+              "uri": "pkg:/assets/images/rigs/effect-recipes/tv-header-glow.png"
+            }
+          ]
+        }
+      },
+      "candidate": {
+        "views": {
+          "base": [
+            {
+              "subType": "Rectangle",
+              "width": 570,
+              "height": 320,
+              "color": "#EAEFFB"
+            },
+            {
+              "subType": "Group",
+              "clippingRect": [
+                0,
+                0,
+                570,
+                320
+              ],
+              "children": [
+                {
+                  "subType": "Rectangle",
+                  "width": 510.328125,
+                  "height": 510.328125,
+                  "translation": [
+                    29.6875,
+                    -92.921875
+                  ],
+                  "color": "#00000000",
+                  "opacity": 1,
+                  "effectStyleKey": "recipe-tv-header-glow"
+                }
+              ]
+            },
+            {
+              "subType": "Rectangle",
+              "width": 570,
+              "height": 43.9375,
+              "color": "#00000000",
+              "effectStyleKey": "recipe-tv-fade-top"
+            },
+            {
+              "subType": "Rectangle",
+              "width": 57.59375,
+              "height": 320,
+              "color": "#00000000",
+              "effectStyleKey": "recipe-tv-fade-side"
+            }
+          ]
+        }
+      },
+      "source": {
+        "background": {
+          "surface": "#EAEFFB",
+          "shape1": "#0646A5",
+          "shape2": "#8CAAD6",
+          "shape3": "#72B5FC",
+          "shape4": "#EAEFFB"
+        },
+        "backgroundRecipe": {
+          "type": "header-glow",
+          "surfaceSource": "theme",
+          "surface": "#EAEFFB",
+          "opacity": 1,
+          "blur": 32,
+          "positions": [
+            0.15,
+            0.45,
+            0.75,
+            1
+          ],
+          "outlines": false
+        },
+        "gradient": [
+          {
+            "color": "#0646A5",
+            "position": 0
+          },
+          {
+            "color": "#8CAAD6",
+            "position": 0.322115
+          },
+          {
+            "color": "#72B5FC",
+            "position": 0.764423
+          },
+          {
+            "color": "#EAEFFB",
+            "position": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "shorts-viewport",
+      "title": "Stationary Shorts viewport while posters move",
+      "classification": "unsupported-subtree",
+      "notes": "Left keeps the fixed rounded mask. Right rounds each moving image; their moving corners cannot clip the stationary viewport.",
+      "reference": {
+        "views": {
+          "base": [
+            {
+              "subType": "MaskGroup",
+              "maskUri": "pkg:/assets/images/rigs/effect-recipes/788338be2654f139ea4a91e1-mask.png",
+              "maskSize": [
+                570,
+                320
+              ],
+              "clippingRect": [
+                0,
+                0,
+                570,
+                320
+              ],
+              "children": [
+                {
+                  "subType": "Group",
+                  "id": "referenceMoving",
+                  "children": [
+                    {
+                      "subType": "Poster",
+                      "loadDisplayMode": "scaleToFill",
+                      "id": "image",
+                      "width": 570,
+                      "height": 320,
+                      "uri": "pkg:/assets/images/rigs/paris.jpg"
+                    },
+                    {
+                      "subType": "Poster",
+                      "loadDisplayMode": "scaleToFill",
+                      "id": "incoming",
+                      "width": 570,
+                      "height": 320,
+                      "uri": "pkg:/assets/images/rigs/paris.jpg",
+                      "translation": [
+                        570,
+                        0
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "normal": {
+            "referenceMoving": {
+              "translation": [
+                0,
+                0
+              ]
+            }
+          },
+          "focused": {
+            "referenceMoving": {
+              "translation": [
+                -285,
+                0
+              ]
+            }
+          }
+        }
+      },
+      "candidate": {
+        "views": {
+          "base": [
+            {
+              "subType": "Group",
+              "clippingRect": [
+                0,
+                0,
+                570,
+                320
+              ],
+              "children": [
+                {
+                  "subType": "Group",
+                  "id": "candidateMoving",
+                  "children": [
+                    {
+                      "subType": "Poster",
+                      "loadDisplayMode": "scaleToFill",
+                      "id": "image",
+                      "width": 570,
+                      "height": 320,
+                      "uri": "pkg:/assets/images/rigs/paris.jpg",
+                      "effectStyleKey": "recipeRound"
+                    },
+                    {
+                      "subType": "Poster",
+                      "loadDisplayMode": "scaleToFill",
+                      "id": "incoming",
+                      "width": 570,
+                      "height": 320,
+                      "uri": "pkg:/assets/images/rigs/paris.jpg",
+                      "translation": [
+                        570,
+                        0
+                      ],
+                      "effectStyleKey": "recipeRound"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "normal": {
+            "candidateMoving": {
+              "translation": [
+                0,
+                0
+              ]
+            }
+          },
+          "focused": {
+            "candidateMoving": {
+              "translation": [
+                -285,
+                0
+              ]
+            }
+          }
+        }
+      },
+      "source": {
+        "width": 570,
+        "height": 320,
+        "radius": 40
+      }
+    }
+  ]
+}

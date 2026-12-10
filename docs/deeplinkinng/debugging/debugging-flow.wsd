@@ -1,0 +1,30 @@
+' filepath: ../../../docs/remote-debug-sequence.puml
+@startuml
+actor Developer
+participant "DebugPanel" as DP
+participant "IWebSocketClient" as WS
+participant "IRemoteDebugClient" as RDC
+participant "BaseApp" as BA
+
+Developer -> DP : Open debug panel
+DP -> WS : Connect()
+WS -> RDC : on_send({ "type": "CONNECT" })
+RDC -> DP : Debug session connected
+
+Developer -> DP : Send debug command (e.g. EVALUATE)
+DP -> RDC : sendDebugCommand(command)
+RDC -> WS : send(command as JSON)
+WS -> BA : on_send(command as JSON)
+BA -> BA : executeDebugCommand(command)
+BA -> WS : send(response as JSON)
+WS -> RDC : on_send(response as JSON)
+RDC -> DP : onDebugMessage(response)
+
+note right of DP
+Loop for each debug event:
+- User sends command
+- App executes and responds
+- Panel receives and displays result
+end note
+
+@enduml

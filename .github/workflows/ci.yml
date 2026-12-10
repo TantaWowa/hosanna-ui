@@ -1,0 +1,333 @@
+name: CI-Workflow
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  proof-artifacts:
+    name: No committed proof artifacts
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reject committed proof artifacts
+        run: python3 scripts/check-proof-artifacts.py
+
+  build:
+    needs: proof-artifacts
+    runs-on: ubuntu-latest
+    outputs:
+      framework_regressions: ${{ steps.scope.outputs.framework_regressions }}
+      web_performance: ${{ steps.scope.outputs.web_performance }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+
+      - name: Select validation scope before installation
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: node scripts/monorepo.mjs plan --root --base="$BASE_SHA" --head="$HEAD_SHA"
+
+      - name: Install dependencies
+        if: steps.scope.outputs.framework_build == 'true'
+        run: npm ci --no-audit --no-fund --cache ~/.npm
+        env:
+          NODE_OPTIONS: '--max-old-space-size=4096'
+
+      - name: Build and link the candidate monorepo toolchain
+        if: steps.scope.outputs.framework_build == 'true'
+        run: npm run monorepo:bootstrap
+
+      - name: Run strict SDK consumer smoke test
+        if: steps.scope.outputs.framework_build == 'true'
+        run: npm run test:strict-sdk-consumer
+
+      - name: Run linter
+        if: steps.scope.outputs.framework_build == 'true'
+        run: npm run lint
+
+      - name: Run tests
+        if: steps.scope.outputs.framework_build == 'true'
+        # Keep the hosted validation job within a predictable memory envelope.
+        # Local macOS runs keep the leaf runner's four-worker default.
+        run: npm test
+        env:
+          HOSANNA_TEST_WORKERS: '2'
+
+  framework-regressions:
+    name: Framework regressions
+    needs: build
+    uses: ./.github/workflows/framework-regressions.yml
+    with:
+      full: false
+      selected: ${{ needs.build.outputs.framework_regressions == 'true' }}
+      base_sha: ${{ github.event.pull_request.base.sha }}
+      head_sha: ${{ github.sha }}
+
+  web-performance:
+    name: Web performance
+    needs: build
+    runs-on: ubuntu-latest
+    # The full suite runs nine scenarios with four captures each. A clean
+    # capture retry must not turn a valid run into a job-level timeout.
+    timeout-minutes: 90
+    outputs:
+      full-suite-matched: ${{ steps.actions.outputs.matched }}
+    env:
+      PERF_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+
+      - name: Install dependencies
+        if: needs.build.outputs.web_performance == 'true'
+        run: npm ci --no-audit --no-fund --cache ~/.npm
+        env:
+          NODE_OPTIONS: '--max-old-space-size=4096'
+
+      - name: Build and link the candidate monorepo toolchain
+        if: needs.build.outputs.web_performance == 'true'
+        run: npm run monorepo:bootstrap
+
+      - name: Select project actions
+        id: actions
+        if: needs.build.outputs.web_performance == 'true'
+        run: npx hst ci:project-actions --base="$PERF_BASE_SHA" --head="$GITHUB_SHA"
+
+      - name: Select Web performance work
+        id: performance
+        env:
+          FULL_SUITE_MATCHED: ${{ steps.actions.outputs.matched || 'false' }}
+        run: node scripts/framework-regression-plan.mjs --web-performance --base="$PERF_BASE_SHA" --head="$GITHUB_SHA" --project-actions-matched="$FULL_SUITE_MATCHED" --github-output
+
+      - name: Initialize performance summary
+        env:
+          PERFORMANCE_MODE: ${{ steps.performance.outputs.mode }}
+          MATCHED_RULES: ${{ steps.actions.outputs.matched_rules }}
+        run: |
+          if [[ "$PERFORMANCE_MODE" == "project-actions" ]]; then
+            {
+              echo "# ⚠️ CollectionView performance review required"
+              echo
+              echo "A successful check means the benchmark produced valid measurements. It does **not** mean every performance difference is acceptable."
+              echo
+              echo "- **Suite:** Full CollectionView Web suite"
+              echo "- **Reason:** Matched project rules: $MATCHED_RULES"
+              echo "- **Baseline:** \`$PERF_BASE_SHA\`"
+              echo "- **Candidate:** \`$GITHUB_SHA\`"
+              echo
+              echo "> Review the comparison reports below before merging."
+            } >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$PERFORMANCE_MODE" == "minimum" ]]; then
+            {
+              echo "# CollectionView performance smoke comparison"
+              echo
+              echo "No full-suite performance rule matched. Human performance acknowledgment is **not required** for this change."
+              echo
+              echo "- **Suite:** Minimum Web smoke comparison"
+              echo "- **Reason:** Web runtime or benchmark inputs changed without a full-suite rule match"
+              echo "- **Baseline:** \`$PERF_BASE_SHA\`"
+              echo "- **Candidate:** \`$GITHUB_SHA\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            {
+              echo "# Web performance comparison skipped"
+              echo
+              echo "No Web runtime or benchmark inputs changed and no project performance rule matched."
+              echo "Human performance acknowledgment is **not required** for this change."
+              echo
+              echo "- **Baseline:** \`$PERF_BASE_SHA\`"
+              echo "- **Candidate:** \`$GITHUB_SHA\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Install benchmark browser
+        if: steps.performance.outputs.matched == 'true'
+        timeout-minutes: 10
+        env:
+          # Reuse the downloaded headless browser within this hosted job.
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.tool_cache }}/playwright
+        run: |
+          mkdir -p "$PLAYWRIGHT_BROWSERS_PATH"
+          ls -ld "$PLAYWRIGHT_BROWSERS_PATH"
+          df -h "$PLAYWRIGHT_BROWSERS_PATH"
+          npx playwright install --with-deps --only-shell chromium
+
+      - name: Run minimum Web performance comparison
+        if: steps.performance.outputs.mode == 'minimum'
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.tool_cache }}/playwright
+        run: npm run perf:web -- --scenario=cv-vertical-longpress-fixed --baseline-ref="$PERF_BASE_SHA"
+
+      - name: Run matched project actions
+        if: steps.performance.outputs.mode == 'project-actions'
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.tool_cache }}/playwright
+        run: npx hst ci:project-actions --base="$PERF_BASE_SHA" --head="$GITHUB_SHA" --run
+
+      - name: Mark results for human review
+        if: steps.actions.outputs.matched == 'true' && success()
+        run: echo "::warning title=Performance review required::Performance measurements completed successfully. Review the workflow summary before merging."
+
+      - name: Upload Web performance results
+        if: always() && steps.performance.outputs.matched == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-performance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: test-results/performance/*.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  performance-review:
+    name: Update performance review
+    needs: web-performance
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+      statuses: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Mark performance acknowledgment as not required
+        if: needs.web-performance.outputs.full-suite-matched != 'true'
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const path = require('node:path');
+            const { createStateMarker } = require(path.join(process.env.GITHUB_WORKSPACE, '.github/scripts/performance-review-gate.cjs'));
+            const marker = '<!-- hosanna-collection-view-performance-review -->';
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const headSha = context.payload.pull_request.head.sha;
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              ...context.repo, issue_number: context.issue.number, per_page: 100,
+            });
+            const existing = comments.find(comment => comment.user?.type === 'Bot' && comment.body?.includes(marker));
+            if (existing) {
+              const reviewState = {
+                sha: headSha, runId: context.runId, runUrl,
+                completedAt: new Date().toISOString(), required: false,
+              };
+              await github.rest.issues.updateComment({
+                ...context.repo, comment_id: existing.id,
+                body: `${marker}\n${createStateMarker(reviewState)}\nFull performance review is not required for this revision. [View the selection summary](${runUrl}).`,
+              });
+            }
+            await github.rest.repos.createCommitStatus({
+              ...context.repo,
+              sha: headSha,
+              state: 'success',
+              context: 'Performance results reviewed',
+              description: 'Full performance review is not required for these changes',
+              target_url: runUrl,
+            });
+            try {
+              await github.rest.issues.removeLabel({
+                ...context.repo, issue_number: context.issue.number,
+                name: 'performance-review-required',
+              });
+            } catch (error) {
+              if (error.status !== 404) throw error;
+            }
+
+      - name: Add full-suite PR review notice
+        if: needs.web-performance.outputs.full-suite-matched == 'true'
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const path = require('node:path');
+            const { createStateMarker } = require(path.join(process.env.GITHUB_WORKSPACE, '.github/scripts/performance-review-gate.cjs'));
+            const marker = '<!-- hosanna-collection-view-performance-review -->';
+            const label = 'performance-review-required';
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const headSha = context.payload.pull_request.head.sha;
+            const reviewState = {
+              sha: headSha,
+              runId: context.runId,
+              runUrl,
+              completedAt: new Date().toISOString(),
+            };
+            const body = `${marker}
+            ${createStateMarker(reviewState)}
+            ## ⚠️ Performance review required
+
+            The full CollectionView Web performance suite completed successfully.
+
+            A successful check means the benchmark produced valid measurements; it does **not** mean every performance difference is acceptable.
+
+            Open the workflow run and select **Summary** to review the scenario overview and expandable metric tables. The command log is intended only for troubleshooting.
+
+            [Review the performance Summary](${runUrl}), then approve this revision as a selected PR reviewer. An approval submitted before these measurements does not acknowledge them.`;
+
+            await github.rest.repos.createCommitStatus({
+              ...context.repo,
+              sha: headSha,
+              state: 'pending',
+              context: 'Performance results reviewed',
+              description: 'Awaiting approval from a selected PR reviewer',
+              target_url: runUrl,
+            });
+
+            try {
+              await github.rest.issues.getLabel({ ...context.repo, name: label });
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              await github.rest.issues.createLabel({
+                ...context.repo,
+                name: label,
+                color: 'FBCA04',
+                description: 'Performance measurements require human review',
+              });
+            }
+            await github.rest.issues.addLabels({
+              ...context.repo,
+              issue_number: context.issue.number,
+              labels: [label],
+            });
+
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              ...context.repo,
+              issue_number: context.issue.number,
+              per_page: 100,
+            });
+            const existing = comments.find(comment => comment.user?.type === 'Bot' && comment.body?.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ ...context.repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body });
+            }

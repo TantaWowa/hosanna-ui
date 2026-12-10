@@ -1,0 +1,26 @@
+{
+  "entryPoints": ["./src/shared"],
+  "out": "./static/api",
+  "includeVersion": false,
+  "excludePrivate": false,
+  "excludeExternals": false,
+  "excludeProtected": true,
+  "visibilityFilters": {
+    "protected": false,
+    "private": false,
+    "inherited": true,
+    "external": false
+  },
+  "exclude": [
+    "**/*-generated-struct.ts",
+    "node_modules/**/*",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "**/*.spec.ts",
+    "**/*.spec.tsx",
+    "**/__tests__/**",
+    "**/test/**"
+  ],
+  "tsconfig": "./tsconfig.typedoc.json",
+  "entryPointStrategy": "expand"
+}

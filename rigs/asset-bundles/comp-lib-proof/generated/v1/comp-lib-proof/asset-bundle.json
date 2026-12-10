@@ -1,0 +1,51 @@
+{
+  "bundleId": "comp-lib-proof",
+  "cacheBundleId": "comp-lib-proof",
+  "version": "sha256:abb257163ecc9eafcff115dc200d2be15d43154c7bc4599854fd7cb26ee42632",
+  "assets": [
+    {
+      "key": "font",
+      "url": "/asset-bundles/comp-lib-proof/fraunces-italic.ttf",
+      "fileName": "fraunces-italic.ttf",
+      "required": true,
+      "size": 46700,
+      "crc32": 2124702981
+    },
+    {
+      "key": "image",
+      "url": "/asset-bundles/comp-lib-proof/quadrants.png",
+      "fileName": "quadrants.png",
+      "required": true,
+      "size": 1313,
+      "crc32": -2064248439
+    },
+    {
+      "key": "license",
+      "url": "/asset-bundles/comp-lib-proof/OFL.txt",
+      "fileName": "OFL.txt",
+      "required": true,
+      "size": 4391,
+      "crc32": 1852821889
+    },
+    {
+      "key": "proof-a",
+      "url": "/asset-bundles/comp-lib-proof/proof-a.txt",
+      "fileName": "proof-a.txt",
+      "required": true,
+      "size": 29,
+      "crc32": -622710296
+    },
+    {
+      "key": "proof-b",
+      "url": "/asset-bundles/comp-lib-proof/proof-b.txt",
+      "fileName": "proof-b.txt",
+      "required": true,
+      "size": 29,
+      "crc32": -238067157
+    }
+  ],
+  "compLib": {
+    "uri": "/asset-bundles/comp-lib-proof/library.zip",
+    "libraryName": "HsAssets4637ffcfb1435192"
+  }
+}

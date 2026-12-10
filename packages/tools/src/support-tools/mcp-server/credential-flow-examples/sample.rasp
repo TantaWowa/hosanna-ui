@@ -1,0 +1,21 @@
+# login flow override.
+# Pass to the exporter via: --credential-flow path/to/this/file.rasp
+# Reserved tokens: LOGIN / PASSWORD are substituted with --login-text / --password-text.
+# Auto-split at text:PASSWORD: lines above are the email half, lines from text:PASSWORD
+# onward are the password half.
+- press: down
+- press: ok
+- press: ok
+- text: LOGIN
+- press: down
+- press: down
+- press: down
+- press: down
+- press: ok
+- text: PASSWORD
+- press: down
+- press: down
+- press: down
+- press: down
+- press: ok
+- press: ok

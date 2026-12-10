@@ -1,0 +1,31 @@
+@startuml
+actor User
+participant "GenericScreen" as Screen
+participant "GenericView" as View
+participant "ContentLoaderTask" as Loader
+participant "Component1" as Comp1
+participant "Component2" as Comp2
+participant "ComponentN" as CompN
+
+User -> Screen: open()
+Screen -> Loader: loadContent()
+Loader -> Screen: contentLoaded(data)
+Screen -> View: render(data)
+View -> Comp1: load()
+Comp1 -> Loader: fetchData()
+Loader -> Comp1: dataForComponent1
+Comp1 -> View: display(dataForComponent1)
+
+View -> Comp2: load()
+Comp2 -> Loader: fetchData()
+Loader -> Comp2: dataForComponent2
+Comp2 -> View: display(dataForComponent2)
+
+... repeat for each component ...
+
+View -> CompN: load()
+CompN -> Loader: fetchData()
+Loader -> CompN: dataForComponentN
+CompN -> View: display(dataForComponentN)
+
+@enduml

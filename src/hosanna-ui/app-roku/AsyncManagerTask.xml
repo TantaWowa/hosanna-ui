@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="AsyncManagerTask" extends="Task" functionName="HosannaTask_execute">
+    <interface>
+        <field id="command" type="assocarray" />
+        <field id="event" type="assocarray" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/components/hs_bridge_core.brs" />
+    <!-- Hosanna script imports for the TASK -->
+    <!-- HOSANNA_SCRIPT_IMPORTS -->
+    <children>
+
+    </children>
+</component>

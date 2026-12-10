@@ -1,0 +1,321 @@
+---
+description: |
+  Living architecture documentation for AI agents. Describes system structure,
+  key abstractions, and architectural decisions. Consult before adding new
+  patterns or modifying system boundaries.
+globs:
+  - "src/**/*.ts"
+  - "assets/**/*.json"
+  - "asset-bundles/**/*.json"
+  - "build-config/**/*.json"
+  - "platforms/*.json"
+alwaysApply: false
+---
+
+# Hosanna UI Architecture Overview
+
+Hosanna UI targets Roku only. The browser runtime emulates Roku for development
+and testing. Host operating systems are tooling environments, not app targets.
+
+## System Layers
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    Application Layer                         │
+│    (Rigs, App Views, Business Logic)                        │
+├─────────────────────────────────────────────────────────────┤
+│                    Framework Layer                           │
+│    (Views, Components, State Management, Animation)         │
+├─────────────────────────────────────────────────────────────┤
+│                    Bridge Layer                              │
+│    (Platform Abstractions, SG API, IOC)                     │
+├─────────────────────────────────────────────────────────────┤
+│                    Platform Layer                            │
+│    (Web DOM emulation, Roku SceneGraph)   │
+└─────────────────────────────────────────────────────────────┘
+```
+
+## Core Modules
+
+| Module                          | Purpose                                              |
+|---------------------------------|------------------------------------------------------|
+| `src/hosanna-ui/`               | Core framework - views, state, lifecycle, animation  |
+| `src/hosanna-ui/views/`         | Component library (controls, primitives, groups)     |
+| `src/hosanna-ui/lib/`           | Utilities, animation, logging, pooling, debugging    |
+| `src/hosanna-ui/async/`         | Async operations, HTTP, command queuing              |
+| `src/hosanna-ui/action/`        | Action management system                             |
+| `src/hosanna-ui/selection/`     | Selection state management                           |
+| `src/hosanna-ui/deeplinking/`   | Deeplink handling                                    |
+| `src/hosanna-bridge-lib/`       | Framework utilities and abstractions            |
+| `src/hosanna-bridge-targets/`   | Platform-specific implementations                    |
+| `src/hosanna-list/`             | High-performance list/collection system              |
+| `src/hosanna-ui-examples/rigs/` | Executable examples and test rigs                    |
+
+## Key Abstractions
+
+### BaseView (`src/hosanna-ui/views/lib/BaseView.ts`)
+- **Purpose**: Base class for all UI components
+- **Responsibilities**: State management, layout, children, lifecycle, renderer updates
+- **When to extend**: Creating any new visual component
+- **Key methods**: `setState()`, `onStateChanged()`, `body()`, `getViews()`, `layoutAt()`
+- **Injected deps**: `viewManager`, `viewBuilder`, `focusManager`, `nodePool`, `instancePool`, `appConfig`
+
+### ViewManager (`src/hosanna-ui/lib/ViewManager.ts`)
+- **Purpose**: Coordinates layout invalidation, measurement, and rendering
+- **When to use**: Accessed via `@inject`, manages view lifecycle
+- **Perf**: Repeated `invalidateViewLayout` for the same view are deduped per tick; `clearViewsWithErrors` clears in one pass (no per-item filter churn). Repeated `invalidateViewState` calls for the same view within a batch are also deduped via `stateDirtyViewsById`, so only the latest pending state for that batch is applied.
+- **Deferred cleanup**: `registerForCleanup(view)` queues views detached during reconciliation or aggregate transitions; `_tick` drains the queue after state and layout and calls `release()` only when `!view.parent` and `viewPhase !== Unmounted` (avoids same-tick re-parent / double-release). `BaseView.release()` returns early if already `Unmounted`.
+
+### ViewBuilder
+- **Purpose**: Declaratively builds view hierarchies from state
+- **Pattern**: Views declare structure via `getViews()`, builder instantiates
+
+### SceneGraph Nodes (ISGNode types)
+- **Purpose**: Platform-abstracted rendering primitives
+- **Location**: `hosanna-bridge-targets/**/sg-api.ts`
+- **Pattern**: Views own renderers (ISGNGroup, ISGNLabel, ISGNPoster, etc.)
+
+### ViewFragmentProvider (`src/hosanna-ui/views/lib/ViewFragmentProvider.ts`)
+- **Purpose**: Style-driven view fragment creation
+- **Pattern**: Maps style keys to view structures
+
+## Decorator System
+
+| Decorator      | Purpose                        | When to use                           |
+|----------------|--------------------------------|---------------------------------------|
+| `@view`        | Mark class as a view component | Every view class                      |
+| `@state`       | Reactive state property        | Properties that trigger re-render     |
+| `@layoutState` | State affecting layout         | Properties that trigger layout recalc |
+| `@inject`      | IOC dependency injection       | Services and managers                 |
+| `@sgField`     | Map to SceneGraph field        | Renderer property binding             |
+| `@hs_struct`   | Mark as serializable struct    | Data transfer objects                 |
+
+## Data Flow
+
+```
+User Input → View State Change → setState()
+    ↓
+ViewManager notified → Layout invalidated
+    ↓
+onStateChanged() → Update renderer (SGNode)
+    ↓
+Platform renders (DOM/SceneGraph/Native)
+```
+
+### State Change Flow Detail
+1. Component calls `this.setState({ prop: newValue })`
+2. State merged, `onStateChanged(changes)` called
+3. View updates renderer properties via sgField mappings
+4. ViewManager schedules layout pass if needed
+5. Platform layer renders updated nodes
+
+## Platform Architecture
+
+### Web (`hosanna-bridge-targets/web/`)
+- DOM-based rendering via fake SceneGraph nodes
+- `WebSGMonoSpaceLabel` implements Roku’s `MonoSpaceLabel` typographic node (monospace font stack on DOM); registered as `monospacelabel` in `WebFactoryFunctions`
+- `WebSGSimpleLabel` implements Roku’s `SimpleLabel` (same DOM behavior as `WebSGLabel`); registered as `simplelabel` in `WebFactoryFunctions`
+- Primary development target
+- Video: HLS via `HlsManager`
+- **Entry**: `src/hosanna-ui/targets/web/app/`
+
+### Roku (`hosanna-bridge-targets/roku/`)
+- BrightScript transpilation via custom compiler
+- Native SceneGraph nodes
+- **Output**: `platforms/roku/`
+- **Entry**: `src/hosanna-ui/targets/roku/app/`
+
+### Common (`hosanna-bridge-targets/common/`)
+- Shared SceneGraph API definitions
+- Platform-agnostic interfaces
+
+## State Management Patterns
+
+1. **Component State**: `@state` decorated properties, local to view
+2. **Layout State**: `@layoutState` for dimension/position affecting state
+3. **Observable Objects**: External state objects views can observe
+4. **Global State**: IOC-injected services for app-wide state
+5. **`HsObservable` / `@observableField`**: `HsObservable` exposes `alwaysNotifyKeys` (record checked by `setField`). On web, `@observableField(true)` in [`hosanna-ui/lib/decorators.ts`](src/hosanna-ui/lib/decorators.ts) generates a setter that writes `this.alwaysNotifyKeys[key] = true` before calling `setField`; the field initializer triggers this during construction. `HsObservable` itself has **no** decorator/metadata awareness. Roku: the compiler emits annotations; web decorator TS (`lib/decorators.ts`) is excluded from the Roku bundle.
+
+**Rule**: Never set state inside render cycles or animation ticks.
+
+## Dependency Injection
+
+### Container Structure
+- **Global**: `__hs_container` holds service instances
+- **Resolution**: `__hs_ioc.resolve(key)` or `@inject` decorator
+- **Registration**: Services registered at app initialization
+
+### Key Services
+| Service           | Purpose                         |
+|-------------------|---------------------------------|
+| `viewManager`     | Layout and rendering lifecycle  |
+| `viewBuilder`     | View hierarchy construction     |
+| `focusManager`    | Focus navigation                |
+| `timerService`    | Framework timers           |
+| `measurementUtils`| Text/view measurement           |
+| `appConfig`       | App configuration/theming       |
+| `nodePool`        | Node recycling                  |
+| `instancePool`    | View instance recycling         |
+| `fontManager`     | Font loading                    |
+| `systemService`   | Platform services               |
+
+## Navigation Architecture
+
+### NavController
+- Stack-based navigation (push/pop/reset/replace)
+- Transition support (fade, simple) via `AggregateViewTransition`
+- `AggregateViewTransition.finish()` auto-sets focus on the target view — no manual `setFocus` needed
+- Location: `src/hosanna-ui/views/aggregate-views/NavController.ts`
+
+### TabController
+- Tab-based navigation — creates a **NavController per tab** automatically
+- Each tab's initial view is the first entry in that tab's NavController stack
+- Child screens use `BaseView.present(screen)` / `BaseView.dismiss()` to push/pop within the tab's NavController
+- `present()` walks the parent chain via `getNavController()` and calls `push()`
+- `dismiss()` calls `getNavController()?.pop()`
+- Location: `src/hosanna-ui/views/aggregate-views/TabController.ts`
+
+### Lifecycle hooks for pushed/popped screens
+- `onDidAddToAggregateView(owner)` — called after the screen is added (post-transition)
+- `onWillRemoveFromAggregateView(owner)` — called just before the screen is removed (pre-transition)
+- `onDidAppearInAggregateView` / `onDidReappearInAggregateView` — NavController stack became visible (first vs return); `onDisappearFromAggregateView` — leaving stack top or `hideView` (see `AggregateViewTransition.finish`, `BaseView` defaults)
+- Use these for side effects (e.g., restoring app chrome), not for triggering navigation
+
+### DialogManager
+- Modal overlay system
+- Uses NavController internally for dialog stack
+- Location: `src/hosanna-ui/views/dialogs/DialogManager.ts`
+
+### Navigation vs remote debugger (automation)
+
+Hosanna UI separates **how navigation works in framework code** (see **NavController**, **TabController**, **DialogManager** above) from **what the remote debug protocol emphasizes** in each response.
+
+This section is **not** claiming the debugger hides the UI. **`GetFocusedView`** and **`GetCollectionView`** reflect what the running app exposes: **which view has focus** and **collection rows/indices** (subject to normal serialization limits, e.g. row caps in payloads). That **is** “what’s on screen” for focus and list/grid state.
+
+The **separate** issue is **mental model for agents**: framework navigation is **tab + per-tab stack + dialogs**. The protocol does **not** usually ship a compact “nav state” object (selected tab id, stack depth, modal open) alongside focus—so **automation** must not equate “I see focused view id X” with “I know exactly how many `pop()`s happened” or “which tab is active” without reading hierarchy or using app-specific ids.
+
+**Where the user is (framework)** — Combination of **selected tab**, **NavController stack depth** (per tab), and **modal/dialog** state — not a single view id.
+
+**What `GetFocusedView` exposes** — The Hosanna view that currently has focus (often the **leaf**): logical **`id`**, **`_hid`**, component **type** / class name, and other fields the serializer includes. Use for **focus bugs** and “what is focused now.”
+
+**What `GetCollectionView` exposes** — Per–CollectionView metadata, **`focusedRowIndex` / `focusedItemIndex`** (from `focusedIndices`), and **serialized rows** — subject to **device limits and truncation**; not every row may appear in one payload. Rows may include **`rowLabel`** (from data-source `content.data.label`, e.g. section titles like “Documentaries”) and **`dataSourceRowId`** (`content.id`) so agents can target a named row without dumping the full tree. Each CV may also expose **`totalRowCount`**, **`serializedRowCount`**, **`rowsTruncatedInPayload`**, and per-cell **`cellTitle`** / **`cellContentId`** when items provide titles/ids. **`GetDebugContext`** returns optional **`navigation`** (tab, stack depths, dialog) and **`route`** (top bar strings when those views exist).
+
+**Good for** — Focus issues, **CollectionView** behavior, layout and index inspection.
+
+**Not a full navigation snapshot by itself** — Does not list **selected tab** or **stack depth** as dedicated fields; infer from **`GetHsViews`** / view hierarchy or app-specific knowledge unless the protocol is extended.
+
+- **Framework navigation state** is expressed by **which tab is selected**, **NavController stack depth** (per tab), and whether a **dialog** is open — not by a single “screen id” string.
+- **Remote debug** reports **leaf focus** and **collection layout/indices**; inferring **full** stack/tab/dialog context often needs **`GetHsViews`** / hierarchy or known view ids — not a failure of “showing the screen,” just **what fields the wire protocol emphasizes**.
+- **Platform keys** (e.g. remote `Back`) are **not** guaranteed to map 1:1 to `pop()` or `dismiss()` in every app; apps may handle keys in `onKeyEvent`. After driving the UI with keys, **verify** focus (or hierarchy) instead of assuming stack depth from key counts.
+
+**Sample / demo apps** — Examples under `hosanna-ui-examples` illustrate patterns; their **view ids** and **key handling** are **not** a contract for all Hosanna applications.
+
+## Collection Architecture (`src/hosanna-list/`)
+
+```
+CollectionView
+    ├── CollectionViewDataSource (data provider)
+    ├── CollectionViewFocusManager (focus handling)
+    ├── CollectionViewEventDispatcher (events)
+    └── Row Types
+        ├── GridRow (grid layout)
+        ├── HorizontalRow (horizontal scroll)
+        ├── ListRow (vertical list)
+        └── CustomViewRow (custom)
+```
+
+- **View Recycling**: Cells pooled and reused
+- **Virtualization**: Only visible items rendered
+- **DSL Manager**: Declarative collection configuration
+
+### Index Handling in CollectionView
+- **Use `-1` for illegal/invalid indexes**, never `null`, `undefined`, or `NaN`
+- **Rationale**:
+  - Checking `!= null` is inexpensive and works in both TypeScript and BrightScript
+  - `NaN` is not native on Roku/BrightScript, causing type mismatch errors
+  - `-1` is a standard sentinel value for "invalid index" on Roku and in its browser emulator
+- **Pattern**: When an index calculation might be invalid, default to `-1`:
+  ```typescript
+  const calculatedIndex = this.focusedIndex + this.direction;
+  this.nextItemIndex = calculatedIndex != null ? Math.floor(calculatedIndex) : -1;
+  ```
+- **Position calculations**: Functions like `getVirtualPositionForIndex()` should always return a `number`, defaulting to `0` if the index is out of bounds or invalid
+
+## Build Pipeline
+
+```
+TypeScript Source
+    ↓ (tsc / vite for browser emulation)
+    ↓ (custom transpiler for Roku → BrightScript)
+    ↓ (browser bundler)
+Native Roku package or browser-emulator bundle
+```
+
+### Config Files
+- `tsconfig.json` - Base TypeScript config
+- `rigs/tsconfig.browser.json` - Browser-emulator type checking
+- `rigs/tsconfig.roku.json` - Roku compilation
+- `rigs/vite.config.ts` - Browser-emulator bundling
+
+## Extension Points
+
+### Adding a New View Component
+1. Extend `BaseView<YourState, ISGNGroup>`
+2. Add `@view` decorator with component name
+3. Define state interface with `@state`/`@layoutState` props
+4. Implement `getViews()` for child structure
+5. Create rig in `src/hosanna-ui-examples/rigs/`
+6. Update `features.mdc` with new component
+
+### Adding a New Service
+1. Create service class with interface
+2. Register in IOC container at app init
+3. Access via `@inject` in views
+4. Update `features.mdc` services table
+
+### Extending Roku emulation
+1. Add the Roku API contract in `hosanna-bridge-targets/common`.
+2. Implement its browser emulation in `hosanna-bridge-targets/web`.
+3. Validate the shared behavior against native Roku.
+4. Keep application platform scope limited to Roku.
+
+### Adding Collection Row Type
+1. Extend appropriate base row class
+2. Implement layout class
+3. Register in CollectionView system
+4. Add rig example
+
+## Async Patterns
+
+### AsyncCommand Pattern
+```typescript
+// Define command
+const command = new HttpGetCommand<ResponseType>(url);
+
+// Execute via AsyncManager
+asyncManager.execute(command, (result) => {
+  // Handle response
+});
+```
+
+### Action Pattern
+```typescript
+// ActionManager handles centralized actions
+actionManager.handleAction(new HsAction({
+  actionType: BaseActionType.Play,
+  // ...payload
+}));
+```
+
+## Anti-patterns to Avoid
+
+- ❌ Setting state during render/animation ticks
+- ❌ Bypassing decorators (`@view`, `@state`, etc.)
+- ❌ Direct renderer manipulation outside state flow
+- ❌ Heavy object creation in render loops
+- ❌ Importing platform-specific code in shared modules
+- ❌ Using `any` type except at framework boundaries
+- ❌ Creating new views inside `getViews()` without proper memoization
+- ❌ Direct DOM/SceneGraph access bypassing the SG API
+- ❌ Circular dependencies between modules

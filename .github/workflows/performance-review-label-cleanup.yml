@@ -1,0 +1,56 @@
+name: Performance review label cleanup
+
+on:
+  workflow_run:
+    workflows: [Performance review acknowledgment]
+    types: [completed]
+
+jobs:
+  remove-reviewed-label:
+    name: Clear acknowledged performance review label
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      statuses: read
+    steps:
+      - name: Verify acknowledgment status and remove label
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const headSha = context.payload.workflow_run.head_sha;
+            const pullRequests = await github.paginate(
+              github.rest.repos.listPullRequestsAssociatedWithCommit,
+              { ...context.repo, commit_sha: headSha, per_page: 100 },
+            );
+            const pullRequest = pullRequests.find(item =>
+              item.state === 'open' && item.head.sha === headSha && item.head.repo?.id === context.payload.repository.id
+            );
+            if (!pullRequest) {
+              core.info(`No open pull request found for ${headSha}; nothing to clean up.`);
+              return;
+            }
+
+            const statuses = await github.paginate(github.rest.repos.listCommitStatusesForRef, {
+              ...context.repo, ref: headSha, per_page: 100,
+            });
+            const acknowledgment = statuses
+              .filter(status => status.context === 'Performance results reviewed')
+              .sort((left, right) => Date.parse(right.created_at) - Date.parse(left.created_at))[0];
+            if (acknowledgment?.state !== 'success') {
+              core.info('The current performance acknowledgment is not successful; retaining the label.');
+              return;
+            }
+
+            try {
+              await github.rest.issues.removeLabel({
+                ...context.repo,
+                issue_number: pullRequest.number,
+                name: 'performance-review-required',
+              });
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              core.info('The performance review label was already absent.');
+            }

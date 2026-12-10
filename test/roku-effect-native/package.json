@@ -1,0 +1,8 @@
+{
+  "name": "@tantawowa/roku-effect-native",
+  "private": true,
+  "scripts": {
+    "generate": "node generate-shadow-assets.mjs",
+    "run:roku": "npm run generate && hst roku:run --source-root ./app"
+  }
+}

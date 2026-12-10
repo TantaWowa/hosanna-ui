@@ -1,0 +1,7 @@
+{
+  "$extendFile": "./app.config.json",
+  "appSettings": {
+    "configVariant": "web",
+    "expression": "tv"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "repository": "TantaWowa/hosanna-ui",
+  "packages": [
+    {
+      "id": "supported-apis",
+      "path": "packages/supported-apis",
+      "name": "@tantawowa/hosanna-supported-apis",
+      "kind": "npm",
+      "sourceRepository": "TantaWowa/hosanna-supported-apis",
+      "sourceCommit": "59396eca874253a8b372888998014a45bbbf65eb"
+    },
+    {
+      "id": "eslint-plugin",
+      "path": "packages/eslint-plugin",
+      "name": "@tantawowa/hosanna-eslint-plugin",
+      "kind": "npm",
+      "sourceRepository": "TantaWowa/hosanna-lint",
+      "sourceCommit": "d3e33b7555746680b650bd675ca6a501a7056552"
+    },
+    {
+      "id": "tools",
+      "path": "packages/tools",
+      "name": "@tantawowa/hosanna-tools",
+      "kind": "npm",
+      "sourceRepository": "TantaWowa/hosanna-tools",
+      "sourceCommit": "bdb4091b28c31e613e9b919463a1088140f078f5"
+    },
+    {
+      "id": "vscode",
+      "path": "extensions/vscode",
+      "name": "vsc-hosanna-ui",
+      "kind": "vscode",
+      "sourceRepository": "TantaWowa/vsc-hosanna-ui",
+      "sourceCommit": "e0b9fddb1285ea4a7e62029fed8ac8da6f012303"
+    },
+    {
+      "id": "browser",
+      "path": "extensions/browser",
+      "name": "@tantawowa/hosanna-devtools",
+      "kind": "browser",
+      "sourceRepository": "TantaWowa/hosanna-ui-browser-extension",
+      "sourceCommit": "a0c38002a1f14d3666d55da81280a90e57cf3ae8"
+    }
+  ]
+}

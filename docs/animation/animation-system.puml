@@ -1,0 +1,61 @@
+@startuml AnimationClasses
+title View Animation System - Class Diagram
+
+interface IAnimationProvider {
+  +getAnimationPropsForStateProperty(prop: string): JsonData
+}
+
+class BaseView {
+  +id: string
+  +renderer: ISGNGroup
+  +getSubView(id: string): BaseView
+  +getSubViewRenderer(id: string): ISGNGroup
+  +setState(patch: JsonData)
+  +animateViews(anims: JsonData, duration: number)  // static shadow helper -> AnimateManager
+}
+
+class AnimateManager {
+  +static animateViews(root: BaseView, anims: AnimationSpec, duration: number): ViewJsonAnimator
+  -static buildAnimationMaps(...)
+  -static resolveTargets(...)
+}
+
+class ViewJsonAnimator {
+  -fromValues: IAnimationValues
+  -toValues: IAnimationValues
+  -startValues: IAnimationValues
+  +animateTo(values: IAnimationValues, duration: number, options?)
+  +start(resume=false, useCurrentState=false)
+  +pause()
+  +resume()
+  +stop()
+  +_tick(delta)
+}
+
+class ViewAnimator extends ViewJsonAnimator
+
+class AnimationSpecEntry {
+  +targetStateProp: string
+  +targetValue
+}
+
+class AnimationFieldBinding {
+  +view: ISGNGroup
+  +field: string
+  +finalValue: any
+  +initialValue: any
+}
+
+class AnimationSpec {
+  +[viewId: string]: JsonData  // state prop -> target value
+}
+
+AnimateManager --> ViewJsonAnimator
+BaseView ..> AnimateManager : uses (static helper)
+BaseView "1" o-- "0..*" BaseView : subviews
+BaseView ..|> IAnimationProvider
+AnimateManager ..> IAnimationProvider : queries
+AnimateManager ..> AnimationFieldBinding
+ViewAnimator --|> ViewJsonAnimator
+@enduml
+

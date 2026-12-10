@@ -1,0 +1,282 @@
+---
+description: |
+  Hosanna-UI workspace guidance and context reminders for agents working in this repo.
+  This directory contains the Hosanna UI framework source code: a Roku UI
+  framework inspired by SwiftUI. Its TypeScript transpiles to Roku/BrightScript;
+  its browser runtime emulates Roku for development and testing.
+globs:
+  - "src/**/*.ts"
+  - "assets/**/*.json"
+  - "asset-bundles/**/*.json"
+  - "build-config/**/*.json"
+  - "platforms/*.json"
+alwaysApply: false
+---
+
+# Hosanna UI – Agent Working Rules and Context
+
+## Project identity
+- Hosanna UI is a declarative TypeScript UI framework inspired by SwiftUI.
+- Roku is the only application platform. The browser runtime emulates Roku for development and testing.
+- Native Roku and browser-emulator initialization flows differ.
+- SceneGraph-based rendering model: the framework creates and controls SG nodes on Roku and in its browser emulator.
+- For toolchain, compiler, linter, metadata, or extension changes, consult the
+  ownership table in root `AGENTS.md`. The imported packages own their policies;
+  the proprietary compiler source remains in its separate, private repository. Follow
+  `docs/monorepo.md` to build and link candidate packages for validation.
+
+## Read this first
+- **IMPORTANT**: Before making changes, read and understand:
+  - `.cursor/rules/architecture.mdc` - System structure, key abstractions, architectural decisions
+  - `.cursor/rules/features.mdc` - Feature inventory, component catalog, existing functionality
+- **Keep documentation fresh**: When adding features, modifying architecture, or introducing new patterns:
+  - Update `architecture.mdc` with new abstractions, patterns, or architectural decisions
+  - Update `features.mdc` with new components, services, or capabilities
+  - This ensures future agents have accurate context
+- Docs live in the `website` folder; read Getting Started before editing.
+- Study the framework core: `src/hosanna-ui/` including `api.ts`, `views/lib/BaseView.ts`, `ViewManager`,
+  IOC decorators (e.g., `@inject`), state/observable patterns, and sg API bindings.
+- Review `hosanna-bridge-targets/**/sg-api.ts` and platform `api.ts` files for SceneGraph-specific APIs.
+
+## Key architectural concepts
+- Declarative views: Views are declared via structs and state, then built by the `ViewBuilder`.
+- Annotations:
+  - `@view`, `@state`, `@layoutState`, `@inject`, `@hs_struct`, `@sgField` are pervasive and required.
+  - `@sgField` helps map logical fields to SG renderer fields; fake SG nodes may be used in web.
+- BaseView and ViewManager:
+  - `BaseView` manages state, layout, children, lifecycle, and renderer updates.
+  - `ViewManager` coordinates layout invalidation, measurement, and rendering lifecycles.
+- IOC via `@inject`:
+  - Services (e.g., `TimerService`, `ViewManager`, `MeasurementUtils`) are injected and must be respected.
+- State and observables:
+  - `@state` and `@layoutState` drive rendering; observable objects are supported; avoid setting state inside render cycles.
+- SceneGraph API:
+  - Accessed via `hosanna-bridge-targets/**/sg-api` and platform `api.ts`. The SG contracts vary by platform; use abstractions.
+
+## Styling and configuration
+- `assets/meta/app.config.json` (aka style.json): theme, fonts, color tokens, view style keys and component defaults.
+  - Use style keys rather than inlining styles where possible.
+- Debug flags: `assets/meta/debug-flags.*.json` control runtime logging, dev behaviors, and feature toggles.
+
+## Debugging and inspection
+- **View Hierarchy Debug Utility**: `src/hosanna-ui/lib/debugger/view-hierarchy-debug.ts` provides utilities to print and inspect the full Hosanna view hierarchy and SceneGraph node hierarchy.
+  - `printViewHierarchy(rootView?)` - Prints the Hosanna view tree with type, opacity, visibility, dimensions, and children
+  - `printSGNodeHierarchy(scene?)` - Prints the SceneGraph node tree with similar details
+  - `printFullHierarchy(rootView?, scene?)` - Prints both hierarchies for comparison
+  - `getViewHierarchy(rootView?)` - Returns view hierarchy as structured object (no console output)
+  - `getSGNodeHierarchy(scene?)` - Returns SG node hierarchy as structured object (no console output)
+  - **AI agents can use these utilities** when debugging to interrogate what's currently on screen. The functions automatically attempt to find the root view and scene from global state if not provided. Output is logged via `console.info()`, making it accessible through fetch logs or console inspection.
+  - Example usage:
+    ```typescript
+    import { printFullHierarchy } from '@hs-src/hosanna-ui/lib/debugger/view-hierarchy-debug';
+    // Print both hierarchies to console.info
+    printFullHierarchy();
+    // Or get structured data for programmatic inspection
+    const viewHierarchy = getViewHierarchy();
+    const sgHierarchy = getSGNodeHierarchy();
+    ```
+
+## Collections and performance
+- CollectionView: highly efficient list/grid renderer; use it for large datasets.
+- Optimize view reuse and avoid per-item heavy object creation inside render loops.
+- **Null vs undefined**: Hosanna apps use `undefined` for absent/optional values—never `null`. Use `undefined` for optional returns, optional properties, and "no value" sentinels.
+- **Index handling**: Use `-1` for illegal/invalid indexes, never `null`, `undefined`, or `NaN`
+  - Checking `!= null` is inexpensive and works in both TypeScript and BrightScript
+  - `NaN` is not native on Roku/BrightScript, causing type mismatch errors
+  - `-1` is a standard sentinel value for "invalid index" on Roku and in its browser emulator
+  - Position calculation functions should always return a `number`, defaulting to `0` if index is out of bounds
+
+## Components and rigs
+- Core views/components exist under `src/hosanna-ui/views/**` (e.g., `controls`, `primitives`, `groups`).
+- Proof screens in `rigs/src/hosanna-ui-examples/rigs/**` exercise framework behavior through its public API.
+  - Add focused reproductions here and keep framework fixes in the owners listed in root `AGENTS.md`.
+
+## Testing guidance (Vitest)
+- Tests live alongside source (e.g., `GridGroup.test.ts`).
+- **Always add `/* eslint-disable @typescript-eslint/no-explicit-any */` at the top of test files** to handle type casting and mocking.
+- **Focus on testing the actual components/views, NOT the rigs themselves**: Rigs are examples that demonstrate framework behavior; write unit tests for the specific components being tested within the rig.
+
+### Critical Module Import Protection
+**ALWAYS mock platform-specific modules BEFORE any other imports** to prevent race conditions and module resolution errors:
+```typescript
+// Pre-emptively mock platform-only modules that may be imported transitively
+vi.mock('@hs-platform/PlatformTaskAppInitializer', () => ({
+  PlatformTaskAppInitializer: {},
+  default: {}
+}));
+vi.mock('@hs-platform/PlatformAppInitializer', () => ({ default: {} }));
+vi.mock('../../async/AsyncApi.ts', () => ({
+  AsyncCommand: { inject: vi.fn() },
+}));
+```
+
+**Why this is critical:**
+- AsyncManager.ts imports PlatformTaskAppInitializer which causes module resolution failures in IDE
+- These platform modules don't exist in web test environment, causing import race conditions
+- Must mock BOTH named export and default export for PlatformTaskAppInitializer
+- Annotations and IoC decorators can cause circular dependencies if not mocked early
+
+### Proper Test Environment Setup
+Use `prepareUITestEnv` with complete IoC container configuration:
+```typescript
+beforeAll(() => {
+  prepareUITestEnv({
+    __hs_container: {
+      viewManager: new ViewManager(),
+    },
+    __hs_ioc: {
+      resolve: vi.fn().mockImplementation((key: string) => {
+        if (key === 'focusManager') {
+          return {
+            setFocus: vi.fn(),
+            focusedView: {
+              isDescendantOf: vi.fn().mockReturnValue(false)
+            }
+          };
+        }
+        return undefined;
+      })
+    }
+  });
+
+  // Mock DOM elements for web environment
+  global.document.createElement = vi
+    .fn()
+    .mockImplementation((tagName: string) => {
+      return {
+        tagName,
+        style: {},
+        addSubView: vi.fn(),
+        remove: vi.fn(),
+        setAttribute: vi.fn(),
+      };
+    });
+});
+```
+
+### Complete BaseView Mock Pattern
+When creating test objects that extend BaseView, provide ALL required methods and properties:
+```typescript
+beforeEach(() => {
+  owner = new BaseView() as unknown as IAggregateView & BaseView<ViewState, ISGNGroup>;
+
+  // Essential aggregate view properties
+  owner.visible = false;
+  owner.currentView = undefined;
+  owner.shouldRemoveFromAggregateView = false;
+  owner.isFocused = false;
+
+  // Essential methods
+  owner.onTransitionRemoveView = jest.fn();
+  owner.onViewAdded = jest.fn();
+  owner.onViewRemoved = jest.fn();
+  owner.addSubView = jest.fn();
+  owner.addChild = jest.fn();
+  owner.isInFocusChain = () => false;
+  owner.isDescendantOf = vi.fn().mockReturnValue(false);
+
+  // Critical: Mock focusManager to prevent isInFocusChain failures
+  (owner as any).focusManager = {
+    setFocus: vi.fn(),
+    focusedView: {
+      isDescendantOf: vi.fn().mockReturnValue(false)
+    }
+  };
+
+  // Apply same pattern to source and target views
+  source = new BaseView();
+  source.isDescendantOf = vi.fn().mockReturnValue(false);
+  source.setShowOnScreen = jest.fn();
+  source._hid = 'sourceView';
+  (source as any).focusManager = {
+    setFocus: vi.fn(),
+    focusedView: { isDescendantOf: vi.fn().mockReturnValue(false) }
+  };
+});
+```
+
+### Focus Management Testing Critical Notes
+- **BaseView.isInFocusChain() has a bug**: it calls `focusedView.isDescendantOf()` without null checking
+- **Always provide mock focusedView object** with `isDescendantOf` method, never use `undefined` or `null`
+- **Mock focusManager on ALL view objects** (owner, source, target) to prevent runtime errors
+
+### Additional Mock Patterns
+- When setting `columns` or other stateful props in tests, prefer `view.setState({ ... })` to satisfy typings.
+- Prefer mock objects over subclassing views in tests:
+  - Do NOT declare new `BaseView` subclasses inside tests unless absolutely necessary.
+  - Create plain objects with the minimal `BaseView` shape you need (e.g., `calculatedWidth/Height`, `includeInLayout`, `layoutAt`), and cast to `BaseView<ViewState>[]` only at assignment sites.
+
+### JSDOM Environment Mocking
+- **Always mock `window.confirm`** in tests to prevent JSDOM errors:
+  ```typescript
+  beforeEach(() => {
+    // Mock window.confirm to prevent JSDOM errors
+    global.confirm = vi.fn().mockReturnValue(true);
+  });
+  ```
+- **Create fresh test instances** when testing different mock scenarios to prevent test interference:
+  ```typescript
+  it('should work with mock data', () => {
+    const mockUtils = { ...baseMock, getMockResponse: vi.fn().mockReturnValue(mockData) };
+    const testStore = new TestClass();
+    testStore['utils'] = mockUtils;
+
+    const result = testStore.method();
+    expect(result).toEqual(expectedData);
+  });
+  ```
+- **Reset mocks between tests** or use separate instances to ensure clean test state.
+
+## Platform targets
+- Code splits under `src/hosanna-bridge-targets/**` for roku and emulated web.
+- App initializers differ by platform; consult target-specific `api.ts` and bootstrap code.
+
+## Animation system
+- Prefer `HosannaViewAnimator.animateViews` for multi-view/state animations.
+- Bindings map logical state to renderer fields; do NOT set view state during ticks.
+- Persist final logical state on completion via animator, not per-frame.
+
+## Working rules for this repo
+- Maintain annotation usage; do not remove or bypass decorators.
+- Respect Renderer vs View boundaries: compute in View, set fields on renderer; state is applied via `setState`.
+- Observe typing: strong TypeScript types, avoid `any` unless necessary at framework boundaries.
+- **Never cast to ad-hoc object shapes**: Do NOT write `as { parent?: unknown }`, `as { canReceiveFocus?: boolean }`, etc. Use framework types: `IHosannaView<ViewState>`, `IFocusable`, `BaseView<ViewState>`, `BaseApp`, or define proper interfaces when none exist. Use `getSubView<SpecificType>(id)` generic instead of casting return values. For data items, define proper domain interfaces (e.g., `IContentItem`) instead of `as { contentId?: string }`.
+- Preserve indentation and formatting; match existing code style.
+- When adding a platform feature, check `sg-api` and `api.ts` patterns and mirror on Roku and in its browser emulator where applicable.
+- Update rigs and docs when introducing new features or changing APIs.
+
+## Quick checklist for changes
+- If you add a view or component:
+  - Implement `BaseView` subclass, define states, and annotations.
+  - Map logical fields to SG fields using `getAnimationPropsForStateProperty` or `@sgField` as needed.
+  - Add a rig demonstrating usage.
+- If you add an animation:
+  - Use `HosannaViewAnimator` or `ViewAnimator`; avoid direct state writes in tick.
+  - Ensure final state persistence and renderer bindings are correct.
+- If you modify styles:
+  - Update `assets/meta/app.config.json`; prefer theme tokens.
+- If you need debug:
+  - Toggle `assets/meta/debug-flags.*.json` appropriately.
+
+## Test stability rules (avoid IDE/runtime race conditions)
+- **Pre-mock platform modules globally**. In `setupTests.ts` mock:
+  - `@hs-platform/PlatformTaskAppInitializer` with BOTH named and default exports
+  - `@hs-platform/PlatformAppInitializer` default export
+- **Never import platform initializers or Async task initializers in unit tests**. If a unit imports a file that imports them transitively, rely on the global mocks in `setupTests.ts`.
+- **Prefer `prepareUITestEnv` from `src/hosanna-ui/lib/test-utils`** for wiring the IoC container. Provide:
+  - `__hs_container.viewManager = new ViewManager()`
+  - `__hs_ioc.resolve` that returns a mock `focusManager` with `{ setFocus: vi.fn(), focusedView: { isDescendantOf: vi.fn().mockReturnValue(false) } }`
+- **Stub JSDOM browser APIs early**:
+  - `global.confirm = vi.fn().mockReturnValue(true)` unless a test needs to assert denial
+  - Minimal `document.createElement` mock when views render DOM nodes
+- **Do not import platform bootstrap files in tests** (e.g., `targets/*/app/*Initializer.*`). If code under test pulls them, mock at the top of the test file:
+  ```ts
+  vi.mock('@hs-platform/PlatformTaskAppInitializer', () => ({ PlatformTaskAppInitializer: {}, default: {} }));
+  vi.mock('@hs-platform/PlatformAppInitializer', () => ({ default: {} }));
+  ```
+- **Focus chain bug note**: `BaseView.isInFocusChain()` calls `focusedView.isDescendantOf()` without null checks. Always attach a `focusManager` mock with a `focusedView` object on any `BaseView` used in tests.
+
+Device performance notes:
+
+- Prefer for const of for each, as it's quicker on device.
+-

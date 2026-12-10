@@ -1,0 +1,27 @@
+{
+  "bundleId": "comp-lib-default",
+  "cacheBundleId": "comp-lib-default",
+  "version": "sha256:e8f0f4e6f2aa5fd61f8dc8fae203b8f35900a2e5c5dd498f0c2c1e4a4a4f598a",
+  "assets": [
+    {
+      "key": "font",
+      "url": "pkg:/assets/component-libraries/comp-lib-default/default.ttf",
+      "fileName": "default.ttf",
+      "required": true,
+      "size": 19780,
+      "crc32": 923887724
+    },
+    {
+      "key": "image",
+      "url": "pkg:/assets/component-libraries/comp-lib-default/default.png",
+      "fileName": "default.png",
+      "required": true,
+      "size": 3704,
+      "crc32": -1275050985
+    }
+  ],
+  "compLib": {
+    "uri": "pkg:/assets/component-libraries/comp-lib-default/library.zip",
+    "libraryName": "HsAssets4beca565fddce97f"
+  }
+}

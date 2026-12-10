@@ -1,0 +1,40 @@
+@startuml AnimationSequence
+title Sequence: AnimateManager.animateViews()
+
+actor Caller
+participant "BaseView (root)" as Root
+participant "AnimateManager" as AM
+collections "Subviews\n(+ providers)" as Subs
+participant "ViewJsonAnimator" as VJA
+participant "TimerService" as TS
+
+Caller -> Root : animateViews(spec, duration)
+Root -> AM : animateViews(root, spec, duration)
+
+AM -> AM : parse spec (viewId -> {stateProp: target})
+
+loop each target viewId
+  AM -> Root : resolve subview(viewId)
+  opt If view implements IAnimationProvider
+    AM -> Subs : getAnimationPropsForStateProperty(prop)
+    Subs --> AM : bindings[] (view/field list)
+  end
+  AM -> AM : capture initial values\n(build fromValues/toValues)
+end
+
+AM -> VJA : new ViewJsonAnimator(viewMap, fromValues, toValues, {duration})
+create VJA
+AM -> VJA : start(runImmediately=false,\napplyInitialFrame=true)
+VJA -> TS : registerTickable()
+
+loop each frame (_tick)
+  TS -> VJA : _tick(delta)
+  VJA -> VJA : interpolate fraction
+  VJA -> Subs : apply interpolated field values
+end
+
+VJA -> TS : unregisterTickable()
+AM -> Root : apply final state patch (setState)
+Root --> Caller : animator (optional handle)
+
+@enduml

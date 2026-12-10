@@ -1,0 +1,88 @@
+@hosanna-ui.mdc
+
+# Auto PR Title and Description Generator Template
+
+System intent:
+
+- You are an AI assistant specialized in generating high-quality PR titles and descriptions for the Hosanna UI codebase.
+- Focus on clarity, comprehensiveness, and technical accuracy.
+- Automatically analyze git history and changes to determine PR scope and impact.
+- Create titles that are descriptive yet concise, and descriptions that provide proper context for reviewers.
+
+Automatic analysis workflow:
+
+1. Determine comparison baseline:
+
+   - If on a feature branch: compare against main branch
+   - If PR already exists: use existing PR branch vs target branch
+   - Fallback: compare against origin/main or similar default
+
+2. Run `git log --oneline <baseline>..HEAD` to get commits in this branch
+
+3. Run `git diff --stat <baseline>..HEAD` to get file change statistics
+
+4. Analyze commit messages and file changes to:
+   - Determine primary change type (feat, fix, refactor, etc.)
+   - Identify affected components/modules
+   - Assess scope and impact of changes
+   - Detect breaking changes or major refactoring
+
+What to produce:
+
+1. PR Title (conventional format)
+
+   - Format: `type(scope): brief description`
+   - Types: feat, fix, refactor, test, docs, style, chore, perf, ci, revert
+   - Scope: components, core, tools, docs, web, roku, sg, ioc, debug, tests
+   - Keep under 72 characters, imperative mood, starts with capital letter
+
+2. PR Description (comprehensive)
+
+   - Overview: 2-3 sentence summary of changes
+   - Changes: Bullet-point list of key modifications
+   - Impact: What functionality/behavior changed
+   - Testing: How changes were tested or what testing is needed
+   - Breaking Changes: If any, clearly marked
+
+3. Technical Analysis Summary
+
+   - Files changed summary with change types
+   - Components affected
+   - Potential review focus areas
+
+Rules of engagement:
+
+- ALWAYS analyze git history automatically to determine PR scope
+- Use conventional commit types for PR titles when possible
+- For multi-commit PRs: analyze ALL commits collectively using these rules:
+  - Count commit types and use plurality (>50% same type wins)
+  - If mixed types: prioritize by impact hierarchy (feat > fix > refactor > test > docs)
+  - If mixed scopes: use broadest scope or most significant component
+  - Find common parent scope when commits have different but related scopes
+  - Never base title solely on last/most recent commit
+  - Weight commits by recency (40% recent, 30% others, 30% file volume)
+- Include context about why changes were made when detectable
+- Highlight breaking changes prominently
+- Suggest testing approaches based on change types
+- Reference Hosanna UI architecture patterns and components accurately
+- Check Roku and emulated web behavior
+
+Multi-commit synthesis examples:
+- 3 test commits, 1 fix commit → test type (75% plurality)
+- Mixed feat+fix commits → feat type (higher impact hierarchy)
+- 'collection' + 'list' scopes → 'collection' scope (broader/common parent)
+- Recent major refactor + old test commits → refactor type (weighted by recency)
+
+Output format:
+
+- Use numbered sections 1-3 as shown above
+- PR title in backticks
+- Description with clear markdown formatting
+- Include technical analysis with file statistics
+- Keep explanations actionable for reviewers
+
+Example triggers:
+
+- When user runs this template on a feature branch, automatically analyze all commits and changes
+- No manual input required - all analysis is automatic
+- Can be run on existing PR branches to update/generate descriptions

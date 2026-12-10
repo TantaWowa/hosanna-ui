@@ -1,0 +1,28 @@
+@startuml
+actor User
+participant Main
+participant BaseApp
+participant AppController
+participant DeepLinkingScreen
+participant ActionManager
+
+User -> Main : Launch app
+Main -> Main : Check query args (mediaType, mediaID) or receive roInput event
+Main -> BaseApp : Pass query args or roInput event
+BaseApp -> BaseApp : Update shared DeepLinkInfo observable
+
+AppController -> AppController : Observe DeepLinkInfo
+
+alt DeepLinkInfo.status == pending
+    AppController -> AppController : Switch tab to DeepLinkingScreen
+    AppController -> DeepLinkingScreen : Show deep linking UI
+    DeepLinkingScreen -> DeepLinkingScreen : Resolve and execute deep link
+    DeepLinkingScreen -> ActionManager : Issue action(s) (show screen/play video)
+    ActionManager -> ActionManager : Execute issued action(s)
+    DeepLinkingScreen -> AppController : Notify on completion
+    AppController -> AppController : Switch back to previous tab
+else
+    AppController -> AppController : Show default tab
+end
+
+@enduml

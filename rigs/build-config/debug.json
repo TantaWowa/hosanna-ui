@@ -1,0 +1,17 @@
+{
+  "env": "debug",
+  "build": {
+    "stripLogs": false
+  },
+  "remoteDebug": {
+    "isEnabled": true,
+    "isStartServerByDefault": true,
+    "appName": "hosanna-ui-rigs",
+    "host": "localhost",
+    "webAppServerPort": 59151,
+    "deviceAppServerPort": 59152
+  },
+  "mcp": {
+    "isEnabled": true
+  }
+}

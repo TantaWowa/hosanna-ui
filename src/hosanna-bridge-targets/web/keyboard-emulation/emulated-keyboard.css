@@ -1,0 +1,155 @@
+/* Emulated device keyboards — CSS look-alikes, no image assets.
+   Sizing is em-based off a host-set font-size so one sheet serves all presets/orientations/DPI. */
+
+.hsk-keyboard {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+  font-family: -apple-system, 'Helvetica Neue', 'Roboto', 'Segoe UI', sans-serif;
+}
+
+.hsk-page {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 0.55em;
+  padding: 0.55em 0.3em;
+  box-sizing: border-box;
+}
+
+.hsk-row {
+  display: flex;
+  flex: 1;
+  gap: 0.45em;
+  justify-content: center;
+}
+
+/* Letter rows narrower than 10 keys stay centered like real keyboards. */
+.hsk-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.4em;
+  font-size: 1.6em;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.hsk-key-fn,
+.hsk-key-space {
+  font-size: 1.1em;
+}
+
+/* ---------- Active key press feedback (all styles) ---------- */
+
+.hsk-key:active {
+  filter: brightness(1.25);
+}
+
+/* ---------- TV skins (inside the keyboard dialog) ---------- */
+
+.hsk-tv-dialog {
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  padding: 28px 32px;
+  box-sizing: border-box;
+  width: 72%;
+  max-width: 1200px;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+  font-family: 'Helvetica Neue', 'Roboto', 'Segoe UI', sans-serif;
+}
+
+.hsk-tv-field {
+  position: relative;
+}
+
+.hsk-tv-title {
+  font-size: 26px;
+  margin-bottom: 8px;
+}
+
+.hsk-tv-message {
+  font-size: 16px;
+  opacity: 0.8;
+  margin-bottom: 14px;
+}
+
+.hsk-tv-input {
+  font-size: 22px;
+  padding: 10px 14px;
+  margin-bottom: 18px;
+  border-radius: 6px;
+  border: none;
+  outline: none;
+}
+
+.hsk-tv-body {
+  display: flex;
+  gap: 24px;
+}
+
+.hsk-tv-grid {
+  flex: 1;
+}
+
+.hsk-tv-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 220px;
+}
+
+.hsk-tv-button {
+  font-size: 18px;
+  padding: 12px 18px;
+  border-radius: 6px;
+  text-align: center;
+  cursor: pointer;
+}
+
+/* Focus ring shared by TV skins (arrow-key navigation) */
+.hsk-focused {
+  outline: 3px solid #ffffff;
+  outline-offset: -1px;
+  filter: brightness(1.2);
+}
+
+/* Roku: dark dialog, purple accents */
+
+.hsk-tv-dialog.hsk-host-roku {
+  background: #262626;
+  color: #eeeeee;
+}
+
+.hsk-host-roku .hsk-tv-input {
+  background: #1a1a1a;
+  color: #ffffff;
+  border-bottom: 2px solid #662d91;
+}
+
+.hsk-host-roku .hsk-key {
+  background: #3a3a3a;
+  color: #eeeeee;
+  border-radius: 0.2em;
+}
+
+.hsk-host-roku .hsk-key-fn {
+  background: #4d4d4d;
+}
+
+.hsk-host-roku .hsk-tv-button {
+  background: #3a3a3a;
+  color: #eeeeee;
+}
+
+.hsk-host-roku .hsk-focused {
+  outline-color: #b4a7d6;
+  background: #662d91;
+}

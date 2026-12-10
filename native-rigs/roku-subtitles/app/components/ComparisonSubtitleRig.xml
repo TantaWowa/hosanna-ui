@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="ComparisonSubtitleRig" extends="Group">
+  <script type="text/brightscript" uri="pkg:/source/SubtitleCore.brs" />
+  <script type="text/brightscript" uri="pkg:/components/SubtitleRig.brs" />
+  <children>
+    <Video id="video" width="1920" height="1080" enableUI="false" notificationInterval="0.1" />
+    <Group id="caption">
+      <Poster id="baked" loadDisplayMode="noScale" />
+      <Label id="underlay" visible="false" width="1536" wrap="true" horizAlign="center" opacity="0.6" />
+      <Label id="fallback" width="1536" wrap="true" horizAlign="center" color="0xDCDCDCFF" />
+    </Group>
+    <Rectangle translation="[40,35]" width="1060" height="210" color="0x08121FE6" />
+    <Label translation="[64,48]" width="960" text="SIMULTANEOUS COMPARISON / one video and playhead" color="0x71D6FFFF">
+      <Font role="font" uri="pkg:/fonts/Poppins-Medium.ttf" size="26" />
+    </Label>
+    <Group id="stats" translation="[64,94]" />
+    <Group id="menu" translation="[1130,35]">
+      <Rectangle width="750" height="750" color="0x08121FF2" />
+      <Label translation="[24,15]" width="710" text="UP/DOWN select  /  LEFT/RIGHT change">
+        <Font role="font" uri="pkg:/fonts/Poppins-Medium.ttf" size="23" />
+      </Label>
+      <Rectangle id="selection" translation="[12,54]" width="726" height="32" color="0x24566AFF" />
+      <Group id="settings" translation="[24,57]" />
+    </Group>
+    <Group id="playbackControls" visible="false" translation="[0,950]">
+      <Rectangle width="1920" height="130" color="0x08121FE6" />
+      <Label translation="[64,20]" text="PLAYBACK CONTROLS  /  caption bottom stays 60 px above this bar">
+        <Font role="font" uri="pkg:/fonts/Poppins-Medium.ttf" size="26" />
+      </Label>
+    </Group>
+    <Label translation="[192,380]" width="1536" text="BITMAP / round reference" color="0x71D6FFFF" />
+    <Label translation="[192,760]" width="1536" text="TWO LABELS / expanded font" color="0x71D6FFFF" />
+    <Group id="comparisonCaption" visible="false">
+      <Label id="comparisonOutline" width="1536" wrap="true" horizAlign="center" color="0x000000FF" opacity="0.6">
+        <Font role="font" uri="pkg:/fonts/GothamCaptionExpanded.otf" size="48" />
+      </Label>
+      <Label id="comparisonFill" width="1536" wrap="true" horizAlign="center" color="0xDCDCDCFF">
+        <Font role="font" uri="pkg:/fonts/GothamCaptionRegular.otf" size="48" />
+      </Label>
+    </Group>
+    <Timer id="pairCalibrate" duration="0.25" repeat="false" />
+    <Timer id="tick" duration="0.1" repeat="true" />
+    <SubtitleBakeTask id="worker" />
+  </children>
+</component>

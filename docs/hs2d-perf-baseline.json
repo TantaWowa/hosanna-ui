@@ -1,0 +1,748 @@
+{
+  "capturedAt": "2026-06-10T19:11:09.343Z",
+  "device": "1920x1080",
+  "gameId": "vertical-shooter-codex-2",
+  "results": [
+    {
+      "name": "title-menu",
+      "samples": 8,
+      "fpsMin": 57,
+      "fpsAvg": 60,
+      "frameMs": {
+        "avg": 16.3,
+        "max": 17
+      },
+      "updateMs": {
+        "avg": 0,
+        "max": 0
+      },
+      "renderMs": {
+        "avg": 3.3,
+        "max": 5
+      },
+      "presentMs": {
+        "avg": 11.8,
+        "max": 12
+      },
+      "maxTiles": 0,
+      "maxSprites": 0,
+      "maxParticles": 0,
+      "raw": [
+        {
+          "fps": 65,
+          "frameCount": 57,
+          "lastFrameMs": 16,
+          "lastPresentMs": 12,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 0
+        },
+        {
+          "fps": 57,
+          "frameCount": 63,
+          "lastFrameMs": 16,
+          "lastPresentMs": 12,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 0
+        },
+        {
+          "fps": 60,
+          "frameCount": 63,
+          "lastFrameMs": 16,
+          "lastPresentMs": 12,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 0
+        },
+        {
+          "fps": 60,
+          "frameCount": 63,
+          "lastFrameMs": 17,
+          "lastPresentMs": 12,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 0
+        },
+        {
+          "fps": 60,
+          "frameCount": 63,
+          "lastFrameMs": 16,
+          "lastPresentMs": 12,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 0
+        },
+        {
+          "fps": 60,
+          "frameCount": 63,
+          "lastFrameMs": 16,
+          "lastPresentMs": 12,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 0
+        },
+        {
+          "fps": 60,
+          "frameCount": 63,
+          "lastFrameMs": 16,
+          "lastPresentMs": 12,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 0
+        },
+        {
+          "fps": 60,
+          "frameCount": 63,
+          "lastFrameMs": 17,
+          "lastPresentMs": 10,
+          "lastRenderMs": 5,
+          "lastUpdateMs": 0
+        }
+      ]
+    },
+    {
+      "name": "gameplay-scroll+autofire",
+      "samples": 20,
+      "fpsMin": 57,
+      "fpsAvg": 59,
+      "frameMs": {
+        "avg": 16.3,
+        "max": 17
+      },
+      "updateMs": {
+        "avg": 5.6,
+        "max": 7
+      },
+      "renderMs": {
+        "avg": 2.8,
+        "max": 3
+      },
+      "presentMs": {
+        "avg": 6.6,
+        "max": 7
+      },
+      "maxTiles": 64,
+      "maxSprites": 6,
+      "maxParticles": 38,
+      "raw": [
+        {
+          "fps": 62,
+          "frameCount": 60,
+          "lastFrameMs": 17,
+          "lastPresentMs": 6,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 5,
+          "h2d": {
+            "tiles": 54,
+            "sprites": 3,
+            "particles": 37
+          }
+        },
+        {
+          "fps": 57,
+          "frameCount": 62,
+          "lastFrameMs": 16,
+          "lastPresentMs": 6,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 6,
+          "h2d": {
+            "tiles": 53,
+            "sprites": 5,
+            "particles": 17
+          }
+        },
+        {
+          "fps": 59,
+          "frameCount": 62,
+          "lastFrameMs": 16,
+          "lastPresentMs": 7,
+          "lastRenderMs": 2,
+          "lastUpdateMs": 6,
+          "h2d": {
+            "tiles": 53,
+            "sprites": 5,
+            "particles": 17
+          }
+        },
+        {
+          "fps": 59,
+          "frameCount": 62,
+          "lastFrameMs": 16,
+          "lastPresentMs": 7,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 5,
+          "h2d": {
+            "tiles": 54,
+            "sprites": 5,
+            "particles": 17
+          }
+        },
+        {
+          "fps": 59,
+          "frameCount": 62,
+          "lastFrameMs": 17,
+          "lastPresentMs": 7,
+          "lastRenderMs": 2,
+          "lastUpdateMs": 6,
+          "h2d": {
+            "tiles": 53,
+            "sprites": 6,
+            "particles": 17
+          }
+        },
+        {
+          "fps": 59,
+          "frameCount": 62,
+          "lastFrameMs": 16,
+          "lastPresentMs": 7,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 5,
+          "h2d": {
+            "tiles": 54,
+            "sprites": 6,
+            "particles": 17
+          }
+        },
+        {
+          "fps": 59,
+          "frameCount": 62,
+          "lastFrameMs": 16,
+          "lastPresentMs": 7,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 5,
+          "h2d": {
+            "tiles": 57,
+            "sprites": 6,
+            "particles": 17
+          }
+        },
+        {
+          "fps": 59,
+          "frameCount": 62,
+          "lastFrameMs": 16,
+          "lastPresentMs": 7,
+          "lastRenderMs": 2,
+          "lastUpdateMs": 6,
+          "h2d": {
+            "tiles": 58,
+            "sprites": 6,
+            "particles": 26
+          }
+        },
+        {
+          "fps": 58,
+          "frameCount": 61,
+          "lastFrameMs": 16,
+          "lastPresentMs": 5,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 7,
+          "h2d": {
+            "tiles": 60,
+            "sprites": 5,
+            "particles": 33
+          }
+        },
+        {
+          "fps": 58,
+          "frameCount": 62,
+          "lastFrameMs": 17,
+          "lastPresentMs": 7,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 5,
+          "h2d": {
+            "tiles": 59,
+            "sprites": 4,
+            "particles": 28
+          }
+        },
+        {
+          "fps": 59,
+          "frameCount": 64,
+          "lastFrameMs": 16,
+          "lastPresentMs": 7,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 5,
+          "h2d": {
+            "tiles": 62,
+            "sprites": 3,
+            "particles": 31
+          }
+        },
+        {
+          "fps": 57,
+          "frameCount": 4,
+          "lastFrameMs": 16,
+          "lastPresentMs": 7,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 5,
+          "h2d": {
+            "tiles": 60,
+            "sprites": 4,
+            "particles": 34
+          }
+        },
+        {
+          "fps": 57,
+          "frameCount": 9,
+          "lastFrameMs": 17,
+          "lastPresentMs": 7,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 5,
+          "h2d": {
+            "tiles": 61,
+            "sprites": 4,
+            "particles": 30
+          }
+        },
+        {
+          "fps": 59,
+          "frameCount": 14,
+          "lastFrameMs": 16,
+          "lastPresentMs": 7,
+          "lastRenderMs": 2,
+          "lastUpdateMs": 6,
+          "h2d": {
+            "tiles": 62,
+            "sprites": 6,
+            "particles": 16
+          }
+        },
+        {
+          "fps": 58,
+          "frameCount": 19,
+          "lastFrameMs": 16,
+          "lastPresentMs": 7,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 5,
+          "h2d": {
+            "tiles": 61,
+            "sprites": 5,
+            "particles": 17
+          }
+        },
+        {
+          "fps": 58,
+          "frameCount": 24,
+          "lastFrameMs": 16,
+          "lastPresentMs": 7,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 5,
+          "h2d": {
+            "tiles": 64,
+            "sprites": 6,
+            "particles": 16
+          }
+        },
+        {
+          "fps": 58,
+          "frameCount": 29,
+          "lastFrameMs": 16,
+          "lastPresentMs": 7,
+          "lastRenderMs": 2,
+          "lastUpdateMs": 6,
+          "h2d": {
+            "tiles": 60,
+            "sprites": 6,
+            "particles": 31
+          }
+        },
+        {
+          "fps": 59,
+          "frameCount": 33,
+          "lastFrameMs": 16,
+          "lastPresentMs": 5,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 7,
+          "h2d": {
+            "tiles": 54,
+            "sprites": 5,
+            "particles": 38
+          }
+        },
+        {
+          "fps": 59,
+          "frameCount": 37,
+          "lastFrameMs": 17,
+          "lastPresentMs": 7,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 5,
+          "h2d": {
+            "tiles": 52,
+            "sprites": 4,
+            "particles": 32
+          }
+        },
+        {
+          "fps": 59,
+          "frameCount": 41,
+          "lastFrameMs": 16,
+          "lastPresentMs": 5,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 7,
+          "h2d": {
+            "tiles": 51,
+            "sprites": 4,
+            "particles": 31
+          }
+        }
+      ]
+    },
+    {
+      "name": "gameplay-active-movement",
+      "samples": 14,
+      "fpsMin": 57,
+      "fpsAvg": 58,
+      "frameMs": {
+        "avg": 16.4,
+        "max": 32
+      },
+      "updateMs": {
+        "avg": 5.9,
+        "max": 7
+      },
+      "renderMs": {
+        "avg": 2.5,
+        "max": 3
+      },
+      "presentMs": {
+        "avg": 7.6,
+        "max": 8
+      },
+      "maxTiles": 52,
+      "maxSprites": 6,
+      "maxParticles": 33,
+      "raw": [
+        {
+          "fps": 59,
+          "frameCount": 47,
+          "lastFrameMs": 16,
+          "lastPresentMs": 8,
+          "lastRenderMs": 2,
+          "lastUpdateMs": 6,
+          "h2d": {
+            "tiles": 50,
+            "sprites": 4,
+            "particles": 31
+          }
+        },
+        {
+          "fps": 59,
+          "frameCount": 53,
+          "lastFrameMs": 15,
+          "lastPresentMs": 7,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 6,
+          "h2d": {
+            "tiles": 49,
+            "sprites": 5,
+            "particles": 21
+          }
+        },
+        {
+          "fps": 57,
+          "frameCount": 60,
+          "lastFrameMs": 32,
+          "lastPresentMs": 6,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 7,
+          "h2d": {
+            "tiles": 50,
+            "sprites": 6,
+            "particles": 17
+          }
+        },
+        {
+          "fps": 57,
+          "frameCount": 64,
+          "lastFrameMs": 15,
+          "lastPresentMs": 8,
+          "lastRenderMs": 2,
+          "lastUpdateMs": 6,
+          "h2d": {
+            "tiles": 49,
+            "sprites": 5,
+            "particles": 17
+          }
+        },
+        {
+          "fps": 59,
+          "frameCount": 6,
+          "lastFrameMs": 15,
+          "lastPresentMs": 8,
+          "lastRenderMs": 2,
+          "lastUpdateMs": 6,
+          "h2d": {
+            "tiles": 48,
+            "sprites": 6,
+            "particles": 18
+          }
+        },
+        {
+          "fps": 59,
+          "frameCount": 13,
+          "lastFrameMs": 15,
+          "lastPresentMs": 8,
+          "lastRenderMs": 2,
+          "lastUpdateMs": 5,
+          "h2d": {
+            "tiles": 49,
+            "sprites": 6,
+            "particles": 16
+          }
+        },
+        {
+          "fps": 59,
+          "frameCount": 20,
+          "lastFrameMs": 15,
+          "lastPresentMs": 8,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 5,
+          "h2d": {
+            "tiles": 46,
+            "sprites": 6,
+            "particles": 17
+          }
+        },
+        {
+          "fps": 58,
+          "frameCount": 27,
+          "lastFrameMs": 15,
+          "lastPresentMs": 7,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 6,
+          "h2d": {
+            "tiles": 49,
+            "sprites": 6,
+            "particles": 25
+          }
+        },
+        {
+          "fps": 58,
+          "frameCount": 34,
+          "lastFrameMs": 16,
+          "lastPresentMs": 8,
+          "lastRenderMs": 2,
+          "lastUpdateMs": 6,
+          "h2d": {
+            "tiles": 49,
+            "sprites": 5,
+            "particles": 30
+          }
+        },
+        {
+          "fps": 59,
+          "frameCount": 41,
+          "lastFrameMs": 15,
+          "lastPresentMs": 8,
+          "lastRenderMs": 2,
+          "lastUpdateMs": 6,
+          "h2d": {
+            "tiles": 49,
+            "sprites": 5,
+            "particles": 33
+          }
+        },
+        {
+          "fps": 59,
+          "frameCount": 46,
+          "lastFrameMs": 15,
+          "lastPresentMs": 8,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 5,
+          "h2d": {
+            "tiles": 47,
+            "sprites": 5,
+            "particles": 29
+          }
+        },
+        {
+          "fps": 58,
+          "frameCount": 54,
+          "lastFrameMs": 15,
+          "lastPresentMs": 6,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 7,
+          "h2d": {
+            "tiles": 52,
+            "sprites": 5,
+            "particles": 32
+          }
+        },
+        {
+          "fps": 57,
+          "frameCount": 62,
+          "lastFrameMs": 15,
+          "lastPresentMs": 8,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 5,
+          "h2d": {
+            "tiles": 52,
+            "sprites": 4,
+            "particles": 28
+          }
+        },
+        {
+          "fps": 58,
+          "frameCount": 64,
+          "lastFrameMs": 15,
+          "lastPresentMs": 8,
+          "lastRenderMs": 2,
+          "lastUpdateMs": 6,
+          "h2d": {
+            "tiles": 52,
+            "sprites": 6,
+            "particles": 17
+          }
+        }
+      ]
+    },
+    {
+      "name": "hyperspace-boost",
+      "samples": 4,
+      "fpsMin": 57,
+      "fpsAvg": 58,
+      "frameMs": {
+        "avg": 16.3,
+        "max": 17
+      },
+      "updateMs": {
+        "avg": 6,
+        "max": 7
+      },
+      "renderMs": {
+        "avg": 3.3,
+        "max": 4
+      },
+      "presentMs": {
+        "avg": 5.8,
+        "max": 7
+      },
+      "maxTiles": 63,
+      "maxSprites": 7,
+      "maxParticles": 41,
+      "raw": [
+        {
+          "fps": 57,
+          "frameCount": 6,
+          "lastFrameMs": 16,
+          "lastPresentMs": 7,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 6,
+          "h2d": {
+            "tiles": 56,
+            "sprites": 6,
+            "particles": 22
+          }
+        },
+        {
+          "fps": 59,
+          "frameCount": 11,
+          "lastFrameMs": 16,
+          "lastPresentMs": 6,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 6,
+          "h2d": {
+            "tiles": 63,
+            "sprites": 7,
+            "particles": 29
+          }
+        },
+        {
+          "fps": 59,
+          "frameCount": 15,
+          "lastFrameMs": 17,
+          "lastPresentMs": 3,
+          "lastRenderMs": 4,
+          "lastUpdateMs": 7,
+          "h2d": {
+            "tiles": 44,
+            "sprites": 7,
+            "particles": 22
+          }
+        },
+        {
+          "fps": 58,
+          "frameCount": 20,
+          "lastFrameMs": 16,
+          "lastPresentMs": 7,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 5,
+          "h2d": {
+            "tiles": 62,
+            "sprites": 4,
+            "particles": 41
+          }
+        }
+      ]
+    },
+    {
+      "name": "paused-menu",
+      "samples": 6,
+      "fpsMin": 57,
+      "fpsAvg": 59,
+      "frameMs": {
+        "avg": 16,
+        "max": 16
+      },
+      "updateMs": {
+        "avg": 0,
+        "max": 0
+      },
+      "renderMs": {
+        "avg": 3.2,
+        "max": 4
+      },
+      "presentMs": {
+        "avg": 11.7,
+        "max": 12
+      },
+      "maxTiles": 0,
+      "maxSprites": 0,
+      "maxParticles": 0,
+      "raw": [
+        {
+          "fps": 61,
+          "frameCount": 41,
+          "lastFrameMs": 16,
+          "lastPresentMs": 12,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 0
+        },
+        {
+          "fps": 57,
+          "frameCount": 48,
+          "lastFrameMs": 16,
+          "lastPresentMs": 12,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 0
+        },
+        {
+          "fps": 60,
+          "frameCount": 52,
+          "lastFrameMs": 16,
+          "lastPresentMs": 12,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 0
+        },
+        {
+          "fps": 60,
+          "frameCount": 56,
+          "lastFrameMs": 16,
+          "lastPresentMs": 12,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 0
+        },
+        {
+          "fps": 57,
+          "frameCount": 63,
+          "lastFrameMs": 16,
+          "lastPresentMs": 10,
+          "lastRenderMs": 4,
+          "lastUpdateMs": 0
+        },
+        {
+          "fps": 60,
+          "frameCount": 63,
+          "lastFrameMs": 16,
+          "lastPresentMs": 12,
+          "lastRenderMs": 3,
+          "lastUpdateMs": 0
+        }
+      ]
+    }
+  ]
+}

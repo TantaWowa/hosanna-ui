@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 830" role="img" aria-labelledby="collectionview-classes-title collectionview-classes-desc">
+  <title id="collectionview-classes-title">CollectionView runtime ownership</title>
+  <desc id="collectionview-classes-desc">CollectionView owns orchestration and focus state, observes its data source, delegates geometry to rows and layouts, and materializes visible content through DynamicCell.</desc>
+  <metadata>{&quot;id&quot;:&quot;collectionview-classes&quot;,&quot;output&quot;:&quot;collectionview-classes&quot;,&quot;renderer&quot;:&quot;hierarchy&quot;,&quot;docs&quot;:[&quot;docs/collections/collectionview-architecture.md&quot;],&quot;sources&quot;:[&quot;docs/collections/collectionview-architecture.md&quot;,&quot;../hosanna-ui/src/hosanna-list/CollectionView.ts&quot;,&quot;../hosanna-ui/src/hosanna-list/CollectionViewDataSource.ts&quot;,&quot;../hosanna-ui/src/hosanna-list/BaseCollectionViewRow.ts&quot;,&quot;../hosanna-ui/src/hosanna-list/BaseCollectionViewLayout.ts&quot;,&quot;../hosanna-ui/src/hosanna-list/DynamicCell.ts&quot;,&quot;../hosanna-ui/src/hosanna-list/CollectionViewInteractions.ts&quot;],&quot;reviewedBy&quot;:&quot;DIAGRAM-FOLLOW-UP.md and source-aligned documentation review&quot;,&quot;lastVerified&quot;:&quot;2026-07-25&quot;,&quot;sourceVersion&quot;:&quot;hosanna-ui@c3f1dcaf6a; hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a; hosanna-ui-samples@56bfc411ea; hosanna-transpiler@619d24f6d7; hosanna-ui/extensions/browser@93c5440d183381bf275c2778047c7aab49b6165a&quot;}</metadata>
+  <defs>
+    <marker id="collectionview-classes-arrow-neutral" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9d76bc"/></marker>
+<marker id="collectionview-classes-arrow-primary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#7d24d3"/></marker>
+<marker id="collectionview-classes-arrow-secondary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#b52690"/></marker>
+<marker id="collectionview-classes-arrow-info" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2367a5"/></marker>
+<marker id="collectionview-classes-arrow-success" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#27724b"/></marker>
+<marker id="collectionview-classes-arrow-warning" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8a5b00"/></marker>
+<marker id="collectionview-classes-arrow-danger" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#a13245"/></marker>
+    <filter id="collectionview-classes-shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#3622471f"/>
+    </filter>
+    <style>
+      text{font-family:Sora,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#21162c}
+      .diagram-title{font-size:30px;font-weight:700}
+      .diagram-title-compact{font-size:24px;font-weight:700}
+      .diagram-kicker{font-size:13px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;fill:#7d24d3}
+      .card-title{font-size:20px;font-weight:700}
+      .card-title-small{font-size:17px;font-weight:700}
+      .body{font-size:16px;font-weight:400;fill:#665c70}
+      .body-small{font-size:14px;font-weight:400;fill:#665c70}
+      .eyebrow{font-size:12px;font-weight:700;letter-spacing:1px;fill:#695d74}
+      .edge-label{font-size:13px;font-weight:600;fill:#665c70}
+      .lane-title{font-size:17px;font-weight:700}
+      .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;font-weight:500;fill:#21162c}
+    </style>
+  </defs>
+  <rect width="1200" height="830" rx="22" fill="#f8f6fb"/>
+  <rect x="1" y="1" width="1198" height="828" rx="21" fill="none" stroke="#d8c8e6" stroke-width="2"/>
+  <text class="diagram-kicker" x="48" y="42">HOSANNA UI · collections</text>
+  <text class="diagram-title" x="48" y="79">CollectionView runtime ownership</text>
+
+    <path d="M600 606 V639 H600 V668" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#collectionview-classes-arrow-neutral)"/>
+
+
+    <path d="M600 418 V451 H600 V480" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#collectionview-classes-arrow-neutral)"/>
+
+
+    <path d="M461.5 230 V263 H877 V292" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#collectionview-classes-arrow-neutral)"/>
+
+
+    <path d="M738.5 230 V263 H600 V292" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#collectionview-classes-arrow-neutral)"/>
+
+
+    <path d="M461.5 230 V263 H600 V292" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#collectionview-classes-arrow-neutral)"/>
+
+
+    <path d="M461.5 230 V263 H323 V292" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#collectionview-classes-arrow-neutral)"/>
+
+
+    <g>
+      <rect x="334" y="112" width="255" height="114" rx="16" fill="#eee3f8" stroke="#7d24d3" stroke-width="2"/>
+      <rect x="334" y="112" width="7" height="114" rx="3.5" fill="#7d24d3"/>
+      <text class="card-title-small" x="356" y="141" text-anchor="start">CollectionView</text>
+
+      <text class="body-small" x="356" y="169" text-anchor="start">orchestration</text>
+<text class="body-small" x="356" y="189" text-anchor="start">focused row/item</text>
+    </g>
+
+    <g>
+      <rect x="611" y="112" width="255" height="114" rx="16" fill="#e2f0fb" stroke="#2367a5" stroke-width="2"/>
+      <rect x="611" y="112" width="7" height="114" rx="3.5" fill="#2367a5"/>
+      <text class="card-title-small" x="633" y="141" text-anchor="start">Data source</text>
+
+      <text class="body-small" x="633" y="169" text-anchor="start">rows and item changes</text>
+<text class="body-small" x="633" y="189" text-anchor="start">loading callbacks</text>
+    </g>
+
+    <g>
+      <rect x="195.5" y="300" width="255" height="114" rx="16" fill="#f8e5f3" stroke="#b52690" stroke-width="2"/>
+      <rect x="195.5" y="300" width="7" height="114" rx="3.5" fill="#b52690"/>
+      <text class="card-title-small" x="217.5" y="329" text-anchor="start">Focus manager</text>
+
+      <text class="body-small" x="217.5" y="357" text-anchor="start">collection focus policy</text>
+<text class="body-small" x="217.5" y="377" text-anchor="start">row/item events</text>
+    </g>
+
+    <g>
+      <rect x="472.5" y="300" width="255" height="114" rx="16" fill="#ffffff" stroke="#d8c8e6" stroke-width="2"/>
+      <rect x="472.5" y="300" width="7" height="114" rx="3.5" fill="#9d76bc"/>
+      <text class="card-title-small" x="494.5" y="329" text-anchor="start">Row</text>
+
+      <text class="body-small" x="494.5" y="357" text-anchor="start">row settings</text>
+<text class="body-small" x="494.5" y="377" text-anchor="start">virtual position</text>
+    </g>
+
+    <g>
+      <rect x="749.5" y="300" width="255" height="114" rx="16" fill="#fbefcf" stroke="#8a5b00" stroke-width="2"/>
+      <rect x="749.5" y="300" width="7" height="114" rx="3.5" fill="#8a5b00"/>
+      <text class="card-title-small" x="771.5" y="329" text-anchor="start">Interactions</text>
+
+      <text class="body-small" x="771.5" y="357" text-anchor="start">queue and replay</text>
+<text class="body-small" x="771.5" y="377" text-anchor="start">movement completion</text>
+    </g>
+
+    <g>
+      <rect x="472.5" y="488" width="255" height="114" rx="16" fill="#ffffff" stroke="#d8c8e6" stroke-width="2"/>
+      <rect x="472.5" y="488" width="7" height="114" rx="3.5" fill="#9d76bc"/>
+      <text class="card-title-small" x="494.5" y="517" text-anchor="start">Layout</text>
+
+      <text class="body-small" x="494.5" y="545" text-anchor="start">visible indices</text>
+<text class="body-small" x="494.5" y="565" text-anchor="start">cell geometry</text>
+    </g>
+
+    <g>
+      <rect x="472.5" y="676" width="255" height="114" rx="16" fill="#e1f2e8" stroke="#27724b" stroke-width="2"/>
+      <rect x="472.5" y="676" width="7" height="114" rx="3.5" fill="#27724b"/>
+      <text class="card-title-small" x="494.5" y="705" text-anchor="start">DynamicCell</text>
+
+      <text class="body-small" x="494.5" y="733" text-anchor="start">fragment host</text>
+<text class="body-small" x="494.5" y="753" text-anchor="start">data and status</text>
+    </g>
+
+</svg>

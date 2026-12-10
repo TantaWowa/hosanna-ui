@@ -1,0 +1,101 @@
+@startuml Remote Debugger Sequence Diagram
+
+title Remote Debugger Command Processing Flow
+
+actor "Developer" as Dev
+participant "Browser Extension" as Ext
+participant "Proxy Server" as Proxy
+participant "RemoteDebugClient" as Client
+participant "BaseApp" as App
+participant "Command Handlers" as Handlers
+database "SceneGraph" as SG
+database "IoC Container" as IoC
+database "Registry" as Registry
+
+== Connection Establishment ==
+
+Dev -> Ext: Open debugger extension
+activate Ext
+
+Ext -> Proxy: Connect to proxy (port 59153)
+activate Proxy
+
+App -> Client: connectRemoteDebugClient()
+activate Client
+Client -> Client: Load debug config from debug-flags.dev.json
+Client -> Proxy: Connect WebSocket (port 59151/59152)
+activate Client
+
+Proxy --> Ext: Connection established
+Proxy --> Client: Connection established
+
+== Command Processing Flow ==
+
+Ext -> Proxy: Send debug command (e.g., GetHsViews)
+Proxy -> Client: Forward command via WebSocket
+Client -> App: processRemoteDebugCommand(command)
+
+alt Hosanna Panel Command
+    App -> Handlers: Execute GetHsViews handler
+    Handlers -> App: getHSTreeData(rootView)
+    Handlers -> Handlers: getErrorsList()
+    Handlers --> Client: Return view hierarchy + errors
+else SceneGraph Panel Command
+    App -> Handlers: Execute GetSGViews handler
+    Handlers -> SG: getRemoteSGViewData(scene)
+    Handlers --> Client: Return SG node data
+else IoC Panel Command
+    App -> Handlers: Execute GetIOC handler
+    Handlers -> IoC: getRemoteIoCDataTree()
+    Handlers --> Client: Return service list
+else Registry Panel Command
+    App -> Handlers: Execute GetRegistry handler
+    Handlers -> Registry: readAll()
+    Handlers --> Client: Return registry data
+else CollectionView Command
+    App -> Handlers: Execute GetCollectionView handler
+    Handlers -> App: getCollectionViewData(rootView)
+    Handlers --> Client: Return collection data
+else Highlighting Command
+    App -> Handlers: Execute HighlightElementById handler
+    Handlers -> Handlers: findElementAtCoordinates()
+    Handlers -> Handlers: update highlighter bounds
+    Handlers --> Client: Highlight applied
+else Focus Management Command
+    App -> Handlers: Execute SetFocusedView handler
+    Handlers -> App: focusManager.setFocus(view)
+    Handlers --> Client: Focus changed
+else Key Simulation Command
+    App -> Handlers: Execute SimulateKeyEvent handler
+    Handlers -> Handlers: simulatePressOKById() or coordinates
+    Handlers --> App: Trigger key event
+    Handlers --> Client: Key event simulated
+end
+
+Client -> Proxy: Send response via WebSocket
+Proxy -> Ext: Forward response to extension
+Ext --> Dev: Display debug data/results
+
+== Real-time Updates ==
+
+loop While debugging session active
+    alt Live Updates
+        App -> Client: sendExternalDebugResponse()
+        Client -> Proxy: Send live update
+        Proxy -> Ext: Forward live update
+        Ext --> Dev: Update UI in real-time
+    end
+end
+
+== Connection Cleanup ==
+
+Dev -> Ext: Close debugger
+Ext -> Proxy: Disconnect
+Proxy -> Client: WebSocket close event
+Client -> Client: Cleanup observers and connection
+deactivate Client
+deactivate Proxy
+deactivate Ext
+
+@enduml
+

@@ -1,0 +1,4 @@
+interface:
+  display_name: "CollectionView Accessibility"
+  short_description: "Debug CollectionView screen-reader behavior"
+  default_prompt: "Use $collection-view-accessibility to diagnose or fix CollectionView audio-guide behavior."

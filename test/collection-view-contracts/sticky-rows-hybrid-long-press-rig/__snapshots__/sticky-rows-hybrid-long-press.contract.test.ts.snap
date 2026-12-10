@@ -1,0 +1,6976 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`HUMAN-MAINTAINED executable contract: CollectionViewStickyRowsHybridLongPressRig > fixed replays every tab-specific vertical and long-press journey with production rows 1`] = `
+{
+  "categories": {
+    "longPress": [
+      {
+        "focus": [
+          0,
+          2,
+        ],
+        "rows": [
+          {
+            "index": 0,
+            "renderedY": 0,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 1,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 2,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 3,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 4,
+            "renderedY": 1145,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+        ],
+        "sticky": [
+          0,
+        ],
+        "target": [
+          3,
+          0,
+        ],
+        "targetVirtualY": 125,
+        "virtualY": 13,
+        "visible": [
+          0,
+          4,
+        ],
+      },
+      {
+        "focus": [
+          3,
+          0,
+        ],
+        "rows": [
+          {
+            "index": 0,
+            "renderedY": 0,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 1,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 2,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 3,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 4,
+            "renderedY": 1145,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+        ],
+        "sticky": [
+          0,
+        ],
+        "target": [
+          3,
+          0,
+        ],
+        "targetVirtualY": 125,
+        "virtualY": 125,
+        "visible": [
+          0,
+          4,
+        ],
+      },
+    ],
+    "traversal": [
+      {
+        "event": "initial",
+        "state": {
+          "focus": [
+            0,
+            2,
+          ],
+          "rows": [
+            {
+              "index": 0,
+              "renderedY": 0,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 1,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 2,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 3,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 4,
+              "renderedY": 1145,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+          ],
+          "sticky": [
+            0,
+          ],
+          "target": [
+            0,
+            2,
+          ],
+          "targetVirtualY": 0,
+          "virtualY": -99,
+          "visible": [
+            0,
+            4,
+          ],
+        },
+      },
+      {
+        "event": "down",
+        "frames": [
+          {
+            "focus": [
+              0,
+              2,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              3,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 15.881,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              2,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              3,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 85.402,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              2,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              3,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 118,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              3,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              3,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+        ],
+      },
+      {
+        "event": "up",
+        "frames": [
+          {
+            "focus": [
+              3,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              2,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              3,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              2,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              3,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              2,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              2,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              2,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  "collections": {
+    "longPress": [
+      {
+        "focus": [
+          0,
+          1,
+        ],
+        "rows": [
+          {
+            "index": 0,
+            "renderedY": 0,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 1,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 2,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 3,
+            "renderedY": 595,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 4,
+            "renderedY": 595,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+        ],
+        "sticky": [
+          0,
+        ],
+        "target": [
+          2,
+          0,
+        ],
+        "targetVirtualY": 125,
+        "virtualY": 13,
+        "visible": [
+          0,
+          4,
+        ],
+      },
+      {
+        "focus": [
+          2,
+          0,
+        ],
+        "rows": [
+          {
+            "index": 0,
+            "renderedY": 0,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 1,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 2,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 3,
+            "renderedY": 595,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 4,
+            "renderedY": 595,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+        ],
+        "sticky": [
+          0,
+        ],
+        "target": [
+          2,
+          0,
+        ],
+        "targetVirtualY": 125,
+        "virtualY": 125,
+        "visible": [
+          0,
+          4,
+        ],
+      },
+    ],
+    "traversal": [
+      {
+        "event": "initial",
+        "state": {
+          "focus": [
+            0,
+            1,
+          ],
+          "rows": [
+            {
+              "index": 0,
+              "renderedY": 0,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 1,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 2,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 3,
+              "renderedY": 595,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 4,
+              "renderedY": 595,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+          ],
+          "sticky": [
+            0,
+          ],
+          "target": [
+            0,
+            1,
+          ],
+          "targetVirtualY": 0,
+          "virtualY": -99,
+          "visible": [
+            0,
+            4,
+          ],
+        },
+      },
+      {
+        "event": "down",
+        "frames": [
+          {
+            "focus": [
+              0,
+              1,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              2,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 15.881,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              1,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              2,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 85.402,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              1,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              2,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 118,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              2,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              2,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+        ],
+      },
+      {
+        "event": "up",
+        "frames": [
+          {
+            "focus": [
+              2,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              1,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              2,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              1,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              2,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              1,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              1,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              1,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              3,
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  "related": {
+    "longPress": [
+      {
+        "focus": [
+          0,
+          3,
+        ],
+        "rows": [
+          {
+            "index": 0,
+            "renderedY": 0,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 1,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 2,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 3,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 4,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+        ],
+        "sticky": [
+          0,
+        ],
+        "target": [
+          4,
+          0,
+        ],
+        "targetVirtualY": 125,
+        "virtualY": 13,
+        "visible": [
+          0,
+          4,
+        ],
+      },
+      {
+        "focus": [
+          4,
+          0,
+        ],
+        "rows": [
+          {
+            "index": 0,
+            "renderedY": 0,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 1,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 2,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 3,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 4,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+        ],
+        "sticky": [
+          0,
+        ],
+        "target": [
+          4,
+          0,
+        ],
+        "targetVirtualY": 125,
+        "virtualY": 125,
+        "visible": [
+          0,
+          4,
+        ],
+      },
+    ],
+    "traversal": [
+      {
+        "event": "initial",
+        "state": {
+          "focus": [
+            0,
+            3,
+          ],
+          "rows": [
+            {
+              "index": 0,
+              "renderedY": 0,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 1,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 2,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 3,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 4,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+          ],
+          "sticky": [
+            0,
+          ],
+          "target": [
+            0,
+            3,
+          ],
+          "targetVirtualY": 0,
+          "virtualY": -99,
+          "visible": [
+            0,
+            4,
+          ],
+        },
+      },
+      {
+        "event": "down",
+        "frames": [
+          {
+            "focus": [
+              0,
+              3,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              4,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 15.881,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              3,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              4,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 85.402,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              3,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              4,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 118,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              4,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              4,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+        ],
+      },
+      {
+        "event": "up",
+        "frames": [
+          {
+            "focus": [
+              4,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              3,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              4,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              3,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              4,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              3,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              3,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              3,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  "supplements": {
+    "longPress": [
+      {
+        "focus": [
+          0,
+          0,
+        ],
+        "rows": [
+          {
+            "index": 0,
+            "renderedY": 0,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 1,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 2,
+            "renderedY": 1145,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 3,
+            "renderedY": 1145,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 4,
+            "renderedY": 1145,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+        ],
+        "sticky": [
+          0,
+        ],
+        "target": [
+          1,
+          0,
+        ],
+        "targetVirtualY": 125,
+        "virtualY": 13,
+        "visible": [
+          0,
+          4,
+        ],
+      },
+      {
+        "focus": [
+          1,
+          0,
+        ],
+        "rows": [
+          {
+            "index": 0,
+            "renderedY": 0,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 1,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 2,
+            "renderedY": 1145,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 3,
+            "renderedY": 1145,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 4,
+            "renderedY": 1145,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+        ],
+        "sticky": [
+          0,
+        ],
+        "target": [
+          1,
+          0,
+        ],
+        "targetVirtualY": 125,
+        "virtualY": 125,
+        "visible": [
+          0,
+          3,
+        ],
+      },
+    ],
+    "traversal": [
+      {
+        "event": "initial",
+        "state": {
+          "focus": [
+            0,
+            0,
+          ],
+          "rows": [
+            {
+              "index": 0,
+              "renderedY": 0,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 1,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 2,
+              "renderedY": 1145,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 3,
+              "renderedY": 1145,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 4,
+              "renderedY": 1145,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+          ],
+          "sticky": [
+            0,
+          ],
+          "target": [
+            0,
+            0,
+          ],
+          "targetVirtualY": 0,
+          "virtualY": -99,
+          "visible": [
+            0,
+            4,
+          ],
+        },
+      },
+      {
+        "event": "down",
+        "frames": [
+          {
+            "focus": [
+              0,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              1,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 15.881,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              1,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 85.402,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              1,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 118,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              1,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              1,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              3,
+            ],
+          },
+        ],
+      },
+      {
+        "event": "up",
+        "frames": [
+          {
+            "focus": [
+              1,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              3,
+            ],
+          },
+          {
+            "focus": [
+              1,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              3,
+            ],
+          },
+          {
+            "focus": [
+              1,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              3,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              2,
+            ],
+          },
+        ],
+      },
+    ],
+  },
+}
+`;
+
+exports[`HUMAN-MAINTAINED executable contract: CollectionViewStickyRowsHybridLongPressRig > floating replays every tab-specific vertical and long-press journey with production rows 1`] = `
+{
+  "categories": {
+    "longPress": [
+      {
+        "focus": [
+          0,
+          2,
+        ],
+        "rows": [
+          {
+            "index": 0,
+            "renderedY": 0,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 1,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 2,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 3,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 4,
+            "renderedY": 1145,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+        ],
+        "sticky": [
+          0,
+        ],
+        "target": [
+          3,
+          0,
+        ],
+        "targetVirtualY": -99,
+        "virtualY": -49.5,
+        "visible": [
+          0,
+          4,
+        ],
+      },
+      {
+        "focus": [
+          3,
+          0,
+        ],
+        "rows": [
+          {
+            "index": 0,
+            "renderedY": 0,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 1,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 2,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 3,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 4,
+            "renderedY": 1145,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+        ],
+        "sticky": [
+          0,
+        ],
+        "target": [
+          3,
+          0,
+        ],
+        "targetVirtualY": -99,
+        "virtualY": -99,
+        "visible": [
+          0,
+          4,
+        ],
+      },
+    ],
+    "traversal": [
+      {
+        "event": "initial",
+        "state": {
+          "focus": [
+            0,
+            2,
+          ],
+          "rows": [
+            {
+              "index": 0,
+              "renderedY": 0,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 1,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 2,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 3,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 4,
+              "renderedY": 1145,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+          ],
+          "sticky": [
+            0,
+          ],
+          "target": [
+            0,
+            2,
+          ],
+          "targetVirtualY": 0,
+          "virtualY": 0,
+          "visible": [
+            0,
+            4,
+          ],
+        },
+      },
+      {
+        "event": "down",
+        "frames": [
+          {
+            "focus": [
+              0,
+              2,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              3,
+              0,
+            ],
+            "targetVirtualY": -99,
+            "virtualY": -50.773,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              2,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              3,
+              0,
+            ],
+            "targetVirtualY": -99,
+            "virtualY": -81.499,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              2,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              3,
+              0,
+            ],
+            "targetVirtualY": -99,
+            "virtualY": -95.906,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              3,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              3,
+              0,
+            ],
+            "targetVirtualY": -99,
+            "virtualY": -99,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+        ],
+      },
+      {
+        "event": "up",
+        "frames": [
+          {
+            "focus": [
+              3,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              2,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 15.881,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              3,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              2,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 85.402,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              3,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              2,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 118,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              2,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              2,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  "collections": {
+    "longPress": [
+      {
+        "focus": [
+          0,
+          1,
+        ],
+        "rows": [
+          {
+            "index": 0,
+            "renderedY": 0,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 1,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 2,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 3,
+            "renderedY": 595,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 4,
+            "renderedY": 595,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+        ],
+        "sticky": [
+          0,
+        ],
+        "target": [
+          2,
+          0,
+        ],
+        "targetVirtualY": -99,
+        "virtualY": -49.5,
+        "visible": [
+          0,
+          4,
+        ],
+      },
+      {
+        "focus": [
+          2,
+          0,
+        ],
+        "rows": [
+          {
+            "index": 0,
+            "renderedY": 0,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 1,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 2,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 3,
+            "renderedY": 595,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 4,
+            "renderedY": 595,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+        ],
+        "sticky": [
+          0,
+        ],
+        "target": [
+          2,
+          0,
+        ],
+        "targetVirtualY": -99,
+        "virtualY": -99,
+        "visible": [
+          0,
+          4,
+        ],
+      },
+    ],
+    "traversal": [
+      {
+        "event": "initial",
+        "state": {
+          "focus": [
+            0,
+            1,
+          ],
+          "rows": [
+            {
+              "index": 0,
+              "renderedY": 0,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 1,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 2,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 3,
+              "renderedY": 595,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 4,
+              "renderedY": 595,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+          ],
+          "sticky": [
+            0,
+          ],
+          "target": [
+            0,
+            1,
+          ],
+          "targetVirtualY": 0,
+          "virtualY": 0,
+          "visible": [
+            0,
+            4,
+          ],
+        },
+      },
+      {
+        "event": "down",
+        "frames": [
+          {
+            "focus": [
+              0,
+              1,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              2,
+              0,
+            ],
+            "targetVirtualY": -99,
+            "virtualY": -50.773,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              1,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              2,
+              0,
+            ],
+            "targetVirtualY": -99,
+            "virtualY": -81.499,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              1,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              2,
+              0,
+            ],
+            "targetVirtualY": -99,
+            "virtualY": -95.906,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              2,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              2,
+              0,
+            ],
+            "targetVirtualY": -99,
+            "virtualY": -99,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+        ],
+      },
+      {
+        "event": "up",
+        "frames": [
+          {
+            "focus": [
+              2,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              1,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 15.881,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              2,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              1,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 85.402,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              2,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              1,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 118,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              1,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              1,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              3,
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  "related": {
+    "longPress": [
+      {
+        "focus": [
+          0,
+          3,
+        ],
+        "rows": [
+          {
+            "index": 0,
+            "renderedY": 0,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 1,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 2,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 3,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 4,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+        ],
+        "sticky": [
+          0,
+        ],
+        "target": [
+          4,
+          0,
+        ],
+        "targetVirtualY": -99,
+        "virtualY": -49.5,
+        "visible": [
+          0,
+          4,
+        ],
+      },
+      {
+        "focus": [
+          4,
+          0,
+        ],
+        "rows": [
+          {
+            "index": 0,
+            "renderedY": 0,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 1,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 2,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 3,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 4,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+        ],
+        "sticky": [
+          0,
+        ],
+        "target": [
+          4,
+          0,
+        ],
+        "targetVirtualY": -99,
+        "virtualY": -99,
+        "visible": [
+          0,
+          4,
+        ],
+      },
+    ],
+    "traversal": [
+      {
+        "event": "initial",
+        "state": {
+          "focus": [
+            0,
+            3,
+          ],
+          "rows": [
+            {
+              "index": 0,
+              "renderedY": 0,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 1,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 2,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 3,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 4,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+          ],
+          "sticky": [
+            0,
+          ],
+          "target": [
+            0,
+            3,
+          ],
+          "targetVirtualY": 0,
+          "virtualY": 0,
+          "visible": [
+            0,
+            4,
+          ],
+        },
+      },
+      {
+        "event": "down",
+        "frames": [
+          {
+            "focus": [
+              0,
+              3,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              4,
+              0,
+            ],
+            "targetVirtualY": -99,
+            "virtualY": -50.773,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              3,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              4,
+              0,
+            ],
+            "targetVirtualY": -99,
+            "virtualY": -81.499,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              3,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              4,
+              0,
+            ],
+            "targetVirtualY": -99,
+            "virtualY": -95.906,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              4,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              4,
+              0,
+            ],
+            "targetVirtualY": -99,
+            "virtualY": -99,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+        ],
+      },
+      {
+        "event": "up",
+        "frames": [
+          {
+            "focus": [
+              4,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              3,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 15.881,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              4,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              3,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 85.402,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              4,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              3,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 118,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              3,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              3,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  "supplements": {
+    "longPress": [
+      {
+        "focus": [
+          0,
+          0,
+        ],
+        "rows": [
+          {
+            "index": 0,
+            "renderedY": 0,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 1,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 2,
+            "renderedY": 1145,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 3,
+            "renderedY": 1145,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 4,
+            "renderedY": 1145,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+        ],
+        "sticky": [
+          0,
+        ],
+        "target": [
+          1,
+          0,
+        ],
+        "targetVirtualY": -99,
+        "virtualY": -49.5,
+        "visible": [
+          0,
+          4,
+        ],
+      },
+      {
+        "focus": [
+          1,
+          0,
+        ],
+        "rows": [
+          {
+            "index": 0,
+            "renderedY": 0,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 1,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 2,
+            "renderedY": 1145,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 3,
+            "renderedY": 1145,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 4,
+            "renderedY": 1145,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+        ],
+        "sticky": [
+          0,
+        ],
+        "target": [
+          1,
+          0,
+        ],
+        "targetVirtualY": -99,
+        "virtualY": -99,
+        "visible": [
+          0,
+          4,
+        ],
+      },
+    ],
+    "traversal": [
+      {
+        "event": "initial",
+        "state": {
+          "focus": [
+            0,
+            0,
+          ],
+          "rows": [
+            {
+              "index": 0,
+              "renderedY": 0,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 1,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 2,
+              "renderedY": 1145,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 3,
+              "renderedY": 1145,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 4,
+              "renderedY": 1145,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+          ],
+          "sticky": [
+            0,
+          ],
+          "target": [
+            0,
+            0,
+          ],
+          "targetVirtualY": 0,
+          "virtualY": 0,
+          "visible": [
+            0,
+            4,
+          ],
+        },
+      },
+      {
+        "event": "down",
+        "frames": [
+          {
+            "focus": [
+              0,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              1,
+              0,
+            ],
+            "targetVirtualY": -99,
+            "virtualY": -50.773,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              1,
+              0,
+            ],
+            "targetVirtualY": -99,
+            "virtualY": -81.499,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              1,
+              0,
+            ],
+            "targetVirtualY": -99,
+            "virtualY": -95.906,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              1,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              1,
+              0,
+            ],
+            "targetVirtualY": -99,
+            "virtualY": -99,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+        ],
+      },
+      {
+        "event": "up",
+        "frames": [
+          {
+            "focus": [
+              1,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 15.881,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              1,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 85.402,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              1,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 118,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              2,
+            ],
+          },
+        ],
+      },
+    ],
+  },
+}
+`;
+
+exports[`HUMAN-MAINTAINED executable contract: CollectionViewStickyRowsHybridLongPressRig > hybrid replays every tab-specific vertical and long-press journey with production rows 1`] = `
+{
+  "categories": {
+    "longPress": [
+      {
+        "focus": [
+          0,
+          2,
+        ],
+        "rows": [
+          {
+            "index": 0,
+            "renderedY": 0,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 1,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 2,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 3,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 4,
+            "renderedY": 1145,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+        ],
+        "sticky": [
+          0,
+        ],
+        "target": [
+          3,
+          0,
+        ],
+        "targetVirtualY": 104,
+        "virtualY": 2.5,
+        "visible": [
+          0,
+          4,
+        ],
+      },
+      {
+        "focus": [
+          3,
+          0,
+        ],
+        "rows": [
+          {
+            "index": 0,
+            "renderedY": 0,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 1,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 2,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 3,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 4,
+            "renderedY": 1145,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+        ],
+        "sticky": [
+          0,
+        ],
+        "target": [
+          3,
+          0,
+        ],
+        "targetVirtualY": 104,
+        "virtualY": 104,
+        "visible": [
+          0,
+          4,
+        ],
+      },
+    ],
+    "traversal": [
+      {
+        "event": "initial",
+        "state": {
+          "focus": [
+            0,
+            2,
+          ],
+          "rows": [
+            {
+              "index": 0,
+              "renderedY": 0,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 1,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 2,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 3,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 4,
+              "renderedY": 1145,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+          ],
+          "sticky": [
+            0,
+          ],
+          "target": [
+            0,
+            2,
+          ],
+          "targetVirtualY": 0,
+          "virtualY": -99,
+          "visible": [
+            0,
+            4,
+          ],
+        },
+      },
+      {
+        "event": "down",
+        "frames": [
+          {
+            "focus": [
+              0,
+              2,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              3,
+              0,
+            ],
+            "targetVirtualY": 104,
+            "virtualY": 5.111,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              2,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              3,
+              0,
+            ],
+            "targetVirtualY": 104,
+            "virtualY": 68.114,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              2,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              3,
+              0,
+            ],
+            "targetVirtualY": 104,
+            "virtualY": 97.656,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              3,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              3,
+              0,
+            ],
+            "targetVirtualY": 104,
+            "virtualY": 104,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+        ],
+      },
+      {
+        "event": "up",
+        "frames": [
+          {
+            "focus": [
+              3,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              2,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 114.77,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              3,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              2,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 121.288,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              3,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              2,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 124.344,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              2,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              2,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  "collections": {
+    "longPress": [
+      {
+        "focus": [
+          0,
+          1,
+        ],
+        "rows": [
+          {
+            "index": 0,
+            "renderedY": 0,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 1,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 2,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 3,
+            "renderedY": 595,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 4,
+            "renderedY": 595,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+        ],
+        "sticky": [
+          0,
+        ],
+        "target": [
+          2,
+          0,
+        ],
+        "targetVirtualY": -99,
+        "virtualY": -99,
+        "visible": [
+          0,
+          4,
+        ],
+      },
+      {
+        "focus": [
+          2,
+          0,
+        ],
+        "rows": [
+          {
+            "index": 0,
+            "renderedY": 0,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 1,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 2,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 3,
+            "renderedY": 595,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 4,
+            "renderedY": 595,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+        ],
+        "sticky": [
+          0,
+        ],
+        "target": [
+          2,
+          0,
+        ],
+        "targetVirtualY": -99,
+        "virtualY": -99,
+        "visible": [
+          0,
+          4,
+        ],
+      },
+    ],
+    "traversal": [
+      {
+        "event": "initial",
+        "state": {
+          "focus": [
+            0,
+            1,
+          ],
+          "rows": [
+            {
+              "index": 0,
+              "renderedY": 0,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 1,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 2,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 3,
+              "renderedY": 595,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 4,
+              "renderedY": 595,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+          ],
+          "sticky": [
+            0,
+          ],
+          "target": [
+            0,
+            1,
+          ],
+          "targetVirtualY": 0,
+          "virtualY": -99,
+          "visible": [
+            0,
+            4,
+          ],
+        },
+      },
+      {
+        "event": "down",
+        "frames": [
+          {
+            "focus": [
+              0,
+              1,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              2,
+              0,
+            ],
+            "targetVirtualY": -99,
+            "virtualY": -99,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              1,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              2,
+              0,
+            ],
+            "targetVirtualY": -99,
+            "virtualY": -99,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              1,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              2,
+              0,
+            ],
+            "targetVirtualY": -99,
+            "virtualY": -99,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              2,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              2,
+              0,
+            ],
+            "targetVirtualY": -99,
+            "virtualY": -99,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+        ],
+      },
+      {
+        "event": "up",
+        "frames": [
+          {
+            "focus": [
+              2,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              1,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 15.881,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              2,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              1,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 85.402,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              2,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              1,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 118,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              1,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 595,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              1,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              3,
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  "related": {
+    "longPress": [
+      {
+        "focus": [
+          0,
+          3,
+        ],
+        "rows": [
+          {
+            "index": 0,
+            "renderedY": 0,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 1,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 2,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 3,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 4,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+        ],
+        "sticky": [
+          0,
+        ],
+        "target": [
+          4,
+          0,
+        ],
+        "targetVirtualY": -99,
+        "virtualY": -99,
+        "visible": [
+          0,
+          4,
+        ],
+      },
+      {
+        "focus": [
+          4,
+          0,
+        ],
+        "rows": [
+          {
+            "index": 0,
+            "renderedY": 0,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 1,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 2,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 3,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 4,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+        ],
+        "sticky": [
+          0,
+        ],
+        "target": [
+          4,
+          0,
+        ],
+        "targetVirtualY": -99,
+        "virtualY": -99,
+        "visible": [
+          0,
+          4,
+        ],
+      },
+    ],
+    "traversal": [
+      {
+        "event": "initial",
+        "state": {
+          "focus": [
+            0,
+            3,
+          ],
+          "rows": [
+            {
+              "index": 0,
+              "renderedY": 0,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 1,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 2,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 3,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 4,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+          ],
+          "sticky": [
+            0,
+          ],
+          "target": [
+            0,
+            3,
+          ],
+          "targetVirtualY": 0,
+          "virtualY": -99,
+          "visible": [
+            0,
+            4,
+          ],
+        },
+      },
+      {
+        "event": "down",
+        "frames": [
+          {
+            "focus": [
+              0,
+              3,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              4,
+              0,
+            ],
+            "targetVirtualY": -99,
+            "virtualY": -99,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              3,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              4,
+              0,
+            ],
+            "targetVirtualY": -99,
+            "virtualY": -99,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              3,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              4,
+              0,
+            ],
+            "targetVirtualY": -99,
+            "virtualY": -99,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              4,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              4,
+              0,
+            ],
+            "targetVirtualY": -99,
+            "virtualY": -99,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+        ],
+      },
+      {
+        "event": "up",
+        "frames": [
+          {
+            "focus": [
+              4,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              3,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 15.881,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              4,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              3,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 85.402,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              4,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              3,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 118,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              3,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              3,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  "supplements": {
+    "longPress": [
+      {
+        "focus": [
+          0,
+          0,
+        ],
+        "rows": [
+          {
+            "index": 0,
+            "renderedY": 0,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 1,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 2,
+            "renderedY": 1145,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 3,
+            "renderedY": 1145,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 4,
+            "renderedY": 1145,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+        ],
+        "sticky": [
+          0,
+        ],
+        "target": [
+          1,
+          0,
+        ],
+        "targetVirtualY": 104,
+        "virtualY": 2.5,
+        "visible": [
+          0,
+          4,
+        ],
+      },
+      {
+        "focus": [
+          1,
+          0,
+        ],
+        "rows": [
+          {
+            "index": 0,
+            "renderedY": 0,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 1,
+            "renderedY": 224,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 2,
+            "renderedY": 1145,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 3,
+            "renderedY": 1145,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+          {
+            "index": 4,
+            "renderedY": 1145,
+            "screenY": 99,
+            "virtualX": 0,
+          },
+        ],
+        "sticky": [
+          0,
+        ],
+        "target": [
+          1,
+          0,
+        ],
+        "targetVirtualY": 104,
+        "virtualY": 104,
+        "visible": [
+          0,
+          3,
+        ],
+      },
+    ],
+    "traversal": [
+      {
+        "event": "initial",
+        "state": {
+          "focus": [
+            0,
+            0,
+          ],
+          "rows": [
+            {
+              "index": 0,
+              "renderedY": 0,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 1,
+              "renderedY": 224,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 2,
+              "renderedY": 1145,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 3,
+              "renderedY": 1145,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+            {
+              "index": 4,
+              "renderedY": 1145,
+              "screenY": 99,
+              "virtualX": 0,
+            },
+          ],
+          "sticky": [
+            0,
+          ],
+          "target": [
+            0,
+            0,
+          ],
+          "targetVirtualY": 0,
+          "virtualY": -99,
+          "visible": [
+            0,
+            4,
+          ],
+        },
+      },
+      {
+        "event": "down",
+        "frames": [
+          {
+            "focus": [
+              0,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              1,
+              0,
+            ],
+            "targetVirtualY": 104,
+            "virtualY": 5.111,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              1,
+              0,
+            ],
+            "targetVirtualY": 104,
+            "virtualY": 68.114,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              1,
+              0,
+            ],
+            "targetVirtualY": 104,
+            "virtualY": 97.656,
+            "visible": [
+              0,
+              4,
+            ],
+          },
+          {
+            "focus": [
+              1,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              1,
+              0,
+            ],
+            "targetVirtualY": 104,
+            "virtualY": 104,
+            "visible": [
+              0,
+              3,
+            ],
+          },
+        ],
+      },
+      {
+        "event": "up",
+        "frames": [
+          {
+            "focus": [
+              1,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 114.77,
+            "visible": [
+              0,
+              3,
+            ],
+          },
+          {
+            "focus": [
+              1,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 121.288,
+            "visible": [
+              0,
+              3,
+            ],
+          },
+          {
+            "focus": [
+              1,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 124.344,
+            "visible": [
+              0,
+              3,
+            ],
+          },
+          {
+            "focus": [
+              0,
+              0,
+            ],
+            "rows": [
+              {
+                "index": 0,
+                "renderedY": 0,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 1,
+                "renderedY": 224,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 2,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 3,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+              {
+                "index": 4,
+                "renderedY": 1145,
+                "screenY": 99,
+                "virtualX": 0,
+              },
+            ],
+            "sticky": [
+              0,
+            ],
+            "target": [
+              0,
+              0,
+            ],
+            "targetVirtualY": 125,
+            "virtualY": 125,
+            "visible": [
+              0,
+              2,
+            ],
+          },
+        ],
+      },
+    ],
+  },
+}
+`;

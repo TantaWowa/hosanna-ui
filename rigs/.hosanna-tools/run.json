@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "defaults": {
+    "appName": "hosanna-ui-rigs",
+    "vitePort": 5170,
+    "appConfigCompiler": {
+      "enabled": true,
+      "bundleId": "hosanna-ui-rigs-theme",
+      "bundleRevision": "1",
+      "bundleConfigKey": "compiledTheme",
+      "bundleOutputDir": "public/asset-bundles",
+      "assetUrlRoot": "/asset-bundles",
+      "staticBundleManifest": "asset-bundles/static-bundles.json"
+    },
+    "environments": {
+      "dev": {
+        "appConfigCompiler": {
+          "shapeDelivery": "bundled",
+          "fontDelivery": "bundled"
+        }
+      },
+      "prod": {
+        "appConfigCompiler": {
+          "shapeDelivery": "bundled",
+          "fontDelivery": "bundled"
+        }
+      }
+    },
+    "platforms": {
+      "browser": {
+        "target": "emulator",
+        "vitePort": 5170,
+        "appConfigCompiler": {
+          "expression": "tv"
+        },
+        "device": "rokufhd"
+      },
+      "roku": {
+        "target": "device",
+        "appConfig": "roku",
+        "hsconfig": "platforms/hsconfig-roku.dev.json",
+        "appConfigCompiler": {
+          "input": "app.config.roku.json",
+          "shapeDelivery": "runtime",
+          "fontDelivery": "embedded",
+          "bundleOutputFormat": "compLib",
+          "bundleOutputDir": "assets/packaged-bundles",
+          "assetUrlRoot": "pkg:/assets/packaged-bundles"
+        },
+        "files": [
+          "manifest",
+          "source/**/*.brs",
+          "components/**/*.brs",
+          "components/**/*.xml",
+          "assets/**/*",
+          "!**/*.map"
+        ]
+      }
+    }
+  },
+  "apps": {
+    "browser-emulator": {
+      "platforms": {
+        "browser": {
+          "target": "emulator"
+        }
+      }
+    }
+  }
+}

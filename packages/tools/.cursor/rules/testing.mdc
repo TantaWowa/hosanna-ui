@@ -1,0 +1,168 @@
+Unit Testing Rules for Vitest CLI Node Apps
+General Principles
+
+Any agent action that modifies code must ensure both linting and tests pass to protect against regression.
+
+A unit test verifies observable behavior, not implementation details.
+
+Do not write placeholder tests like expect(true).toBe(true).
+
+Each test must assert meaningful behavior.
+
+Use test-driven principles: a test should fail before the feature is implemented and pass only when implemented correctly.
+
+Test Structure
+describe and it
+
+Use describe to group related functionality (commands, modules, features).
+
+Use it to define specific, testable behaviors.
+
+Test names should form clear, natural sentences.
+
+Example:
+
+import { describe, it, expect } from 'vitest';
+import { parseArgs } from './parseArgs';
+
+describe('parseArgs', () => {
+  it('parses flags correctly', () => {
+    const result = parseArgs(['--help']);
+    expect(result.help).toBe(true);
+  });
+
+  it('parses key=value options', () => {
+    const result = parseArgs(['--port=3000']);
+    expect(result.port).toBe(3000);
+  });
+
+  it('throws on unknown flag', () => {
+    expect(() => parseArgs(['--badflag'])).toThrow();
+  });
+});
+
+Grouping
+
+Nest describe for clarity:
+
+describe('CLI', () => {
+  describe('--help flag', () => {
+    it('prints help text', () => { ... });
+  });
+
+  describe('--version flag', () => {
+    it('prints version', () => { ... });
+  });
+});
+
+Writing Tests
+
+One behavior per test — keep it focused on a single outcome.
+
+Readable test names — describe the scenario and expected result.
+
+Success & failure paths — always test both.
+
+Avoid internal detail assertions — test the outputs, side effects, and CLI behavior, not private logic.
+
+CLI-Specific Testing
+Capturing CLI Output
+
+Use execa or child_process to spawn CLI commands:
+
+import { execa } from 'execa';
+
+it('prints version when --version is passed', async () => {
+  const { stdout } = await execa('node', ['./dist/cli.js', '--version']);
+  expect(stdout).toMatch(/\d+\.\d+\.\d+/);
+});
+
+Error Cases
+it('exits with error on unknown command', async () => {
+  await expect(execa('node', ['./dist/cli.js', 'badcmd'])).rejects.toThrow();
+});
+
+Environment Mocking
+
+Use vi.stubEnv() and vi.restoreEnv() for environment-dependent logic.
+
+Mock process.cwd(), fs, or process.env only when necessary.
+
+Maintainability
+
+Group related tests with describe.
+
+Keep test logic minimal and expressive.
+
+Use beforeEach/afterEach sparingly to avoid confusion.
+
+Create reusable helpers in a test-utils directory.
+
+Coverage
+
+Aim for 80% minimum coverage of business logic.
+
+Cover all commands, subcommands, and error states.
+
+Focus on behavior, not implementation.
+
+Mocking Guidelines
+When to Mock
+
+External services (APIs, DB, FS writes).
+
+Non-deterministic behavior (time, randomness).
+
+What Not to Mock
+
+Do not mock CLI business logic.
+
+Do not mock simple deterministic utilities.
+
+Best Practices
+
+Only mock what’s needed for the test.
+
+Reset mocks in afterEach.
+
+Use factories/helpers for complex mocks.
+
+Unit Test Pattern
+
+AAA: Arrange, Act, Assert.
+
+One behavior per it.
+
+Descriptive, scenario-based test names.
+
+Example CLI Test File
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { runCLI } from './cli';
+import { execa } from 'execa';
+
+describe('CLI', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  describe('--help flag', () => {
+    it('prints help text', async () => {
+      const { stdout } = await execa('node', ['./dist/cli.js', '--help']);
+      expect(stdout).toContain('Usage:');
+    });
+  });
+
+  describe('--version flag', () => {
+    it('prints version number', async () => {
+      const { stdout } = await execa('node', ['./dist/cli.js', '--version']);
+      expect(stdout).toMatch(/\d+\.\d+\.\d+/);
+    });
+  });
+
+  describe('invalid commands', () => {
+    it('throws on unknown command', async () => {
+      await expect(execa('node', ['./dist/cli.js', 'unknown']))
+        .rejects.toThrow();
+    });
+  });
+});

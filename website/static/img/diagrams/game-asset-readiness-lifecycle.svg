@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 690" role="img" aria-labelledby="game-asset-readiness-lifecycle-title game-asset-readiness-lifecycle-desc">
+  <title id="game-asset-readiness-lifecycle-title">Bundle manifest to ready bitmap world</title>
+  <desc id="game-asset-readiness-lifecycle-desc">The bundle manager resolves stable manifest keys, the asset gate tracks short engine names, and the bitmap cache retries missing URIs before the world is built.</desc>
+  <metadata>{&quot;id&quot;:&quot;game-asset-readiness-lifecycle&quot;,&quot;output&quot;:&quot;game-asset-readiness-lifecycle&quot;,&quot;renderer&quot;:&quot;flow&quot;,&quot;docs&quot;:[&quot;docs/hosanna-game/assets-and-asset-bundles.md&quot;,&quot;docs/hosanna-game/asset-gates-and-bitmap-cache.md&quot;],&quot;sources&quot;:[&quot;docs/hosanna-game/assets-and-asset-bundles.md&quot;,&quot;docs/hosanna-game/asset-gates-and-bitmap-cache.md&quot;,&quot;../games/hosanna-ui/src/hosanna-game/assets/GameAssetBundleManager.ts&quot;,&quot;../games/hosanna-ui/src/hosanna-game/assets/GameAssetBundleTypes.ts&quot;,&quot;../games/hosanna-ui/src/hosanna-game/assets/GameBitmapCache.ts&quot;,&quot;../games/hosanna-ui/src/hosanna-game/hosanna2d/game/Hs2dAssetGate.ts&quot;,&quot;../games/hosanna-ui/src/hosanna-game/hosanna2d/game/Hs2dLevelScene.ts&quot;,&quot;../hosanna-ui-game-samples/src/hosanna-game-examples/assetBundles.ts&quot;],&quot;reviewedBy&quot;:&quot;DIAGRAM-FOLLOW-UP.md and source-aligned documentation review&quot;,&quot;lastVerified&quot;:&quot;2026-07-25&quot;,&quot;sourceVersion&quot;:&quot;games/hosanna-ui@fc15750e54; hosanna-ui-game-samples@7399225fe1; hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a&quot;}</metadata>
+  <defs>
+    <marker id="game-asset-readiness-lifecycle-arrow-neutral" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8d68b5"/></marker>
+<marker id="game-asset-readiness-lifecycle-arrow-primary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#bf92ff"/></marker>
+<marker id="game-asset-readiness-lifecycle-arrow-secondary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#e878cf"/></marker>
+<marker id="game-asset-readiness-lifecycle-arrow-info" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8ec8ff"/></marker>
+<marker id="game-asset-readiness-lifecycle-arrow-success" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#88d7ad"/></marker>
+<marker id="game-asset-readiness-lifecycle-arrow-warning" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#f4cd73"/></marker>
+<marker id="game-asset-readiness-lifecycle-arrow-danger" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#ff9aaa"/></marker>
+    <filter id="game-asset-readiness-lifecycle-shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#03030766"/>
+    </filter>
+    <style>
+      text{font-family:Sora,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#fafafc}
+      .diagram-title{font-size:30px;font-weight:700}
+      .diagram-title-compact{font-size:24px;font-weight:700}
+      .diagram-kicker{font-size:13px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;fill:#bf92ff}
+      .card-title{font-size:20px;font-weight:700}
+      .card-title-small{font-size:17px;font-weight:700}
+      .body{font-size:16px;font-weight:400;fill:#c7c1d0}
+      .body-small{font-size:14px;font-weight:400;fill:#c7c1d0}
+      .eyebrow{font-size:12px;font-weight:700;letter-spacing:1px;fill:#aaa4b7}
+      .edge-label{font-size:13px;font-weight:600;fill:#c7c1d0}
+      .lane-title{font-size:17px;font-weight:700}
+      .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;font-weight:500;fill:#fafafc}
+    </style>
+  </defs>
+  <rect width="1200" height="690" rx="22" fill="#0c0b1a"/>
+  <rect x="1" y="1" width="1198" height="688" rx="21" fill="none" stroke="#4c3c67" stroke-width="2"/>
+  <text class="diagram-kicker" x="48" y="42">HOSANNA UI · hosanna game</text>
+  <text class="diagram-title" x="48" y="79">Bundle manifest to ready bitmap world</text>
+
+    <path d="M311 207 H322" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-asset-readiness-lifecycle-arrow-neutral)"/>
+
+
+    <path d="M593 207 H604" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-asset-readiness-lifecycle-arrow-neutral)"/>
+
+
+    <path d="M875 207 H886" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-asset-readiness-lifecycle-arrow-neutral)"/>
+
+
+    <path d="M1023 307 V338 H177 V366" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-asset-readiness-lifecycle-arrow-neutral)"/>
+
+
+    <path d="M311 469 H322" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-asset-readiness-lifecycle-arrow-neutral)"/>
+
+
+    <path d="M593 469 H604" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-asset-readiness-lifecycle-arrow-neutral)"/>
+
+
+    <path d="M875 469 H886" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#game-asset-readiness-lifecycle-arrow-neutral)"/>
+
+
+    <g>
+      <rect x="48" y="112" width="258" height="190" rx="16" fill="#172c43" stroke="#8ec8ff" stroke-width="2"/>
+      <rect x="48" y="112" width="7" height="190" rx="3.5" fill="#8ec8ff"/>
+      <text class="card-title" x="70" y="148" text-anchor="start">Bundle descriptor</text>
+
+      <text class="body" x="70" y="181" text-anchor="start">stable bundle ID</text>
+<text class="body" x="70" y="204" text-anchor="start">namespaced keys</text>
+    </g>
+
+    <g>
+      <rect x="330" y="112" width="258" height="190" rx="16" fill="#2b2140" stroke="#bf92ff" stroke-width="2"/>
+      <rect x="330" y="112" width="7" height="190" rx="3.5" fill="#bf92ff"/>
+      <text class="card-title" x="352" y="148" text-anchor="start">Ensure bundle</text>
+
+      <text class="body" x="352" y="181" text-anchor="start">cached descriptor</text>
+<text class="body" x="352" y="204" text-anchor="start">fetch + ensure assets</text>
+    </g>
+
+    <g>
+      <rect x="612" y="112" width="258" height="190" rx="16" fill="#392e18" stroke="#f4cd73" stroke-width="2"/>
+      <rect x="612" y="112" width="7" height="190" rx="3.5" fill="#f4cd73"/>
+      <text class="card-title" x="634" y="148" text-anchor="start">Bundle state</text>
+
+      <text class="body" x="634" y="181" text-anchor="start">loading: wait</text>
+<text class="body" x="634" y="204" text-anchor="start">failed: report</text>
+<text class="body" x="634" y="227" text-anchor="start">ready: continue</text>
+    </g>
+
+    <g>
+      <rect x="894" y="112" width="258" height="190" rx="16" fill="#382039" stroke="#e878cf" stroke-width="2"/>
+      <rect x="894" y="112" width="7" height="190" rx="3.5" fill="#e878cf"/>
+      <text class="card-title" x="916" y="148" text-anchor="start">Resolve URI</text>
+
+      <text class="body" x="916" y="181" text-anchor="start">ready manifest path</text>
+<text class="body" x="916" y="204" text-anchor="start">or package fallback</text>
+    </g>
+
+    <g>
+      <rect x="48" y="374" width="258" height="190" rx="16" fill="#2b2140" stroke="#bf92ff" stroke-width="2"/>
+      <rect x="48" y="374" width="7" height="190" rx="3.5" fill="#bf92ff"/>
+      <text class="card-title" x="70" y="410" text-anchor="start">Register gate</text>
+
+      <text class="body" x="70" y="443" text-anchor="start">short asset name</text>
+<text class="body" x="70" y="466" text-anchor="start">name → resolved URI</text>
+    </g>
+
+    <g>
+      <rect x="330" y="374" width="258" height="190" rx="16" fill="#392e18" stroke="#f4cd73" stroke-width="2"/>
+      <rect x="330" y="374" width="7" height="190" rx="3.5" fill="#f4cd73"/>
+      <text class="card-title" x="352" y="410" text-anchor="start">Poll cache</text>
+
+      <text class="body" x="352" y="443" text-anchor="start">retry missing names</text>
+<text class="body" x="352" y="466" text-anchor="start">dedupe by URI</text>
+    </g>
+
+    <g>
+      <rect x="612" y="374" width="258" height="190" rx="16" fill="#173527" stroke="#88d7ad" stroke-width="2"/>
+      <rect x="612" y="374" width="7" height="190" rx="3.5" fill="#88d7ad"/>
+      <text class="card-title" x="634" y="410" text-anchor="start">Build retained</text>
+<text class="card-title" x="634" y="433" text-anchor="start">world</text>
+
+      <text class="body" x="634" y="466" text-anchor="start">require ready bitmaps</text>
+<text class="body" x="634" y="489" text-anchor="start">layers + sprite pools</text>
+    </g>
+
+    <g>
+      <rect x="894" y="374" width="258" height="190" rx="16" fill="#151423" stroke="#4c3c67" stroke-width="2"/>
+      <rect x="894" y="374" width="7" height="190" rx="3.5" fill="#8d68b5"/>
+      <text class="card-title" x="916" y="410" text-anchor="start">Reuse or dispose</text>
+
+      <text class="body" x="916" y="443" text-anchor="start">restart: retain cache</text>
+<text class="body" x="916" y="466" text-anchor="start">exit: release safely</text>
+    </g>
+
+      <g>
+        <rect x="48" y="592" width="1104" height="74" rx="14" fill="#172c43" stroke="#8ec8ff" stroke-width="1.5"/>
+        <circle cx="68" cy="615" r="5" fill="#8ec8ff"/>
+        <text class="body-small" x="84" y="620" text-anchor="start">Manifest key, fallback URI, and asset-gate name are different identifiers.</text>
+<text class="body-small" x="84" y="641" text-anchor="start">Dispose the cache only after no live world, surface, layer, or pool needs its bitmaps.</text>
+      </g>
+</svg>

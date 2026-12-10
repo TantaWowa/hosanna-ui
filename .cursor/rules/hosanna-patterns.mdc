@@ -1,0 +1,216 @@
+---
+description: Hosanna UI patterns and gotchas learned from development sessions — rendering, styling, config, assets, side menus, skeletons
+globs:
+  - "src/**/*.ts"
+  - "assets/**/*.json"
+  - "asset-bundles/**/*.json"
+  - "build-config/**/*.json"
+  - "platforms/*.json"
+alwaysApply: false
+---
+
+# Hosanna UI Patterns & Gotchas
+
+## Render order determines z-order
+
+Later siblings draw on top. To keep a TopBar visible above content, render it **last** in the view hierarchy.
+
+## Config key naming must match ViewStatus enum strings
+
+`ViewStatus.FocusSelected` maps to `'focusSelected'` — not `'focusedSelected'`. Mismatched config keys are silently ignored.
+
+## Side menu focus-selected pattern
+
+`BaseView.onFocus()` always sets `ViewStatus.Focused`, overwriting `FocusSelected`. To show focus indicator on a selected item:
+- In `onFocus`, set the selected button's `viewStatus` to `ViewStatus.FocusSelected` **before** calling `super.onFocus()`.
+- In `onBlur`, restore `ViewStatus.Selected`.
+- Don't modify Button/BaseView; handle in the side menu component.
+
+## Side menu focus restoration
+
+When the side menu regains focus, focus goes to the first child by default. Override `onFocus()` to call `focusManager.setFocus(selectedBtn)` **before** `super.onFocus()` to avoid a visible flash.
+
+## Defer state changes during focus resolution
+
+Never call `setState` or `onCollapseMenu` inside `onFindNextFocusable` — it triggers re-render during focus resolution and breaks focus. Defer to `onBlur` instead.
+
+## onBlur receives no arguments
+
+Unlike `onFocus(event)`, `onBlur` is called with no arguments. Use `this.getSubView(id, true)` to find and update the previously focused view.
+
+## Renderer properties must sync in render(), not only onMount
+
+Properties like `backgroundUri`, `backgroundBlendColor`, `width`, `height` on native renderers must be updated in both `onMount()` and `render()`. Setting them only in `onMount` means they never update on re-render.
+
+## Font resolution: don't rely on ~ prefix in fontKey
+
+`fontKey: '~theme.fonts.xxx'` is not reliably resolved by all views. Instead, resolve via `appConfig.get<string>('theme.fonts.xxx')` and pass the resolved value (e.g., `"pkg:/assets/fonts/Roboto-Bold.ttf, 32"`).
+
+## Style keys must exist in the loaded config
+
+The app loads `pkg:/assets/meta/app.config.json` (root config). Sample-app sub-configs under `hosanna-channel/assets/meta/` are NOT loaded. All style keys used at runtime must exist in the root config.
+
+## New image assets must be committed
+
+Untracked files (`??` in git) are excluded from the Roku package. Stage and commit all new image assets before testing on device.
+
+## 9-patch vs SVG for native component backgrounds
+
+Roku may not scale SVGs correctly for native components (e.g., `NativeVoiceTextEditBox`). Use 9-patch PNG instead. For color variants, use a white 9-patch + `backgroundBlendColor`.
+
+## CollectionView clipping and viewport
+
+When a CollectionView is offset from screen edge:
+- Use `.clippingRect([x, y, w, h])` in local space to prevent cells from rendering behind adjacent UI (e.g., side menu).
+- Set `viewportWidth` in row config to match the actual visible width, not 1920.
+
+## Skeleton views must match real layout
+
+`getSkeletonViews()` must use the same `translation`, cell dimensions, spacing, and row counts as the real `getViews()` layout. Mismatched skeletons cause visual jumps on load.
+
+## Focus during skeleton loading
+
+When `isSkeleton` is true, `getInitialFocusId()` should return `undefined` to prevent focus on non-existent content. `onFocus` can redirect to an available view (e.g., side menu).
+
+## Tile visibility in config
+
+Hide tile titles via `visible: false` on `titleLabel` in the cell config. Set it in **all states** (normal, focused) so it stays hidden.
+
+## Row style keys: use consistent nesting
+
+Pick one convention for row keys (e.g., `rows.hosannaChannel.categories` OR `rows.hosannaChannelCategories`). Keys must be inside the `rows` object in config.
+
+## Keyboard focus indicator for icon-only buttons
+
+For icon-only keys (delete, space, backspace), hide the focus indicator label and change Rectangle + Image colors directly on focus (white background, black icon) instead of overlaying the standard focus indicator.
+
+## NavController push/pop for detail screens (not conditional rendering)
+
+Don't use app-level `@state` flags to conditionally render detail/overlay screens. Instead, use the NavController that TabController creates per tab:
+
+```typescript
+// BAD — conditional rendering in the app's getViews()
+@state detailsItem: IDetails | null = null;
+protected override getViews() {
+  if (this.detailsItem) {
+    return [DetailsScreen({ item: this.detailsItem })];
+  }
+  return [/* normal layout */];
+}
+
+// GOOD — push onto the tab's NavController via present()
+private onItemSelected = (event: CollectionViewEvent): void => {
+  const details = getItemDetails(item.contentId);
+  if (details) {
+    this.present(DetailsScreen({ id: 'detailsScreen', itemDetails: details }));
+  }
+};
+```
+
+### Focus is automatic on push
+
+`AggregateViewTransition.finish()` calls `focusManager.setFocus(target)` when the transition completes. Do NOT call `this.focusManager.setFocus(this)` in the pushed screen's `onMount`.
+
+### Back key is automatic on pop
+
+`BaseExampleScreen.onKeyEvent` calls `this.dismiss()` on `Key.Back`, which calls `getNavController()?.pop()`. No custom back handling needed.
+
+### Hiding/showing app chrome during push/pop
+
+When a pushed screen should be fullscreen (hide side menu, top bar), hide them **before** `present()` — not in `onDidAddToAggregateView` — to avoid a visible flash. Restore in `onWillRemoveFromAggregateView`.
+
+```typescript
+// In the CALLER (e.g., HomeScreen):
+findApp(this)?.setDetailsOverlayVisible(true);   // hide chrome FIRST
+this.present(DetailsScreen({ ... }));             // then push
+
+// In the PUSHED screen (e.g., DetailsScreen):
+override onWillRemoveFromAggregateView(view: IAggregateView): void {
+  super.onWillRemoveFromAggregateView(view);
+  findApp(this)?.setDetailsOverlayVisible(false); // restore chrome on pop
+}
+```
+
+## Never cast to ad-hoc object shapes — use framework interfaces
+
+Do NOT cast views to anonymous shapes like `as { parent?: unknown }` or `as { canReceiveFocus?: boolean; visible?: boolean }`. The framework already provides typed interfaces:
+
+- `IHosannaView<ViewState>` has `parent`, `getSubView`, `canReceiveFocus`, `visible`, `children`, `subViews`, `id`
+- `IFocusable` has `canReceiveFocus`, `visible`, `id`
+- `BaseView<ViewState>` has all of the above plus `focusManager`, `setState`, `text`, etc.
+- For data items from CollectionView, define a proper interface (e.g., `IContentItem`) instead of `as { contentId?: string }`
+
+```typescript
+// BAD — ad-hoc cast, loses type safety, invents types that already exist
+let p: unknown = view;
+while (p != null && (p as { parent?: unknown }).parent != null) {
+  p = (p as { parent?: unknown }).parent;
+}
+const sideMenu = app?.getSubView('sideMenu') as { canReceiveFocus?: boolean; visible?: boolean };
+
+// GOOD — use framework interfaces
+import { IHosannaView, ViewState } from '@hs-src/hosanna-ui/views/lib/view-api';
+let p: IHosannaView<ViewState> | undefined = view;
+while (p?.parent != null) { p = p.parent; }
+const sideMenu = app?.getSubView('sideMenu');
+if (sideMenu?.canReceiveFocus !== false && sideMenu?.visible !== false) { ... }
+```
+
+When you need a specific view type from `getSubView`, use the generic parameter:
+```typescript
+import type { NativeVoiceTextEditBoxView } from '...';
+const textBox = this.getSubView<NativeVoiceTextEditBoxView>('textEditBox');
+if (textBox) textBox.text = newText;  // properly typed
+```
+
+## Pooled view state reset — every view is responsible for its own private fields
+
+`InstancePool` recycles views: on release the view goes into `pool[className]`; on the next `instancePool.get(...)` it pops back out and `onWillReuse()` fires. `BaseView.onWillReuse()` (`src/hosanna-ui/views/lib/BaseView.ts:2311`) resets `@state` / `@layoutState` from the class-default snapshot and clears framework internals (`subViews`, `children`, `isDirty`, notification handlers). **It does not touch subclass-owned `private` / `protected` fields.**
+
+Pool consumers include CollectionView rows/cells AND screens pushed via NavController (`NavController.pop` → `hideView` → `removeSubView` → `BaseView.release` → `viewBuilder.release` → `instancePool.release`). A recycled screen that reads stale `private` state on the next presentation is the default-broken path.
+
+### When it bites
+
+- `private` timer ids (`setTimeout` / `setInterval`) — still ticking, fire into the next session.
+- `private first*` flags gating first-vs-subsequent-presentation logic — stay `false` so init code never re-runs.
+- Owned stateful objects (observables, AbortControllers, disposables) — retain position, tokens, subscriptions.
+- Cached SG node refs populated once at construction — point at dead nodes.
+
+### Canonical `onWillReuse` template
+
+```typescript
+override onWillReuse(): void {
+  // 1. Stop timers BEFORE nullifying their ids (so no callback fires on a dead ref).
+  if (this.someTimeoutId) clearTimeout(this.someTimeoutId);
+  if (this.someIntervalId) clearInterval(this.someIntervalId);
+  this.someTimeoutId = undefined;
+  this.someIntervalId = undefined;
+
+  // 2. Reset owned stateful objects via their own reset() — DO NOT reassign. Replacing
+  //    an @observable field with `new Foo()` breaks every subscriber already bound to the
+  //    original instance. See SharedVideoPlayerState.reset() as the reference primitive.
+  this.ownedState?.reset();
+
+  // 3. Reset primitive flags to construction defaults.
+  this.firstPlayback = true;
+  this.firstRender = true;
+  this.controlVisible = true;
+
+  // 4. super LAST — it resets @state / @layoutState and framework internals. Call it
+  //    after your own cleanup so subclass fields are ready before super wipes refs.
+  super.onWillReuse();
+}
+```
+
+### Reference implementations in-repo
+
+- `src/hosanna-ui-examples/rigs/video/BaseVideoRig.ts` — stops the video SG node and nulls both refs before `super`.
+- `src/hosanna-ui/views/lib/SharedVideoPlayerState.ts` — `reset()` as the reusable "clearing method" pattern on owned observable state (emits a final `VideoControl.Stop`, marks in-flight `sourceAction.finishState` Completed, clears `autoSeekTimer`, zeroes every `@observableField`).
+- `src/hosanna-list/BaseCollectionViewRow.ts:936`, `CollectionView.ts:183`, `ScrollView.ts:538`, `CustomViewRow.ts:41`, `TabController.ts:92`, `NavController.ts:82` — framework overrides worth reading for the patterns applied to rows/cells/containers.
+
+### Gotchas
+
+- Reassigning an `@observable` object field with `new Foo()` orphans every subscriber bound to the old instance. Prefer a `reset()` / `dispose()` method that preserves identity.
+- `onWillRelease()` and `onWillReuse()` are distinct hooks (`src/hosanna-ui/lib/InstancePool.ts`). Release fires when the view enters the pool, reuse when it exits. Prefer `onWillReuse` for state reset so a fresh view from construction isn't paying the cost — only pooled reuses need it.
+- `@observable` marks a field for field-level observation; the underlying object instance still leaks across reuses. Only the `@state` / `@layoutState` fields get zeroed by the framework.
+- On `HsObservable` subclasses, avoid calling `super.reset()` from an override — the base wipes `_state = {}`, leaving every `@observableField` at `undefined` instead of its class default, and emits only one `'__internalState'` notification (field-specific subscribers get nothing). Re-assign each field explicitly via the `@observableField` setter so per-field + `'__internalState'` notifications both fire (see `hosanna-api.ts:notifyValueChanged`).

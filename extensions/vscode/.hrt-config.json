@@ -1,0 +1,10 @@
+{
+  "releases": {
+    "create": true
+  },
+  "assets": {
+    "patterns": ["*.vsix"],
+    "exclude": ["**/*.map", "**/*.test.*"]
+  }
+}
+

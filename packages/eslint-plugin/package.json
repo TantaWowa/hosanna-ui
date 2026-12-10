@@ -1,0 +1,60 @@
+{
+  "name": "@tantawowa/hosanna-eslint-plugin",
+  "version": "2.0.1",
+  "bugs": {
+    "url": "https://github.com/TantaWowa/hosanna-ui/issues"
+  },
+  "description": "Custom ESLint rules for Hosanna UI",
+  "type": "commonjs",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TantaWowa/hosanna-ui.git",
+    "directory": "packages/eslint-plugin"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc --project tsconfig.build.json && node scripts/generateBuildInfo.js",
+    "test": "vitest --run --maxWorkers=20",
+    "lint": "eslint --config eslint.config.mjs --ignore-pattern \"node_modules/**\" --ignore-pattern \"dist/**\" --ignore-pattern \"**/*.d.ts\" --ignore-pattern \"**/*.js\"",
+    "lint-fix": "eslint --config eslint.config.mjs --ignore-pattern \"node_modules/**\" --ignore-pattern \"dist/**\" --ignore-pattern \"**/*.d.ts\" --ignore-pattern \"**/*.js\" --fix",
+    "dev:watch": "nodemon --watch src --watch scripts --exec \"npm run build\" --ext ts,js,json",
+    "release": "bash scripts/release.sh"
+  },
+  "keywords": [
+    "eslint",
+    "eslint-plugin",
+    "hosanna",
+    "roku",
+    "typescript"
+  ],
+  "author": "Hosanna UI Team",
+  "license": "Apache-2.0",
+  "devDependencies": {
+    "@release-it/conventional-changelog": "^10.0.6",
+    "@types/eslint": "^8.56.10",
+    "@types/node": "^24.5.2",
+    "@typescript-eslint/parser": "8.45.0",
+    "eslint": "9.37.0",
+    "eslint-formatter-compact": "^8.40.0",
+    "eslint-plugin-unused-imports": "^4.1.4",
+    "nodemon": "^3.1.10",
+    "release-it": "^19.2.4",
+    "typescript": "5.2.2",
+    "typescript-eslint": "8.45.0",
+    "vitest": "^2.1.3"
+  },
+  "peerDependencies": {
+    "eslint": ">=8.0.0",
+    "typescript": ">=5.2.2 <6"
+  },
+  "engines": {
+    "node": ">=24.17.0 <25"
+  },
+  "dependencies": {
+    "@tantawowa/hosanna-supported-apis": "2.0.0"
+  }
+}

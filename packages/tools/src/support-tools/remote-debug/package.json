@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "scripts": {
+    "start": "node ./websocket_echo_server.js"
+  },
+  "dependencies": {
+    "ws": "^8.21.0"
+  }
+}

@@ -1,0 +1,44 @@
+name: Release Maintenance Patch
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_branch:
+        description: Maintenance branch, for example release/2.0.x
+        required: true
+        type: string
+      source_sha:
+        description: Exact current tip of the maintenance branch
+        required: true
+        type: string
+      expected_version:
+        description: Patch version to publish, for example 2.0.2
+        required: true
+        type: string
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  dispatch:
+    name: Dispatch maintenance patch release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Start trusted maintenance release
+        env:
+          EXPECTED_VERSION: ${{ inputs.expected_version }}
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          TARGET_BRANCH: ${{ inputs.target_branch }}
+        run: |
+          if [[ "$EXPECTED_VERSION" == 1.* ]]; then
+            echo "::error::Dispatch 1.x releases in the private maintenance repository."
+            exit 1
+          fi
+          gh workflow run release.yml --repo "${GITHUB_REPOSITORY}" --ref main \
+            -f bump=patch \
+            -f source_sha="${SOURCE_SHA}" \
+            -f release_mode=maintenance \
+            -f target_branch="${TARGET_BRANCH}" \
+            -f expected_version="${EXPECTED_VERSION}"

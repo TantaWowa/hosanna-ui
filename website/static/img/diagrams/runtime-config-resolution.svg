@@ -1,0 +1,293 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1067" role="img" aria-labelledby="runtime-config-resolution-title runtime-config-resolution-desc">
+  <title id="runtime-config-resolution-title">Runtime, presentation, metrics, and config resolve separately</title>
+  <desc id="runtime-config-resolution-desc">Platform and target choose the runtime, launch settings choose presentation defaults, host measurements update layout, and BuildConfig and AppConfig follow independent resolution paths.</desc>
+  <metadata>{&quot;id&quot;:&quot;runtime-config-resolution&quot;,&quot;output&quot;:&quot;runtime-config-resolution&quot;,&quot;renderer&quot;:&quot;lanes&quot;,&quot;docs&quot;:[&quot;docs/platforms/roku-simulator-runtime.md&quot;],&quot;sources&quot;:[&quot;docs/platforms/roku-simulator-runtime.md&quot;,&quot;docs/javascript-runtime-build-config.mdx&quot;,&quot;../hosanna-ui/packages/tools/src/run/planner.ts&quot;,&quot;../hosanna-ui/packages/tools/src/support-tools/build-config-resolver.ts&quot;,&quot;../hosanna-ui/packages/tools/src/lib/app-config-resolver.ts&quot;,&quot;../hosanna-ui/src/hosanna-bridge-targets/web/lib/hosanna-web-launch-bootstrap.ts&quot;,&quot;../hosanna-ui/src/hosanna-bridge-targets/web/lib/web-device-presets.ts&quot;,&quot;../hosanna-ui/src/hosanna-ui/lib/device-presets.ts&quot;,&quot;../hosanna-ui/src/hosanna-ui/targets/browser/app/AppInitializer.browser.ts&quot;,&quot;../hosanna-ui/src/hosanna-ui/lib/ConfigurationLoader.ts&quot;,&quot;../hosanna-ui/src/hosanna-bridge-targets/common/device/HosannaDeviceLayoutInfo.ts&quot;,&quot;../hosanna-ui/src/hosanna-bridge-core/platform-capabilities.ts&quot;],&quot;reviewedBy&quot;:&quot;DIAGRAM-FOLLOW-UP.md and source-aligned documentation review&quot;,&quot;lastVerified&quot;:&quot;2026-08-14&quot;,&quot;sourceVersion&quot;:&quot;hosanna-ui@5d09f5821118696b36c787cba732fc2c63d4ccd6; hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a&quot;}</metadata>
+  <defs>
+    <marker id="runtime-config-resolution-arrow-neutral" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8d68b5"/></marker>
+<marker id="runtime-config-resolution-arrow-primary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#bf92ff"/></marker>
+<marker id="runtime-config-resolution-arrow-secondary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#e878cf"/></marker>
+<marker id="runtime-config-resolution-arrow-info" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8ec8ff"/></marker>
+<marker id="runtime-config-resolution-arrow-success" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#88d7ad"/></marker>
+<marker id="runtime-config-resolution-arrow-warning" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#f4cd73"/></marker>
+<marker id="runtime-config-resolution-arrow-danger" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#ff9aaa"/></marker>
+    <filter id="runtime-config-resolution-shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#03030766"/>
+    </filter>
+    <style>
+      text{font-family:Sora,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#fafafc}
+      .diagram-title{font-size:30px;font-weight:700}
+      .diagram-title-compact{font-size:24px;font-weight:700}
+      .diagram-kicker{font-size:13px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;fill:#bf92ff}
+      .card-title{font-size:20px;font-weight:700}
+      .card-title-small{font-size:17px;font-weight:700}
+      .body{font-size:16px;font-weight:400;fill:#c7c1d0}
+      .body-small{font-size:14px;font-weight:400;fill:#c7c1d0}
+      .eyebrow{font-size:12px;font-weight:700;letter-spacing:1px;fill:#aaa4b7}
+      .edge-label{font-size:13px;font-weight:600;fill:#c7c1d0}
+      .lane-title{font-size:17px;font-weight:700}
+      .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;font-weight:500;fill:#fafafc}
+    </style>
+  </defs>
+  <rect width="1200" height="1067" rx="22" fill="#0c0b1a"/>
+  <rect x="1" y="1" width="1198" height="1065" rx="21" fill="none" stroke="#4c3c67" stroke-width="2"/>
+  <text class="diagram-kicker" x="48" y="42">HOSANNA UI · runtime and configuration</text>
+  <text class="diagram-title-compact" x="48" y="79">Runtime, presentation, metrics, and config resolve separately</text>
+
+      <rect x="48" y="112" width="1104" height="154" rx="18" fill="#1d1a30" stroke="#4c3c67" stroke-width="1.5"/>
+      <rect x="48" y="112" width="190" height="154" rx="18" fill="#2b2140"/>
+      <rect x="220" y="112" width="18" height="154" fill="#2b2140"/>
+      <text class="lane-title" x="70" y="150">Runtime identity</text>
+      <text class="body-small" x="70" y="178" text-anchor="start">host execution</text>
+
+
+    <g>
+      <rect x="262" y="128" width="209" height="122" rx="16" fill="#2b2140" stroke="#bf92ff" stroke-width="2"/>
+      <rect x="262" y="128" width="7" height="122" rx="3.5" fill="#bf92ff"/>
+      <text class="card-title-small" x="284" y="157" text-anchor="start">Platform + target</text>
+
+      <text class="body-small" x="284" y="185" text-anchor="start">Web simulator</text>
+<text class="body-small" x="284" y="205" text-anchor="start">Roku</text>
+    </g>
+
+    <g>
+      <rect x="489" y="128" width="209" height="122" rx="16" fill="#2b2140" stroke="#bf92ff" stroke-width="2"/>
+      <rect x="489" y="128" width="7" height="122" rx="3.5" fill="#bf92ff"/>
+      <text class="card-title-small" x="511" y="157" text-anchor="start">Launcher</text>
+
+      <text class="body-small" x="511" y="185" text-anchor="start">select host runtime</text>
+    </g>
+
+    <path d="M475 189 H482" fill="none" stroke="#bf92ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#runtime-config-resolution-arrow-primary)"/>
+
+
+    <g>
+      <rect x="716" y="128" width="209" height="122" rx="16" fill="#2b2140" stroke="#bf92ff" stroke-width="2"/>
+      <rect x="716" y="128" width="7" height="122" rx="3.5" fill="#bf92ff"/>
+      <text class="card-title-small" x="738" y="157" text-anchor="start">Runtime facade</text>
+
+      <text class="body-small" x="738" y="185" text-anchor="start">platformId · runtime</text>
+<text class="body-small" x="738" y="205" text-anchor="start">OS · form factor</text>
+    </g>
+
+    <path d="M702 189 H709" fill="none" stroke="#bf92ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#runtime-config-resolution-arrow-primary)"/>
+
+
+    <g>
+      <rect x="943" y="128" width="209" height="122" rx="16" fill="#173527" stroke="#88d7ad" stroke-width="2"/>
+      <rect x="943" y="128" width="7" height="122" rx="3.5" fill="#88d7ad"/>
+      <text class="card-title-small" x="965" y="157" text-anchor="start">Capabilities</text>
+
+      <text class="body-small" x="965" y="185" text-anchor="start">feature availability</text>
+    </g>
+
+    <path d="M929 189 H936" fill="none" stroke="#bf92ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#runtime-config-resolution-arrow-primary)"/>
+
+
+      <rect x="48" y="286" width="1104" height="154" rx="18" fill="#1d1a30" stroke="#4c3c67" stroke-width="1.5"/>
+      <rect x="48" y="286" width="190" height="154" rx="18" fill="#172c43"/>
+      <rect x="220" y="286" width="18" height="154" fill="#172c43"/>
+      <text class="lane-title" x="70" y="324">Presentation</text>
+      <text class="body-small" x="70" y="352" text-anchor="start">launch intent</text>
+
+
+    <g>
+      <rect x="262" y="302" width="209" height="122" rx="16" fill="#172c43" stroke="#8ec8ff" stroke-width="2"/>
+      <rect x="262" y="302" width="7" height="122" rx="3.5" fill="#8ec8ff"/>
+      <text class="card-title-small" x="284" y="331" text-anchor="start">Device preset</text>
+
+      <text class="body-small" x="284" y="359" text-anchor="start">supplies defaults</text>
+<text class="body-small" x="284" y="379" text-anchor="start">never selects host</text>
+    </g>
+
+    <g>
+      <rect x="489" y="302" width="209" height="122" rx="16" fill="#392e18" stroke="#f4cd73" stroke-width="2"/>
+      <rect x="489" y="302" width="7" height="122" rx="3.5" fill="#f4cd73"/>
+      <text class="card-title-small" x="511" y="331" text-anchor="start">Explicit params</text>
+
+      <text class="body-small" x="511" y="359" text-anchor="start">override preset</text>
+    </g>
+
+    <path d="M475 363 H482" fill="none" stroke="#8ec8ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#runtime-config-resolution-arrow-info)"/>
+
+
+    <g>
+      <rect x="716" y="302" width="209" height="122" rx="16" fill="#172c43" stroke="#8ec8ff" stroke-width="2"/>
+      <rect x="716" y="302" width="7" height="122" rx="3.5" fill="#8ec8ff"/>
+      <text class="card-title-small" x="738" y="331" text-anchor="start">Launch model</text>
+
+      <text class="body-small" x="738" y="359" text-anchor="start">TV expression ·</text>
+<text class="body-small" x="738" y="379" text-anchor="start">design</text>
+<text class="body-small" x="738" y="399" text-anchor="start">Roku HD / FHD · DPI</text>
+    </g>
+
+    <path d="M702 363 H709" fill="none" stroke="#8ec8ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#runtime-config-resolution-arrow-info)"/>
+
+
+    <g>
+      <rect x="943" y="302" width="209" height="122" rx="16" fill="#173527" stroke="#88d7ad" stroke-width="2"/>
+      <rect x="943" y="302" width="7" height="122" rx="3.5" fill="#88d7ad"/>
+      <text class="card-title-small" x="965" y="331" text-anchor="start">Input profile</text>
+
+      <text class="body-small" x="965" y="359" text-anchor="start">adapter selection</text>
+    </g>
+
+    <path d="M929 363 H936" fill="none" stroke="#8ec8ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#runtime-config-resolution-arrow-info)"/>
+
+
+      <rect x="48" y="460" width="1104" height="154" rx="18" fill="#1d1a30" stroke="#4c3c67" stroke-width="1.5"/>
+      <rect x="48" y="460" width="190" height="154" rx="18" fill="#382039"/>
+      <rect x="220" y="460" width="18" height="154" fill="#382039"/>
+      <text class="lane-title" x="70" y="498">Live layout</text>
+      <text class="body-small" x="70" y="526" text-anchor="start">stable read model</text>
+
+
+    <g>
+      <rect x="262" y="476" width="209" height="122" rx="16" fill="#382039" stroke="#e878cf" stroke-width="2"/>
+      <rect x="262" y="476" width="7" height="122" rx="3.5" fill="#e878cf"/>
+      <text class="card-title-small" x="284" y="505" text-anchor="start">Host metrics</text>
+
+      <text class="body-small" x="284" y="533" text-anchor="start">viewport · screen</text>
+<text class="body-small" x="284" y="553" text-anchor="start">DPR · safe area</text>
+    </g>
+
+    <g>
+      <rect x="489" y="476" width="209" height="122" rx="16" fill="#382039" stroke="#e878cf" stroke-width="2"/>
+      <rect x="489" y="476" width="7" height="122" rx="3.5" fill="#e878cf"/>
+      <text class="card-title-small" x="511" y="505" text-anchor="start">screenInfo</text>
+
+      <text class="body-small" x="511" y="533" text-anchor="start">raw measurements</text>
+    </g>
+
+    <path d="M475 537 H482" fill="none" stroke="#e878cf" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#runtime-config-resolution-arrow-secondary)"/>
+
+
+    <g>
+      <rect x="716" y="476" width="209" height="122" rx="16" fill="#382039" stroke="#e878cf" stroke-width="2"/>
+      <rect x="716" y="476" width="7" height="122" rx="3.5" fill="#e878cf"/>
+      <text class="card-title-small" x="738" y="505" text-anchor="start">deviceLayout</text>
+
+      <text class="body-small" x="738" y="533" text-anchor="start">mutated in place</text>
+<text class="body-small" x="738" y="553" text-anchor="start">revision increments</text>
+    </g>
+
+    <path d="M702 537 H709" fill="none" stroke="#e878cf" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#runtime-config-resolution-arrow-secondary)"/>
+
+
+    <g>
+      <rect x="943" y="476" width="209" height="122" rx="16" fill="#173527" stroke="#88d7ad" stroke-width="2"/>
+      <rect x="943" y="476" width="7" height="122" rx="3.5" fill="#88d7ad"/>
+      <text class="card-title-small" x="965" y="505" text-anchor="start">Views</text>
+
+      <text class="body-small" x="965" y="533" text-anchor="start">read design-space</text>
+<text class="body-small" x="965" y="553" text-anchor="start">layout facts</text>
+    </g>
+
+    <path d="M929 537 H936" fill="none" stroke="#e878cf" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#runtime-config-resolution-arrow-secondary)"/>
+
+
+      <rect x="48" y="634" width="1104" height="154" rx="18" fill="#1d1a30" stroke="#4c3c67" stroke-width="1.5"/>
+      <rect x="48" y="634" width="190" height="154" rx="18" fill="#392e18"/>
+      <rect x="220" y="634" width="18" height="154" fill="#392e18"/>
+      <text class="lane-title" x="70" y="672">BuildConfig</text>
+      <text class="body-small" x="70" y="700" text-anchor="start">services and flags</text>
+
+
+    <g>
+      <rect x="262" y="650" width="209" height="122" rx="16" fill="#392e18" stroke="#f4cd73" stroke-width="2"/>
+      <rect x="262" y="650" width="7" height="122" rx="3.5" fill="#f4cd73"/>
+      <text class="card-title-small" x="284" y="679" text-anchor="start">Environment</text>
+
+      <text class="body-small" x="284" y="707" text-anchor="start">env · platform</text>
+<text class="body-small" x="284" y="727" text-anchor="start">optional profile</text>
+    </g>
+
+    <g>
+      <rect x="489" y="650" width="209" height="122" rx="16" fill="#392e18" stroke="#f4cd73" stroke-width="2"/>
+      <rect x="489" y="650" width="7" height="122" rx="3.5" fill="#f4cd73"/>
+      <text class="card-title-small" x="511" y="679" text-anchor="start">Ordered overlays</text>
+
+      <text class="body-small" x="511" y="707" text-anchor="start">tracked + secrets</text>
+    </g>
+
+    <path d="M475 711 H482" fill="none" stroke="#f4cd73" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#runtime-config-resolution-arrow-warning)"/>
+
+
+    <g>
+      <rect x="716" y="650" width="209" height="122" rx="16" fill="#392e18" stroke="#f4cd73" stroke-width="2"/>
+      <rect x="716" y="650" width="7" height="122" rx="3.5" fill="#f4cd73"/>
+      <text class="card-title-small" x="738" y="679" text-anchor="start">Generated file</text>
+
+      <text class="body-small" x="738" y="707" text-anchor="start">assets/meta/</text>
+<text class="body-small" x="738" y="727" text-anchor="start">build-config.json</text>
+    </g>
+
+    <path d="M702 711 H709" fill="none" stroke="#f4cd73" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#runtime-config-resolution-arrow-warning)"/>
+
+
+    <g>
+      <rect x="943" y="650" width="209" height="122" rx="16" fill="#173527" stroke="#88d7ad" stroke-width="2"/>
+      <rect x="943" y="650" width="7" height="122" rx="3.5" fill="#88d7ad"/>
+      <text class="card-title-small" x="965" y="679" text-anchor="start">Runtime API</text>
+
+      <text class="body-small" x="965" y="707" text-anchor="start">BuildConfig</text>
+    </g>
+
+    <path d="M929 711 H936" fill="none" stroke="#f4cd73" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#runtime-config-resolution-arrow-warning)"/>
+
+
+      <rect x="48" y="808" width="1104" height="154" rx="18" fill="#1d1a30" stroke="#4c3c67" stroke-width="1.5"/>
+      <rect x="48" y="808" width="190" height="154" rx="18" fill="#151423"/>
+      <rect x="220" y="808" width="18" height="154" fill="#151423"/>
+      <text class="lane-title" x="70" y="846">AppConfig</text>
+      <text class="body-small" x="70" y="874" text-anchor="start">UI and product config</text>
+
+
+    <g>
+      <rect x="262" y="824" width="209" height="122" rx="16" fill="#151423" stroke="#4c3c67" stroke-width="2"/>
+      <rect x="262" y="824" width="7" height="122" rx="3.5" fill="#8d68b5"/>
+      <text class="card-title-small" x="284" y="853" text-anchor="start">Explicit selector</text>
+
+      <text class="body-small" x="284" y="881" text-anchor="start">appConfig wins</text>
+    </g>
+
+    <g>
+      <rect x="489" y="824" width="209" height="122" rx="16" fill="#151423" stroke="#4c3c67" stroke-width="2"/>
+      <rect x="489" y="824" width="7" height="122" rx="3.5" fill="#8d68b5"/>
+      <text class="card-title-small" x="511" y="853" text-anchor="start">Fallbacks</text>
+
+      <text class="body-small" x="511" y="881" text-anchor="start">expression · platform</text>
+<text class="body-small" x="511" y="901" text-anchor="start">then base</text>
+    </g>
+
+    <path d="M475 885 H482" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#runtime-config-resolution-arrow-neutral)"/>
+
+
+    <g>
+      <rect x="716" y="824" width="209" height="122" rx="16" fill="#151423" stroke="#4c3c67" stroke-width="2"/>
+      <rect x="716" y="824" width="7" height="122" rx="3.5" fill="#8d68b5"/>
+      <text class="card-title-small" x="738" y="853" text-anchor="start">Inheritance</text>
+
+      <text class="body-small" x="738" y="881" text-anchor="start">$extendFile</text>
+<text class="body-small" x="738" y="901" text-anchor="start">deep object merge</text>
+    </g>
+
+    <path d="M702 885 H709" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#runtime-config-resolution-arrow-neutral)"/>
+
+
+    <g>
+      <rect x="943" y="824" width="209" height="122" rx="16" fill="#173527" stroke="#88d7ad" stroke-width="2"/>
+      <rect x="943" y="824" width="7" height="122" rx="3.5" fill="#88d7ad"/>
+      <text class="card-title-small" x="965" y="853" text-anchor="start">Runtime API</text>
+
+      <text class="body-small" x="965" y="881" text-anchor="start">AppConfig</text>
+    </g>
+
+    <path d="M929 885 H936" fill="none" stroke="#8d68b5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#runtime-config-resolution-arrow-neutral)"/>
+
+
+      <g>
+        <rect x="48" y="990" width="1104" height="53" rx="14" fill="#392e18" stroke="#f4cd73" stroke-width="1.5"/>
+        <circle cx="68" cy="1013" r="5" fill="#f4cd73"/>
+        <text class="body-small" x="84" y="1018" text-anchor="start">A Roku HD/FHD preset changes simulated display metrics. It does not choose the host runtime or select AppConfig by itself.</text>
+      </g>
+</svg>

@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 562" role="img" aria-labelledby="platform-delivery-flow-title platform-delivery-flow-desc">
+  <title id="platform-delivery-flow-title">Hosanna output crosses into platform-owned packaging</title>
+  <desc id="platform-delivery-flow-desc">Generation and configuration feed the web simulator build and native Roku compilation and packaging.</desc>
+  <metadata>{&quot;id&quot;:&quot;platform-delivery-flow&quot;,&quot;output&quot;:&quot;platform-delivery-flow&quot;,&quot;renderer&quot;:&quot;lanes&quot;,&quot;docs&quot;:[&quot;docs/deployment-packaging.md&quot;,&quot;docs/environment-setup-building-for-web.md&quot;,&quot;docs/environment-setup-building-for-roku.md&quot;],&quot;sources&quot;:[&quot;docs/deployment-packaging.md&quot;,&quot;docs/environment-setup-building-for-web.md&quot;,&quot;docs/environment-setup-building-for-roku.md&quot;,&quot;../hosanna-ui/packages/tools/src/run/planner.ts&quot;,&quot;../hosanna-ui/packages/tools/src/run/executor.ts&quot;,&quot;../hosanna-ui/packages/tools/src/run/web-build.ts&quot;,&quot;../hosanna-ui/packages/tools/src/device/drivers/roku-driver.ts&quot;,&quot;../hosanna-ui/packages/tools/src/support-tools/run-roku.ts&quot;,&quot;../hosanna-ui/packages/tools/src/support-tools/publish-roku.ts&quot;],&quot;reviewedBy&quot;:&quot;DIAGRAM-FOLLOW-UP.md and source-aligned documentation review&quot;,&quot;lastVerified&quot;:&quot;2026-08-14&quot;,&quot;sourceVersion&quot;:&quot;hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a; hosanna-ui-samples@41efc1b5a29721ac23994dae78bae3449664afd7&quot;}</metadata>
+  <defs>
+    <marker id="platform-delivery-flow-arrow-neutral" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8d68b5"/></marker>
+<marker id="platform-delivery-flow-arrow-primary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#bf92ff"/></marker>
+<marker id="platform-delivery-flow-arrow-secondary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#e878cf"/></marker>
+<marker id="platform-delivery-flow-arrow-info" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8ec8ff"/></marker>
+<marker id="platform-delivery-flow-arrow-success" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#88d7ad"/></marker>
+<marker id="platform-delivery-flow-arrow-warning" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#f4cd73"/></marker>
+<marker id="platform-delivery-flow-arrow-danger" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#ff9aaa"/></marker>
+    <filter id="platform-delivery-flow-shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#03030766"/>
+    </filter>
+    <style>
+      text{font-family:Sora,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#fafafc}
+      .diagram-title{font-size:30px;font-weight:700}
+      .diagram-title-compact{font-size:24px;font-weight:700}
+      .diagram-kicker{font-size:13px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;fill:#bf92ff}
+      .card-title{font-size:20px;font-weight:700}
+      .card-title-small{font-size:17px;font-weight:700}
+      .body{font-size:16px;font-weight:400;fill:#c7c1d0}
+      .body-small{font-size:14px;font-weight:400;fill:#c7c1d0}
+      .eyebrow{font-size:12px;font-weight:700;letter-spacing:1px;fill:#aaa4b7}
+      .edge-label{font-size:13px;font-weight:600;fill:#c7c1d0}
+      .lane-title{font-size:17px;font-weight:700}
+      .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;font-weight:500;fill:#fafafc}
+    </style>
+  </defs>
+  <rect width="1200" height="562" rx="22" fill="#0c0b1a"/>
+  <rect x="1" y="1" width="1198" height="560" rx="21" fill="none" stroke="#4c3c67" stroke-width="2"/>
+  <text class="diagram-kicker" x="48" y="42">HOSANNA UI · delivery</text>
+  <text class="diagram-title" x="48" y="79">Hosanna output crosses into platform-owned packaging</text>
+
+      <rect x="48" y="112" width="1104" height="152" rx="18" fill="#1d1a30" stroke="#4c3c67" stroke-width="1.5"/>
+      <rect x="48" y="112" width="190" height="152" rx="18" fill="#172c43"/>
+      <rect x="220" y="112" width="18" height="152" fill="#172c43"/>
+      <text class="lane-title" x="70" y="150">Browser</text>
+      <text class="body-small" x="70" y="178" text-anchor="start">browser runtime</text>
+
+
+    <g>
+      <rect x="262" y="128" width="209" height="120" rx="16" fill="#172c43" stroke="#8ec8ff" stroke-width="2"/>
+      <rect x="262" y="128" width="7" height="120" rx="3.5" fill="#8ec8ff"/>
+      <text class="card-title-small" x="284" y="157" text-anchor="start">HST / app build</text>
+
+      <text class="body-small" x="284" y="185" text-anchor="start">generate · config</text>
+    </g>
+
+    <g>
+      <rect x="489" y="128" width="209" height="120" rx="16" fill="#172c43" stroke="#8ec8ff" stroke-width="2"/>
+      <rect x="489" y="128" width="7" height="120" rx="3.5" fill="#8ec8ff"/>
+      <text class="card-title-small" x="511" y="157" text-anchor="start">Vite output</text>
+
+      <text class="body-small" x="511" y="185" text-anchor="start">static assets</text>
+    </g>
+
+    <path d="M475 188 H482" fill="none" stroke="#8ec8ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#platform-delivery-flow-arrow-info)"/>
+
+
+    <g>
+      <rect x="716" y="128" width="209" height="120" rx="16" fill="#172c43" stroke="#8ec8ff" stroke-width="2"/>
+      <rect x="716" y="128" width="7" height="120" rx="3.5" fill="#8ec8ff"/>
+      <text class="card-title-small" x="738" y="157" text-anchor="start">Simulator preview</text>
+
+      <text class="body-small" x="738" y="185" text-anchor="start">focus · state ·</text>
+<text class="body-small" x="738" y="205" text-anchor="start">layout</text>
+    </g>
+
+    <path d="M702 188 H709" fill="none" stroke="#8ec8ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#platform-delivery-flow-arrow-info)"/>
+
+
+    <g>
+      <rect x="943" y="128" width="209" height="120" rx="16" fill="#173527" stroke="#88d7ad" stroke-width="2"/>
+      <rect x="943" y="128" width="7" height="120" rx="3.5" fill="#88d7ad"/>
+      <text class="card-title-small" x="965" y="157" text-anchor="start">Local browser</text>
+
+      <text class="body-small" x="965" y="185" text-anchor="start">develop + debug</text>
+    </g>
+
+    <path d="M929 188 H936" fill="none" stroke="#8ec8ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#platform-delivery-flow-arrow-info)"/>
+
+
+      <rect x="48" y="284" width="1104" height="152" rx="18" fill="#1d1a30" stroke="#4c3c67" stroke-width="1.5"/>
+      <rect x="48" y="284" width="190" height="152" rx="18" fill="#2b2140"/>
+      <rect x="220" y="284" width="18" height="152" fill="#2b2140"/>
+      <text class="lane-title" x="70" y="322">Roku</text>
+      <text class="body-small" x="70" y="350" text-anchor="start">SceneGraph</text>
+
+
+    <g>
+      <rect x="262" y="300" width="209" height="120" rx="16" fill="#2b2140" stroke="#bf92ff" stroke-width="2"/>
+      <rect x="262" y="300" width="7" height="120" rx="3.5" fill="#bf92ff"/>
+      <text class="card-title-small" x="284" y="329" text-anchor="start">HST + hsc</text>
+
+      <text class="body-small" x="284" y="357" text-anchor="start">BrightScript · XML</text>
+    </g>
+
+    <g>
+      <rect x="489" y="300" width="209" height="120" rx="16" fill="#2b2140" stroke="#bf92ff" stroke-width="2"/>
+      <rect x="489" y="300" width="7" height="120" rx="3.5" fill="#bf92ff"/>
+      <text class="card-title-small" x="511" y="329" text-anchor="start">Roku source</text>
+
+      <text class="body-small" x="511" y="357" text-anchor="start">manifest · assets</text>
+<text class="body-small" x="511" y="377" text-anchor="start">source maps</text>
+    </g>
+
+    <path d="M475 360 H482" fill="none" stroke="#bf92ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#platform-delivery-flow-arrow-primary)"/>
+
+
+    <g>
+      <rect x="716" y="300" width="209" height="120" rx="16" fill="#2b2140" stroke="#bf92ff" stroke-width="2"/>
+      <rect x="716" y="300" width="7" height="120" rx="3.5" fill="#bf92ff"/>
+      <text class="card-title-small" x="738" y="329" text-anchor="start">Roku package</text>
+
+      <text class="body-small" x="738" y="357" text-anchor="start">sign · certify</text>
+    </g>
+
+    <path d="M702 360 H709" fill="none" stroke="#bf92ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#platform-delivery-flow-arrow-primary)"/>
+
+
+    <g>
+      <rect x="943" y="300" width="209" height="120" rx="16" fill="#173527" stroke="#88d7ad" stroke-width="2"/>
+      <rect x="943" y="300" width="7" height="120" rx="3.5" fill="#88d7ad"/>
+      <text class="card-title-small" x="965" y="329" text-anchor="start">Channel release</text>
+
+      <text class="body-small" x="965" y="357" text-anchor="start">Roku owner</text>
+    </g>
+
+    <path d="M929 360 H936" fill="none" stroke="#bf92ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#platform-delivery-flow-arrow-primary)"/>
+
+
+      <g>
+        <rect x="48" y="464" width="1104" height="74" rx="14" fill="#392e18" stroke="#f4cd73" stroke-width="1.5"/>
+        <circle cx="68" cy="487" r="5" fill="#f4cd73"/>
+        <text class="body-small" x="84" y="492" text-anchor="start">Package-only builds do not contact a TV. Device setup automates safe CLI steps; interactive trust, signing credentials, store</text>
+<text class="body-small" x="84" y="513" text-anchor="start">identity, device QA, certification, and publication remain vendor- or application-owned.</text>
+      </g>
+</svg>

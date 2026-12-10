@@ -1,0 +1,188 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 734" role="img" aria-labelledby="sdk-source-lanes-title sdk-source-lanes-desc">
+  <title id="sdk-source-lanes-title">npm owns framework versions; HST connects application source paths</title>
+  <desc id="sdk-source-lanes-desc">Applications lock the Apache-2.0 framework in npm, local development uses npm file or link packages, and trusted releases publish one verified source tarball. HST preserves the application import paths in each workflow.</desc>
+  <metadata>{&quot;id&quot;:&quot;sdk-source-lanes&quot;,&quot;output&quot;:&quot;sdk-source-lanes&quot;,&quot;renderer&quot;:&quot;lanes&quot;,&quot;docs&quot;:[&quot;docs/workflow-sdk-source-distribution.md&quot;],&quot;sources&quot;:[&quot;docs/workflow-sdk-source-distribution.md&quot;,&quot;../hosanna-ui/docs/npm-migration.md&quot;,&quot;../hosanna-ui/scripts/package-source.mjs&quot;,&quot;../hosanna-ui/.github/workflows/release.yml&quot;,&quot;../hosanna-ui/packages/tools/src/updater/npm-framework.ts&quot;,&quot;../hosanna-ui/packages/tools/src/updater/sdk-manager.ts&quot;],&quot;reviewedBy&quot;:&quot;DIAGRAM-FOLLOW-UP.md and source-aligned documentation review&quot;,&quot;lastVerified&quot;:&quot;2026-11-14&quot;,&quot;sourceVersion&quot;:&quot;hosanna-ui@93c5440d183381bf275c2778047c7aab49b6165a; hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a&quot;}</metadata>
+  <defs>
+    <marker id="sdk-source-lanes-arrow-neutral" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8d68b5"/></marker>
+<marker id="sdk-source-lanes-arrow-primary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#bf92ff"/></marker>
+<marker id="sdk-source-lanes-arrow-secondary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#e878cf"/></marker>
+<marker id="sdk-source-lanes-arrow-info" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8ec8ff"/></marker>
+<marker id="sdk-source-lanes-arrow-success" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#88d7ad"/></marker>
+<marker id="sdk-source-lanes-arrow-warning" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#f4cd73"/></marker>
+<marker id="sdk-source-lanes-arrow-danger" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#ff9aaa"/></marker>
+    <filter id="sdk-source-lanes-shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#03030766"/>
+    </filter>
+    <style>
+      text{font-family:Sora,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#fafafc}
+      .diagram-title{font-size:30px;font-weight:700}
+      .diagram-title-compact{font-size:24px;font-weight:700}
+      .diagram-kicker{font-size:13px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;fill:#bf92ff}
+      .card-title{font-size:20px;font-weight:700}
+      .card-title-small{font-size:17px;font-weight:700}
+      .body{font-size:16px;font-weight:400;fill:#c7c1d0}
+      .body-small{font-size:14px;font-weight:400;fill:#c7c1d0}
+      .eyebrow{font-size:12px;font-weight:700;letter-spacing:1px;fill:#aaa4b7}
+      .edge-label{font-size:13px;font-weight:600;fill:#c7c1d0}
+      .lane-title{font-size:17px;font-weight:700}
+      .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;font-weight:500;fill:#fafafc}
+    </style>
+  </defs>
+  <rect width="1200" height="734" rx="22" fill="#0c0b1a"/>
+  <rect x="1" y="1" width="1198" height="732" rx="21" fill="none" stroke="#4c3c67" stroke-width="2"/>
+  <text class="diagram-kicker" x="48" y="42">HOSANNA UI · sdk distribution</text>
+  <text class="diagram-title-compact" x="48" y="79">npm owns framework versions; HST connects application source paths</text>
+
+      <rect x="48" y="112" width="1104" height="152" rx="18" fill="#1d1a30" stroke="#4c3c67" stroke-width="1.5"/>
+      <rect x="48" y="112" width="190" height="152" rx="18" fill="#2b2140"/>
+      <rect x="220" y="112" width="18" height="152" fill="#2b2140"/>
+      <text class="lane-title" x="70" y="150">Production / CI</text>
+      <text class="body-small" x="70" y="178" text-anchor="start">committed authority</text>
+
+
+    <g>
+      <rect x="262" y="128" width="209" height="120" rx="16" fill="#2b2140" stroke="#bf92ff" stroke-width="2"/>
+      <rect x="262" y="128" width="7" height="120" rx="3.5" fill="#bf92ff"/>
+      <text class="card-title-small" x="284" y="157" text-anchor="start">npm manifests</text>
+
+      <text class="body-small" x="284" y="185" text-anchor="start">package + lockfile</text>
+<text class="body-small" x="284" y="205" text-anchor="start">SDK 2 · Tools 5</text>
+    </g>
+
+    <g>
+      <rect x="489" y="128" width="209" height="120" rx="16" fill="#2b2140" stroke="#bf92ff" stroke-width="2"/>
+      <rect x="489" y="128" width="7" height="120" rx="3.5" fill="#bf92ff"/>
+      <text class="card-title-small" x="511" y="157" text-anchor="start">npm ci</text>
+
+      <text class="body-small" x="511" y="185" text-anchor="start">restore exact</text>
+<text class="body-small" x="511" y="205" text-anchor="start">packages</text>
+    </g>
+
+    <path d="M475 188 H482" fill="none" stroke="#bf92ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#sdk-source-lanes-arrow-primary)"/>
+
+
+    <g>
+      <rect x="716" y="128" width="209" height="120" rx="16" fill="#2b2140" stroke="#bf92ff" stroke-width="2"/>
+      <rect x="716" y="128" width="7" height="120" rx="3.5" fill="#bf92ff"/>
+      <text class="card-title-small" x="738" y="157" text-anchor="start">hst sdk:install</text>
+
+      <text class="body-small" x="738" y="185" text-anchor="start">SDK + src links</text>
+    </g>
+
+    <path d="M702 188 H709" fill="none" stroke="#bf92ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#sdk-source-lanes-arrow-primary)"/>
+
+
+    <g>
+      <rect x="943" y="128" width="209" height="120" rx="16" fill="#173527" stroke="#88d7ad" stroke-width="2"/>
+      <rect x="943" y="128" width="7" height="120" rx="3.5" fill="#88d7ad"/>
+      <text class="card-title-small" x="965" y="157" text-anchor="start">Generate + build</text>
+
+      <text class="body-small" x="965" y="185" text-anchor="start">app-owned output</text>
+    </g>
+
+    <path d="M929 188 H936" fill="none" stroke="#bf92ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#sdk-source-lanes-arrow-primary)"/>
+
+
+      <rect x="48" y="284" width="1104" height="152" rx="18" fill="#1d1a30" stroke="#4c3c67" stroke-width="1.5"/>
+      <rect x="48" y="284" width="190" height="152" rx="18" fill="#172c43"/>
+      <rect x="220" y="284" width="18" height="152" fill="#172c43"/>
+      <text class="lane-title" x="70" y="322">Local development</text>
+      <text class="body-small" x="70" y="350" text-anchor="start">standard npm packages</text>
+
+
+    <g>
+      <rect x="262" y="300" width="209" height="120" rx="16" fill="#172c43" stroke="#8ec8ff" stroke-width="2"/>
+      <rect x="262" y="300" width="7" height="120" rx="3.5" fill="#8ec8ff"/>
+      <text class="card-title-small" x="284" y="329" text-anchor="start">npm file / link</text>
+
+      <text class="body-small" x="284" y="357" text-anchor="start">external checkout</text>
+    </g>
+
+    <g>
+      <rect x="489" y="300" width="209" height="120" rx="16" fill="#172c43" stroke="#8ec8ff" stroke-width="2"/>
+      <rect x="489" y="300" width="7" height="120" rx="3.5" fill="#8ec8ff"/>
+      <text class="card-title-small" x="511" y="329" text-anchor="start">hst sdk:install</text>
+
+      <text class="body-small" x="511" y="357" text-anchor="start">same integration</text>
+    </g>
+
+    <path d="M475 360 H482" fill="none" stroke="#8ec8ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#sdk-source-lanes-arrow-info)"/>
+
+
+    <g>
+      <rect x="716" y="300" width="209" height="120" rx="16" fill="#172c43" stroke="#8ec8ff" stroke-width="2"/>
+      <rect x="716" y="300" width="7" height="120" rx="3.5" fill="#8ec8ff"/>
+      <text class="card-title-small" x="738" y="329" text-anchor="start">Edit framework</text>
+
+      <text class="body-small" x="738" y="357" text-anchor="start">source changes live</text>
+    </g>
+
+    <path d="M702 360 H709" fill="none" stroke="#8ec8ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#sdk-source-lanes-arrow-info)"/>
+
+
+    <g>
+      <rect x="943" y="300" width="209" height="120" rx="16" fill="#173527" stroke="#88d7ad" stroke-width="2"/>
+      <rect x="943" y="300" width="7" height="120" rx="3.5" fill="#88d7ad"/>
+      <text class="card-title-small" x="965" y="329" text-anchor="start">Restore npm pin</text>
+
+      <text class="body-small" x="965" y="357" text-anchor="start">reinstall + relink</text>
+    </g>
+
+    <path d="M929 360 H936" fill="none" stroke="#8ec8ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#sdk-source-lanes-arrow-info)"/>
+
+
+      <rect x="48" y="456" width="1104" height="152" rx="18" fill="#1d1a30" stroke="#4c3c67" stroke-width="1.5"/>
+      <rect x="48" y="456" width="190" height="152" rx="18" fill="#392e18"/>
+      <rect x="220" y="456" width="18" height="152" fill="#392e18"/>
+      <text class="lane-title" x="70" y="494">Trusted publisher</text>
+      <text class="body-small" x="70" y="522" text-anchor="start">new immutable identity</text>
+
+
+    <g>
+      <rect x="262" y="472" width="209" height="120" rx="16" fill="#392e18" stroke="#f4cd73" stroke-width="2"/>
+      <rect x="262" y="472" width="7" height="120" rx="3.5" fill="#f4cd73"/>
+      <text class="card-title-small" x="284" y="501" text-anchor="start">Approved commit</text>
+
+      <text class="body-small" x="284" y="529" text-anchor="start">tests + generation</text>
+    </g>
+
+    <g>
+      <rect x="489" y="472" width="209" height="120" rx="16" fill="#392e18" stroke="#f4cd73" stroke-width="2"/>
+      <rect x="489" y="472" width="7" height="120" rx="3.5" fill="#f4cd73"/>
+      <text class="card-title-small" x="511" y="501" text-anchor="start">Package</text>
+
+      <text class="body-small" x="511" y="529" text-anchor="start">manifest + hashes</text>
+    </g>
+
+    <path d="M475 532 H482" fill="none" stroke="#f4cd73" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#sdk-source-lanes-arrow-warning)"/>
+
+
+    <g>
+      <rect x="716" y="472" width="209" height="120" rx="16" fill="#392e18" stroke="#f4cd73" stroke-width="2"/>
+      <rect x="716" y="472" width="7" height="120" rx="3.5" fill="#f4cd73"/>
+      <text class="card-title-small" x="738" y="501" text-anchor="start">Dry-run</text>
+
+      <text class="body-small" x="738" y="529" text-anchor="start">validate contract</text>
+    </g>
+
+    <path d="M702 532 H709" fill="none" stroke="#f4cd73" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#sdk-source-lanes-arrow-warning)"/>
+
+
+    <g>
+      <rect x="943" y="472" width="209" height="120" rx="16" fill="#173527" stroke="#88d7ad" stroke-width="2"/>
+      <rect x="943" y="472" width="7" height="120" rx="3.5" fill="#88d7ad"/>
+      <text class="card-title-small" x="965" y="501" text-anchor="start">Publish to npm</text>
+
+      <text class="body-small" x="965" y="529" text-anchor="start">version + latest</text>
+    </g>
+
+    <path d="M929 532 H936" fill="none" stroke="#f4cd73" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#sdk-source-lanes-arrow-warning)"/>
+
+
+      <g>
+        <rect x="48" y="636" width="1104" height="74" rx="14" fill="#392e18" stroke="#f4cd73" stroke-width="1.5"/>
+        <circle cx="68" cy="659" r="5" fill="#f4cd73"/>
+        <text class="body-small" x="84" y="664" text-anchor="start">npm distributes the framework and compiler under separate licenses. After SDK migration, move compiler selection to package.json and</text>
+<text class="body-small" x="84" y="685" text-anchor="start">the lockfile; remove the legacy transpiler-version field. Published versions keep their original bytes.</text>
+      </g>
+</svg>

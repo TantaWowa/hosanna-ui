@@ -1,0 +1,4 @@
+interface:
+  display_name: "Work On Ticket"
+  short_description: "Run a ClickUp ticket through PR review"
+  default_prompt: "Use $work-on-ticket to take a ClickUp ticket from implementation through PR review."

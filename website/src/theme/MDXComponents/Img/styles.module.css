@@ -1,0 +1,9 @@
+.diagramImage {
+  width: 100%;
+  height: auto;
+  margin-block: 1.5rem 2rem;
+  border: 1px solid var(--hos-line);
+  border-radius: 12px;
+  background: var(--hos-bg);
+  vertical-align: middle;
+}

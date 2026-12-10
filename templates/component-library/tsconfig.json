@@ -1,0 +1,69 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": [
+      "ES2020",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "node",
+      "vite/client"
+    ],
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "useDefineForClassFields": false,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "forceConsistentCasingInFileNames": true,
+    "baseUrl": ".",
+    "paths": {
+      "@hs-src/*": [
+        "./src/*"
+      ],
+      "@hs-generated/*": [
+        "./src-generated/types/*"
+      ],
+      "@hs-generated-async/*": [
+        "./src-generated/async/*"
+      ],
+      "@hs-generated-reflection/*": [
+        "./src-generated/reflection/*"
+      ],
+      "@hs-platform/PlatformAppInitializer": [
+        "./src/hosanna-ui/targets/browser/app/AppInitializer.browser.ts"
+      ],
+      "@hs-platform/PlatformTaskAppInitializer": [
+        "./src/hosanna-ui/targets/web/app/TaskAppInitializer.web.ts"
+      ],
+      "@hs-platform/PlatformSGVideo": [
+        "./src/hosanna-bridge-targets/web/sg/WebSGVideo.ts"
+      ],
+      "@hs-platform/PlatformVideoSlot": [
+        "./src/hosanna-bridge-targets/web/sg/WebVideoSlot.ts"
+      ],
+      "@hs-platform/PlatformRoAudioGuide": [
+        "./src/hosanna-bridge-targets/web/brs/WebRoAudioGuide.ts"
+      ],
+      "@hs-platform/PlatformRoDeviceInfo": [
+        "./src/hosanna-bridge-targets/web/brs/WebRoDeviceInfo.ts"
+      ],
+      "@hs-platform/PlatformWebVideoRuntime": [
+        "./src/hosanna-bridge-targets/web/lib/video/WebVideoRuntime.browser.ts"
+      ]
+    }
+  },
+  "include": [
+    "src/library/**/*.ts",
+    "src/hosanna-ui/globals.d.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "src/library/**/*.test.ts"
+  ]
+}

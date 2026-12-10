@@ -1,0 +1,29 @@
+{
+  "_comment": "Performance baselines for sanity tests. Keyed by machine hardware fingerprint. Editable by humans. Each entry represents a known machine profile with its expected sanity test duration and acceptable tolerance. When a new machine runs the sanity suite for the first time, it auto-records a baseline here. Humans can then review and adjust the sanityDurationMs and tolerancePercent values.",
+  "baselines": [
+    {
+      "fingerprint": "35d25d2cb9dd4700",
+      "label": "Apple M2 Max (12 cores, 32GB)",
+      "cpu": "Apple M2 Max",
+      "cpuCores": 12,
+      "totalMemoryGB": 32,
+      "platform": "darwin",
+      "arch": "arm64",
+      "sanityDurationMs": 3218,
+      "tolerancePercent": 30,
+      "updatedAt": "2026-04-22T12:24:58.107Z"
+    },
+    {
+      "fingerprint": "004178aaeef3de58",
+      "label": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz (3 cores, 18GB)",
+      "cpu": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+      "cpuCores": 3,
+      "totalMemoryGB": 18,
+      "platform": "linux",
+      "arch": "x64",
+      "sanityDurationMs": 32196,
+      "tolerancePercent": 30,
+      "updatedAt": "2026-04-22T21:03:13.310Z"
+    }
+  ]
+}

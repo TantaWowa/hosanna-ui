@@ -1,0 +1,25 @@
+{
+  "prScopeRules": [
+    {
+      "name": "CollectionView full Web performance comparison",
+      "description": "Run every Web CollectionView benchmark when PR changes can affect CollectionView, BaseView, or ViewFragment behavior.",
+      "globs": [
+        "src/hosanna-list/**",
+        "src/hosanna-ui/lib/BaseApp.ts",
+        "src/hosanna-ui/lib/FragmentUtils.ts",
+        "src/hosanna-ui/lib/ViewManager.ts",
+        "src/hosanna-ui/views/lib/BaseView.ts",
+        "src/hosanna-ui/views/lib/ViewFragmentProvider.ts",
+        "src/hosanna-bridge-lib/decorators.ts",
+        "src/hosanna-bridge-targets/web/sg/VirtualSGNode.ts",
+        "test/performance/**"
+      ],
+      "actions": [
+        {
+          "kind": "npm",
+          "command": "regression:collectionView"
+        }
+      ]
+    }
+  ]
+}

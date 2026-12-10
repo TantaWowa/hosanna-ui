@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "exclude": [
+    "./_old-src",
+    "node_modules",
+    "./src/hosanna-bridge-targets/roku/**/*",
+    "./src/hosanna-ui/targets/roku/**/*"
+  ]
+}

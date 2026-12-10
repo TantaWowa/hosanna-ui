@@ -1,0 +1,57 @@
+---
+description: |
+  vsc-hosanna-ui – workspace guidance for the VS Code extension powering Hosanna UI projects.
+  This repo implements providers, commands, and helpers to navigate Hosanna styles, source maps,
+  and developer workflows directly in VS Code.
+globs:
+  - "**/*"
+alwaysApply: true
+---
+
+# vsc-hosanna-ui – Agent Working Rules and Context
+
+## Project identity
+- VS Code extension to enhance Hosanna UI development.
+- Focus areas: style navigation/completions, transpiled↔source navigation, diagnostics, scaffolding.
+
+## Read this first
+- Inspect `src/extension.ts` for activation, registrations, and commands.
+- Review providers and utilities:
+  - `StyleDefinitionProvider`, `StyleCompletionProvider`, `styleSupport`
+  - `sourceMapUtils`, `transpiledCodeNavigator`
+  - Diagnostics/hover providers
+- Check `package.json` contributes for commands/settings.
+
+## Key architectural concepts
+- Providers are stateless where possible; shared, mutable state lives in `styleSupport`.
+- `styleSupport` indexes `assets/meta/style.config.json` per workspace using VS Code FS + document symbols.
+- Source map utilities correlate generated/transpiled outputs with source TypeScript.
+- Commands orchestrate navigation or state toggles; keep UI responsive (async/await).
+
+## Styling and configuration
+- Extension reads `assets/meta/style.config.json` in the workspace; avoid blocking on large files.
+- Respect user settings in `package.json` contributes (e.g., build folder, regex, style JSON path/section).
+
+## Components
+- `StyleDefinitionProvider`: resolves `~path`, `styleKey` and related keys to style locations.
+- `StyleCompletionProvider`: offers completions based on the current language/context.
+- `Hover/Diagnostics`: surface insights for Hosanna projects.
+- `sourceMapUtils` + `transpiledCodeNavigator`: map between generated code and source and provide commands.
+
+## Testing guidance (Vitest)
+- Unit test providers/utilities using Vitest + the included `vscode` mock (see `testing.mdc`).
+- Place tests alongside source files, use `describe/it/expect`.
+- Mock `workspace`, FS, and commands where needed via `vitest.vscode.mock.ts`.
+
+## Working rules for this repo
+- Keep provider methods focused on VS Code API contracts.
+- Maintain clean separation: provider orchestration vs. data/indexing in `styleSupport`.
+- Match existing TypeScript style and avoid unnecessary complexity.
+- When adding commands, update contributes and wire them in `extension.ts`.
+- Prefer async, do not block the extension host thread.
+
+## Quick checklist for changes
+- Adding a provider: implement interface, register in `extension.ts`, test with Vitest.
+- Adding a command: add to contributes, implement and register, unit test handler logic.
+- Updating style handling: extend `styleSupport` and ensure watchers/index rebuilds are robust.
+- Updating source map navigation: modify utilities and validate round-trip navigation in tests.

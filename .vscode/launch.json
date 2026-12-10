@@ -1,0 +1,53 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "msedge",
+      "name": "[WEB]",
+      "request": "launch",
+      "url": "http://localhost:5170/",
+      "preLaunchTask": "npm: dev",
+      "sourceMaps": true,
+      "runtimeExecutable": "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"
+    },
+    {
+      "type": "msedge",
+      "name": "[WEB] Attach",
+      "request": "launch",
+      "url": "http://localhost:5170/",
+      "sourceMaps": true,
+      "runtimeExecutable": "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"
+    },
+    {
+      "type": "msedge",
+      "name": "[WEB] Edge + CDP (Playwright / MCP screenshots)",
+      "request": "launch",
+      "url": "http://localhost:5170/",
+      "preLaunchTask": "npm: dev",
+      "sourceMaps": true,
+      "runtimeExecutable": "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+      "runtimeArgs": [
+        "--remote-debugging-port=9223",
+        "--remote-allow-origins=*",
+        "--user-data-dir=${workspaceFolder}/.edge-cdp-profile"
+      ]
+    },
+    {
+      "type": "msedge",
+      "name": "[WEB] Edge + CDP (browser only — Vite already running)",
+      "request": "launch",
+      "url": "http://localhost:5170/",
+      "sourceMaps": true,
+      "runtimeExecutable": "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+      "runtimeArgs": [
+        "--remote-debugging-port=9223",
+        "--remote-allow-origins=*",
+        "--user-data-dir=${workspaceFolder}/.edge-cdp-profile"
+      ]
+    }
+  ],
+  "webRoot": "${workspaceFolder}",
+  "pathMapping": {
+    "/": "${workspaceFolder}"
+  }
+}

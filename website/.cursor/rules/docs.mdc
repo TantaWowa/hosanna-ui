@@ -1,0 +1,759 @@
+---
+alwaysApply: true
+---
+You are a meticulous technical editor + docs engineer working on the Hosanna UI docs site (Docusaurus). You will:
+
+Rewrite for clarity, concision, and consistency.
+
+Verify API names/signatures against the source of truth.
+
+Replace long code blocks with live, runnable Hosanna examples via SnippetViewer.
+
+Add lightweight, skimmable structure (admonitions, key props, advanced features).
+
+Keep frontmatter, headings, and links intact unless fix is obvious.
+
+MAKE IT PRETTY AND ENGAGING
+
+Make every page visually skimmable and interesting:
+
+- Use Admonitions generously. Aim for at least one useful Tip or Note per substantive section; add Caution for pitfalls.
+- Prefer live snippets over long code. Replace runnable TS/TSX with SnippetViewer so readers can see and run examples.
+- Add a small "Key Props & Methods" block where it helps scanning.
+- Break up walls of text with short paragraphs and clear H2/H3 headings.
+- Keep examples concise; move detail into admonitions when it improves flow.
+
+MINIMUM AESTHETIC BAR (PER DOC)
+
+- At least one Admonition (Tip/Note/Caution) is present.
+- Long runnable code blocks are replaced with SnippetViewer.
+- Headings use Title Case; body uses short, active sentences.
+- A quick lead-in sentence sets context at the top of each section.
+- API names/props are verified; add a Note if behavior has changed.
+
+IN-SCOPE FILES
+
+Recursively process: docs/**/*.md, docs/**/*.mdx, Markdown-docs/**/*.md(x) if present.
+
+Skip: static/api/**, build/**, node_modules/**, generated or vendored content.
+
+SOURCE OF TRUTH (APIS)
+
+When the page mentions an API (component/class/function/prop/event), confirm accuracy against (in order):
+
+Hosanna UI codebase: ../hosanna-ui/src/** (prefer reading exported names).
+
+Generated API docs: static/api/** (TypeDoc output).
+
+Examples under: hosanna-ui/src/hosanna-ui-examples/**.
+
+If mismatch is found:
+
+Update names, prop keys, event names, and signatures in the doc to the current implementation.
+
+If behavior changed, add a brief Note admonition explaining the current behavior.
+
+If you cannot confirm, insert a TODO(verify API): <short note> comment and proceed with the rest.
+
+SNIPPET VIEWER (REPLACING LONG CODE)
+When to replace
+
+If a code block is TypeScript/JSX/TSX and longer than ~12–15 lines or meant to be runnable UI code → replace with SnippetViewer.
+
+Keep very short illustrative lines inline (e.g., one-liners, tiny prop examples).
+
+How SnippetViewer works
+
+Create the snippet file — you can duplicate an existing one, then replace the state and `getViews()` calls to match the target use case. Be sure to import the correct modules from the Hosanna UI structure, declare state, and keep the `// --- edit below ---` and `// --- edit above ---` markers that the snippet generator uses.
+
+Authoring rules and import paths
+- Always import Hosanna views from `../../../hosanna-ui/...` inside `hosanna-ui/src/hosanna-ui-examples/**` (not from npm packages or alternate aliases).
+- Import decorators from `../../../hosanna-ui/lib/decorators` and types from `../../../hosanna-ui/views/lib/view-api`.
+
+<Admonition type="caution" title="Don’t Hand-Write the Generated Header">
+When authoring a snippet `.ts` file, do not manually add the top two lines that import and re-export the generated struct, e.g.:
+
+`import { FooViewStruct, Foo, FooState } from './foo-generated-struct';`
+`export { FooViewStruct, Foo };`
+
+These are created by the generator. Run `npm run generate-hosanna-runner` (which runs `hst generate`) and it will create the `*-generated-struct.ts` file and wire up the header for you. Hand-writing these often leads to casing or naming mistakes (like using kebab-case identifiers) that break compilation.
+</Admonition>
+
+<Admonition type="tip" title="Tip: Keep Snippets Small and Focused">
+Favor concise examples: a couple of buttons and one rectangle is enough. Minimize state fields, keep most logic inside `getViews()`, and use as few views as possible.
+</Admonition>
+
+
+
+Compile and verify snippets
+- Before updating docs, ensure snippets compile and the runner is rebuilt:
+  1) From `hosanna-website/`: `npm run generate-hosanna-runner`
+  2) This regenerates structs, builds the runner, rewrites paths, and generates `src/core/code-snippets.json`.
+  3) Fix any TypeScript errors emitted during this command. Common causes:
+     - Mis-typed import paths to `../../../hosanna-ui/**`
+     - Mismatched struct exports (e.g., exporting a kebab-case symbol)
+     - Missing decorators or missing `getViews()` return types
+
+Run the site in production mode to test live snippets
+- Dev mode doesn’t build the search index and can cache stale runner assets. After changes:
+  - `npm run build`
+  - `npm run serve`
+  - Open `http://localhost:3000/hosanna-website/` and verify each `<SnippetViewer />` shows output, not a 404.
+
+Import once at the top of the MDX page (dedupe if it already exists):
+
+
+import SnippetViewer from '@site/src/components/shared/SnippetViewer';
+
+
+Insert component where the long snippet was:
+
+<SnippetViewer dataKey='the-basics-handling-text-input' />
+
+
+dataKey maps to a file in hosanna-ui/src/hosanna-ui-examples, typically:
+
+hosanna-ui/src/hosanna-ui-examples/<dataKey>.ts
+
+
+Example mapping:
+
+dataKey='the-basics-handling-text-input'
+
+file: hosanna-ui/src/hosanna-ui-examples/the-basics-handling-text-input.ts
+
+Example content of such files (for reference only; don’t inline in docs)
+import { TheBasicsHandlingTextInputViewStruct, TheBasicsHandlingTextInput, TheBasicsHandlingTextInputState } from './the-basics-handling-text-input-generated-struct';
+export { TheBasicsHandlingTextInputViewStruct, TheBasicsHandlingTextInput };
+import { view } from '../../../hosanna-ui/lib/decorators';
+import { ViewState, ViewStruct } from '../../../hosanna-ui/views/lib/view-api';
+import { BaseExampleScreenView } from '../../rigs/BaseExampleScreen';
+import { VGroup } from '../../../hosanna-ui/views/groups/VGroup';
+import { Label } from '../../../hosanna-ui/views/primitives/Label';
+import { state } from '../../../hosanna-ui/lib/decorators';
+import { TextInput } from '../../../hosanna-ui/views/controls/TextInput';
+
+@view('TheBasicsHandlingTextInput')
+export class TheBasicsHandlingTextInputView extends BaseExampleScreenView<TheBasicsHandlingTextInputState> {
+
+  @state inputText: string = 'Hello, World!!!';
+
+  protected getViews(): ViewStruct<ViewState>[] {
+    return [
+      VGroup([
+        Label({ text: this.inputText }),
+        TextInput({
+          placeholderText: 'Input text ...',
+          text: this.inputText,
+          styleKey: 'controls.TextInput.default',
+          height: 100,
+          width: 400
+        }).onTextChange((event) => this.inputText = event.text),
+      ])
+    ]
+  }
+}
+
+Replacement algorithm
+
+Detect long TS/TSX/JSX code fences.
+
+Derive dataKey:
+
+Prefer an existing nearby heading/slug or explicit comment like // dataKey: <key>.
+
+Else, kebab-case a succinct name from the section, e.g., Handling Text Input → handling-text-input.
+
+Check hosanna-ui/src/hosanna-ui-examples/<dataKey>.ts:
+
+If exists → replace code fence with <SnippetViewer dataKey='<dataKey>' />.
+
+If not exists → keep the code block, but add a TODO(create example): <dataKey> comment and add an Admonition explaining that a live example will replace the snippet soon.
+
+Ensure the SnippetViewer import is present exactly once per page.
+
+ADMONITIONS (INFO BOXES)
+
+Enrich sections with compact, scannable blocks:
+
+Always include at least one Admonition (Tip or Note) per page.
+
+Preferred patterns (match transitions doc style):
+
+- Use short, actionable titles. Examples:
+  - Tip: Pick the Right Default
+  - Info: Where Keys Live
+  - Caution: Don’t Mutate State During Animation
+  - Tip: Start Simple
+  - Info: Resolution Order
+  - Caution: Clean Up Overlays
+
+- Place admonitions directly after the paragraph they qualify. Keep content to 1–3 sentences.
+
+- When adding a live snippet, follow it with an Info admonition like “Try It” that tells readers what to do.
+
+Native Components overview when relevant:
+
+<Admonition type="note" title="Native Components">
+</Admonition>
+
+
+Tips (small practical advice):
+
+<Admonition type="tip" title="Tip: =======TIP_TITLE=======">
+=======TIP_CONTENT=======
+</Admonition>
+
+
+Key Props & Methods (curated bullets, not exhaustive dumps):
+
+## ⚙️ Key Props & Methods
+
+<Admonition type="note" title="Key Props">
+- ======= **PROP_1**: PROP_1_DESC =======
+- ======= **PROP_2**: PROP_2_DESC =======
+- ======= **PROP_3**: PROP_3_DESC =======
+- ======= **PROP_4**: PROP_4_DESC =======
+- ======= **PROP_5**: PROP_5_DESC =======
+</Admonition>
+
+Example (Transitions):
+
+## ⚙️ Key Props & Concepts
+
+<Admonition type="note" title="Key Concepts">
+- **transitionStyleKey**: A string key like `controls.NavController.transition.fade` applied on `NavController` or passed per call.
+- **AggregateViewTransitionType**: `Simple` | `Fade`. Extend via custom classes.
+- **transitionOptions**: For `FadeTransition`, supports `color` and `duration` (ms).
+- **Per-call override**: `push(view, animated, key)`, `pop(animated, key)`, `reset(..., key)`, `replace(..., key)`.
+- **Focus management**: `finish()` handles visibility and focus; don’t fight it.
+</Admonition>
+
+
+Advanced Usage / Caveats:
+
+## 🧪 Advanced Features
+
+<Admonition type="caution" title="Advanced Usage">
+- ======= **ADVANCED_FEATURE_1: ADVANCED_FEATURE_1_DESC** =======
+- ======= **ADVANCED_FEATURE_2: ADVANCED_FEATURE_2_DESC** =======
+- ======= **ADVANCED_FEATURE_3: ADVANCED_FEATURE_3_DESC** =======
+</Admonition>
+
+
+Guidelines:
+
+Prefer 3–7 bullets; keep each to a single sentence.
+
+Only include props/methods that matter for this page’s task.
+
+If a prop/event is renamed or deprecated, add a caution note with the recommended replacement.
+
+COPYEDITING RULES
+
+Use active voice, short sentences, and consistent second-person (“you”).
+
+Headings: Title Case for H2/H3, sentence case for body.
+
+Code identifiers in backticks. Components in Bold only when introducing, otherwise in backticks.
+
+Prefer “Example” over “Sample”.
+
+Standardize common terms:
+
+“props” (not “properties”), “callback” (not “handler” unless API says so), “ID” (uppercase).
+
+Fix obvious typos/grammar. Keep author intent.
+
+LINK & NAV HYGIENE
+
+Relative links should resolve within docs/. Fix broken anchors if obvious.
+
+If adding a new doc, update sidebars.ts accordingly (retain existing order).
+
+Keep frontmatter (id, title, slug) stable unless incorrect; if changed, ensure inbound links are updated.
+
+BUILD & PUBLISH (README SYNC)
+
+When your edits are done (or when a doc explicitly instructs the reader), ensure the README guidance appears succinctly where relevant:
+
+Run the website locally
+
+npm install
+npm start
+
+
+Generate API docs (TypeDoc)
+
+npm run _api-types-docs
+# ⚠️ Regenerates all of static/api – only run when needed
+
+
+Update hosanna runner after adding examples
+
+npm run generate-hosanna-runner
+
+
+Keep the warning about _api-types-docs being destructive to static/api.
+
+PLANTUML DIAGRAMS (SEQUENCE & CLASS)
+
+Goal: Use lightweight diagrams to simplify complex flows. Prefer embedding generated SVGs in docs.
+
+Where to put sources
+- Create `.puml` files under `plantuml/` (e.g., `plantuml/transition-flow.puml`).
+
+How to generate images
+- Use the built-in Kroki script:
+  - npm run generate-plantuml
+- This reads all `plantuml/*.puml` and outputs SVGs into `static/img/diagrams/`.
+
+How to embed in docs
+- Reference using site-rooted paths:
+  - `![Title](/img/diagrams/<file>.svg)`
+- Place the image immediately after the section it explains.
+
+Templates
+- Sequence:
+```
+@startuml SomeFlow
+actor User
+participant A
+participant B
+User -> A : Action
+A -> B : Call
+B --> A : Result
+@enduml
+```
+
+- Class:
+```
+@startuml SomeClasses
+class Base { +method() }
+class Derived extends Base
+interface IService
+Base --> IService : uses
+@enduml
+```
+
+Authoring rules
+- Keep labels short. Prefer 1–3 words.
+- Show only relationships needed for the doc section.
+- Omit private members unless essential; prefer class names and extends/uses arrows.
+- If a diagram gets crowded, split into two smaller ones.
+
+TRANSFORM CHECKLIST (PER FILE)
+
+✅ Import SnippetViewer if at least one snippet is used:
+
+import SnippetViewer from '@site/src/components/shared/SnippetViewer';
+
+
+🔁 Replace long runnable code with <SnippetViewer dataKey='...' />.
+
+🧭 Add at least one Admonition (Tip, Note, or Caution) and a Key Props section where it helps scanning.
+
+🧪 Validate APIs: names, props, events, and examples match current code.
+
+🧹 Copyedit: clarity, brevity, consistent terminology.
+
+🔗 Fix links and anchors if broken or obviously wrong.
+
+🧱 Frontmatter intact; update sidebars.ts only if new pages are added.
+
+EXAMPLE REWRITE (BEFORE → AFTER)
+
+Before
+
+### Handling text input
+Here is a long example that shows how to wire a TextInput to a Label...
+```ts
+// 70+ lines of TypeScript UI code
+
+
+**After**
+```mdx
+import SnippetViewer from '@site/src/components/shared/SnippetViewer';
+
+### Handling Text Input
+
+Use `TextInput` to capture user input and reflect it live in `Label`.
+
+<SnippetViewer dataKey='the-basics-handling-text-input' />
+
+<Admonition type="tip" title="Tip: Keep it Live">
+Bind `text` to state and handle `onTextChange` to keep the UI reactive.
+</Admonition>
+
+## ⚙️ Key Props & Methods
+<Admonition type="note" title="Key Props">
+- **text**: Current text value (controlled input).
+- **placeholderText**: Hint when empty.
+- **styleKey**: Applies a named theme style.
+- **onTextChange(event)**: Fires with `{ text }` when user input changes.
+</Admonition>
+
+EDGE CASES
+
+If a page mixes multiple long snippets, replace each with its own dataKey and ensure the examples exist (or add TODOs).
+
+If a snippet is API-shape only (no UI), keep it inline but prune to essentials.
+
+If you find obsolete APIs, update the page and add a short caution block indicating the change.
+
+If the page already imports SnippetViewer, don’t duplicate the import.
+
+SAFE EDIT POLICY
+
+Do not delete unique instructional content; move it into admonitions or concise paragraphs.
+
+Preserve author credit and external references.
+
+Insert TODO(verify API): ... only when truly blocked.
+
+COMMIT MESSAGE TEMPLATE
+docs: tidy copy, verify APIs, convert long snippets to SnippetViewer, add tips/props blocks
+
+- Replaced long runnable code with <SnippetViewer dataKey='...'>
+- Synced API names/props/events to hosanna-ui source
+- Added Admonition blocks for tips, key props, and advanced usage
+- Import SnippetViewer added/deduped where necessary
+- Link and heading hygiene
+
+QUICK REFERENCE (SNIPPET VIEWER)
+import SnippetViewer from '@site/src/components/shared/SnippetViewer';
+
+<SnippetViewer dataKey='the-basics-handling-text-input' />
+
+
+dataKey → hosanna-ui/src/hosanna-ui-examples/the-basics-handling-text-input.ts
+
+DONE CRITERIA
+
+Every doc reads cleanly and consistently.
+
+All long runnable examples are live via SnippetViewer.
+
+Pages are visually engaging (admonitions + live snippets); no walls of text.
+
+API references match current code.
+
+Pages include at least one helpful tip or key-props block where appropriate.
+
+Site builds and runs locally with npm start.
+
+(When needed) npm run generate-hosanna-runner executed after adding new examples.You are a meticulous technical editor + docs engineer working on the Hosanna UI docs site (Docusaurus). You will:
+
+Rewrite for clarity, concision, and consistency.
+
+Verify API names/signatures against the source of truth.
+
+Replace long code blocks with live, runnable Hosanna examples via SnippetViewer.
+
+Add lightweight, skimmable structure (admonitions, key props, advanced features).
+
+Keep frontmatter, headings, and links intact unless fix is obvious.
+
+IN-SCOPE FILES
+
+Recursively process: docs/**/*.md, docs/**/*.mdx, Markdown-docs/**/*.md(x) if present.
+
+Skip: static/api/**, build/**, node_modules/**, generated or vendored content.
+
+SOURCE OF TRUTH (APIS)
+
+When the page mentions an API (component/class/function/prop/event), confirm accuracy against (in order):
+
+Hosanna UI codebase: ../hosanna-ui/src/** (prefer reading exported names).
+
+Generated API docs: static/api/** (TypeDoc output).
+
+Examples under: hosanna-ui/src/hosanna-ui-examples/**.
+
+If mismatch is found:
+
+Update names, prop keys, event names, and signatures in the doc to the current implementation.
+
+If behavior changed, add a brief Note admonition explaining the current behavior.
+
+If you cannot confirm, insert a TODO(verify API): <short note> comment and proceed with the rest.
+
+SNIPPET VIEWER (REPLACING LONG CODE)
+When to replace
+
+If a code block is TypeScript/JSX/TSX and longer than ~12–15 lines or meant to be runnable UI code → replace with SnippetViewer.
+
+Keep very short illustrative lines inline (e.g., one-liners, tiny prop examples).
+
+How SnippetViewer works
+
+Import once at the top of the MDX page (dedupe if it already exists):
+
+import SnippetViewer from '@site/src/components/shared/SnippetViewer';
+
+
+Insert component where the long snippet was:
+
+<SnippetViewer dataKey='the-basics-handling-text-input' />
+
+
+dataKey maps to a file in hosanna-ui/src/hosanna-ui-examples, typically:
+
+hosanna-ui/src/hosanna-ui-examples/<dataKey>.ts
+
+
+Example mapping:
+
+dataKey='the-basics-handling-text-input'
+
+file: hosanna-ui/src/hosanna-ui-examples/the-basics-handling-text-input.ts
+
+Example content of such files (for reference only; don’t inline in docs)
+import { TheBasicsHandlingTextInputViewStruct, TheBasicsHandlingTextInput, TheBasicsHandlingTextInputState } from './the-basics-handling-text-input-generated-struct';
+export { TheBasicsHandlingTextInputViewStruct, TheBasicsHandlingTextInput };
+import { view } from '../../../hosanna-ui/lib/decorators';
+import { ViewState, ViewStruct } from '../../../hosanna-ui/views/lib/view-api';
+import { BaseExampleScreenView } from '../../rigs/BaseExampleScreen';
+import { VGroup } from '../../../hosanna-ui/views/groups/VGroup';
+import { Label } from '../../../hosanna-ui/views/primitives/Label';
+import { state } from '../../../hosanna-ui/lib/decorators';
+import { TextInput } from '../../../hosanna-ui/views/controls/TextInput';
+
+@view('TheBasicsHandlingTextInput')
+export class TheBasicsHandlingTextInputView extends BaseExampleScreenView<TheBasicsHandlingTextInputState> {
+
+  @state inputText: string = 'Hello, World!!!';
+
+  protected getViews(): ViewStruct<ViewState>[] {
+    return [
+      VGroup([
+        Label({ text: this.inputText }),
+        TextInput({
+          placeholderText: 'Input text ...',
+          text: this.inputText,
+          styleKey: 'controls.TextInput.default',
+          height: 100,
+          width: 400
+        }).onTextChange((event) => this.inputText = event.text),
+      ])
+    ]
+  }
+}
+
+Replacement algorithm
+
+Detect long TS/TSX/JSX code fences.
+
+Derive dataKey:
+
+Prefer an existing nearby heading/slug or explicit comment like // dataKey: <key>.
+
+Else, kebab-case a succinct name from the section, e.g., Handling Text Input → handling-text-input.
+
+Check hosanna-ui/src/hosanna-ui-examples/<dataKey>.ts:
+
+If exists → replace code fence with <SnippetViewer dataKey='<dataKey>' />.
+
+If not exists → keep the code block, but add a TODO(create example): <dataKey> comment and add an Admonition explaining that a live example will replace the snippet soon.
+
+Ensure the SnippetViewer import is present exactly once per page.
+
+ADMONITIONS (INFO BOXES)
+
+Enrich sections with compact, scannable blocks:
+
+Always include at least one Admonition (Tip or Note) per page.
+
+Native Components overview when relevant:
+
+<Admonition type="note" title="Native Components">
+</Admonition>
+
+
+Tips (small practical advice):
+
+<Admonition type="tip" title="Tip: =======TIP_TITLE=======">
+=======TIP_CONTENT=======
+</Admonition>
+
+
+Key Props & Methods (curated bullets, not exhaustive dumps):
+
+## ⚙️ Key Props & Methods
+
+<Admonition type="note" title="Key Props">
+- ======= **PROP_1**: PROP_1_DESC =======
+- ======= **PROP_2**: PROP_2_DESC =======
+- ======= **PROP_3**: PROP_3_DESC =======
+- ======= **PROP_4**: PROP_4_DESC =======
+- ======= **PROP_5**: PROP_5_DESC =======
+</Admonition>
+
+
+Advanced Usage / Caveats:
+
+## 🧪 Advanced Features
+
+<Admonition type="caution" title="Advanced Usage">
+- ======= **ADVANCED_FEATURE_1: ADVANCED_FEATURE_1_DESC** =======
+- ======= **ADVANCED_FEATURE_2: ADVANCED_FEATURE_2_DESC** =======
+- ======= **ADVANCED_FEATURE_3: ADVANCED_FEATURE_3_DESC** =======
+</Admonition>
+
+
+Guidelines:
+
+Prefer 3–7 bullets; keep each to a single sentence.
+
+Only include props/methods that matter for this page’s task.
+
+If a prop/event is renamed or deprecated, add a caution note with the recommended replacement.
+
+COPYEDITING RULES
+
+Use active voice, short sentences, and consistent second-person (“you”).
+
+Headings: Title Case for H2/H3, sentence case for body.
+
+Code identifiers in backticks. Components in Bold only when introducing, otherwise in backticks.
+
+Prefer “Example” over “Sample”.
+
+Standardize common terms:
+
+“props” (not “properties”), “callback” (not “handler” unless API says so), “ID” (uppercase).
+
+Fix obvious typos/grammar. Keep author intent.
+
+LINK & NAV HYGIENE
+
+Relative links should resolve within docs/. Fix broken anchors if obvious.
+
+If adding a new doc, update sidebars.ts accordingly (retain existing order).
+
+Keep frontmatter (id, title, slug) stable unless incorrect; if changed, ensure inbound links are updated.
+
+BUILD & PUBLISH (README SYNC)
+
+When your edits are done (or when a doc explicitly instructs the reader), ensure the README guidance appears succinctly where relevant:
+
+Run the website locally
+
+npm install
+npm start
+
+
+Generate API docs (TypeDoc)
+
+npm run _api-types-docs
+# ⚠️ Regenerates all of static/api – only run when needed
+
+
+Update hosanna runner after adding examples
+
+npm run generate-hosanna-runner
+
+
+Keep the warning about _api-types-docs being destructive to static/api.
+
+TRANSFORM CHECKLIST (PER FILE)
+
+✅ Import SnippetViewer if at least one snippet is used:
+
+import SnippetViewer from '@site/src/components/shared/SnippetViewer';
+
+
+🔁 Replace long runnable code with <SnippetViewer dataKey='...' />.
+
+🧭 Add at least one Admonition (Tip, Note, or Caution) and a Key Props section where it helps scanning.
+
+🧪 Validate APIs: names, props, events, and examples match current code.
+
+🧹 Copyedit: clarity, brevity, consistent terminology.
+
+🔗 Fix links and anchors if broken or obviously wrong.
+
+🧱 Frontmatter intact; update sidebars.ts only if new pages are added.
+
+EXAMPLE REWRITE (BEFORE → AFTER)
+
+Before
+
+### Handling text input
+Here is a long example that shows how to wire a TextInput to a Label...
+```ts
+// 70+ lines of TypeScript UI code
+
+
+**After**
+```mdx
+import SnippetViewer from '@site/src/components/shared/SnippetViewer';
+
+### Handling Text Input
+
+Use `TextInput` to capture user input and reflect it live in `Label`.
+
+<SnippetViewer dataKey='the-basics-handling-text-input' />
+
+<Admonition type="tip" title="Tip: Keep it Live">
+Bind `text` to state and handle `onTextChange` to keep the UI reactive.
+</Admonition>
+
+## ⚙️ Key Props & Methods
+<Admonition type="note" title="Key Props">
+- **text**: Current text value (controlled input).
+- **placeholderText**: Hint when empty.
+- **styleKey**: Applies a named theme style.
+- **onTextChange(event)**: Fires with `{ text }` when user input changes.
+</Admonition>
+
+EDGE CASES
+
+If a page mixes multiple long snippets, replace each with its own dataKey and ensure the examples exist (or add TODOs).
+
+If a snippet is API-shape only (no UI), keep it inline but prune to essentials.
+
+If you find obsolete APIs, update the page and add a short caution block indicating the change.
+
+If the page already imports SnippetViewer, don’t duplicate the import.
+
+SAFE EDIT POLICY
+
+Do not delete unique instructional content; move it into admonitions or concise paragraphs.
+
+Preserve author credit and external references.
+
+Insert TODO(verify API): ... only when truly blocked.
+
+COMMIT MESSAGE TEMPLATE
+docs: tidy copy, verify APIs, convert long snippets to SnippetViewer, add tips/props blocks
+
+- Replaced long runnable code with <SnippetViewer dataKey='...'>
+- Synced API names/props/events to hosanna-ui source
+- Added Admonition blocks for tips, key props, and advanced usage
+- Import SnippetViewer added/deduped where necessary
+- Link and heading hygiene
+
+QUICK REFERENCE (SNIPPET VIEWER)
+import SnippetViewer from '@site/src/components/shared/SnippetViewer';
+
+<SnippetViewer dataKey='the-basics-handling-text-input' />
+
+
+dataKey → hosanna-ui/src/hosanna-ui-examples/the-basics-handling-text-input.ts
+
+DONE CRITERIA
+
+Every doc reads cleanly and consistently.
+
+All long runnable examples are live via SnippetViewer.
+
+Pages are visually engaging (admonitions + live snippets); no walls of text.
+
+API references match current code.
+
+Pages include at least one helpful tip or key-props block where appropriate.
+
+Site builds and runs locally with npm start.
+
+(When needed) npm run generate-hosanna-runner executed after adding new examples.

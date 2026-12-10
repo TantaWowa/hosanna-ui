@@ -1,0 +1,48 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "npm: build",
+      "type": "shell",
+      "command": "npm",
+      "args": ["run", "build"],
+      "group": "build",
+      "options": { "cwd": "${workspaceFolder}" }
+    },
+    {
+      "label": "npm: dev",
+      "type": "shell",
+      "command": "npm",
+      "args": ["run", "dev"],
+      "group": "build",
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": false
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "vite",
+        "pattern": [
+          {"regexp": "^(.+):(\\d+):(\\d+):\\s+(warning|error)\\s+(.+)$", "file": 1, "line": 2, "column": 3, "severity": 4, "message": 5},
+          {"regexp": "^\\s+(.+)$", "file": 1, "line": 2, "column": 3}
+        ],
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "^\\s*VITE\\s+v\\d+\\.\\d+\\.\\d+\\s+ready",
+          "endsPattern": "^\\s*VITE\\s+v\\d+\\.\\d+\\.\\d+\\s+ready"
+        }
+      },
+      "options": { "cwd": "${workspaceFolder}" }
+    },
+    {
+      "label": "Build & Dev for Extension Debug",
+      "dependsOn": ["npm: build", "npm: dev"],
+      "dependsOrder": "sequence",
+      "group": "build"
+    }
+  ]
+}

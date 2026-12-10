@@ -1,0 +1,79 @@
+---
+alwaysApply: true
+---
+
+# Unit Testing Rules for the VS Code Extension (Vitest)
+
+## Goals
+- Validate observable behavior of providers, commands, and helpers in this VS Code extension.
+- Keep tests fast, deterministic, and isolated from the real VS Code runtime.
+
+## Test Runner & Config
+- Use Vitest with Node environment.
+- Tests live alongside source: `src/**/*.test.ts`.
+- The repo provides:
+  - `vitest.config.mjs` with an alias mapping `vscode` → `vitest.vscode.mock.ts`.
+  - Ambient globals in `src/test/globals.d.ts` so you can use `describe/it/expect` without per-file imports.
+  - Scripts: `npm run test` (CI) and `npm run test:watch` (local IDE).
+
+## Mocking VS Code APIs
+- Import `vscode` normally; the alias routes to the local mock in tests.
+- The mock covers minimal APIs used here (e.g., `workspace`, `Uri`, `Location`, `CompletionItem`, `commands.executeCommand`).
+- Extend `vitest.vscode.mock.ts` if a test needs more API surface. Do not import the real VS Code runtime.
+
+## Structure
+- Group by feature using `describe`, and write focused behaviors with `it`.
+- One behavior per test; assert on returned values, side effects, or calls made.
+
+### Example: Definition Provider
+```ts
+import * as vscode from 'vscode';
+import { StyleDefinitionProvider } from './StyleDefinitionProvider';
+
+describe('StyleDefinitionProvider', () => {
+  it('resolves ~path strings via StyleSupport', async () => {
+    const fake = { getDefinitionLocation: () => new vscode.Location(new vscode.Uri('file:///x'), new vscode.Range(0,0,0,1)) } as any;
+    const provider = new StyleDefinitionProvider(fake);
+    const doc = await vscode.workspace.openTextDocument({ content: '{"styleKey":"~foo.bar"}', language: 'json' });
+    const pos = doc.positionAt(doc.getText().indexOf('foo.bar'));
+    const result = await provider.provideDefinition(doc, pos, {} as any);
+    expect(result).toBeTruthy();
+  });
+});
+```
+
+### Example: Completion Provider
+```ts
+import * as vscode from 'vscode';
+import { StyleCompletionProvider } from './StyleCompletionProvider';
+
+it('offers keys when typing ~ in JSON strings', async () => {
+  const folder = vscode.workspace.workspaceFolders![0];
+  const fake = { getStyleMapForWorkspace: () => new Map([['text.hello', new vscode.Location(folder.uri, new vscode.Range(0,0,0,1))]]) } as any;
+  const provider = new StyleCompletionProvider(fake);
+  const doc = await vscode.workspace.openTextDocument({ content: '{"styleKey":"~"}', language: 'json' });
+  const pos = doc.positionAt(doc.getText().indexOf('~') + 1);
+  const items = await provider.provideCompletionItems(doc, pos, {} as any, { triggerKind: 0 } as any);
+  expect(Array.isArray(items)).toBe(true);
+});
+```
+
+## Patterns & Tips
+- Prefer fake objects over deep class inheritance in tests.
+- For file-backed operations, write to a temp file under the first mock workspace folder with `workspace.fs`.
+- Keep mocks local to the test and reset between tests with `vi.clearAllMocks()` if needed.
+- Avoid asserting private details; test public methods and observable outcomes.
+
+## What to Test in This Extension
+- Style navigation: definition resolution from style keys/paths.
+- Completion results for style keys in JSON and TS contexts.
+- Source mapping helpers used to navigate transpiled <-> source files.
+- Command handlers registered by the extension.
+
+## What Not to Test
+- Real VS Code integration (covered by the VS Code test runner, if used).
+- Network access or the actual file system beyond the mock workspace.
+
+## Running Tests
+- Local watch: `npm run test:watch`
+- CI run: `npm run test`

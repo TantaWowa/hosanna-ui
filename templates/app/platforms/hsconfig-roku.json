@@ -1,0 +1,118 @@
+{
+  "isVirtualBuild": false,
+  "isWritingFiles": true,
+  "generateReflectionData": true,
+  "logLevel": "info",
+  "outDir": "./platforms/roku/src/components",
+  "files": [
+    "src/**/*.ts",
+    "src/**/*.brs",
+    "src/**/*.xml",
+    "src/**/*.json",
+    "src-generated/**/*.ts",
+    "src/hosanna-bridge-targets/roku/**/*.ts"
+  ],
+  "staticFiles": [
+    {
+      "src": "src/hosanna-bridge-targets/roku/main.brs",
+      "dest": "../source/main.brs"
+    },
+    {
+      "src": "platforms/roku/src/components/hs_bridge_core.brs",
+      "dest": "../source/hs_bridge_core.brs"
+    },
+    {
+      "src": "platforms/roku/src/components/hs_bridge_reflection.brs",
+      "dest": "../source/hs_bridge_reflection.brs"
+    },
+    {
+      "src": "platforms/roku/src/components/hs_bridge_data.brs",
+      "dest": "../source/hs_bridge_data.brs"
+    },
+    {
+      "src": [
+        "assets/**"
+      ],
+      "dest": "../assets"
+    },
+    "!assets/meta/app.config.web.json"
+  ],
+  "tsConfig": "./tsconfig.roku.json",
+  "rootDir": "..",
+  "cwd": "..",
+  "excludedFiles": [
+    "node_modules/**",
+    "src-generated/types/**",
+    "src-generated/node-library/**",
+    "**/*.test.ts",
+    "**/*.spec.ts",
+    "src/index.ts",
+    "src/hosanna-bridge-targets/web/**",
+    "src/hosanna-ui/targets/web/**",
+    "src/hosanna-ui/targets/browser/**",
+    "**/web/**",
+    "**/browser/**",
+    "**/test-utils.ts"
+  ],
+  "transpileOptions": {
+    "indent": true,
+    "generateIndividualSourceWhenBundling": true,
+    "includeComments": false,
+    "_logLevel": "off",
+    "logLevel": "info",
+    "emitConsoleFilePathPrintStatements": true,
+    "remoteLogging": false,
+    "optimizeExpressionLowering": true
+  },
+  "sourceGenerationOptions": {
+    "platform": "roku",
+    "sourceMode": "bundle",
+    "maxLines": 20000,
+    "maxKb": 400,
+    "bundlePath": "../source",
+    "bundleFileTemplate": "source_${index}.brs",
+    "xmlScriptTemplates": [
+      {
+        "path": "hosanna-ui/app-roku/HosannaApp.xml",
+        "scriptPlaceholder": "<!-- HOSANNA_SCRIPT_IMPORTS -->",
+        "scope": [
+          "all"
+        ]
+      },
+      {
+        "path": "hosanna-ui/app-roku/AsyncManagerTask.xml",
+        "scriptPlaceholder": "<!-- HOSANNA_SCRIPT_IMPORTS -->",
+        "scope": [
+          "all"
+        ]
+      }
+    ]
+  },
+  "buildFlags": {
+    "ROKU": true,
+    "WEB": false,
+    "DEV": true,
+    "TELEMETRY": false,
+    "ROKU_RENDER_LOOP_EVENT": false,
+    "ROKU_RENDER_LOOP_MAIN_THREAD": false,
+    "REMOTE_DEBUG_CV_RECORDING": false,
+    "REMOTE_DEBUG_SCREEN_RECORDING": false,
+    "REMOTE_LOGGING": false,
+    "SCROLL_JANK_TELEMETRY": false,
+    "PERF_TRACE_CV": false,
+    "PERF_LOG_CV": false
+  },
+  "diagnosticFilters": [
+    "HS-1038",
+    "HS-1058",
+    "HS-1037",
+    "HS-1097",
+    "HS-1100",
+    "HS-1113",
+    "HS-1112",
+    "HS-1099"
+  ],
+  "diagnosticExcludePaths": [
+    "**/hosanna-bridge-lib/sg-field-copy.ts"
+  ]
+}

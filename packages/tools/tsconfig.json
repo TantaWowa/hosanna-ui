@@ -1,0 +1,44 @@
+{
+  "compilerOptions": {
+    "target": "ES2016",
+    "forceConsistentCasingInFileNames": true,
+    "useDefineForClassFields": false,
+    "module": "ESNext",
+    "lib": [
+      "ES2020",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "noEmit": true,
+    "strict": true,
+    "noFallthroughCasesInSwitch": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "sourceMap": true,
+    "types": [
+      "vitest/globals",
+      "node",
+      "pngjs",
+      "pixelmatch"
+    ],
+  },
+  "include": [
+    "./src",
+    "src/hosanna/globals.d.ts"
+, "tsconfig.build.json", "vitest.config.ts" ],
+  "exclude": [
+    "./_old-src",
+    "node_modules",
+    "src/AsyncManager-generated-map.ts",
+    "src/AsyncManagerCommands.ts"
+  ],
+  "ts-node": {
+    "compiler": "typescript" // Forces ts-node to use the locally installed TypeScript version
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "serverIp": "",
+  "remoteDebug": {
+    "isEnabled": false,
+    "isStartServerByDefault": false
+  },
+  "mcp": {
+    "isEnabled": false
+  },
+  "services": {},
+  "tasks": {
+    "default": 1
+  }
+}

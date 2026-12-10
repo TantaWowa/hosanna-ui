@@ -1,0 +1,1354 @@
+---
+description: |
+  Use when driving or inspecting a Hosanna app via the hosanna-debugger MCP (Cursor MCP server:
+  e.g. get_focused_view, send_key, navigate_to_view, get_collection_view). Minimizes redundant
+  tool calls; tab/view ids in §2 are examples from the hosanna-channel sample, not a contract for all apps.
+alwaysApply: false
+---
+
+# Hosanna Debugger MCP — Agent discipline
+
+## RULE #0: Observe with MCP tools FIRST — fall back to code only if MCP fails
+
+When the user asks to **see/show/observe/inspect/check** what happens in the UI:
+1. **First**: Try the MCP tool (see table below) — instant, shows actual runtime state.
+2. **If MCP fails** (app not connected, tool error): Tell the user, then fall back to reading source code.
+3. **Never** add console.log or modify code just to observe — ask the user first if MCP isn't available.
+
+| User says | You call |
+|---|---|
+| "Show what happens when I press X" | `diff_state({ keys: ["X"] })` |
+| "What changes when menu gets focus?" | `diff_state({ keys: ["Left"] })` |
+| "Timeline for Down 3 times" / "press X N times with timeline" | `diff_state({ keys: ["Down","Down","Down"], timeline: true })` |
+| "Table format" / "table output" / "show as table" | `diff_state({ keys: [...], format: "table" })` |
+| "Timeline in table format for Down 3 times" | `diff_state({ keys: ["Down","Down","Down"], timeline: true, format: "table" })` |
+| "Watch cells" / "show cell changes" | `diff_state({ keys: [...], watch_cells: true })` |
+| "Is anything broken?" | `diagnose()` |
+| "Is the CollectionView healthy?" / "CV diagnostics" | `diff_state({ keys: ["Down"], diagnose_cv: true })` — 6 checks |
+| "What's the scroll position?" / "virtualY?" | `diff_state({ keys: [...], format: "both" })` → `cv_state` in JSON |
+| "How many cells rendered?" / "Are rows empty?" | `diff_state({ keys: [...], diagnose_cv: true })` → `cells N/M rendered` |
+| "Animation curve?" / "Raw frame Y positions" | `diff_state({ keys: [...], per_key_animation: true })` → `frames[]` per key |
+| "Is scroll overshooting?" / "Why does Up feel janky?" | `diff_state({ keys: [...], per_key_animation: true })` → verdicts: smooth/jump/overshoot/stall/jank |
+| "What's focused?" / "Where am I?" | `get_state()` |
+| "Find the X button" | `find_views({ query: "X" })` |
+| "Show me the focus tree" | `get_focus_graph()` |
+| "Any errors in logs?" | `logs({ action: "errors" })` |
+| "Record this flow" | `test({ action: "start", name: "..." })` |
+| "What's in my grid?" / "Show me the rows" | `get_collection_view()` |
+| "Which rows are virtualized?" / "Why is that row empty?" | `get_collection_view()` → rows with `cells: []` are off-screen |
+| "Are any images or titles missing?" | `get_collection_view()` → check `cellTitle` and `dataMap` per cell |
+| "What cell type does this row use?" | `get_collection_view()` → check `cacheKey` and `constructor` |
+| "What changes when I scroll?" | `diff_state({ keys: ["Down"] })` or `diff_state({ keys: ["Right"] })` |
+| "How many CollectionViews are on screen?" | `get_collection_view()` → count entries in result array |
+| "Which CollectionView has focus?" | `get_state()` → compare `focus._hid` to each CV's `_hid` |
+| "Does the grid keep position after back?" | `get_collection_view()` before/after push+pop → compare indices |
+| "Why is the image flickering?" / "Image keeps reloading" | `render_frequency({ duration_ms: 2000 })` |
+| "How many times does render() get called?" | `render_frequency({ watch_hids: ["..."] })` |
+| "Is animation causing re-renders?" / "Render hotspots?" | `render_frequency({ duration_ms: 1000 })` → hotspots with trigger fields |
+
+**CRITICAL: When user mentions `diff_state`, `timeline`, `table format`, `render_frequency`, or asks to "run" any debug command — you MUST call the MCP tool. NEVER say "I can't run MCP" if the tool is available.**
+
+**If the app is connected (`health()`), ALWAYS use MCP observation tools first.**
+
+## Output Formatting Rules
+
+MCP table output contains ANSI color codes for terminal display. When showing results in chat:
+
+| User says | How to show output |
+|-----------|-------------------|
+| "raw output" / "don't strip colors" / "preserve formatting" | Show exact MCP response in a code block, no processing |
+| "full output" / "show everything" | Show complete tables and all timeline steps, don't condense |
+| "summarize" / "brief" | Condense to key changes only |
+| Default (no preference stated) | Show full tables in code blocks, summarize prose sections |
+
+**Table display**: Always use markdown tables or code blocks to preserve alignment. Example:
+
+```
+| HID | Label    | OnScr | Pos  | Anim | T→Nxt |
+|-----|----------|-------|------|------|-------|
+| 443 | Live TV  | off   | 0    | idle | 0     |
+| 442 | Featured | ON    | 450  | idle | 0     | ◀
+```
+
+## Read Code Before Deep Debugging
+
+**For deep debugging (fixing bugs), also read the relevant source code.**
+
+The hybrid approach (READ CODE → USE MCP → FIX & VERIFY) is MANDATORY:
+
+### 1. READ CODE FIRST
+
+Before ANY MCP calls, understand the codebase:
+
+```text
+# Search for target files
+Glob: **/AgenticDebuggingCVScreen.ts
+Glob: **/BuggyCollectionView.ts
+
+# Read to understand:
+- Component IDs (what can you navigate to?)
+- nextFocusMap entries (how does navigation work?)
+- @state fields (what state exists?)
+- Data binding (how is data connected to views?)
+- Bug locations (what looks wrong in the code?)
+```
+
+### 2. THEN USE MCP
+
+With code understanding, MCP calls are purposeful:
+
+```text
+health()     → Verify connection
+get_state()  → Confirm you're where code says you should be
+drive()      → Navigate with intent (you know the IDs from code)
+diff_state() → See exactly what changed, compare to code expectations
+```
+
+### 3. WHY THIS MATTERS
+
+| Without Code | With Code |
+|--------------|-----------|
+| "Try Down 5 times and see what happens" | "Row 3 has focus trap (code shows `rowIndex >= 3` check)" |
+| "Focus went somewhere, let me check" | "Focus should be on backBtn per nextFocusMap" |
+| "Something is wrong with the row" | "Row 2 uses 'rows.agenticDebugAlt' which doesn't exist" |
+
+**MCP shows WHAT is happening. Code shows WHY.**
+
+Reading code first transforms debugging from guessing to targeted investigation.
+
+---
+
+## CRITICAL: Observe First, Fix Second
+
+**Before making ANY code changes for UI bugs, use MCP to observe what's actually happening.**
+
+Bad pattern (wastes tokens):
+```
+User reports bug → Agent hypothesizes → Agent makes code change → Bug still exists → Repeat
+```
+
+Good pattern (efficient):
+```
+1. User reports bug
+2. Agent uses MCP to reproduce: drive({ keys: [...] })
+3. Agent uses diff_state to see EXACTLY what changed
+4. Agent makes ONE targeted fix
+5. Agent verifies fix with MCP
+```
+
+**Real example:** User reported "screen shifts right when pressing Right". Instead of guessing (TabController? Animation? Menu?), one `diff_state` call showed `currentScrollPosition` changed from `[0,0]` to `[-162,0]`. Fix: `horizontalAlignment(ScrollHorizontalAlignment.None)`.
+
+## CRITICAL: Session Startup Sequence
+
+**Always start a debug session with this sequence:**
+
+```text
+1. health()      → Verify proxy running, check connected apps
+2. get_state()   → Understand current focus, screen, CV position
+3. (navigate)    → Use drive(), go_to(), or check() as needed
+```
+
+**If `health()` fails:** Debug proxy not running. Start with `hst run:debugger`.
+**If no apps connected:** App not running or `remoteDebug.isEnabled: false` in debug flags.
+
+## Lessons Learned (Common Mistakes to Avoid)
+
+### MCP Loading Issues
+
+| Problem | Cause | Solution |
+|---------|-------|----------|
+| Tools not visible in Claude Code | MCP loads at session start | Restart Claude Code after adding `~/.claude/mcp.json` |
+| Tools not visible in Cursor | MCP config not in project | Add to `.cursor/mcp.json` and restart Cursor |
+| Lock file conflicts | Multiple editors | Set `skipSingleInstanceLock: true` (now default) |
+| Tools not updated after code changes | MCP caches old build | `npm run build` in hosanna-tools + restart editor |
+
+### Response Parsing (Critical)
+
+WebSocket responses wrap data in `message` field as JSON string:
+```javascript
+// Raw: { message: "{\"id\":\"cv\",\"_hid\":\"434\"}" }
+// Must parse: JSON.parse(response.message) → { id: "cv", _hid: "434" }
+```
+
+**Symptom:** Tool returns `null` or raw response wrapper instead of actual data.
+
+### Navigation Mistakes
+
+| Mistake | Better Approach |
+|---------|-----------------|
+| Assuming menu order (home→search) | Call `get_state()` first to see actual menu structure |
+| Using 3 calls for state | Use `get_state()` - returns focus + context + CV in ONE call |
+| Sending 10+ keys blind | Short bursts (3-5), then verify with `get_state()` or `check()` |
+| Assuming position after Back | Always re-check - focus restoration may differ |
+| Calculating key presses manually | Use `go_to({ target: "Documentaries" })` |
+
+### Diagnosis Mistakes (Bug Misidentification)
+
+| Wrong Diagnosis | Actual Problem | How to Tell |
+|-----------------|----------------|-------------|
+| "Counter not updating" | Counter updating 2x per action | Compare: pressed Down 2x but counter shows 4 |
+| "Navigation broken" | Navigation blocked only from row 3+ | Test from multiple rows, not just row 0 |
+| "Cell empty" | Data binding mismatch | Check `titleLabel.text` vs `items[0].title` |
+| "Row missing styles" | Wrong `settingsKey` | Check `get_collection_view()` → row.settingsKey |
+| "View frozen" | `_viewPhase: 0` | Check `get_view_details({ isFullObject: true })` |
+| "Button stays focused after blur" | Handler missing cleanup code | Use `trace_handlers` → handler fires with NO property changes |
+| "Multiple views appear focused" | `event.view` vs `event.focusTarget` confusion | Check `onFocusedChildChange` uses `event.focusTarget` |
+
+**Key insight:** Always compare EXPECTED vs ACTUAL values numerically. Don't just say "not working" - say "expected 2, got 4" or "expected 'Movie 1', got empty string".
+
+### Focus Event Handler Debugging (CRITICAL for visual focus bugs)
+
+**Available handlers to trace:**
+
+| Handler | Use Case |
+|---------|----------|
+| `onFocusedChildChange` | Focus moves within children (default) |
+| `onKeyEvent` | Remote key presses (default) |
+| `onFocus` | View gains focus (default) |
+| `onBlur` | View loses focus (default) |
+| `onMount` | View mounted - for lifecycle/rendering issues |
+| `onUnmount` | View unmounted - for cleanup issues |
+| `onAppear` | View becomes visible |
+| `onDisappear` | View becomes invisible |
+| `hibernateView` / `wakeView` | Renderer attachment state for "view not rendering after Back" |
+| `onWillRelease` | Pool release — fires when `InstancePool.release` puts the view in the pool |
+| `onWillReuse` | Pool reuse — fires when `InstancePool.get` pops it back out. **Best signal for "pooled view shows stale state on second presentation"**: the `propertyChanges` column shows exactly what the override wrote; missing fields = missing resets. `eventData.cacheKey` correlates with InstancePool bookkeeping. |
+
+**Use `trace_handlers` to find missing handler code:**
+
+```text
+# Focus debugging (default handlers)
+trace_handlers({
+  keys: ["Down", "Right", "Right", "Right"],  # Navigate to trigger bug
+  watch_hids: ["<parent_hid>", "<button_hid>"],
+  handlers: ["onFocusedChildChange", "onBlur", "onFocus"]
+})
+
+# Lifecycle debugging (view not rendering)
+trace_handlers({
+  keys: [],
+  watch_hids: ["<view_hid>"],
+  handlers: ["onMount", "onUnmount"]
+})
+```
+
+**Key insight: Handler fires but shows NO property changes = missing code**
+
+```text
+# Example trace output:
+### Event 3: onBlur
+**+2830ms** | View: `GroupView` (id: keyboardWrapper, _hid: 1024)
+*Duration: 0ms*
+```
+
+**Interpretation:**
+- ✅ Handler fired (event recorded)
+- ⚠️ "Duration: 0ms" with NO property changes listed
+- ❌ If you expected visual state to reset (e.g., button colors), the handler is INCOMPLETE
+
+**Common bug pattern: onBlur missing cleanup**
+
+When focus leaves a component:
+1. `onFocusedChildChange` sets visual state (e.g., button background = white)
+2. Focus moves away, `onBlur` fires
+3. `onBlur` forgets to reset visual state → button stays white when it should be purple
+
+**The fix pattern:**
+```typescript
+// INCOMPLETE - only hides focus indicator
+.onBlur(() => {
+  focusGroup.visible = false;
+})
+
+// COMPLETE - also resets button state
+.onBlur(() => {
+  focusGroup.visible = false;
+  if (this.lastFocusedButtonId) {
+    this.setButtonFocusState(this.lastFocusedButtonId, false);
+    this.lastFocusedButtonId = undefined;
+  }
+})
+```
+
+**Another common bug: `event.view` vs `event.focusTarget`**
+
+In `FocusChildChangeEvent`:
+- **`event.view`** = the PARENT view that detected the change (NOT the focused view!)
+- **`event.focusTarget`** = the actual view that now has focus
+
+```typescript
+// BAD — checks wrong property, condition never matches
+.onFocusedChildChange((event) => {
+  if (BUTTON_IDS[event.view.id]) { ... }  // event.view is parent!
+})
+
+// GOOD — checks the actual focused view
+.onFocusedChildChange((event) => {
+  if (BUTTON_IDS[event.focusTarget.id]) { ... }
+})
+```
+
+**Debugging workflow with trace_handlers:**
+
+```text
+1. trace_handlers({ keys: [...], watch_hids: [...], handlers: ["onBlur", "onFocusedChildChange"] })
+
+2. Check output for each handler:
+   - Did it fire? (event recorded)
+   - Did it change properties? (property changes listed)
+
+3. If handler fired but NO changes when you expected changes:
+   → Read the handler code → Find missing cleanup logic
+
+4. Verify fix:
+   - Run same trace_handlers sequence
+   - Now property changes should appear (e.g., "color: #ffffff → #652f9f")
+```
+
+### Recording Issues
+
+| Issue | Status | Notes |
+|-------|--------|-------|
+| `record_step` returns `current_focus: null` | Known bug | Keys execute, focus not captured |
+| Replay passes but doesn't verify focus | Expected | Until focus capture is fixed |
+
+### HTTP Direct Testing (Bypass MCP)
+
+When debugging MCP tools themselves, use HTTP endpoints:
+```bash
+curl http://localhost:59150/tools/health
+curl "http://localhost:59150/tools/get_state?appId=example"
+curl -X POST "http://localhost:59150/tools/drive?appId=example" \
+     -H "Content-Type: application/json" -d '{"keys":["Down"]}'
+```
+
+### Scenario: Pooled view shows stale state on re-presentation
+
+**Signature:** first entry to a screen works, subsequent entries skip init paths, carry over playback position / last-session data, or show controls pre-hidden. Reports like "works the first time, broken after I dismiss and re-open" — pool reuse without reset.
+
+**Why it happens:** `InstancePool` recycles views through `NavController.pop` → `BaseView.release` → `instancePool.release`. `BaseView.onWillReuse` (`src/hosanna-ui/views/lib/BaseView.ts:2311`) resets only `@state` / `@layoutState` + framework internals. Subclass `private` / `protected` fields (timer ids, `first*` flags, owned observables, SG refs) persist unless the subclass overrides `onWillReuse`.
+
+**MCP sequence (in order of confidence):**
+
+```text
+# 1. Best signal — see whether onWillReuse fired and what it wrote
+trace_handlers({
+  watch_hids: ["<screenHid>"],
+  keys: ["Back", "Select"],
+  handlers: ["onWillRelease", "onWillReuse"],
+  format: "table"
+})
+# propertyChanges column:
+#   Zero entries → subclass has NO override (inheriting BaseView default)
+#   Entries present but missing a field → override exists but forgot that field
+# eventData.cacheKey correlates with InstancePool bookkeeping.
+
+# 2. Structured diagnostic (ScreenRecorder only, needs watchViewHids)
+#    ScreenDiffEngine.detectPooledViewStaleFields emits a typed
+#    `pooled-view-retained-state` warning with the exact field list that
+#    survived the dismiss → re-present round-trip. Confidence:
+#      - `likely`   — ≥3 fields retained (unlikely coincidence; PlayerScreen signature)
+#      - `possible` — 2 fields
+#    Single-field matches are suppressed. `false` IS flagged (firstPlayback=false
+#    carrying over is the canonical leak signature — class default is `true`).
+
+# 3. Manual fallback
+get_view_details({ _hid: "<screenHid>", isFullObject: true })
+#  → snapshot before dismiss, snapshot after re-present, diff the two
+```
+
+**Code to read:**
+- `src/hosanna-ui/lib/InstancePool.ts:112-155` — release/reuse hook dispatch
+- `src/hosanna-ui/views/lib/BaseView.ts:2311` — what the base resets (NOT private fields)
+- The screen's `onWillReuse` override — missing entirely, or present but incomplete
+- `src/hosanna-ui/views/lib/SharedVideoPlayerState.ts:196` — reference `reset()` primitive for owned observables
+- `src/hosanna-ui-examples/rigs/video/BaseVideoRig.ts` + `ThumbnailVideoRig.ts`, `AudioAndSubtitleTracksRig.ts`, `ExternalThumbnailsRig.ts` — canonical override examples
+
+**Common root causes:**
+1. Subclass never overrode `onWillReuse` — `trace_handlers` shows zero writes.
+2. Override exists but missed fields (e.g. reset `firstPlayback` but forgot `firstRender`).
+3. Reassigned an owned observable with `new Foo()` instead of `this.foo.reset()` — orphans every subscriber bound to the prior instance.
+4. Called `super.reset()` on an `HsObservable` subclass override — wipes `_state = {}`, leaving every `@observableField` at `undefined` and suppressing per-field notifications.
+
+**Fix pattern:** the canonical `onWillReuse` template is in `hosanna-patterns.mdc` → "Pooled view state reset". Order: stop timers → call `reset()` on owned observables → reset primitive flags → `super.onWillReuse()` **last**.
+
+Follow these rules **whenever** you call **hosanna-debugger** (or project-prefixed equivalent) tools. Goal: **fewer calls**, **predictable focus**, **no exploratory dumps**.
+
+## 0. Prefer HIGH-LEVEL tools (10 tools cover 95% of use cases)
+
+| Tool | Purpose | Replaces |
+|------|---------|----------|
+| **`get_state`** | Get focus + context + CV in ONE call | `get_focused_view` + `get_debug_context` + `get_collection_view` |
+| **`get_app_structure`** | Get app navigation structure (sections, buttons, tabs) | Reading code to find navigation targets |
+| **`navigate_to_target`** | Auto-navigate to section/button/tab/viewClass; falls back to focus-graph BFS for custom screens | Manual key calculation + `drive()` |
+| **`find_path_to`** | Calculate key sequence without navigating (planning); falls back to focus-graph BFS | Manual path calculation |
+| **`go_to`** | Navigate to target by label/id, auto-calculates keys | Manual key math + `send_key_sequence` |
+| **`get_focus_graph`** | Get runtime focus graph for generic navigation (works on ANY screen) | Reading code to understand layout |
+| **`find_views`** | Search focus graph for views by text/id/type | `find_and_navigate` for discovery |
+| **`plan_key_path`** | BFS: compute shortest key path from current focus to target | Manual key path calculation |
+| **`drive`** | Send keys with before/after capture; `capture_logs: true` for errors | `send_key` + `get_focused_view` |
+| **`check`** | Run assertions (focus, visible, screen, cv_position, property) | Manual inspection + comparison |
+| **`diff_state`** | Compare state before/after keys, shows exactly what changed | Manual get_view_details + compare |
+| **`trace_handlers`** | Trace handler execution (onBlur, onFocus, onFocusedChildChange) with property changes | Manual code reading to find missing handlers |
+| **`test`** | Recording control with auto log capture per step | Multiple recording tools |
+| **`logs`** | Get/search/clear/analyze console logs | `get_roku_logs` + `search_roku_logs` |
+| **`render_frequency`** | Detect render hotspots, @sgField triggers, state cycling (image flicker) | Manual render() instrumentation |
+
+### Navigation Discovery Tools (NEW)
+
+**Use these to navigate without reading code:**
+
+```text
+# 1. Discover what's available
+get_app_structure()
+→ {
+    "appType": "springboard",
+    "springboard": {
+      "sections": [
+        { "index": 0, "title": "Sample Apps", "buttons": [...] },
+        { "index": 1, "title": "Debug", "buttons": [
+          { "index": 0, "label": "Agentic Debugging Rig", "viewClass": "AgenticDebuggingRig" }
+        ]}
+      ]
+    }
+  }
+
+# 2. Navigate to target automatically
+navigate_to_target({ button: "Agentic Debugging Rig" })
+→ { "success": true, "keys_sent": ["Down", "Right", "Select"] }
+
+# 3. Or just plan the path (dry run)
+find_path_to({ viewClass: "AgenticDebuggingCVScreen" })
+→ {
+    "found": true,
+    "path": ["Down", "Right", "Select"],
+    "steps": [
+      { "action": "Navigate to Debug section", "keys": ["Down"] },
+      { "action": "Enter button area", "keys": ["Right"] },
+      { "action": "Open AgenticDebuggingRig", "keys": ["Select"] }
+    ]
+  }
+```
+
+**When to use which:**
+- `get_app_structure()` → First time in app, need to discover what exists (springboard/TabController)
+- `navigate_to_target()` → Know where you want to go, auto-navigate (works on all screen types via focus-graph fallback)
+- `find_path_to()` → Planning, need to understand path before executing
+- `get_focus_graph()` → Need to understand focus layout on a custom/detail screen
+- `find_views({ query })` → Search for views on any screen without reading full hierarchy
+- `plan_key_path({ targetText })` → Compute BFS key path on non-springboard screens
+
+**Example: Debug with logs**
+```text
+# Navigate and capture logs in one call:
+drive({ keys: ["Select"], capture_logs: true })
+→ { before, after, logs: { errors: 1, messages: ["ERROR: null in VideoPlayer.bs:142"] } }
+
+# Analyze all recent errors:
+logs({ action: "analyze" })
+→ { summary, top_error_patterns, recent_errors, suggestion }
+```
+
+**Example: Debug visual bugs with diff_state**
+```text
+# User reports: "screen shifts right when pressing Right"
+# Instead of guessing, OBSERVE what changes:
+
+diff_state({
+  keys: ["Right"],
+  watch_hids: ["506"],  # ScrollView hid
+  properties: ["currentScrollPosition", "translation"]
+})
+→ {
+    diff: {
+      "506": {
+        "currentScrollPosition": { before: [0,0], after: [-162,0], changed: true }
+      }
+    },
+    summary: "1 property change(s) detected"
+  }
+
+# Diagnosis: ScrollView is scrolling horizontally (-162px)
+# Fix: horizontalAlignment(ScrollHorizontalAlignment.None)
+```
+
+**Example: Navigate to "Documentaries" row**
+```text
+# OLD way (3+ calls):
+get_collection_view → find row index → calculate keys → send_key_sequence → get_focused_view
+
+# NEW way (1 call):
+go_to({ target: "Documentaries" })
+```
+
+**Example: Get current state**
+```text
+# OLD way (3 calls):
+get_focused_view + get_debug_context + get_collection_view
+
+# NEW way (1 call):
+get_state()
+```
+
+**Use low-level tools only when:** high-level tools don't cover your specific need (e.g., `get_view_hierarchy` for full tree inspection, `type_text` for keyboard input).
+
+## 1. Tool budget (default)
+
+- **Per user request:** prefer **at most 2–4** MCP calls unless something **failed** or the user asked for a **full audit**.
+- **One "act"** (e.g. `send_key_sequence`, single `navigate_to_view`) then **at most one** verify (`get_focused_view` *or* `get_screen_state` / `get_collection_view` — not all three).
+- **Do not** chain `get_view_hierarchy` + external parsing unless `find_and_navigate` / `deep_link` / `navigate_to_view` **already failed** and you need an `_hid`.
+
+## 1b. Complex navigation: understand context FIRST
+
+For multi-step flows (e.g., "go to Movies, scroll to Documentaries, select 5th item"), **always start** with context:
+
+```text
+# Preferred (high-level):
+get_state()
+
+# Alternative (low-level batch):
+batch_commands({
+  commands: [
+    { command: "GetFocusedView" },
+    { command: "GetDebugContext" },
+    { command: "GetCollectionView" }
+  ]
+})
+```
+
+This one call tells you:
+- **Where focus is** (menu? grid? button?)
+- **Which tab/screen** you're on
+- **All CollectionViews** with their `focusedRowIndex`, `focusedItemIndex`, `rows`, `rowLabel`, `totalRowCount`
+
+**Critical index math:**
+- **Find row by name**: Look for `rowLabel` = "Documentaries" in `rows` array → note its **index**
+- **Presses to row**: `targetRowIndex - focusedRowIndex` = number of `Down` presses
+- **Nth item**: "5th item" = index **4** = **4** × `Right` from cell 0 (NOT 5!)
+- **Last row**: `totalRowCount - 1 - focusedRowIndex` = `Down` presses needed
+- **First item**: `focusedItemIndex` = number of `Left` presses
+
+**Verify after each major step** — don't navigate blind. See **§16** for full workflow.
+
+## 2. Prefer known ids from this repo (before probing the device)
+
+The table below lists **example** `id` values from the **hosanna-channel** sample app only. Other Hosanna apps use different view trees and ids — **do not** assume these names exist everywhere.
+
+| Area | Source | Example `id` values (hosanna-channel) |
+|------|--------|----------------------------------------|
+| Side menu tabs | `HosannaChannelApp.ts` | `search`, `home`, `movies`, `tvSeries`, `liveTV`, `premium`, `freeTV`, `categories` |
+| Details overlay | `HosannaChannelDetailsScreen.ts` | `trailerBtn`, `saveBtn`, `relatedContent`, `detailsScrollView`, `subscriptionBtn` (if shown) |
+
+Use **`navigate_to_view`** with `id` + `_hid` **only when** you already have `_hid` from a **single** hierarchy read or prior response — do not re-fetch hierarchy “just in case”.
+
+## 3. `navigate_to_view` / `deep_link` timeouts
+
+- If the MCP reports **timeout** on `SetFocusedView`, treat it as **inconclusive**.
+- Run **`get_focused_view` once** (with `appId` if needed). If focus is correct, **stop** — do not retry `navigate_to_view` unless focus is wrong.
+
+## 4. Search helpers (`find_and_navigate`, `deep_link`)
+
+- **`find_and_navigate`**: Matches **HS view tree** text/id/class first. If nothing matches, a **current hosanna-tools** build may fall back to **`GetCollectionView`** and match **`rowLabel`**, row **`label`**, **`cellTitle`**, cell **`label`** (e.g. “Documentaries”) — rebuild **`@tantawowa/hosanna-tools`** and restart MCP after protocol work. It still **misses** arbitrary movie titles that exist only inside row cells without those fields.
+- **`deep_link`**: If it returns “view not found”, use **`navigate_to_view`** with known `id`/`_hid` or **keys** — do not spam `deep_link` variants.
+
+## 4b. Rebuild MCP after debugger changes
+
+- **`hosanna-ui`** changes to `RemoteDebugCommand` / **`MCPRemoteDebugClient`** (or `RemoteDebugClient`) do **not** update the **`hosanna-mcp`** process. After adding commands (e.g. **`GetDebugContext`**), run **`npm run build`** in the **hosanna-tools** repo and restart the MCP server (or Cursor) so **`get_debug_context`** and updated enums ship.
+
+## 5. Key sequences (Roku / remote-style)
+
+- Use **`send_key_sequence`** with **`delayMs` ≥ 300** (safer default).
+- **Short bursts** (1–5 keys), then **verify** — never fire **10+ `Down`** without a goal; long vertical sequences often **escape** the intended surface (e.g. side menu, springboard).
+
+### Key Delay Best Practices (CRITICAL)
+
+| Delay | Result |
+|-------|--------|
+| 30-50ms | **BROKEN**: App disconnects, missed keys, crashes |
+| 100-200ms | Unreliable, intermittent failures |
+| **300ms** | **Recommended minimum** for most operations |
+| 500ms+ | Use after screen transitions (`Select`, `Back`) |
+
+**Why:** Rapid key presses during CV animations cause race conditions. The CV focus-stuck bug only reproduced reliably with fast keys — 300ms makes reproduction consistent and prevents false positives.
+
+**For stress testing / bug reproduction:**
+- Use exactly the sequence the user described
+- Run 4-5 iterations with 1-second pauses between rounds
+- Example: `Left, Down, Right, Left, Up, Right` pause 1s, repeat
+
+## 5b. Understanding `Back` key behavior
+
+**`Back` pops a screen from the NavController stack** — it doesn't just "go back" to a previous focus.
+
+### What happens when you press `Back`:
+
+| Current State | `Back` Result |
+|---------------|---------------|
+| **Pushed screen** (details, overlay) | Screen is **popped**, returns to previous screen in stack |
+| **Root screen of a tab** | May exit tab, go to side menu, or exit app |
+| **Dialog open** | Dismisses dialog |
+| **Side menu focused** | Depends on app — may collapse menu or do nothing |
+
+### How to verify after `Back`:
+
+```text
+# Before Back (on details screen):
+get_debug_context → activeTabNavStackDepth: 2
+
+# After Back:
+get_debug_context → activeTabNavStackDepth: 1  ← Screen was popped!
+get_focused_view → should show CV or previous screen element
+```
+
+### Common pitfall:
+
+Agent presses `Back` from details, expects to be on the same CV cell. But:
+1. `Back` **pops** the details screen
+2. Focus **restores** to the CV — but may be on a **different cell** than before (depends on app's focus restoration)
+3. Agent must call `get_collection_view` again to see current `focusedRowIndex` / `focusedItemIndex`
+
+### Workflow for "press Back, then scroll up":
+
+```text
+1. send_key({ key: "Back" })
+2. get_debug_context → verify activeTabNavStackDepth decreased
+3. get_focused_view → confirm focus is on CV (not still on details)
+4. get_collection_view → get CURRENT focusedRowIndex (may differ from before details)
+5. Now calculate Up presses: focusedRowIndex × Up to reach row 0
+```
+
+**Never assume** you're at the same position after `Back` — always re-check state.
+
+## 6. Details screen (`HosannaChannelDetailsScreen`)
+
+- Initial focus is often **`trailerBtn`** (`getInitialFocusId`).
+- **Generic rule:** any **composite screen** without an override defaults `getInitialFocusId()` to **`children[0]`** — if that is a background rect, MCP may show focus on the wrong control until you **read the screen** and/or the author adds `getInitialFocusId()`. See `.cursor/rules/focus-navigation.mdc` (*Root / screen initial focus*).
+- **Related row** is **`relatedContent`** — typically **one** horizontal row (“You May Also Like”). “Last row” there usually means **last tile in that row** → **`Right`** repeatedly (not many **`Down`**).
+- From action buttons: use **`Down`** per `nextFocusMap` (may include **`subscriptionBtn`** before **`relatedContent`** if subscription UI is visible).
+
+## 7. Inspection tools — use one
+
+- **`get_screen_state`**: Good single shot for focus + collection snippets.
+- **`get_collection_view`**: When you need **row indices** / structure.
+- **`get_view_hierarchy`**: **Last resort** (large payload); do not use for routine navigation.
+
+## 8. `appId`
+
+Pass **`appId`** when multiple apps are connected (`get_connected_apps`). If only one app is connected, omitting is fine.
+
+## 9. Optional: `debug_flow`
+
+For **multi-step** repros, prefer **`debug_flow`** (if available on server) **one** scripted run over **many** ad-hoc tool calls.
+
+## 10. Stop rules (avoid loops)
+
+- If the **same** snapshot (`get_focused_view` / `get_collection_view`) appears **twice** after the **same** key or navigation, **stop** — do not repeat; report “no state change” and try a **different** strategy or ask the user.
+- Cap **2–3** identical “act → verify” cycles toward one goal; then **change approach** (different key, `get_view_hierarchy` once, screenshot, or user question).
+- If the user says **stop** or **you’re looping**, **halt immediately** — no more MCP calls in that turn except to acknowledge.
+
+## 11. Index math (CollectionView tiles)
+
+- **“Nth item” (human / 1-based)** → zero-based index **`n - 1`** → typically **`n - 1`** presses of **`Right`** from the start of the row (not **`n`** rights — that overshoots).
+
+## 12. Ambiguous goals (“last row”, “bottom”)
+
+- Clarify or infer before long key chains: **search results grid** (multiple section rows) vs **details `relatedContent`** (usually **one** horizontal row → “last” means **last tile**, **`Right`** not **`Down`**) vs **scroll view**. Pick **one** measurable target (e.g. `relatedContent` + max `focusedItemIndex`).
+
+## 13. `type_text`, `SetFocusedView`, `SetHSFields` timeouts
+
+- Treat timeout as **unverified**, not success. Confirm with **`get_focused_view`** or by re-reading the target field; fallback: **`type_literal_keys`**, on-screen keyboard, or **`send_key`** navigation to the field first.
+
+## 14. `GetCollectionView` semantics
+
+- **`focusedRowIndex` / `focusedItemIndex`** come from `CollectionViewView.focusedIndices` on the app side (serialized in `GetCollectionView`).
+- **`hosanna-mcp`** may add **`mcpSerializedRowCount`** / **`mcpRowsTruncatedInPayload`** by parsing the payload (see **hosanna-tools** `enrichGetCollectionViewMcpResult`) — use **`mcpSerializedRowCount > 1`** with **`Down`** not moving **`focusedRowIndex`** as a sign to **stop repeating `Down`** and verify **`get_focused_view`**.
+- Serialized **`rows`** may be **truncated** on device (max row limits); a trailing **`__truncated__`** / “more rows” row means **not all rows** are in the payload.
+
+## 15. Framework navigation vs key recipes
+
+- **What the debugger shows:** **`get_focused_view`** / **`get_collection_view`** reflect the app’s **current focus** and **CollectionView** state on device—they are not “wrong about what’s on screen” for those fields. (Payloads may **truncate** rows; see §14.)
+- **What agents can still get wrong:** Treating **only** the focused **leaf id** as if it were the **full navigation model** (which tab is selected, how deep the **NavController** stack is, whether a **DialogManager** modal is open). That **structural** state is not usually sent as one summary field; use hierarchy / known ids / framework vocabulary — see `.cursor/rules/architecture.mdc` (*Navigation Architecture* and *Navigation vs remote debugger*).
+- **Prefer intent:** When automating, describe goals in framework terms where possible (e.g. dismiss the presented screen, switch tab, close dialog) and use **`navigate_to_view`** / **`SetFocusedView`** when ids are known — not only raw key counts.
+- **`Back` N times** is a **fallback** heuristic, not a substitute for knowing stack depth. After each **short burst** of keys, **verify** with **`get_focused_view`** (or **`get_screen_state`**) before continuing; do not assume N **`Back`** equals N **`pop()`** calls.
+
+### Reference: navigation model vs MCP tools (content from former `docs/ui/navigation-and-remote-debug.md`)
+
+- **Framework “where am I”** — **TabController** tab + **NavController** stack (per tab) + **DialogManager** — see `.cursor/rules/architecture.mdc` *Navigation Architecture*.
+- **`get_focused_view`** — Maps to **`GetFocusedView`**: focused view’s **`id`**, **`_hid`**, type — matches on-screen **focus** for that leaf.
+- **`get_collection_view`** — Maps to **`GetCollectionView`**: CV metadata, **focused row/item indices**, serialized rows; may be **truncated** (§14).
+- **Use cases** — Focus bugs, CV rails/grids, layout; **not** a one-field dump of tab index + stack depth — use **`get_view_hierarchy`** / **`get_screen_state`** when you need structure.
+- **Keys** — **`send_key`** / **`Back`** paths go through app **`onKeyEvent`**; verify with **`get_focused_view`** after scripted sequences.
+- **Sample apps** — **`hosanna-ui-examples`** ids are **illustrative** only.
+
+**Further reading:** `docs/README.md` (agentic/MCP doc map); `docs/remote-debugger.md` (protocol overview, MCP ergonomics); `.cursor/rules/architecture.mdc` (*Navigation Architecture*, *Navigation vs remote debugger*). Full MCP tool list and examples: `hosanna-tools` → `src/support-tools/mcp-server/README.md` (package: `@tantawowa/hosanna-tools`).
+
+## 16. Complex navigation workflows
+
+When handling multi-step navigation like "go to Movies, scroll to Documentaries, select 5th item, navigate details, go back, scroll up, go to Categories":
+
+### Preferred: Use high-level tools
+
+```text
+# 1. Get context (ONE call)
+get_state()
+
+# 2. Navigate to row (ONE call)
+go_to({ target: "Documentaries" })
+
+# 3. Navigate within row + select (ONE call)
+drive({ keys: ["Right","Right","Right","Right","Select"] })
+
+# 4. Go back and verify
+drive({ keys: ["Back"] })  # Returns before/after state, stack depth change
+```
+
+### Alternative: Low-level workflow
+
+**Before ANY navigation**, understand where you are:
+
+```text
+# High-level (preferred):
+get_state()
+
+# Low-level batch:
+batch_commands({
+  commands: [
+    { command: "GetFocusedView" },
+    { command: "GetDebugContext" },
+    { command: "GetCollectionView" }
+  ]
+})
+```
+
+This tells you:
+- **focus**: What view has focus (side menu? grid? button?)
+- **context**: Which tab is selected, nav stack depth, dialog state
+- **collectionViews**: All CVs with their `focusedRowIndex`, `focusedItemIndex`, `rows`, `rowLabel`
+
+### Finding a row by name (e.g., "Documentaries") — manual approach
+
+1. Get `get_state()` or `get_collection_view` → look at `collectionViews[0].rows` array
+2. Find the row where `rowLabel` or `label` matches "Documentaries"
+3. Note its **index** in the array (e.g., index 11)
+4. Current `focusedRowIndex` tells you where focus is now
+5. **Presses needed**: `targetRowIndex - focusedRowIndex` = number of `Down` presses
+
+```text
+# Better: let go_to calculate for you
+go_to({ target: "Documentaries" })
+
+# Manual: focusedRowIndex=0, Documentaries is at index 11 → 11 Down presses
+drive({ keys: ["Down","Down","Down","Down","Down","Down","Down","Down","Down","Down","Down"] })
+```
+
+### Selecting the Nth item in a row
+
+- **"5th item"** = index **4** (0-based)
+- **Presses needed**: 4 `Right` presses from cell 0
+- After each `Down` to a new row, `focusedItemIndex` resets (usually to 0 or last focused)
+
+```text
+# Send keys and get before/after state:
+drive({ keys: ["Right","Right","Right","Right"] })
+```
+
+**Verify with `check`**: `check({ type: "cv_position", expected: "11,4" })`
+
+### Track progress after each major step
+
+After each navigation phase, verify state:
+
+| Phase | Verify with |
+|-------|-------------|
+| Tab switch | `get_debug_context` → `selectedTabId` |
+| Enter CV from menu | `get_focused_view` → should show CV or cell, not menu |
+| Scroll to row | `get_collection_view` → `focusedRowIndex` matches target |
+| Scroll to cell | `get_collection_view` → `focusedItemIndex` matches target |
+| Enter details | `get_focused_view` → should show details button (e.g., `trailerBtn`) |
+| **Back (pop screen)** | `get_debug_context` → `activeTabNavStackDepth` **decreased** |
+| After Back | `get_collection_view` → get **current** indices (may differ from before!) |
+
+### Details screen navigation pattern
+
+Details screens typically have:
+1. **Action buttons row**: `trailerBtn` → `saveBtn` → `likeBtn` → `dislikeBtn` → `moreBtn` (use `Right`)
+2. **Subscription button** (optional): one `Down` if present
+3. **Related content rail**: another `Down` to `relatedContent`
+
+Use `get_view_hierarchy` once on details if unsure of button order, then navigate by count.
+
+### "Scroll to last/first" pattern
+
+```text
+# Last item in current row:
+get_collection_view → find current CV → count cells in focusedRow
+# Presses = totalCells - 1 - focusedItemIndex
+
+# First item in current row:
+# Presses = focusedItemIndex Left presses
+
+# Last row:
+# Presses = totalRowCount - 1 - focusedRowIndex Down presses
+
+# First row:
+# Presses = focusedRowIndex Up presses
+```
+
+### Side menu navigation
+
+- **From grid**: `Left` until `get_focused_view` shows menu item (e.g., `movies`, `home`)
+- **Menu order** (hosanna-channel): `search`, `home`, `movies`, `tvSeries`, `liveTV`, `premium`, `freeTV`, `categories`
+- Count `Down` presses between current and target menu item
+
+### Breaking down complex prompts
+
+For: "navigate to movies, scroll down to documentaries, select 5th item, navigate details, back, scroll up, go to categories"
+
+| Step | Actions | Verify |
+|------|---------|--------|
+| 1. Movies tab | `Left` to menu, `Down` to movies, `Select`, `Right` to CV | `get_debug_context` → selectedTabId = movies |
+| 2. Documentaries row | Count rows, `Down` × N | `get_collection_view` → focusedRowIndex matches, rowLabel = "Documentaries" |
+| 3. 5th item | `Right` × 4 | `get_collection_view` → focusedItemIndex = 4 |
+| 4. Open details | `Select` | `get_focused_view` → trailerBtn; `get_debug_context` → stackDepth increased |
+| 5. Navigate buttons | `Right` × 4 (all 5 buttons) | `get_focused_view` after each |
+| 6. Related content | `Down` (maybe ×2 if subscription) | `get_focused_view` → relatedContent |
+| 7. Back (pop) | `Back` | `get_debug_context` → stackDepth **decreased**; `get_focused_view` → back on CV |
+| 8. Re-check position | `get_collection_view` | Note **current** focusedRowIndex (may differ from step 2!) |
+| 9. First row | `Up` × (current focusedRowIndex) | `get_collection_view` → focusedRowIndex = 0 |
+| 10. Categories | `Left` to menu, `Down` × N, `Select`, `Right` | `get_debug_context` → selectedTabId = categories |
+
+### Avoiding loops
+
+- If same `focusedRowIndex`/`focusedItemIndex` appears **twice** after the same key → **STOP**
+- If `get_focused_view` shows unexpected view (menu when expecting grid) → re-orient with `get_debug_context`
+- Max **3 retries** for any single navigation step, then ask user
+
+## 17. Assertion tools
+
+Use assertion tools for **automated verification** instead of manual inspection + comparison:
+
+| Tool | Purpose |
+|------|---------|
+| `assert_focused_view({ expected_hid })` | Verify focus is on expected view |
+| `assert_view_visible({ hid, expected })` | Check view visibility |
+| `assert_view_property({ hid, path, expected, operator? })` | Assert property value (operators: `eq`, `neq`, `contains`, `gt`, `lt`, `matches`) |
+| `assert_text_content({ hid, expected, exact? })` | Verify text content |
+| `assert_cv_focus({ cv_hid, expected_row, expected_cell? })` | Check CollectionView focus position |
+| `assert_screen({ expected_screen_id })` | Verify current screen |
+| `assert_tab_selected({ expected_tab_id })` | Check selected tab |
+| `assert_all({ assertions, stop_on_failure? })` | Run multiple assertions at once |
+
+**When to use:** After navigation or state changes, use assertions instead of `get_focused_view` + manual comparison. Assertions return structured pass/fail results.
+
+## 17. Batch commands
+
+Use **`batch_commands`** to reduce round-trips when you need multiple pieces of information:
+
+```text
+batch_commands({
+  commands: [
+    { command: "GetFocusedView" },
+    { command: "GetDebugContext" },
+    { command: "GetCollectionView" }
+  ],
+  continue_on_error: true
+})
+```
+
+Returns aggregated results with per-command success/failure status.
+
+## 18. Test recording and replay
+
+Record UI interactions for **automated regression testing**:
+
+| Tool | Purpose |
+|------|---------|
+| `start_test_recording({ name, description? })` | Begin recording session |
+| `record_step({ action_type, key?, keys?, ... })` | Add step (key, keys, navigate, wait, assertion) |
+| `stop_test_recording()` | End and save recording |
+| `replay_test_recording({ recording_id, stop_on_failure? })` | Re-execute steps and verify focus |
+| `list_test_recordings()` | List all saved recordings |
+| `get_test_recording({ recording_id })` | Get recording details |
+| `delete_test_recording({ recording_id })` | Remove a recording |
+
+**Storage:** `hosanna-ui/remote-debugging/test-recordings/` (gitignored)
+
+**Workflow:**
+1. `start_test_recording({ name: "Login flow" })`
+2. Execute actions via `send_key`, `navigate_to_view`, etc. and call `record_step` for each
+3. `stop_test_recording()` → saves to disk
+4. Later: `replay_test_recording({ recording_id })` → replays all steps and verifies focus matches
+
+**Note:** Test recordings automatically capture console logs/errors per step for diagnostics.
+
+## 19. Log capture and analysis
+
+Console logs help diagnose navigation issues, crashes, and performance problems.
+
+### Prerequisites (Roku)
+
+```text
+# Connect to Roku telnet console first:
+connect_roku_logs({ device_ip: "192.168.x.x" })
+```
+
+Web apps capture logs automatically (no setup needed).
+
+### The `logs` tool
+
+| Action | Purpose | Example |
+|--------|---------|---------|
+| `get` | Get recent logs | `logs({ action: "get", limit: 20 })` |
+| `errors` | Get only errors/warnings | `logs({ action: "errors" })` |
+| `search` | Search by regex | `logs({ action: "search", pattern: "VideoPlayer" })` |
+| `clear` | Clear log buffer | `logs({ action: "clear" })` |
+| `analyze` | **AI summary**: patterns, sources, suggestions | `logs({ action: "analyze" })` |
+
+### Log capture with navigation
+
+Use `capture_logs: true` in `drive` to get errors inline with navigation:
+
+```text
+drive({ keys: ["Select"], capture_logs: true })
+→ {
+    before: { focus_hid: "movieTile_5" },
+    after: { focus_hid: "trailerBtn" },
+    logs: {
+      errors: 1,
+      warnings: 0,
+      messages: ["BRIGHTSCRIPT: ERROR: 'invalid' in VideoPlayer.bs:142"]
+    }
+  }
+```
+
+### Debugging workflow
+
+```text
+# 1. Clear logs before investigating
+logs({ action: "clear" })
+
+# 2. Reproduce the issue
+drive({ keys: ["Down","Down","Select"], capture_logs: true })
+
+# 3. Analyze what happened
+logs({ action: "analyze" })
+→ {
+    summary: { errors: 2, warnings: 1, health: "poor" },
+    top_error_patterns: [{ pattern: "null in VideoPlayer", count: 2 }],
+    top_error_sources: [{ source: "VideoPlayer.bs:142", count: 2 }],
+    suggestion: "Check VideoPlayer.bs:142 first"
+  }
+
+# 4. Search for specific patterns
+logs({ action: "search", pattern: "VideoPlayer|null|undefined" })
+```
+
+### When to use log capture
+
+| Scenario | Approach |
+|----------|----------|
+| **Quick navigation check** | `drive({ keys: [...] })` — no logs needed |
+| **Something broke, need context** | `drive({ keys: [...], capture_logs: true })` |
+| **Session-level debugging** | `logs({ action: "clear" })` → reproduce → `logs({ action: "analyze" })` |
+| **Test recordings** | Logs auto-captured per step |
+| **Search for known error** | `logs({ action: "search", pattern: "ERROR_CODE" })` |
+
+## 20. Using diff_state for visual bug debugging
+
+**`diff_state` is the most efficient tool for debugging unexpected visual behavior** (shifts, scrolls, visibility changes, animation glitches).
+
+### When to use diff_state
+
+| Symptom | Use diff_state |
+|---------|----------------|
+| UI shifts/moves unexpectedly | Watch `currentScrollPosition`, `translation`, `_rendereredTranslationValue` |
+| Element appears/disappears | Watch `visible`, `opacity` |
+| Focus indicator wrong | Watch `viewStatus`, `isFocused` |
+| Animation not working | Watch animated properties before/after |
+| Layout changes | Watch `width`, `height`, `translation` |
+
+### Basic usage
+
+```text
+diff_state({
+  keys: ["Right"],           # Keys that trigger the issue
+  watch_hids: ["506"],       # View _hids to monitor (get from get_view_details or get_view_hierarchy)
+  only_changed: true         # Only show properties that changed (default)
+})
+```
+
+### Finding the right _hid to watch
+
+```text
+# 1. Get the view hierarchy or details to find _hid values
+get_view_hierarchy({ depth: 2 })
+# or
+get_view_details({ id: "detailsScrollView" })
+
+# 2. Note the _hid of suspicious components (ScrollView, animated views, etc.)
+
+# 3. Pass those _hids to diff_state
+diff_state({ keys: ["Right"], watch_hids: ["506", "507"] })
+```
+
+### Example: Debugging a screen shift bug
+
+```text
+# User reports: "Details screen shifts right when navigating buttons"
+
+# Step 1: Navigate to details screen
+drive({ keys: ["Select"] })  # Open details
+
+# Step 2: Find ScrollView _hid
+get_view_details({ id: "detailsScrollView" })
+→ { _hid: "506", type: "ScrollView", ... }
+
+# Step 3: Use diff_state to see what changes
+diff_state({ keys: ["Right"], watch_hids: ["506"] })
+→ {
+    diff: {
+      "506": {
+        "currentScrollPosition": { before: [0,0], after: [-162,0], changed: true }
+      }
+    },
+    summary: "1 property change(s) detected"
+  }
+
+# Step 4: Diagnosis is clear — ScrollView scrolls horizontally by -162px
+# Fix: Add horizontalAlignment(ScrollHorizontalAlignment.None) to the ScrollView
+```
+
+### Default watched properties
+
+If no `properties` array is specified, `diff_state` watches:
+- `currentScrollPosition` — scroll offset (X, Y)
+- `translation` — view position
+- `_rendereredTranslationValue` — rendered translation
+- `visible` — visibility flag
+- `opacity` — transparency
+- `width`, `height` — dimensions
+- `viewStatus` — focus/selected state
+- `focusedIndices` — CV focus position
+
+### Lessons learned from real debugging sessions
+
+1. **One diff_state call can save hours of guessing** — it shows exactly what changed
+2. **Watch the component that's visually moving**, not its parent or children
+3. **ScrollView bugs often show up as `currentScrollPosition` changes** — fix with alignment settings
+4. **Animation bugs show up as `translation` or `opacity` drift** — check animator completion
+5. **Don't make code changes until you see the actual state change in diff_state**
+6. **Check console errors FIRST** — `logs({ action: "errors" })` often reveals root cause immediately
+7. **View frozen at _viewPhase: 0** — likely `@state private` fields; must be public
+8. **Complete the loop: OBSERVE → FIX → VERIFY** — don't just report bugs, fix and verify them
+
+## 21. render_frequency for Image Flicker / High-Frequency Render Bugs
+
+**Use `render_frequency` when images flicker, components re-render unexpectedly, or you suspect animation is triggering excessive renders.**
+
+Tracks two layers:
+- **Renderer Level**: `render()` calls, `@sgField` triggers, state cycling
+- **View Level**: `setState()` calls, `getViews()` rebuilds
+
+### When to Use
+
+| Symptom | render_frequency detects |
+|---------|--------------------------|
+| Image flickers during animation | High `render()` frequency from @sgField setters |
+| `loadStatus` cycling (ready→loading→ready) | State cycling patterns |
+| Image reloads on every frame | @sgField triggering render() |
+
+### Basic Usage
+
+```text
+# Capture during 1-second window (works without keys)
+render_frequency({ duration_ms: 1000 })
+
+# Watch specific views
+render_frequency({ watch_hids: ["401"], duration_ms: 2000 })
+
+# Send keys during capture
+render_frequency({ keys: ["Right"], duration_ms: 1500 })
+```
+
+### Parameters
+
+| Parameter | Default | Purpose |
+|-----------|---------|---------|
+| `duration_ms` | 1000 | Trace duration (ms) |
+| `watch_hids` | auto | View _hids to watch |
+| `watch_renderer_types` | `["WebSGPoster"]` | Renderer types to watch |
+| `hotspot_threshold` | 10 | Renders/sec to flag |
+
+### Example Output
+
+```text
+🔥 HOTSPOTS DETECTED: 1 renderer
+
+┌─ RENDERER: WebSGPoster (_sg_456) ───────────────────────────────────┐
+│ render() calls: 62/sec (62 in 1000ms) ⚠️ HIGH FREQUENCY             │
+│ Trigger Fields: rotation: 60 (97%), opacity: 2 (3%)                 │
+│ State Cycling: loadStatus: ready→loading→ready (31 cycles)         │
+│ DIAGNOSIS: @sgField 'rotation' triggers render() which reloads image│
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+### diff_state vs render_frequency
+
+| Tool | Use When |
+|------|----------|
+| `diff_state` | Something changes unexpectedly on a key press |
+| `render_frequency` | Something keeps flickering during continuous animation |
+
+## 22. Complete Debug Workflow (CRITICAL)
+
+**Do NOT just report bugs. Complete the full cycle:**
+
+```text
+1. OBSERVE via MCP
+   health() → get_state() → drive() → get_view_details()
+   logs({ action: "errors" })  ← CHECK CONSOLE ERRORS!
+
+2. IDENTIFY root cause
+   - Use MCP observation to narrow down
+   - THEN read code to understand why
+
+3. FIX the bug
+   - Edit the file
+   - Rebuild if needed (npm run generate)
+
+4. VERIFY via MCP
+   - Navigate back to the screen
+   - drive() to test the same scenario
+   - Confirm the issue is resolved
+
+5. REPEAT for remaining bugs
+```
+
+**Bad pattern:**
+```
+Agent reports: "Found 3 bugs. Here are the fixes needed."
+→ Bugs not actually fixed, not verified, user must do the work
+```
+
+**Good pattern:**
+```
+Agent: "Found bug via MCP (_viewPhase: 0). Fixed @state private. Verified - view renders now."
+Agent: "Found missing titles via MCP. Fixed data.name → data.title. Verified - titles show."
+```
+
+## 23. View Not Rendering Checklist
+
+When a view appears blank/frozen, check in this order:
+
+| Check | Tool | What to look for |
+|-------|------|------------------|
+| Console errors | `logs({ action: "errors" })` | Runtime exceptions, undefined errors |
+| View phase | `get_view_details({ isFullObject: true })` | `_viewPhase: 0` = stuck in init |
+| Children | `get_view_hierarchy({ depth: 2 })` | `children: []` = nothing rendered |
+| Code | Read source file | `@state private` fields |
+
+**Most common cause:** `@state private` fields — code generator can't include them in struct.
+
+## 24. A/B Testing Workflow for Fix Verification
+
+When a fix is applied, **verify it with proper A/B testing**:
+
+```text
+1. REPRODUCE WITHOUT FIX
+   - Remove/comment out fix code
+   - Rebuild, reload app
+   - Reproduce bug via MCP: drive({ keys: [...] })
+   - Capture broken state: get_view_details({ _hid, isFullObject: true })
+
+2. APPLY FIX
+   - Add fix code
+   - Rebuild, reload
+   - Same MCP sequence → verify works
+
+3. REMOVE FIX (critical)
+   - Comment out fix again
+   - Reproduce → should break again
+   - This confirms fix is responsible
+
+4. RESTORE FIX permanently
+```
+
+**Why:** Intermittent bugs may seem fixed due to timing. A/B testing proves causation.
+
+## 25. CollectionView Stuck State Debugging
+
+### Stuck State Signature
+
+```json
+{
+  "isAnimating": true,           // Thinks animation running
+  "currentTimeToNextRow": 0,     // Timer never advances!
+  "interactions.isInteracting": true,
+  "focusedIndices": [2, 0],      // Stuck position
+  "targetIndices": [3, 0]        // Wanted position
+}
+```
+
+**Key insight:** `isAnimating=true` + `currentTimeToNextRow=0` = `_tick()` not running (lost TimerService registration).
+
+### Debugging Steps
+
+```text
+# 1. Get full internal state
+get_view_details({ _hid: "<cv_hid>", isFullObject: true })
+
+# 2. Send a key, check if position changes
+drive({ keys: ["Right"] })
+get_view_details({ _hid: "<cv_hid>", isFullObject: true })
+
+# 3. If focusedItemIndex unchanged but lastRowKeyPress updated → STUCK
+```
+
+### CV Focus Lifecycle (Critical)
+
+| Method | Called When | Handles |
+|--------|-------------|---------|
+| `onKeyEvent()` | **EVERY** key press | Internal navigation (Right/Left in row) |
+| `findNextFocusable()` | Focus would **exit** CV | Exit keys (Left to menu) |
+| `onFocus()` | CV gains focus | Re-entering CV |
+| `onBlur()` | CV loses focus | Leaving CV |
+
+**Mistake:** Recovery code only in `findNextFocusable()` misses horizontal keys (they don't exit CV).
+
+**Fix:** Put recovery in `onKeyEvent()` to catch ALL keys:
+```typescript
+override onKeyEvent(event: KeyEvent): void {
+  if (this.isAnimating && this.currentTimeToNextRow === 0) {
+    this.isAnimating = false;
+    this.interactions.reset();
+    this.timerService.registerTickable(this, this.id);
+  }
+  super.onKeyEvent(event);
+}
+```
+
+### Reproduction Pattern for CV Stuck Bug
+
+```text
+# Rapid menu/CV switching triggers the bug
+Left, Down, Right, Left, Up, Right  # one cycle
+# Pause 1 second
+# Repeat 4-5 times
+# On final Right into CV, focus may be stuck
+
+# Use MCP:
+drive({ keys: ["Left","Down","Right","Left","Up","Right"], delayMs: 300 })
+# Wait 1 second
+# Repeat...
+# Then: drive({ keys: ["Right"] }) and check if CV responds
+```
+
+---
+
+## 26. WHEN TO ASK THE USER (The 2-3 Rule)
+
+**Good agents ask INFORMED questions based on what they've already discovered.**
+
+### The 2-3 Rule
+
+```text
+Attempt 1: Try the obvious approach → Document what happened
+Attempt 2: Try an alternative approach → Document what happened
+Attempt 3: If still stuck → ASK with full context from attempts 1 & 2
+```
+
+### Pattern: CONTEXT → WHAT YOU TRIED → SPECIFIC QUESTION
+
+| Agent Discovers | Good Question (Informed) | Bad Question (Lazy) |
+|-----------------|--------------------------|---------------------|
+| Cell text is empty, config uses `${data.title}` | "Cell uses `${data.title}` but shows empty. Item data has: id, title, imageUrl. What fields does the actual data have?" | "Why is the cell empty?" |
+| Focus blocked at row 3 in findNextFocusable | "findNextFocusable blocks Left at row >= 3 (line 42). Is this intentional UX or a bug?" | "Navigation doesn't work" |
+| Two config keys: agenticDebug vs agenticDebugEven | "Even rows use 'rows.agenticDebugEven', odd use 'rows.agenticDebug'. Intentional or bug?" | "Which config should I use?" |
+| navigate_to_target lands on wrong screen 3x | "Tried 3 approaches, all land on VariableSizeRig. Springboard has 2-column grid. Correct path to AgenticDebuggingRig?" | "Navigation isn't working" |
+
+### When to Ask
+
+- **Same action fails 2-3 times** with different approaches
+- **Unclear requirements** — spec doesn't define expected behavior
+- **MCP tools not responding** — can't verify state
+- **Multiple valid approaches exist** — need user preference
+- **Unfamiliar code patterns** — don't understand the architecture
+
+### Signs of GOOD vs BAD Questions
+
+| GOOD | BAD |
+|------|-----|
+| Includes MCP evidence (what was discovered) | Vague "what should I do?" |
+| Includes what was tried (keys, tools, approaches) | Asking without trying MCP first |
+| Asks for specific missing information | Not sharing context |
+| Enables immediate progress after answer | Asking about things one more MCP call would reveal |
+
+### Example: Informed Question
+
+```text
+"I'm debugging Bug #6 (empty cell text). Here's what I found:
+
+MCP get_collection_view_details() shows:
+- titleLabel.text: '' (empty)
+- item data: { id: 'x', title: 'Movie 1', imageUrl: '...' }
+
+Config cells.agenticDebug uses: ${data.name}
+
+The item has 'title' but config expects 'name'.
+Should I change the config binding to ${data.title}, or is there
+a different data source with a 'name' field?"
+```
+
+This question shows MCP evidence, config analysis, identifies the mismatch, and asks a specific decision question.
+
+## 27. CV Recording & Diagnostics
+
+### Extension → Agent flow
+
+1. Extension: Record CV → **Investigate** button → MCP diff-based engine analyzes → prompt copied to clipboard
+2. Agent: Paste prompt → `get_cv_diagnostic_report()` → report includes issues + `replay.keys`
+3. Agent: Replays key sequence with `drive()` + `diff_state`/`trace_cv_rows` at issue steps
+4. Agent: Reads source code → fixes → replays to verify
+
+### Diff-based diagnostic checks (5)
+
+| Check | Confidence | Detects |
+|-------|-----------|---------|
+| `row-vanished` | definite | Row lost all cells while still in viewport |
+| `unexpected-row-exit` | likely | Row exited during horizontal (Left/Right) nav |
+| `cell-count-dropped` | likely | >50% cell loss without row exiting |
+| `focus-jumped` | likely | Focus moved >2 rows in one key press |
+| `scroll-jumped` | likely | virtualY changed >2x viewport in one press |
+
+### Key tools for CV investigation
+
+| Tool | When |
+|------|------|
+| `get_cv_diagnostic_report` | First call — gets cached report with issues + replay keys |
+| `diff_state` + watch_cv_rows | Live row tracking during replay |
+| `trace_cv_rows` | Row lifecycle (onEnterScreen/onExitScreen, hibernation) |
+| `validate_data` | Cell data binding mismatches |
+| `inspect_lifecycle` | View phase + rendererAttached state |
+
+### When to use CV recording vs diff_state
+
+| Symptom | Use |
+|---------|-----|
+| One-off navigation issue | `diff_state` with `watch_cv_rows` |
+| Reproducible across many keys | CV recording → Investigate |
+| Cell content stale/wrong | `validate_data` after replay to issue step |
+| Row disappeared | `trace_cv_rows` during replay |
+| Animation stuck | `diff_state` with `animation_frames: true` |
+
+## 28. Roku Build & Deploy (MCP)
+
+Deploy without leaving the MCP session:
+
+```text
+configure_roku_device({ deviceIp: "192.0.2.10", devPassword: "xxx" })
+deploy_roku()                    # build + deploy
+deploy_roku({ build: false })    # deploy only (skip build)
+roku_build()                     # verify compilation without deploying
+```
+
+Workflow: debug on device → find bug → fix code → `deploy_roku()` → continue debugging.

@@ -1,0 +1,29 @@
+{
+  "rigRounded": {
+    "borderRadius": [
+      40
+    ]
+  },
+  "rigAsymmetric": {
+    "borderRadius": [
+      12,
+      64,
+      24,
+      48
+    ],
+    "borderWidth": 8,
+    "borderColor": "#FF8040FF"
+  },
+  "rigPill": {
+    "borderRadius": [
+      85
+    ],
+    "borderWidth": 6,
+    "borderColor": "#FFFFFFFF"
+  },
+  "rigCircle": {
+    "borderRadius": [
+      85
+    ]
+  }
+}

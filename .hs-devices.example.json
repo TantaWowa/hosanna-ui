@@ -1,0 +1,16 @@
+{
+  "devices": [
+    {
+      "name": "Living Room Roku",
+      "type": "roku",
+      "ip": "192.0.2.50",
+      "password": "YOUR_ROKU_DEVELOPER_PASSWORD",
+      "default": true
+    },
+    {
+      "name": "Bedroom Roku Stick",
+      "type": "roku",
+      "ip": "192.0.2.51"
+    }
+  ]
+}
