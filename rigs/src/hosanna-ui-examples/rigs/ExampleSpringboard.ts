@@ -98,6 +98,7 @@ import { HsDateRig } from './date/HsDateRig';
 import { PromisesRig } from './async/PromisesRig';
 import { CollectionViewRowBugRig } from './collection-view/CollectionViewRowBugRig';
 import { NestedFocusRig } from './focus/NestedFocusRig';
+import { InitialDialogFocusRig } from './focus/InitialDialogFocusRig';
 import { FocusPerformanceBaselineRig } from './focus/FocusPerformanceBaselineRig';
 import { FocusLifecycleContractRig } from './focus/FocusLifecycleContractRig';
 import { CommittedFocusHookRig } from './focus/CommittedFocusHookRig';
@@ -303,6 +304,7 @@ export class ExampleSpringboardView extends SpringboardScreenView<ExampleSpringb
       {
         title: 'Focus',
         buttons: [
+          { label: 'Initial Dialog Focus', view: InitialDialogFocusRig },
           { label: 'Nested Focus', view: NestedFocusRig },
           { label: 'Key Press', view: KeyPressRig },
           { label: 'Long Press Input', view: LongPressInputRig },

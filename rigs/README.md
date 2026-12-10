@@ -54,6 +54,17 @@ Platform build and launch commands live in `rigs/package.json`. For example,
 Roku through Device Deck before using `hst run roku dev device`. Other platform
 launches and their simulator CI suites have been removed.
 
+## Initial Dialog Focus
+
+Open **Initial Dialog Focus** in **Focus**. For the browser emulator, use
+`?defaultSpringboardRig=Initial%20Dialog%20Focus`. Press **OK** on **Open focus
+dialog**, then observe the dialog before pressing a direction. **Cancel**
+should already be highlighted. Press **Left** to move to **OK**, **Right** to
+return to **Cancel**, then **Back** to dismiss the dialog.
+
+Use the native Roku build to compare the initial highlight. The browser
+emulator does not exercise HSC's TypeScript-to-BrightScript field writes.
+
 ## ViewModel Cascade
 
 Open **ViewModel Cascade** in Data, or launch with
