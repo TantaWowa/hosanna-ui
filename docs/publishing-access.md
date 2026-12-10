@@ -75,3 +75,21 @@ environment approval does not cover. See
 After activation, verify both a permitted release and a request that remains
 waiting for approval. Do not mark the gates active merely because the team or
 CODEOWNERS file exists.
+
+## Verify framework npm trust
+
+Dispatch the framework workflow with `preflight_only=true` on the main revision
+you intend to verify. The existing release inputs are required by the workflow.
+
+```sh
+repo=TantaWowa/hosanna-ui
+sha=$(gh api "repos/$repo/commits/main" --jq .sha)
+gh workflow run release.yml --repo "$repo" --ref main \
+  -f preflight_only=true -f source_sha="$sha" \
+  -f bump=current -f release_mode=main -f target_branch=main
+```
+
+Check the run's commit before approving the `monorepo-release` environment.
+The preflight job exchanges the GitHub identity token for a short-lived npm
+credential and discards it. A successful run records HTTP 201 for the framework
+package and skips the release and recovery jobs.
