@@ -88,17 +88,11 @@ compiler binary uses its packaged license; the compiler is proprietary. Their re
 source revisions retain the framework distribution baseline until the compiler
 installer migration is committed and reviewed for a new pin.
 
-Tooling and browser extension verification sources now point into the private
-monorepo at `93c5440d183381bf275c2778047c7aab49b6165a`. Other diagram content and
-historical runtime, game, sample and compiler pins remain unchanged.
-
-The 2026-10-06 Roku cleanup updates the runtime and delivery diagrams against
-the public `hosanna-ui` and samples working trees. That framework checkout has
-no source commit yet. Existing `sourceVersion` and `lastVerified` values retain
-the historical pinned baseline; they do not identify a released commit that
-contains this cleanup. Re-pin affected diagrams when the cleaned framework is
-committed. The strict source verifier still reads every declared file from its
-recorded Git revision and has not been relaxed to accept working-tree files.
+Framework, tools and browser extension source references use the first public
+monorepo commit, `f3fff8cdef6778e018c1231bce9926ceb0aac412`. The browser
+emulator owns the virtual SceneGraph nodes and playlist controller under
+`src/hosanna-bridge-targets/web/sg`. Historical external repositories have
+their own source pins.
 
 The reviewed changes cover fragment computed inputs, application startup,
 shape and font rendering, safe-area content bounds, control renderers, video
