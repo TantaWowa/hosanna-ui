@@ -288,7 +288,7 @@ test('the reusable workflow has one runner job with separate visible regression 
   assert.match(source, /materialize-runtime\.mjs --keep --github-env/);
   assert.match(
     source,
-    /--shards=4 --only-suite=browser-semantic-journeys \$REGRESSION_FULL_ARG/,
+    /--only-suite=browser-semantic-journeys \$REGRESSION_FULL_ARG/,
   );
   assert.equal([...source.matchAll(/\$REGRESSION_FULL_ARG/g)].length, 7);
   assert.doesNotMatch(source, /name: Clean shared journey runtime/);
@@ -352,7 +352,7 @@ test('nightly installs each independent dependency tree once and keeps tasks vis
   assert.match(source, /name: Report nightly failures/);
   assert.match(source, /name: Browser semantic journeys/);
   assert.match(source, /name: Roku production build/);
-  assert.match(source, /--shards=4 --only-suite=browser-semantic-journeys/);
+  assert.match(source, /--only-suite=browser-semantic-journeys/);
   assert.match(source, /name: Verify regression evidence/);
   assert.match(source, /name: Upload regression evidence/);
   assert.match(source, /Regression evidence=\$\{\{ steps\.regression_evidence\.outcome \}\}/);
@@ -371,5 +371,6 @@ test('PR and nightly never provision or launch non-Roku devices', async () => {
     assert.doesNotMatch(source, /ios_native|tvos_native|android_phone_native|android_tv_native|android_auto_jvm|wear_os_jvm|sdk:init-hermes|device-reservations|device-deck/);
     assert.match(source, /only-suite=roku-production-build/);
     assert.match(source, /only-suite=browser-semantic-journeys/);
+    assert.doesNotMatch(step(source, 'Browser semantic journeys'), /--shards/);
   }
 });
