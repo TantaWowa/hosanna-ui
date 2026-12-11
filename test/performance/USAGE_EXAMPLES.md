@@ -181,13 +181,13 @@ Normal CI runs `cv-vertical-longpress-fixed` as the minimum Web check because it
 covers multiple row types, sticky behavior, a CustomView hero, supplementary
 headers, and vertical recycling. Changes to CollectionView, the benchmark, or
 the measured ViewManager, fragment, decorator, and virtual SceneGraph paths
-automatically run all Web scenarios. CI verifies that valid measurements can be
+require review of the fixed vertical long-press scenario. Nightly runs the full Web suite. CI verifies that valid measurements can be
 produced and uploads the JSON results; it does not fail solely because a timing
 percentage increased.
 
 The `⚠️ Web performance — review results` check publishes its comparison
 reports in the GitHub workflow summary and emits a warning annotation. When a
-change selects the full suite, the PR receives a `performance-review-required`
+change matches the review rule, the PR receives a `performance-review-required`
 label, a single bot comment links to the latest workflow run, and the
 `Performance results reviewed` status remains pending. The comment is updated
 on later runs instead of creating duplicates. After a qualifying approval, a

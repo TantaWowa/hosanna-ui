@@ -12,10 +12,10 @@ test('PR proof check gates builds and regressions without installing dependencie
   const gate = ci.slice(ci.indexOf('  proof-artifacts:'), ci.indexOf('  build:'));
   assert.match(gate, /runs-on: ubuntu-latest/);
   assert.match(gate, /actions\/checkout@v4[\s\S]*python3 scripts\/check-proof-artifacts\.py/);
-  assert.doesNotMatch(gate, /setup-node|npm|continue-on-error|\bif:/);
+  assert.doesNotMatch(gate, /npm ci|continue-on-error|\bif:/);
   assert.match(job(ci, 'build'), /needs: proof-artifacts/);
-  assert.match(job(ci, 'framework-regressions'), /needs: build/);
-  assert.match(ci, /  web-performance:\n    name: Web performance\n    needs: build/);
+  assert.match(job(ci, 'framework-regressions'), /needs: proof-artifacts/);
+  assert.match(ci, /  web-performance:\n    name: Web performance\n    needs: proof-artifacts/);
 });
 
 function job(source, name) {
@@ -48,7 +48,7 @@ test('rig installation and SDK setup retain the candidate monorepo toolchain', a
   }
 });
 
-test('the existing build gates regressions without adding another checkout or install', async () => {
+test('scope planning releases build, regressions and benchmarks in parallel', async () => {
   const ci = await workflow('ci.yml');
   const jobs = ci.slice(ci.indexOf('\njobs:\n') + '\njobs:\n'.length);
   assert.deepEqual([...jobs.matchAll(/^  ([\w-]+):\s*$/gm)].map((match) => match[1]), [
@@ -64,11 +64,11 @@ test('the existing build gates regressions without adding another checkout or in
   assert.equal([...build.matchAll(/npm ci /g)].length, 1);
   assert.match(build, /run: npm test/);
   const regressions = job(ci, 'framework-regressions');
-  assert.match(regressions, /needs: build/);
+  assert.match(regressions, /needs: proof-artifacts/);
   assert.doesNotMatch(regressions, /^\s+secrets:/m);
   assert.doesNotMatch(regressions, /^    if:/m);
-  assert.match(regressions, /selected: \$\{\{ needs\.build\.outputs\.framework_regressions == 'true' \}\}/);
-  assert.match(job(ci, 'web-performance'), /needs: build/);
+  assert.match(regressions, /selected: \$\{\{ needs\.proof-artifacts\.outputs\.framework_regressions == 'true' \}\}/);
+  assert.match(job(ci, 'web-performance'), /needs: proof-artifacts/);
 });
 
 test('generic CI uses hosted runners while persistent browser jobs keep local caches', async () => {
@@ -185,17 +185,17 @@ test('Web performance selection gates browser setup, benchmark execution, and st
 test('root scope gates installs and checks while keeping stable job results and performance acknowledgments', async () => {
   const source = await workflow('ci.yml');
   const build = job(source, 'build');
-  const scope = step(build, 'Select validation scope before installation');
+  const scope = step(job(source, 'proof-artifacts'), 'Select validation scope before installation');
   assert.match(scope, /monorepo\.mjs plan --root/);
-  assert.ok(build.indexOf(scope) < build.indexOf('      - name: Install dependencies'));
+  assert.match(build, /needs: proof-artifacts/);
   assert.doesNotMatch(build, /^    if:/m);
   for (const name of ['Install dependencies', 'Build and link the candidate monorepo toolchain', 'Run strict SDK consumer smoke test', 'Run linter', 'Run tests']) {
-    assert.match(step(build, name), /if: steps\.scope\.outputs\.framework_build == 'true'/, name);
+    assert.match(step(build, name), /if: needs\.proof-artifacts\.outputs\.framework_build == 'true'/, name);
   }
   const performance = job(source, 'web-performance');
   assert.doesNotMatch(performance, /^    if:/m);
   for (const name of ['Install dependencies', 'Build and link the candidate monorepo toolchain', 'Select project actions']) {
-    assert.match(step(performance, name), /if: needs\.build\.outputs\.web_performance == 'true'/, name);
+    assert.match(step(performance, name), /if: needs\.proof-artifacts\.outputs\.web_performance == 'true'/, name);
   }
   assert.doesNotMatch(step(performance, 'Select Web performance work'), /if:/);
   assert.match(job(source, 'performance-review'), /needs: web-performance/);
@@ -254,14 +254,17 @@ test('nonrequired performance revisions replace old full-suite evidence and clea
   }
 });
 
-test('PR CI delegates to one change-scoped regression runner while nightly owns one full job', async () => {
+test('PRs and nightly share browser sharding with distinct scopes', async () => {
   const [ci, nightly] = await Promise.all([workflow('ci.yml'), workflow('nightly.yml')]);
   assert.match(ci, /uses: \.\/\.github\/workflows\/framework-regressions\.yml/);
   assert.match(ci, /full: false/);
   assert.match(ci, /base_sha: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/);
   assert.doesNotMatch(nightly, /uses: \.\/\.github\/workflows\/framework-regressions\.yml/);
   const nightlyJobs = nightly.slice(nightly.indexOf('\njobs:\n') + '\njobs:\n'.length);
-  assert.equal([...nightlyJobs.matchAll(/^  [a-z][a-z-]+:\s*$/gm)].length, 1);
+  assert.equal([...nightlyJobs.matchAll(/^  [a-z][a-z-]+:\s*$/gm)].length, 2);
+  assert.match(job(nightly, 'browser-journeys'), /full: true/);
+  const reusable = await workflow('framework-regressions.yml');
+  assert.match(job(reusable, 'browser-journeys'), /full: \$\{\{ inputs.full \}\}/);
   assert.match(nightly, /^  build-test:\s*$/m);
   assert.match(nightly, /runs-on: .*mac-studio/);
 });
@@ -269,12 +272,11 @@ test('PR CI delegates to one change-scoped regression runner while nightly owns 
 test('the reusable workflow has one runner job with separate visible regression steps', async () => {
   const source = await workflow('framework-regressions.yml');
   const jobs = source.slice(source.indexOf('\njobs:\n') + '\njobs:\n'.length);
-  assert.deepEqual([...jobs.matchAll(/^  ([a-z][a-z-]+):\s*$/gm)].map((match) => match[1]), ['run']);
+  assert.deepEqual([...jobs.matchAll(/^  ([a-z][a-z-]+):\s*$/gm)].map((match) => match[1]), ['browser-journeys', 'run']);
   assert.match(source, /runs-on: .*mac-studio/);
   for (const task of [
     'web-production-build',
     'roku-production-build',
-    'browser-semantic-journeys',
     'collection-view-runtime-contracts',
     'fragment-constraint-performance',
   ]) {
@@ -286,11 +288,7 @@ test('the reusable workflow has one runner job with separate visible regression 
   assert.equal([...source.matchAll(/npm ci --no-audit --no-fund/g)].length, 1);
   assert.equal([...source.matchAll(/npm --prefix rigs ci --no-audit --no-fund/g)].length, 1);
   assert.match(source, /materialize-runtime\.mjs --keep --github-env/);
-  assert.match(
-    source,
-    /--only-suite=browser-semantic-journeys \$REGRESSION_FULL_ARG/,
-  );
-  assert.equal([...source.matchAll(/\$REGRESSION_FULL_ARG/g)].length, 7);
+  assert.doesNotMatch(source, /--only-suite=browser-semantic-journeys/);
   assert.doesNotMatch(source, /name: Clean shared journey runtime/);
 });
 
@@ -307,10 +305,9 @@ test('regression failures stay red and always upload verified evidence', async (
   assert.match(source, /HS_REGRESSION_EVIDENCE_ROOT:.*framework-regression-evidence/);
   const nightly = await workflow('nightly.yml');
   for (const [workflowSource, condition] of [
-    [source, "always() && steps.regressions.outputs.matched == 'true'"],
+    [source, "always() && steps.regressions.outputs.contract_suite_ids != ''"],
     [nightly, 'always()'],
   ]) {
-    assert.match(step(workflowSource, 'Browser semantic journeys'), /^          HS_TEST_VIDEO: '1'$/m);
     assert.match(step(workflowSource, 'Verify regression evidence'), /verify-framework-regression-evidence\.mjs/);
     const upload = step(workflowSource, 'Upload regression evidence');
     assert.ok(upload.split('\n').includes(`        if: ${condition}`));
@@ -321,26 +318,16 @@ test('regression failures stay red and always upload verified evidence', async (
   }
 });
 
-test('regressions reserve one machine and allocate ports once', async () => {
-  const [source, nightly] = await Promise.all([
-    workflow('framework-regressions.yml'),
-    workflow('nightly.yml'),
-  ]);
-  assert.doesNotMatch(source, /group: hosanna-ui-framework-regressions/);
-  assert.match(nightly, /group: hosanna-ui-framework-regressions/);
-  assert.equal(
-    [...source.matchAll(/allocate-ci-ports\.mjs "\$RUNNER_NAME"/g)].length,
-    1,
-  );
-  assert.equal([...nightly.matchAll(/allocate-ci-ports\.mjs "\$RUNNER_NAME"/g)].length, 1);
-  assert.match(step(source, 'Allocate runner ports once'), /id: ports/);
-  assert.match(source, /Runner ports=\$\{\{ steps\.ports\.outcome \}\}/);
-  for (const workflowSource of [source, nightly]) {
-    const browser = step(workflowSource, 'Browser semantic journeys');
-    assert.match(browser, /steps\.ports\.outcome == 'success'/);
-    assert.match(browser, /HS_TEST_HEADED: '0'/);
-    assert.match(browser, /PLAYWRIGHT_BROWSERS_PATH: \$\{\{ runner\.tool_cache \}\}\/playwright/);
-  }
+test('browser jobs allocate separate runners, keep one browser per shard, and verify their own evidence', async () => {
+  const source = await workflow('browser-journeys.yml');
+  const browser = job(source, 'browser');
+  assert.match(browser, /matrix:[\s\S]*fromJSON\(needs.plan.outputs.shards\)/);
+  assert.match(browser, /allocate-ci-ports.mjs "\$RUNNER_NAME"/);
+  assert.match(browser, /--only-suite=browser-semantic-journeys --matrix-shard="\$SHARD"/);
+  assert.match(browser, /HS_TEST_VIDEO: '1'/);
+  assert.match(browser, /verify-framework-regression-evidence.mjs/);
+  assert.match(browser, /name: browser-evidence-.*matrix.shard/);
+  assert.match(browser, /if-no-files-found: error/);
 });
 
 test('nightly installs each independent dependency tree once and keeps tasks visible', async () => {
@@ -350,9 +337,8 @@ test('nightly installs each independent dependency tree once and keeps tasks vis
   assert.doesNotMatch(source, /npm cache clean/);
   assert.match(source, /materialize-runtime\.mjs --keep --github-env/);
   assert.match(source, /name: Report nightly failures/);
-  assert.match(source, /name: Browser semantic journeys/);
+  assert.match(source, /name: Full browser journeys/);
   assert.match(source, /name: Roku production build/);
-  assert.match(source, /--only-suite=browser-semantic-journeys/);
   assert.match(source, /name: Verify regression evidence/);
   assert.match(source, /name: Upload regression evidence/);
   assert.match(source, /Regression evidence=\$\{\{ steps\.regression_evidence\.outcome \}\}/);
@@ -370,7 +356,6 @@ test('PR and nightly never provision or launch non-Roku devices', async () => {
     const source = await workflow(name);
     assert.doesNotMatch(source, /ios_native|tvos_native|android_phone_native|android_tv_native|android_auto_jvm|wear_os_jvm|sdk:init-hermes|device-reservations|device-deck/);
     assert.match(source, /only-suite=roku-production-build/);
-    assert.match(source, /only-suite=browser-semantic-journeys/);
-    assert.doesNotMatch(step(source, 'Browser semantic journeys'), /--shards/);
+    assert.doesNotMatch(source, /--only-suite=browser-semantic-journeys/);
   }
 });

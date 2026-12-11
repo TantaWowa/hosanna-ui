@@ -1,8 +1,8 @@
 {
   "prScopeRules": [
     {
-      "name": "CollectionView full Web performance comparison",
-      "description": "Run every Web CollectionView benchmark when PR changes can affect CollectionView, BaseView, or ViewFragment behavior.",
+      "name": "CollectionView PR Web performance comparison",
+      "description": "Review the fixed vertical long-press comparison when PR changes can affect CollectionView, BaseView, or ViewFragment behavior.",
       "globs": [
         "src/hosanna-list/**",
         "src/hosanna-ui/lib/BaseApp.ts",
@@ -17,7 +17,7 @@
       "actions": [
         {
           "kind": "npm",
-          "command": "regression:collectionView"
+          "command": "perf:web:pr"
         }
       ]
     }
