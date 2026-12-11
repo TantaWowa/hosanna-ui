@@ -32,6 +32,11 @@ on:
         required: false
         default: ''
         type: string
+      preflight_only:
+        description: Verify npm trusted publishing for the framework package and stop
+        required: false
+        default: false
+        type: boolean
       recovery_run_id:
         description: Failed framework release run to recover without rebuilding or retagging (optional)
         required: false
@@ -54,9 +59,32 @@ permissions:
   id-token: write
 
 jobs:
+  preflight:
+    name: Verify framework npm trusted publisher
+    if: ${{ github.ref == 'refs/heads/main' && inputs.preflight_only }}
+    runs-on: ubuntu-latest
+    environment: monorepo-release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check approved main revision
+        env:
+          APPROVED_SHA: ${{ inputs.source_sha }}
+        run: test "$GITHUB_SHA" = "$APPROVED_SHA"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Verify npm trusted publisher
+        run: node scripts/npm-oidc-preflight.mjs
+
   release:
     name: Release ${{ inputs.bump }}
-    if: ${{ github.ref == 'refs/heads/main' && inputs.recovery_run_id == '' }}
+    if: ${{ github.ref == 'refs/heads/main' && inputs.recovery_run_id == '' && !inputs.preflight_only }}
     runs-on: ubuntu-latest
     environment: monorepo-release
     steps:
@@ -149,7 +177,7 @@ jobs:
 
   recover:
     name: Recover retained framework release
-    if: ${{ github.ref == 'refs/heads/main' && inputs.recovery_run_id != '' }}
+    if: ${{ github.ref == 'refs/heads/main' && inputs.recovery_run_id != '' && !inputs.preflight_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: monorepo-release

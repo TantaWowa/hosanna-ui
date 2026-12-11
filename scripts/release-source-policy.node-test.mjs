@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { describe, it } from 'node:test';
+import yaml from 'js-yaml';
 import { assertPublishedTagMatches, assertReleaseTagAbsent, calculateReleaseVersion, npmDistributionTag, validatePublishedVersions, validatePublicationSource, validateReleaseSource } from './release-source-policy.mjs';
 
 const SHA = '3b7b8c850fee2a0aec01d1d4986b80d69c1edc3b';
@@ -124,6 +125,28 @@ describe('release workflow wiring', () => {
 
 
 describe('npm source publication boundary', () => {
+  it('limits a preflight-only dispatch to the protected token exchange on the approved main revision', () => {
+    const workflow = yaml.load(fs.readFileSync('.github/workflows/release.yml', 'utf8'));
+    const input = workflow.on.workflow_dispatch.inputs.preflight_only;
+    assert.equal(input.type, 'boolean');
+    assert.equal(input.default, false);
+    const {preflight, release, recover} = workflow.jobs;
+    assert.equal(preflight.if, "${{ github.ref == 'refs/heads/main' && inputs.preflight_only }}");
+    assert.equal(preflight.environment, 'monorepo-release');
+    assert.deepEqual(preflight.permissions, {contents: 'read', 'id-token': 'write'});
+    assert.deepEqual(preflight.steps.map(step => step.run ?? step.uses.split('@')[0]), [
+      'test "$GITHUB_SHA" = "$APPROVED_SHA"',
+      'actions/checkout',
+      'actions/setup-node',
+      'node scripts/npm-oidc-preflight.mjs',
+    ]);
+    assert.equal(preflight.steps[0].env.APPROVED_SHA, '${{ inputs.source_sha }}');
+    assert.deepEqual(preflight.steps[1].with, {ref: '${{ github.sha }}', 'persist-credentials': false});
+    for (const job of [release, recover]) {
+      assert.match(job.if, / && !inputs\.preflight_only \}\}$/);
+    }
+  });
+
   it('checks publisher authentication before normal release mutations and isolates exact-artifact recovery', () => {
     const workflow = fs.readFileSync('.github/workflows/release.yml', 'utf8');
     assert.match(workflow.slice(workflow.indexOf('\npermissions:'), workflow.indexOf('\njobs:')), /actions: read/);
