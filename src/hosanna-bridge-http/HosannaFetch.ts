@@ -8,6 +8,13 @@ import {
   HsCancellationToken,
   IHsFetchResponse,
 } from '@hs-src/hosanna-bridge-core/api';
+import {
+  redactLogError,
+  redactLogHeaders,
+  redactLogString,
+  redactLogUrl,
+  redactLogValue,
+} from '@hs-src/hosanna-bridge-core/log-redaction';
 import { HttpMethod } from '@hs-src/hosanna-ui/async/http-commands-api';
 import { JsonData } from '@hs-src/hosanna-ui/async/AsyncApi';
 
@@ -149,8 +156,9 @@ export class HsFetch {
     const transfer = CreateObject<ISGROUrlTransfer>('roUrlTransfer');
     const port = CreateObject<ISGROMessagePort>('roMessagePort');
     transfer.SetCertificatesFile('common:/certs/ca-bundle.crt');
+    const safeUrl = redactLogUrl(url);
     transfer.SetUrl(url);
-    console.info('[HsFetch] fetching url:', url);
+    console.info('[HsFetch] fetching url:', safeUrl);
     transfer.SetMessagePort(port);
 
     // Merge default headers with request-specific headers, prioritizing the request headers
@@ -185,19 +193,23 @@ export class HsFetch {
 
     // Register the request using transfer's identity
     const requestId = transfer.GetIdentity();
-    console.info('[HsFetch] request registered:', requestId, options.method || 'GET', url);
+    console.info('[HsFetch] request registered:', requestId, options.method || 'GET', safeUrl);
     this.activeRequests.set(requestId, {
       request: transfer,
       promise: fetchPromise,
     });
 
-    // Log out a curl statement that accuratety represents the request
-    let curlCommand = `curl -X ${options.method || 'GET'} "${url}"`;
+    // Log out a redacted curl statement representing the request
+    let curlCommand = `curl -X ${options.method || 'GET'} "${safeUrl}"`;
     if (options.body) {
-      curlCommand += ` -d '${typeof options.body === 'string' ? options.body : JSON.stringify(options.body)}'`;
+      const safeBody = typeof options.body === 'string'
+        ? redactLogString(options.body)
+        : JSON.stringify(redactLogValue(options.body));
+      curlCommand += ` -d '${safeBody}'`;
     }
     if (headers) {
-      for (const [key, value] of Object.entries(headers)) {
+      const safeHeaders = redactLogHeaders(headers);
+      for (const [key, value] of Object.entries(safeHeaders)) {
         curlCommand += ` -H "${key}: ${value}"`;
       }
     }
@@ -230,7 +242,7 @@ export class HsFetch {
           transfer.AsyncCancel();
           throw new Error('Fetch request was canceled');
         }
-        console.info('[HsFetch] response received:', requestId, event.GetResponseCode(), url);
+        console.info('[HsFetch] response received:', requestId, event.GetResponseCode(), safeUrl);
         if (!isValidResponse(event)) {
           const error: IHsFetchError = new Error(
             `Request failed with status ${event.GetResponseCode()}: ${event.GetFailureReason()}`
@@ -256,7 +268,7 @@ export class HsFetch {
         if (event) {
           this.logServiceCallFailure(url, options, event, error);
         } else {
-          console.error('[HsFetch] request failed before response:', requestId, url, error);
+          console.error('[HsFetch] request failed before response:', requestId, safeUrl, redactLogError(error));
         }
 
         throw error; // Re-throw to allow outer handlers to catch
@@ -351,11 +363,14 @@ export class HsFetch {
     error?: Error
   ): void {
     console.warn('⚠️ Service call failure:---------------------------');
-    console.warn('Request URL:', url);
+    console.warn('Request URL:', redactLogUrl(url));
     console.warn('Request Method:', options.method || 'GET');
-    console.warn('Request Headers:', JSON.stringify(options.headers || {}));
+    console.warn('Request Headers:', JSON.stringify(redactLogHeaders(options.headers)));
     if (options.body) {
-      console.warn('Request Body:', typeof options.body === 'string' ? options.body : JSON.stringify(options.body));
+      const safeRequestBody = typeof options.body === 'string'
+        ? redactLogString(options.body)
+        : JSON.stringify(redactLogValue(options.body));
+      console.warn('Request Body:', safeRequestBody);
     }
 
     if (event) {
@@ -368,7 +383,7 @@ export class HsFetch {
       try {
         const responseBody = event.GetString();
         if (responseBody) {
-          console.warn('Response Body:', responseBody);
+          console.warn('Response Body:', redactLogString(responseBody));
         } else {
           console.warn('Response Body: (empty or not available)');
         }
@@ -380,7 +395,7 @@ export class HsFetch {
       try {
         const responseHeaders = event.GetResponseHeaders();
         if (responseHeaders && Object.keys(responseHeaders).length > 0) {
-          console.warn('Response Headers:', JSON.stringify(responseHeaders));
+          console.warn('Response Headers:', JSON.stringify(redactLogHeaders(responseHeaders)));
         }
       } catch (_e) {
         // Ignore errors retrieving headers
@@ -388,9 +403,9 @@ export class HsFetch {
     }
 
     if (error) {
-      console.warn('Error:', error.message);
+      console.warn('Error:', redactLogString(error.message));
       if (error.stack) {
-        console.warn('Error Stack:', error.stack);
+        console.warn('Error Stack:', redactLogString(error.stack));
       }
     }
 

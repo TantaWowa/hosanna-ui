@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { DeviceCryptoEncryptType, ISGROByteArray, ISGRODeviceCrypto, ISGROEVPCipher, ISGROEVPDigest, JsonData } from '@hs-src/hosanna-bridge-core/brs-api';
+import { REDACTED_LOG_VALUE, redactLogError } from '@hs-src/hosanna-bridge-core/log-redaction';
 
 /**
  * Decodes a base64 encoded string.
@@ -77,7 +78,7 @@ export function base64UrlDecode(value: any): any {
  * @returns The parsed payload as a JSON object, or an empty object if the JWT is invalid.
  */
 export function unpackJWT(jwt: string): JsonData {
-  console.info("Unpacking JWT:", jwt);
+  console.info("Unpacking JWT:", REDACTED_LOG_VALUE);
 
   if (typeof jwt !== "string") {
     console.warn("Cannot unpackJWT: Invalid JWT type:", typeof jwt);
@@ -101,7 +102,7 @@ export function unpackJWT(jwt: string): JsonData {
     console.info("JWT token unpacked successfully");
     return parsed;
   } catch (error) {
-    console.error("Error unpacking JWT:", error);
+    console.error("Error unpacking JWT:", redactLogError(error));
     return {};
   }
 }

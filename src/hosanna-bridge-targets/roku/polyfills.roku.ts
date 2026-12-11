@@ -3,6 +3,7 @@
 import { AsyncCommand, JsonData } from '../../hosanna-ui/async/AsyncApi';
 import { HsPromise } from '../../hosanna-bridge-core/Promises';
 import { AppUtils } from '../../hosanna-bridge-core/AppUtils';
+import { redactLogError, redactLogHeaders, redactLogString, redactLogUrl } from '../../hosanna-bridge-core/log-redaction';
 import { IDeveloperUtils } from '../../hosanna-ui/views/lib/DeveloperUtils';
 /**
  * Roku platform fetch polyfill.
@@ -45,7 +46,7 @@ function rewriteLocalhostUrlForRoku(urlString: string): string {
       if (urlString.indexOf(':1025/') >= 0) {
         rewritten = rewritten.replace(':1025/', ':' + String(ingestProxyPort) + '/');
       }
-      console.info(`[RokuBridge] fetch() rewriting localhost URL to ${rewritten.substring(0, 80)}...`);
+      console.info(`[RokuBridge] fetch() rewriting localhost URL to ${redactLogUrl(rewritten).substring(0, 80)}...`);
       return rewritten;
     }
   } catch (e: any) {
@@ -66,7 +67,8 @@ function fetch(url: string | Request, init?: RequestInit): HsPromise<Response> {
   const headers = init?.headers as Record<string, string> || {};
   const body = init?.body ? (typeof init.body === 'string' ? init.body : JSON.stringify(init.body)) : undefined;
 
-  console.info(`[RokuBridge] fetch(): ${method} ${urlString.substring(0, 80)}...`);
+  const safeUrl = redactLogUrl(urlString);
+  console.info(`[RokuBridge] fetch(): ${method} ${safeUrl.substring(0, 80)}...`);
 
   // Map HTTP method to command string directly (like HttpRig.ts does)
   let command: string;
@@ -93,7 +95,7 @@ function fetch(url: string | Request, init?: RequestInit): HsPromise<Response> {
       command = 'Http.Get';
   }
 
-  console.info(`[RokuBridge] fetch() ${command} ${urlString} : ${JSON.stringify(headers)} ${body}`);
+  console.info(`[RokuBridge] fetch() ${command} ${safeUrl} : ${JSON.stringify(redactLogHeaders(headers))} ${body !== undefined ? redactLogString(body) : ''}`);
   // Create async command and dispatch
   const asyncCommand = new AsyncCommand();
   asyncCommand.dispatch(command, {
@@ -118,7 +120,7 @@ function fetch(url: string | Request, init?: RequestInit): HsPromise<Response> {
         const textStr = String(response.text);
         console.info(`[RokuBridge] text length=${textStr.length}`);
         if (textStr.length > 0) {
-          console.info(`[RokuBridge] text preview=${textStr.substring(0, 100)}`);
+          console.info(`[RokuBridge] text preview=${redactLogString(textStr).substring(0, 100)}`);
         }
       }
 
@@ -131,7 +133,7 @@ function fetch(url: string | Request, init?: RequestInit): HsPromise<Response> {
         console.info(`[RokuBridge] json exists, type=${typeof response.json}`);
       }
     } catch (logErr: any) {
-      console.error(`[RokuBridge] Log error: ${logErr?.message || 'unknown'}`, logErr);
+      console.error(`[RokuBridge] Log error: ${redactLogError(logErr)}`);
 
     }
 
@@ -216,17 +218,17 @@ function fetch(url: string | Request, init?: RequestInit): HsPromise<Response> {
       if (responseTextValue) {
         const textStr = String(responseTextValue);
         console.info(`[RokuBridge] json() parsing text, length=${textStr.length}`);
-        console.info(`[RokuBridge] json() text=${textStr.substring(0, 150)}`);
+        console.info(`[RokuBridge] json() text=${redactLogString(textStr).substring(0, 150)}`);
 
         try {
           const parsed = JSON.parse(textStr);
           console.info(`[RokuBridge] json() parse SUCCESS`);
           return parsed;
         } catch (parseError: any) {
-          const errMsg = parseError?.message || String(parseError) || 'Unknown';
+          const errMsg = redactLogError(parseError);
           console.info(`[RokuBridge] json() parse FAILED: ${errMsg}`);
-          console.info(`[RokuBridge] json() failed text=${textStr}`);
-          console.error(`[RokuBridge] json() parse error: ${errMsg}`, parseError);
+          console.info(`[RokuBridge] json() failed text=${redactLogString(textStr)}`);
+          console.error(`[RokuBridge] json() parse error: ${errMsg}`);
           throw new Error(`JSON parse error: ${errMsg}`);
         }
       }
@@ -269,17 +271,17 @@ function fetch(url: string | Request, init?: RequestInit): HsPromise<Response> {
     };
     return responseObj as unknown as Response;
   }).catch((error: any) => {
-    const fakeError = {
-      backtrace: error.rethrow_backtrace,
-      message: error.message
-    }
-    console.error(`[RokuBridge] fetch() ERROR :`, error);
-    console.error(`[RokuBridge] fetch() SOURCE :`, fakeError);
+    const safeErrorMessage = redactLogError(error);
+    console.error(`[RokuBridge] fetch() ERROR :`, safeErrorMessage);
+    console.error(`[RokuBridge] fetch() SOURCE :`, {
+      backtrace: error?.rethrow_backtrace,
+      message: safeErrorMessage,
+    });
 
 
     // Safe error logging - avoid logging complex objects
     try {
-      const errMsg = error?.message || String(error) || 'unknown';
+      const errMsg = safeErrorMessage || 'unknown';
       const errNum = error?.number || '?';
       console.error(`[RokuBridge] fetch() failed: ${errMsg} (${errNum})`);
 
@@ -288,14 +290,14 @@ function fetch(url: string | Request, init?: RequestInit): HsPromise<Response> {
           const responseText = error.event.GetString ? String(error.event.GetString()) : '';
           console.info(`[RokuBridge] error event responseText length=${responseText.length}`);
           if (responseText.length > 0) {
-            console.info(`[RokuBridge] error responseText=${responseText.substring(0, 150)}`);
+            console.info(`[RokuBridge] error responseText=${redactLogString(responseText).substring(0, 150)}`);
           }
         } catch (e) {
           console.info(`[RokuBridge] Could not read error event text`);
         }
       }
     } catch (logErr: any) {
-      console.info(`[RokuBridge] Error logging failed: ${logErr?.message || 'unknown'}`);
+      console.info(`[RokuBridge] Error logging failed: ${redactLogError(logErr)}`);
     }
 
     // Check if error has event property (IHsFetchError from HsFetch)
