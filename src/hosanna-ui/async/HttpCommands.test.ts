@@ -706,7 +706,7 @@ describe('HttpCommands', () => {
         httpCommands['complete'] = vi.fn();
 
         const postProcessFn = vi.fn(() => {
-          throw new Error('Post-processing failed');
+          throw new Error('Post-processing failed: pin=1234');
         });
         const command: IAsyncCommand<any> = {
           id: '1',
@@ -735,7 +735,7 @@ describe('HttpCommands', () => {
 
         expect(global.hs_resolveAsyncFunctionPointer).toHaveBeenCalledWith(postProcessFn);
         expect(postProcessFn).toHaveBeenCalledWith(fetchResponse);
-        expect(console.error).toHaveBeenCalledWith('[HTTP] Error in postProcessFunction:', expect.any(Error));
+        expect(console.error).toHaveBeenCalledWith('[HTTP] Error in postProcessFunction:', 'Post-processing failed: pin=[REDACTED]');
         // Request should still complete successfully despite post-processing error
         expect(httpCommands['complete']).toHaveBeenCalledWith({
           id: '1',
@@ -779,7 +779,7 @@ describe('HttpCommands', () => {
         await httpCommands['execute'](command, HttpMethod.GET);
 
         expect(global.hs_resolveAsyncFunctionPointer).toHaveBeenCalledWith(invalidPointer);
-        expect(console.error).toHaveBeenCalledWith('[HTTP] Error in postProcessFunction:', expect.any(Error));
+        expect(console.error).toHaveBeenCalledWith('[HTTP] Error in postProcessFunction:', 'Invalid function pointer');
         // Request should still complete successfully despite resolution error
         expect(httpCommands['complete']).toHaveBeenCalledWith({
           id: '1',
