@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 706" role="img" aria-labelledby="web-coordinate-mapping-title web-coordinate-mapping-desc">
   <title id="web-coordinate-mapping-title">Browser coordinates map back to Hosanna design space</title>
   <desc id="web-coordinate-mapping-desc">Web input subtracts the rendered scene offset and applies independent inverse X and Y scales; deltas use the same scales without the positional offset.</desc>
-  <metadata>{&quot;id&quot;:&quot;web-coordinate-mapping&quot;,&quot;output&quot;:&quot;web-coordinate-mapping&quot;,&quot;renderer&quot;:&quot;flow&quot;,&quot;docs&quot;:[&quot;docs/web-expression-dpi-touch-input.md&quot;],&quot;sources&quot;:[&quot;docs/web-expression-dpi-touch-input.md&quot;,&quot;../hosanna-ui/src/hosanna-bridge-targets/web/lib/web-design-resolution.ts&quot;,&quot;../hosanna-ui/src/hosanna-bridge-targets/web/lib/input/WebMouseInputAdapter.ts&quot;,&quot;../hosanna-ui/src/hosanna-bridge-targets/web/lib/input/WebTouchInputAdapter.ts&quot;,&quot;../hosanna-ui/src/hosanna-bridge-targets/web/lib/input/CollectionViewScrollController.ts&quot;],&quot;reviewedBy&quot;:&quot;DIAGRAM-FOLLOW-UP.md and source-aligned documentation review&quot;,&quot;lastVerified&quot;:&quot;2026-07-25&quot;,&quot;sourceVersion&quot;:&quot;hosanna-ui@c3f1dcaf6a; hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a; hosanna-ui-samples@56bfc411ea; hosanna-transpiler@619d24f6d7; hosanna-ui/extensions/browser@93c5440d183381bf275c2778047c7aab49b6165a&quot;}</metadata>
+  <metadata>{&quot;id&quot;:&quot;web-coordinate-mapping&quot;,&quot;output&quot;:&quot;web-coordinate-mapping&quot;,&quot;renderer&quot;:&quot;flow&quot;,&quot;docs&quot;:[&quot;docs/web-expression-dpi-touch-input.md&quot;],&quot;sources&quot;:[&quot;docs/web-expression-dpi-touch-input.md&quot;,&quot;../hosanna-ui/src/hosanna-bridge-targets/web/lib/web-design-resolution.ts&quot;,&quot;../hosanna-ui/src/hosanna-bridge-targets/web/lib/input/WebMouseInputAdapter.ts&quot;,&quot;../hosanna-ui/src/hosanna-bridge-targets/web/lib/input/WebTouchInputAdapter.ts&quot;,&quot;../hosanna-ui/src/hosanna-bridge-targets/web/lib/input/CollectionViewScrollController.ts&quot;],&quot;reviewedBy&quot;:&quot;DIAGRAM-FOLLOW-UP.md and source-aligned documentation review&quot;,&quot;lastVerified&quot;:&quot;2026-07-25&quot;,&quot;sourceVersion&quot;:&quot;hosanna-ui@f3fff8cdef6778e018c1231bce9926ceb0aac412; hosanna-ui/packages/tools@f3fff8cdef6778e018c1231bce9926ceb0aac412; hosanna-ui-samples@56bfc411ea; hosanna-transpiler@619d24f6d7; hosanna-ui/extensions/browser@f3fff8cdef6778e018c1231bce9926ceb0aac412&quot;}</metadata>
   <defs>
     <marker id="web-coordinate-mapping-arrow-neutral" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8d68b5"/></marker>
 <marker id="web-coordinate-mapping-arrow-primary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#bf92ff"/></marker>
@@ -51,10 +51,10 @@
     <g>
       <rect x="48" y="112" width="352" height="198" rx="16" fill="#2b2140" stroke="#bf92ff" stroke-width="2"/>
       <rect x="48" y="112" width="7" height="198" rx="3.5" fill="#bf92ff"/>
-      <text class="card-title" x="70" y="148" text-anchor="start">Design surface</text>
+      <text class="card-title" x="70" y="148" text-anchor="start">Renderer design size</text>
 
-      <text class="body" x="70" y="181" text-anchor="start">designWidth</text>
-<text class="body" x="70" y="204" text-anchor="start">designHeight</text>
+      <text class="body" x="70" y="181" text-anchor="start">rendererDesign.width</text>
+<text class="body" x="70" y="204" text-anchor="start">rendererDesign.height</text>
     </g>
 
     <g>
@@ -71,9 +71,9 @@
       <rect x="800" y="112" width="7" height="198" rx="3.5" fill="#f4cd73"/>
       <text class="card-title" x="822" y="148" text-anchor="start">Inverse scales</text>
 
-      <text class="body" x="822" y="181" text-anchor="start">scaleX = designWidth</text>
+      <text class="body" x="822" y="181" text-anchor="start">rendererDesign.width</text>
 <text class="body" x="822" y="204" text-anchor="start">÷ rect.width</text>
-<text class="body" x="822" y="227" text-anchor="start">scaleY = designHeight</text>
+<text class="body" x="822" y="227" text-anchor="start">rendererDesign.height</text>
 <text class="body" x="822" y="250" text-anchor="start">÷ rect.height</text>
     </g>
 

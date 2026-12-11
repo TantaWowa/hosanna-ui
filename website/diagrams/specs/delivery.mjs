@@ -1,4 +1,4 @@
-import {diagram} from './helpers.mjs';
+import {diagram, publicFrameworkRevision} from './helpers.mjs';
 
 const debuggerCoreSources = [
   '../hosanna-ui/packages/tools/src/support-tools/command-debugger.ts',
@@ -19,7 +19,7 @@ export const deliveryDiagrams = [
     id: 'runtime-config-resolution',
     lastVerified: '2026-08-14',
     sourceVersion:
-      'hosanna-ui@5d09f5821118696b36c787cba732fc2c63d4ccd6; hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a',
+      `hosanna-ui@${publicFrameworkRevision}; hosanna-ui/packages/tools@${publicFrameworkRevision}`,
     output: 'runtime-config-resolution',
     title: 'Runtime, presentation, metrics, and config resolve separately',
     description:
@@ -428,8 +428,8 @@ export const deliveryDiagrams = [
     columns: 3,
     stages: [
       {
-        title: 'Design surface',
-        lines: ['designWidth', 'designHeight'],
+        title: 'Renderer design size',
+        lines: ['rendererDesign.width', 'rendererDesign.height'],
         role: 'primary',
       },
       {
@@ -439,7 +439,7 @@ export const deliveryDiagrams = [
       },
       {
         title: 'Inverse scales',
-        lines: ['scaleX = designWidth', '÷ rect.width', 'scaleY = designHeight', '÷ rect.height'],
+        lines: ['rendererDesign.width', '÷ rect.width', 'rendererDesign.height', '÷ rect.height'],
         role: 'warning',
       },
       {
@@ -468,7 +468,7 @@ export const deliveryDiagrams = [
   diagram({
     id: 'input-adapter-flow',
     lastVerified: '2026-08-14',
-    sourceVersion: 'hosanna-ui@5d09f5821118696b36c787cba732fc2c63d4ccd6',
+    sourceVersion: `hosanna-ui@${publicFrameworkRevision}`,
     output: 'input-adapter-flow',
     title: 'Platform input becomes canonical events before routing',
     description:
@@ -550,7 +550,7 @@ export const deliveryDiagrams = [
     id: 'first-app-lifecycle',
     lastVerified: '2026-11-14',
     sourceVersion:
-      'hosanna-ui@93c5440d183381bf275c2778047c7aab49b6165a; hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a',
+      `hosanna-ui@${publicFrameworkRevision}; hosanna-ui/packages/tools@${publicFrameworkRevision}`,
     output: 'first-app-lifecycle',
     title: 'From clean checkout to a target package',
     description:
@@ -639,7 +639,7 @@ export const deliveryDiagrams = [
   diagram({
     id: 'hst-run-plan',
     lastVerified: '2026-08-14',
-    sourceVersion: 'hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a',
+    sourceVersion: `hosanna-ui/packages/tools@${publicFrameworkRevision}`,
     output: 'hst-run-plan',
     title: 'HST turns layered selectors into a platform run plan',
     description:
@@ -717,7 +717,7 @@ export const deliveryDiagrams = [
     id: 'platform-delivery-flow',
     lastVerified: '2026-08-14',
     sourceVersion:
-      'hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a; hosanna-ui-samples@41efc1b5a29721ac23994dae78bae3449664afd7',
+      `hosanna-ui/packages/tools@${publicFrameworkRevision}; hosanna-ui-samples@41efc1b5a29721ac23994dae78bae3449664afd7`,
     output: 'platform-delivery-flow',
     title: 'Hosanna output crosses into platform-owned packaging',
     description:
@@ -993,7 +993,7 @@ export const deliveryDiagrams = [
     id: 'sdk-source-lanes',
     lastVerified: '2026-11-14',
     sourceVersion:
-      'hosanna-ui@93c5440d183381bf275c2778047c7aab49b6165a; hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a',
+      `hosanna-ui@${publicFrameworkRevision}; hosanna-ui/packages/tools@${publicFrameworkRevision}`,
     output: 'sdk-source-lanes',
     title: 'npm owns framework versions; HST connects application source paths',
     description:
@@ -1298,7 +1298,7 @@ export const deliveryDiagrams = [
   diagram({
     id: 'platform-support-matrix',
     lastVerified: '2026-08-14',
-    sourceVersion: 'hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a',
+    sourceVersion: `hosanna-ui/packages/tools@${publicFrameworkRevision}`,
     output: 'platform-support-matrix',
     title: 'Develop in the web simulator; deploy to Roku',
     description:

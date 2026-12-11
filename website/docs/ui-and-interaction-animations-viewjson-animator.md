@@ -19,7 +19,7 @@ Key features:
 - Animates one or many SG nodes at once using JSON maps
 - Supports reversing animations and reverse-repeat loops
 - Can start from current renderer values
-- Advances in 16 ms steps while registered with `TimerService`
+- Uses elapsed time and targets 60 Hz while registered with `TimerService`
 
 ### Core API (summary)
 
@@ -43,10 +43,10 @@ sample current fields.
 </Admonition>
 
 <Admonition type="caution" title="Current Option Limits">
-The current implementation stores `delay` and constructor
-`useCurrentState` options but does not read them during ticks. A non-reversing
-animation also stops at its target even when `repeat` is true. Use
-`reverse: true, repeat: true` for a repeating ping-pong animation.
+Use `start(false, true)` to sample current fields. The constructor's
+`useCurrentState` and `delay` options are currently unused. With `repeat: true`,
+a forward animation restarts at the beginning of each cycle. Add `reverse: true`
+to alternate direction.
 </Admonition>
 
 ### Single-view convenience: ViewAnimator

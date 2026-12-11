@@ -11,7 +11,7 @@ import Admonition from '@theme/Admonition';
 
 `HosannaViewAnimator` is a powerful view-level animation system. You provide an `AnimationSpec` describing logical state fields to animate on specific views, and the animator resolves the most efficient renderer fields to drive the animation. It then animates the renderers and persists the final logical state back to the views when complete.
 
-![HosannaViewAnimator resolves logical view fields onto the concrete ViewJsonAnimator engine and persists the target logical state during cleanup](/img/diagrams/view-animation-responsibility-map.svg "diagram:view-animation-responsibility-map")
+![HosannaViewAnimator resolves logical view fields onto the concrete ViewJsonAnimator engine and commits the logical endpoint on natural completion](/img/diagrams/view-animation-responsibility-map.svg "diagram:view-animation-responsibility-map")
 
 You can use it via either:
 
