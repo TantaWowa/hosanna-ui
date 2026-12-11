@@ -51,6 +51,8 @@ describe('log-redaction', () => {
       Authorization: 'Bearer super-secret-jwt-value',
       'X-Api-Key': 'api-key-999',
       Cookie: 'sid=cookie-secret',
+      Location: 'https://example.com/callback#access_token=fixture-token',
+      Referer: 'https://example.com/login?code=fixture-code',
       'Content-Type': 'application/json',
       'JSL-Client-Id': 'client-123',
     });
@@ -59,6 +61,8 @@ describe('log-redaction', () => {
       Authorization: REDACTED_LOG_VALUE,
       'X-Api-Key': REDACTED_LOG_VALUE,
       Cookie: REDACTED_LOG_VALUE,
+      Location: 'https://example.com/callback',
+      Referer: 'https://example.com/login?code=' + REDACTED_LOG_VALUE,
       'Content-Type': 'application/json',
       'JSL-Client-Id': 'client-123',
     });
@@ -115,7 +119,7 @@ describe('log-redaction', () => {
     expect(serialized).toContain('view=home');
 
     expect(redactLogUrl('https://example.com/cb?code=777888&foo=bar#Bearer%20tok')).toBe(
-      `https://example.com/cb?code=${REDACTED_LOG_VALUE}&foo=bar#Bearer%20tok`,
+      `https://example.com/cb?code=${REDACTED_LOG_VALUE}&foo=bar`,
     );
     expect(redactLogString(`Failed with Bearer ${sampleJwt} and password=SecretPass99`)).not.toContain(sampleJwt);
     expect(redactLogString(`Failed with Bearer ${sampleJwt} and password=SecretPass99`)).not.toContain('SecretPass99');
@@ -144,6 +148,29 @@ describe('log-redaction', () => {
     expect(redactLogString(body)).not.toContain('fixture password');
     expect(JSON.stringify(redactLogValue({ body }))).not.toContain('fixture password');
     expect(redactLogString(`invalid JSON: "pin"${whitespace}:${whitespace}"fixture pin"`)).not.toContain('fixture pin');
+  });
+
+  it('omits opaque credential values while preserving other structured log fields', () => {
+    const query = 'mutation { login(password: """fixture block value""") { id } }';
+    const data = { query, operationName: 'SignIn' };
+    expect(JSON.parse(redactLogString(JSON.stringify(data)))).toEqual({
+      query: 'mutation { login(password:' + REDACTED_LOG_VALUE,
+      operationName: 'SignIn',
+    });
+    expect(redactLogString('Set-Cookie: sid=fixture-one; auth=fixture-two')).toBe('Set-Cookie:' + REDACTED_LOG_VALUE);
+  });
+
+  it('logs only the URL sent to the server for OAuth callbacks', () => {
+    const callback = 'https://example.com/callback';
+    expect(redactLogUrl(callback + '#access_token=fixture-token')).toBe(callback);
+    expect(redactLogUrl(callback + '?view=home#access_token=fixture-token')).toBe(callback + '?view=home');
+  });
+
+  it('removes credentials from URL authorities and preserves at-signs in paths', () => {
+    expect(redactLogUrl('https://viewer:fixture@example.com/users/@me?view=home')).toBe(
+      'https://' + REDACTED_LOG_VALUE + '@example.com/users/@me?view=home',
+    );
+    expect(redactLogUrl('/users/@me')).toBe('/users/@me');
   });
 
   it('does not log raw JWT in unpackJWT()', () => {

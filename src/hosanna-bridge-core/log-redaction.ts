@@ -77,7 +77,10 @@ export function redactLogHeaders(
     if (isSensitiveLogKey(key)) {
       result[key] = REDACTED_LOG_VALUE;
     } else if (typeof value === 'string') {
-      result[key] = redactInlineTokens(value);
+      const name = key.toLowerCase();
+      result[key] = name === 'location' || name === 'content-location' || name === 'referer'
+        ? redactLogUrl(value)
+        : redactLogString(value);
     } else {
       result[key] = String(value);
     }
@@ -107,23 +110,31 @@ function redactQueryPart(query: string): string {
   return pairs.join('&');
 }
 
+function redactUrlBase(base: string): string {
+  const scheme = base.indexOf('://');
+  const start = scheme >= 0 ? scheme + 3 : base.indexOf('//') === 0 ? 2 : -1;
+  if (start >= 0) {
+    const slash = base.indexOf('/', start);
+    const authorityEnd = slash < 0 ? base.length : slash;
+    const at = base.substring(start, authorityEnd).lastIndexOf('@');
+    if (at >= 0) {
+      base = base.substring(0, start) + REDACTED_LOG_VALUE + base.substring(start + at);
+    }
+  }
+  return redactInlineTokens(base);
+}
+
 export function redactLogUrl(url: string): string {
   if (typeof url !== 'string' || url.length === 0) {
     return url;
   }
-  const qIndex = url.indexOf('?');
-  if (qIndex < 0) {
-    return redactInlineTokens(url);
-  }
-  const base = url.substring(0, qIndex);
-  const rest = url.substring(qIndex + 1);
-  const hashIndex = rest.indexOf('#');
-  if (hashIndex < 0) {
-    return base + '?' + redactQueryPart(rest);
-  }
-  const query = rest.substring(0, hashIndex);
-  const fragment = rest.substring(hashIndex + 1);
-  return base + '?' + redactQueryPart(query) + '#' + redactInlineTokens(fragment);
+  // Fragments are local to the client. OAuth callbacks can carry credentials there.
+  const hashIndex = url.indexOf('#');
+  const requestUrl = hashIndex < 0 ? url : url.substring(0, hashIndex);
+  const qIndex = requestUrl.indexOf('?');
+  if (qIndex < 0) return redactUrlBase(requestUrl);
+  const base = redactUrlBase(requestUrl.substring(0, qIndex));
+  return base + '?' + redactQueryPart(requestUrl.substring(qIndex + 1));
 }
 
 function redactInlineTokens(value: string): string {
@@ -154,92 +165,41 @@ function skipLogWhitespace(input: string, index: number): number {
 }
 
 function redactTextKeyValues(input: string): string {
-  let out = '';
-  let i = 0;
-  const len = input.length;
-
-  while (i < len) {
-    const ch = input.charAt(i);
+  let index = 0;
+  while (index < input.length) {
+    const ch = input.charAt(index);
+    let key: string;
+    let afterKey: number;
     if (ch === '"' || ch === "'") {
-      const quote = ch;
-      const closeIdx = input.indexOf(quote, i + 1);
-      if (closeIdx > i + 1) {
-        const keyCandidate = input.substring(i + 1, closeIdx);
-        let j = skipLogWhitespace(input, closeIdx + 1);
-        if (j < len && (input.charAt(j) === ':' || input.charAt(j) === '=') && isSensitiveLogKey(keyCandidate)) {
-          const sep = input.charAt(j);
-          j = skipLogWhitespace(input, j + 1);
-          if (j < len && (input.charAt(j) === '"' || input.charAt(j) === "'")) {
-            const valQuote = input.charAt(j);
-            let k = j + 1;
-            while (k < len) {
-              if (input.charAt(k) === '\\' && k + 1 < len) {
-                k += 2;
-                continue;
-              }
-              if (input.charAt(k) === valQuote) break;
-              k++;
-            }
-            out += quote + keyCandidate + quote + sep + valQuote + REDACTED_LOG_VALUE + valQuote;
-            i = k < len ? k + 1 : len;
-            continue;
-          }
-          let k = j;
-          while (k < len && input.charAt(k) !== ',' && input.charAt(k) !== '}' && input.charAt(k) !== ']' && input.charAt(k) !== ' ' && input.charAt(k) !== '&' && input.charAt(k) !== '\n' && input.charAt(k) !== '\r') {
-            k++;
-          }
-          out += quote + keyCandidate + quote + sep + '"' + REDACTED_LOG_VALUE + '"';
-          i = k;
-          continue;
-        }
-      }
-      out += ch;
-      i++;
-      continue;
-    }
-
-    if (isKeyChar(ch) && (i === 0 || !isKeyChar(input.charAt(i - 1)))) {
-      let endKey = i;
-      while (endKey < len && isKeyChar(input.charAt(endKey))) endKey++;
-      const keyCandidate = input.substring(i, endKey);
-      let j = skipLogWhitespace(input, endKey);
-      if (j < len && (input.charAt(j) === '=' || input.charAt(j) === ':') && isSensitiveLogKey(keyCandidate)) {
-        const sep = input.charAt(j);
-        j = skipLogWhitespace(input, j + 1);
-        let k = j;
-        if (k < len && (input.charAt(k) === '"' || input.charAt(k) === "'")) {
-          const valQuote = input.charAt(k);
-          k++;
-          while (k < len) {
-            if (input.charAt(k) === '\\' && k + 1 < len) {
-              k += 2;
-              continue;
-            }
-            if (input.charAt(k) === valQuote) {
-              k++;
-              break;
-            }
-            k++;
-          }
-        } else {
-          while (k < len && input.charAt(k) !== '&' && input.charAt(k) !== ',' && input.charAt(k) !== ';' && input.charAt(k) !== ' ' && input.charAt(k) !== '\n' && input.charAt(k) !== '\r' && input.charAt(k) !== '}' && input.charAt(k) !== ']') {
-            k++;
-          }
-        }
-        out += keyCandidate + sep + REDACTED_LOG_VALUE;
-        i = k;
+      const closingQuote = input.indexOf(ch, index + 1);
+      if (closingQuote < 0) {
+        index++;
         continue;
       }
-      out += keyCandidate;
-      i = endKey;
+      key = input.substring(index + 1, closingQuote);
+      afterKey = closingQuote + 1;
+      // A quoted message may itself contain a credential assignment.
+      index++;
+    } else if (isKeyChar(ch)) {
+      const start = index;
+      index++;
+      while (index < input.length && isKeyChar(input.charAt(index))) index++;
+      key = input.substring(start, index);
+      afterKey = index;
+    } else {
+      index++;
       continue;
     }
 
-    out += ch;
-    i++;
+    const separator = skipLogWhitespace(input, afterKey);
+    const delimiter = input.charAt(separator);
+    if ((delimiter === ':' || delimiter === '=') && isSensitiveLogKey(key)) {
+      // Free-form log text has no reliable value boundary. A credential can span
+      // lines, contain quotes, or include several semicolon-separated cookie values.
+      return input.substring(0, separator + 1) + REDACTED_LOG_VALUE;
+    }
   }
-
-  return out;
+  return input;
 }
 
 export function redactLogString(value: string): string {
@@ -247,10 +207,14 @@ export function redactLogString(value: string): string {
     return value;
   }
   const trimmed = value.trim();
-  if (trimmed.length > 1 && (trimmed.charAt(0) === '{' || trimmed.charAt(0) === '[')) {
+  if (trimmed.length < 2) return value;
+  const first = trimmed.charAt(0);
+  const last = trimmed.charAt(trimmed.length - 1);
+  if ((first === '{' && last === '}') || (first === '[' && last === ']' && trimmed !== REDACTED_LOG_VALUE)) {
     try {
       const parsed = JSON.parse(trimmed);
-      return JSON.stringify(redactLogValue(parsed, 0));
+      // Roku's ParseJson returns invalid when parsing fails.
+      if (parsed && typeof parsed === 'object') return JSON.stringify(redactLogValue(parsed, 0));
     } catch {
       // Fall through to text redaction for truncated or malformed JSON strings.
     }
