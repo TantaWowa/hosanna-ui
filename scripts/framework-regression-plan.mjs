@@ -6,9 +6,11 @@ import { createWriteStream } from 'node:fs';
 import { appendFile, mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createBalancedJourneyShards, listSemanticJourneyFiles } from '../test/rigs/runner/run-semantic-journeys.mjs';
+import { createBalancedJourneyShards, JOURNEY_DURATION_ESTIMATES_SECONDS, listSemanticJourneyFiles } from '../test/rigs/runner/run-semantic-journeys.mjs';
 
 const DEFAULT_SHARDS = 4;
+// Leave room in the 12-minute PR job for install, compilation and evidence upload.
+const FAST_BROWSER_TEST_SECONDS = 300;
 export const DEFAULT_NO_OUTPUT_TIMEOUT_MS = 900_000;
 const INTEGRATION_ROOT = 'test/rigs/integration/';
 
@@ -284,11 +286,21 @@ export function createFrameworkRegressionPlan(changedFiles, { full = false, fast
     if (matchesAny(file, fragmentPerformancePaths)) selected.add('fragment-constraint-performance');
   }
 
-  if (fast && fullBrowserJourneys) browserJourneyFiles.add('smoke/launch.test.ts');
+  const nightlyJourneys = [];
+  if (fast) {
+    for (const file of browserJourneyFiles) {
+      if (JOURNEY_DURATION_ESTIMATES_SECONDS[file] > FAST_BROWSER_TEST_SECONDS) {
+        nightlyJourneys.push(file);
+        browserJourneyFiles.delete(file);
+      }
+    }
+    if (fullBrowserJourneys || nightlyJourneys.length) browserJourneyFiles.add('smoke/launch.test.ts');
+  }
   const browserFiles = fullBrowserJourneys && !fast ? undefined : [...browserJourneyFiles].sort();
   return {
     changedFiles: files,
     full,
+    ...(fast ? { fast, nightlyJourneys } : {}),
     suites: orderedSuites(selected, {
       shards: browserFiles ? Math.min(shards, browserFiles.length) : shards,
       ...(browserFiles ? { files: browserFiles } : {}),
@@ -371,6 +383,7 @@ export function formatFrameworkRegressionPlan(plan, { dryRun = true } = {}) {
       : '';
     lines.push(`  - ${suite.label}${detail}`);
   }
+  if (plan.nightlyJourneys?.length) lines.push('', 'Long journeys covered nightly:', ...plan.nightlyJourneys);
   lines.push('', 'Commands:');
   const commands = createExecutionCommands(plan);
   if (commands.length === 0) lines.push('  (none)');
@@ -595,7 +608,11 @@ export function browserMatrix(plan, availableFiles) {
   // A PR that removes or renames the final selected test still proves startup.
   if (!files.length && availableFiles.includes('smoke/launch.test.ts')) files.push('smoke/launch.test.ts');
   if (!files.length) throw new Error('No runnable browser journeys');
-  return createBalancedJourneyShards(files, DEFAULT_SHARDS).map(shard => shard.files);
+  let groups = createBalancedJourneyShards(files, DEFAULT_SHARDS);
+  while (plan.fast && groups.length < files.length && groups.some(group => group.estimatedSeconds > FAST_BROWSER_TEST_SECONDS)) {
+    groups = createBalancedJourneyShards(files, groups.length + 1);
+  }
+  return groups.map(shard => shard.files);
 }
 
 async function main() {
@@ -618,6 +635,10 @@ async function main() {
   let matrix;
   if (options.browserMatrix || options.matrixShard !== undefined) {
     matrix = browserMatrix(plan, await listSemanticJourneyFiles());
+    if (options.browserMatrix && plan.nightlyJourneys?.length && process.env.GITHUB_STEP_SUMMARY) {
+      await appendFile(process.env.GITHUB_STEP_SUMMARY,
+        'Long journeys covered nightly:\n\n' + plan.nightlyJourneys.map(file => `- \`${file}\``).join('\n') + '\n');
+    }
     if (options.matrixShard !== undefined) {
       const files = matrix[options.matrixShard - 1];
       if (!files) throw new Error('Browser matrix shard is outside the selected plan');

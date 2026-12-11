@@ -26,7 +26,7 @@ const TEST_PORT_DEFAULTS = {
   HS_TEST_ASSET_PORT: 6184,
 };
 // File durations from hosted regression job 149907074947. Balance wall time across VMs.
-const JOURNEY_DURATION_ESTIMATES_SECONDS = {
+export const JOURNEY_DURATION_ESTIMATES_SECONDS = {
   'certification/platform-certification.test.ts': 224,
   'collection/audio-guide-initial-focus.test.ts': 169,
   'collection/epg-data-refresh.test.ts': 27,

@@ -297,3 +297,13 @@ test('CI partitions every live journey exactly once, with no empty shards', () =
   assert.throws(() => parseArguments(['--fast', '--full']), /different lanes/);
   assert.throws(() => parseArguments(['--matrix-shard=0']), /positive index/);
 });
+
+test('a changed stress journey longer than the fast budget gets a smoke check and a named nightly deferral', () => {
+  const slow = 'collection/focus-transitions.test.ts';
+  const files = ['test/rigs/integration/' + slow];
+  const fast = createFrameworkRegressionPlan(files, { fast: true });
+  assert.deepEqual(fast.nightlyJourneys, [slow]);
+  assert.deepEqual(browserMatrix(fast, [slow, 'smoke/launch.test.ts']), [['smoke/launch.test.ts']]);
+  assert.match(formatFrameworkRegressionPlan(fast), /Long journeys covered nightly:/);
+  assert.deepEqual(browserMatrix(createFrameworkRegressionPlan([], { full: true }), [slow]).flat(), [slow]);
+});

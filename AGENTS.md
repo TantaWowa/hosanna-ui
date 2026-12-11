@@ -135,7 +135,8 @@ Keep pull-request regression work change-scoped. Use `npm run regressions:plan -
 
 Routine PRs use the fast browser plan, including PRs labeled `ci:fast` after
 opening. Preview it with `npm run regressions:plan -- --fast --base=<ref> --head=<ref>`.
-Runtime changes run the launch smoke and any changed browser journeys. The full
+Runtime changes run the launch smoke and changed browser journeys. Changed journey
+files measured above five minutes run nightly and appear in the PR plan summary. The full
 journey and Web benchmark suites run nightly or by manual Nightly Build dispatch.
 PR browser shards run on separate machines. The build, scoped contracts and Web
 benchmark start after the proof and scope check. The `ci:fast` budget is 12
