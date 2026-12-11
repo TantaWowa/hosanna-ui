@@ -6,6 +6,7 @@ import { createWriteStream } from 'node:fs';
 import { appendFile, mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createBalancedJourneyShards, listSemanticJourneyFiles } from '../test/rigs/runner/run-semantic-journeys.mjs';
 
 const DEFAULT_SHARDS = 4;
 export const DEFAULT_NO_OUTPUT_TIMEOUT_MS = 900_000;
@@ -50,6 +51,7 @@ const fragmentPerformancePaths = [
 const fullMatrixFiles = new Set([
   '.github/workflows/ci.yml',
   '.github/workflows/framework-regressions.yml',
+  '.github/workflows/browser-journeys.yml',
   '.github/workflows/nightly.yml',
   'scripts/framework-regression-plan.mjs',
 ]);
@@ -222,7 +224,7 @@ function orderedSuites(selected, browserJourneyDetails = {}) {
       : { ...suite });
 }
 
-export function createFrameworkRegressionPlan(changedFiles, { full = false, shards = DEFAULT_SHARDS } = {}) {
+export function createFrameworkRegressionPlan(changedFiles, { full = false, fast = false, shards = DEFAULT_SHARDS } = {}) {
   const files = [...new Set(changedFiles)].sort();
   const selected = new Set(full ? allSuiteIds : []);
   let fullBrowserJourneys = full;
@@ -282,7 +284,8 @@ export function createFrameworkRegressionPlan(changedFiles, { full = false, shar
     if (matchesAny(file, fragmentPerformancePaths)) selected.add('fragment-constraint-performance');
   }
 
-  const browserFiles = fullBrowserJourneys ? undefined : [...browserJourneyFiles].sort();
+  if (fast && fullBrowserJourneys) browserJourneyFiles.add('smoke/launch.test.ts');
+  const browserFiles = fullBrowserJourneys && !fast ? undefined : [...browserJourneyFiles].sort();
   return {
     changedFiles: files,
     full,
@@ -379,6 +382,7 @@ export function createGitHubOutputs(plan) {
   const selected = new Set(plan.suites.map(({ id }) => id));
   return {
     matched: String(selected.size > 0),
+    contract_suite_ids: [...selected].filter(id => id !== 'browser-semantic-journeys').join(','),
     selected_suite_ids: plan.suites.map(({ id }) => id).join(','),
     ...Object.fromEntries(allSuiteIds.map((id) => [id.replaceAll('-', '_'), String(selected.has(id))])),
   };
@@ -405,6 +409,9 @@ export function parseArguments(argv, runnerEnvironment = process.env.RUNNER_ENVI
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === '--run') options.run = true;
+    else if (argument === '--fast') options.fast = true;
+    else if (argument === '--browser-matrix') options.browserMatrix = true;
+    else if (argument.startsWith('--matrix-shard=')) options.matrixShard = Number(argument.slice('--matrix-shard='.length));
     else if (argument === '--full') options.full = true;
     else if (argument === '--web-performance') options.webPerformance = true;
     else if (argument.startsWith('--project-actions-matched=')) {
@@ -435,6 +442,11 @@ export function parseArguments(argv, runnerEnvironment = process.env.RUNNER_ENVI
   }
   if (options.projectActionsMatched !== undefined && !options.webPerformance) {
     throw new Error('--project-actions-matched requires --web-performance');
+  }
+  if (options.full && options.fast) throw new Error('--full and --fast select different lanes');
+  if (options.matrixShard !== undefined && (!Number.isSafeInteger(options.matrixShard) || options.matrixShard < 1 ||
+      options.onlySuites.length !== 1 || options.onlySuites[0] !== 'browser-semantic-journeys')) {
+    throw new Error('--matrix-shard requires a positive index and --only-suite=browser-semantic-journeys');
   }
   const requiresChangedFiles = !options.full && options.files.length === 0 && options.suites.length === 0;
   if (requiresChangedFiles && (!options.base || !options.head)) {
@@ -576,6 +588,16 @@ async function runSuiteWithEvidence(plan, suite, environment = process.env) {
   }
 }
 
+export function browserMatrix(plan, availableFiles) {
+  const journey = plan.suites.find(({ id }) => id === 'browser-semantic-journeys');
+  if (!journey) return [];
+  const files = journey.files ? journey.files.filter(file => availableFiles.includes(file)) : availableFiles;
+  // A PR that removes or renames the final selected test still proves startup.
+  if (!files.length && availableFiles.includes('smoke/launch.test.ts')) files.push('smoke/launch.test.ts');
+  if (!files.length) throw new Error('No runnable browser journeys');
+  return createBalancedJourneyShards(files, DEFAULT_SHARDS).map(shard => shard.files);
+}
+
 async function main() {
   const options = parseArguments(process.argv.slice(2));
   let plan;
@@ -588,10 +610,19 @@ async function main() {
     const files = options.full
       ? []
       : options.files.length > 0 ? options.files : changedFilesBetween(options.base, options.head);
-    plan = createFrameworkRegressionPlan(files, { full: options.full, shards: options.shards });
+    plan = createFrameworkRegressionPlan(files, { full: options.full, fast: options.fast, shards: options.shards });
   }
   if (options.onlySuites.length > 0) {
     plan = filterFrameworkRegressionPlan(plan, options.onlySuites);
+  }
+  let matrix;
+  if (options.browserMatrix || options.matrixShard !== undefined) {
+    matrix = browserMatrix(plan, await listSemanticJourneyFiles());
+    if (options.matrixShard !== undefined) {
+      const files = matrix[options.matrixShard - 1];
+      if (!files) throw new Error('Browser matrix shard is outside the selected plan');
+      plan = { ...plan, suites: [{ ...plan.suites[0], files, shards: 1 }] };
+    }
   }
   process.stdout.write(options.json
     ? `${JSON.stringify(plan, undefined, 2)}\n`
@@ -600,6 +631,7 @@ async function main() {
   if (options.githubOutput) {
     if (!process.env.GITHUB_OUTPUT) throw new Error('GITHUB_OUTPUT is required with --github-output');
     const outputs = options.webPerformance ? createWebPerformanceGitHubOutputs(plan) : createGitHubOutputs(plan);
+    if (matrix) outputs.browser_shards = JSON.stringify(matrix.map((_, index) => index + 1));
     await appendFile(process.env.GITHUB_OUTPUT, [
       ...Object.entries(outputs).map(([name, value]) => `${name}=${value}`),
       '',

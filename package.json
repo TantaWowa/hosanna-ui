@@ -51,6 +51,7 @@
     "perf:compare": "node test/performance/compare-results.mjs",
     "perf:list": "node test/performance/runner/list-scenarios.mjs",
     "perf:web": "node test/performance/runner/run-vertical-suite.mjs web",
+    "perf:web:pr": "npm run perf:web -- --scenario=cv-vertical-longpress-fixed",
     "perf:web:horizontal": "node test/performance/runner/run-vertical-suite.mjs web --group=horizontal",
     "perf:web:vertical": "node test/performance/runner/run-vertical-suite.mjs web --group=vertical",
     "regression:collectionView": "npm run perf:web",

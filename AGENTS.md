@@ -133,6 +133,15 @@ For changes that affect generated metadata, run `npm run generate` first. For ru
 
 Keep pull-request regression work change-scoped. Use `npm run regressions:plan -- --base=<ref> --head=<ref>` to inspect the repository-owned dry plan, and `npm run regressions:run -- --base=<ref> --head=<ref>` to execute it. Reserve the unconditional `test:framework-regressions:ci` bundle for scheduled or manually dispatched full validation.
 
+Routine PRs use the fast browser plan, including PRs labeled `ci:fast` after
+opening. Preview it with `npm run regressions:plan -- --fast --base=<ref> --head=<ref>`.
+Runtime changes run the launch smoke and any changed browser journeys. The full
+journey and Web benchmark suites run nightly or by manual Nightly Build dispatch.
+PR browser shards run on separate machines. The build, scoped contracts and Web
+benchmark start after the proof and scope check. The `ci:fast` budget is 12
+minutes per active framework job. Performance-sensitive changes still require
+review of the PR benchmark.
+
 Parallel self-hosted jobs must allocate exclusive ports and similar machine-local resources per concurrent job. Browser shards cannot collide with each other or another runner. Add or update a CI wiring contract that proves unrelated changes skip an expensive suite, relevant changes select it, and concurrent allocations cannot collide before widening a pull-request workflow.
 
 ## Coding Notes

@@ -18,7 +18,7 @@ test('the root exposes dry, selected, and full regression commands', async () =>
   assert.doesNotMatch(manifest.scripts['test:perf:ci-safe'], /FragmentConstraints\.ab|perf:web|baseline|compare/);
 });
 
-test('regular CI keeps generic work hosted, delegates browser journeys, and keeps nightly in one job', async () => {
+test('regular CI keeps generic work hosted, delegates browser journeys, and shards nightly browser work', async () => {
   const ci = await readFile(path.join(repositoryRoot, '.github/workflows/ci.yml'), 'utf8');
   const regressionWorkflow = await readFile(
     path.join(repositoryRoot, '.github/workflows/framework-regressions.yml'),
@@ -32,10 +32,11 @@ test('regular CI keeps generic work hosted, delegates browser journeys, and keep
   assert.match(ci, /  web-performance:\n[\s\S]*?runs-on: ubuntu-latest/);
   assert.doesNotMatch(nightly, /uses: \.\/\.github\/workflows\/framework-regressions\.yml/);
   const nightlyJobs = nightly.slice(nightly.indexOf('\njobs:\n') + '\njobs:\n'.length);
-  assert.equal([...nightlyJobs.matchAll(/^  [a-z][a-z-]+:\s*$/gm)].length, 1);
+  assert.equal([...nightlyJobs.matchAll(/^  [a-z][a-z-]+:\s*$/gm)].length, 2);
   assert.match(regressionWorkflow, /runs-on: .*mac-studio.*macos-15-intel/);
   assert.match(regressionWorkflow, /npm run test:framework-regression-planner/);
-  assert.match(regressionWorkflow, /node test\/rigs\/runner\/allocate-ci-ports\.mjs/);
+  const browsers = await readFile(path.join(repositoryRoot, '.github/workflows/browser-journeys.yml'), 'utf8');
+  assert.match(browsers, /node test\/rigs\/runner\/allocate-ci-ports\.mjs/);
   assert.equal([...regressionWorkflow.matchAll(/uses: actions\/checkout@v4/g)].length, 1);
   assert.match(regressionWorkflow, /materialize-runtime\.mjs --keep --github-env/);
   assert.match(nightly, /materialize-runtime\.mjs --keep --github-env/);

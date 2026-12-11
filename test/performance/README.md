@@ -364,28 +364,26 @@ tree and production source contain no benchmark instrumentation.
 
 ## CI coverage
 
-The main CI workflow selects Web performance work after the existing build job
-passes. Comparisons do not apply an automatic performance threshold:
+The main CI workflow selects Web performance work in parallel with the framework build. Comparisons do not apply an automatic performance threshold:
 
 - Changes to shared/Web runtime or benchmark inputs run
   `cv-vertical-longpress-fixed` as the minimum check because it
   exercises multiple row types, sticky behavior, a CustomView hero,
   supplementary headers, and vertical recycling in one journey.
-- Changes matching the `prScopeRules` entry in `hst.json` run all registered
-  Web scenarios. This includes CollectionView, BaseView, ViewFragment, the
+- Changes matching the `prScopeRules` entry in `hst.json` require a reviewer to acknowledge the PR benchmark. Nightly runs the full Web suite. This includes CollectionView, BaseView, ViewFragment, the
   benchmark host, and the measured manager/decorator/virtual SceneGraph paths.
 - When no project rule matches, unrelated documentation, unit tests, rig-only
   changes, and isolated native changes skip the comparison and browser setup.
   `scripts/framework-regression-plan.mjs --web-performance` selects this fallback;
-  HST remains responsible for matching configured full-suite rules.
+  HST remains responsible for matching configured review rules.
 - The pull request base SHA is used as the baseline, so the comparison measures
   the proposed framework source against the exact base of the PR.
 - CI fails when the benchmark cannot build, launch, or produce valid samples.
   Performance differences still require human review.
 - The check is named `Web performance`, publishes its selection and comparison
-  reports to the workflow summary, and emits a warning when full-suite results
+  reports to the workflow summary, and emits a warning when PR results
   need review.
-- When project rules select the full suite, CI adds the
+- When project rules require review, CI adds the
   `performance-review-required` label, creates or updates one PR comment linking
   reviewers to the workflow summary, and publishes a pending commit
   status named `Performance results reviewed`. Any human reviewer who was
@@ -397,10 +395,10 @@ passes. Comparisons do not apply an automatic performance threshold:
   the measurements completed do not satisfy the gate. Repository administrators
   must configure this status as a required check to enforce acknowledgment
   before merge.
-- PRs that do not match a full-suite rule publish the same status as successful
+- PRs that do not match a review rule publish the same status as successful
   with `Full performance review is not required for these changes`, so making
   the status globally required does not block the minimum or skipped path.
-  An earlier full-suite comment and label are cleared for the new revision so
+  An earlier performance review comment and label are cleared for the new revision so
   subsequent review events cannot restore an obsolete acknowledgment requirement.
 - Reviewer approvals are handled by the separate
   `Performance review acknowledgment` workflow, keeping review events from
@@ -416,8 +414,7 @@ Roku remains a controlled-device workflow and is not part of general CI.
 File-change activation is project configuration, not framework-specific CI
 code. Rules live under `prScopeRules` in `hst.json` and are evaluated by
 `hst ci:project-actions`. The command prints the changed files, matched rules,
-and selected actions. CI runs either the minimum scenario or the matched full
-suite, so the benchmark is not run twice for one revision comparison.
+and selected actions. CI runs either the minimum scenario or the matched project action, so the benchmark is not run twice for one revision comparison.
 
 To inspect the selection locally without running it:
 
