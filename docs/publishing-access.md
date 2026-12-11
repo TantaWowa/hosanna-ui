@@ -20,13 +20,28 @@ Verify protection rules in the public repository after cutover. CODEOWNERS and t
 
 ## Runner access before public pull requests
 
-The public repository uses GitHub-hosted runners, including macOS for browser
-regressions and nightly checks. Forks can edit workflow files in a pull request.
-Before creating the public repository, open organization **Settings → Actions →
-Runner groups**. Keep self-hosted groups private or select only the repositories
-that need them. Check inherited enterprise groups too. Leave the public
-repository out of those groups and its repository-level runner list empty.
-[GitHub runner group access](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/manage-access)
+The public repository uses standard GitHub-hosted runners. Keep its
+repository-level runner list empty and its runner groups private. The public
+repository's trusted default-branch workflow can dispatch same-repository
+member PR browser tests to `TantaWowa/hosanna-ui-private`. Both the PR author
+and the account that opens or updates it must be active TantaWowa members.
+The private workflow validates the PR number, head, base and merge parents
+before starting a Mac Studio. The protected dispatch job reads only trusted
+default-branch code. [GitHub runner group access](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/manage-access)
+
+Install the private Member CI GitHub App on `hosanna-ui-private` only. Its
+repository Actions permission is write. Its organization members and self-hosted
+runner permissions are read. On the public repo, restrict the
+`member-ci-dispatch` environment to the `main` branch. Store the App ID in
+its `MEMBER_CI_APP_ID` variable and its key in the `MEMBER_CI_APP_KEY` secret.
+Set the private repo's `MEMBER_CI_APP_LOGIN` variable to the App's bot login.
+Enable the public repo's `MEMBER_CI_ENABLED=true` after both workflows are on
+`main` and the private runner group has online `hosanna-member-ci` runners.
+
+Forks and nonmembers use hosted browser shards. Hosted shards also take over
+when the private dispatch is disabled or no Mac can start the work. A private
+test failure fails the PR browser check. Each shard verifies and uploads its
+own evidence.
 
 From an account with runner-administration read access, confirm both counts
 are zero for the new public repository before accepting pull requests.

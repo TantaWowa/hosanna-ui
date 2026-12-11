@@ -16,32 +16,23 @@ jobs:
   proof-artifacts:
     name: No committed proof artifacts
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 3
+    outputs:
+      framework_build: ${{ steps.scope.outputs.framework_build }}
+      framework_regressions: ${{ steps.scope.outputs.framework_regressions }}
+      web_performance: ${{ steps.scope.outputs.web_performance }}
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Reject committed proof artifacts
         run: python3 scripts/check-proof-artifacts.py
 
-  build:
-    needs: proof-artifacts
-    runs-on: ubuntu-latest
-    outputs:
-      framework_regressions: ${{ steps.scope.outputs.framework_regressions }}
-      web_performance: ${{ steps.scope.outputs.web_performance }}
-
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version-file: '.nvmrc'
-          cache: npm
-
       - name: Select validation scope before installation
         id: scope
         env:
@@ -49,26 +40,37 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
         run: node scripts/monorepo.mjs plan --root --base="$BASE_SHA" --head="$HEAD_SHA"
 
+  build:
+    needs: proof-artifacts
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ contains(github.event.pull_request.labels.*.name, 'ci:fast') && 12 || 15 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+
       - name: Install dependencies
-        if: steps.scope.outputs.framework_build == 'true'
+        if: needs.proof-artifacts.outputs.framework_build == 'true'
         run: npm ci --no-audit --no-fund --cache ~/.npm
         env:
           NODE_OPTIONS: '--max-old-space-size=4096'
 
       - name: Build and link the candidate monorepo toolchain
-        if: steps.scope.outputs.framework_build == 'true'
+        if: needs.proof-artifacts.outputs.framework_build == 'true'
         run: npm run monorepo:bootstrap
 
       - name: Run strict SDK consumer smoke test
-        if: steps.scope.outputs.framework_build == 'true'
+        if: needs.proof-artifacts.outputs.framework_build == 'true'
         run: npm run test:strict-sdk-consumer
 
       - name: Run linter
-        if: steps.scope.outputs.framework_build == 'true'
+        if: needs.proof-artifacts.outputs.framework_build == 'true'
         run: npm run lint
 
       - name: Run tests
-        if: steps.scope.outputs.framework_build == 'true'
+        if: needs.proof-artifacts.outputs.framework_build == 'true'
         # Keep the hosted validation job within a predictable memory envelope.
         # Local macOS runs keep the leaf runner's four-worker default.
         run: npm test
@@ -77,21 +79,23 @@ jobs:
 
   framework-regressions:
     name: Framework regressions
-    needs: build
+    permissions:
+      contents: read
+      statuses: read
+    needs: proof-artifacts
     uses: ./.github/workflows/framework-regressions.yml
     with:
       full: false
-      selected: ${{ needs.build.outputs.framework_regressions == 'true' }}
+      selected: ${{ needs.proof-artifacts.outputs.framework_regressions == 'true' }}
       base_sha: ${{ github.event.pull_request.base.sha }}
       head_sha: ${{ github.sha }}
 
   web-performance:
     name: Web performance
-    needs: build
+    needs: proof-artifacts
     runs-on: ubuntu-latest
-    # The full suite runs nine scenarios with four captures each. A clean
-    # capture retry must not turn a valid run into a job-level timeout.
-    timeout-minutes: 90
+    # Runs alongside the build and browser checks. Preserve the performance review gate.
+    timeout-minutes: ${{ contains(github.event.pull_request.labels.*.name, 'ci:fast') && 12 || 15 }}
     outputs:
       full-suite-matched: ${{ steps.actions.outputs.matched }}
     env:
@@ -109,18 +113,18 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        if: needs.build.outputs.web_performance == 'true'
+        if: needs.proof-artifacts.outputs.web_performance == 'true'
         run: npm ci --no-audit --no-fund --cache ~/.npm
         env:
           NODE_OPTIONS: '--max-old-space-size=4096'
 
       - name: Build and link the candidate monorepo toolchain
-        if: needs.build.outputs.web_performance == 'true'
+        if: needs.proof-artifacts.outputs.web_performance == 'true'
         run: npm run monorepo:bootstrap
 
       - name: Select project actions
         id: actions
-        if: needs.build.outputs.web_performance == 'true'
+        if: needs.proof-artifacts.outputs.web_performance == 'true'
         run: npx hst ci:project-actions --base="$PERF_BASE_SHA" --head="$GITHUB_SHA"
 
       - name: Select Web performance work
@@ -140,7 +144,7 @@ jobs:
               echo
               echo "A successful check means the benchmark produced valid measurements. It does **not** mean every performance difference is acceptable."
               echo
-              echo "- **Suite:** Full CollectionView Web suite"
+              echo "- **Suite:** cv-vertical-longpress-fixed"
               echo "- **Reason:** Matched project rules: $MATCHED_RULES"
               echo "- **Baseline:** \`$PERF_BASE_SHA\`"
               echo "- **Candidate:** \`$GITHUB_SHA\`"
@@ -286,9 +290,9 @@ jobs:
             ${createStateMarker(reviewState)}
             ## ⚠️ Performance review required
 
-            The full CollectionView Web performance suite completed successfully.
+            The PR benchmark \`cv-vertical-longpress-fixed\` completed. The full suite runs nightly.
 
-            A successful check means the benchmark produced valid measurements; it does **not** mean every performance difference is acceptable.
+            Review the baseline and candidate measurements before approving.
 
             Open the workflow run and select **Summary** to review the scenario overview and expandable metric tables. The command log is intended only for troubleshooting.
 
