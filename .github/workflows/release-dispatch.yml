@@ -4,12 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       release_type:
-        description: Version increment for the release from the current main tip (patch or minor)
+        description: Version increment for the release from the current main tip
         required: true
         type: choice
         options:
           - patch
           - minor
+          - major
         default: patch
 
 permissions:
@@ -27,9 +28,9 @@ jobs:
           RELEASE_TYPE: ${{ inputs.release_type }}
         run: |
           case "${RELEASE_TYPE}" in
-            patch|minor) ;;
+            patch|minor|major) ;;
             *)
-              echo "::error::release_type must be patch or minor, got '${RELEASE_TYPE}'"
+              echo "::error::release_type must be patch, minor, or major, got '${RELEASE_TYPE}'"
               exit 1
               ;;
           esac
