@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   DEFAULT_NO_OUTPUT_TIMEOUT_MS,
   changedFilesBetween,
+  browserMatrix,
   createExecutionCommands,
   createFrameworkRegressionPlan,
   createGitHubOutputs,
@@ -254,7 +255,7 @@ test('GitHub outputs expose only the retained regression jobs', () => {
   const skipped = createGitHubOutputs(createFrameworkRegressionPlan(['docs/README.md']));
   assert.equal(skipped.matched, 'false');
   assert.equal(skipped.selected_suite_ids, '');
-  assert.ok(Object.entries(skipped).every(([name, value]) => name === 'selected_suite_ids' || value === 'false'));
+  assert.ok(Object.entries(skipped).every(([name, value]) => ['selected_suite_ids', 'contract_suite_ids'].includes(name) || value === 'false'));
 });
 
 test('hosted runners launch one browser at a time while explicit shard counts take precedence', () => {
@@ -268,4 +269,41 @@ test('change selection requires revisions while direct and full plans do not', (
   assert.throws(() => parseArguments(['--base=', '--head=']), /--base and --head must be non-empty/);
   assert.equal(parseArguments(['--full', '--base=', '--head=']).full, true);
   assert.deepEqual(parseArguments(['--suite=roku-production-build', '--base=', '--head=']).suites, ['roku-production-build']);
+});
+
+test('fast PRs run changed journeys and the launch smoke for shared runtime changes', () => {
+  const runtime = 'src/hosanna-list/CollectionView.ts';
+  const focused = 'collection/pinned-header-wake.test.ts';
+  const journey = (files, options) => createFrameworkRegressionPlan(files, options).suites.find(
+    ({ id }) => id === 'browser-semantic-journeys',
+  );
+  assert.deepEqual(journey([runtime], { fast: true }).files, ['smoke/launch.test.ts']);
+  assert.deepEqual(journey([runtime, 'test/rigs/integration/' + focused], { fast: true }).files,
+    [focused, 'smoke/launch.test.ts']);
+  assert.deepEqual(journey(['test/rigs/integration/' + focused], { fast: true }).files, [focused]);
+  assert.equal(journey(['docs/README.md'], { fast: true }), undefined);
+  assert.equal(journey([], { full: true }).files, undefined);
+});
+
+test('CI partitions every live journey exactly once, with no empty shards', () => {
+  const available = ['smoke/launch.test.ts', ...Array.from({ length: 35 }, (_, i) => `group/${i}.test.ts`)];
+  const full = createFrameworkRegressionPlan([], { full: true });
+  const matrix = browserMatrix(full, available);
+  assert.equal(matrix.length, 4);
+  assert.deepEqual(matrix.flat().sort(), [...available].sort());
+  const removed = createFrameworkRegressionPlan(['test/rigs/integration/old.test.ts'], { fast: true });
+  assert.deepEqual(browserMatrix(removed, available), [['smoke/launch.test.ts']]);
+  assert.deepEqual(browserMatrix(createFrameworkRegressionPlan(['docs/change.md'], { fast: true }), available), []);
+  assert.throws(() => parseArguments(['--fast', '--full']), /different lanes/);
+  assert.throws(() => parseArguments(['--matrix-shard=0']), /positive index/);
+});
+
+test('a changed stress journey longer than the fast budget gets a smoke check and a named nightly deferral', () => {
+  const slow = 'collection/focus-transitions.test.ts';
+  const files = ['test/rigs/integration/' + slow];
+  const fast = createFrameworkRegressionPlan(files, { fast: true });
+  assert.deepEqual(fast.nightlyJourneys, [slow]);
+  assert.deepEqual(browserMatrix(fast, [slow, 'smoke/launch.test.ts']), [['smoke/launch.test.ts']]);
+  assert.match(formatFrameworkRegressionPlan(fast), /Long journeys covered nightly:/);
+  assert.deepEqual(browserMatrix(createFrameworkRegressionPlan([], { full: true }), [slow]).flat(), [slow]);
 });

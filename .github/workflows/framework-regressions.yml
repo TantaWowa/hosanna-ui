@@ -31,12 +31,23 @@ env:
   NODE_OPTIONS: '--max-old-space-size=8000'
 
 jobs:
+  browser-journeys:
+    if: inputs.full || inputs.selected
+    permissions:
+      contents: read
+      statuses: read
+    uses: ./.github/workflows/browser-journeys.yml
+    with:
+      source_sha: ${{ inputs.head_sha || github.sha }}
+      base_sha: ${{ inputs.base_sha }}
+      full: ${{ inputs.full }}
+
   run:
     name: Selected framework regressions
     if: inputs.full || inputs.selected
     # A private same-repository PR may use the persistent browser cache.
     runs-on: ${{ fromJSON(github.event.repository.private && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && '["self-hosted","mac-studio"]' || '["macos-15-intel"]') }}
-    timeout-minutes: 180
+    timeout-minutes: ${{ inputs.full && 180 || contains(github.event.pull_request.labels.*.name, 'ci:fast') && 12 || 15 }}
     env:
       HSC_CACHE_DIR: ${{ github.workspace }}/.hsc-cache-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
       HS_REGRESSION_EVIDENCE_ROOT: ${{ github.workspace }}/test-results/framework-regression-evidence
@@ -76,11 +87,11 @@ jobs:
         run: npm run test:framework-regression-planner
 
       - name: Install root dependencies once
-        if: steps.regressions.outputs.matched == 'true'
+        if: steps.regressions.outputs.contract_suite_ids != ''
         run: npm ci --no-audit --no-fund --cache ~/.npm
 
       - name: Build and link the candidate monorepo toolchain
-        if: steps.regressions.outputs.matched == 'true'
+        if: steps.regressions.outputs.contract_suite_ids != ''
         run: npm run monorepo:bootstrap
 
       - name: Install rig dependencies once
@@ -97,64 +108,48 @@ jobs:
       - name: Prepare one shared journey runtime
         if: >-
           steps.regressions.outputs.web_production_build == 'true' ||
-          steps.regressions.outputs.roku_production_build == 'true' ||
-          steps.regressions.outputs.browser_semantic_journeys == 'true'
+          steps.regressions.outputs.roku_production_build == 'true'
         run: TMPDIR="$RUNNER_TEMP" node test/rigs/runner/materialize-runtime.mjs --keep --github-env
-
-      - name: Allocate runner ports once
-        id: ports
-        if: >-
-          steps.regressions.outputs.browser_semantic_journeys == 'true'
-        run: node test/rigs/runner/allocate-ci-ports.mjs "$RUNNER_NAME" >> "$GITHUB_ENV"
 
       - name: Private rig contracts
         id: private_rig_contracts
         if: steps.regressions.outputs.private_rig_contracts == 'true'
-        run: npm run regressions:run -- --base="$REGRESSION_BASE_SHA" --head="$REGRESSION_HEAD_SHA" --shards=1 --only-suite=private-rig-contracts $REGRESSION_FULL_ARG
+        run: npm run regressions:run -- --base="$REGRESSION_BASE_SHA" --head="$REGRESSION_HEAD_SHA" --shards=1 --only-suite=private-rig-contracts ${REGRESSION_FULL_ARG:+"$REGRESSION_FULL_ARG"}
 
       - name: Rig unit tests
         id: rig_unit_tests
         if: ${{ !cancelled() && steps.regressions.outputs.rig_unit_tests == 'true' }}
-        run: npm run regressions:run -- --base="$REGRESSION_BASE_SHA" --head="$REGRESSION_HEAD_SHA" --shards=1 --only-suite=rig-unit-tests $REGRESSION_FULL_ARG
+        run: npm run regressions:run -- --base="$REGRESSION_BASE_SHA" --head="$REGRESSION_HEAD_SHA" --shards=1 --only-suite=rig-unit-tests ${REGRESSION_FULL_ARG:+"$REGRESSION_FULL_ARG"}
 
       - name: Web production build
         id: web_production_build
         if: ${{ !cancelled() && steps.regressions.outputs.web_production_build == 'true' }}
-        run: npm run regressions:run -- --base="$REGRESSION_BASE_SHA" --head="$REGRESSION_HEAD_SHA" --shards=1 --only-suite=web-production-build $REGRESSION_FULL_ARG
+        run: npm run regressions:run -- --base="$REGRESSION_BASE_SHA" --head="$REGRESSION_HEAD_SHA" --shards=1 --only-suite=web-production-build ${REGRESSION_FULL_ARG:+"$REGRESSION_FULL_ARG"}
 
       - name: Roku production build
         id: roku_production_build
         if: ${{ !cancelled() && steps.regressions.outputs.roku_production_build == 'true' }}
-        run: npm run regressions:run -- --base="$REGRESSION_BASE_SHA" --head="$REGRESSION_HEAD_SHA" --shards=1 --only-suite=roku-production-build $REGRESSION_FULL_ARG
-
-      - name: Browser semantic journeys
-        id: browser_semantic_journeys
-        if: ${{ !cancelled() && steps.regressions.outputs.browser_semantic_journeys == 'true' && steps.ports.outcome == 'success' }}
-        run: npm run regressions:run -- --base="$REGRESSION_BASE_SHA" --head="$REGRESSION_HEAD_SHA" --only-suite=browser-semantic-journeys $REGRESSION_FULL_ARG
-        env:
-          HS_TEST_HEADED: '0'
-          HS_TEST_VIDEO: '1'
-          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.tool_cache }}/playwright
+        run: npm run regressions:run -- --base="$REGRESSION_BASE_SHA" --head="$REGRESSION_HEAD_SHA" --shards=1 --only-suite=roku-production-build ${REGRESSION_FULL_ARG:+"$REGRESSION_FULL_ARG"}
 
       - name: CollectionView runtime contracts
         id: collection_view_runtime_contracts
         if: ${{ !cancelled() && steps.regressions.outputs.collection_view_runtime_contracts == 'true' }}
-        run: npm run regressions:run -- --base="$REGRESSION_BASE_SHA" --head="$REGRESSION_HEAD_SHA" --shards=1 --only-suite=collection-view-runtime-contracts $REGRESSION_FULL_ARG
+        run: npm run regressions:run -- --base="$REGRESSION_BASE_SHA" --head="$REGRESSION_HEAD_SHA" --shards=1 --only-suite=collection-view-runtime-contracts ${REGRESSION_FULL_ARG:+"$REGRESSION_FULL_ARG"}
 
       - name: Fragment constraint performance
         id: fragment_constraint_performance
         if: ${{ !cancelled() && steps.regressions.outputs.fragment_constraint_performance == 'true' }}
-        run: npm run regressions:run -- --base="$REGRESSION_BASE_SHA" --head="$REGRESSION_HEAD_SHA" --shards=1 --only-suite=fragment-constraint-performance $REGRESSION_FULL_ARG
+        run: npm run regressions:run -- --base="$REGRESSION_BASE_SHA" --head="$REGRESSION_HEAD_SHA" --shards=1 --only-suite=fragment-constraint-performance ${REGRESSION_FULL_ARG:+"$REGRESSION_FULL_ARG"}
 
       - name: Verify regression evidence
-        if: always() && steps.regressions.outputs.matched == 'true'
+        if: always() && steps.regressions.outputs.contract_suite_ids != ''
         run: >-
           node scripts/verify-framework-regression-evidence.mjs
           --root="$HS_REGRESSION_EVIDENCE_ROOT"
-          --suites="${{ steps.regressions.outputs.selected_suite_ids }}"
+          --suites="${{ steps.regressions.outputs.contract_suite_ids }}"
 
       - name: Upload regression evidence
-        if: always() && steps.regressions.outputs.matched == 'true'
+        if: always() && steps.regressions.outputs.contract_suite_ids != ''
         uses: actions/upload-artifact@v4
         with:
           name: framework-regression-evidence-${{ github.run_id }}-${{ github.run_attempt }}
@@ -166,12 +161,10 @@ jobs:
         if: always()
         env:
           REGRESSION_RESULTS: |
-            Runner ports=${{ steps.ports.outcome }}
             Private rig contracts=${{ steps.private_rig_contracts.outcome }}
             Rig unit tests=${{ steps.rig_unit_tests.outcome }}
             Web production build=${{ steps.web_production_build.outcome }}
             Roku production build=${{ steps.roku_production_build.outcome }}
-            Browser semantic journeys=${{ steps.browser_semantic_journeys.outcome }}
             CollectionView runtime contracts=${{ steps.collection_view_runtime_contracts.outcome }}
             Fragment constraint performance=${{ steps.fragment_constraint_performance.outcome }}
         run: |

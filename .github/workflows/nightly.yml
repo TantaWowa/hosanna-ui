@@ -7,6 +7,16 @@ on:
   workflow_dispatch:
 
 jobs:
+  browser-journeys:
+    name: Full browser journeys
+    permissions:
+      contents: read
+      statuses: read
+    uses: ./.github/workflows/browser-journeys.yml
+    with:
+      full: true
+      source_sha: ${{ github.sha }}
+
   build-test:
     name: Nightly
     runs-on: ${{ fromJSON(github.event.repository.private && '["self-hosted","mac-studio"]' || '["macos-15-intel"]') }}
@@ -65,6 +75,26 @@ jobs:
         id: unit_tests
         continue-on-error: true
         run: npm run test
+
+      - name: Full Web performance comparison
+        id: web_performance
+        continue-on-error: true
+        run: |
+          base=$(git rev-list -1 --first-parent --before="24 hours ago" "$GITHUB_SHA")
+          if [[ -z "$base" ]]; then base=$(git rev-parse "$GITHUB_SHA^1"); fi
+          npx playwright install --only-shell chromium
+          PERF_BASE_SHA="$base" npm run regression:collectionView
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.tool_cache }}/playwright
+
+      - name: Upload nightly Web performance reports
+        if: always() && steps.web_performance.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-web-performance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: test-results/performance/*.json
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Generate Nightly Changelog (preview)
         id: changelog
@@ -128,12 +158,6 @@ jobs:
         continue-on-error: true
         run: TMPDIR="$RUNNER_TEMP" node test/rigs/runner/materialize-runtime.mjs --keep --github-env
 
-      - name: Allocate runner ports once
-        id: ports
-        if: steps.shared_runtime.outcome == 'success'
-        continue-on-error: true
-        run: node test/rigs/runner/allocate-ci-ports.mjs "$RUNNER_NAME" >> "$GITHUB_ENV"
-
       - name: Private rig contracts
         id: private_rig_contracts
         continue-on-error: true
@@ -157,16 +181,6 @@ jobs:
         continue-on-error: true
         run: npm run regressions:run -- --full --shards=1 --only-suite=roku-production-build
 
-      - name: Browser semantic journeys
-        id: browser_semantic_journeys
-        if: steps.shared_runtime.outcome == 'success' && steps.ports.outcome == 'success'
-        continue-on-error: true
-        run: npm run regressions:run -- --full --only-suite=browser-semantic-journeys
-        env:
-          HS_TEST_HEADED: '0'
-          HS_TEST_VIDEO: '1'
-          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.tool_cache }}/playwright
-
       - name: CollectionView runtime contracts
         id: collection_view_runtime_contracts
         continue-on-error: true
@@ -184,7 +198,7 @@ jobs:
         run: >-
           node scripts/verify-framework-regression-evidence.mjs
           --root="$HS_REGRESSION_EVIDENCE_ROOT"
-          --suites="private-rig-contracts,rig-unit-tests,web-production-build,roku-production-build,browser-semantic-journeys,collection-view-runtime-contracts,fragment-constraint-performance"
+          --suites="private-rig-contracts,rig-unit-tests,web-production-build,roku-production-build,collection-view-runtime-contracts,fragment-constraint-performance"
 
       - name: Upload regression evidence
         if: always()
@@ -201,17 +215,16 @@ jobs:
           NIGHTLY_RESULTS: |
             Generate code=${{ steps.generate.outcome }}
             Linter=${{ steps.lint.outcome }}
+            Web performance=${{ steps.web_performance.outcome }}
             Root tests=${{ steps.unit_tests.outcome }}
             Regression plan=${{ steps.regressions.outcome }}
             Regression planner=${{ steps.regression_planner.outcome }}
             Rig setup=${{ steps.rig_setup.outcome }}
             Shared journey runtime=${{ steps.shared_runtime.outcome }}
-            Runner ports=${{ steps.ports.outcome }}
             Private rig contracts=${{ steps.private_rig_contracts.outcome }}
             Rig unit tests=${{ steps.rig_unit_tests.outcome }}
             Web production build=${{ steps.web_production_build.outcome }}
             Roku production build=${{ steps.roku_production_build.outcome }}
-            Browser semantic journeys=${{ steps.browser_semantic_journeys.outcome }}
             CollectionView runtime contracts=${{ steps.collection_view_runtime_contracts.outcome }}
             Fragment constraint performance=${{ steps.fragment_constraint_performance.outcome }}
             Regression evidence=${{ steps.regression_evidence.outcome }}

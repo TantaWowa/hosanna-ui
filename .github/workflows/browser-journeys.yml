@@ -1,0 +1,123 @@
+name: Browser journey shards
+
+on:
+  workflow_call:
+    inputs:
+      source_sha:
+        required: true
+        type: string
+      base_sha:
+        default: ''
+        type: string
+      full:
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  statuses: read
+
+env:
+  SOURCE_SHA: ${{ inputs.source_sha }}
+  BASE_SHA: ${{ inputs.base_sha }}
+  FULL: ${{ inputs.full }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      shards: ${{ steps.plan.outputs.browser_shards }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository == 'TantaWowa/hosanna-ui-private' && 'TantaWowa/hosanna-ui' || github.repository }}
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+      - name: Select browser shards
+        id: plan
+        shell: bash
+        run: |
+          scope=(--fast --base="$BASE_SHA" --head="$SOURCE_SHA")
+          if [[ "$FULL" == true ]]; then scope=(--full); fi
+          node scripts/framework-regression-plan.mjs "${scope[@]}" --browser-matrix --github-output
+
+  dedicated:
+    needs: plan
+    if: >-
+      needs.plan.outputs.shards != '[]' && vars.MEMBER_CI_ENABLED == 'true' &&
+      github.event_name == 'pull_request' && github.event.pull_request.head.repo.id == github.event.repository.id
+    runs-on: ubuntu-latest
+    timeout-minutes: 19
+    outputs:
+      passed: ${{ steps.result.outputs.result }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/github-script@v8
+        id: result
+        with:
+          script: |
+            const { waitForDedicated } = require('./.github/scripts/member-browser-ci.cjs');
+            return await waitForDedicated({ github, context, sha: process.env.SOURCE_SHA });
+
+  browser:
+    needs: [plan, dedicated]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.shards != '[]' &&
+      (needs.dedicated.result == 'skipped' || (needs.dedicated.result == 'success' && needs.dedicated.outputs.passed != 'true'))
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    runs-on: ${{ fromJSON(github.repository == 'TantaWowa/hosanna-ui-private' && '["self-hosted","mac-studio","hosanna-member-ci"]' || '["macos-15-intel"]') }}
+    timeout-minutes: ${{ inputs.full && 40 || contains(github.event.pull_request.labels.*.name, 'ci:fast') && 12 || 15 }}
+    env:
+      SHARD: ${{ matrix.shard }}
+      NODE_OPTIONS: '--max-old-space-size=8000'
+      HS_TEST_HEADED: '0'
+      HS_TEST_VIDEO: '1'
+      HS_REGRESSION_EVIDENCE_ROOT: ${{ github.workspace }}/test-results/browser-evidence
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository == 'TantaWowa/hosanna-ui-private' && 'TantaWowa/hosanna-ui' || github.repository }}
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+      - name: Configure isolated storage and ports
+        run: |
+          {
+            echo "TMPDIR=$RUNNER_TEMP"
+            echo "HSC_CACHE_DIR=$RUNNER_TEMP/hsc-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$SHARD"
+            echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TOOL_CACHE/playwright"
+            node test/rigs/runner/allocate-ci-ports.mjs "$RUNNER_NAME"
+          } >> "$GITHUB_ENV"
+      - run: npm ci --no-audit --no-fund --cache ~/.npm
+      - run: npm run monorepo:bootstrap
+      - run: node test/rigs/runner/materialize-runtime.mjs --keep --github-env
+      - name: Run assigned browser journeys
+        shell: bash
+        run: |
+          scope=(--fast --base="$BASE_SHA" --head="$SOURCE_SHA")
+          if [[ "$FULL" == true ]]; then scope=(--full); fi
+          npm run regressions:run -- "${scope[@]}" --only-suite=browser-semantic-journeys --matrix-shard="$SHARD"
+      - name: Verify shard evidence
+        if: always()
+        run: node scripts/verify-framework-regression-evidence.mjs --root="$HS_REGRESSION_EVIDENCE_ROOT" --suites=browser-semantic-journeys
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-evidence-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.shard }}
+          path: ${{ env.HS_REGRESSION_EVIDENCE_ROOT }}
+          if-no-files-found: error
+          retention-days: 14

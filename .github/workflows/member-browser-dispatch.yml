@@ -1,0 +1,45 @@
+name: Dispatch member browser checks
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+concurrency:
+  group: member-browser-dispatch-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  dispatch:
+    if: vars.MEMBER_CI_ENABLED == 'true' && github.event.pull_request.head.repo.id == github.event.repository.id
+    runs-on: ubuntu-latest
+    timeout-minutes: 19
+    environment: member-ci-dispatch
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/create-github-app-token@v2
+        id: app
+        with:
+          app-id: ${{ vars.MEMBER_CI_APP_ID }}
+          private-key: ${{ secrets.MEMBER_CI_APP_KEY }}
+          owner: TantaWowa
+          repositories: hosanna-ui-private
+          permission-actions: write
+          permission-members: read
+          permission-organization-self-hosted-runners: read
+      - uses: actions/github-script@v8
+        env:
+          DISPATCH_TOKEN: ${{ steps.app.outputs.token }}
+        with:
+          script: |
+            const { dispatch } = require('./.github/scripts/member-browser-ci.cjs');
+            const { createFrameworkRegressionPlan } = await import(`file://${process.env.GITHUB_WORKSPACE}/scripts/framework-regression-plan.mjs`);
+            await dispatch({ github, control: new github.constructor({ auth: process.env.DISPATCH_TOKEN }), context, core,
+              select: files => createFrameworkRegressionPlan(files).suites.some(s => s.id === 'browser-semantic-journeys') });
