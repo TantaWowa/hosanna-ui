@@ -56,7 +56,7 @@ test('website validation uses current API source without private checkouts or fr
   assert.equal(manifest.scripts['snippets:verify-source'], 'node scripts/generate-code-snippets.js --check');
   assert.doesNotMatch(build, /snippets:verify-source|generate-code-snippets\.js --check(?:\s|$)/);
   const sources = JSON.parse(fs.readFileSync(path.join(root, 'website/source-inputs.json'), 'utf8'));
-  assert.equal(sources.samples.visibility, 'private');
+  assert.equal(sources.samples.visibility, 'public');
 });
 
 test('only the main deployment can write Pages and only website build output is uploaded', () => {
