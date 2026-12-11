@@ -64,7 +64,19 @@ test('only an authenticated private pass replaces hosted tests; a private failur
   const status = { context: 'Mac Studio browser tests / PR 12', creator: { login: 'github-actions[bot]' },
     target_url: 'https://github.com/TantaWowa/hosanna-ui-private/actions/runs/1' };
   async function check(state) {
-    const github = { rest: { repos: { getCombinedStatusForRef: async () => ({ data: { statuses: [{ ...status, state }] } }) } } };
+    const listCommitStatusesForRef = Symbol('listCommitStatusesForRef');
+    const github = {
+      rest: { repos: { listCommitStatusesForRef } },
+      paginate: async (method, params) => {
+        assert.equal(method, listCommitStatusesForRef);
+        assert.equal(params.ref, 'merge');
+        return [
+          { ...status, state: 'failure', creator: { login: 'other-user' } },
+          { ...status, state },
+          { ...status, state: 'pending' },
+        ];
+      },
+    };
     return broker.waitForDedicated({ github, context: { payload: { pull_request: original } }, sha: 'merge' });
   }
   assert.equal(await check('success'), true);
