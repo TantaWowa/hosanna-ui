@@ -39,7 +39,7 @@ test('starts an isolated private rig host and exposes the command plane', async 
   expect(fatalLogs).toEqual([]);
 
   await hs.proof.capture('startup-ready', {
-    description: 'Clean ExampleApp launch with a connected deterministic command plane',
+    description: 'Member CI verified the relaunched rig and its command plane',
     includeHierarchy: true,
     includeLogs: true,
   });
