@@ -393,14 +393,14 @@ export function changedFilesBetween(base, head, execute = execFileSync) {
   return output.split('\0').filter(Boolean);
 }
 
-export function parseArguments(argv) {
+export function parseArguments(argv, runnerEnvironment = process.env.RUNNER_ENVIRONMENT) {
   const options = {
     base: 'origin/main',
     head: 'HEAD',
     files: [],
     suites: [],
     onlySuites: [],
-    shards: DEFAULT_SHARDS,
+    shards: runnerEnvironment === 'github-hosted' ? 1 : DEFAULT_SHARDS,
   };
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];

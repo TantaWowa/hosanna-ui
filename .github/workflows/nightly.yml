@@ -42,7 +42,7 @@ jobs:
         id: regressions
         continue-on-error: true
         run: >-
-          npm run regressions:plan -- --full --shards=4 --github-output
+          npm run regressions:plan -- --full --github-output
 
 
       - name: Install root dependencies once
@@ -161,7 +161,7 @@ jobs:
         id: browser_semantic_journeys
         if: steps.shared_runtime.outcome == 'success' && steps.ports.outcome == 'success'
         continue-on-error: true
-        run: npm run regressions:run -- --full --shards=4 --only-suite=browser-semantic-journeys
+        run: npm run regressions:run -- --full --only-suite=browser-semantic-journeys
         env:
           HS_TEST_HEADED: '0'
           HS_TEST_VIDEO: '1'
