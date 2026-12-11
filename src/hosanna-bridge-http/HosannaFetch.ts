@@ -315,8 +315,8 @@ export class HsFetch {
     if (isJsonResponse) {
       try {
         json = JSON.parse(text);
-      } catch (error) {
-        console.info('Error parsing JSON:', error);
+      } catch {
+        console.info('Error parsing JSON response');
       }
     }
 
@@ -377,7 +377,7 @@ export class HsFetch {
       const responseCode = event.GetResponseCode();
       const failureReason = event.GetFailureReason();
       console.warn('Response Code:', responseCode);
-      console.warn('Failure Reason:', failureReason);
+      console.warn('Failure Reason:', redactLogString(failureReason));
 
       // Try to get response body if available
       try {

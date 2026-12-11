@@ -50,7 +50,7 @@ function rewriteLocalhostUrlForRoku(urlString: string): string {
       return rewritten;
     }
   } catch (e: any) {
-    console.info(`[RokuBridge] fetch() could not resolve remoteDebug.host: ${e?.message || 'unknown'}`);
+    console.info(`[RokuBridge] fetch() could not resolve remoteDebug.host: ${redactLogError(e)}`);
   }
   return urlString;
 }
@@ -166,7 +166,7 @@ function fetch(url: string | Request, init?: RequestInit): HsPromise<Response> {
         }
       }
     } catch (headerErr: any) {
-      console.error(`[RokuBridge] Header copy error: ${headerErr?.message || 'unknown'}`, headerErr);
+      console.error(`[RokuBridge] Header copy error: ${redactLogError(headerErr)}`);
       headersObj = (response != null && response.headers) ? response.headers : {};
     }
 
@@ -273,10 +273,6 @@ function fetch(url: string | Request, init?: RequestInit): HsPromise<Response> {
   }).catch((error: any) => {
     const safeErrorMessage = redactLogError(error);
     console.error(`[RokuBridge] fetch() ERROR :`, safeErrorMessage);
-    console.error(`[RokuBridge] fetch() SOURCE :`, {
-      backtrace: error?.rethrow_backtrace,
-      message: safeErrorMessage,
-    });
 
 
     // Safe error logging - avoid logging complex objects

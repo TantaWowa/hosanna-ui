@@ -139,6 +139,13 @@ describe('log-redaction', () => {
     expect(output).not.toContain('5555');
   });
 
+  it.each(['\n', '\r\n', '\t'])('redacts GraphQL arguments separated by whitespace %j', whitespace => {
+    const body = JSON.stringify({ query: `mutation { login(password${whitespace}:${whitespace}"fixture password") { id } }` });
+    expect(redactLogString(body)).not.toContain('fixture password');
+    expect(JSON.stringify(redactLogValue({ body }))).not.toContain('fixture password');
+    expect(redactLogString(`invalid JSON: "pin"${whitespace}:${whitespace}"fixture pin"`)).not.toContain('fixture pin');
+  });
+
   it('does not log raw JWT in unpackJWT()', () => {
     const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
     const rawJwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyIn0.raw-sig-secret';

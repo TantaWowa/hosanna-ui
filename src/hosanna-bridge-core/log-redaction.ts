@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
 export const REDACTED_LOG_VALUE = '[REDACTED]';
 
 const MAX_REDACTION_DEPTH = 6;
@@ -146,6 +144,15 @@ function isKeyChar(ch: string): boolean {
   );
 }
 
+function skipLogWhitespace(input: string, index: number): number {
+  while (index < input.length) {
+    const ch = input.charAt(index);
+    if (ch !== ' ' && ch !== '\t' && ch !== '\n' && ch !== '\r') break;
+    index++;
+  }
+  return index;
+}
+
 function redactTextKeyValues(input: string): string {
   let out = '';
   let i = 0;
@@ -158,12 +165,10 @@ function redactTextKeyValues(input: string): string {
       const closeIdx = input.indexOf(quote, i + 1);
       if (closeIdx > i + 1) {
         const keyCandidate = input.substring(i + 1, closeIdx);
-        let j = closeIdx + 1;
-        while (j < len && (input.charAt(j) === ' ' || input.charAt(j) === '\t')) j++;
+        let j = skipLogWhitespace(input, closeIdx + 1);
         if (j < len && (input.charAt(j) === ':' || input.charAt(j) === '=') && isSensitiveLogKey(keyCandidate)) {
           const sep = input.charAt(j);
-          j++;
-          while (j < len && (input.charAt(j) === ' ' || input.charAt(j) === '\t')) j++;
+          j = skipLogWhitespace(input, j + 1);
           if (j < len && (input.charAt(j) === '"' || input.charAt(j) === "'")) {
             const valQuote = input.charAt(j);
             let k = j + 1;
@@ -197,12 +202,10 @@ function redactTextKeyValues(input: string): string {
       let endKey = i;
       while (endKey < len && isKeyChar(input.charAt(endKey))) endKey++;
       const keyCandidate = input.substring(i, endKey);
-      let j = endKey;
-      while (j < len && (input.charAt(j) === ' ' || input.charAt(j) === '\t')) j++;
+      let j = skipLogWhitespace(input, endKey);
       if (j < len && (input.charAt(j) === '=' || input.charAt(j) === ':') && isSensitiveLogKey(keyCandidate)) {
         const sep = input.charAt(j);
-        j++;
-        while (j < len && (input.charAt(j) === ' ' || input.charAt(j) === '\t')) j++;
+        j = skipLogWhitespace(input, j + 1);
         let k = j;
         if (k < len && (input.charAt(k) === '"' || input.charAt(k) === "'")) {
           const valQuote = input.charAt(k);
