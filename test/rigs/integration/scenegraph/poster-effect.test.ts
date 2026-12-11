@@ -2,7 +2,7 @@ import { RemoteDebugCommand, imageReadinessFailures, type HosannaImageState, typ
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { test, expect } from '../fixture';
-import { semanticText } from '../support/assertions';
+import { semanticText, waitForText } from '../support/assertions';
 import { openRig } from '../support/rig';
 import { testTarget } from '../support/target';
 
@@ -349,9 +349,10 @@ test.runIf(isPosterEffectTarget)('compares appearance recipes and demonstrates t
   const startedAt = Date.now();
   const title = hs.control.byId('effectRecipeTitle');
   const controls = ['effectRecipeTitle', 'effectRecipeClassification', 'effectRecipeNotes', 'effectRecipeCapability'];
-  const capability = semanticText(await hs.control.byId('effectRecipeCapability').state());
+  const capability = semanticText(await waitForText(
+    hs, hs.control.byId('effectRecipeCapability'), /^(?:Effect unavailable on this OS|Effect\.supported: (?:true|false))$/,
+  ));
   if (capability !== 'Effect.supported: true') {
-    expect(capability).toMatch(/Effect unavailable|Effect.supported: false/);
     await waitRecipeArtwork(hs, 1);
     await capture(hs, 'poster-recipes-unsupported', controls);
     skip('Recipe rendering requires a shader-capable Roku OS 16 device.');
