@@ -4325,6 +4325,27 @@
       ],
       "cellSettingsKey": "cells.regular"
     },
+    "pinnedWakeHeader": {
+      "$extends": "rows.regular",
+      "sectionHeader": true,
+      "sectionName": "stations",
+      "headerSettings": { "headerAppearance": "none", "height": 0 },
+      "cellSettingsKey": "cells.pinnedWakeCard",
+      "cellSize": [315, 90],
+      "contentOffset": [64, 0],
+      "screenPosition": [0, 0],
+      "height": 100
+    },
+    "pinnedWakeGrid": {
+      "$extends": "rows.grid",
+      "parentSectionName": "stations",
+      "headerSettings": { "headerAppearance": "none", "height": 0 },
+      "cellSettingsKey": "cells.pinnedWakeCard",
+      "cellSize": [315, 90],
+      "contentOffset": [64, 0],
+      "screenPosition": [0, 130],
+      "clippingRect": [0, 110, 1700, 690]
+    },
     "tabsHeaderStickyRowsRig": {
       "sectionHeader": true,
       "sectionName": "stickyRowsRig",
@@ -5525,6 +5546,19 @@
             "color": "~theme.colors.white"
           }
         }
+      }
+    },
+    "pinnedWakeCard": {
+      "$supportsDataMap": true,
+      "views": {
+        "base": [
+          { "id": "background", "subType": "Rectangle", "width": 315, "height": 90, "color": "${data.color}" },
+          {
+            "id": "label", "subType": "Label", "text": "${data.title}",
+            "width": 315, "height": 90, "horizAlign": "center", "vertAlign": "center",
+            "fontKey": "~theme.fonts.heading-32", "color": "#FFFFFF"
+          }
+        ]
       }
     },
     "tabsHeaderStickyRowsRig": {
