@@ -113,10 +113,10 @@ describe('release workflow wiring', () => {
     assert.match(dispatch, /-f source_sha="\$\{SOURCE_SHA\}"/);
   });
 
-  it('limits the main release adapter to patch or minor through a validated environment value', () => {
-    assert.match(dispatch, /type: choice\n\s+options:\n\s+- patch\n\s+- minor\n\s+default: patch/);
+  it('limits the main release adapter to patch, minor, or major through a validated environment value', () => {
+    assert.match(dispatch, /type: choice\n\s+options:\n\s+- patch\n\s+- minor\n\s+- major\n\s+default: patch/);
     assert.match(dispatch, /RELEASE_TYPE: \$\{\{ inputs\.release_type \}\}/);
-    assert.match(dispatch, /case "\$\{RELEASE_TYPE\}" in\n\s+patch\|minor\) ;;/);
+    assert.match(dispatch, /case "\$\{RELEASE_TYPE\}" in\n\s+patch\|minor\|major\) ;;/);
     assert.match(dispatch, /-f bump="\$\{RELEASE_TYPE\}"/);
     const script = dispatch.slice(dispatch.indexOf('run: |'));
     assert.doesNotMatch(script, /\$\{\{/);
