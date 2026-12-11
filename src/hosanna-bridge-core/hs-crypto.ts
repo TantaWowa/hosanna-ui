@@ -77,8 +77,6 @@ export function base64UrlDecode(value: any): any {
  * @returns The parsed payload as a JSON object, or an empty object if the JWT is invalid.
  */
 export function unpackJWT(jwt: string): JsonData {
-  console.info("Unpacking JWT:", jwt);
-
   if (typeof jwt !== "string") {
     console.warn("Cannot unpackJWT: Invalid JWT type:", typeof jwt);
     return {};
@@ -100,8 +98,8 @@ export function unpackJWT(jwt: string): JsonData {
 
     console.info("JWT token unpacked successfully");
     return parsed;
-  } catch (error) {
-    console.error("Error unpacking JWT:", error);
+  } catch {
+    console.error("Error unpacking JWT");
     return {};
   }
 }

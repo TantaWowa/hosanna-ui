@@ -1,5 +1,7 @@
 import type { HosannaTestClient, HosannaControlLocator } from '@tantawowa/hosanna-tools/testing';
 
+let capturedRigEntryRunId: string | undefined;
+
 export async function openRig(
   hs: HosannaTestClient,
   rig: string,
@@ -43,5 +45,14 @@ export async function openRig(
     stableMs: 250,
     description: `rig "${rig}" to finish its opening transition`,
   });
+  // A sharded regression can run a journey with no explicit proof captures.
+  if (process.env.HS_REGRESSION_EVIDENCE_ROOT && capturedRigEntryRunId !== hs.descriptor.testRunId) {
+    await hs.proof.capture('rig-ready', {
+      description: `${rig} is ready for input`,
+      controls: { ready },
+      includeLogs: true,
+    });
+    capturedRigEntryRunId = hs.descriptor.testRunId;
+  }
   return ready;
 }

@@ -87,10 +87,11 @@ async function text(hs: HosannaTestClient, node: FragmentNode): Promise<string> 
   return fields.data.text;
 }
 
-async function expectColor(hs: HosannaTestClient, node: FragmentNode, expected: string): Promise<void> {
+async function expectColor(hs: HosannaTestClient, target: FragmentNode | (() => Promise<FragmentNode>), expected: string): Promise<void> {
   const expectedRgba = expected.length === 7 ? `${expected}FF` : expected;
   const color = await hs.wait.forData(
     async () => {
+      const node = typeof target === 'function' ? await target() : target;
       const fields = await hs.debug.command<{ data: { color: string | number } }>(RemoteDebugCommand.GetSGViewById, {
         id: node._hid!,
         path: '',
@@ -103,7 +104,7 @@ async function expectColor(hs: HosannaTestClient, node: FragmentNode, expected: 
       return (value.length === 7 ? `${value}FF` : value).toUpperCase();
     },
     actual => actual === expectedRgba.toUpperCase(),
-    { timeoutMs: 10_000, stableMs: 100, description: `${node.id} color to settle at ${expected}` },
+    { timeoutMs: 10_000, stableMs: 100, description: `fragment color to settle at ${expected}` },
   );
   expect(color).toBe(expectedRgba.toUpperCase());
 }
@@ -132,12 +133,19 @@ async function moveDown(hs: HosannaTestClient, count: number): Promise<void> {
   }
 }
 
+async function focusConfiguredTab(hs: HosannaTestClient): Promise<void> {
+  await hs.wait.forFocus(hs.control.byId(COLLECTION_ID));
+  const initial = await position(hs, 0, 0);
+  await expectWidth(hs, cellFill(initial, 0, 0, 'itemFocusFill'), CELL_TRACK_WIDTH);
+  await hs.remote.press('Up');
+  await hs.wait.forFocus(hs.control.byId('fragmentConfigured'));
+}
+
 for (const mode of ['Configured', 'Callbacks']) {
   test(`interpolates matching cell styles with ${mode}`, async ({ hs }) => {
     await openRig(hs, 'Fragment Animation', COLLECTION_ID, MID_TRANSITION_LAUNCH_ARGS);
     if (mode === 'Callbacks') {
-      await hs.remote.press('Up');
-      await hs.wait.forFocus(hs.control.byId('fragmentConfigured'));
+      await focusConfiguredTab(hs);
       await hs.remote.press('Right');
       await hs.wait.forFocus(hs.control.byId('fragmentCallbacks'));
       await hs.remote.press('Select');
@@ -146,8 +154,10 @@ for (const mode of ['Configured', 'Callbacks']) {
       await hs.remote.press('Down');
     }
     const initial = await position(hs, 0, 0);
-    const previous = cellFill(initial, 0, 0, 'surface');
-    const next = cellFill(initial, 0, 1, 'surface');
+    const collection = hs.collection.byId(COLLECTION_ID);
+    // Selection can replace the rendered node while retaining the same semantic item.
+    const previous = async () => cellFill(await collection.state(), 0, 0, 'surface');
+    const next = async () => cellFill(await collection.state(), 0, 1, 'surface');
     const opacity = async (node: FragmentNode): Promise<number> => {
       const fields = await hs.debug.command<{ data: { opacity: number } }>(RemoteDebugCommand.GetSGViewById, {
         id: node._hid!, path: '', isFullObject: true,
@@ -160,11 +170,12 @@ for (const mode of ['Configured', 'Callbacks']) {
     await expectColor(hs, previous, '#12758C');
     await expectColor(hs, next, '#1A2B3E');
     await hs.remote.press('Right');
-    await hs.wait.forData(() => opacity(next), value => value > 0.45 && value < 1,
+    const transitioning = cellFill(initial, 0, 1, 'surface');
+    await hs.wait.forData(() => opacity(transitioning), value => value > 0.45 && value < 1,
       { timeoutMs: 3000, intervalMs: 20, stableMs: 0, description: 'configured surface opacity to interpolate' });
-    await position(hs, 0, 1);
-    await expectWidth(hs, cellFill(initial, 0, 0, 'itemFocusFill'), 0);
-    await expectWidth(hs, cellFill(initial, 0, 1, 'itemFocusFill'), CELL_TRACK_WIDTH);
+    const moved = await position(hs, 0, 1);
+    await expectWidth(hs, cellFill(moved, 0, 0, 'itemFocusFill'), 0);
+    await expectWidth(hs, cellFill(moved, 0, 1, 'itemFocusFill'), CELL_TRACK_WIDTH);
     await expectColor(hs, next, '#12758C');
     await expectColor(hs, previous, '#1A2B3E');
     await hs.remote.press('Select');
@@ -183,8 +194,7 @@ for (const mode of ['Configured', 'Callbacks']) {
 
 test('shows measured status, rebind, pool and shape results in Review checks', async ({ hs }) => {
   await openRig(hs, 'Fragment Animation', COLLECTION_ID);
-  await hs.remote.press('Up');
-  await hs.wait.forFocus(hs.control.byId('fragmentConfigured'));
+  await focusConfiguredTab(hs);
   for (const tab of ['fragmentCallbacks', 'fragmentDataDriven', 'fragmentReview']) {
     await hs.remote.press('Right');
     await hs.wait.forFocus(hs.control.byId(tab));
@@ -220,8 +230,7 @@ test('shows measured status, rebind, pool and shape results in Review checks', a
 
 test('fills each focused bar to the width bound from its item data', async ({ hs }) => {
   await openRig(hs, 'Fragment Animation', COLLECTION_ID);
-  await hs.remote.press('Up');
-  await hs.wait.forFocus(hs.control.byId('fragmentConfigured'));
+  await focusConfiguredTab(hs);
   await hs.remote.press('Right');
   await hs.wait.forFocus(hs.control.byId('fragmentCallbacks'));
   await hs.remote.press('Right');

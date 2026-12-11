@@ -8362,6 +8362,83 @@ describe('CollectionView web renderer ownership regression', () => {
     };
   }
 
+  it.each([1, 2])('restores %i pinned headers and their cells before input on wake', (headerCount) => {
+    const { cv } = makeMountedCollectionView();
+    const headers = Array.from({ length: headerCount }, (_, index) => {
+      const row = makeRow(index, index * 400);
+      row.sectionHeader = true;
+      row.sectionName = index === 0 ? 'titles' : 'seasons';
+      row.parentSectionName = index === 0 ? '' : 'titles';
+      row.tabGroupSelector = true;
+      row.screenYPosition = index * 80;
+      row.layout.renderedCells = [{ viewFragment: { view: CreateObject('roSGNode', 'Group') } }];
+      return row;
+    });
+    const grid = makeRow(headerCount, headerCount * 400);
+    grid.parentSectionName = headers[headerCount - 1].sectionName;
+    grid.clippingRect = [0, 80 * headerCount, 1920, 800];
+    cv.rows = [...headers, grid];
+    cv.numberOfItems = cv.rows.length;
+    cv.focusedIndices = [headerCount, 6];
+    cv.virtualY = grid.renderedListPosition;
+    cv.handleHeaderRowsIfNeeded(grid);
+    expect(cv.getStickyRows().map((row: { index: number }) => row.index)).toEqual(headers.map(header => header.index));
+
+    cv.hibernateView();
+    for (const header of headers) header.render.mockClear();
+    const jump = vi.spyOn(cv, 'jumpToRow');
+    cv.wakeView();
+
+    expect(cv.getStickyRows().map((row: { index: number }) => row.index)).toEqual(headers.map(header => header.index));
+    for (const header of headers) {
+      expect(header.isSticky).toBe(true);
+      expect(header.container).toBe(cv.stickyRowsContainer);
+      expect(header.layout.renderedCells[0].viewFragment.view.getParent()).toBe(cv.stickyRowsContainer);
+      expect(header.render).toHaveBeenCalledWith(expect.objectContaining({ position: header.screenYPosition, isForced: true }));
+    }
+    expect(cv.container.clippingRect).toEqual(grid.clippingRect);
+    expect(cv.focusedIndices).toEqual([headerCount, 6]);
+    expect(cv.virtualY).toBe(grid.renderedListPosition);
+    expect(jump).not.toHaveBeenCalled();
+  });
+
+  it('keeps a deliberately unpinned focused header in the scrolling container on wake', () => {
+    const { cv } = makeMountedCollectionView();
+    const header = makeRow(0, 0);
+    header.sectionHeader = true;
+    header.sectionName = 'titles';
+    cv.rows = [header];
+    cv.numberOfItems = 1;
+    cv.hibernateView();
+    cv.wakeView();
+
+    expect(cv.getStickyRows()).toEqual([]);
+    expect(header.container).toBe(cv.container);
+    expect(header.isSticky).toBe(false);
+  });
+
+  it('drops hidden and removed pinned rows when data changes while hibernated', () => {
+    const { cv } = makeMountedCollectionView();
+    const outer = makeRow(0, 0, true);
+    const inner = makeRow(1, 400, true);
+    cv.rows = [outer, inner, makeRow(2, 800)];
+    cv.numberOfItems = 3;
+    cv.focusedIndices = [2, 0];
+    cv.stickyRows = [outer, inner];
+    cv.hibernateView();
+
+    cv._dataSource = { getRows: () => cv.rows.map((row: { content: unknown }) => row.content) };
+    cv.removeRowByIndex(1);
+    outer.isHidden = true;
+    cv.wakeView();
+
+    expect(cv.getStickyRows()).toEqual([]);
+    expect(outer.isSticky).toBe(false);
+    expect(outer.container).toBe(cv.container);
+    expect(inner.render).not.toHaveBeenCalled();
+    expect(cv.container.clippingRect).toEqual([-1000, -1000, 3000000, 3000000]);
+  });
+
   it('keeps two CollectionView child trees isolated while their pooled roots are reclaimed out of order', () => {
     const environment = makeRendererOwnershipEnvironment();
     const first = makeMountedCollectionView(environment, 'first_collection');

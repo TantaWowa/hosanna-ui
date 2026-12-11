@@ -1,5 +1,6 @@
 import { HsFetchOptions, IHsFetchError } from '@hs-src/hosanna-bridge-http/HosannaFetch';
 import { IHsFetchResponse } from '@hs-src/hosanna-bridge-core/api';
+import { redactLogError, redactLogHeaders, redactLogUrl, redactLogValue } from '@hs-src/hosanna-bridge-core/log-redaction';
 import { createPortPromise, HsPromise } from '@hs-src/hosanna-bridge-core/Promises';
 import { ISGROFileSystem, ISGROMessagePort, ISGROURLEvent, ISGROUrlTransfer } from '@hs-src/hosanna-bridge-core/brs-api';
 import { commandCategory, AbstractAsyncHandler, command } from './AbstractAsyncHandler';
@@ -116,7 +117,7 @@ export class HttpCommands extends AbstractAsyncHandler {
     const options: HsFetchOptions = this.getOptionsFromCommnad(command);
     options.method = method;
 
-    console.info('[HTTP] ', options?.method, ':', url, 'with headers', options.headers, 'and body', options.body);
+    console.info('[HTTP] ', options?.method, ':', redactLogUrl(url), 'with headers', redactLogHeaders(options.headers), 'and body', redactLogValue(options.body));
 
     if (this.returnMockResponseIfActive(command, options, url)) {
       if (this.developerUtils.getFlag<boolean>('hsFetch.showMockSystemMessages', true) !== false) {
@@ -326,7 +327,7 @@ export class HttpCommands extends AbstractAsyncHandler {
       const resolvedFunc = hs_resolveAsyncFunctionPointer(options.postProcessFunction);
       resolvedFunc(response);
     } catch (e) {
-      console.error('[HTTP] Error in postProcessFunction:', e);
+      console.error('[HTTP] Error in postProcessFunction:', redactLogError(e));
     }
   }
 

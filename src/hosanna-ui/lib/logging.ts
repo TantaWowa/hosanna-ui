@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
+import { redactLogError, redactLogString, redactLogValue } from '@hs-src/hosanna-bridge-core/log-redaction';
 import { RemoteDebugClient } from './debugger/RemoteDebugClient';
 import { RemoteDebugCommand } from './debugger/remote-debug-types';
 import { IDeveloperUtils } from '../views/lib/DeveloperUtils';
@@ -21,16 +22,16 @@ function hsConsoleFallback(): Console {
 
 function formatUnknownForLocalLog(value: unknown): string {
   if (value instanceof Error) {
-    return value.stack ?? value.message;
+    return redactLogError(value);
   }
   if (typeof value === 'object' && value !== null) {
     try {
-      return JSON.stringify(value);
+      return JSON.stringify(redactLogValue(value));
     } catch {
-      return String(value);
+      return redactLogString(String(value));
     }
   }
-  return String(value);
+  return redactLogString(String(value));
 }
 
 /** Single string + try/catch — Roku `console` can throw on multi-arg calls; avoids taking down init. */
@@ -204,17 +205,20 @@ export class RemoteLogger {
    * Format log entry as NDJSON string
    */
   private formatLogEntry(message: string | object): string {
+    const safeMessage = typeof message === 'string'
+      ? redactLogString(message)
+      : redactLogValue(message);
     const entry = {
       ts: new HsDate().toISOString(),
       level: 'info', // Default
       deviceId: this.getDeviceId(),
       app: 'hosanna-ui',
-      msg: typeof message === 'string' ? message : '',
-      data: typeof message === 'object' ? message : {}
+      msg: typeof safeMessage === 'string' ? safeMessage : '',
+      data: typeof safeMessage === 'object' && safeMessage !== null ? safeMessage : {}
     };
 
-    if (typeof message === 'object' && message !== null) {
-      const msgObj = message as any;
+    if (typeof safeMessage === 'object' && safeMessage !== null) {
+      const msgObj = safeMessage as any;
       if (msgObj.level) entry.level = msgObj.level;
       if (msgObj.message) entry.msg = msgObj.message;
       if (msgObj.data) entry.data = { ...entry.data, ...msgObj.data };

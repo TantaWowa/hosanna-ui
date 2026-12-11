@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { HsCancellationToken } from '@hs-src/hosanna-bridge-core/api';
 import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
+import { redactLogValue } from '@hs-src/hosanna-bridge-core/log-redaction';
 import { HsPromise } from '@hs-src/hosanna-bridge-core/Promises';
 import { ISGNTask } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { IReusable } from '../hosanna-api';
@@ -116,7 +117,7 @@ export class AsyncCommand implements IReusable {
    * @param cancellationToken Optional cancellation token.
    */
   dispatch(command: string, args?: any, callback?: AsyncCommandEventCallback, cancellationToken?: HsCancellationToken) {
-    console.info(`[AsyncCommand] dispatch() called - id: ${this.id}, command: ${command}, args:`, args);
+    console.info(`[AsyncCommand] dispatch() called - id: ${this.id}, command: ${command}, args:`, redactLogValue(args));
     this.command = command;
     const parts = command.split('.');
     this._scope = parts[0];

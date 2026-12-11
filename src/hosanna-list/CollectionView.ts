@@ -4254,15 +4254,25 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
       this.addRendererToParentViewRenderer(parent, childIndex);
     }
 
-
-    for (const row of this.stickyRows) {
-      row.isSticky = false;
-    }
-    this.stickyRows = [];
-
     for (const row of this.rows) {
       row.container = this.container;
       row.overlaysContainer = this.overlaysContainer;
+    }
+
+    // Keep the actual pin order: a focused section header can be deliberately unpinned.
+    // Re-enter and paint retained headers even when they lie outside the scrolling window.
+    const pinnedRows = this.stickyRows;
+    if (pinnedRows.length > 0) {
+      this.stickyRows = [];
+      for (const row of pinnedRows) {
+        if (!row.isSticky || this.rows[row.index]?._hid !== row._hid) continue;
+        if (row.isHidden) {
+          this.setStickyRow(row, false);
+        } else {
+          this.pushStickyRow(row);
+        }
+      }
+      this.updateContainerClippingRect();
     }
 
     this.addFocusIndicatorRenderer();
@@ -4271,7 +4281,6 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
     this.isWaking = true;
     this.viewManager.invalidateViewState(this);
     this.wakeVisibleRows();
-
 
     this.isWaking = false;
   }
