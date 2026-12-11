@@ -43,7 +43,7 @@ npm run test:strict-sdk-consumer -- --artifact "dist/source/tantawowa-hosanna-ui
 
 Dispatch **Framework npm release** through `.github/workflows/release.yml` on
 `main`. Supply the exact approved target-branch SHA. For a routine release,
-dispatch **Release** (`release-dispatch.yml`) and choose `patch` or `minor`.
+dispatch **Release** (`release-dispatch.yml`) and choose `patch`, `minor`, or `major`.
 It resolves the current `main` SHA and dispatches the framework workflow.
 
 The workflow checks that the source is the selected branch's current tip and

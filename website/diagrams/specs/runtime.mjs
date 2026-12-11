@@ -1,11 +1,11 @@
-import {diagram} from './helpers.mjs';
+import {diagram, publicFrameworkRevision} from './helpers.mjs';
 
 const viewSources = [
   '../hosanna-ui/src/hosanna-ui/views/lib/BaseView.ts',
   '../hosanna-ui/src/hosanna-ui/views/lib/view-api.ts',
   '../hosanna-ui/src/hosanna-bridge-targets/web/sg/WebFactoryFunctions.ts',
   '../hosanna-ui/src/hosanna-bridge-targets/web/sg/WebSGNode.ts',
-  '../hosanna-ui/src/hosanna-bridge-targets/common-native/sg/VirtualSGNode.ts',
+  '../hosanna-ui/src/hosanna-bridge-targets/web/sg/VirtualSGNode.ts',
 ];
 
 const fragmentSources = [
@@ -510,7 +510,7 @@ export const runtimeDiagrams = [
     ],
     notes: [
       {
-        text: 'BaseApp output branches into both target lanes; both compiled forms enter theme.compiledShapes before fragment hydration.',
+        text: 'Runtime shapes use the image generator. Bundled and embedded shapes supply compiled image metadata. The loader stores the resolved entries in theme.compiledShapes before fragment hydration.',
       },
     ],
   }),
@@ -906,7 +906,7 @@ export const runtimeDiagrams = [
         role: 'primary',
         steps: [
           {title: 'Value maps', lines: ['numeric / array / object', 'color interpolation']},
-          {title: 'TimerService', lines: ['linear 16 ms updates']},
+          {title: 'TimerService', lines: ['60 Hz frame deadlines']},
           {title: 'Write fields', lines: ['reverse / repeat rules']},
           {title: 'Cleanup', lines: ['natural or stopped']},
         ],
@@ -920,7 +920,7 @@ export const runtimeDiagrams = [
           {title: 'Resolve IDs', lines: ['view + state properties']},
           {title: 'Resolve bindings', lines: ['concrete renderer fields']},
           {title: 'Animate current', lines: ['stop prior + sample']},
-          {title: 'Persist state', lines: ['target logical patch']},
+          {title: 'Persist state', lines: ['completed endpoint']},
         ],
       },
     ],
@@ -931,7 +931,7 @@ export const runtimeDiagrams = [
     notes: [
       {
         role: 'warning',
-        text: 'This layer is linear: no easing. delay and constructor useCurrentState are currently unused; repeat without reverse ends. Hosanna user callbacks run only after natural completion, while current stop cleanup still persists the target logical state.',
+        text: 'Forward repeat restarts at the beginning. Reverse repeat alternates direction. The logical endpoint and user callback apply on natural completion.',
       },
     ],
   }),
@@ -1303,7 +1303,7 @@ export const runtimeDiagrams = [
   diagram({
     id: 'video-player-platform-boundaries',
     lastVerified: '2026-08-14',
-    sourceVersion: 'hosanna-ui@5d09f5821118696b36c787cba732fc2c63d4ccd6',
+    sourceVersion: `hosanna-ui@${publicFrameworkRevision}`,
     output: 'video-player-platform-boundaries',
     title: 'Shared SGVideo delegates playback to platform slots',
     description:
@@ -1319,7 +1319,7 @@ export const runtimeDiagrams = [
       '../hosanna-ui/src/hosanna-bridge-targets/web/sg/WebSGVideo.ts',
       '../hosanna-ui/src/hosanna-bridge-targets/web/lib/video/captions/WebVideoSidecarCaptions.ts',
       '../hosanna-ui/src/hosanna-bridge-targets/web/lib/video/captions/WebVtt.ts',
-      '../hosanna-ui/src/hosanna-bridge-targets/common-native/sg/PlaylistVideoController.ts',
+      '../hosanna-ui/src/hosanna-bridge-targets/web/sg/PlaylistVideoController.ts',
     ],
     levels: [
       {

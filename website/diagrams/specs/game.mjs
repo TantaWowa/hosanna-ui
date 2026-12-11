@@ -1,9 +1,9 @@
-import {diagram} from './helpers.mjs';
+import {diagram, publicFrameworkRevision} from './helpers.mjs';
 
 const gameSource = '../games/hosanna-ui/src/hosanna-game';
 const sampleSource = '../hosanna-ui-game-samples/src/hosanna-game-examples';
 const gameSourceVersion =
-  'games/hosanna-ui@fc15750e54; hosanna-ui-game-samples@7399225fe1; hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a';
+  `games/hosanna-ui@fc15750e54; hosanna-ui-game-samples@7399225fe1; hosanna-ui/packages/tools@${publicFrameworkRevision}`;
 
 const runtimeDocs = [
   'docs/hosanna-game/runtime-frame-loop.md',
