@@ -29,6 +29,7 @@ import { Group } from '@hs-src/hosanna-ui/views/groups/Group';
 import {
   IViewFragment,
   IAppConfig,
+  ViewFragmentCallbackHandler,
   IViewFragmentCallbackNameMap,
   ViewFragmentCallbackType,
   ViewFragmentFocusPercentCallbackHandler,
@@ -309,7 +310,7 @@ export function RegisterFragmentSurfaceCallbacks(provider: IViewFragmentProvider
   provider.registerViewFragmentCallback(
     ViewFragmentCallbackType.OnFocusPercentChanged, 'fragmentSurfaceProgress', ApplyFragmentSurfaceCallback,
   );
-  provider.registerViewFragmentCallback(
+  provider.registerViewFragmentCallback<ViewFragmentCallbackHandler>(
     ViewFragmentCallbackType.OnApplyViewStatus, 'fragmentSurfaceStatus', (_host, fragment, _data, status) => {
       const focused = status === ViewStatus.Focused || status === ViewStatus.FocusSelected;
       ApplyFragmentSurfaceCallback(fragment, fragment.focusPercent ?? (focused ? 1 : 0));

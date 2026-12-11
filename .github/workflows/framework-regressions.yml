@@ -63,13 +63,13 @@ jobs:
         id: regressions
         run: |
           if [[ "$REGRESSION_FULL" == "true" ]]; then
-            npm run regressions:plan -- --full --shards=4 --github-output
+            npm run regressions:plan -- --full --github-output
           else
             if [[ -z "$REGRESSION_BASE_SHA" || -z "$REGRESSION_HEAD_SHA" ]]; then
               echo 'base_sha and head_sha are required when full is false.' >&2
               exit 1
             fi
-            npm run regressions:plan -- --base="$REGRESSION_BASE_SHA" --head="$REGRESSION_HEAD_SHA" --shards=4 --github-output
+            npm run regressions:plan -- --base="$REGRESSION_BASE_SHA" --head="$REGRESSION_HEAD_SHA" --github-output
           fi
 
       - name: Test regression planner contracts
@@ -130,7 +130,7 @@ jobs:
       - name: Browser semantic journeys
         id: browser_semantic_journeys
         if: ${{ !cancelled() && steps.regressions.outputs.browser_semantic_journeys == 'true' && steps.ports.outcome == 'success' }}
-        run: npm run regressions:run -- --base="$REGRESSION_BASE_SHA" --head="$REGRESSION_HEAD_SHA" --shards=4 --only-suite=browser-semantic-journeys $REGRESSION_FULL_ARG
+        run: npm run regressions:run -- --base="$REGRESSION_BASE_SHA" --head="$REGRESSION_HEAD_SHA" --only-suite=browser-semantic-journeys $REGRESSION_FULL_ARG
         env:
           HS_TEST_HEADED: '0'
           HS_TEST_VIDEO: '1'

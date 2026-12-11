@@ -257,6 +257,13 @@ test('GitHub outputs expose only the retained regression jobs', () => {
   assert.ok(Object.entries(skipped).every(([name, value]) => name === 'selected_suite_ids' || value === 'false'));
 });
 
+test('hosted runners launch one browser at a time while explicit shard counts take precedence', () => {
+  assert.equal(parseArguments([], 'github-hosted').shards, 1);
+  assert.equal(parseArguments([], 'self-hosted').shards, 4);
+  assert.equal(parseArguments([], '').shards, 4);
+  assert.equal(parseArguments(['--shards=2'], 'github-hosted').shards, 2);
+});
+
 test('change selection requires revisions while direct and full plans do not', () => {
   assert.throws(() => parseArguments(['--base=', '--head=']), /--base and --head must be non-empty/);
   assert.equal(parseArguments(['--full', '--base=', '--head=']).full, true);
