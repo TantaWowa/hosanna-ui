@@ -132,12 +132,19 @@ async function moveDown(hs: HosannaTestClient, count: number): Promise<void> {
   }
 }
 
+async function focusConfiguredTab(hs: HosannaTestClient): Promise<void> {
+  await hs.wait.forFocus(hs.control.byId(COLLECTION_ID));
+  const initial = await position(hs, 0, 0);
+  await expectWidth(hs, cellFill(initial, 0, 0, 'itemFocusFill'), CELL_TRACK_WIDTH);
+  await hs.remote.press('Up');
+  await hs.wait.forFocus(hs.control.byId('fragmentConfigured'));
+}
+
 for (const mode of ['Configured', 'Callbacks']) {
   test(`interpolates matching cell styles with ${mode}`, async ({ hs }) => {
     await openRig(hs, 'Fragment Animation', COLLECTION_ID, MID_TRANSITION_LAUNCH_ARGS);
     if (mode === 'Callbacks') {
-      await hs.remote.press('Up');
-      await hs.wait.forFocus(hs.control.byId('fragmentConfigured'));
+      await focusConfiguredTab(hs);
       await hs.remote.press('Right');
       await hs.wait.forFocus(hs.control.byId('fragmentCallbacks'));
       await hs.remote.press('Select');
@@ -183,8 +190,7 @@ for (const mode of ['Configured', 'Callbacks']) {
 
 test('shows measured status, rebind, pool and shape results in Review checks', async ({ hs }) => {
   await openRig(hs, 'Fragment Animation', COLLECTION_ID);
-  await hs.remote.press('Up');
-  await hs.wait.forFocus(hs.control.byId('fragmentConfigured'));
+  await focusConfiguredTab(hs);
   for (const tab of ['fragmentCallbacks', 'fragmentDataDriven', 'fragmentReview']) {
     await hs.remote.press('Right');
     await hs.wait.forFocus(hs.control.byId(tab));
@@ -220,8 +226,7 @@ test('shows measured status, rebind, pool and shape results in Review checks', a
 
 test('fills each focused bar to the width bound from its item data', async ({ hs }) => {
   await openRig(hs, 'Fragment Animation', COLLECTION_ID);
-  await hs.remote.press('Up');
-  await hs.wait.forFocus(hs.control.byId('fragmentConfigured'));
+  await focusConfiguredTab(hs);
   await hs.remote.press('Right');
   await hs.wait.forFocus(hs.control.byId('fragmentCallbacks'));
   await hs.remote.press('Right');
