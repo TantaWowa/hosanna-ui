@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" role="img" aria-labelledby="view-animation-responsibility-map-title view-animation-responsibility-map-desc">
   <title id="view-animation-responsibility-map-title">View animation layers and lifecycle</title>
   <desc id="view-animation-responsibility-map-desc">ViewAnimator wraps one renderer, ViewJsonAnimator interpolates concrete renderer fields, and HosannaViewAnimator resolves logical view state into those concrete bindings.</desc>
-  <metadata>{&quot;id&quot;:&quot;view-animation-responsibility-map&quot;,&quot;output&quot;:&quot;view-animation-responsibility-map&quot;,&quot;renderer&quot;:&quot;lanes&quot;,&quot;docs&quot;:[&quot;docs/ui-and-interaction-animations.md&quot;,&quot;docs/ui-and-interaction-animations-viewjson-animator.md&quot;,&quot;docs/ui-and-interaction-animations-hosanna-view-animator.md&quot;],&quot;sources&quot;:[&quot;docs/ui-and-interaction-animations.md&quot;,&quot;docs/ui-and-interaction-animations-viewjson-animator.md&quot;,&quot;docs/ui-and-interaction-animations-hosanna-view-animator.md&quot;,&quot;../hosanna-ui/src/hosanna-ui/lib/animation.ts&quot;],&quot;reviewedBy&quot;:&quot;DIAGRAM-FOLLOW-UP.md and source-aligned documentation review&quot;,&quot;lastVerified&quot;:&quot;2026-07-25&quot;,&quot;sourceVersion&quot;:&quot;hosanna-ui@c3f1dcaf6a; hosanna-ui/packages/tools@93c5440d183381bf275c2778047c7aab49b6165a; hosanna-ui-samples@56bfc411ea; hosanna-transpiler@619d24f6d7; hosanna-ui/extensions/browser@93c5440d183381bf275c2778047c7aab49b6165a&quot;}</metadata>
+  <metadata>{&quot;id&quot;:&quot;view-animation-responsibility-map&quot;,&quot;output&quot;:&quot;view-animation-responsibility-map&quot;,&quot;renderer&quot;:&quot;lanes&quot;,&quot;docs&quot;:[&quot;docs/ui-and-interaction-animations.md&quot;,&quot;docs/ui-and-interaction-animations-viewjson-animator.md&quot;,&quot;docs/ui-and-interaction-animations-hosanna-view-animator.md&quot;],&quot;sources&quot;:[&quot;docs/ui-and-interaction-animations.md&quot;,&quot;docs/ui-and-interaction-animations-viewjson-animator.md&quot;,&quot;docs/ui-and-interaction-animations-hosanna-view-animator.md&quot;,&quot;../hosanna-ui/src/hosanna-ui/lib/animation.ts&quot;],&quot;reviewedBy&quot;:&quot;DIAGRAM-FOLLOW-UP.md and source-aligned documentation review&quot;,&quot;lastVerified&quot;:&quot;2026-07-25&quot;,&quot;sourceVersion&quot;:&quot;hosanna-ui@f3fff8cdef6778e018c1231bce9926ceb0aac412; hosanna-ui/packages/tools@f3fff8cdef6778e018c1231bce9926ceb0aac412; hosanna-ui-samples@56bfc411ea; hosanna-transpiler@619d24f6d7; hosanna-ui/extensions/browser@f3fff8cdef6778e018c1231bce9926ceb0aac412&quot;}</metadata>
   <defs>
     <marker id="view-animation-responsibility-map-arrow-neutral" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9d76bc"/></marker>
 <marker id="view-animation-responsibility-map-arrow-primary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#7d24d3"/></marker>
@@ -92,7 +92,7 @@
       <rect x="489" y="322" width="7" height="142" rx="3.5" fill="#7d24d3"/>
       <text class="card-title-small" x="511" y="351" text-anchor="start">TimerService</text>
 
-      <text class="body-small" x="511" y="379" text-anchor="start">linear 16 ms updates</text>
+      <text class="body-small" x="511" y="379" text-anchor="start">60 Hz frame deadlines</text>
     </g>
 
     <path d="M475 393 H482" fill="none" stroke="#7d24d3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#view-animation-responsibility-map-arrow-primary)"/>
@@ -166,7 +166,7 @@
       <rect x="943" y="516" width="7" height="142" rx="3.5" fill="#b52690"/>
       <text class="card-title-small" x="965" y="545" text-anchor="start">Persist state</text>
 
-      <text class="body-small" x="965" y="573" text-anchor="start">target logical patch</text>
+      <text class="body-small" x="965" y="573" text-anchor="start">completed endpoint</text>
     </g>
 
     <path d="M929 587 H936" fill="none" stroke="#b52690" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#view-animation-responsibility-map-arrow-secondary)"/>
@@ -181,7 +181,7 @@
       <g>
         <rect x="48" y="702" width="1104" height="74" rx="14" fill="#fbefcf" stroke="#8a5b00" stroke-width="1.5"/>
         <circle cx="68" cy="725" r="5" fill="#8a5b00"/>
-        <text class="body-small" x="84" y="730" text-anchor="start">This layer is linear: no easing. delay and constructor useCurrentState are currently unused; repeat without reverse ends. Hosanna user</text>
-<text class="body-small" x="84" y="751" text-anchor="start">callbacks run only after natural completion, while current stop cleanup still persists the target logical state.</text>
+        <text class="body-small" x="84" y="730" text-anchor="start">Forward repeat restarts at the beginning. Reverse repeat alternates direction. The logical endpoint and user callback apply on natural</text>
+<text class="body-small" x="84" y="751" text-anchor="start">completion.</text>
       </g>
 </svg>
