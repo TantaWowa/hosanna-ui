@@ -1,11 +1,13 @@
 import type { HosannaTestClient } from '@tantawowa/hosanna-tools/testing';
+import { resolve } from 'node:path';
 import sharp from 'sharp';
 import { expect, test } from '../fixture';
 import { waitForText } from '../support/assertions';
 import { openRig } from '../support/rig';
 
 async function expectPinnedHeader(hs: HosannaTestClient, name: string): Promise<void> {
-  const screenshot = await hs.screenshot.capture(name);
+  const proof = await hs.proof.capture(name, { includeLogs: true });
+  const screenshot = resolve(hs.config.cwd, hs.config.artifactDirectory ?? 'test-results', proof.testRunId, proof.screenshotPath);
   // Sample inside the pinned header, clear of the label and focus border (1920 × 1080 scene).
   const pixel = await sharp(screenshot).resize(1920, 1080)
     .extract({ left: 176, top: 232, width: 1, height: 1 }).removeAlpha().raw().toBuffer();
