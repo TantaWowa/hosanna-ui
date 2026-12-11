@@ -47,15 +47,19 @@ function poolReading(provider: IViewFragmentProvider, config: IAppConfig, change
   };
 }
 
+function roundedDimension(value: number | undefined): number | string {
+  return value === undefined ? 'unset' : Math.round(value);
+}
+
 function shapeReading(cell: DynamicCell, focused: boolean): ReviewReading {
   cell.applyViewStatus(focused ? ViewStatus.Focused : ViewStatus.Normal);
   cell.setFocusPercents(0.5, 0, true);
   const shape = cell.viewFragment!.viewsById.shadow as ISGNPoster;
-  const geometry = `width ${Math.round(shape.width)} / x ${Math.round(shape.translation[0])} / y ${Math.round(shape.translation[1])}`;
+  const geometry = `width ${roundedDimension(shape.width)} / x ${Math.round(shape.translation[0])} / y ${Math.round(shape.translation[1])}`;
   let expected = 'width 130 / x 30 / y 15 / opacity 0.625';
   let actual = `${geometry} / opacity ${shape.opacity}`;
   if (__ROKU__) {
-    actual = `${actual} / load width ${Math.round(shape.loadWidth)}`;
+    actual = `${actual} / load width ${roundedDimension(shape.loadWidth)}`;
     expected = focused ? 'width 200 / x 20 / y 8 / opacity 0.625 / load width 200' : 'width 116 / x 12 / y 10 / opacity 0.625 / load width 116';
   }
   return { action: 'Sample the shadow at 50% progress and read its rendered geometry.', expected, actual };
