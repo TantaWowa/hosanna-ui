@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.6.2] - 2026-12-14
+
+### Fixed
+- Restore initial focus styling for Roku controls
+
 ## [2.6.1] - 2026-12-12
 
 ### Fixed
@@ -44,5 +49,6 @@ The proprietary, closed-source Roku compiler ships separately as `@tantawowa/hsc
 - Fix Roku Audio Guide speech event registration
 - Fix Roku freeze when inserting collection items at a numeric index
 - Keep Roku emulator tasks in the installed browser context after reload
+
 
 
