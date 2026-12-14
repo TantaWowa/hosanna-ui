@@ -25,7 +25,6 @@ export class CheckBoxView<T extends CheckBoxState = CheckBoxState, R extends ISG
   @state text = 'Check me';
   @state onCheckChange?: ViewEventHandler<CheckBoxEvent>;
   @state focusColor = 'blue';
-  @state isFocused = false;
   @state labelStyleKey?: string | 'controls.Label.checkbox';
 
   canReceiveFocus = true;

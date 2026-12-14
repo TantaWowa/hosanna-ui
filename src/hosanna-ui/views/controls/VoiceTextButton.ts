@@ -3,6 +3,7 @@ import { VoiceTextButtonViewStruct, VoiceTextButton } from '@hs-generated/hosann
 // eslint-disable-next-line @hosanna-eslint/no-hosanna-generated-imports, @hosanna-eslint/hosanna-import-prefix
 import type { VoiceTextButtonState } from '@hs-generated/hosanna-ui/views/controls/VoiceTextButton-generated-struct';
 export { VoiceTextButtonViewStruct, VoiceTextButton };
+import { ViewStatus } from '../../hosanna-api';
 import { state, view } from '../../lib/decorators';
 import { BaseView } from '../lib/BaseView';
 import { ViewStruct, ViewState, ViewEventHandler } from '../lib/view-api';
@@ -15,8 +16,14 @@ import { Rectangle } from '../primitives/Rectangle';
 export class VoiceTextButtonView extends BaseView<VoiceTextButtonState> {
   @state text = '';
   @state onTextChange?: ViewEventHandler<NativeVoiceTextEditBoxEvent>;
-  @state isFocused = false;
   compositeView = false;
+
+  protected override updateViewStatus(viewStatus: ViewStatus) {
+    if (this.activeViewStatus === viewStatus) return;
+    super.updateViewStatus(viewStatus);
+    // The prompt and mic read focus directly, even when no style is applied.
+    this.makeDirty('isFocused');
+  }
 
   protected override getViews(): ViewStruct<ViewState>[] {
     return [
