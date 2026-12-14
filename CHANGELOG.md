@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.6.1] - 2026-12-12
+
+### Fixed
+- Redact auth credentials, tokens, OTPs, PINs, and OAuth fragments from framework logs, including multiline values and HTTP failure diagnostics.
+- Restore pinned CollectionView headers after device wake.
+
+### Changed
+- Run focused PR browser checks with serial execution on GitHub-hosted runners and shard full nightly regressions.
+- Update release workflows to support major framework releases and add protected authentication-only preflight checks.
+
 The public history begins with the Roku framework, its browser emulator, Hosanna Tools, ESLint rules, API metadata, developer extensions and five project starters. The framework SDK is available on npm as [`@tantawowa/hosanna-ui`](https://www.npmjs.com/package/@tantawowa/hosanna-ui).
 
 The proprietary, closed-source Roku compiler ships separately as `@tantawowa/hsc`. npm installs its platform binary without a license key.
@@ -34,4 +44,5 @@ The proprietary, closed-source Roku compiler ships separately as `@tantawowa/hsc
 - Fix Roku Audio Guide speech event registration
 - Fix Roku freeze when inserting collection items at a numeric index
 - Keep Roku emulator tasks in the installed browser context after reload
+
 
