@@ -33,6 +33,11 @@ export class AggregateTransitionRigView extends BaseExampleScreenView<AggregateT
       transitionStyleKey: 'controls.NavController.transition.fadeSlowGreen',
     },
     {
+      id: 'nestedPop',
+      title: 'Nested Pop',
+      view: ScreenPusher({ id: 'nestedPopRoot', title: 'Nested Pop', nestedPop: true }),
+    },
+    {
       id: 'screenPusher2',
       title: 'Pusher 2',
       view: ScreenPusher({ id: 'ScreenPusher2', title: 'ScreenPusher 2' }),
