@@ -92,8 +92,6 @@ export class ButtonView<T extends ButtonState = ButtonState, R extends ISGNGroup
   @state iconStyleKey = '';
   /** Icon size as [width, height]. Default 36x36. */
   @layoutState iconSize = [36, 36];
-  /** Whether the button is focused. */
-  @state isFocused = false;
   /** Click event handler. */
   @state onClick?: ViewEventHandler<ButtonEvent>;
   /** URI for the button background image. */

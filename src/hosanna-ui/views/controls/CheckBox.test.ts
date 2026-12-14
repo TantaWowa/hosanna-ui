@@ -58,14 +58,12 @@ describe('CheckBoxView', () => {
       checkBox.setState({
         isChecked: true,
         text: 'Custom text',
-        focusColor: 'red',
-        isFocused: true
+        focusColor: 'red'
       });
 
       expect(checkBox.isChecked).toBe(true);
       expect(checkBox.text).toBe('Custom text');
       expect(checkBox.focusColor).toBe('red');
-      expect(checkBox.isFocused).toBe(true);
     });
   });
 
