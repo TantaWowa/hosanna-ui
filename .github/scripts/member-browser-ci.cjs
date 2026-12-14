@@ -87,8 +87,8 @@ async function waitForDedicated({ github, context, sha, wait = sleep }) {
   let claimed = false;
   const jobContext = statusName(context.payload.pull_request.number);
   while (Date.now() - started < (claimed ? 17 * 60_000 : 30_000)) {
-    const { data } = await github.rest.repos.getCombinedStatusForRef({ ...publicRepo, ref: sha, per_page: 100 });
-    const status = data.statuses.find(s => s.context === jobContext && s.creator?.login === 'github-actions[bot]' &&
+    const statuses = await github.paginate(github.rest.repos.listCommitStatusesForRef, { ...publicRepo, ref: sha, per_page: 100 });
+    const status = statuses.find(s => s.context === jobContext && s.creator?.login === 'github-actions[bot]' &&
       s.target_url?.startsWith('https://github.com/TantaWowa/hosanna-ui-private/actions/runs/'));
     if (status?.state === 'success') return true;
     if (status?.state === 'failure') throw new Error(`Dedicated browser tests failed: ${status.target_url}`);
