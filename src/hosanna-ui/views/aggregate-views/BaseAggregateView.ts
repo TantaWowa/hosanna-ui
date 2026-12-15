@@ -197,6 +197,10 @@ export class BaseAggregateViewView<T extends BaseAggregateViewState> extends Bas
     } else {
       console.info('trying to get regular transition');
       transition = this.transition;
+      // A lifecycle callback can navigate again before finish() releases the cached transition.
+      if (transition?.state === TransitionState.Finished && transition.owner) {
+        transition = this.buildTransition() ?? new FadeTransition();
+      }
       if (!transition) {
         console.error('No transition available for the aggregate view.');
       }

@@ -410,8 +410,8 @@ export class NavControllerView extends BaseAggregateViewView<NavControllerState>
       }
       this.updateNavStackTopSeenForView(transition.source);
     }
-    // Callback for when the last view is removed from the stack.
-    if (this.viewStack.length === 0 && this.onLastViewRemoved && transition.source) {
+    // Only the pop with no target emptied the stack. Its caller may still be finishing.
+    if (!transition.target && this.viewStack.length === 0 && this.onLastViewRemoved && transition.source) {
       this.onLastViewRemoved(transition.source);
       this.currentView = undefined;
     }

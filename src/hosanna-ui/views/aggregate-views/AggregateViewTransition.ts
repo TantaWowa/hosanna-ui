@@ -160,12 +160,12 @@ export class AggregateViewTransition {
       } else {
         this.target.onAppear();
       }
-      // Policy only gates source hibernate; always wake target so hibernated/pooled views restore (Mounted → no-op in BaseView.wakeView).
-      // Safe null check: target can be undefined at this point (for example, if it was removed from stack in onDidReappearInAggregateView() callback)
-      (this.target as BaseView<ViewState, ISGNGroup>)?.wakeView();
-      if (wasInFocusChain) {
-        // We have more views in viewstack, focus on it.
-        this.focusManager.setFocus(this.target);
+      // A reappear callback may have synchronously popped this target.
+      if (this.target && owner.currentView?._hid === this.target._hid) {
+        (this.target as BaseView<ViewState, ISGNGroup>).wakeView();
+        if (wasInFocusChain) {
+          this.focusManager.setFocus(this.target);
+        }
       }
     } else {
       if (wasInFocusChain) {

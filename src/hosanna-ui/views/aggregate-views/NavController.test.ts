@@ -14,6 +14,7 @@ import { ViewManager } from '../../lib/ViewManager';
 import { prepareUITestEnv } from '../../lib/test-utils';
 import { IHosannaView, ViewState } from '../lib/view-api';
 import { ViewPhase } from '../../lib/renderer-api';
+import { SimpleTransition } from './SimpleTransition';
 import { TransitionState } from './TransitionState';
 import { AggregateViewTransition } from './AggregateViewTransition';
 
@@ -246,6 +247,43 @@ describe('NavController', () => {
   });
 
   describe('pop', () => {
+    it.each([true, false])('cleans up a nested pop with a remaining root: %s', (hasRoot) => {
+      const root = createMockView('root');
+      Object.assign(root, { wakeView: vi.fn() });
+      const intermediate = createMockView('intermediate');
+      const player = createMockView('player');
+      const cleanup = vi.fn();
+      const setFocus = vi.fn();
+      (navController as any).viewManager = { registerForCleanup: cleanup };
+      (navController as any).appConfig = { get: () => ({ transitionType: 'Simple' }) };
+      vi.spyOn(navController, 'addSubView').mockImplementation(() => {});
+      vi.spyOn(navController, 'addChild').mockImplementation(() => {});
+      vi.spyOn(navController, 'removeSubView').mockImplementation(() => {});
+      vi.spyOn(navController as any, 'buildTransitionFromParams').mockImplementation(() => {
+        const transition = new SimpleTransition();
+        (transition as any).focusManager = { setFocus };
+        return transition;
+      });
+      Object.assign(player, { isFocused: true });
+      Object.assign(intermediate, {
+        isFocused: true,
+        onDidReappearInAggregateView: () => navController.pop(),
+      });
+      const lastRemoved = vi.fn();
+      navController.onLastViewRemoved = lastRemoved;
+      navController.viewStack = hasRoot ? [root, intermediate, player] : [intermediate, player];
+      navController.currentView = player;
+      navController.updateNavStackTopSeenForView(intermediate);
+
+      navController.pop();
+
+      expect(navController.viewStack).toEqual(hasRoot ? [root] : []);
+      expect(navController.currentView).toBe(hasRoot ? root : undefined);
+      expect(cleanup.mock.calls).toEqual([[intermediate], [player]]);
+      expect(setFocus.mock.calls).toEqual(hasRoot ? [[root]] : []);
+      expect(lastRemoved.mock.calls).toEqual(hasRoot ? [] : [[intermediate]]);
+    });
+
     it('should pop the current view off the stack and transition to undefined when stack becomes empty', () => {
       navController.currentView = mockView;
       navController.viewStack = [mockView];
