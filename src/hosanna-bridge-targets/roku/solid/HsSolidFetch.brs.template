@@ -1,0 +1,35 @@
+sub init()
+    m.top.functionName = "readResource"
+end sub
+
+' Read-only transport for the TSX subset. Never wait for a network response on the render thread.
+sub readResource()
+    url = m.top.url
+    if left(url, 5) = "pkg:/"
+        if not CreateObject("roFileSystem").exists(url)
+            m.top.response = { status: 404, body: "" }
+            return
+        end if
+        m.top.response = { status: 200, body: ReadAsciiFile(url) }
+        return
+    end if
+    if left(url, 8) <> "https://"
+        m.top.response = { status: 0, body: "", failure: "Expected an HTTPS or pkg: URL" }
+        return
+    end if
+    port = CreateObject("roMessagePort")
+    transfer = CreateObject("roUrlTransfer")
+    transfer.setMessagePort(port)
+    transfer.setCertificatesFile("common:/certs/ca-bundle.crt")
+    transfer.setUrl(url)
+    transfer.retainBodyOnError(true)
+    if transfer.asyncGetToString()
+        event = wait(15000, port)
+        if type(event) = "roUrlEvent"
+            m.top.response = { status: event.getResponseCode(), body: event.getString(), headers: event.getResponseHeaders(), failure: event.getFailureReason() }
+            return
+        end if
+        transfer.asyncCancel()
+    end if
+    m.top.response = { status: 0, body: "", failure: "GET failed or timed out" }
+end sub

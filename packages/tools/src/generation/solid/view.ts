@@ -1,0 +1,627 @@
+// hs:exclude-from-platform roku
+import * as ts from 'typescript';
+import * as path from 'node:path';
+import { unsupported, type Anchor } from './anchors.js';
+
+const primitives = new Set(['createSignal', 'createMemo', 'createEffect', 'createRoot', 'onCleanup', 'batch', 'untrack']);
+const transport = new Set(['hsFetch', 'hsWebGlobals', 'hsWebApi', 'hsTakeText', 'hsIterable', 'hsIsBlob']);
+const resources = new Set(['hsAfterTry', 'hsSequential', 'hsThen', 'hsPromise', 'hsAttempt', 'hsResolved', 'useTransition', 'startTransition', 'createResource']);
+const hardware = new Set(['getDeviceInfo', 'getAppInfo', 'getAppMemoryMonitor', 'getHdmiStatus', 'scaleForDeviceResolution',
+  'cecActiveSourceStateToString', 'whenFontReady', 'hsUnavailable', 'hsLogger']);
+const extensions = new Set(['createStore', 'useInput', 'setUncaughtExceptionHandler', 'enableExceptionTagging', 'createFontReady', 'getFontMeasure', 'useUiResolution', 'useLaunchConfig', 'onMount', 'createUniqueId', 'createSelector', 'on', 'createContext', 'useContext']);
+const special = new Set(['Show', 'For', 'Index', 'Match', 'Switch', 'Dynamic', 'ErrorBoundary', 'Suspense']);
+const literals = new Set([ts.SyntaxKind.TrueKeyword, ts.SyntaxKind.FalseKeyword, ts.SyntaxKind.NullKeyword, ts.SyntaxKind.NumericLiteral,
+  ts.SyntaxKind.StringLiteral, ts.SyntaxKind.NoSubstitutionTemplateLiteral]);
+const sdkNative = new Map(Object.entries({
+  ListPanel: 'managedListPanel', BoundingTracker: 'bounding-tracker', KeyHandler: 'key-handler',
+  Focusable: 'focusable', FocusableGroup: 'focusable-group', DynamicKeyGrid: 'KeyGridExt',
+  DynamicKeyboard: 'KeyboardExt', DynamicMiniKeyboard: 'MiniKeyboardExt', DynamicPinPad: 'PinPadExt',
+}));
+const f = ts.factory;
+const id = f.createIdentifier;
+const str = f.createStringLiteral;
+const no = () => id('undefined');
+const thunk = (value: ts.Expression) => f.createArrowFunction(undefined, undefined, [], undefined, undefined, value);
+const call = (name: string, args: ts.Expression[]) => f.createCallExpression(id(name), undefined, args);
+const printer = ts.createPrinter({ newLine: ts.NewLineKind.LineFeed, removeComments: true });
+
+function plain(n: ts.Expression): boolean {
+  return literals.has(n.kind) || ts.isIdentifier(n) || ts.isArrowFunction(n) || ts.isFunctionExpression(n) ||
+    (ts.isArrayLiteralExpression(n) && n.elements.every(plain));
+}
+
+/** Keep captured mutable state in records. HSC closures otherwise see the value at creation. */
+function cellsOf(source: ts.SourceFile, checker: ts.TypeChecker) {
+  const cells = new Set<ts.Symbol>();
+  function scan(n: ts.Node) {
+    if (ts.isVariableDeclarationList(n) && !(n.flags & ts.NodeFlags.Const) &&
+        ts.isVariableStatement(n.parent)) {
+      for (const d of n.declarations) {
+        const symbol = ts.isIdentifier(d.name) && checker.getSymbolAtLocation(d.name);
+        if (symbol) cells.add(symbol);
+      }
+    }
+    ts.forEachChild(n, scan);
+  }
+  scan(source);
+  return cells;
+}
+
+export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anchors: Anchor[], needs: Set<string>,
+  exported: string, localPath: (spec: string) => { name: string; path: string }, protectBoot = false, entry = false) {
+  const cells = cellsOf(source, checker);
+  const recursive = new Set<ts.Symbol>();
+  const forward = new Map<ts.Block, Set<ts.Symbol>>();
+  const reserved = new Map<ts.Symbol, string>();
+  const externalCallbacks = new Set<string>();
+  const storeReaders = new Set<ts.Symbol>();
+  const missing = new Set<string>();
+  const headers = new Set<ts.Symbol>();
+  const sdk = new Map<string, string>();
+  const imports = new Map<string, Set<string>>();
+  const helpers = new Set<string>();
+  const descriptors = new Set<string>();
+  function use(module: string, name: string) {
+    const items = imports.get(module) ?? new Set<string>();
+    items.add(name);
+    imports.set(module, items);
+  }
+  function helper(name: string, args: ts.Expression[]) {
+    helpers.add(name);
+    // Only the erased SDK call sites are dynamic. Keep the adapter itself typed.
+    if (name === 'hsRead' || name === 'hsInvoke' || name === 'hsWebApi' || name === 'hsIterable') {
+      return f.createCallExpression(id(name), [f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword)], args);
+    }
+    if (name === 'hsThen') {
+      return f.createCallExpression(id(name), [f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword), f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword)], args);
+    }
+    if (name === 'hsSequential') return f.createCallExpression(id(name), [f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword)], args);
+    if (name === 'hsWebGlobals' || name === 'hsUnavailable' || name === 'hsBuffer' || name === 'hsLogger') {
+      return f.createAsExpression(call(name, args), f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword));
+    }
+    return call(name, args);
+  }
+  function record(n: ts.Node) {
+    if (ts.isVariableDeclaration(n) && ts.isArrayBindingPattern(n.name) && n.initializer &&
+        ts.isCallExpression(n.initializer) && n.initializer.expression.getText() === 'createStore') {
+      const first = n.name.elements[0];
+      if (ts.isBindingElement(first)) {
+        const sym = checker.getSymbolAtLocation(first.name);
+        if (sym) storeReaders.add(sym);
+      }
+    }
+    if (ts.isIdentifier(n)) {
+      const symbol = ts.isShorthandPropertyAssignment(n.parent) ? checker.getShorthandAssignmentValueSymbol(n.parent) : checker.getSymbolAtLocation(n);
+      const decl = symbol?.valueDeclaration;
+      if (symbol && decl && ts.isVariableDeclaration(decl) && ts.isIdentifier(decl.name) &&
+          decl.getSourceFile() === source && decl.pos > n.pos && ts.isVariableDeclarationList(decl.parent) &&
+          decl.parent.declarations.length === 1 && ts.isVariableStatement(decl.parent.parent) && ts.isBlock(decl.parent.parent.parent)) {
+        const scope = decl.parent.parent.parent;
+        const names = forward.get(scope) ?? new Set<ts.Symbol>();
+        names.add(symbol);
+        cells.add(symbol);
+        forward.set(scope, names);
+      }
+    }
+    if (ts.isIdentifier(n) && /^(m|keys|next|run|stop|end|to|step|type|rem|in|goto|line|print|pos|tab|box|exit)$/i.test(n.text)) {
+      const symbol = checker.getSymbolAtLocation(n);
+      if (symbol?.valueDeclaration && (ts.isVariableDeclaration(symbol.valueDeclaration) ||
+        ts.isParameter(symbol.valueDeclaration) || ts.isBindingElement(symbol.valueDeclaration) || ts.isFunctionDeclaration(symbol.valueDeclaration))) {
+        reserved.set(symbol, 'hsLocal_' + n.text);
+      }
+    }
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer && ts.isNewExpression(n.initializer) &&
+        /(^|\.)Headers$/.test(n.initializer.expression.getText())) {
+      const symbol = checker.getSymbolAtLocation(n.name);
+      if (symbol) headers.add(symbol);
+    }
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer &&
+        (ts.isArrowFunction(n.initializer) || ts.isCallExpression(n.initializer))) {
+      const symbol = checker.getSymbolAtLocation(n.name);
+      if (symbol) {
+        function findRef(child: ts.Node) {
+          if (ts.isIdentifier(child) && checker.getSymbolAtLocation(child) === symbol) {
+            recursive.add(symbol!);
+            cells.add(symbol!);
+          }
+          ts.forEachChild(child, findRef);
+        }
+        findRef(ts.isArrowFunction(n.initializer) ? n.initializer.body : n.initializer);
+      }
+    }
+    if (ts.isCallExpression(n) && n.expression.getText() === 'defineAnchorNode') descriptors.add(n.arguments[0].getText());
+    if (ts.isImportDeclaration(n) && ts.isStringLiteral(n.moduleSpecifier)) {
+      const spec = n.moduleSpecifier.text;
+      if (spec.startsWith('.') && n.importClause?.namedBindings && ts.isNamedImports(n.importClause.namedBindings)) {
+        for (const b of n.importClause.namedBindings.elements) externalCallbacks.add(b.name.text);
+      }
+      if (spec.startsWith('@roku-sdk/')) {
+        const named = n.importClause?.namedBindings;
+        if (named && ts.isNamedImports(named)) {
+          for (const binding of named.elements) {
+            const name = (binding.propertyName ?? binding.name).text;
+            const local = binding.name.text;
+            sdk.set(local, name);
+            needs.add(spec + ':' + name);
+            const item = name === local ? name : name + ' as ' + local;
+            if (primitives.has(name)) use('solid', item);
+            else if (name === 'getComponentLibraryFactory' || name === 'getDCLComponent') use('libraries', item);
+            else if (hardware.has(name)) use('device', item);
+            else if (resources.has(name)) use('resources', item);
+            else if (extensions.has(name)) use('bindings', item);
+            else if (spec.includes('/runtime') && (/^(get|use)/.test(name) || name === 'crypto')) {
+              missing.add(local);
+              needs.add('unsupported:' + name);
+            }
+            else if (spec.startsWith('@roku-sdk/flex-grid') && !['Position', 'RemoteKey'].includes(name)) use('flex-grid', item);
+            else if (spec.startsWith('@roku-sdk/slideshow') && name !== 'FocusableSlide') use('slideshow', item);
+            else if (name === 'useModal' || spec === '@roku-sdk/navigation' && !['RootFocusBoundary', 'FocusBoundary'].includes(name)) use('navigation', item);
+            else if (!special.has(name) && !['enableExceptionTagging', 'registerAnchorNode', 'declareTsComponent',
+              'defineAnchorNode', 'FieldType', 'main'].includes(name)) {
+              // Component tags are resolved statically below. Remaining imports are linked when referenced.
+            }
+          }
+        }
+      }
+    }
+    ts.forEachChild(n, record);
+  }
+  record(source);
+
+  const transformed = ts.transform(source, [context => {
+    const expr = (n: ts.Expression): ts.Expression => ts.visitNode(n, visit, ts.isExpression);
+    function contents(nodes: ts.NodeArray<ts.JsxChild>, data = false, panel = false): ts.Expression[] {
+      const result: ts.Expression[] = [];
+      for (const node of nodes) {
+        if (ts.isJsxText(node)) {
+          if (node.text.trim()) unsupported(node, 'Use the text field on a label');
+        } else if (ts.isJsxExpression(node)) {
+          if (node.expression) {
+            const x = node.expression;
+            result.push(data || ts.isArrowFunction(x) || ts.isFunctionExpression(x) ? expr(x) : panel ? thunk(expr(x)) : helper('hsChild', [thunk(expr(x))]));
+          }
+        } else result.push(expr(node));
+      }
+      return result;
+    }
+    function jsx(node: ts.JsxElement | ts.JsxSelfClosingElement): ts.Expression {
+      const open = ts.isJsxElement(node) ? node.openingElement : node;
+      const tag = open.tagName.getText();
+      const builtin = sdk.get(tag);
+      const kind = builtin === 'ScreenControllerProvider' ? id(tag) : builtin ? str(sdkNative.get(builtin) ?? builtin) :
+        /^[a-z]/.test(tag) && !tag.includes('.') ? str(tag) : expr(open.tagName as ts.Expression);
+      const fixed: ts.ObjectLiteralElementLike[] = [];
+      const live: ts.ObjectLiteralElementLike[] = [];
+      for (const attr of open.attributes.properties) {
+        if (ts.isJsxSpreadAttribute(attr)) {
+          fixed.push(f.createSpreadAssignment(expr(attr.expression)));
+          continue;
+        }
+        const name = attr.name.getText();
+        const init = attr.initializer;
+        const value = init && ts.isJsxExpression(init) ? init.expression : init;
+        if (!value) fixed.push(f.createPropertyAssignment(name, f.createTrue()));
+        else if (plain(value) || name === 'ref' || name.startsWith('on') && ts.isArrowFunction(value)) {
+          fixed.push(f.createPropertyAssignment(name, expr(value)));
+        } else live.push(f.createPropertyAssignment(name, thunk(expr(value))));
+      }
+      const children = ts.isJsxElement(node) ? contents(node.children, tag.toLowerCase() === 'contentnode', builtin === 'ListPanel') : [];
+      const params = [kind, f.createObjectLiteralExpression(fixed)];
+      if (live.length || children.length) params.push(live.length ? f.createObjectLiteralExpression(live) : no());
+      if (children.length) {
+        const render = builtin !== 'ListPanel' && children.length === 1 && ts.isArrowFunction(children[0]) ? children[0] : f.createArrayLiteralExpression(children);
+        params.push(thunk(render));
+      }
+      return helper('hsView', params);
+    }
+    function cell(n: ts.Identifier) {
+      const symbol = ts.isShorthandPropertyAssignment(n.parent) ? checker.getShorthandAssignmentValueSymbol(n.parent) : checker.getSymbolAtLocation(n);
+      return symbol && cells.has(symbol);
+    }
+    function visit(node: ts.Node): ts.VisitResult<ts.Node> {
+      // The JS package reader uses file://pkg:/, while BrightScript accepts pkg:/ directly.
+      if (ts.isStringLiteralLike(node) && node.text.includes('file://pkg:/')) {
+        return str(node.text.replaceAll('file://pkg:/', 'pkg:/'));
+      }
+      if (headers.size && ts.isSpreadElement(node) && ts.isArrayLiteralExpression(node.parent)) {
+        return f.updateSpreadElement(node, helper('hsIterable', [expr(node.expression)]));
+      }
+      if (ts.isCatchClause(node) && node.variableDeclaration) {
+        const original = node.variableDeclaration;
+        const binding = f.updateVariableDeclaration(original, original.name, undefined, f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword), undefined);
+        return f.updateCatchClause(node, binding, ts.visitNode(node.block, visit, ts.isBlock));
+      }
+      if (ts.isBlock(node) && forward.has(node)) {
+        const declarations = [...forward.get(node)!].map(symbol =>
+          f.createVariableDeclaration(reserved.get(symbol) ?? symbol.name, undefined, undefined,
+            f.createObjectLiteralExpression([f.createPropertyAssignment('value', no())])));
+        return f.updateBlock(node, [
+          f.createVariableStatement(undefined, f.createVariableDeclarationList(declarations, ts.NodeFlags.Const)),
+          ...ts.visitNodes(node.statements, visit, ts.isStatement),
+        ]);
+      }
+      if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+        const spec = node.moduleSpecifier.text;
+        if (spec === '@roku-sdk/components/glyphs' && node.importClause?.namedBindings && ts.isNamespaceImport(node.importClause.namedBindings)) {
+          needs.add('hosanna:glyphs');
+          return f.createVariableStatement(undefined, f.createVariableDeclarationList([
+            f.createVariableDeclaration(node.importClause.namedBindings.name, undefined, undefined,
+              helper('hsGlyphs', [])),
+          ], ts.NodeFlags.Const));
+        }
+        if (spec.startsWith('@roku-sdk/') || !node.importClause) return undefined;
+        if (/\.(xml|brs)$/i.test(spec)) {
+          const target = node.importClause.name;
+          if (!target) return undefined;
+          return f.createVariableStatement(undefined, f.createVariableDeclarationList([
+            f.createVariableDeclaration(target, undefined, undefined, str(path.parse(spec).name)),
+          ], ts.NodeFlags.Const));
+        }
+        if (/\.(png|jpe?g|webp|gif|ttf|otf|wav|mp3|aac)$/i.test(spec)) {
+          const named = node.importClause.namedBindings;
+          const bindings = named && ts.isNamedImports(named) ? named.elements.map(e => e.name.text) : [node.importClause.name!.text];
+          return f.createVariableStatement(undefined, f.createVariableDeclarationList(bindings.map(name =>
+            f.createVariableDeclaration(name, undefined, undefined, str((/\.[ot]tf$/i.test(spec) ? 'pkg:/fonts/' : 'pkg:/images/') + path.basename(spec)))), ts.NodeFlags.Const));
+        }
+        let clause = node.importClause;
+        if (clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
+          const items = clause.namedBindings.elements.filter(n => !n.name.text.endsWith('Description'));
+          if (items.length !== clause.namedBindings.elements.length) {
+            if (!items.length && !clause.name) return undefined;
+            clause = f.updateImportClause(clause, false, clause.name, f.createNamedImports(items));
+          }
+        }
+        if (clause.name && (!clause.namedBindings || ts.isNamedImports(clause.namedBindings))) {
+          const named = f.createNamedImports([f.createImportSpecifier(false, id(localPath(spec).name), clause.name),
+            ...clause.namedBindings && ts.isNamedImports(clause.namedBindings) ? clause.namedBindings.elements : []]);
+          return f.updateImportDeclaration(node, node.modifiers, f.createImportClause(false, undefined, named), str(localPath(spec).path), undefined);
+        }
+        return f.updateImportDeclaration(node, node.modifiers, clause, str(localPath(spec).path), undefined);
+      }
+      if (ts.isGetAccessorDeclaration(node) && ts.isObjectLiteralExpression(node.parent) && node.body) {
+        if (node.body.statements.length !== 1 || !ts.isReturnStatement(node.body.statements[0]) || !node.body.statements[0].expression) {
+          unsupported(node, 'Only simple read-only getters are supported');
+        }
+        return f.createPropertyAssignment(node.name, expr(node.body.statements[0].expression));
+      }
+      if (ts.isMethodDeclaration(node) && ts.isObjectLiteralExpression(node.parent) && node.body) {
+        return f.createPropertyAssignment(node.name, f.createArrowFunction(undefined, undefined,
+          ts.visitNodes(node.parameters, visit, ts.isParameter), undefined, undefined, ts.visitNode(node.body, visit, ts.isBlock)));
+      }
+      if (ts.isVariableStatement(node) && node.declarationList.declarations[0]?.name.getText() === 'DCL_COMPONENTS') return undefined;
+      if (ts.isExpressionStatement(node) && ts.isVoidExpression(node.expression) && ts.isIdentifier(node.expression.expression)) return undefined;
+      if (ts.isVariableStatement(node) && node.declarationList.declarations.length === 1) {
+        const d = node.declarationList.declarations[0];
+        if (ts.isSourceFile(node.parent) && d.initializer && ts.isArrayBindingPattern(d.name)) {
+          const binding = id('hsPair' + node.pos);
+          const make = (name: ts.Identifier, value: ts.Expression, exported = false) =>
+            f.createVariableStatement(exported ? node.modifiers : undefined, f.createVariableDeclarationList([
+              f.createVariableDeclaration(name, undefined, undefined, value),
+            ], ts.NodeFlags.Const));
+          const parts = [make(binding, expr(d.initializer))];
+          for (const [i, item] of d.name.elements.entries()) {
+            if (ts.isOmittedExpression(item)) continue;
+            if (!ts.isIdentifier(item.name) || item.dotDotDotToken) unsupported(item, 'Nested module binding');
+            parts.push(make(id(reserved.get(checker.getSymbolAtLocation(item.name)!) ?? item.name.text),
+              f.createElementAccessExpression(binding, i), true));
+          }
+          return parts;
+        }
+        if (ts.isIdentifier(d.name) && ts.isBlock(node.parent) && forward.get(node.parent)?.has(checker.getSymbolAtLocation(d.name)!)) {
+          return d.initializer ? f.createExpressionStatement(f.createAssignment(expr(d.name), expr(d.initializer))) : undefined;
+        }
+        if (ts.isObjectBindingPattern(d.name) && d.initializer && d.name.elements.some(e =>
+          e.dotDotDotToken || e.propertyName || ts.isIdentifier(e.name) && reserved.has(checker.getSymbolAtLocation(e.name)!))) {
+          const receiver = id('hsSource' + node.pos);
+          const declarations = [f.createVariableDeclaration(receiver, undefined, undefined, expr(d.initializer))];
+          const omitted: ts.Expression[] = [];
+          for (const e of d.name.elements) {
+            if (!ts.isIdentifier(e.name)) unsupported(e, 'Nested rest destructuring');
+            const key = e.propertyName ?? e.name;
+            const name = ts.isStringLiteral(key) ? key : str(key.getText());
+            let value: ts.Expression = e.dotDotDotToken ? helper('hsExcept', [receiver, f.createArrayLiteralExpression(omitted)]) :
+              f.createElementAccessExpression(receiver, name);
+            if (e.initializer) value = f.createBinaryExpression(value, ts.SyntaxKind.QuestionQuestionToken, expr(e.initializer));
+            declarations.push(f.createVariableDeclaration(reserved.get(checker.getSymbolAtLocation(e.name)!) ?? e.name.text, undefined, undefined, value));
+            omitted.push(name);
+          }
+          return f.updateVariableStatement(node, node.modifiers, f.createVariableDeclarationList(declarations, ts.NodeFlags.Const));
+        }
+        if (ts.isIdentifier(d.name) && d.initializer && recursive.has(checker.getSymbolAtLocation(d.name)!)) {
+          const box = f.createObjectLiteralExpression([f.createPropertyAssignment('value', no())]);
+          const decl = f.createVariableDeclaration(d.name, undefined, undefined, box);
+          return [f.createVariableStatement(node.modifiers, f.createVariableDeclarationList([decl], ts.NodeFlags.Const)),
+            f.createExpressionStatement(f.createAssignment(f.createPropertyAccessExpression(d.name, 'value'), expr(d.initializer)))];
+        }
+      }
+      if (ts.isExportAssignment(node)) {
+        return f.createVariableStatement([f.createModifier(ts.SyntaxKind.ExportKeyword)],
+          f.createVariableDeclarationList([f.createVariableDeclaration(exported, undefined, undefined, expr(node.expression))], ts.NodeFlags.Const));
+      }
+      if (ts.isExpressionStatement(node) && ts.isCallExpression(node.expression)) {
+        const operation = node.expression.expression.getText();
+        if (['registerAnchorNode', 'declareTsComponent'].includes(operation)) return undefined;
+        if (operation === 'main') {
+          if (!protectBoot || !entry) return undefined;
+          const cb = node.expression.arguments[0];
+          if (!ts.isArrowFunction(cb) || !ts.isBlock(cb.body)) unsupported(node, 'Expected a main callback with a block');
+          return f.createFunctionDeclaration([f.createModifier(ts.SyntaxKind.ExportKeyword)], undefined, 'hsRunMain',
+            undefined, [], undefined, ts.visitNode(cb.body, visit, ts.isBlock));
+        }
+      }
+      if (ts.isVariableStatement(node) && node.declarationList.declarations.every(d =>
+        descriptors.has(d.name.getText()) || anchors.some(a => a.fn + 'Description' === d.name.getText()))) return undefined;
+      if (ts.isCallExpression(node) && node.expression.getText() === 'defineAnchorNode') return expr(node.arguments[1]);
+      if ((ts.isPostfixUnaryExpression(node) || ts.isPrefixUnaryExpression(node)) &&
+          (node.operator === ts.SyntaxKind.PlusPlusToken || node.operator === ts.SyntaxKind.MinusMinusToken) &&
+          ts.isIdentifier(node.operand) && cell(node.operand)) {
+        return helper('hsIncrement', [id(reserved.get(checker.getSymbolAtLocation(node.operand)!) ?? node.operand.text),
+          node.operator === ts.SyntaxKind.PlusPlusToken ? f.createNumericLiteral(1) : f.createPrefixUnaryExpression(ts.SyntaxKind.MinusToken, f.createNumericLiteral(1)),
+          ts.isPrefixUnaryExpression(node) ? f.createTrue() : f.createFalse()]);
+      }
+      if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.MinusToken && !ts.isNumericLiteral(node.operand)) {
+        return f.createPrefixUnaryExpression(node.operator,
+          f.createAsExpression(expr(node.operand), f.createKeywordTypeNode(ts.SyntaxKind.NumberKeyword)));
+      }
+      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.InstanceOfKeyword &&
+          /^(Error|TypeError|ArrayBuffer|g\.Blob)$/.test(node.right.getText())) {
+        if (node.right.getText() === 'g.Blob') return helper('hsIsBlob', [expr(node.left)]);
+        return helper('hsInstance', [expr(node.left), str(node.right.getText())]);
+      }
+      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.InKeyword) {
+        return helper('hsHas', [expr(node.right), expr(node.left)]);
+      }
+      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.CommaToken) {
+        return helper('hsLast', [expr(node.left), expr(node.right)]);
+      }
+      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
+        const rhs = ts.isParenthesizedExpression(node.right) ? node.right.expression : node.right;
+        if (ts.isJsxElement(rhs) || ts.isJsxSelfClosingElement(rhs) || ts.isJsxFragment(rhs)) {
+          return helper('hsView', [str('Show'), f.createObjectLiteralExpression([]),
+            f.createObjectLiteralExpression([f.createPropertyAssignment('when', thunk(expr(node.left)))]),
+            thunk(f.createArrayLiteralExpression([expr(rhs)]))]);
+        }
+      }
+      if (ts.isJsxFragment(node)) return f.createArrayLiteralExpression(contents(node.children));
+      if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) return jsx(node);
+      if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer &&
+          ts.isObjectLiteralExpression(node.initializer) && !cell(node.name) &&
+          node.parent.parent.getSourceFile().text.includes(node.name.text + '.') &&
+          new RegExp('\\b' + node.name.text + '\\.\\w+\\s*=(?!=)').test(source.text)) {
+        return f.updateVariableDeclaration(node, expr(node.name) as ts.Identifier, node.exclamationToken,
+          f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword), expr(node.initializer));
+      }
+      if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && cell(node.name)) {
+        const init = node.initializer ? expr(node.initializer) : no();
+        if (ts.isSourceFile(node.parent.parent.parent) && node.initializer && literals.has(node.initializer.kind) &&
+          node.initializer.kind !== ts.SyntaxKind.NullKeyword) {
+          const field = ts.isNumericLiteral(node.initializer) ? 'double' : ts.isStringLiteral(node.initializer) ? 'string' : 'boolean';
+          const shared = helper('hsSharedCell', [str(exported + '_' + node.name.text), str(field), init]);
+          return f.updateVariableDeclaration(node, node.name, undefined, undefined, shared);
+        }
+        const local = reserved.get(checker.getSymbolAtLocation(node.name)!);
+        return f.updateVariableDeclaration(node, local ? id(local) : node.name, undefined, undefined,
+          f.createObjectLiteralExpression([f.createPropertyAssignment('value', init)]));
+      }
+      // HSC inlines destructured parameters using their binding name. Expand aliases explicitly
+      // so BrightScript's reserved words (e.g. goTo) never change the caller's property keys.
+      if ((ts.isArrowFunction(node) || ts.isFunctionExpression(node) || ts.isFunctionDeclaration(node)) && node.body &&
+          node.parameters.some(p => !ts.isFunctionDeclaration(node) && !!p.initializer || ts.isArrayBindingPattern(p.name) || ts.isObjectBindingPattern(p.name) && p.name.elements.some(e =>
+            !!e.propertyName || ts.isIdentifier(e.name) && reserved.has(checker.getSymbolAtLocation(e.name)!)))) {
+        const before: ts.Statement[] = [];
+        const params = node.parameters.map((p, i) => {
+          const temp = id('hsArg' + i);
+          if (ts.isIdentifier(p.name) && p.initializer && !ts.isFunctionDeclaration(node)) {
+            const local = reserved.get(checker.getSymbolAtLocation(p.name)!) ?? p.name.text;
+            const value = ts.isIdentifier(p.initializer) && p.initializer.text === 'undefined' ? temp :
+              f.createBinaryExpression(temp, ts.SyntaxKind.QuestionQuestionToken, expr(p.initializer));
+            before.push(f.createVariableStatement(undefined, f.createVariableDeclarationList([
+              f.createVariableDeclaration(local, undefined, undefined, value),
+            ], ts.NodeFlags.Let)));
+            return f.updateParameterDeclaration(p, p.modifiers, p.dotDotDotToken, temp, f.createToken(ts.SyntaxKind.QuestionToken),
+              f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword), undefined);
+          }
+          if (!ts.isObjectBindingPattern(p.name) && !ts.isArrayBindingPattern(p.name)) return ts.visitNode(p, visit, ts.isParameter);
+          for (const [position, e] of p.name.elements.entries()) {
+            if (ts.isOmittedExpression(e)) continue;
+            if (!ts.isIdentifier(e.name) || e.dotDotDotToken) unsupported(e, 'Nested or rest binding in aliased parameter');
+            const key = e.propertyName ?? e.name;
+            const field = f.createElementAccessExpression(temp, ts.isArrayBindingPattern(p.name) ?
+              f.createNumericLiteral(position) : ts.isStringLiteral(key) ? key : str(key.getText()));
+            const value = e.initializer ? f.createBinaryExpression(field, ts.SyntaxKind.QuestionQuestionToken, expr(e.initializer)) : field;
+            before.push(f.createVariableStatement(undefined, f.createVariableDeclarationList([
+              f.createVariableDeclaration(reserved.get(checker.getSymbolAtLocation(e.name)!) ?? e.name.text, undefined, undefined, value),
+            ], ts.NodeFlags.Const)));
+          }
+          return f.updateParameterDeclaration(p, p.modifiers, p.dotDotDotToken, temp, p.questionToken, p.type, p.initializer);
+        });
+        const tail = ts.isBlock(node.body) ? ts.visitNodes(node.body.statements, visit, ts.isStatement) : [f.createReturnStatement(expr(node.body))];
+        const block = f.createBlock([...before, ...tail], true);
+        if (ts.isArrowFunction(node)) return f.updateArrowFunction(node, node.modifiers, node.typeParameters, params, node.type, node.equalsGreaterThanToken, block);
+        if (ts.isFunctionExpression(node)) return f.updateFunctionExpression(node, node.modifiers, node.asteriskToken, node.name, node.typeParameters, params, node.type, block);
+        return f.updateFunctionDeclaration(node, node.modifiers, node.asteriskToken, node.name, node.typeParameters, params, node.type, block);
+      }
+      if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent) &&
+          ts.isIdentifier(node.name) && !node.propertyName && !node.dotDotDotToken) {
+        const name = reserved.get(checker.getSymbolAtLocation(node.name)!);
+        if (name) return f.updateBindingElement(node, undefined, node.name, id(name), node.initializer && expr(node.initializer));
+      }
+      if (ts.isShorthandPropertyAssignment(node)) {
+        const symbol = checker.getShorthandAssignmentValueSymbol(node);
+        if (symbol && reserved.has(symbol)) return f.createPropertyAssignment(node.name, id(reserved.get(symbol)!));
+        if (cell(node.name)) return f.createPropertyAssignment(node.name, f.createPropertyAccessExpression(node.name, 'value'));
+      }
+      if (ts.isIdentifier(node)) {
+        if (ts.isPropertyAccessExpression(node.parent) && node.parent.name === node ||
+          ts.isPropertyAssignment(node.parent) && node.parent.name === node ||
+          ts.isBindingElement(node.parent) && node.parent.propertyName === node) return node;
+        if (storeReaders.has(checker.getSymbolAtLocation(node)!) && !ts.isBindingElement(node.parent)) {
+          return helper('hsInvoke', [node, f.createArrayLiteralExpression([])]);
+        }
+        if (missing.has(node.text) && sdk.get(node.text) === 'crypto') {
+          return helper('hsUnavailable', [str('Web Crypto')]);
+        }
+        if (sdk.get(node.text) === 'BULLET') return str('\u2022');
+        if (sdk.get(node.text) === 'BLACK_CIRCLE') return str('\u25CF');
+        if (/^\w+KDF$/.test(sdk.get(node.text) ?? '')) return str('pkg:/keyboards/' + sdk.get(node.text) + '.keyboard.json');
+        if (node.text === 'fetch' && !checker.getSymbolAtLocation(node)?.valueDeclaration) {
+          helpers.add('hsFetch');
+          return id('hsFetch');
+        }
+        if (node.text === 'globalThis') return helper(/\b(?:fetch|Headers|Request|Response)\b/.test(source.text) ? 'hsWebGlobals' : 'hsGlobals', []);
+        if (node.text === '__FETCH_DATA_BASE__') return no();
+        if (node.text === '__DEV__') return f.createFalse();
+        if (node.text === '__SIGNAL__') return f.createFalse();
+        if (sdk.get(node.text) === 'BACK_BUTTON_GLYPH') return str('\uE021');
+        if (sdk.get(node.text) === 'OPTIONS_GLYPH') return str('\uE000');
+        if (node.text === 'process') return f.createObjectLiteralExpression([f.createPropertyAssignment('env',
+          f.createObjectLiteralExpression([f.createPropertyAssignment('JEST_WORKER_ID', no())]))]);
+        const renamed = reserved.get(checker.getSymbolAtLocation(node)!);
+        const local = renamed ? id(renamed) : node;
+        if (cell(node)) return f.createPropertyAccessExpression(local, 'value');
+        if (renamed) return local;
+      }
+      if (ts.isVoidExpression(node)) return expr(node.expression);
+      if (ts.isNewExpression(node) && /^(?:(?:g|globalThis)\.)?(?:Request|Response|Headers|AbortController|Blob)$/.test(node.expression.getText())) {
+        return helper('hsWebApi', [str(node.expression.getText().split('.').pop()!), f.createArrayLiteralExpression(node.arguments?.map(expr) ?? [])]);
+      }
+      if (ts.isNewExpression(node) && ['ArrayBuffer', 'Uint8Array', 'Float64Array'].includes(node.expression.getText())) {
+        return helper('hsBuffer', [str(node.expression.getText()), ...node.arguments?.map(expr) ?? []]);
+      }
+      if (ts.isNewExpression(node) && node.expression.getText() === 'Promise') return helper('hsPromise', node.arguments?.map(expr) ?? []);
+      if (ts.isNewExpression(node) && node.expression.getText() === 'Map' && node.arguments?.length === 1 &&
+          ts.isArrayLiteralExpression(node.arguments[0]) && ts.isVariableDeclaration(node.parent) &&
+          /nav(?:igation)?map$/i.test(node.parent.name.getText())) return expr(node.arguments[0]);
+      if (ts.isCallExpression(node)) {
+        const sourceFn = node.expression;
+        if (ts.isIdentifier(sourceFn) && sdk.has(sourceFn.text)) {
+          const sdkName = sdk.get(sourceFn.text)!;
+          if (sdkName === 'useContext' || sdkName === 'useInput' || hardware.has(sdkName)) {
+            return f.createAsExpression(call(sourceFn.text, node.arguments.map(expr)), f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword));
+          }
+        }
+        if (ts.isIdentifier(sourceFn) && sourceFn.text === 'untrack' && sdk.has('untrack')) {
+          return f.createCallExpression(sourceFn, [f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword)], node.arguments.map(expr));
+        }
+        if (ts.isIdentifier(sourceFn) && ['Number', 'parseInt'].includes(sourceFn.text)) {
+          return helper('hsNumeric', [str(sourceFn.text), ...node.arguments.map(expr)]);
+        }
+        if (ts.isIdentifier(sourceFn) && missing.has(sourceFn.text)) {
+          if (sourceFn.text.startsWith('use')) return f.createAsExpression(f.createObjectLiteralExpression([]), f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword));
+          return helper('hsUnavailable', [str(sdk.get(sourceFn.text)!)]);
+        }
+        if (ts.isIdentifier(sourceFn) && (resources.has(sourceFn.text) || transport.has(sourceFn.text))) return helper(sourceFn.text, node.arguments.map(expr));
+        if (ts.isIdentifier(sourceFn) && sourceFn.text === 'fetch') return helper('hsFetch', node.arguments.map(expr));
+        if (ts.isPropertyAccessExpression(sourceFn)) {
+          if (ts.isIdentifier(sourceFn.expression) && headers.has(checker.getSymbolAtLocation(sourceFn.expression)!) ||
+            ts.isNewExpression(sourceFn.expression) && sourceFn.expression.expression.getText().endsWith('Headers')) {
+            return helper('hsInvoke', [expr(sourceFn), f.createArrayLiteralExpression(node.arguments.map(expr))]);
+          }
+          if (sourceFn.expression.getText() === 'fileSystem' && sourceFn.name.text === 'find') {
+            return helper('hsInvoke', [expr(sourceFn), f.createArrayLiteralExpression(node.arguments.map(expr))]);
+          }
+          if (sourceFn.getText() === 'JSON.stringify' && node.arguments.length > 1) {
+            return f.createCallExpression(sourceFn, undefined, [expr(node.arguments[0])]);
+          }
+          if (sourceFn.name.text === 'includes') return helper('hsIncludes', [expr(sourceFn.expression), ...node.arguments.map(expr)]);
+          if (sourceFn.getText() === 'Date.now') return helper('hsNow', []);
+          if (sourceFn.getText() === 'globalThis.setTimeout') return helper('hsSetTimeout', node.arguments.map(expr));
+          if (sourceFn.getText() === 'Promise.resolve') return helper('hsResolved', node.arguments.map(expr));
+          if (sourceFn.name.text === 'then') return helper('hsThen', [expr(sourceFn.expression), ...node.arguments.map(expr)]);
+          if (sourceFn.name.text === 'catch') return helper('hsThen', [expr(sourceFn.expression), no(), ...node.arguments.map(expr)]);
+        }
+        if (ts.isPropertyAccessExpression(sourceFn) && sourceFn.getText() === 'Array.from' && node.arguments.length >= 1 &&
+            ts.isObjectLiteralExpression(node.arguments[0]) && node.arguments[0].properties.length === 1) {
+          const size = node.arguments[0].properties[0];
+          if (ts.isPropertyAssignment(size) && size.name.getText() === 'length') {
+            return helper('hsSeries', [expr(size.initializer), ...node.arguments.slice(1).map(expr)]);
+          }
+        }
+        if (ts.isPropertyAccessExpression(sourceFn) && sourceFn.name.text === 'push' &&
+            node.arguments.length === 1 && !ts.isSpreadElement(node.arguments[0])) {
+          return helper('hsAppend', [expr(sourceFn.expression), expr(node.arguments[0])]);
+        }
+        if (ts.isPropertyAccessExpression(sourceFn) && sourceFn.name.text === 'slice') {
+          return helper('hsSlice', [expr(sourceFn.expression), ...node.arguments.map(expr)]);
+        }
+        if (ts.isPropertyAccessExpression(sourceFn) &&
+            /^(map|forEach|some|every|filter|findIndex|find|reduce|push|pop|splice|unshift|reverse|flatMap|sort|join|indexOf)$/.test(sourceFn.name.text)) {
+          const array = f.createAsExpression(expr(sourceFn.expression), f.createArrayTypeNode(f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword)));
+          return f.createCallExpression(f.createPropertyAccessExpression(array, sourceFn.name), undefined, node.arguments.map(expr));
+        }
+        if (ts.isPropertyAccessExpression(sourceFn) && !['console', 'logger'].includes(sourceFn.expression.getText()) &&
+            /^(abort|addEventListener|removeEventListener|throwIfAborted|resetScreen|x|dataIndex|open|isOpen|close|focusedId|isActive|hasFootprint|hasReturnFootprint|setFocus|isFocused|onFocus|onSelect|render|children|updateRows|resetRowPosition|setRowHeights|setNumRows|dispose|layoutCount|poolOps|txCounts|warmupComplete|focusedRow|focusedCol|focused|goTo|getTotal|row|col|getManifestValue|getRandomUUID|isConnected|isHdcpActive|getHdcpVersion|getTVPowerStatus|getMemoryLimitPercent|getChannelMemoryLimit|getChannelAvailableMemory|getTSHeapInfo|completeResume|completeSuspend|resumeParams|suspendParams|inputParams|voiceInputParams|updateVoiceInputStatus|run|load|createLibrary|setLoadStatusHandler|onEdgeReached|openBrand|openDetails|column|numCols|activeTab|contentReady|focusedRegion|isCovered|gridFocusChromeVisible|computeScrollY|computeFocusY|getRowY|pushScreen|popScreen|setScreen|getScreen|registerScreen|onScreenCovered|onScreenUncovered|getOneLineHeight|getOneLineWidth|getAscent|getDescent|getMaxAdvance|info|error)$/.test(sourceFn.name.text)) {
+          return helper('hsInvoke', [expr(sourceFn), f.createArrayLiteralExpression(node.arguments.map(expr))]);
+        }
+        if (ts.isIdentifier(sourceFn) && ['createSignal', 'createMemo'].includes(sourceFn.text) && sdk.has(sourceFn.text)) {
+          return f.createCallExpression(sourceFn, [f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword)], node.arguments.map(expr));
+        }
+        if (ts.isPropertyAccessExpression(sourceFn) && ts.isIdentifier(sourceFn.expression) && sourceFn.expression.text === 'logger') {
+          if (!['info', 'warn', 'debug', 'error', 'trace'].includes(sourceFn.name.text) || source.text.includes('registerLogHandler')) {
+            return helper('hsLogger', [str(sourceFn.name.text), ...node.arguments.map(expr)]);
+          }
+          return helper('hsLog', node.arguments.map(expr));
+        }
+        const local = ts.isIdentifier(sourceFn) && checker.getSymbolAtLocation(sourceFn)?.valueDeclaration;
+        const parameterCall = local && (ts.isParameter(local) || ts.isBindingElement(local) ||
+          (ts.isVariableDeclaration(local) && (!local.initializer || (!ts.isFunctionExpression(local.initializer) && !ts.isArrowFunction(local.initializer)))));
+        if (ts.isIdentifier(sourceFn) && (externalCallbacks.has(sourceFn.text) || cell(sourceFn) || parameterCall) ||
+          ts.isPropertyAccessExpression(sourceFn) && ts.isIdentifier(sourceFn.expression) &&
+          ['props', 'outputs', 'inputs'].includes(sourceFn.expression.text)) {
+          return helper('hsInvoke', [expr(sourceFn), f.createArrayLiteralExpression(node.arguments.map(expr))]);
+        }
+      }
+      if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) {
+        const object = node.expression.text;
+        if (object === 'Symbol' && node.name.text === 'iterator') return str('@@iterator');
+        if (['props', 'inputs', 'outputs'].includes(object)) return helper('hsRead', [node.expression, str(node.name.text)]);
+        if (sdk.get(object) === 'RemoteKey') {
+          const name = node.name.text;
+          return str(name === 'Select' ? 'OK' : name.charAt(0).toLowerCase() + name.slice(1));
+        }
+        if (sdk.has(object) && /^[A-Z]/.test(object)) return helper('hsEnum', [str(sdk.get(object)!), str(node.name.text)]);
+      }
+      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+        const name = node.expression.text;
+        if (['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval'].includes(name)) {
+          return helper('hs' + name[0].toUpperCase() + name.slice(1), node.arguments.map(expr));
+        }
+      }
+      return ts.visitEachChild(node, visit, context);
+    }
+    return root => ts.visitNode(root, visit, ts.isSourceFile);
+  }]);
+  try {
+    const body = printer.printFile(transformed.transformed[0]);
+    const glue = anchors.map(a => {
+      helpers.add('hsMount');
+      return 'export function hsAttach' + a.name + '(host: any): () => void {\n' +
+        '  return hsMount(host, ' + a.fn + ', ' + JSON.stringify(a.inputs) + ', ' + JSON.stringify(a.outputs) + ');\n}';
+    });
+    for (const name of helpers) use(transport.has(name) ? 'fetch' : hardware.has(name) ? 'device' : resources.has(name) ? 'resources' :
+      ['hsLog', 'hsRead', 'hsInvoke', 'hsSharedCell', 'hsGlobals', 'hsExcept', 'hsBuffer', 'hsSlice', 'hsAppend', 'hsNow', 'hsLast', 'hsIncrement', 'hsHas', 'hsInstance', 'hsIncludes', 'hsNumeric'].includes(name) ? 'properties' : 'bindings', name);
+    if (imports.has('device')) needs.add('hosanna:device');
+    if (imports.has('resources')) needs.add('hosanna:resources');
+    if (imports.has('fetch')) {
+      needs.add('hosanna:fetch');
+      needs.add('hosanna:resources');
+    }
+    const prefix = [...imports].map(([mod, names]) =>
+      'import { ' + [...names].sort().join(', ') + ' } from "@hs-src/hosanna-solid/' + mod + '";');
+    if (protectBoot && !entry) glue.push('export function hsLoad_' + exported + '(): void {}');
+    if (protectBoot && entry) {
+      const calls: string[] = [];
+      for (const stmt of source.statements) {
+        if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue;
+        const spec = stmt.moduleSpecifier.text;
+        if (!spec.startsWith('.') || /\.(xml|brs)$/i.test(spec)) continue;
+        const target = localPath(spec);
+        const fn = 'hsLoad_' + target.name;
+        prefix.push('import { ' + fn + ' } from "' + target.path + '";');
+        calls.push(fn + '();');
+      }
+      glue.push('export function hsExecuteMain(): void { ' + calls.join(' ') + ' hsRunMain(); }');
+    }
+    return [...prefix, body, ...glue].join('\n');
+  } finally { transformed.dispose(); }
+}

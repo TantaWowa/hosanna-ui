@@ -1250,11 +1250,17 @@ yargs(hideBin(process.argv))
   )
   .command(
     'generate:solid <entry>',
-    'Generate a conventional SceneGraph anchor from one Roku Solid TSX component',
+    'Generate conventional SceneGraph code from a Roku Solid TSX anchor or project',
     yargs => yargs
-      .positional('entry', { type: 'string', demandOption: true, description: 'Roku TSX anchor source' })
+      .positional('entry', { type: 'string', demandOption: true, description: 'Roku TSX anchor or app entry point' })
+      .option('project', { type: 'boolean', default: false, description: 'Compile the reachable modules in a Roku Solid project' })
       .option('outDir', { type: 'string', default: 'src-generated/solid', description: 'Generated TS and XML folder' }),
     async args => {
+      if (args.project) {
+        const { generateSolidProject } = await import('./generation/solid/project.js');
+        generateSolidProject(args.entry, args.outDir);
+        return;
+      }
       const { generateSolid } = await import('./generation/solid.js');
       generateSolid(args.entry, args.outDir);
     }
