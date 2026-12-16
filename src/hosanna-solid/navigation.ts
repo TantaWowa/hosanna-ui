@@ -110,8 +110,9 @@ function handle(handlers: Props | undefined, key: string, pressed: boolean): boo
   if (!handlers) return false;
   const handler = handlers[key];
   if (!handler) return false;
-  const verdict = hsInvoke<boolean | string | undefined>(handler, [pressed]);
-  return verdict !== bubble;
+  // A concise handler can return a setter's value, including a number or node.
+  const verdict = hsInvoke(handler, [pressed]);
+  return !solidValueEqual(verdict, bubble);
 }
 
 function navigate(parent: Entry, selected: Entry, key: string, pressed: boolean): boolean {
