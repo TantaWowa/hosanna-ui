@@ -120,7 +120,7 @@ BrightScript's `roRegex` does not support JavaScript's Unicode (`u`) or sticky (
 
 ### Async/Await
 
-Async/await is experimental and off by default. Its Roku implementation supports a documented subset of named async functions and statement-position awaits. Awaits in loops, switches, `finally` blocks, compound expressions, async arrows, and several other shapes are rejected.
+Async/await is experimental and off by default. With `enableAsyncAwait`, Roku supports async module functions, instance methods and arrow callbacks. Ordinary call arguments can include awaits, as in `setContent(JSON.parse(await res.text()))`. Loops, switches, short-circuit and conditional expressions, and `try` statements with `finally` cannot suspend.
 
 Read [Experimental Async/Await on Roku](/hosanna-ui/docs/javascript-runtime-async-await) before enabling it. Legacy direct `HsPromise.then()` calls remain synchronous for compatibility, and promises must not cross SceneGraph interpreter boundaries.
 

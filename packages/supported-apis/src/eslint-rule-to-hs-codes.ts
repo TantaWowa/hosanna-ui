@@ -9,7 +9,7 @@ const RULE_TO_CODES = {
   'no-runtime-conditional-compilation': ['HS-1142'],
   'no-this-in-non-arrow-closure': ['HS-1098'],
   'no-json-imports': ['HS-1061'],
-  'no-await-expression': ['HS-1032'],
+  'no-await-expression': ['HS-1032', 'HS-1150', 'HS-1151', 'HS-1152', 'HS-1153', 'HS-1154', 'HS-1155', 'HS-1156'],
   'no-nested-functions': ['HS-1035'],
   'no-inline-classes': ['HS-1062'],
   'computed-property-in-object-literal': ['HS-1031'],

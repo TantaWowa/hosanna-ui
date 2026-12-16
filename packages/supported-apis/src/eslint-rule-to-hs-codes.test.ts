@@ -21,7 +21,7 @@ describe('eslint-rule-to-hs-codes', () => {
 
   it('toEslintToHsMapping preserves single vs array', () => {
     const m = toEslintToHsMapping();
-    expect(m['no-await-expression']).toBe('HS-1032');
+    expect(m['no-await-expression']).toEqual(['HS-1032', 'HS-1150', 'HS-1151', 'HS-1152', 'HS-1153', 'HS-1154', 'HS-1155', 'HS-1156']);
     expect(Array.isArray(m['no-unsupported-string-methods'])).toBe(true);
     expect(m['no-unsupported-string-methods']).toEqual(['HS-1048', 'HS-1109']);
   });

@@ -96,7 +96,7 @@ The compiler maps Hosanna ESLint rule names to HS codes. For example:
 
 | ESLint rule | Compiler code |
 | --- | --- |
-| `no-await-expression` | `HS-1032` |
+| `no-await-expression` | `HS-1032`, `HS-1150` through `HS-1156` |
 | `no-unsupported-string-methods` | `HS-1048`, `HS-1109` |
 | `no-conditional-compilation-else` | `HS-1091` |
 | `no-mixed-conditional-compilation` | `HS-1011` |
@@ -106,7 +106,7 @@ The compiler maps Hosanna ESLint rule names to HS codes. For example:
 | `no-callfunc-too-many-arguments` | `HS-1120` |
 | `no-member-assignment-on-callable-reference` | `HS-1121` |
 
-The experimental compiler flag `transpileOptions.enableAsyncAwait` does not automatically configure ESLint. Approved pilot files must scope `@hosanna-eslint/no-await-expression: off` in ESLint while the compiler enforces `HS-1150` through `HS-1156` for unsupported async forms. Do not turn the rule off repository-wide. See [Experimental Async/Await on Roku](/hosanna-ui/docs/javascript-runtime-async-await#enable-the-compiler-flag).
+The compiler and ESLint each default to reporting `HS-1032` for `await`. For files compiled with `transpileOptions.enableAsyncAwait: true`, configure `'@hosanna-eslint/no-await-expression': ['error', { enableAsyncAwait: true }]`. This accepts supported async arrows and awaited call arguments while retaining diagnostics for unsupported forms. See [Experimental Async/Await on Roku](/hosanna-ui/docs/javascript-runtime-async-await#enable-the-compiler-flag).
 
 ## Diagnostic Filters
 

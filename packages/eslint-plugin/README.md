@@ -246,7 +246,20 @@ import config from '../config/config';
 #### `no-await-expression` [LOW]
 **Error level:** `error`
 
-Disallows `await` expressions since async/await is not supported in Hosanna/BrightScript.
+By default, `await` reports `HS-1032`. For files compiled with
+`transpileOptions.enableAsyncAwait: true`, set the matching ESLint rule option.
+
+```js
+'@hosanna-eslint/no-await-expression': ['error', { enableAsyncAwait: true }]
+```
+
+The enabled rule accepts named async module functions, instance methods and
+arrows, including `async res => JSON.parse(await res.text())`. It checks
+unsupported syntax such as awaits in loops, conditional expressions and
+`try/finally`, and reports reassigned captures that would go stale. Use
+`if/else` for conditional work, a temporary for a compound expression or a
+`const` object for shared mutable state. See the
+[async/await reference](../../website/docs/javascript-runtime-async-await.md).
 
 #### `promise-static-polyfilled` [LOW]
 **Error level:** `warn`
