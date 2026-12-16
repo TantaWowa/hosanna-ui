@@ -27,43 +27,56 @@ Enable the feature only in the Roku `hsconfig` that needs it:
 }
 ```
 
-Do not add the option to shared platform configs unless every target is intended to use this experimental compiler path. When the option is absent or `false`, `await` continues to report `HS-1032`, the async runtime is not emitted, and existing Roku output follows the established non-async compiler path.
+With the flag omitted or `false`, `await` reports `HS-1032`. To keep it
+disabled, write `read().then(value => use(value))`.
 
-The current Hosanna ESLint preset has a separate `no-await-expression` rule that does not read this compiler flag. For a pilot, disable that rule only for the reviewed files that use the supported subset:
+ESLint has its own opt-in. Add this override after the Hosanna preset for
+the files compiled with the flag. Keep the rule enabled so the editor can
+still flag unsupported forms.
 
 ```js
-export default [
-  {
-    files: ['src/roku-async-pilot/**/*.ts'],
-    rules: {
-      '@hosanna-eslint/no-await-expression': 'off',
-    },
+{
+  files: ['src/roku-async-pilot/**/*.ts'],
+  rules: {
+    '@hosanna-eslint/no-await-expression': ['error', { enableAsyncAwait: true }],
   },
-];
-```
-
-Do not disable the rule repository-wide while most application code still relies on the default-off contract. The compiler continues to diagnose unsupported async shapes even when this ESLint rule is scoped off.
-
-## Start with a supported shape
-
-Use named module functions or instance methods, and put each `await` in its own supported statement:
-
-```ts
-export async function loadRows(source: HsPromise<Array<Row>>) {
-  const rows = await source;
-
-  if (rows.length === 0) {
-    return rows;
-  }
-
-  const normalized = await normalizeRows(rows);
-  return normalized;
 }
 ```
 
-Avoid hiding an await inside a call, condition, loop, switch, or compound expression. Split complex expressions into named intermediate values.
+## Start with a supported shape
 
-## Scheduling behavior
+The Master Sample callback works unchanged when the app provides the functions it calls.
+
+```ts
+onMount(async () => {
+  const res = await fetch(url);
+  setContent(JSON.parse(await res.text()));
+});
+```
+
+The application supplies `onMount`, `fetch` and `setContent`. The compiler
+only schedules the callback. Expression bodies such as
+`const decode = async (res: Reply) => JSON.parse(await res.text());`
+return the call result through a promise. Each invocation keeps its own
+parameters and locals, even when the caller reuses the callback.
+
+Ordinary calls can nest. HSC selects the receiver and callable before the
+arguments, evaluates each argument once from left to right and resumes with
+the same receiver. A rejected argument skips later arguments and the call.
+An enclosing `try/catch` can handle it. Otherwise the returned promise rejects.
+
+A named module function works too. It can be passed to more than one caller.
+
+```ts
+async function load() {
+  const res = await fetch(url);
+  setContent(JSON.parse(await res.text()));
+}
+
+onMount(load);
+```
+
+## Scheduling behavior## Scheduling behavior
 
 For the documented subset, Hosanna preserves the essential observable async ordering:
 
@@ -92,13 +105,14 @@ An `await` is the yield boundary. Once resumed, code runs synchronously until th
 
 Each render or Task interpreter owns a separate queue. Do not create a promise in one interpreter and await it in another.
 
-## Supported v1 subset
+## Supported syntax
 
 | Area | Supported forms |
 | --- | --- |
 | Await statements | `await value;`, `const value = await source;`, `value = await source;`, `this.value = await source;`, and `return await source;` |
+| Call arguments | `use(await read())`, `combine(await first(), parse(await second()))` and calls in the statement forms above |
 | Control flow | `if` / `else if` / `else`, early returns, and `try/catch`, including awaits in catch bodies |
-| Functions | Named module functions and instance methods; async functions with no await still return a promise |
+| Functions | Named module functions, instance methods and arrows with block or expression bodies. Each returns a promise even without an await |
 | Values | Hosanna `HsPromise` values, other supported async calls, rejected promises, and plain values |
 | Results | `then`, `catch`, and `finally` observers on the returned async-result promise |
 | Classes | Instance fields, inheritance, and supported `super` method chains |
@@ -111,15 +125,42 @@ Unsupported forms fail compilation with a specific diagnostic rather than silent
 
 | Unsupported shape | Diagnostic | Rewrite |
 | --- | --- | --- |
-| Await in loops or `for await` | `HS-1151` | Use an approved sequential helper such as `runSequentially`, or explicit Promise chaining |
-| Await in `switch` | `HS-1152` | Restructure as `if` / `else` |
-| `try/finally` around await | `HS-1153` | Use `.finally()` on the returned promise |
-| `foo(await x)`, an await in a ternary, condition, array, or other expression | `HS-1150` | Assign the awaited value on a separate line, then use it |
-| Async arrow or function expression | `HS-1154` | Extract a named module function or instance method |
-| Destructured parameters/declarations/catches or rest parameters | `HS-1155` | Assign first and destructure outside the async state-machine path |
-| Shadowed variables, nested-block `var`, `__hs*` names, reserved-word or `roLongInteger` locals | `HS-1155` | Rename or restructure the function |
-| Static async methods or nested async declarations | `HS-1155` / `HS-1035` | Use a named module function |
+| Await in a loop or `for await` | `HS-1151` | Build a promise chain in a synchronous loop and await it afterward |
+| Await in `switch` | `HS-1152` | Use `if/else` or await the selector before the switch |
+| Await in any part of a `try` with `finally` | `HS-1153` | `return load().finally(() => cleanup());` |
+| Await in a short-circuit expression, ternary or optional call | `HS-1150` | Put the await inside an `if` branch to preserve the guard |
+| Await in an `if` test, arithmetic, a receiver, a spread call or another compound expression | `HS-1150` | `const value = await read(); return value + 1;` |
+| `async function () { … }` expression | `HS-1154` | Use an arrow or a named module function such as `load` above |
+| A reassigned local captured across an async arrow | `HS-1155` | Share a `const` object and update its properties |
+| Destructured parameters, declarations or catches and rest parameters in a suspending function | `HS-1155` | Accept one object or array and read its properties |
+| Shadowing, nested `var`, `__hs*` names or `roLongInteger` locals in async state | `HS-1155` | Rename locals, declare them at function scope or compute in a synchronous helper |
+| Static async methods or nested function declarations | `HS-1155` / `HS-1035` | Move the function to module scope |
 | More than 200 state-machine blocks | `HS-1156` | Split the function |
+
+For `ready && use(await read())`, write `if (ready) { use(await read()); }`.
+This keeps `read()` behind the guard. For sequential work over a list of
+numbers, build the chain inside an async function. Here `loadItem(item)`
+returns a promise of a number.
+
+```ts
+let chain = Promise.resolve(0);
+for (const item of items) {
+  chain = chain.then(() => loadItem(item));
+}
+await chain;
+```
+
+Closures capture local values. A callback that must see later changes can
+read a shared property each time it resumes.
+
+```ts
+const state = { count: 0 };
+const readCount = async () => {
+  await ready();
+  return state.count;
+};
+state.count = 1;
+```
 
 Also outside the release contract:
 
@@ -147,11 +188,11 @@ Before release:
 
 - scope `enableAsyncAwait` to the Roku project and keep it off elsewhere;
 - scope the ESLint override to reviewed pilot files;
-- keep every await in a documented statement form;
+- keep each await in a supported statement or call argument;
 - avoid cross-interpreter promises and per-frame paths;
 - test fulfillment, rejection, and ordering on the target Roku models;
 - confirm the caller returns before each continuation runs;
 - measure frame time, memory, throughput, and long-running behavior for the real workload;
 - keep a Promise-chain implementation or flag rollback available.
 
-To roll back, set `enableAsyncAwait` to `false` or remove it and replace remaining awaits with the existing `HsPromise` chaining style. A flag-off build does not include the async runtime.
+To roll back, set `enableAsyncAwait` to `false` or remove it and replace remaining awaits with the existing `HsPromise` chaining style. The shared scheduler remains in use if `deferPromiseCallbacks` is enabled separately.
