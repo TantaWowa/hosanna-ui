@@ -1,11 +1,12 @@
 import type { RokuConfig } from '@roku-sdk/rsg-ts/roku-config';
+import { batched } from './src/workload';
 
 const config: RokuConfig = {
   app: {
     compat: false,
     entryPoint: 'src/bootstrap.ts',
     manifestEntries: {
-      title: 'Hosanna Hermes replay',
+      title: batched ? 'Hosanna Batched replay' : 'Hosanna Hermes replay',
       major_version: 1,
       minor_version: 0,
       build_version: 0,

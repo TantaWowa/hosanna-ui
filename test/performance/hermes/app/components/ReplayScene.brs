@@ -1,4 +1,4 @@
-' One input schedule, one native application observer and one clock for both builds.
+' One input schedule, one native application observer and one clock for all builds.
 sub init()
     m.top.backgroundURI = ""
     m.top.backgroundColor = "0x101820ff"
@@ -66,7 +66,7 @@ end sub
 sub dispatch()
     m.cursor++
     if m.active <> "" and m.plan[m.cursor].phase <> m.plan[m.cursor - 1].phase then stopScroll()
-    m.results.samples.push({seq: m.cursor, dispatch: m.clock.totalMicroseconds()})
+    m.results.samples.push({seq: m.cursor, pending: m.cursor - m.callbacks, dispatch: m.clock.totalMicroseconds()})
     m.trace.instantEvent("spike.dispatch", {seq: m.cursor})
     m.driver.command = m.cursor
 end sub
@@ -87,6 +87,12 @@ sub onApplied(e)
     record.work = parts[1].toInt()
     record.transactions = parts[2].toInt()
     record.writes = parts[3].toInt()
+    record.singles = parts[4].toInt()
+    record.groups = parts[5].toInt()
+    if parts.count() = 8
+        record.decodeapply = parts[6].toInt()
+        record.payloadchars = parts[7].toInt()
+    end if
     frame = m.plan[seq - 1]
     phase = frame.phase
     caption = m.name + "    /    " + phase + "    /    row " + frame.focus[0].toStr() + "    item " + frame.focus[1].toStr()

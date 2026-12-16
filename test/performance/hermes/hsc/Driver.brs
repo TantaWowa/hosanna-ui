@@ -15,5 +15,5 @@ sub onCommand(e)
     if phase = "remove" then m.nodes[1000] = invalid
     if phase = "clear" or phase = "dispose" then m.nodes = [m.driver]
     elapsed = m.clock.totalMicroseconds() - start
-    m.driver.applied = seq.toStr() + "|" + elapsed.toStr() + "|0|" + writes.toStr()
+    m.driver.applied = seq.toStr() + "|" + elapsed.toStr() + "|0|" + writes.toStr() + "|" + writes.toStr() + "|0"
 end sub

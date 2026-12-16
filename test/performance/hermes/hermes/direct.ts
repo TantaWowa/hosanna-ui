@@ -1,9 +1,9 @@
 // Plain TypeScript. The only host input is a sequence number. Tree changes use
 // the v1 ABI, never an internal renderer or a synchronous read of the SG tree.
 import type { AnNodeRef, TreeManipulationApi, TmArrayRef, TmNodeRef, TmStringRef } from '@roku-sdk/interfaces/tm/v1';
-import { workload } from './workload';
+import { batched, workload } from './workload';
+import { pack, type Op } from './pack';
 
-type Op = { kind: string; uid: number; parent: number; name: string; before: number; value: string | number | boolean | number[] };
 const { plan, changes }: { plan: { phase: string }[]; changes: Op[][] } = JSON.parse(workload);
 const tm: TreeManipulationApi = roku.TreeManipulationApi;
 const sd = roku.StructuredDataApi;
@@ -29,8 +29,15 @@ export function apply(anchor: AnNodeRef, seq: number) {
   let writes = 0;
   const ops = changes[seq - 1];
   const phase = plan[seq - 1].phase;
-  // Match the SDK's synchronous burst boundary. Send each setter in order.
+  // Match the SDK's synchronous burst boundary with either transport.
   tx.start();
+  if (batched) {
+    const payload = pack(ops, phase);
+    const work = Math.round((performance.now() - started) * 1000);
+    roku.AnchorManipulationEventApi.onAnchorNodeStringPropChange(anchor, intern('batch'), '[' + seq + ',' + work + ',' + payload + ']');
+    tx.end();
+    return;
+  }
   for (const op of ops) {
     const uid = op.uid;
     if (op.kind === 'new') nodes[uid] = tm.createNode(anchor, intern(op.name));
@@ -57,6 +64,6 @@ export function apply(anchor: AnNodeRef, seq: number) {
   if (phase === 'remove') delete nodes[1000];
   if (phase === 'dispose' || phase === 'clear') nodes = [anchor];
   const work = Math.round((performance.now() - started) * 1000);
-  roku.AnchorManipulationEventApi.onAnchorNodeStringPropChange(anchor, intern('applied'), [seq, work, 1, writes].join('|'));
+  roku.AnchorManipulationEventApi.onAnchorNodeStringPropChange(anchor, intern('applied'), [seq, work, 1, writes, writes, 0].join('|'));
   tx.end();
 }

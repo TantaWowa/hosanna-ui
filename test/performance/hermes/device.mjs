@@ -19,7 +19,7 @@ function deck(...args) {
 }
 const capabilities = deck('call', 'devices.capabilities', JSON.stringify(grant));
 const device = capabilities.result.device;
-if (capabilities.observation.sessionId !== session.id || device.id !== session.deviceId ||
+if (capabilities.observation.sessionId !== session.id || device.id !== session.deviceId || device.id !== 'roku-aa529c42780d3914efac' ||
     device.name !== 'Roku Ultra' || device.platform !== 'Roku' || !net.isIPv4(device.connection.host) ||
     session.expiresAt < Date.now() + 240000) throw new Error('Expected a live lease for the non-CI Roku Ultra on ms');
 if (!process.env.ROKU_DEVPASSWORD) throw new Error('Set the developer password in the environment');
@@ -42,7 +42,7 @@ let log = '';
 const waitFor = async (needle, maxMs = 15000) => {
   const end = Date.now() + maxMs;
   while (!log.includes(needle)) {
-    if (Date.now() > end || /Brightscript Debugger>|runtime error|Compilation Error|Syntax Error|Error parsing XML/i.test(log)) {
+    if (Date.now() > end || /Brightscript Debugger>|runtime error|Compilation Error|Syntax Error|Error parsing XML|EXIT_JAVASCRIPT_EXCEPTION/i.test(log)) {
       throw new Error('Missing ' + needle + ', see device.log');
     }
     await pause(100);

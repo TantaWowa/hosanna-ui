@@ -1,6 +1,7 @@
 // SDK initialization only. Model and tree updates live in direct.ts.
 import { makeStructuredDataHandler } from '@roku-sdk/ts-core';
 import { apply, intern, reset } from './direct';
+import { batched } from './workload';
 
 const tx = roku.Transaction;
 const unused = () => {};
@@ -33,8 +34,9 @@ tx.setErrorCallback?.((ref, count) => {
   for (let i = 0; i < count; i++) console.error('SPIKE_TX_ERROR', tx.getErrorMessage?.(ref, i));
 });
 const declaration = roku.ComponentDeclarationApi;
+console.log('SPIKE_TM_MULTI', typeof roku.TreeManipulationApi.updateNodeProps);
 const name = intern('SpikeRenderer');
 declaration.declareComponent(name, intern('Group'));
 declaration.addIntField(name, intern('command'), false, false);
-declaration.addStringField(name, intern('applied'), false, true);
+declaration.addStringField(name, intern(batched ? 'batch' : 'applied'), false, true);
 declaration.commit();
