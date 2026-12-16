@@ -2,10 +2,9 @@ import type { ISGRODeviceInfo, ISGROFont, ISGROFontRegistry } from '@hs-src/hosa
 import type { ISGNNode, IROSGNodeEvent } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { withContext, contextValue, solidValueEqual, createEffect, createMemo, createRoot, createSignal, onCleanup, untrack } from '@hs-src/hosanna-solid/solid';
 
-import { hsAppScope, hsRead, hsInvoke, type Props, type Read } from '@hs-src/hosanna-solid/properties';
+import { hsAppScope, hsRead, hsInvoke, type Child, type Component, type Props, type Read } from '@hs-src/hosanna-solid/properties';
 import { boundary, useFocusable } from '@hs-src/hosanna-solid/navigation';
-export type Child = ISGNNode | Child[] | undefined;
-export type Component = (props: Props) => Child;
+
 type Tag = string | Component;
 type Match = { props: Props; render?: Read };
 type NativeListener = (value: unknown, node: ISGNNode, event: IROSGNodeEvent<unknown>) => void;

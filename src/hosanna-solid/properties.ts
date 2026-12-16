@@ -25,6 +25,8 @@ export function hsSharedCell<T>(id: string, fieldType: string, initial: T): ISGN
   return app.getField<ISGNNode & { value: T }>(id);
 }
 
+export type Child = ISGNNode | Child[] | undefined;
+export type Component = (props: Props) => Child;
 export type Read<T = unknown> = () => T;
 export type Props = Record<string, unknown> & { hsBindings?: Record<string, Read> };
 

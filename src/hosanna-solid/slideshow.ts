@@ -1,7 +1,7 @@
 import type { ISGNNode } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { createMemo, createSignal, untrack, withContext } from '@hs-src/hosanna-solid/solid';
-import { createUniqueId, hsView, type Component, type Child } from '@hs-src/hosanna-solid/bindings';
-import { hsInvoke, type Props } from '@hs-src/hosanna-solid/properties';
+import { createUniqueId, hsView } from '@hs-src/hosanna-solid/bindings';
+import { hsInvoke, type Child, type Component, type Props } from '@hs-src/hosanna-solid/properties';
 import { onPress, useFocusable } from '@hs-src/hosanna-solid/navigation';
 
 export const DefaultChevrons = 'chevrons';

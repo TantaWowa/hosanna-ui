@@ -1,8 +1,7 @@
 import type { ISGNNode } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { batch, contextValue, createEffect, createRoot, createSignal, onCleanup, solidValueEqual, untrack, withContext } from '@hs-src/hosanna-solid/solid';
-import { hsInvoke, hsRead, type Props, type Read } from '@hs-src/hosanna-solid/properties';
+import { hsInvoke, hsRead, type Child, type Props, type Read } from '@hs-src/hosanna-solid/properties';
 
-import type { Child } from '@hs-src/hosanna-solid/bindings';
 type Directions = [unknown, Props][];
 interface Page {
   factory: Read;

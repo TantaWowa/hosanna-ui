@@ -1,7 +1,7 @@
 import type { ISGNNode } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { batch, createEffect, createMemo, createRoot, createSignal, onCleanup, untrack } from '@hs-src/hosanna-solid/solid';
-import { hsView, type Component, type Child } from '@hs-src/hosanna-solid/bindings';
-import { hsInvoke, hsRead, type Props, type Read } from '@hs-src/hosanna-solid/properties';
+import { hsView } from '@hs-src/hosanna-solid/bindings';
+import { hsInvoke, hsRead, type Child, type Component, type Props, type Read } from '@hs-src/hosanna-solid/properties';
 import { bubble, onPress, useFocusable } from '@hs-src/hosanna-solid/navigation';
 
 type Position = { row: number; col: number };
