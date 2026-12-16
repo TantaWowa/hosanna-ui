@@ -1,0 +1,10 @@
+<component name="ReplayScene" extends="Scene">
+    <script type="text/brightscript" uri="ReplayScene.brs"/>
+    <script type="text/brightscript" uri="Driver.brs"/>
+    <children>
+        <Group id="viewport"/>
+        <Rectangle translation="[0,1000]" width="1920" height="80" color="0x14283bff"/>
+        <Label id="caption" translation="[55,1000]" width="1840" height="80" color="0xeeffffFF"/>
+        <Timer id="advance" repeat="true"/>
+    </children>
+</component>
