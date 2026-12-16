@@ -12,6 +12,7 @@
       "src/hosanna-bridge-targets/**",
       "src/hosanna-game/**",
       "src/hosanna-list/**",
+      "src/hosanna-solid/**",
       "src/hosanna-ui/**",
       "src/*.d.ts",
       "platforms/roku/**",

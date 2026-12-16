@@ -1,0 +1,31 @@
+{
+  "isVirtualBuild": false,
+  "isWritingFiles": true,
+  "generateReflectionData": true,
+  "includeHosannaCore": false,
+  "cwd": ".",
+  "rootDir": ".",
+  "tsConfig": "./tsconfig.json",
+  "outDir": "./channel/components",
+  "files": [
+    "src/hosanna-bridge-targets/common/sg-api.ts",
+    "src/hosanna-solid/anchor.ts",
+    "src/solid/anchor.ts",
+    "src/solid/anchor.xml"
+  ],
+  "sourceGenerationOptions": {
+    "platform": "roku",
+    "sourceMode": "bundle",
+    "bundlePath": "",
+    "bundleFileTemplate": "source_${index}.brs",
+    "xmlScriptTemplates": [
+      {
+        "path": "solid/anchor.xml",
+        "scriptPlaceholder": "<!-- HOSANNA_SCRIPT_IMPORTS -->",
+        "scope": ["all"]
+      }
+    ]
+  },
+  "buildFlags": { "ROKU": true, "WEB": false, "PROD": true, "DEV": false },
+  "transpileOptions": { "indent": true, "includeComments": false, "remoteLogging": false }
+}
