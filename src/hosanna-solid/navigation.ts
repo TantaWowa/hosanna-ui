@@ -1,0 +1,325 @@
+import type { ISGNNode } from '@hs-src/hosanna-bridge-targets/common/sg-api';
+import { batch, contextValue, createEffect, createRoot, createSignal, onCleanup, solidValueEqual, untrack, withContext } from '@hs-src/hosanna-solid/solid';
+import { hsInvoke, hsRead, type Props, type Read } from '@hs-src/hosanna-solid/properties';
+
+import type { Child } from '@hs-src/hosanna-solid/bindings';
+type Directions = [unknown, Props][];
+interface Page {
+  factory: Read;
+  cover: Read[];
+  uncover: Read[];
+  dispose?: () => void;
+  element?: unknown;
+}
+
+export const bubble = 'hs:decline';
+
+interface Entry {
+  id: unknown;
+  props: Props;
+  parent?: Entry;
+  children: Entry[];
+  current: Read<Entry | undefined>;
+  choose: (value?: Entry) => void;
+  active: () => boolean;
+  activate: (value: boolean) => void;
+  target?: ISGNNode;
+}
+
+export function onPress(handler: Read) {
+  return (pressed: boolean) => {
+    if (pressed) return handler();
+    return undefined;
+  };
+}
+
+function eligible(item: Entry) {
+  const predicate = hsRead(item.props, 'canReceiveFocus');
+  if (typeof predicate === 'function') return !!hsInvoke(predicate, []);
+  if (predicate === undefined) return true;
+  return !!predicate;
+}
+
+function childOf(parent: Entry, identity: unknown): Entry | undefined {
+  if (identity === undefined) return undefined;
+  for (let i = 0; i < parent.children.length; i++) {
+    const child = parent.children[i];
+    if (solidValueEqual(child.id, identity)) return child;
+  }
+  return undefined;
+}
+
+function position(parent: Entry, target: Entry) {
+  for (let i = 0; i < parent.children.length; i++) {
+    if (solidValueEqual(parent.children[i], target)) return i;
+  }
+  return -1;
+}
+
+function activate(item: Entry, active: boolean) {
+  const read = item.active;
+  if (read() === active) return;
+  const change = item.activate;
+  change(active);
+  const handler = hsRead(item.props, active ? 'onFocusGained' : 'onFocusLost');
+  if (handler) hsInvoke(handler, []);
+  const current = item.current;
+  const selected = current();
+  if (selected) activate(selected, active);
+}
+
+function selectEntry(parent: Entry, item?: Entry) {
+  const current = parent.current;
+  const old = current();
+  if (solidValueEqual(old, item)) return;
+  if (old) activate(old, false);
+  const choose = parent.choose;
+  choose(item);
+  const active = parent.active;
+  if (item && active()) activate(item, true);
+}
+
+function attach(parent: Entry, entry: Entry) {
+  parent.children.push(entry);
+  const current = parent.current;
+  if (eligible(entry) && (!current() || solidValueEqual(entry.id, hsRead(parent.props, 'initialFocus')))) {
+    selectEntry(parent, entry);
+  }
+  onCleanup(() => {
+    const where = position(parent, entry);
+    if (where < 0) return;
+    parent.children.splice(where, 1);
+    if (solidValueEqual(current(), entry)) {
+      selectEntry(parent, parent.children[Math.min(where, parent.children.length - 1)]);
+    }
+    entry.parent = undefined;
+    entry.target = undefined;
+  });
+}
+
+function createEntry(props: Props, root: boolean): Entry {
+  const parent: Entry | undefined = root ? undefined : contextValue('focus');
+  const id = hsRead(props, 'focusId') ?? {};
+  const [active, setActive] = createSignal(!parent);
+  const [current, choose] = createSignal<Entry>();
+  const entry: Entry = { parent, id, props, active, activate: setActive, current, choose, children: [] };
+  if (parent) untrack(() => { attach(parent, entry); });
+  return entry;
+}
+
+function handle(handlers: Props | undefined, key: string, pressed: boolean): boolean {
+  if (!handlers) return false;
+  const handler = handlers[key];
+  if (!handler) return false;
+  const verdict = hsInvoke<boolean | string | undefined>(handler, [pressed]);
+  return verdict !== bubble;
+}
+
+function navigate(parent: Entry, selected: Entry, key: string, pressed: boolean): boolean {
+  const map = hsRead<Directions>(parent.props, 'navigationMap');
+  if (map) {
+    const pairs: Directions = map;
+    for (let i = 0; i < pairs.length; i++) {
+      const pair = pairs[i];
+      if (!solidValueEqual(pair[0], selected.id)) continue;
+      const target = childOf(parent, pair[1][key]);
+      if (!target || !eligible(target)) return false;
+      if (pressed) selectEntry(parent, target);
+      return true;
+    }
+    return false;
+  }
+  const axis = hsRead<string>(parent.props, 'navigation');
+  const dx = key === 'left' ? -1 : key === 'right' ? 1 : 0;
+  const dy = key === 'up' ? -1 : key === 'down' ? 1 : 0;
+  const amount = axis === 'vertical' ? dy : axis === 'horizontal' ? dx : 0;
+  if (amount === 0) return false;
+  let at = position(parent, selected) + amount;
+  while (at >= 0 && at < parent.children.length) {
+    const target = parent.children[at];
+    if (eligible(target)) {
+      if (pressed) selectEntry(parent, target);
+      return true;
+    }
+    at += amount;
+  }
+  return false;
+}
+
+function dispatch(entry: Entry, key: string, pressed: boolean): boolean {
+  const current = entry.current;
+  const selected = current();
+  if (selected) {
+    if (dispatch(selected, key, pressed)) return true;
+    if (navigate(entry, selected, key, pressed)) return true;
+  }
+  if (handle(hsRead(entry.props, 'onKey'), key, pressed)) return true;
+  return handle(hsRead(entry.props, 'onUnhandledKey'), key, pressed);
+}
+
+// Publish a synchronous mask to the SDK's BrightScript focus shim. Keys outside
+// the active virtual path can then bubble to a native parent on the same tick.
+function collectKeys(entry: Entry, output: Props) {
+  const current = entry.current;
+  const selected = current();
+  if (selected) {
+    collectKeys(selected, output);
+    const axis = hsRead<string>(entry.props, 'navigation');
+    if (axis === 'vertical') { output.up = true; output.down = true; }
+    if (axis === 'horizontal') { output.left = true; output.right = true; }
+    const pairs: Directions = hsRead(entry.props, 'navigationMap');
+    if (pairs) {
+      for (let i = 0; i < pairs.length; i++) {
+        if (solidValueEqual(pairs[i][0], selected.id)) addKeys(output, pairs[i][1]);
+      }
+    }
+  }
+  addKeys(output, hsRead(entry.props, 'onKey'));
+  addKeys(output, hsRead(entry.props, 'onUnhandledKey'));
+}
+
+function addKeys(output: Props, handlers?: Props) {
+  if (!handlers) return;
+  const keys = Object.keys(handlers);
+  for (let i = 0; i < keys.length; i++) output[keys[i]] = true;
+}
+
+export function boundary(tag: string, props: Props, children?: Read): Child {
+  const root = tag === 'RootFocusBoundary';
+  const entry = createEntry(props, root);
+  if (root) {
+    createEffect(() => {
+      const report = hsRead(props, 'setHandledKeys');
+      if (report) {
+        const keys: Props = {};
+        collectKeys(entry, keys);
+        hsInvoke(report, [keys]);
+      }
+    });
+    createEffect(() => {
+      const event = hsRead<{ key: string; press: boolean }>(props, 'keyEvent');
+      if (!event || !event.key) return;
+      untrack(() => {
+        activate(entry, true);
+        dispatch(entry, event.key, event.press);
+      });
+    });
+    createEffect(() => {
+      const active = hsRead(props, 'focusActive');
+      if (active !== undefined) untrack(() => { activate(entry, !!active); });
+    });
+  }
+  return children ? withContext('focus', entry, children) as Child : undefined;
+}
+
+export function useFocusable(props: Props = {}) {
+  const entry = createEntry(props, false);
+  const ref = (node: ISGNNode) => { entry.target = node; };
+  const isFocused = entry.active;
+  const footprint = () => {
+    const parent = entry.parent;
+    if (!parent) return false;
+    const current = parent.current;
+    return solidValueEqual(current(), entry) && !isFocused();
+  };
+  return { ref, isFocused, hasFootprint: footprint, hasReturnFootprint: footprint };
+}
+
+function setTarget(entry: Entry, id: unknown) {
+  const item = childOf(entry, id);
+  if (!item || !eligible(item)) return false;
+  selectEntry(entry, item);
+  return true;
+}
+
+export function useFocusActions() {
+  const entry = contextValue<Entry>('focus');
+  if (!entry) throw new Error('useFocusActions needs a focus boundary');
+  const setFocus = (id: unknown) => setTarget(entry, id);
+  const focusedId = () => {
+    const current = entry.current;
+    const selected = current();
+    return selected?.id;
+  };
+  const isActive = entry.active;
+  const hasReturnFootprint = () => !isActive() && focusedId() !== undefined;
+  return { setFocus, focusedId, hasReturnFootprint, isActive };
+}
+
+export function useModal() {
+  const entry = contextValue<Entry>('focus');
+  const focusId = {};
+  const state: { previous?: Entry } = {};
+  const [isOpen, setOpen] = createSignal(false);
+  const open = () => {
+    if (entry) {
+      const current = entry.current;
+      state.previous = current();
+    }
+    setOpen(true);
+    if (entry) setTarget(entry, focusId);
+  };
+  const close = () => batch(() => {
+    setOpen(false);
+    if (entry && state.previous) setTarget(entry, state.previous.id);
+    state.previous = undefined;
+  });
+  return { isOpen, focusId, open, close };
+}
+
+export const ScreenControllerContext = { key: 'screen-controller' };
+
+export function ScreenControllerProvider(props: Props) {
+  const [revision, update] = createSignal(0);
+  const stack: Page[] = [];
+  const latest = () => stack[stack.length - 1];
+  const refresh = () => { update(value => value + 1); };
+  const notify = (page: Page | undefined, event: 'cover' | 'uncover') => {
+    if (!page) return;
+    const callbacks: Read[] = page[event];
+    for (let i = 0; i < callbacks.length; i++) hsInvoke(callbacks[i], []);
+  };
+  const pushScreen = (factory: Read) => {
+    notify(latest(), 'cover');
+    stack.push({ factory, cover: [], uncover: [] });
+    refresh();
+  };
+  const clearPage = () => {
+    const last = stack.pop();
+    if (last?.dispose) hsInvoke(last.dispose, []);
+  };
+  const popScreen = () => {
+    if (!stack.length) return;
+    clearPage();
+    notify(latest(), 'uncover');
+    refresh();
+  };
+  const setScreen = (factory: Read) => {
+    while (stack.length) clearPage();
+    if (factory) pushScreen(factory);
+    else refresh();
+  };
+  const onScreenCovered = (callback: Read) => {
+    const page = latest();
+    if (page) page.cover.push(callback);
+  };
+  const onScreenUncovered = (callback: Read) => {
+    const page = latest();
+    if (page) page.uncover.push(callback);
+  };
+  const getScreen = () => {
+    revision();
+    const page = latest();
+    if (!page) return hsInvoke(hsRead(props, 'fallback'), []);
+    if (!page.dispose) {
+      page.element = createRoot(release => {
+        page.dispose = release;
+        return hsInvoke(page.factory, []);
+      });
+    }
+    return page.element;
+  };
+  onCleanup(() => { while (stack.length) clearPage(); });
+  const identity = { pushScreen, popScreen, setScreen, getScreen, onScreenCovered, onScreenUncovered };
+  return withContext(ScreenControllerContext.key, identity, () => hsRead<Child>(props, 'children'));
+}
