@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { journeys } from './journey.mjs';
 
-export function verifySample({sample, nodes, ticks, labels, visible, sendKey, advance, idle, observers, treeEvents, anchor, timers}) {
+export function verifySample({sample, nodes, ticks, labels, visible, sendKey, advance, idle, observers, treeEvents, anchor, timers, transfers}) {
   const {taps, delay} = journeys[sample];
   const states = {
     mixed:    ['01', '02', '03', '04', '03', '02', '01', '00', '01', '02', '01', '00'],
@@ -45,6 +45,27 @@ export function verifySample({sample, nodes, ticks, labels, visible, sendKey, ad
   assert.deepEqual(actual, states[sample]);
   assert.equal(atRest(), initial);
   idle();
+  // Only the existing pinned layer changes parents. The same header and
+  // four cells must pin twice and return twice before screen disposal.
+  if (sample === 'sticky') {
+    const list = nodes.find(n => n.values.id?.startsWith('collection_view_container_'));
+    const pinned = nodes.find(n => n.values.id?.startsWith('sticky_rows_container_'));
+    assert.ok(list && pinned);
+    assert.equal(transfers.length, 20);
+    const moved = new Set(transfers.map(t => t.child));
+    assert.deepEqual([...moved].map(n => n.type).sort(), ['Group', 'Group', 'Group', 'Group', 'Label']);
+    for (const node of moved) {
+      const moves = transfers.filter(t => t.child === node);
+      assert.equal(moves.length, 4);
+      for (const [i, {from, to}] of moves.entries()) {
+        assert.equal(from, i % 2 ? pinned : list);
+        assert.equal(to, i % 2 ? list : pinned);
+      }
+      assert.equal(node.parent, list);
+    }
+  } else {
+    assert.equal(transfers.length, 0);
+  }
   const stale = [...observers];
   sendKey(6, 30);
   advance(400);

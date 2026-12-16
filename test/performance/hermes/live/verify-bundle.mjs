@@ -10,6 +10,8 @@ const sample = process.argv[3];
 const observers = new Set();
 let treeEvents;
 const nodes = [];
+const detached = new Map();
+const transfers = [];
 const ticks = [];
 const appliedAt = [];
 const commands = [];
@@ -29,6 +31,10 @@ const anchor = create('anchor');
 function insert(parent, child, i) {
   assert.ok(active);
   assert.equal(child.parent, undefined);
+  if (detached.has(child)) {
+    transfers.push({child, from: detached.get(child), to: parent});
+    detached.delete(child);
+  }
   parent.children.splice(i, 0, child);
   child.parent = parent;
 }
@@ -72,6 +78,7 @@ const roku = {
       assert.ok(active);
       assert.equal(child.parent, parent);
       parent.children.splice(parent.children.indexOf(child), 1);
+      detached.set(child, parent);
       child.parent = undefined;
     },
     setNodePropString: write, setNodePropBool: write, setNodePropInt: write,
@@ -178,7 +185,7 @@ event({id:request.id,state:'Completed',data:{success:true,text:sample ?? 'THE NI
 advance(300);
 if (sample) {
   const { verifySample } = await import('./samples/verify.mjs');
-  verifySample({sample, nodes, ticks, labels, visible, sendKey, advance, idle, observers, treeEvents, anchor, timers});
+  verifySample({sample, nodes, ticks, labels, visible, sendKey, advance, idle, observers, treeEvents, anchor, timers, transfers});
 } else verifySky();
 
 function verifySky() {

@@ -100,6 +100,14 @@ start time and clock frequency stay constant.
   numeric node IDs across processes. Inspect the HDMI images as well. An
   identical reported font size can still produce different glyphs.
 
+During the ten-key sticky journey the same header and four cell groups
+pin twice and return twice. This moves them between the scrolling and pinned
+layers that CollectionView already owns. The extra Down presses for the
+focused screenshot pin them once more. [The local check](verify.mjs)
+records actual TM removals and insertions, checks these identities and
+rejects any transfers on the other two screens. Screen disposal returns
+nodes to the pool and is checked separately.
+
 ## Boundaries
 
 The host supports these local screens. Poster notifications coalesce into
@@ -110,6 +118,9 @@ This host defers a wrapped label's automatic height to SceneGraph and
 cannot synchronously lay out siblings from an intrinsic text measurement.
 Its idle policy assumes a single initial Task, known image events and one
 active collection. Arbitrary application timers need their own wakeups.
+The mixed screen's unstyled explanatory label inherits the native default
+white on HSC (254 per channel on the tested Ultra). The JS LabelView emits
+its explicit default white (255). Keep this visible in field comparisons.
 
 Any wider integration needs review. Keep the selector in the Roku build
 tool, with HSC as the default and no second payload on that path. Preserve
