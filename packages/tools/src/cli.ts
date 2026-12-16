@@ -1249,6 +1249,17 @@ yargs(hideBin(process.argv))
     }
   )
   .command(
+    'generate:solid <entry>',
+    'Generate a conventional SceneGraph anchor from one Roku Solid TSX component',
+    yargs => yargs
+      .positional('entry', { type: 'string', demandOption: true, description: 'Roku TSX anchor source' })
+      .option('outDir', { type: 'string', default: 'src-generated/solid', description: 'Generated TS and XML folder' }),
+    async args => {
+      const { generateSolid } = await import('./generation/solid.js');
+      generateSolid(args.entry, args.outDir);
+    }
+  )
+  .command(
     'generate:all',
     'Generate structs and command handler maps',
     yargs => yargs
