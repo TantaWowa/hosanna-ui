@@ -1,0 +1,53 @@
+{
+  "app": { "language": "en" },
+  "nodePoolPristineDefaults": {
+    "*": { "clippingRect": [-1000000000, -1000000000, 2147483000, 2147483000] },
+    "Poster": { "bitmapMargins": { "left": 0, "top": 0, "right": 0, "bottom": 0 } },
+    "Video": { "audioSelectionPreferences": [], "subtitleSelectionPreferences": [] }
+  },
+  "rows": {
+    "sky": {
+      "rowType": "HorizontalRow",
+      "focusSettings": { "horizAnimSettings": "fixed", "hideFocusIndicator": true, "focusedScale": 1 },
+      "headerSettings": { "headerAppearance": "onTop", "height": 64, "positionOffset": [88, 0], "headerComponent": "headerComponents.sky" },
+      "contentOffset": [88, 64],
+      "cellSize": [320, 178],
+      "height": 288,
+      "spacing": 22,
+      "screenPosition": [0, 0],
+      "viewportWidth": 1920,
+      "cellSettingsKey": "cells.sky"
+    }
+  },
+  "headerComponents": {
+    "sky": {
+      "$supportsDataMap": true,
+      "views": {
+        "base": [
+          { "id": "name", "subType": "Label", "width": 940, "height": 58, "text": "${data.label}", "color": "#A3BCD7" }
+        ]
+      }
+    }
+  },
+  "cells": {
+    "sky": {
+      "$supportsDataMap": true,
+      "views": {
+        "base": [
+          { "id": "background", "subType": "Rectangle", "width": 320, "height": 178, "color": "#1B304C" },
+          { "id": "accent", "subType": "Rectangle", "width": 48, "height": 4, "translation": [24, 28], "color": "#54BCAE" },
+          { "id": "code", "subType": "Label", "text": "${data.code}", "width": 280, "height": 52, "translation": [24, 44], "color": "#92AAC6" },
+          { "id": "title", "subType": "Label", "text": "${data.title}", "width": 280, "height": 60, "translation": [24, 98], "color": "#F0F7FF" }
+        ],
+        "normal": {
+          "background": { "color": "#1B304C" }, "accent": { "color": "#54BCAE" },
+          "code": { "color": "#92AAC6" }, "title": { "color": "#F0F7FF" }
+        },
+        "focused": {
+          "background": { "color": "#85EFE0" }, "accent": { "color": "#0D4365" },
+          "code": { "color": "#1F5268" }, "title": { "color": "#0C2239" }
+        }
+      }
+    }
+  }
+}

@@ -1,5 +1,8 @@
 # Native SceneGraph replay on HSC, direct Hermes and batched Hermes
 
+For interactive scrolling, focus, Task delivery and a live resolver, use the
+[opt-in Hosanna screen](live/README.md). The tests below remain replay controls.
+
 This sideloaded test covers [direct rendering](https://app.clickup.com/t/1247bx0kzkx)
 and [batched commits](https://app.clickup.com/t/1247bx0kzky).
 Keep all output and the beta SDK outside the checkout. The normal Hosanna application,

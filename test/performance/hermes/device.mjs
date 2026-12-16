@@ -9,7 +9,7 @@ import { deploy } from 'roku-deploy';
 import WebSocket from 'ws';
 
 const [leaseFile, packageRoot, out, mode] = process.argv.slice(2);
-if (!['fixture', 'replay', 'media'].includes(mode)) throw new Error('Supply LEASE PACKAGE_DIR OUTPUT_DIR fixture|replay|media');
+if (!['fixture', 'replay', 'media', 'live-smoke', 'live', 'live-media'].includes(mode)) throw new Error('Supply LEASE PACKAGE_DIR OUTPUT_DIR fixture|replay|media|live-smoke|live|live-media');
 const { session, leaseToken } = JSON.parse(await readFile(leaseFile, 'utf8'));
 const grant = { sessionId: session.id, leaseToken };
 function deck(...args) {
@@ -72,7 +72,17 @@ try {
     outDir: path.resolve(out), files: ['**/*', '!**/*.map', '!**/.DS_Store'], timeout: 20000, logLevel: 'error' });
   await waitFor('------ Running dev');
   log = log.slice(log.lastIndexOf('------ Running dev'));
-  if (mode === 'fixture') {
+  if (mode.startsWith('live')) {
+    const { runLive } = await import('./live/journey.mjs');
+    await runLive({ mode, ecp, waitFor, shot, startVideo() {
+      deck('record', 'start', ...credentials, '--mode', 'clean');
+      recording = true;
+    }, stopVideo() {
+      const video = deck('record', 'stop', ...credentials);
+      recording = false;
+      save(video, 'scroll.mp4');
+    } });
+  } else if (mode === 'fixture') {
     await waitFor('SPIKE_CAPTURE_END', 35000);
     console.log('Captured ' + (log.match(/SPIKE_FRAME /g) ?? []).length + ' native snapshots');
     await waitFor('SPIKE_IDLE ', 100000);
@@ -121,7 +131,7 @@ try {
     await waitFor('SPIKE_RESULT ');
   }
   await pause(300);
-  if (/SPIKE_TX_ERROR|runtime error|Return type mismatch|BrightScript Debugger>|syntax error/i.test(log)) {
+  if (/LIVE_JS_ERROR|LIVE_TX_ERROR|SPIKE_TX_ERROR|runtime error|Return type mismatch|BrightScript Debugger>|syntax error/i.test(log)) {
     throw new Error('Device reported a failure, see device.log');
   }
 } finally {

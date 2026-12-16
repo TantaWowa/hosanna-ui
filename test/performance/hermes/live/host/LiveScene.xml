@@ -1,0 +1,4 @@
+<component name="LiveScene" extends="Scene">
+  <script type="text/brightscript" uri="pkg:/components/LiveScene.brs"/>
+  <!-- DRIVER -->
+</component>
