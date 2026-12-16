@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { batch, createEffect, createMemo, createRoot, createSignal, onCleanup, untrack } from './solid';
 import { createResource, hsPromise, hsResolved, hsSequential, hsThen, useTransition } from './resources';
-import { hsTakeText, hsWebApi } from './fetch';
+import { hsTakeText, hsWebApi, hsWebGlobals } from './fetch';
 
 function deferred() {
   let resolve!: (value?: unknown) => void;
@@ -92,6 +92,16 @@ describe('Solid project lifetimes', () => {
     expect(result.settled).toBe(true);
     expect(result.failed).toBe(false);
     expect(count).toBe(5000);
+  });
+
+  it('keeps callable response factories and static helpers local to each catalog environment', () => {
+    type Factory = ((body: string) => { body: string }) & { error: () => { status: number }; json: (value: unknown) => { body: string } };
+    const first = hsWebGlobals().Response as Factory;
+    const second = hsWebGlobals().Response as Factory;
+    expect(first).not.toBe(second);
+    expect(first('hello').body).toBe('hello');
+    expect(first.error().status).toBe(0);
+    expect(second.json({ id: 3 }).body).toBe('{"id":3}');
   });
 
   it('lets cloned responses be consumed independently and rejects a second read', () => {

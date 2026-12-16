@@ -252,7 +252,9 @@ export function hsFetch(input: string | (RequestSettings & { url: string }), opt
 }
 
 export function hsWebGlobals(): Props {
-  const Response = responseData as typeof responseData & {
+  // A raw BrightScript function cannot own the static Response methods.
+  // An arrow gives HSC a callable closure record with writable fields.
+  const Response = ((body: string, init?: RequestSettings) => responseData(body, init)) as typeof responseData & {
     error: () => TextBody;
     json: (value: unknown, options?: RequestSettings) => TextBody;
     redirect: (url: string, status?: number) => TextBody;

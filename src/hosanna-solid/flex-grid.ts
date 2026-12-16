@@ -8,10 +8,19 @@ type Position = { row: number; col: number };
 type Cell = Position & { x: number; y: number; width: number; height: number; template: string; item?: GridItem };
 type GridItem = Props & { cellWidth?: number; cellHeight?: number };
 type Row = GridItem[];
-type FocusOptions = { horizontal?: { strategy: string }; vertical?: { strategy: string } };
+type FocusAxis = { strategy?: string | { name?: string } };
+type FocusOptions = { horizontal?: FocusAxis; vertical?: FocusAxis };
 type PluginOptions = Props & { height?: number };
 type Plugin = { kind: string; options: PluginOptions; init?: Read; Counter?: unknown };
 type Layout = { focusOffset?: number; rowPitch?: number; getRowY?: (row: number) => number };
+
+// Roku examples pass both named modes and strategy objects. BrightScript
+// cannot compare an associative array with a string.
+function strategyName(axis?: FocusAxis): string {
+  const strategy = axis?.strategy;
+  if (typeof strategy === 'string') return strategy;
+  return strategy?.name ?? 'fixed';
+}
 
 export const fixedFocusStrategy = {
   name: 'fixed',
@@ -115,8 +124,8 @@ function prepareGrid(config: Props) {
   const width = hsRead<number>(config, 'width') ?? 1920;
   const height = hsRead<number>(config, 'height') ?? 1080;
   const focus = hsRead<FocusOptions>(config, 'focus');
-  const horizontal = focus?.horizontal?.strategy;
-  const vertical = focus?.vertical?.strategy;
+  const horizontal = strategyName(focus?.horizontal);
+  const vertical = strategyName(focus?.vertical);
   const state = { count: hsRead<number>(config, 'numRows') ?? 0, heights: hsRead<number[]>(config, 'rowHeights'),
     first: 0, closed: false };
   const store = { rows: rowsFrom(config) ?? [] };
