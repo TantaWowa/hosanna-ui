@@ -4,21 +4,43 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { build } from 'esbuild';
 import ts from 'typescript';
+import { prepareNavigation } from './prepare-navigation.mjs';
 
-// The regular initializer imports the developer tools and Rive even though
-// this host provides neither. Fail loudly if the screen starts using them.
-const unavailable = /\/hosanna-ui\/lib\/(?:debugger\/(?:MCP)?RemoteDebugClient|debug-overlay\/HosannaDebugOverlay|app-debug-utils|rive\/RiveManager)\.ts$/;
+// These standalone hosts use local files and embed their configuration.
+// The regular initializer also imports unrelated features. Keep their service
+// registrations, but fail explicitly if a screen tries to start one.
+const excluded = [
+  'lib/debugger/(?:MCP)?RemoteDebugClient', 'lib/debug-overlay/HosannaDebugOverlay',
+  'lib/app-debug-utils', 'lib/rive/RiveManager', 'lib/AppConfigAssetBundles',
+  'lib/ConfigurationValidator', 'lib/assets/AssetBundleManager', 'lib/images/ImageCacher',
+  'lib/video/ThumbnailManager', 'lib/video/live-playlist/LivePlaylistManager',
+  'views/toasts/ToastManager', 'views/dialogs/DialogManager', 'views/aggregate-views/NavController',
+];
+const unavailable = new RegExp('/hosanna-ui/(?:' + excluded.join('|') + ')\\.ts$');
 const liveHost = {
   name: 'live-host',
   setup(builder) {
+    // The command implementations and their registry live exclusively in
+    // AsyncManagerTask. BaseApp also imports that registry for full startup.
+    // This host never initializes a command executor in the JS runtime.
+    builder.onResolve({ filter: /^@hs-generated-async\/AsyncManager-generated-map$/ }, ({path}) =>
+      ({ path, namespace: 'task-only' }));
+    builder.onLoad({ filter: /.*/, namespace: 'task-only' }, () => ({
+      loader: 'ts',
+      contents: `export function __hosanna_integrateGeneratedInfo() {
+        throw new Error("Only the HSC Task can install command handlers");
+      }`,
+    }));
     builder.onLoad({ filter: unavailable }, async ({ path: file }) => {
       const module = ts.createSourceFile(file, await readFile(file, 'utf8'), ts.ScriptTarget.Latest);
+      const enums = module.statements.filter(ts.isEnumDeclaration).map(s => s.getText(module)).join('\n');
       const exports = module.statements
         .filter(s => (ts.isClassDeclaration(s) || ts.isFunctionDeclaration(s)) &&
           s.modifiers?.some(m => m.kind === ts.SyntaxKind.ExportKeyword))
         .map(s => 'unsupported as ' + s.name.text);
       const message = path.basename(file) + ' is unavailable in the live Hermes host';
-      return { contents: `function unsupported() { throw new Error(${JSON.stringify(message)}); }
+      return { loader: 'ts', contents: `${enums}
+        function unsupported() { throw new Error(${JSON.stringify(message)}); }
         export { ${exports.join(', ')} };` };
     });
   },
@@ -33,7 +55,7 @@ export async function bundleScreen(options) {
     keepNames: true, minifySyntax: true, target: 'es2020', supported: { 'import-meta': true },
     pure: ['console.debug', 'console.info', 'console.time', 'console.timeEnd', 'console.log'],
   });
-  const file = ts.createSourceFile('screen.js', outputFiles[0].text, ts.ScriptTarget.ES2020);
+  const file = prepareNavigation(ts.createSourceFile('screen.js', outputFiles[0].text, ts.ScriptTarget.ES2020));
   // A bare callback must stay a bare call. Moving it onto an object would
   // make that object its receiver. Leave those few variables local.
   const called = new Set();

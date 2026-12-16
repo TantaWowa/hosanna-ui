@@ -6,6 +6,11 @@ This is an opt-in sideload experiment. It leaves the shipped framework, default
 renderer, compiler and application launch paths alone. No trace or saved view
 sequence drives the screen. A remote can navigate it freely.
 
+For mixed cells, sticky focus and focus handover, see [the sample comparison](samples/README.md).
+The same build-time selector can switch the six-row screen between `hsc`,
+`hsc-demand` and `hermes`. It writes a new, external package. No runtime
+switch or SDK configuration is installed by this experiment.
+
 ## What runs on the device
 
 - Both builds run [LiveApp](app/LiveApp.ts) and [LiveScreenView](app/LiveScreen.ts)
@@ -18,6 +23,11 @@ sequence drives the screen. A remote can navigate it freely.
   BrightScript app on a repeating 1/60 s timer. Its driver passes 17 ms to
   `advance`, and handles incoming key events outside that timed call. The
   reference uses the small test host for a focused screen comparison.
+- [HscDemand](host/HscDemand.brs) is a separate control. It runs that same
+  BrightScript application on input and during animation, refreshes time
+  before dispatch, and prepares the row immediately after a tap starts
+  movement. It stops the 60 Hz timer after two quiet frames. This isolates
+  the benefit of changing the driver from the benefit of changing runtimes.
 - The second package uses RSG 2.0 and SDK 2.20.0. esbuild resolves the generated
   files and Roku services using the same project. It selects shared TypeScript
   bodies where `__ROKU__` would select native HSC intrinsics. The separate
@@ -38,8 +48,9 @@ sequence drives the screen. A remote can navigate it freely.
   Scene observer receives an applied sample from that transaction. A new key
   or Task result cancels a pending timeout. When releasing a tap starts an
   animation without moving any groups, the next tick prepares the row after a
-  1 ms yield. The first translation still targets the original frame deadline
-  and uses actual elapsed time. There is no synthetic input or startup warm-up.
+  1 ms yield. The first translation keeps the pending frame deadline when
+  possible and allows at least half a frame from release for motion. It uses
+  actual elapsed time. There is no synthetic input or startup warm-up.
   The host has no general purpose idle scheduler for arbitrary Hosanna timers.
 - Both builds request `pkg:/live-title.txt` through `FileManager.readFile`,
   `AsyncCommandHandler` and the existing default queue. In Hermes the
@@ -53,16 +64,33 @@ sequence drives the screen. A remote can navigate it freely.
 ## First use on Hermes
 
 The [screen bundler](compile-screen.mjs) runs after HSC finishes. It targets
-ES2020, preserves class names used for pooling and leaves out the remote
-debuggers, debug overlay, app debug utilities and Rive manager. This small
-host never starts them. Calling an excluded service throws with its name.
+ES2020 and preserves class names used for pooling. The standalone screen
+never starts the full launcher's debug, remote asset, media, navigation,
+dialog and toast services. Requesting an excluded service throws with its
+name. Only the HSC Task installs the generated command registry. The front
+end keeps the queue, marshalling, request and completion logic.
 The TypeScript emitter groups top-level variables in a private namespace to
 reduce the number of bindings visible to nested functions. Bare calls stay
 lexical to preserve their receiver. This pass expects the screen's named
 entry points and is specific to this experiment.
 
+[Navigation preparation](prepare-navigation.mjs) moves the bodies of a
+short list of profiled handlers into arrows created when the module loads.
+The public methods still run on the original instances and pass the receiver
+and arguments through to those bodies. This trades some initial compilation
+for less work on the first real input. Methods requiring special lexical
+scope are excluded. Recheck the list when the framework or SDK changes.
+
 The device comparison uses the SDK's JavaScript output. The tested Ultra
-rejected a local precompiled bytecode package. A diagnostic build timed the
+refused both the ZIP and SquashFS development archives containing Hermes
+bytecode with `Compiled hbc not permitted`. Both signed RPAKs were rejected by
+the local installer before launch. SDK 2.20.0 also supports
+[`--compile-ts` in the development pipeline](https://developer.roku.com/dev/docs/rsg-sdk-standing-docs-advanced-pipeline-extension-api).
+Its [on-device optimization flag](https://developer.roku.com/dev/docs/rsg-sdk-standing-docs-release-notes-release-notes)
+did not produce a positive compilation confirmation here. Do not attribute
+these results to precompiled bytecode or an installed signed package.
+
+A diagnostic build timed the
 first view and focus update, input dispatch and field submission separately.
 Use the uninstrumented builds for comparisons. The [ticket](https://app.clickup.com/t/1247bx0m1up)
 includes those traces and the repeated-tap control.
@@ -77,7 +105,7 @@ HST 5.3.2, HSC 1.58.0 and esbuild 0.28.1.
 
 ```bash
 LIVE="$LAB/live"
-node --test "$LIVE/compile-screen.node-test.mjs"
+node --test "$LIVE/"*.node-test.mjs
 node "$LIVE/build.mjs" "$RUN/build" "$SDK"
 node "$LIVE/verify-bundle.mjs" "$RUN/build"
 node_modules/.bin/vitest run test/performance/hermes/live/task/TaskBridge.test.ts
@@ -169,7 +197,7 @@ availability. This is a sideload-only beta test. Roku's [publishing answer
 public TypeScript publishing during beta. The ordinary HSC path stays separate.
 
 The host deliberately omits product startup, native accessibility integration,
-image traffic, video and general SceneGraph compatibility. Its globals and
+network image traffic, video and general SceneGraph compatibility. Its globals and
 adapters belong to a single test host. The measured build logs a temporary
 focus warning while the collection is being populated. Every ready checkpoint
 must show the correct logical focus and exactly one highlighted native card.

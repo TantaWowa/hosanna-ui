@@ -2,7 +2,7 @@ import { LiveApp } from '@hs-src/live/LiveApp';
 import { HorizontalRow } from '@hs-src/hosanna-list/HorizontalRow';
 import type { IHosannaScene } from '@hs-src/hosanna-ui/hosanna-api';
 import { LiveNode, type DirectTree } from './DirectTree';
-import sky from '../app/sky.json';
+import sky from '@hs-src/live/sky.json';
 
 // Just the object factories and globals used by this screen. A missing object
 // or a file other than the bundled configuration is a prototype error.

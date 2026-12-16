@@ -1,5 +1,5 @@
 import { makeStructuredDataHandler } from '@roku-sdk/ts-core';
-import type { AnNodeRef } from '@roku-sdk/interfaces/tm/v1';
+import type { AnNodeRef, TmNodeRef } from '@roku-sdk/interfaces/tm/v1';
 import { DirectTree, intern, mount, remoteInput, TaskBridge } from './screen';
 
 const tx = roku.Transaction;
@@ -22,6 +22,7 @@ function createSession(anchor: AnNodeRef) {
   let input = 0;
   let held = false;
   let quiet = 0;
+  const notifications: (() => void)[] = [];
 
   function frame(code = 0, result = '', preparingRow = false) {
     if (handle !== undefined) clearTimeout(handle);
@@ -36,6 +37,9 @@ function createSession(anchor: AnNodeRef) {
     try {
       if (!app) app = mount(tree, () => task.createTask());
       if (result) task.receive(result);
+      if (notifications.length) {
+        for (const notify of notifications.splice(0)) notify();
+      }
       const wasMoving = code >= 100 && app.screen?.collection()?.isAnimating;
       if (code >= 100) {
         input = Math.floor(code / 100);
@@ -72,22 +76,34 @@ function createSession(anchor: AnNodeRef) {
     // row preparation. Nothing runs in the background while stationary.
     if (quiet >= 2 || !app.screen) return;
     // A tap starts motion on release, after TimerService has ticked. The next
-    // tick configures the row without translating it. Yield for that work now
-    // and keep the first position update on the release's original deadline.
+    // tick configures the row without translating it. Keep the next 60 Hz
+    // deadline from the real keydown rather than restarting on release.
+    // Allow at least half a frame of elapsed time for the first movement.
     if (startRow) {
-      deadline = start;
+      deadline = Math.max(start + interval / 2, Math.min(deadline, start + interval));
       handle = setTimeout(() => frame(0, '', true), 1);
       return;
     }
     const now = performance.now();
-    deadline = code || result ? start + interval : deadline + interval;
-    if (preparingRow) deadline = Math.max(deadline, now + 1);
-    else if (deadline - now < interval / 2) deadline = now + interval;
+    if (preparingRow) {
+      deadline = Math.max(deadline, now + 1);
+    } else {
+      deadline = code || result ? start + interval : deadline + interval;
+      if (deadline - now < interval / 2) deadline = now + interval;
+    }
     handle = setTimeout(frame, Math.round(deadline - now));
   }
 
   return {
     frame,
+    posterStatus(ref: TmNodeRef, status: string) {
+      const listener = tree.posters.get(ref);
+      if (!listener || !app?.screen) return;
+      notifications.push(() => {
+        if (tree.posters.get(ref) === listener) listener({ getData: () => status });
+      });
+      if (handle === undefined) handle = setTimeout(frame, 1);
+    },
     dispose() {
       if (handle !== undefined) clearTimeout(handle);
       task.dispose();
@@ -112,7 +128,8 @@ roku.Setup.initApiObject({
   structuredData: makeStructuredDataHandler(),
   treeManipulation: {
     onNodeNullFieldChange: noop, onNodeBoolFieldChange: noop, onNodeIntFieldChange: noop,
-    onNodeFloatFieldChange: noop, onNodeStringFieldChange: noop, onNodeObjectFieldChange: noop, onNodeArrayFieldChange: noop,
+    onNodeFloatFieldChange: noop, onNodeStringFieldChange: (_, ref, __, value) => active?.posterStatus(ref, value),
+    onNodeObjectFieldChange: noop, onNodeArrayFieldChange: noop,
   },
 });
 tx.setErrorCallback?.((ref, count) => {

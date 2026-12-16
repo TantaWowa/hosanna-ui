@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="LiveLabel" extends="Label">
+  <interface>
+    <field id="systemFontSpec" type="string" alwaysNotify="true" onChange="applySystemFont" />
+  </interface>
+  <script type="text/brightscript"><![CDATA[
+    ' TM cannot read back the native Font of a scratch label. Resize it
+    ' before assigning it so the visible label measures the final glyphs.
+    sub applySystemFont()
+        parts = m.top.systemFontSpec.split(",")
+        scratch = CreateObject("roSGNode", "Label")
+        scratch.font = parts[0]
+        font = scratch.font
+        font.size = parts[1].toInt()
+        m.top.font = font
+    end sub
+  ]]></script>
+</component>

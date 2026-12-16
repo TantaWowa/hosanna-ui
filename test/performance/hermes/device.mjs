@@ -9,7 +9,9 @@ import { deploy } from 'roku-deploy';
 import WebSocket from 'ws';
 
 const [leaseFile, packageRoot, out, mode] = process.argv.slice(2);
-if (!['fixture', 'replay', 'media', 'live-smoke', 'live', 'live-media'].includes(mode)) throw new Error('Supply LEASE PACKAGE_DIR OUTPUT_DIR fixture|replay|media|live-smoke|live|live-media');
+const modes = ['fixture', 'replay', 'media', 'live-smoke', 'live', 'live-taps', 'live-media',
+  'live-relaunch', 'live-samples', 'live-samples-media', 'live-samples-smoke'];
+if (!modes.includes(mode)) throw new Error('Supply LEASE PACKAGE_DIR OUTPUT_DIR ' + modes.join('|'));
 const { session, leaseToken } = JSON.parse(await readFile(leaseFile, 'utf8'));
 const grant = { sessionId: session.id, leaseToken };
 function deck(...args) {
@@ -53,7 +55,7 @@ socket.setEncoding('utf8').on('data', data => log += data);
 const packets = [];
 let trace;
 let recording = false;
-const credentials = ['--session', session.id, '--lease', leaseToken];
+const credentials = ['--session', session.id, '--lease=' + leaseToken];
 const save = (capture, filename) => {
   if (capture.status !== 'completed' || capture.deviceId !== session.deviceId) throw new Error('Invalid capture: ' + filename);
   deck('download', capture.id, '--output', path.resolve(out, filename));
@@ -64,17 +66,31 @@ try {
   // Port 8085 replays the tail of the preceding developer channel on connect.
   await pause(600);
   log = '';
+  const install = () => deploy({ host, password: process.env.ROKU_DEVPASSWORD, rootDir: path.resolve(packageRoot),
+    outDir: path.resolve(out), files: ['**/*', '!**/*.map', '!**/.DS_Store'], timeout: 20000, logLevel: 'error' });
+  const relaunch = mode === 'live-relaunch';
+  if (relaunch) {
+    // Establish the package under this lease. Only trace the second launch.
+    await install();
+    await waitFor('LIVE_READY', 24000);
+    await pause(1100);
+    await ecp('keypress/Back');
+    await waitFor('LIVE_SHUTDOWN');
+    await pause(1500);
+    if (/LIVE_JS_ERROR|LIVE_TX_ERROR|runtime error/i.test(log)) throw new Error('Initial launch failed');
+    log = '';
+  }
   await ecp('perfetto/enable/dev');
   trace = new WebSocket('ws://' + host + ':8060/perfetto-session');
   trace.on('message', bytes => packets.push(bytes));
   await once(trace, 'open', { signal: AbortSignal.timeout(5000) });
-  await deploy({ host, password: process.env.ROKU_DEVPASSWORD, rootDir: path.resolve(packageRoot),
-    outDir: path.resolve(out), files: ['**/*', '!**/*.map', '!**/.DS_Store'], timeout: 20000, logLevel: 'error' });
+  if (relaunch) await ecp('launch/dev');
+  else await install();
   await waitFor('------ Running dev');
   log = log.slice(log.lastIndexOf('------ Running dev'));
   if (mode.startsWith('live')) {
-    const { runLive } = await import('./live/journey.mjs');
-    await runLive({ mode, ecp, waitFor, shot, startVideo() {
+    const { runLive } = mode.startsWith('live-samples') ? await import('./live/samples/journey.mjs') : await import('./live/journey.mjs');
+    await runLive({ mode, packageRoot, out, ecp, waitFor, shot, startVideo() {
       deck('record', 'start', ...credentials, '--mode', 'clean');
       recording = true;
     }, stopVideo() {

@@ -6,8 +6,9 @@ import { bundleScreen } from './compile-screen.mjs';
 
 const here = import.meta.dirname;
 const repo = path.resolve(here, '../../../..');
-const [output, sdk] = process.argv.slice(2);
-if (!output || !sdk || process.argv.length !== 4) throw new Error('Supply a new external output directory and the Roku SDK directory');
+const [output, sdk, option] = process.argv.slice(2);
+const samples = option === '--samples';
+if (!output || !sdk || process.argv.length !== (samples ? 5 : 4)) throw new Error('Supply a new external output directory and the Roku SDK directory, optionally --samples');
 const dir = path.resolve(output);
 if (dir.startsWith(repo + '/') || dir === repo) throw new Error('Keep all build output outside the repository');
 const hsc = path.join(dir, 'hsc');
@@ -23,12 +24,14 @@ await cp(path.resolve(here, '../../app/platforms/roku/src/manifest'), path.join(
 await symlink(path.join(repo, 'node_modules'), path.join(hsc, 'node_modules'), 'dir');
 await cp(path.join(repo, 'src'), path.join(hsc, 'src'), {recursive: true});
 await cp(path.join(here, 'app'), path.join(hsc, 'src/live'), {recursive: true});
+const stageAssets = samples ? await (await import('./samples/stage.mjs')).stageSamples(path.join(repo, 'rigs'), dir) : undefined;
 run(hsc, 'npx', '--no-install', 'hst', 'generate:all', '--rootFolder', './src');
 run(hsc, 'npx', '--no-install', 'hst', 'build', 'roku', 'prod', 'device', '--shape-delivery', 'embedded',
   '--font-delivery', 'embedded', '--hsc-project', 'platforms/hsconfig-roku.prod.json',
   '--source-root', './platforms/roku/src', '--non-interactive');
-await cp(path.join(here, 'app/sky.json'), path.join(pkg, 'sky.json'));
-await writeFile(path.join(pkg, 'live-title.txt'), 'THE NIGHT SKY');
+if (stageAssets) await stageAssets(pkg);
+await cp(path.join(hsc, 'src/live/sky.json'), path.join(pkg, 'sky.json'));
+await writeFile(path.join(pkg, 'live-title.txt'), samples ? 'mixed' : 'THE NIGHT SKY');
 
 async function host(dest, driver) {
   const main = await readFile(path.join(here, '../app/source/Main.brs'), 'utf8');
@@ -40,7 +43,9 @@ async function host(dest, driver) {
   scripts.push('<script type="text/brightscript" uri="pkg:/components/Driver.brs"/>');
   if (driver === 'Hermes') await cp(path.join(here, 'task/TaskBridge.brs'), path.join(dest, 'components/TaskBridge.brs'));
   await writeFile(path.join(dest, 'components/LiveScene.xml'), scene.replace('<!-- DRIVER -->', scripts.join('\n')));
-  await cp(path.join(here, 'host/LiveScene.brs'), path.join(dest, 'components/LiveScene.brs'));
+  const common = await readFile(path.join(here, 'host/LiveScene.brs'), 'utf8');
+  const check = await readFile(path.join(here, samples ? 'samples/Check.brs' : 'host/SkyCheck.brs'), 'utf8');
+  await writeFile(path.join(dest, 'components/LiveScene.brs'), common + '\n' + check);
   await cp(path.join(here, 'host', driver + '.brs'), path.join(dest, 'components/Driver.brs'));
 }
 await host(pkg, 'Hsc');
@@ -63,7 +68,7 @@ run(hsc, path.join(repo, 'node_modules/.bin/tsc'), '--noEmit', '-p', 'tsconfig.l
 const flags = JSON.parse(await readFile(path.join(hsc, 'platforms/hsconfig-roku.prod.json'), 'utf8')).buildFlags;
 // __ROKU__ selects HSC-only BrightScript intrinsics. Use the TS bodies with
 // the Roku service map. No DOM or browser SceneGraph implementation.
-const define = { __PROD__: 'true', window: 'undefined' };
+const define = { __PROD__: 'true', window: 'undefined', __LIVE_SYSTEM_FONT_SIZES__: String(samples) };
 for (const name in flags) define['__' + name + '__'] = 'false';
 const js = path.join(dir, 'hermes');
 await mkdir(path.join(js, 'src'), {recursive: true});
@@ -84,4 +89,5 @@ await writeFile(path.join(js, 'package.json'), JSON.stringify({name:'hosanna-liv
 const dest = path.join(js, 'pkg');
 await cp(pkg, dest, {recursive:true, filter: file => !file.endsWith(scenePath)});
 await host(dest, 'Hermes');
+if (samples) await cp(path.join(here, 'samples/LiveLabel.xml'), path.join(dest, 'components/LiveLabel.xml'));
 run(js, path.resolve(sdk, 'node_modules/.bin/rk'), 'build', '--local', '--release', '--no-drop-console', '--no-source-map');

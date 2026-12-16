@@ -7,10 +7,21 @@ declare const roku: {
   StructuredDataApi: StructuredDataApi;
   TreeManipulationApi: TreeManipulationApi;
 };
+declare const __LIVE_SYSTEM_FONT_SIZES__: boolean;
 
 type NativeChild = NativeFields & { subType: string };
 type NativeFields = { [field: string]: Field | NativeChild[] | undefined; children?: NativeChild[] };
-type Field = number | boolean | string | number[];
+// FontManager assigns a system name to a scratch Label, reads back its Font
+// and caches that object. Keep the name and requested pixel size together.
+class SystemFont {
+  readonly uri = '';
+  size = 0;
+  constructor(readonly token: string) {}
+  isSameNode(other: unknown) { return this === other; }
+}
+
+type Field = number | boolean | string | number[] | LiveNode | SystemFont;
+type PosterObserver = (event: { getData(): string }) => void;
 const defaults: Record<string, Field> = {
   id: '', translation: [0, 0], opacity: 1, visible: true, scale: [1, 1], rotation: 0,
   scaleRotateCenter: [0, 0], clippingRect: [0, 0, 0, 0],
@@ -18,11 +29,18 @@ const defaults: Record<string, Field> = {
 const fields: Record<string, Record<string, Field>> = {
   Group: defaults,
   Rectangle: { ...defaults, width: 0, height: 0, color: '#FFFFFF' },
+  // The Ultra returns 0xFEFEFEFF for an untouched label. A style that
+  // explicitly requests white needs a native write.
   Label: {
-    ...defaults, width: 0, height: 0, color: '#FFFFFF', text: '', horizAlign: 'left', vertAlign: 'center',
-    wrap: false, numLines: 0, maxLines: 0, lineSpacing: 0, ellipsizeOnBoundary: false,
+    ...defaults, width: 0, height: 0, color: '#FEFEFE', text: '', horizAlign: 'left', vertAlign: 'top',
+    wrap: false, numLines: 0, maxLines: 0, lineSpacing: 0, ellipsizeOnBoundary: false, font: '',
   },
-  Poster: { ...defaults, width: 0, height: 0, blendColor: '#FFFFFF', uri: '' },
+  Font: { id: '', uri: '', size: 0 },
+  Poster: {
+    ...defaults, width: 0, height: 0, blendColor: '#FFFFFF', uri: '',
+    loadSync: false, loadWidth: 0, loadHeight: 0, loadDisplayMode: 'noScale',
+    loadingBitmapUri: '', failedBitmapUri: '', loadingBitmapOpacity: 1, failedBitmapOpacity: 1,
+  },
 };
 const strings = new Map<string, TmStringRef>();
 export function intern(name: string) {
@@ -55,7 +73,11 @@ export class LiveNode {
     this.values = { ...fields[kind] };
     this.sent = { ...this.values };
     this._hid = 'live_' + (++tree.created);
-    this.ref = ref ?? roku.TreeManipulationApi.createNode(tree.anchor, intern(kind));
+    let nativeKind = kind;
+    if (__LIVE_SYSTEM_FONT_SIZES__) {
+      if (kind === 'Label') nativeKind = 'LiveLabel';
+    }
+    this.ref = ref ?? roku.TreeManipulationApi.createNode(tree.anchor, intern(nativeKind));
   }
   getParent() { return this.parent; }
   getChildCount() { return this.children.length; }
@@ -70,10 +92,32 @@ export class LiveNode {
     return undefined;
   }
   getScene() { return this.tree.scene; }
+  localBoundingRect() {
+    // The mixed sample's introductory label has a fixed width, no dependent
+    // layout and native auto height. Leave height at zero so SG wraps it.
+    // TM can't read an intrinsic size before the pending transaction commits.
+    if (this.kind === 'Label' && this.values.wrap && this.values.width && this.values.height === 0) {
+      return { x: 0, y: 0, width: this.values.width, height: 0 };
+    }
+    throw new Error('Synchronous intrinsic layout is unavailable in the live host');
+  }
   subtype() { return this.kind; }
   Keys() { return Object.keys(this.values); }
   hasField(name: string) { return Object.prototype.hasOwnProperty.call(this.values, name); }
   isSameNode(other: LiveNode) { return this === other; }
+  observeFieldScoped(field: string, listener: PosterObserver) {
+    if (this.kind !== 'Poster' || field !== 'loadStatus') throw new Error('Unsupported observer ' + field);
+    if (!this.tree.posters.has(this.ref)) {
+      roku.TreeManipulationApi.registerFieldChangeHandler(this.tree.anchor, this.ref, intern(field));
+    }
+    this.tree.posters.set(this.ref, listener);
+    return true;
+  }
+  unobserveFieldScoped(field: string) {
+    if (field === 'loadStatus' && this.tree.posters.delete(this.ref)) {
+      roku.TreeManipulationApi.unregisterFieldHandler(this.tree.anchor, this.ref, intern(field));
+    }
+  }
   // BaseView calls these hooks for JS renderers. TM owns the backing node.
   mount() {}
   unmount() {}
@@ -89,10 +133,16 @@ export class LiveNode {
     return true;
   }
   setField(name: string, value: Field) {
-    if (!this.hasField(name) || value === undefined || equal(value, this.values[name])) return;
+    if (!this.hasField(name) || value === undefined) return;
+    if (typeof value === 'string' && typeof fields[this.kind][name] === 'number') value = Number(value);
+    if (name === 'font' && typeof value === 'string' && value.startsWith('font:')) {
+      value = new SystemFont(value);
+    }
+    if (equal(value, this.values[name])) return;
     this.values[name] = Array.isArray(value) ? value.slice() : value;
     this.dirty.add(name);
-    this.tree.updated.add(this);
+    if (this.kind === 'Font') this.tree.fonts.add(this);
+    else this.tree.updated.add(this);
   }
   createChild(kind: string) {
     const child = new LiveNode(this.tree, kind);
@@ -146,8 +196,10 @@ export class DirectTree {
   translations = 0;
   moves = 0;
   orders = 0;
+  readonly fonts = new Set<LiveNode>();
   readonly updated = new Set<LiveNode>();
   readonly edited = new Set<LiveNode>();
+  readonly posters = new Map<TmNodeRef, PosterObserver>();
   readonly scene: LiveNode;
   constructor(readonly anchor: AnNodeRef) {
     this.scene = new LiveNode(this, 'Group', anchor);
@@ -157,6 +209,20 @@ export class DirectTree {
     const tm = roku.TreeManipulationApi;
     const anchor = this.anchor;
     const data = roku.StructuredDataApi;
+    // Initialise a cached font before assigning its ref to any label.
+    for (const node of this.fonts) {
+      for (const key of node.dirty) {
+        const value = node.values[key];
+        if (value === node.sent[key]) continue;
+        if (typeof value === 'string') tm.setNodePropString(anchor, node.ref, intern(key), value);
+        else if (typeof value === 'number') tm.setNodePropInt(anchor, node.ref, intern(key), value);
+        else throw new Error('Unsupported font field ' + key);
+        node.sent[key] = value;
+        this.writes++;
+      }
+      node.dirty.clear();
+    }
+    this.fonts.clear();
     for (const node of this.updated) {
       for (const key of node.dirty) {
         const value = node.values[key];
@@ -166,13 +232,25 @@ export class DirectTree {
           const array = data.createArray() as TmArrayRef;
           for (const item of value) data.appendFloat(array, item);
           tm.setNodePropArray(anchor, node.ref, prop, array);
+        } else if (value instanceof SystemFont) {
+          if (value.size > 0) {
+            if (!__LIVE_SYSTEM_FONT_SIZES__) throw new Error('This host needs sized system fonts');
+            tm.setNodePropString(anchor, node.ref, intern('systemFontSpec'), value.token + ',' + value.size);
+          } else {
+            tm.setNodePropString(anchor, node.ref, prop, value.token);
+          }
+        } else if (typeof value === 'object') {
+          if (!(value instanceof LiveNode)) throw new Error('Expected a node for ' + key);
+          tm.setNodePropNodeRef(anchor, node.ref, prop, value.ref);
         } else if (key === 'color' || key === 'blendColor') {
           const hex = String(value).replace(/^(#|0x)/, '');
           const rgba = typeof value === 'number' ? value : parseInt(hex.length === 6 ? hex + 'FF' : hex, 16);
           tm.setNodePropInt(anchor, node.ref, prop, rgba | 0);
         } else if (typeof value === 'string') tm.setNodePropString(anchor, node.ref, prop, value);
         else if (typeof value === 'boolean') tm.setNodePropBool(anchor, node.ref, prop, value);
-        else if (key === 'numLines' || key === 'maxLines') tm.setNodePropInt(anchor, node.ref, prop, value);
+        else if (key === 'numLines' || key === 'maxLines' || key === 'loadWidth' || key === 'loadHeight') {
+          tm.setNodePropInt(anchor, node.ref, prop, value);
+        }
         else tm.setNodePropFloat(anchor, node.ref, prop, value);
         node.sent[key] = value;
         if (key === 'translation' && node.kind === 'Group') this.translations++;
