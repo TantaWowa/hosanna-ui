@@ -23,7 +23,7 @@ function createSession(anchor: AnNodeRef) {
   let held = false;
   let quiet = 0;
 
-  function frame(code = 0, result = '') {
+  function frame(code = 0, result = '', preparingRow = false) {
     if (handle !== undefined) clearTimeout(handle);
     handle = undefined;
     const start = performance.now();
@@ -31,10 +31,12 @@ function createSession(anchor: AnNodeRef) {
     const writes = tree.writes;
     const translations = tree.translations;
     last = start;
+    let startRow = false;
     tx.start();
     try {
       if (!app) app = mount(tree, () => task.createTask());
       if (result) task.receive(result);
+      const wasMoving = code >= 100 && app.screen?.collection()?.isAnimating;
       if (code >= 100) {
         input = Math.floor(code / 100);
         const key = Math.floor((code % 100) / 2);
@@ -52,6 +54,7 @@ function createSession(anchor: AnNodeRef) {
       tree.flush();
       const end = performance.now();
       const changed = tree.writes - writes;
+      startRow = code >= 100 && !held && !wasMoving && !!cv?.isAnimating && tree.translations === translations;
       quiet = held || cv?.isAnimating || changed || result || code ? 0 : quiet + 1;
       const sample = [++number, input, cv?.focusedIndices[0] ?? -1, cv?.focusedIndices[1] ?? -1,
         cv?.isAnimating ? 1 : 0, app.loaded ? 1 : 0, Math.round((submit - start) * 1000),
@@ -65,12 +68,21 @@ function createSession(anchor: AnNodeRef) {
       tx.end();
     }
 
-    // No polling while stationary. An incoming key or task event is itself a
-    // fresh tick and replaces any pending timer. Rebase after a missed deadline.
+    // An incoming key or Task result replaces the pending timer, including
+    // row preparation. Nothing runs in the background while stationary.
     if (quiet >= 2 || !app.screen) return;
+    // A tap starts motion on release, after TimerService has ticked. The next
+    // tick configures the row without translating it. Yield for that work now
+    // and keep the first position update on the release's original deadline.
+    if (startRow) {
+      deadline = start;
+      handle = setTimeout(() => frame(0, '', true), 1);
+      return;
+    }
     const now = performance.now();
     deadline = code || result ? start + interval : deadline + interval;
-    if (deadline - now < interval / 2) deadline = now + interval;
+    if (preparingRow) deadline = Math.max(deadline, now + 1);
+    else if (deadline - now < interval / 2) deadline = now + interval;
     handle = setTimeout(frame, Math.round(deadline - now));
   }
 

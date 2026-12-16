@@ -98,15 +98,31 @@ function analyse(dir) {
   });
   const settled = frames[checks[6].frames - 1];
   const maxTranslations = js ? Math.max(...moving.map(f => f.translations)) : undefined;
-  if (js) assert.ok(maxTranslations > 1, 'Expected individual Group positions');
+  const workMs = f => asMs(f.work + f.flush);
+  let firstRight;
+  if (js) {
+    assert.ok(maxTranslations > 1, 'Expected individual Group positions');
+    // Only Hermes reports individual position writes. The animation flag
+    // can change a tick or two before the first card actually moves.
+    const position = frames.find(f => f.seq > 0 && f.translations > 0);
+    assert.equal(position?.seq, 2, 'Expected a position change on the first Right tap');
+    firstRight = {
+      pressWorkMs: workMs(frames.find(f => f.seq === 1)),
+      releaseWorkMs: workMs(frames.find(f => f.seq === 2)),
+      keyToTranslationMs: asMs(position.at - keys[0].at),
+      releaseToTranslationMs: asMs(position.at - keys[1].at),
+    };
+  }
   return {
     run: path.basename(dir), driver, mode, hardware,
+    firstTickWorkMs: workMs(frames[0]),
     readyFromSceneInitMs: asMs(frames.find(f => f.loaded && f.focus).at),
     firstMotionMs, heldMotionTickMs: stats(moving.map(f => f.work + f.flush)), heldMotionIntervalMs: stats(gaps),
     heldMotionOver25Ms: gaps.filter(g => g > 25000).length,
     afterRightIndex: far, reusedLabels: checks[2].reused, idle,
     availableMemoryKB: checks.map(c => c.available),
     direct: js ? {
+      firstRight,
       setterMs: stats(moving.map(f => f.flush)), maxTranslations, initialRefsIncludingAnchor: frames[0].nodes,
       finalRefsBeforeDisposal: settled.nodes, navigationMoves: settled.moves, navigationReorders: settled.orders,
       disposalMoves: disposed.moves - settled.moves, disposalReorders: disposed.orders - settled.orders,

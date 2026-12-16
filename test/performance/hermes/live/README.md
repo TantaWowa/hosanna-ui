@@ -36,8 +36,11 @@ sequence drives the screen. A remote can navigate it freely.
   60 Hz during motion, rebases after missed deadlines and stops after two quiet
   ticks. A tick opens one transaction and closes it in a finally block. The
   Scene observer receives an applied sample from that transaction. A new key
-  cancels a pending timeout. The host has no general purpose idle scheduler for
-  arbitrary Hosanna timers.
+  or Task result cancels a pending timeout. When releasing a tap starts an
+  animation without moving any groups, the next tick prepares the row after a
+  1 ms yield. The first translation still targets the original frame deadline
+  and uses actual elapsed time. There is no synthetic input or startup warm-up.
+  The host has no general purpose idle scheduler for arbitrary Hosanna timers.
 - Both builds request `pkg:/live-title.txt` through `FileManager.readFile`,
   `AsyncCommandHandler` and the existing default queue. In Hermes the
   [field adapter](task/TaskBridge.ts) sends the control or command envelope
@@ -46,6 +49,23 @@ sequence drives the screen. A remote can navigate it freely.
   and Completed wake the normal handler. The result updates the heading.
   The JS bundle has no successful title literal. Back unsubscribes and stops
   the task. There is one default queue, one host and one Task in this test.
+
+## First use on Hermes
+
+The [screen bundler](compile-screen.mjs) runs after HSC finishes. It targets
+ES2020, preserves class names used for pooling and leaves out the remote
+debuggers, debug overlay, app debug utilities and Rive manager. This small
+host never starts them. Calling an excluded service throws with its name.
+The TypeScript emitter groups top-level variables in a private namespace to
+reduce the number of bindings visible to nested functions. Bare calls stay
+lexical to preserve their receiver. This pass expects the screen's named
+entry points and is specific to this experiment.
+
+The device comparison uses the SDK's JavaScript output. The tested Ultra
+rejected a local precompiled bytecode package. A diagnostic build timed the
+first view and focus update, input dispatch and field submission separately.
+Use the uninstrumented builds for comparisons. The [ticket](https://app.clickup.com/t/1247bx0m1up)
+includes those traces and the repeated-tap control.
 
 ## Reproduce
 
@@ -57,6 +77,7 @@ HST 5.3.2, HSC 1.58.0 and esbuild 0.28.1.
 
 ```bash
 LIVE="$LAB/live"
+node --test "$LIVE/compile-screen.node-test.mjs"
 node "$LIVE/build.mjs" "$RUN/build" "$SDK"
 node "$LIVE/verify-bundle.mjs" "$RUN/build"
 node_modules/.bin/vitest run test/performance/hermes/live/task/TaskBridge.test.ts
@@ -66,8 +87,10 @@ The build generates and compiles the HSC reference, checks TypeScript against
 the SDK's TM v1 interface, then uses the SDK to check and compile the Hermes
 entry point. The local contract executes the compiled SDK bundle against a
 deterministic sink. It checks transactions, duplicate writes, clipping,
-focus, reuse, Task dispatch, idle and disposal. Actual native timing and Task
-execution require a physical Roku.
+focus, reuse, Task dispatch, idle and disposal. With a zero-cost fake clock,
+the first translation after Right must take at most one frame from release,
+with only one pending timer. Actual timing and Task execution require a
+physical Roku.
 
 Use only the non-CI Roku Ultra on Deck `ms`. The existing lease function
 releases on exit. The driver checks the live session, ID, model name and
@@ -107,8 +130,18 @@ Retry in fresh output directories and keep media out of the timing set.
 
 ## Reading results
 
+The Scene clock starts inside the app. To include the time before the Scene
+exists, the offline report also measures the firmware trace from `start` to
+the first settled `live.apply` with a valid row and a loaded Task result.
+For a launch comparison use a fresh app process each time and rotate package
+order. Keep first Right, subsequent Rights and the first Right after a second
+idle interval separate.
+
 `report.mjs` verifies the card data, focus, selection, reuse and disposal
 against the real native tree. It reports nearest-rank percentiles per launch.
+`firstTickWorkMs` includes the app's first tick and any measured setters.
+For Hermes, `direct.firstRight` separates work on press and release and
+times both events to the first Group translation at the Scene observer.
 `heldMotionTickMs` covers active CollectionView animation during held keys.
 `firstMotionMs` ends at the native Scene observer for Right, Down and Up.
 Neither metric measures presentation. The independent Perfetto scripts in

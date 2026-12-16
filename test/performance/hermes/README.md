@@ -70,7 +70,7 @@ with_replay_lease() (
     --owner "hosanna-$USER" --reason "SceneGraph replay benchmark" --ttl 15 --json > "$lease"
   release_replay_lease() {
     devdeck --deck ms release --session "$(jq -er .session.id "$lease")" \
-      --lease "$(jq -er .leaseToken "$lease")" --json >/dev/null && rm "$lease"
+      --lease="$(jq -er .leaseToken "$lease")" --json >/dev/null && rm "$lease"
   }
   trap release_replay_lease EXIT
   trap 'exit 1' INT TERM HUP

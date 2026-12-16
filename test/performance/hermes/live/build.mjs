@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { cp, mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { build } from 'esbuild';
+import { bundleScreen } from './compile-screen.mjs';
 
 const here = import.meta.dirname;
 const repo = path.resolve(here, '../../../..');
@@ -67,12 +67,11 @@ const define = { __PROD__: 'true', window: 'undefined' };
 for (const name in flags) define['__' + name + '__'] = 'false';
 const js = path.join(dir, 'hermes');
 await mkdir(path.join(js, 'src'), {recursive: true});
-await build({
-  entryPoints: [path.join(here, 'renderer/Runtime.ts')], outfile: path.join(js, 'src/screen.js'),
-  bundle: true, tsconfig: path.join(hsc, 'tsconfig.roku.json'), define, format: 'esm', keepNames: true,
-  pure: ['console.debug', 'console.info', 'console.time', 'console.timeEnd', 'console.log'],
-  minifySyntax: true, target: 'es2017', supported: { 'import-meta': true },
+const { source } = await bundleScreen({
+  entryPoints: [path.join(here, 'renderer/Runtime.ts')],
+  tsconfig: path.join(hsc, 'tsconfig.roku.json'), define,
 });
+await writeFile(path.join(js, 'src/screen.js'), source);
 
 await symlink(path.resolve(sdk, 'node_modules'), path.join(js, 'node_modules'), 'dir');
 await cp(path.join(here, 'renderer/roku-config.ts'), path.join(js, 'roku-config.ts'));

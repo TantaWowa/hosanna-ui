@@ -8,6 +8,7 @@ import vm from 'node:vm';
 const source = readFileSync(path.resolve(process.argv[2], 'hermes/dist-build/pkg-dir/source/compiled/index.js'), 'utf8');
 const nodes = [];
 const ticks = [];
+const appliedAt = [];
 const commands = [];
 const errors = [];
 const timers = new Map();
@@ -66,8 +67,10 @@ const roku = {
     onAnchorNodeStringPropChange(_, prop, value) {
       assert.ok(active);
       if (prop === 'taskCommand') commands.push(JSON.parse(value));
-      else if (prop === 'applied') ticks.push(value.split('|').map(Number));
-      else throw new Error('Unexpected output ' + prop);
+      else if (prop === 'applied') {
+        ticks.push(value.split('|').map(Number));
+        appliedAt.push(now);
+      } else throw new Error('Unexpected output ' + prop);
     },
   },
 };
@@ -75,6 +78,8 @@ vm.runInNewContext(source, {
   roku, performance: { now: () => now },
   console: { log: noop, info: noop, debug: noop, warn: noop, error: (...args) => errors.push(args.map(String).join(' ')) },
   setTimeout(callback, ms) {
+    assert.equal(timers.size, 0, 'Only one pending frame per screen');
+    assert.ok(ms > 0, 'A frame must yield to the event loop');
     const id = next++;
     timers.set(id, { callback, deadline: now + ms });
     return id;
@@ -97,13 +102,18 @@ function advance(ms) {
 const event = obj => anchorNode.updateAnchorNodePropString(anchor, 'taskEvent', JSON.stringify(obj));
 const input = code => anchorNode.updateAnchorNodePropInt(anchor, 'input', code);
 let seq = 0;
-function press(key, duration = 35) {
+function sendKey(key, duration) {
   input(++seq * 100 + key * 2 + 1);
   advance(duration);
   input(++seq * 100 + key * 2);
+}
+function press(key, duration = 35) {
+  sendKey(key, duration);
+  const releaseAt = now;
   advance(600);
   if (key !== 6) verifyFocus();
   console.log({ key, duration, last: ticks.at(-1), transactions, nodes: nodes.length });
+  return releaseAt;
 }
 function idle() {
   const before = transactions;
@@ -144,7 +154,15 @@ assert.ok(nodes.some(n => n.type === 'Group' && visible(n) &&
 idle();
 const first = labels().filter(n=>n.values.id==='code').map(node=>({node, parent:node.parent, code:node.values.text}));
 assert.ok(first.length >= 5);
-press(2);
+// A tap commits on release. With no simulated CPU cost, row setup and the
+// first actual card translation must fit into the next 60 Hz frame.
+const releaseAt = press(2);
+const firstMove = ticks.findIndex(tick => tick[1] > 0 && tick[14] > 0);
+assert.ok(firstMove >= 0, 'Missing position change after Right');
+assert.equal(ticks[firstMove][1], 2, 'Tap must wait for the real release');
+const firstMoveDelay = appliedAt[firstMove] - releaseAt;
+assert.ok(firstMoveDelay > 0 && firstMoveDelay <= Math.ceil(1000 / 60),
+  'Row setup consumed a whole extra frame before the first translation');
 assert.deepEqual(ticks.at(-1).slice(2,4), [0,1]);
 press(2, 1800);
 const index = ticks.at(-1)[3];
@@ -161,7 +179,12 @@ press(4, 2300);
 assert.deepEqual(ticks.at(-1).slice(2,4), [0,0]);
 assert.deepEqual(ticks.at(-1).slice(10,12), [0,0], 'Stable parents and order during navigation');
 idle();
+// Close immediately after a tap, before row preparation can run.
+sendKey(2, 35);
+assert.equal(timers.size, 1);
+const beforeClose = transactions;
 press(6);
+assert.equal(transactions - beforeClose, 2, 'Unexpected timer after close');
 assert.equal(labels().length, 0);
 assert.deepEqual(ticks.at(-1).slice(2,4), [-1,-1]);
 anchorNode.removeAnchorNode(anchor);
