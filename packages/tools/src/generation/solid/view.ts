@@ -30,28 +30,11 @@ function plain(n: ts.Expression): boolean {
     (ts.isArrayLiteralExpression(n) && n.elements.every(plain));
 }
 
-/** Keep captured mutable state in records. HSC closures otherwise see the value at creation. */
-function cellsOf(source: ts.SourceFile, checker: ts.TypeChecker) {
-  const cells = new Set<ts.Symbol>();
-  function scan(n: ts.Node) {
-    if (ts.isVariableDeclarationList(n) && !(n.flags & ts.NodeFlags.Const) &&
-        ts.isVariableStatement(n.parent)) {
-      for (const d of n.declarations) {
-        const symbol = ts.isIdentifier(d.name) && checker.getSymbolAtLocation(d.name);
-        if (symbol) cells.add(symbol);
-      }
-    }
-    ts.forEachChild(n, scan);
-  }
-  scan(source);
-  return cells;
-}
-
 export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anchors: Anchor[], needs: Set<string>,
   exported: string, localPath: (spec: string) => { name: string; path: string }, protectBoot = false, entry = false, methods = new Set<string>()) {
-  const cells = cellsOf(source, checker);
-  const recursive = new Set<ts.Symbol>();
-  const forward = new Map<ts.Block, Set<ts.Symbol>>();
+  const selfReferences = new Set<ts.Symbol>();
+  const asyncCaptures = new Set<ts.Symbol>();
+  const syncWrites = new Set<ts.Symbol>();
   const reserved = new Map<ts.Symbol, string>();
   const externalCallbacks = new Set<string>();
   const storeReaders = new Set<ts.Symbol>();
@@ -87,11 +70,46 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
     return ts.isJsxElement(n) || ts.isJsxFragment(n) || ts.isJsxSelfClosingElement(n) ||
       (!ts.isFunctionLike(n) && !!ts.forEachChild(n, containsView));
   }
+  function symbolOf(n: ts.Identifier) {
+    return ts.isShorthandPropertyAssignment(n.parent) ? checker.getShorthandAssignmentValueSymbol(n.parent) : checker.getSymbolAtLocation(n);
+  }
+  function isAsync(n: ts.Node) {
+    return ts.canHaveModifiers(n) && ts.getModifiers(n)?.some(m => m.kind === ts.SyntaxKind.AsyncKeyword);
+  }
+  function isWrite(n: ts.Identifier) {
+    const parent = n.parent;
+    if (ts.isPostfixUnaryExpression(parent)) return true;
+    if (ts.isPrefixUnaryExpression(parent)) {
+      return parent.operator === ts.SyntaxKind.PlusPlusToken || parent.operator === ts.SyntaxKind.MinusMinusToken;
+    }
+    return ts.isBinaryExpression(parent) && parent.left === n &&
+      parent.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && parent.operatorToken.kind <= ts.SyntaxKind.LastAssignment;
+  }
+  function recordCapture(n: ts.Identifier) {
+    const symbol = symbolOf(n);
+    const d = symbol?.valueDeclaration;
+    if (!symbol || !d || !ts.isVariableDeclaration(d) || d.name === n || !ts.isIdentifier(d.name) ||
+        !ts.isVariableDeclarationList(d.parent) || !ts.isVariableStatement(d.parent.parent) ||
+        d.getSourceFile() !== source) return;
+    if (d.initializer && d.initializer.pos <= n.pos && n.end <= d.initializer.end &&
+        (ts.isArrowFunction(d.initializer) || ts.isCallExpression(d.initializer))) {
+      selfReferences.add(symbol);
+    }
+    if (d.parent.flags & ts.NodeFlags.Const) return;
+    const owner = ts.findAncestor(d, ts.isFunctionLike);
+    let fn = ts.findAncestor(n, ts.isFunctionLike);
+    if (!owner || fn === owner) return;
+    // HSC 1.61 skips captures across an async boundary (HS-1023, HS-1155).
+    // A synchronous writer already gives all readers a compiler-owned binding.
+    while (fn && fn !== owner && !isAsync(fn)) fn = ts.findAncestor(fn.parent, ts.isFunctionLike);
+    if (fn !== owner || isAsync(owner)) asyncCaptures.add(symbol);
+    else if (isWrite(n)) syncWrites.add(symbol);
+  }
   function record(n: ts.Node, asyncLocals?: Set<string>) {
     // HSC 1.61 stores locals in one flat async frame (HS-1155). Use the
     // existing symbol aliases only when a second block reuses a name.
     if (ts.isFunctionLike(n)) {
-      asyncLocals = ts.canHaveModifiers(n) && ts.getModifiers(n)?.some(m => m.kind === ts.SyntaxKind.AsyncKeyword) ? new Set() : undefined;
+      asyncLocals = isAsync(n) ? new Set() : undefined;
     }
     if (asyncLocals && (ts.isParameter(n) || ts.isVariableDeclaration(n) && !ts.isCatchClause(n.parent)) &&
         ts.isIdentifier(n.name)) {
@@ -118,21 +136,7 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
         if (sym) (n.initializer.expression.getText() === 'createStore' ? storeReaders : resourceReaders).add(sym);
       }
     }
-    if (ts.isIdentifier(n)) {
-      const symbol = ts.isShorthandPropertyAssignment(n.parent) ? checker.getShorthandAssignmentValueSymbol(n.parent) : checker.getSymbolAtLocation(n);
-      const binding = symbol?.valueDeclaration;
-      const decl = binding && ts.isBindingElement(binding) && ts.isObjectBindingPattern(binding.parent) ?
-        binding.parent.parent : binding;
-      if (symbol && decl && ts.isVariableDeclaration(decl) && (ts.isIdentifier(decl.name) || ts.isObjectBindingPattern(decl.name)) &&
-          decl.getSourceFile() === source && decl.pos > n.pos && ts.isVariableDeclarationList(decl.parent) &&
-          decl.parent.declarations.length === 1 && ts.isVariableStatement(decl.parent.parent) && ts.isBlock(decl.parent.parent.parent)) {
-        const scope = decl.parent.parent.parent;
-        const names = forward.get(scope) ?? new Set<ts.Symbol>();
-        names.add(symbol);
-        cells.add(symbol);
-        forward.set(scope, names);
-      }
-    }
+    if (ts.isIdentifier(n)) recordCapture(n);
     if (ts.isIdentifier(n) && /^(m|keys|entries|shift|match|repeat|next|run|stop|end|to|step|type|rem|in|goto|line|print|pos|tab|box|exit)$/i.test(n.text)) {
       const symbol = checker.getSymbolAtLocation(n);
       if (symbol?.valueDeclaration && !reserved.has(symbol) && (ts.isVariableDeclaration(symbol.valueDeclaration) ||
@@ -144,20 +148,6 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
         /(^|\.)Headers$/.test(n.initializer.expression.getText())) {
       const symbol = checker.getSymbolAtLocation(n.name);
       if (symbol) headers.add(symbol);
-    }
-    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer &&
-        (ts.isArrowFunction(n.initializer) || ts.isCallExpression(n.initializer))) {
-      const symbol = checker.getSymbolAtLocation(n.name);
-      if (symbol) {
-        function findRef(child: ts.Node) {
-          if (ts.isIdentifier(child) && checker.getSymbolAtLocation(child) === symbol) {
-            recursive.add(symbol!);
-            cells.add(symbol!);
-          }
-          ts.forEachChild(child, findRef);
-        }
-        findRef(ts.isArrowFunction(n.initializer) ? n.initializer.body : n.initializer);
-      }
     }
     if (ts.isCallExpression(n) && n.expression.getText() === 'defineAnchorNode') descriptors.add(n.arguments[0].getText());
     if (ts.isImportDeclaration(n) && ts.isStringLiteral(n.moduleSpecifier)) {
@@ -244,9 +234,20 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
       }
       return helper('hsView', params);
     }
-    function cell(n: ts.Identifier) {
-      const symbol = ts.isShorthandPropertyAssignment(n.parent) ? checker.getShorthandAssignmentValueSymbol(n.parent) : checker.getSymbolAtLocation(n);
-      return symbol && cells.has(symbol);
+    // Module state is outside HSC's lexical scope. Share scalar fields across
+    // anchor VMs and keep module objects local to their VM (HS-1023).
+    function storage(n: ts.Identifier) {
+      const symbol = symbolOf(n);
+      if (symbol && asyncCaptures.has(symbol) && !syncWrites.has(symbol)) return 'record';
+      const d = symbol?.valueDeclaration;
+      if (!d || !ts.isVariableDeclaration(d) || !ts.isVariableDeclarationList(d.parent) ||
+          d.parent.flags & ts.NodeFlags.Const || !ts.isVariableStatement(d.parent.parent) ||
+          !ts.isSourceFile(d.parent.parent.parent)) return undefined;
+      if (!d.initializer) return 'record';
+      if (ts.isNumericLiteral(d.initializer)) return 'double';
+      if (ts.isStringLiteralLike(d.initializer)) return 'string';
+      if (d.initializer.kind === ts.SyntaxKind.TrueKeyword || d.initializer.kind === ts.SyntaxKind.FalseKeyword) return 'boolean';
+      return 'record';
     }
     function spreadsDictionary(p: ts.ObjectLiteralElementLike) {
       if (!ts.isSpreadAssignment(p)) return false;
@@ -290,15 +291,6 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
         const original = node.variableDeclaration;
         const binding = f.updateVariableDeclaration(original, original.name, undefined, f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword), undefined);
         return f.updateCatchClause(node, binding, ts.visitNode(node.block, visit, ts.isBlock));
-      }
-      if (ts.isBlock(node) && forward.has(node)) {
-        const declarations = [...forward.get(node)!].map(symbol =>
-          f.createVariableDeclaration(reserved.get(symbol) ?? symbol.name, undefined, undefined,
-            f.createObjectLiteralExpression([f.createPropertyAssignment('value', no())])));
-        return f.updateBlock(node, [
-          f.createVariableStatement(undefined, f.createVariableDeclarationList(declarations, ts.NodeFlags.Const)),
-          ...ts.visitNodes(node.statements, visit, ts.isStatement),
-        ]);
       }
       if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
         const spec = node.moduleSpecifier.text;
@@ -381,11 +373,17 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
           }
           return parts;
         }
-        if (ts.isIdentifier(d.name) && ts.isBlock(node.parent) && forward.get(node.parent)?.has(checker.getSymbolAtLocation(d.name)!)) {
-          return d.initializer ? f.createExpressionStatement(f.createAssignment(expr(d.name), expr(d.initializer))) : undefined;
+        // Split self-referential initializers (HS-1116) so HSC can track the
+        // declaration and the assignment as one live binding.
+        if (ts.isIdentifier(d.name) && d.initializer && selfReferences.has(symbolOf(d.name)!)) {
+          const local = id(reserved.get(symbolOf(d.name)!) ?? d.name.text);
+          const initial = storage(d.name) ? f.createObjectLiteralExpression([f.createPropertyAssignment('value', no())]) : undefined;
+          const decl = f.createVariableDeclaration(local, undefined, f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword), initial);
+          return [f.createVariableStatement(node.modifiers, f.createVariableDeclarationList([decl], ts.NodeFlags.Let)),
+            f.createExpressionStatement(f.createAssignment(expr(d.name), expr(d.initializer)))];
         }
         if (ts.isObjectBindingPattern(d.name) && d.initializer && d.name.elements.some(e =>
-          e.dotDotDotToken || e.propertyName || ts.isIdentifier(e.name) && (cell(e.name) || reserved.has(checker.getSymbolAtLocation(e.name)!)))) {
+          e.dotDotDotToken || e.propertyName || ts.isIdentifier(e.name) && reserved.has(checker.getSymbolAtLocation(e.name)!))) {
           const receiver = id('hsSource' + node.pos);
           const declare = (name: ts.Identifier, value: ts.Expression) => f.createVariableStatement(node.modifiers,
             f.createVariableDeclarationList([f.createVariableDeclaration(name, undefined, undefined, value)], ts.NodeFlags.Const));
@@ -398,17 +396,10 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
             let value: ts.Expression = e.dotDotDotToken ? helper('hsExcept', [receiver, f.createArrayLiteralExpression(omitted)]) :
               f.createElementAccessExpression(receiver, name);
             if (e.initializer) value = f.createBinaryExpression(value, ts.SyntaxKind.QuestionQuestionToken, expr(e.initializer));
-            if (cell(e.name)) statements.push(f.createExpressionStatement(f.createAssignment(expr(e.name), value)));
-            else statements.push(declare(id(reserved.get(checker.getSymbolAtLocation(e.name)!) ?? e.name.text), value));
+            statements.push(declare(id(reserved.get(checker.getSymbolAtLocation(e.name)!) ?? e.name.text), value));
             omitted.push(name);
           }
           return statements;
-        }
-        if (ts.isIdentifier(d.name) && d.initializer && recursive.has(checker.getSymbolAtLocation(d.name)!)) {
-          const box = f.createObjectLiteralExpression([f.createPropertyAssignment('value', no())]);
-          const decl = f.createVariableDeclaration(d.name, undefined, undefined, box);
-          return [f.createVariableStatement(node.modifiers, f.createVariableDeclarationList([decl], ts.NodeFlags.Const)),
-            f.createExpressionStatement(f.createAssignment(f.createPropertyAccessExpression(d.name, 'value'), expr(d.initializer)))];
         }
       }
       if (ts.isExportAssignment(node)) {
@@ -431,7 +422,7 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
       if (ts.isCallExpression(node) && node.expression.getText() === 'defineAnchorNode') return expr(node.arguments[1]);
       if ((ts.isPostfixUnaryExpression(node) || ts.isPrefixUnaryExpression(node)) &&
           (node.operator === ts.SyntaxKind.PlusPlusToken || node.operator === ts.SyntaxKind.MinusMinusToken) &&
-          ts.isIdentifier(node.operand) && cell(node.operand)) {
+          ts.isIdentifier(node.operand) && storage(node.operand)) {
         return helper('hsIncrement', [id(reserved.get(checker.getSymbolAtLocation(node.operand)!) ?? node.operand.text),
           node.operator === ts.SyntaxKind.PlusPlusToken ? f.createNumericLiteral(1) : f.createPrefixUnaryExpression(ts.SyntaxKind.MinusToken, f.createNumericLiteral(1)),
           ts.isPrefixUnaryExpression(node) ? f.createTrue() : f.createFalse()]);
@@ -483,23 +474,21 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
       if (ts.isJsxFragment(node)) return f.createArrayLiteralExpression(contents(node.children));
       if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) return jsx(node);
       if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer &&
-          ts.isObjectLiteralExpression(node.initializer) && !cell(node.name) &&
+          ts.isObjectLiteralExpression(node.initializer) && !storage(node.name) &&
           node.parent.parent.getSourceFile().text.includes(node.name.text + '.') &&
           new RegExp('\\b' + node.name.text + '\\.\\w+\\s*=(?!=)').test(source.text)) {
         return f.updateVariableDeclaration(node, expr(node.name) as ts.Identifier, node.exclamationToken,
           f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword), expr(node.initializer));
       }
-      if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && cell(node.name)) {
-        const init = node.initializer ? expr(node.initializer) : no();
-        if (ts.isSourceFile(node.parent.parent.parent) && node.initializer && literals.has(node.initializer.kind) &&
-          node.initializer.kind !== ts.SyntaxKind.NullKeyword) {
-          const field = ts.isNumericLiteral(node.initializer) ? 'double' : ts.isStringLiteral(node.initializer) ? 'string' : 'boolean';
-          const shared = helper('hsSharedCell', [str(exported + '_' + node.name.text), str(field), init]);
-          return f.updateVariableDeclaration(node, node.name, undefined, undefined, shared);
+      if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
+        const field = storage(node.name);
+        if (field) {
+          const initial = node.initializer ? expr(node.initializer) : no();
+          const shared = field === 'record' ? f.createObjectLiteralExpression([f.createPropertyAssignment('value', initial)]) :
+            helper('hsSharedCell', [str(exported + '_' + node.name.text), str(field), initial]);
+          const local = reserved.get(checker.getSymbolAtLocation(node.name)!);
+          return f.updateVariableDeclaration(node, local ? id(local) : node.name, undefined, undefined, shared);
         }
-        const local = reserved.get(checker.getSymbolAtLocation(node.name)!);
-        return f.updateVariableDeclaration(node, local ? id(local) : node.name, undefined, undefined,
-          f.createObjectLiteralExpression([f.createPropertyAssignment('value', init)]));
       }
       // HSC inlines destructured parameters using their binding name. Expand aliases explicitly
       // so BrightScript's reserved words (e.g. goTo) never change the caller's property keys.
@@ -545,16 +534,11 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
         if (name) return f.updateBindingElement(node, undefined, node.name, id(name), node.initializer && expr(node.initializer));
       }
       if (ts.isShorthandPropertyAssignment(node)) {
-        const symbol = checker.getShorthandAssignmentValueSymbol(node);
-        if (symbol && reserved.has(symbol)) {
-          const local = id(reserved.get(symbol)!);
-          return f.createPropertyAssignment(node.name, cell(node.name) ? f.createPropertyAccessExpression(local, 'value') : local);
-        }
-        if (cell(node.name)) return f.createPropertyAssignment(node.name, f.createPropertyAccessExpression(node.name, 'value'));
-        // An explicit key avoids a spurious HSC capture of a module function.
-        if (symbol?.valueDeclaration && ts.isFunctionDeclaration(symbol.valueDeclaration)) {
-          return f.createPropertyAssignment(node.name, node.name);
-        }
+        const symbol = symbolOf(node.name);
+        const renamed = symbol && reserved.get(symbol);
+        const local = renamed ? id(renamed) : node.name;
+        if (storage(node.name)) return f.createPropertyAssignment(node.name, f.createPropertyAccessExpression(local, 'value'));
+        if (renamed) return f.createPropertyAssignment(node.name, local);
       }
       if (ts.isIdentifier(node)) {
         if (ts.isPropertyAccessExpression(node.parent) && node.parent.name === node ||
@@ -583,7 +567,7 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
           f.createObjectLiteralExpression([f.createPropertyAssignment('JEST_WORKER_ID', no())]))]);
         const renamed = reserved.get(checker.getSymbolAtLocation(node)!);
         const local = renamed ? id(renamed) : node;
-        if (cell(node)) return f.createPropertyAccessExpression(local, 'value');
+        if (storage(node)) return f.createPropertyAccessExpression(local, 'value');
         if (renamed) return local;
       }
       if (ts.isVoidExpression(node)) return expr(node.expression);
@@ -704,7 +688,8 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
         const local = ts.isIdentifier(sourceFn) && checker.getSymbolAtLocation(sourceFn)?.valueDeclaration;
         const parameterCall = local && (ts.isParameter(local) || ts.isBindingElement(local) ||
           (ts.isVariableDeclaration(local) && (!local.initializer || (!ts.isFunctionExpression(local.initializer) && !ts.isArrowFunction(local.initializer)))));
-        if (ts.isIdentifier(sourceFn) && (externalCallbacks.has(sourceFn.text) || cell(sourceFn) || parameterCall) ||
+        if (ts.isIdentifier(sourceFn) && (externalCallbacks.has(sourceFn.text) || parameterCall ||
+          selfReferences.has(symbolOf(sourceFn)!) || storage(sourceFn)) ||
           ts.isPropertyAccessExpression(sourceFn) && ts.isIdentifier(sourceFn.expression) &&
           isProps(sourceFn.expression)) {
           return helper('hsInvoke', [expr(sourceFn), f.createArrayLiteralExpression(node.arguments.map(expr))]);
@@ -723,7 +708,7 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
             f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword));
         }
         if (node.parent && ts.isBinaryExpression(node.parent) && node.parent.left === node &&
-            node.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken && !cell(node.expression)) {
+            node.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken && !storage(node.expression)) {
           const local = checker.getSymbolAtLocation(node.expression)?.valueDeclaration;
           if (local && ts.isVariableDeclaration(local) && local.initializer && ts.isCallExpression(local.initializer)) {
             return f.createPropertyAccessExpression(f.createAsExpression(expr(node.expression), f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword)), node.name);

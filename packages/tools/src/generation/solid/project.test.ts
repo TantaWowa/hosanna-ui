@@ -68,6 +68,49 @@ describe('generate:solid --project', () => {
     expect(readFileSync(component, 'utf8')).toBe(button);
   });
 
+  it('leaves mutable locals, named helpers, shorthand and forward captures to HSC', () => {
+    writeFileSync(component, button.replace('  onMount(async () => {', `
+      let serial = 0;
+      function advance() { return ++serial; }
+      const read = () => ({ serial, advance, later });
+      const later = () => serial++;
+      onMount(async () => {
+        const request = advance();
+        read().later();
+        if (request === serial) return;`));
+    generateSolidProject(entry, out);
+    const code = readFileSync(join(out, 'app/Choice.ts'), 'utf8');
+    expect(code).toContain('let serial = 0;');
+    expect(code).toContain('function advance() { return ++serial; }');
+    expect(code).toContain('() => ({ serial, advance, later })');
+    expect(code).toContain('const later = () => serial++;');
+    expect(code).not.toMatch(/\.value\b|hsIncrement|hsSharedCell/);
+  });
+
+  it('separates a self reference and isolates the remaining module and async captures', () => {
+    writeFileSync(component, button + `
+      let shared = 0;
+      export function counter() {
+        let local = 0;
+        const again = (left: number) => left > 0 ? again(left - 1) : shared++ + local++;
+        async function refresh() {
+          let received;
+          received = await fetch('pkg:/feed.json');
+          return [1].filter(() => received.ok);
+        }
+        return { again, refresh };
+      }`);
+    generateSolidProject(entry, out);
+    const code = readFileSync(join(out, 'app/Choice.ts'), 'utf8');
+    expect(code).toContain('hsSharedCell("hsExport_Choice_shared", "double", 0)');
+    expect(code).toContain('hsIncrement(shared, 1, false)');
+    expect(code).toContain('let local = 0;');
+    expect(code).toMatch(/let again: any;\s+again = \(left\) =>/);
+    expect(code).toContain('const refresh = async () =>');
+    expect(code).toContain('received.value = await hsFetch');
+    expect(code).toContain('() => received.value.ok');
+  });
+
   it('keeps cache misses conditional and emits a single tail for successive awaits', () => {
     const cached = button.replace('if (props.focused) {', `
       const first = props.focused ? 1 : await fetch('pkg:/first');

@@ -76,6 +76,16 @@ function anchorXml(anchor: Anchor, asyncRuntime: boolean): string {
 const preserveValues: ts.TransformerFactory<ts.SourceFile> = context => {
   const f = ts.factory;
   function visit(node: ts.Node): ts.VisitResult<ts.Node> {
+    // HSC accepts nested synchronous declarations. Nested async declarations
+    // still need arrow syntax (HS-1035), including when the SDK types disappear.
+    if (ts.isFunctionDeclaration(node) && node.name && node.body && !node.asteriskToken &&
+        ts.isBlock(node.parent) && ts.getModifiers(node)?.some(m => m.kind === ts.SyntaxKind.AsyncKeyword)) {
+      const expression = f.createArrowFunction(ts.getModifiers(node), node.typeParameters,
+        ts.visitNodes(node.parameters, visit, ts.isParameter), node.type, undefined, ts.visitNode(node.body, visit, ts.isBlock));
+      return f.createVariableStatement(undefined, f.createVariableDeclarationList([
+        f.createVariableDeclaration(node.name, undefined, undefined, expression),
+      ], ts.NodeFlags.Const));
+    }
     if (ts.isParameter(node) && node.questionToken && !node.initializer) {
       return f.updateParameterDeclaration(node, node.modifiers, node.dotDotDotToken, node.name, undefined,
         node.type, f.createIdentifier('undefined'));
@@ -91,30 +101,6 @@ const preserveValues: ts.TransformerFactory<ts.SourceFile> = context => {
       return f.createVariableStatement(node.modifiers?.filter(m => m.kind === ts.SyntaxKind.ExportKeyword),
         f.createVariableDeclarationList([f.createVariableDeclaration(node.name, undefined, undefined,
           f.createObjectLiteralExpression(properties))], ts.NodeFlags.Const));
-    }
-    return ts.visitEachChild(node, visit, context);
-  }
-  return root => ts.visitNode(root, visit, ts.isSourceFile);
-};
-
-// BrightScript has file-level functions and closures. Convert local function
-// declarations before the capture pass so references in later callbacks resolve
-// to a lexical binding. Preserve named module exports and class methods.
-const localFunctions: ts.TransformerFactory<ts.SourceFile> = context => {
-  const f = ts.factory;
-  function visit(node: ts.Node): ts.VisitResult<ts.Node> {
-    if (ts.isBlock(node)) {
-      const body = node.statements.map(statement => {
-        if (ts.isFunctionDeclaration(statement) && statement.name && statement.body && !statement.asteriskToken) {
-          const expression = f.createArrowFunction(ts.getModifiers(statement), statement.typeParameters, statement.parameters,
-            statement.type, undefined, ts.visitNode(statement.body, visit, ts.isBlock));
-          return f.createVariableStatement(undefined, f.createVariableDeclarationList([
-            f.createVariableDeclaration(statement.name, undefined, undefined, expression),
-          ], ts.NodeFlags.Const));
-        }
-        return ts.visitEachChild(statement, visit, context);
-      });
-      return f.updateBlock(node, body);
     }
     return ts.visitEachChild(node, visit, context);
   }
@@ -157,7 +143,7 @@ export function generateSolidProject(entry: string, outDir: string) {
     };
     const result = ts.transpileModule(file.endsWith('.json') ? 'export default ' + JSON.stringify(JSON.parse(input)) + ';' : input, {
       fileName: file.replace(/\.json$/, '.ts'), reportDiagnostics: true,
-      transformers: { before: [preserveValues, localFunctions, remember], after: [restore] }, compilerOptions: {
+      transformers: { before: [preserveValues, remember], after: [restore] }, compilerOptions: {
         jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ESNext,
         removeComments: true, useDefineForClassFields: false,
       },

@@ -180,6 +180,13 @@ export default [
   },
   // web (bridge-targets + targets): same rules as main block but WITHOUT Hosanna ESLint
   {
+    files: ['src/hosanna-solid/**/*.ts'],
+    ignores: ['**/*.test.ts', '**/*.spec.ts'],
+    rules: {
+      '@hosanna-eslint/no-closure-variable-modification': ['error', { allowSynchronousCaptures: true }],
+    },
+  },
+  {
     files: [
       'src/hosanna-bridge-targets/web/**/*.ts',
       'src/hosanna-ui/targets/web/**/*.ts',

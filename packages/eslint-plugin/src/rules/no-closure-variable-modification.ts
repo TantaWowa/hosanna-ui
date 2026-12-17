@@ -1,6 +1,19 @@
 import { Rule, Scope } from 'eslint';
 
-// Helper function to check if a variable is a closure variable
+// HSC 1.60+ can share a local or parameter across synchronous closures.
+// Module bindings, catch parameters and per-iteration bindings have different lifetimes.
+function supportsLiveBinding(variable: Scope.Variable, current: Scope.Scope): boolean {
+  const owner = variable.scope.variableScope;
+  if (owner.type !== 'function' || variable.scope.type === 'for' || variable.scope.type === 'catch') return false;
+  if (!variable.defs.some(def => def.type === 'Variable' || def.type === 'Parameter')) return false;
+  for (let scope: Scope.Scope | null = current; scope; scope = scope.upper) {
+    if (scope.type !== 'function') continue;
+    if ('async' in scope.block && scope.block.async) return false;
+    if (scope === owner) return true;
+  }
+  return false;
+}
+
 function isClosureVariable(variableName: string, context: Rule.RuleContext, node: Rule.Node): boolean {
   // Be more lenient in test files - allow common testing patterns
   const filename = context.filename || '';
@@ -44,8 +57,7 @@ function isClosureVariable(variableName: string, context: Rule.RuleContext, node
         }
         checkScope = checkScope.upper;
       }
-      // Variable is declared outside the innermost function scope
-      return true;
+      return !context.options[0]?.allowSynchronousCaptures || !supportsLiveBinding(variable, innermostFunctionScope);
     }
     scope = scope.upper;
   }
@@ -63,9 +75,13 @@ const rule: Rule.RuleModule = {
       recommended: true,
     },
     fixable: 'code',
-    schema: [],
+    schema: [{
+      type: 'object',
+      properties: { allowSynchronousCaptures: { type: 'boolean' } },
+      additionalProperties: false,
+    }],
     messages: {
-      closureVariableModification: 'Closure variables cannot be modified in Hosanna/BrightScript. If you need to do this, hoist this variable into an object, and modify the object property instead.',
+      closureVariableModification: 'This captured variable cannot be modified with the current compiler settings. Use a shared object property instead.',
     },
   },
   create: function (context) {
