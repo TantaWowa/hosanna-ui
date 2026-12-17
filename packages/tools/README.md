@@ -94,9 +94,22 @@ The application manifest and lockfile select the framework, tools and compiler.
 `npm ci` installs `@tantawowa/hsc` and the matching native compiler; keep npm
 optional dependencies enabled. Supported compiler hosts are macOS and
 glibc-based Linux on x64 and arm64. Run `npx hsc --version` and `npx hst doctor`
-to inspect the installation. No compiler license key is required. The published
-`@tantawowa/hsc@1.58.0` executable uses its bundled Hosanna Compiler Binary
-License. The compiler is proprietary and closed source.
+to inspect the installation. No compiler license key is required. Check the terms
+shipped with your installed compiler version.
+
+### Licenses in Roku packages
+
+For apps with an installed `@tantawowa/hosanna-ui` dependency, native Roku
+builds, deployments from source, signing from source and component-library
+packaging include the SDK's `LICENSE` and, when supplied, `NOTICE` at
+`pkg:/assets/licenses/hosanna-ui/LICENSE.txt` and
+`pkg:/assets/licenses/hosanna-ui/NOTICE.txt`. Provide recipients with readable
+copies, for example through an app credits page or accompanying documentation.
+Include any other notices required by your assets, dependencies and starter.
+Check the final package if you use custom build scripts, run `hsc` directly,
+or supply a prebuilt ZIP. HST leaves prebuilt ZIPs unchanged.
+
+### Compiler installation
 
 `hst doctor --fix` and `hst compiler:install` without a version repair the
 project-selected compiler rather than upgrading it. An explicit

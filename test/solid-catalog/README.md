@@ -49,7 +49,7 @@ Inspect `solid-project.json` for inputs, emitted modules, registered anchors, re
 - `src/hosanna-solid/` owns the opt-in reactive graph, properties, SceneGraph bindings, focus, dynamic libraries, timers, grids, slideshows, resources and device adapters. The graph runs independently of the Hosanna UI renderer. The standard renderer and its render loop are unchanged.
 - `src/hosanna-bridge-targets/roku/solid/HsSolidFetch.*` performs read-only package and HTTPS text transfers on a Task. There is no synchronous wait for a network response in the render callback.
 - This folder owns the app build harness. The examples supply the original Scenes, XML, BrightScript controls and assets. The host forwards launch inputs, signals launch and watches for exit. Where an example omits a channel icon or splash, the harness uses the SDK Baseline assets. The original BrightScript control Scene runs inside the same host.
-- The generated channel allows BrightScript, XML, assets and selected data files. Its manifest uses `rsg_version=1.3` and contains no `ts_path`. The proprietary compiler is consumed as installed. Its source has not been modified.
+- The generated channel allows BrightScript, XML, assets and selected data files. Its manifest uses `rsg_version=1.3` and contains no `ts_path`. The harness uses the installed compiler unchanged.
 
 ## Coverage on hardware
 

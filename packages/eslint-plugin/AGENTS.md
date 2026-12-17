@@ -25,7 +25,7 @@ Ownership, relative to this package:
 - `../..` owns the framework and consumes this plugin.
 - `../supported-apis` owns shared allowlists and diagnostic mappings.
 - `../tools` owns `hst`, generation, debugger, and MCP tooling.
-- `../../../hosanna-transpiler` is the separate proprietary compiler checkout.
+- `../../../hosanna-transpiler` is the separate compiler checkout.
 
 When adding a corresponding compiler diagnostic, coordinate the mapping in
 `../supported-apis/src/eslint-rule-to-hs-codes.ts` with the compiler owner.

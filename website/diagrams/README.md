@@ -83,8 +83,8 @@ distribution diagrams for framework SDK 2, Tools 5, and Apache-2.0. npm owns the
 application version and lockfile; `hst sdk:install` connects the installed
 package to the existing application source paths. Local framework development
 uses npm `file:` or link packages. The compiler npm migration updates these two
-diagrams to show public executable downloads without license keys. The published
-compiler binary uses its packaged license; the compiler is proprietary. Their recorded
+diagrams to show public executable downloads without license keys. Each compiler
+release carries its own license. The diagrams' recorded
 source revisions retain the framework distribution baseline until the compiler
 installer migration is committed and reviewed for a new pin.
 

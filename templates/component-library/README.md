@@ -18,7 +18,7 @@ To restore an existing checkout, run `nvm use`, `npm ci`, and `npm run setup`. C
 
 ## Build the Roku artifact
 
-`npm ci` installs `@tantawowa/hsc` and the matching platform binary. No compiler license key is required. The published 1.58.0 executable uses its bundled Hosanna Compiler Binary License. The compiler is proprietary and closed source. Check the installed compiler and package the library:
+`npm ci` installs `@tantawowa/hsc` and the matching platform binary. No compiler license key is required. Check the installed compiler and package the library:
 
 ```bash
 npx hsc --version
@@ -52,3 +52,9 @@ The plain consumer lives under `consumer/` and contains no Hosanna application c
 ## Release
 
 Choose the library name and version in the compiler project, and update the namespace in the consumer if you rename `StarterComponents`. Rebuild and publish the resulting ZIP to an appropriate HTTPS endpoint for your consumers. Choose your distribution license before shipping. The npm `library` starter is available for reusable TypeScript services consumed at app build time.
+
+## Licenses
+
+TantaWowa's starter code uses the MIT License. Keep `LICENSE-HOSANNA-STARTER.txt` with copies or substantial portions of the starter. You can choose your own terms for your additions. The Roku library and consumer ZIPs carry the starter notice under `assets/licenses/hosanna-starter/`.
+
+Hosanna UI and Hosanna Tools use Apache-2.0. Check the license bundled with the installed version of `@tantawowa/hsc` for the compiler terms.

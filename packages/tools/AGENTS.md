@@ -5,7 +5,7 @@
 Hosanna supports only native Roku and Roku emulated in a browser. This applies to every command, API, template, artifact, configuration, dependency and device path. Do not add other application platforms. Device Deck owns physical Roku reservations. Host operating-system utilities may support the Roku development workflow.
 
 - The repository root (`../..`) consumes this package as `@tantawowa/hosanna-tools` / `hst` for generation, debugger, MCP setup, and local compiler installation workflows.
-- Apps install the proprietary, closed-source compiler from npm as `@tantawowa/hsc`. Compiler changes belong with its maintainers.
+- Apps install the compiler from npm as `@tantawowa/hsc`. Compiler changes belong with its maintainers.
 - `../eslint-plugin` owns `@tantawowa/hosanna-eslint-plugin`; use that package locally when testing lint rule changes in the framework.
 - `../supported-apis` owns shared lint/compiler HS diagnostic mappings and supported API metadata.
 

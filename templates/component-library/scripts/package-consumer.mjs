@@ -13,6 +13,7 @@ if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
 }
 const zip = new AdmZip();
 zip.addLocalFolder(resolve('consumer'));
+zip.addLocalFile(resolve('LICENSE-HOSANNA-STARTER.txt'), 'assets/licenses/hosanna-starter', 'LICENSE.txt');
 const source = readFileSync('consumer/components/MainScene.brs', 'utf8').replace('__LIBRARY_URL__', url.href.replaceAll('"', '%22'));
 zip.updateFile('components/MainScene.brs', Buffer.from(source));
 mkdirSync('dist', { recursive: true });

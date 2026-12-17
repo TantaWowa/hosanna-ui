@@ -1,78 +1,72 @@
 ---
 sidebar_position: 1
 id: the-basics-pricing-and-licensing
-title: Pricing And Licensing
-description: Hosanna licensing, tooling access, and package usage guidance.
+title: Licensing FAQ
+description: Learn what you can ship in a commercial Roku app, which notices to include and what changes when you distribute the compiler.
 ---
 
-# Pricing And Licensing
+# Licensing FAQ
 
-Hosanna UI 2 is distributed through npm under the Apache License 2.0. The Hosanna
-compiler remains proprietary and closed source, is distributed and licensed
-separately, and is excluded from the framework's license. The published
-`@tantawowa/hsc@1.58.0` executable uses the Hosanna Compiler Binary License
-included in its npm package.
+## Can I sell a Roku app and keep its source private?
 
-Hosanna UI supports Roku only. Its browser emulator is a development and testing
-tool for Roku applications.
+Yes. You can build commercial apps with Hosanna UI without paying a framework
+royalty or publishing your app's source code. You choose the license for your
+own code. Keep the licenses and notices that apply to the code and assets you
+ship. Support and other paid services depend on your agreement with TantaWowa.
 
-## Framework Source
+## What do I need to include in my app?
 
-Install the framework from
-[`@tantawowa/hosanna-ui`](https://www.npmjs.com/package/@tantawowa/hosanna-ui).
-Its packaged `LICENSE` contains the
-[Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
-Keep the license and any required notices when redistributing covered code.
-The UI and game sample repositories retain their separate MIT licenses.
+Hosanna UI and the source code for Hosanna Tools in the framework repository use the
+[Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). When you ship
+the framework in an app, give recipients a copy of the license. If the SDK
+includes a `NOTICE` file, provide the applicable attributions as well. Mark
+any framework files you change prominently as modified. Keep the applicable notices in any source you
+redistribute.
 
-Third-party code, fonts, images, audio, and other media retain their own terms.
-The framework license does not grant additional rights to those materials. Check each
-repository's `THIRD_PARTY_NOTICES.md`, font notices, and publication audit
-before reusing or redistributing bundled assets.
+The [Roku packaging guide](./deployment-packaging.md#license-files) lists
+the files to include and explains how to make them readable in your app.
 
-You can develop and run the browser emulator without the Hosanna compiler. npm installs the framework source, and `npx hst sdk:install`
-connects it to the application's existing source paths. Follow
-[Getting Started](./environment-setup-getting-started.md) for setup.
+## Can I reuse a starter or sample?
 
-## Compiler and Tooling
+Yes. For starter code supplied with `LICENSE-HOSANNA-STARTER.txt`, keep the
+[MIT license](https://opensource.org/license/mit) and copyright notice with
+copies or substantial portions of that code. The UI and game sample repositories
+include their own MIT licenses. Check the terms supplied with older starters.
 
-The supplied Roku build workflow uses the proprietary Hosanna compiler to turn
-TypeScript into BrightScript and SceneGraph. Public npm releases are free to
-download and run without license keys or machine activation. Read the packaged
-`LICENSE` for the compiler usage terms.
-Other separately distributed tools retain their own terms; the framework
-license does not relicense them.
+Third-party assets have their own terms. For example, if you keep the Sintel
+trailer from an app starter, preserve the credit and license listed in its
+`THIRD_PARTY_NOTICES.md`. Check [other third-party notices](./thanks-and-notices.md)
+for fonts, images, media and dependencies.
 
-```bash
-npm install --save-dev --save-exact @tantawowa/hsc@1.58.0
-npx hsc --version
-```
+## Does the compiler license apply to my app?
 
-The application manifest and lockfile select the compiler version alongside
-the framework and tools. `npm ci` restores all three, including the matching
-native compiler. Package version selection does not require `hosanna.json`. For
-installation and migration, see
-[Compiler and Tool Setup](./environment-setup-transpiler-license-and-tool-setup.md).
+Using `hsc` to compile your own TypeScript does not change its license. Check
+the `LICENSE` in the [compiler package](https://www.npmjs.com/package/@tantawowa/hsc)
+selected by your lockfile. Run `npx hsc --version` to identify your build.
 
-## Framework Distribution
+- **Releases carrying MPL-2.0 and 0BSD** use the
+  [Mozilla Public License 2.0](https://www.mozilla.org/en-US/MPL/2.0/) for the
+  compiler. The [Zero-Clause BSD license](https://opensource.org/license/0bsd)
+  covers the Hosanna runtime helpers and snippets the compiler includes in
+  generated output. You can ship those helpers without attribution. The
+  framework and other dependencies keep their own licenses.
+- **Earlier compiler releases** retain their original terms. For example,
+  `@tantawowa/hsc@1.58.0` includes the Hosanna Compiler Binary License. It
+  permits commercial use without a license key. See
+  [compiler setup](./environment-setup-transpiler-license-and-tool-setup.md).
 
-Hosanna Tools 5 integrates the framework dependency declared in `package.json`
-and resolved in `package-lock.json`. Framework and compiler downloads use public
-npm without Keygen entitlements or license keys. The compiler remains a separate
-package with its own version and license.
+## What if I modify or redistribute the compiler?
 
-Applications using older Git, Keygen, shared, or embedded framework installers
-must [migrate to npm](./workflow-upgrading-to-new-versions.md). Preserve local
-framework changes before migration. See
-[Framework installation with npm](./workflow-sdk-source-distribution.md) for npm
-installation and local framework development.
+For MPL-2.0 releases, you can keep internal changes private. If you distribute
+the compiler outside your organization, keep the license notices and make the
+covered source, including any changes to covered files, available to recipients
+under MPL-2.0. If you ship an executable, tell recipients how to obtain the
+matching source. See [Mozilla's distribution guidance](https://www.mozilla.org/en-US/MPL/2.0/FAQ/).
 
-## Working With Tantawowa
+## Can I use the Hosanna name or logo?
 
-Tantawowa builds applications for clients and hands them over with documentation
-and source control. Teams can inspect and maintain framework behavior alongside
-their application code.
-
-Commercial services, support, and renewal terms remain contract-specific.
-Confirm those terms with your Tantawowa contact. The framework source grant is
-the Apache License 2.0 linked above.
+You can describe a genuine connection in plain text, such as “Built with
+Hosanna UI”. Give a fork its own name and branding, identify its maintainer,
+and make its independence clear. Avoid implying that TantaWowa endorses or
+publishes your product. See the [trademark policy](https://github.com/TantaWowa/hosanna-ui/blob/main/TRADEMARKS.md)
+and [contact TantaWowa](./thanks-contact-us.md) for permission to use a logo.

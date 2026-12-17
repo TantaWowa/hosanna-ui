@@ -15,6 +15,12 @@
     "src/hosanna-bridge-targets/common/sg-api.ts",
     "src/library/**/*.ts"
   ],
+  "staticFiles": [
+    {
+      "src": "LICENSE-HOSANNA-STARTER.txt",
+      "dest": "../assets/licenses/hosanna-starter/LICENSE.txt"
+    }
+  ],
   "sourceGenerationOptions": {
     "platform": "roku",
     "sourceMode": "bundle",

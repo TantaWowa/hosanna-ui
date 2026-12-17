@@ -22,7 +22,7 @@ alwaysApply: false
 - SceneGraph-based rendering model: the framework creates and controls SG nodes on Roku and in its browser emulator.
 - For toolchain, compiler, linter, metadata, or extension changes, consult the
   ownership table in root `AGENTS.md`. The imported packages own their policies;
-  the proprietary compiler source remains in its separate, private repository. Follow
+  the compiler source remains in its own repository. Follow
   `docs/monorepo.md` to build and link candidate packages for validation.
 
 ## Read this first

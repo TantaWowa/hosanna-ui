@@ -19,7 +19,7 @@ JavaScript dependencies. `package.json` declares the selected versions and
 | [`@tantawowa/hosanna-tools`](https://www.npmjs.com/package/@tantawowa/hosanna-tools) 5.3.2 | Project-local `hst` CLI and testing API |
 | [`@tantawowa/hosanna-eslint-plugin`](https://www.npmjs.com/package/@tantawowa/hosanna-eslint-plugin) 2.0.1 | Hosanna-specific lint rules |
 | [`@tantawowa/hosanna-supported-apis`](https://www.npmjs.com/package/@tantawowa/hosanna-supported-apis) 2.0.0 | Diagnostic and API metadata used by the toolchain |
-| [`@tantawowa/hsc`](https://www.npmjs.com/package/@tantawowa/hsc) 1.58.0 | Proprietary compiler launcher and matching platform executable, available without a license key |
+| [`@tantawowa/hsc`](https://www.npmjs.com/package/@tantawowa/hsc) 1.58.0 | Compiler launcher and matching platform executable, available without a license key |
 | Generated source | Project output under `src-generated/`; not a package to install manually |
 
 Imports such as `@hs-src/...` and `@hs-generated/...` are TypeScript path aliases
@@ -79,6 +79,7 @@ The application's `.nvmrc`, Node engine range and lockfile describe its runtime
 and dependencies. Apps using Vitest need a version in Tools 5's supported range,
 `>=3.2.0 <5`. Run tools through npm scripts or `npx` so the local installation is used.
 
-The compiler package has its own license and its source repository remains
-private. See [Compiler and tool setup](./environment-setup-transpiler-license-and-tool-setup.md)
-for installation and legacy migration details.
+Check the license bundled with your compiler version. See the
+[licensing FAQ](./the-basics-pricing-and-licensing.md) for distribution terms
+and [compiler setup](./environment-setup-transpiler-license-and-tool-setup.md)
+for installation and migration details.

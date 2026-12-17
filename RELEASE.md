@@ -4,10 +4,9 @@ Hosanna UI 2.x publishes the source SDK as `@tantawowa/hosanna-ui` on npm.
 The framework stays at root `src/`. The root package stays private so publishing
 requires the staged SDK artifact rather than the entire monorepo.
 
-The proprietary, closed-source compiler installs from npm without a license key. Its native
-packages have a separate release workflow. The published `@tantawowa/hsc@1.58.0`
-executable uses its bundled Hosanna Compiler Binary License. Framework
-releases do not publish compiler packages.
+The compiler installs from npm without a license key. Its native packages
+have a separate release workflow and carry their own license terms.
+Framework releases do not publish compiler packages.
 
 ## Preview a framework release
 
@@ -30,7 +29,7 @@ The artifact is `dist/source/tantawowa-hosanna-ui-<version>.tgz`. Its source
 allowlist is `distribution/manifest.json`. Packaging writes a consumer manifest
 with runtime and compile-time dependencies from
 `hosanna-consumer-dependencies.json`. Repository tools, rigs, tests and private
-configuration stay out of the SDK. The package includes the Apache-2.0 license.
+configuration stay out of the SDK. The package includes the Apache-2.0 license and NOTICE.
 
 You can also package and inspect the current checkout directly:
 

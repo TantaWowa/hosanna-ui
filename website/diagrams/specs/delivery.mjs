@@ -591,7 +591,7 @@ export const deliveryDiagrams = [
     notes: [
       {
         role: 'info',
-        text: 'package.json and the lockfile own SDK, tools and compiler versions. npm ci installs hsc without activation. The framework source uses Apache-2.0. The proprietary compiler ships with its own binary license.',
+        text: 'package.json and the lockfile select the SDK, tools and compiler versions. npm ci installs hsc without activation. The framework uses Apache-2.0. Check the license in your compiler package.',
       },
     ],
   }),

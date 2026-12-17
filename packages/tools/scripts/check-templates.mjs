@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import AdmZip from 'adm-zip';
 
 const { values } = parseArgs({
   options: {
@@ -41,6 +42,8 @@ function requiredFile(value, option) {
 const toolsTarball = requiredFile(values.tools, 'tools');
 const frameworkTarball = requiredFile(values.framework, 'framework');
 const compiler = values.compiler ? requiredFile(values.compiler, 'compiler') : undefined;
+const starterLicense = fs.readFileSync(new URL('../../../templates/LICENSE', import.meta.url), 'utf8');
+const starterLicensePath = 'assets/licenses/hosanna-starter/LICENSE.txt';
 const templates = values.template ?? ['app', 'app-mvvm', 'game', 'library', 'component-library'];
 for (const template of templates) {
   assert.ok(['app', 'app-mvvm', 'game', 'library', 'component-library'].includes(template), `Unknown template: ${template}`);
@@ -83,6 +86,14 @@ function readManifest(directory) {
   return JSON.parse(fs.readFileSync(path.join(directory, 'package.json'), 'utf8'));
 }
 
+function assertRokuNotices(project, readText) {
+  assert.equal(readText(starterLicensePath), starterLicense);
+  for (const name of ['LICENSE', 'NOTICE']) {
+    assert.equal(readText(`assets/licenses/hosanna-ui/${name}.txt`),
+      fs.readFileSync(path.join(project, 'node_modules/@tantawowa/hosanna-ui', name), 'utf8'));
+  }
+}
+
 function assertInstalledSdk(project, template) {
   const sdkRoot = fs.realpathSync(path.join(project, 'node_modules/@tantawowa/hosanna-ui/src'));
   const folders = ['hosanna-ui', ...(template === 'game' ? ['hosanna-game'] : [])];
@@ -113,6 +124,8 @@ try {
       assert.ok(fs.existsSync(path.join(project, 'src/app/HomeScreen.ts')),
         `${template} must produce the app starter with its home screen`);
     }
+    assert.equal(fs.readFileSync(path.join(project, 'LICENSE-HOSANNA-STARTER.txt'), 'utf8'), starterLicense,
+      `${template} must carry the original MIT starter notice`);
     const manifest = readManifest(project);
     assert.equal(manifest.devDependencies['@tantawowa/hosanna-tools'], toolsVersion);
     assert.ok(!fs.existsSync(path.join(project, 'node_modules')), 'Creation with --no-install must not install dependencies');
@@ -135,7 +148,7 @@ try {
     } else {
       // This packages a local proof host only; it does not contact or deploy to the URL.
       npmScript(project, template, 'package:consumer', ['https://example.com/starter-components.zip']);
-      assert.ok(fs.statSync(path.join(project, 'dist/consumer.zip')).size > 0, 'The component consumer must package successfully');
+      assert.equal(new AdmZip(path.join(project, 'dist/consumer.zip')).readAsText(starterLicensePath), starterLicense);
     }
 
     if (compiler && template !== 'library') {
@@ -149,10 +162,16 @@ try {
           path.join(project, 'node_modules/@tantawowa/hosanna-tools/dist/cli.js'),
           'complib:package', '--src', 'platforms/roku-complib/pkg', '--out', 'dist/starter-components.zip',
         ], project);
-        assert.ok(fs.statSync(path.join(project, 'dist/starter-components.zip')).size > 0,
-          'The compiled component library must package successfully');
+        const library = new AdmZip(path.join(project, 'dist/starter-components.zip'));
+        assertRokuNotices(project, file => library.readAsText(file));
       } else {
         npmScript(project, template, 'build:roku');
+        const roku = path.join(project, 'platforms/roku/src');
+        assertRokuNotices(project, file => fs.readFileSync(path.join(roku, file), 'utf8'));
+        if (template === 'app' || template === 'app-mvvm') {
+          assert.equal(fs.readFileSync(path.join(roku, 'assets/licenses/hosanna-starter/THIRD_PARTY_NOTICES.txt'), 'utf8'),
+            fs.readFileSync(path.join(project, 'THIRD_PARTY_NOTICES.md'), 'utf8'));
+        }
       }
     }
   }

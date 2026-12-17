@@ -23,7 +23,7 @@ declare module 'roku-deploy' {
     outDir: string;
     outFile: string;
     incrementBuildNumber?: boolean;
-    files?: string[];
+    files?: RokuDeployOptions['files'];
   }): Promise<string>;
 }
 
