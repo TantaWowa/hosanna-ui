@@ -317,6 +317,46 @@ describe('JS clock and HSC Task boundary', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('consumes each timer slot once even when Roku fires a frame early', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(100);
+    const tick = vi.fn();
+    const clock = new FrameClock(tick);
+    clock.timers = { nextFrameDelay: () => 0 } as typeof clock.timers;
+    try {
+      clock.start();
+      // A requested 17 ms timer can arrive at t+15 on the Ultra.
+      now.mockReturnValue(115);
+      vi.advanceTimersByTime(17);
+      expect(tick).toHaveBeenCalledTimes(1);
+      now.mockReturnValue(117);
+      vi.advanceTimersByTime(2);
+      expect(tick).toHaveBeenCalledTimes(1);
+      now.mockReturnValue(133);
+      vi.advanceTimersByTime(16);
+      expect(tick).toHaveBeenCalledTimes(2);
+      expect(vi.getTimerCount()).toBe(1);
+    } finally {
+      clock.stop();
+      now.mockRestore();
+    }
+  });
+
+  it('preserves the pending frame when input arrives between timer callbacks', () => {
+    const tick = vi.fn();
+    const clock = new FrameClock(tick);
+    clock.timers = { nextFrameDelay: () => 0 } as typeof clock.timers;
+    clock.start();
+    vi.advanceTimersByTime(17);
+    vi.advanceTimersByTime(8);
+    clock.advance();
+    expect(tick).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(1);
+    vi.advanceTimersByTime(9);
+    expect(tick).toHaveBeenCalledTimes(3);
+    expect(vi.getTimerCount()).toBe(1);
+    clock.stop();
+  });
+
   it('sleeps without work and preempts a distant timer once for input', () => {
     const tick = vi.fn();
     const clock = new FrameClock(tick);

@@ -12,6 +12,13 @@ export class FrameClock implements IFrameClock {
   private deadline = 0;
   private previous = 0;
 
+  private readonly onFrame = () => {
+    // Consume this deadline even if Roku fired the timer early. Immediate
+    // input can still advance the UI without consuming a scheduled frame.
+    this.deadline += interval;
+    this.advance();
+  };
+
   constructor(private readonly tick: (delta: number) => void) {}
 
   start() {
@@ -75,7 +82,7 @@ export class FrameClock implements IFrameClock {
       this.handle = setTimeout(() => this.advance(), Math.ceil(delay));
       return;
     }
-    if (this.deadline <= start + 1 || this.deadline > start + interval) this.deadline = start + interval;
-    this.handle = setTimeout(() => this.advance(), Math.max(1, Math.round(this.deadline - now)));
+    if (this.deadline <= start + 1) this.deadline = start + interval;
+    this.handle = setTimeout(this.onFrame, Math.max(1, Math.round(this.deadline - now)));
   }
 }
