@@ -33,7 +33,7 @@
   "devDependencies": {
     "@tantawowa/hosanna-ui": "__FRAMEWORK_VERSION__",
     "@tantawowa/hosanna-tools": "__TOOLS_VERSION__",
-    "@tantawowa/hosanna-eslint-plugin": "2.0.1",
+    "@tantawowa/hosanna-eslint-plugin": "2.1.0",
     "@types/node": "^24.5.2",
     "eslint": "^9.39.4",
     "typescript-eslint": "^8.61.0",

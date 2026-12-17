@@ -120,7 +120,7 @@
   },
   "devDependencies": {
     "@release-it/conventional-changelog": "^11.0.1",
-    "@tantawowa/hosanna-eslint-plugin": "^2.0.1",
+    "@tantawowa/hosanna-eslint-plugin": "^2.1.0",
     "@types/node": "^24.5.2",
     "@types/pixelmatch": "^5.2.6",
     "@types/pngjs": "^6.0.5",
