@@ -8,6 +8,7 @@ import type { FrameClock } from './FrameClock.mts';
 import type { IFontManager } from '@hs-src/hosanna-bridge-lib/FontManager';
 import { AppConfig, type IStyleDictionary, type ThemeFontValue } from '@hs-src/hosanna-ui/views/lib/AppConfig';
 import { SceneNode } from './DirectTree.mts';
+import { RendererViewManager } from './RendererViewManager.mts';
 
 declare const __HERMES_FONTS__: readonly string[];
 
@@ -49,7 +50,11 @@ class RendererConfig extends AppConfig {
 
 export class PlatformAppInitializer extends RokuInitializer {
   protected override getPlatformSpecificServices() {
-    return [...super.getPlatformSpecificServices(), { key: 'appConfig', clazz: RendererConfig }];
+    return [
+      ...super.getPlatformSpecificServices(),
+      { key: 'appConfig', clazz: RendererConfig },
+      { key: 'viewManager', func: () => new RendererViewManager((GetGlobalAA().scene as unknown as SceneNode).tree) },
+    ];
   }
 
   override beforePlatformLaunch() {

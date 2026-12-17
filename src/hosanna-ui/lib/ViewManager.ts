@@ -39,7 +39,7 @@ export class ViewManager implements IViewManager {
   /**
    * The view currently being processed.
    */
-  private currentView: BaseView<ViewState, ISGNGroup> | null = null;
+  protected currentView: BaseView<ViewState, ISGNGroup> | null = null;
 
   /**
    * Views detached during this tick; drained at end of _tick after state and layout.

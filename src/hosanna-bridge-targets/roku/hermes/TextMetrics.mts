@@ -11,21 +11,27 @@ interface Label {
   numLines: number;
 }
 
+export function lineHeight(api: FontMeasure, ref: TmNodeRef) {
+  try {
+    return api.getOneLineHeight(ref);
+  } catch (error) {
+    // The Ultra throws until the native Font is ready.
+    if (__HERMES_DIAGNOSTICS__) console.warn('HS_JS_PENDING_FONT ' + (error as Error).stack);
+    return 0;
+  }
+}
+
 // TM can't synchronously query a pending Label. Measure against the same native
 // Font as the visible label. SceneGraph still renders and ellipsizes the text.
-export function measureLabel(api: FontMeasure, ref: TmNodeRef, label: Label) {
+export function measureLabel(api: FontMeasure, ref: TmNodeRef, label: Label, pending?: (font: TmNodeRef) => void) {
   const { width, height, text, wrap, maxLines, numLines, lineSpacing } = label;
   const bounds = { x: 0, y: 0, width, height };
   if ((width && height) || !text) return bounds;
-  let line: number;
-  try {
-    line = api.getOneLineHeight(ref);
-  } catch (error) {
-    // SG can still auto-size the visible Label while a dynamic font loads.
-    if (__HERMES_DIAGNOSTICS__) console.warn('HS_JS_PENDING_FONT ' + (error as Error).stack);
+  const line = lineHeight(api, ref);
+  if (!(line > 0)) {
+    pending?.(ref);
     return bounds;
   }
-  if (!(line > 0)) return bounds;
   const advance = (value: string) => api.getOneLineWidth(ref, value, 65535);
   const limit = numLines || maxLines || Infinity;
   let lines = 0;

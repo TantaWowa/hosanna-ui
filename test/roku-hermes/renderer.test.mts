@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ViewManager } from '../../src/hosanna-ui/lib/ViewManager';
 import { ViewPhase } from '../../src/hosanna-ui/lib/renderer-api';
 import { ByteArray } from '../../src/hosanna-bridge-targets/roku/hermes/ByteArray.mts';
+import { RendererViewManager } from '../../src/hosanna-bridge-targets/roku/hermes/RendererViewManager.mts';
 import { DirectTree } from '../../src/hosanna-bridge-targets/roku/hermes/DirectTree.mts';
 import { FrameClock } from '../../src/hosanna-bridge-targets/roku/hermes/FrameClock.mts';
 import { Task } from '../../src/hosanna-bridge-targets/roku/hermes/Task.mts';
@@ -182,6 +183,78 @@ describe('direct SceneGraph rendering', () => {
     expect(label.localBoundingRect()).toMatchObject({ width: 97, height: 45 });
     tree.flush();
     expect(tm.setNodePropInt).toHaveBeenCalledWith(anchor, font.ref, 'size', 20);
+  });
+
+  function deferredText(initialSize: number) {
+    let line = initialSize;
+    const height = vi.fn(() => {
+      if (line < 0) throw new TypeError('Font has no native metrics yet');
+      return line;
+    });
+    const tree = new DirectTree(anchor, send, { ...metrics, getOneLineHeight: height });
+    const font = tree.scene.createChild('Font');
+    font.update({ uri: 'pkg:/text.ttf', size: 28 });
+    const label = tree.scene.createChild('Label');
+    const manager = new RendererViewManager(tree);
+    const clock = new FrameClock(() => { manager._tick(); tree.flush(); });
+    manager.frameClock = clock;
+    function place(text: string, width: number, numLines: number) {
+      const measure = vi.fn(() => {
+        label.update({ text, font, width, numLines });
+        return label.localBoundingRect();
+      });
+      const view = {
+        _hid: text, viewPhase: ViewPhase.Mounted, parent: {},
+        onWillApplyStateChanges: vi.fn(), markStateDirtyForViewManager: vi.fn(), applyStateChanges: measure,
+      };
+      manager.invalidateViewState(view as unknown as Parameters<ViewManager['invalidateViewState']>[0]);
+      return { view, measure };
+    }
+    clock.start();
+    return { place, label, height, ready() { line = 34; } };
+  }
+
+  it('remeasures the requesting controls once a shared font becomes readable, then sleeps', () => {
+    const scene = deferredText(-1);
+    const description = scene.place('Description', 801, 3);
+    const badge = scene.place('CC', 0, 1);
+    const detached = scene.place('Old', 0, 1);
+    vi.advanceTimersByTime(20);
+    expect(description.measure).toHaveLastReturnedWith(expect.objectContaining({ height: 0 }));
+    detached.view.viewPhase = ViewPhase.Unmounted;
+    scene.height.mockClear();
+    vi.advanceTimersByTime(16);
+    expect(scene.height).toHaveBeenCalledTimes(1);
+    expect(description.measure).toHaveBeenCalledTimes(1);
+    scene.ready();
+    vi.advanceTimersByTime(120);
+    expect(description.measure).toHaveLastReturnedWith(expect.objectContaining({ width: 801, height: 126 }));
+    expect(badge.measure).toHaveLastReturnedWith(expect.objectContaining({ width: 20 }));
+    expect(description.measure).toHaveBeenCalledTimes(2);
+    expect(detached.view.markStateDirtyForViewManager).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('gives up on unavailable fonts without rescheduling an idle app', () => {
+    const scene = deferredText(0);
+    const { measure } = scene.place('Missing font', 0, 1);
+    vi.advanceTimersByTime(1000);
+    expect(scene.height.mock.calls.length).toBeGreaterThan(1);
+    expect(scene.height.mock.calls.length).toBeLessThanOrEqual(9);
+    expect(measure).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('does not attribute out-of-band measurements to the previous view', () => {
+    const scene = deferredText(-1);
+    const { measure } = scene.place('', 0, 1);
+    vi.advanceTimersByTime(40);
+    scene.label.update({ text: 'Measured outside layout' });
+    scene.label.localBoundingRect();
+    scene.ready();
+    vi.advanceTimersByTime(100);
+    expect(measure).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('writes each changed field once and preserves refs through pool round trips', () => {

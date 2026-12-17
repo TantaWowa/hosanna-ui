@@ -191,7 +191,8 @@ export class SceneNode {
     }
     this.tree.flushFonts();
     const fontRef = this.tree.measuredFonts.get(node.fontKey()) ?? node.ref;
-    return measureLabel(this.tree.metrics, fontRef, this.values as unknown as Parameters<typeof measureLabel>[2]);
+    return measureLabel(this.tree.metrics, fontRef, this.values as unknown as Parameters<typeof measureLabel>[2],
+      this.tree.onPendingFont);
   }
   subtype() { return this.kind; }
   Keys() { return Object.keys(this.values); }
@@ -341,6 +342,7 @@ function stableSiblings(current: SceneNode[], desired: SceneNode[], start: numbe
 
 export class DirectTree {
   defaultFontSize = 0;
+  onPendingFont?: (font: TmNodeRef) => void;
   created = 0;
   writes = 0;
   translations = 0;

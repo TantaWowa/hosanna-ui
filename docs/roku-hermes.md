@@ -125,8 +125,10 @@ of Roku objects, SceneGraph fields and service calls. Unsupported object and
 node types fail explicitly. App-owned XML Node services can use one-way
 calls and observed results. Synchronous return values, custom Scene logic,
 arbitrary file access, billing, playback and lifecycle parity require separate
-validation. Font measurement depends on committed native font references.
-Dynamic fonts installed after theme activation may still need a later layout.
+validation. When a native font is still loading, the renderer checks it once
+per tick for up to eight ticks. It refreshes the controls that requested its
+size, including controls that build children from that measurement. A font
+that loads later needs another layout change.
 
 A successful developer install measures JavaScript on Roku Hermes.
 It does not establish signed-package or precompiled-bytecode performance.
