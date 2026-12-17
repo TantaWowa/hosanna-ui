@@ -1,0 +1,370 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ViewManager } from '../../src/hosanna-ui/lib/ViewManager';
+import { ViewPhase } from '../../src/hosanna-ui/lib/renderer-api';
+import { ByteArray } from '../../src/hosanna-bridge-targets/roku/hermes/ByteArray.mts';
+import { DirectTree } from '../../src/hosanna-bridge-targets/roku/hermes/DirectTree.mts';
+import { FrameClock } from '../../src/hosanna-bridge-targets/roku/hermes/FrameClock.mts';
+import { Task } from '../../src/hosanna-bridge-targets/roku/hermes/Task.mts';
+import { encodeMessages, start } from '../../src/hosanna-bridge-targets/roku/hermes/Runtime.mts';
+
+const tm = {
+  createNode: vi.fn((_anchor, type) => ({ type })),
+  appendNode: vi.fn(), insertNodeBefore: vi.fn(), removeNode: vi.fn(),
+  setNodePropArray: vi.fn(), setNodePropInt: vi.fn(), setNodePropString: vi.fn(), setNodePropNull: vi.fn(),
+  setNodePropNodeRef: vi.fn(), setNodePropFloat: vi.fn(), setNodePropBool: vi.fn(),
+  registerFieldChangeHandler: vi.fn(), unregisterFieldHandler: vi.fn(),
+};
+const transaction = { start: vi.fn(), end: vi.fn() };
+const outgoing = vi.fn();
+const send = vi.fn();
+const metrics = {
+  getOneLineHeight: vi.fn(() => 20),
+  getOneLineWidth: vi.fn((_font, text: string) => text.length * 10),
+  getAscent: vi.fn(),
+  getDescent: vi.fn(),
+};
+const anchor = {};
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal('__HERMES_DIAGNOSTICS__', false);
+  vi.stubGlobal('roku', {
+    Transaction: transaction,
+    InternStringApi: { internString: (name: string) => name },
+    StructuredDataApi: {
+      createArray: () => [],
+      appendFloat: (a: number[], n: number) => a.push(n),
+      appendString: (a: string[], n: string) => a.push(n),
+    },
+    TreeManipulationApi: tm,
+    AnchorManipulationEventApi: { onAnchorNodeStringPropChange: outgoing },
+  });
+});
+
+afterEach(() => {
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+describe('direct SceneGraph rendering', () => {
+  it('does not render state cleared by an earlier release in the same input transaction', () => {
+    const manager = new ViewManager();
+    manager.frameClock = new FrameClock(vi.fn());
+    const child = {
+      _hid: 'old', viewPhase: ViewPhase.Mounted,
+      onWillApplyStateChanges: vi.fn(), applyStateChanges: vi.fn(),
+    };
+    const owner = {
+      _hid: 'parent', viewPhase: ViewPhase.Mounted, onWillApplyStateChanges: vi.fn(),
+      applyStateChanges() { child.viewPhase = ViewPhase.Unmounted; },
+    };
+    type View = Parameters<typeof manager.invalidateViewState>[0];
+    manager.invalidateViewState(owner as unknown as View);
+    manager.invalidateViewState(child as unknown as View);
+    manager._tick();
+    expect(child.applyStateChanges).not.toHaveBeenCalled();
+    child.viewPhase = ViewPhase.Mounted;
+    manager.invalidateViewState(child as unknown as View);
+    manager._tick();
+    expect(child.applyStateChanges).toHaveBeenCalledOnce();
+  });
+
+  it('clears a missing visibility binding on a reused fragment but leaves unbound nodes visible', () => {
+    const tree = new DirectTree(anchor, send, metrics);
+    const badge = tree.scene.createChild('Poster');
+    tree.flush();
+    expect(tm.setNodePropBool).not.toHaveBeenCalled();
+    badge.setField('visible', undefined);
+    tree.flush();
+    expect(tm.setNodePropBool).toHaveBeenCalledExactlyOnceWith(anchor, badge.ref, 'visible', false);
+    badge.setField('visible', true);
+    tree.flush();
+    expect(tm.setNodePropBool).toHaveBeenLastCalledWith(anchor, badge.ref, 'visible', true);
+  });
+
+  it('accepts SceneGraph subtypes without regard to case in nested fragment definitions', () => {
+    const tree = new DirectTree(anchor, send, metrics);
+    const parent = tree.scene.createChild('GROUP');
+    parent.update({ children: [{ subType: 'label', text: 'First film' }] });
+    tree.flush();
+    const child = parent.getChild(0);
+    expect(child.subtype()).toBe('Label');
+    expect(tm.createNode).toHaveBeenCalledWith(anchor, 'HosannaLabel');
+    expect(tm.setNodePropString).toHaveBeenCalledWith(anchor, child.ref, 'text', 'First film');
+    expect(() => parent.createChild('constructor')).toThrow('Unsupported SceneGraph subtype');
+  });
+
+  it('keeps the native label font on read and binds a new reference only on mutation', () => {
+    const tree = new DirectTree(anchor, send, metrics);
+    tree.defaultFontSize = 34;
+    const label = tree.scene.createChild('Label');
+    label.update({ text: 'Default caption', wrap: true, width: 1800 });
+    const font = Reflect.get(label, 'font');
+    expect(Reflect.get(label, 'font')).toBe(font);
+    expect(font.size).toBe(34);
+    tree.flush();
+    expect(tm.setNodePropNodeRef).not.toHaveBeenCalled();
+    font.size = 26;
+    tree.flush();
+    expect(tm.setNodePropInt).toHaveBeenCalledWith(anchor, font.ref, 'size', 26);
+    expect(tm.setNodePropNodeRef).toHaveBeenCalledExactlyOnceWith(anchor, label.ref, 'font', font.ref);
+    font.size = 32;
+    tree.flush();
+    expect(tm.setNodePropNodeRef).toHaveBeenCalledTimes(1);
+  });
+
+  it('measures a Group used as a fragment anchor from its current children before committing', () => {
+    const tree = new DirectTree(anchor, send, metrics);
+    const group = tree.scene.createChild('Group');
+    group.update({ translation: [90, 45] });
+    const poster = group.createChild('Poster');
+    poster.update({ width: 510, height: 288 });
+    const badge = group.createChild('Group');
+    badge.update({ translation: [480, 12] });
+    badge.createChild('Rectangle').update({ width: 45, height: 24 });
+    expect(group.localBoundingRect()).toEqual({ x: 0, y: 0, width: 525, height: 288 });
+    badge.update({ visible: false });
+    expect(group.localBoundingRect()).toEqual({ x: 0, y: 0, width: 510, height: 288 });
+    poster.update({ width: 340, height: 192 });
+    expect(group.localBoundingRect()).toMatchObject({ width: 340, height: 192 });
+    group.removeChild(poster);
+    expect(group.localBoundingRect()).toMatchObject({ width: 0, height: 0 });
+    expect(tm.appendNode).not.toHaveBeenCalled();
+  });
+
+  it('sends native gradients, radii and the clear operation when a pooled poster loses its style', () => {
+    const tree = new DirectTree(anchor, send, metrics, true);
+    const poster = tree.scene.createChild('Poster');
+    const effect = tree.scene.createChild('Effect');
+    expect(poster.hasField('effect')).toBe(true);
+    effect.update({ gradientColors: ['#00ff00', 0x00000000], borderRadius: [12, 12, 12, 12], borderColor: '#AABBCCDD' });
+    poster.update({ effect, shaderCompatible: true });
+    tree.flush();
+    expect(tm.setNodePropArray).toHaveBeenCalledWith(anchor, effect.ref, 'gradientColors', ['0x00ff00ff', '0x00000000']);
+    expect(tm.setNodePropArray).toHaveBeenCalledWith(anchor, effect.ref, 'borderRadius', [12, 12, 12, 12]);
+    expect(tm.setNodePropInt).toHaveBeenCalledWith(anchor, effect.ref, 'borderColor', 0xaabbccdd | 0);
+    expect(tm.setNodePropNodeRef).toHaveBeenCalledWith(anchor, poster.ref, 'effect', effect.ref);
+    poster.update({ effect: undefined });
+    tree.flush();
+    tree.flush();
+    expect(tm.setNodePropNull).toHaveBeenCalledExactlyOnceWith(anchor, poster.ref, 'effect');
+    const fallback = new DirectTree(anchor, send, metrics, false);
+    expect(fallback.scene.createChild('Rectangle').hasField('effect')).toBe(false);
+  });
+
+  it('uses the native Font for measured labels and respects word wrapping and fixed extents', () => {
+    const tree = new DirectTree(anchor, send, metrics);
+    const label = tree.scene.createChild('Label');
+    const font = tree.scene.createChild('Font');
+    font.update({ uri: 'pkg:/font.ttf', size: 20 });
+    label.update({ text: 'one two three', font });
+    expect(label.localBoundingRect()).toMatchObject({ width: 130, height: 20 });
+    expect(metrics.getOneLineHeight).toHaveBeenCalledWith(font.ref);
+    label.update({ wrap: true, width: 53, lineSpacing: 2, maxLines: 2 });
+    expect(label.localBoundingRect()).toMatchObject({ width: 53, height: 42 });
+    label.update({ width: 97, height: 45 });
+    expect(label.localBoundingRect()).toMatchObject({ width: 97, height: 45 });
+    tree.flush();
+    expect(tm.setNodePropInt).toHaveBeenCalledWith(anchor, font.ref, 'size', 20);
+  });
+
+  it('writes each changed field once and preserves refs through pool round trips', () => {
+    const tree = new DirectTree(anchor, send, metrics);
+    const row = tree.scene.createChild('Group');
+    const holder = tree.scene.createChild('Group');
+    const cell = row.createChild('Group');
+    const ref = cell.ref;
+    const position = [5, 10];
+    cell.update({ translation: [0, 2] });
+    cell.update({ translation: position });
+    position[0] = 74;
+    tree.flush();
+    expect(tm.setNodePropArray).toHaveBeenCalledExactlyOnceWith(anchor, ref, 'translation', [5, 10]);
+    cell.reparent(holder);
+    cell.reparent(row);
+    cell.update({ translation: [1, 3] });
+    cell.update({ translation: [5, 10] });
+    tree.flush();
+    expect(cell.ref).toBe(ref);
+    expect(tm.setNodePropArray).toHaveBeenCalledTimes(1);
+    expect(tm.removeNode).not.toHaveBeenCalled();
+    expect(tm.createNode).toHaveBeenCalledTimes(3);
+    expect(tm.appendNode).toHaveBeenCalledTimes(3);
+  });
+
+  it('detaches before reparenting and only edits native order when the order changes', () => {
+    const tree = new DirectTree(anchor, send, metrics);
+    const first = tree.scene.createChild('Group');
+    const second = tree.scene.createChild('Group');
+    const a = first.createChild('Poster');
+    const b = first.createChild('Label');
+    tree.flush();
+    first.insertChild(b, 0);
+    tree.flush();
+    expect(tm.insertNodeBefore).toHaveBeenCalledExactlyOnceWith(anchor, first.ref, b.ref, a.ref);
+    expect(tree.orders).toBe(1);
+    first.insertChild(b, 0);
+    second.appendChild(a);
+    tree.flush();
+    expect(tm.removeNode).toHaveBeenCalledTimes(2);
+    expect(tm.removeNode).toHaveBeenLastCalledWith(anchor, first.ref, a.ref);
+    expect(tm.appendNode).toHaveBeenLastCalledWith(anchor, second.ref, a.ref);
+    expect(tree.moves).toBe(1);
+    expect(a.getParent()).toBe(second);
+  });
+
+  it('moves only the raised node when siblings shift by one position', () => {
+    const tree = new DirectTree(anchor, send, metrics);
+    const row = tree.scene.createChild('Group');
+    const [a, b, c, d] = Array.from({ length: 4 }, () => row.createChild('Poster'));
+    tree.flush();
+    row.appendChild(a);
+    tree.flush();
+    expect(row.attached).toEqual([b, c, d, a]);
+    expect(tm.removeNode).toHaveBeenCalledExactlyOnceWith(anchor, row.ref, a.ref);
+    expect(tm.appendNode).toHaveBeenLastCalledWith(anchor, row.ref, a.ref);
+    expect(tree.moves).toBe(0);
+    expect(tree.orders).toBe(1);
+    const e = row.createChild('Label');
+    row.insertChild(e, 1);
+    row.insertChild(a, 0);
+    tree.flush();
+    expect(row.attached).toEqual([a, b, e, c, d]);
+    expect(tree.orders).toBe(2);
+  });
+
+  it('configures a custom font before sharing it across native labels', () => {
+    const tree = new DirectTree(anchor, send, metrics);
+    const font = tree.scene.createChild('Font');
+    font.update({ uri: 'pkg:/font.ttf', size: 42 });
+    const a = tree.scene.createChild('Label');
+    const b = tree.scene.createChild('Label');
+    a.update({ font });
+    b.update({ font });
+    tree.flush();
+    expect(tm.setNodePropInt.mock.invocationCallOrder[0]).toBeLessThan(tm.setNodePropNodeRef.mock.invocationCallOrder[0]);
+    expect(tm.setNodePropNodeRef).toHaveBeenCalledWith(anchor, b.ref, 'font', font.ref);
+  });
+
+  it('releases a replaced theme’s metric refs without invalidating the new font', () => {
+    const tree = new DirectTree(anchor, send, metrics);
+    const old = tree.scene.createChild('Font');
+    const fresh = tree.scene.createChild('Font');
+    for (const font of [old, fresh]) {
+      font.update({ uri: 'cachefs:/theme/text.ttf', size: 28 });
+      font.rememberFont();
+    }
+    old.forgetFont();
+    tree.flush();
+    expect(tm.setNodePropNodeRef).toHaveBeenCalledExactlyOnceWith(anchor, expect.anything(), 'measureFont', fresh.ref);
+    expect(tree.measuredFonts.get('cachefs:/theme/text.ttf,28')).toBe(fresh.ref);
+    fresh.forgetFont();
+    expect(tree.measuredFonts.size).toBe(0);
+  });
+
+  it('unsubscribes before a pooled poster is assigned a different item', () => {
+    const tree = new DirectTree(anchor, send, metrics);
+    const poster = tree.scene.createChild('Poster');
+    const onChange = vi.fn();
+    poster.observeFieldScoped('loadStatus', onChange);
+    const handler = [...tree.subscriptions.get(poster.ref)!.values()][0];
+    handler('ready');
+    expect(onChange.mock.calls[0][0].getData()).toBe('ready');
+    poster.unobserveFieldScoped('loadStatus');
+    expect(tree.subscriptions.size).toBe(0);
+    expect(tm.unregisterFieldHandler).toHaveBeenCalledExactlyOnceWith(anchor, poster.ref, 'loadStatus');
+  });
+});
+
+describe('JS clock and HSC Task boundary', () => {
+  it('encodes callbacks using the HSC build without executing them on the UI thread', () => {
+    const run = vi.fn();
+    function applyCatalog() { run(); }
+    vi.stubGlobal('__HERMES_TASK_POINTERS__', { applyCatalog: 'MyAdapter_43.applyCatalog' });
+    const command = { args: { postProcessFunction: applyCatalog, count: 3 } };
+    const raw = encodeMessages(4, [{ task: 'http-0', command }]);
+    expect(JSON.parse(raw)).toEqual({
+      seq: 4, messages: [{ task: 'http-0', command: { args: { postProcessFunction: 'MyAdapter_43.applyCatalog', count: 3 } } }],
+    });
+    expect(run).not.toHaveBeenCalled();
+    expect(command.args.postProcessFunction).toBe(applyCatalog);
+    expect(() => encodeMessages(5, [{ task: 'http-1', command: { fn: function toString() {} } }]))
+      .toThrow('Missing HSC AsyncFunctionPointer');
+  });
+
+  it('drops late input and native callbacks after the anchor is removed', () => {
+    const session = start(anchor, {} as never, {}, vi.fn());
+    session.dispose();
+    session.input('{"seq":1,"args":{},"files":{},"device":{}}');
+    session.changed({} as never, 'loadStatus' as never, 'ready');
+    expect(transaction.start).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('sleeps without work and preempts a distant timer once for input', () => {
+    const tick = vi.fn();
+    const clock = new FrameClock(tick);
+    let delay = 9000;
+    clock.timers = { nextFrameDelay: () => delay } as typeof clock.timers;
+    clock.start();
+    clock.requestFrame();
+    vi.advanceTimersByTime(18);
+    expect(tick).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(1);
+    delay = -1;
+    clock.advance();
+    expect(tick).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+    clock.requestFrame();
+    clock.requestFrame();
+    expect(vi.getTimerCount()).toBe(1);
+    clock.stop();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('pairs every transaction, including an exception, and stops on a fatal error', () => {
+    const report = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const session = start(anchor, {} as never, {}, () => { throw new Error('launch'); });
+      session.input('{"seq":1,"args":{},"files":{},"device":{}}');
+      session.input('{"seq":2,"pressed":true,"key":"right"}');
+      expect(transaction.start).toHaveBeenCalledTimes(1);
+      expect(transaction.end).toHaveBeenCalledTimes(1);
+      expect(report).toHaveBeenCalledWith(expect.stringContaining('launch'));
+      expect(vi.getTimerCount()).toBe(0);
+      session.dispose();
+    } finally {
+      report.mockRestore();
+    }
+  });
+
+  it('routes ready, request, completion and shutdown to the originating pool only', () => {
+    const pool = new Map<string, Task>();
+    const task = new Task(pool, send);
+    const other = new Task(pool, send);
+    task.id = 'primary-0';
+    other.id = 'secondary-0';
+    const result = vi.fn();
+    task.observeFieldScoped('event', event => result(event.getData()));
+    task.control = 'RUN';
+    other.control = 'RUN';
+    const command = { id: 'one', scope: 'File', handler: 'ReadFile', args: { path: 'pkg:/index' } };
+    task.command = command;
+    expect(send).toHaveBeenLastCalledWith({ task: task.id, command });
+    const event = { id: command.id, state: 'completed', data: { nested: [2, 3] } };
+    pool.get(task.id)!.receive(event as never);
+    expect(result).toHaveBeenCalledExactlyOnceWith(event);
+    task.control = 'STOP';
+    expect(pool.get(task.id)).toBeUndefined();
+    expect(pool.get(other.id)).toBe(other);
+  });
+
+  it('preserves UTF-8 and base64 bytes for the native device APIs', () => {
+    const original = 'Roku — café テスト';
+    const bytes = new ByteArray().FromAsciiString(original);
+    const base64 = bytes.ToBase64String();
+    expect(base64).toBe(Buffer.from(original).toString('base64'));
+    expect(new ByteArray().FromBase64String(base64).ToAsciiString()).toBe(original);
+  });
+});

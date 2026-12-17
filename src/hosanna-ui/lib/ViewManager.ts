@@ -103,6 +103,11 @@ export class ViewManager implements IViewManager {
           this.dirtyViews = [];
           this.stateDirtyViewsById = {};
           for (const view of batch) {
+            if (!__ROKU__) {
+              // A parent can release a queued child while processing the same
+              // input. Its state is already cleared until it is pooled again.
+              if (this.frameClock && view.viewPhase === ViewPhase.Unmounted) continue;
+            }
             try {
               // console.info('applying state changes to', view);
               this.currentView = view;
@@ -139,6 +144,9 @@ export class ViewManager implements IViewManager {
         // PERF: Iterate backwards instead of calling .reverse() which allocates a new array
         for (let i = layoutInvalidatedViewsToProceed.length - 1; i >= 0; i--) {
           const view = layoutInvalidatedViewsToProceed[i];
+          if (!__ROKU__) {
+            if (this.frameClock && view.viewPhase === ViewPhase.Unmounted) continue;
+          }
           try {
             this.currentView = view;
             view.performViewManagerLayoutChildren();

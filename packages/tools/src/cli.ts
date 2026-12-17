@@ -1787,6 +1787,25 @@ yargs(hideBin(process.argv))
     }
   )
   .command(
+    'roku:hermes',
+    'Stage an experimental Roku JavaScript UI from an existing HSC device build',
+    yargs => yargs
+      .option('input', { type: 'string', demandOption: true, describe: 'HSC directory containing manifest' })
+      .option('output', { type: 'string', demandOption: true, describe: 'New directory for the separate package' })
+      .option('sdk', { type: 'string', demandOption: true, describe: 'Local Roku SDK project with rk installed' })
+      .option('entry', { type: 'string', demandOption: true, describe: 'Application module.ts#Export' })
+      .option('factory', { type: 'boolean', default: false, describe: 'Call the export as an application factory' })
+      .option('diagnostics', { type: 'boolean', default: false, describe: 'Emit frame counters for development' }),
+    async args => {
+      const { stageHermes } = await import('./run/hermes/stage.js');
+      await stageHermes({
+        project: process.cwd(), input: path.resolve(args.input), output: path.resolve(args.output),
+        sdk: path.resolve(args.sdk), entry: args.entry, factory: args.factory, diagnostics: args.diagnostics,
+      });
+      console.log('Hermes developer package staged in ' + args.output);
+    }
+  )
+  .command(
     'build [platform] [env] [target] [deviceSelector]',
     'Build a Hosanna app for a platform target without launching, deploying, opening browsers, or streaming logs',
     yargs => yargs
