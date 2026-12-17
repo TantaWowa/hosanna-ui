@@ -34,6 +34,8 @@ export class AsyncCommandHandler implements IAsyncCommandHandler, ITickable {
 
   /** Handler identifier. */
   id = 'AsyncCommandHandler';
+  // The UI queue requests a frame on work, instead of keeping the display awake.
+  readonly ticksOnDemand = true;
 
   /**
    * Constructs a new AsyncCommandHandler.
@@ -87,7 +89,7 @@ export class AsyncCommandHandler implements IAsyncCommandHandler, ITickable {
         continue;
       }
 
-      const queue = new AsyncCommandQueue(taskPoolId);
+      const queue = new AsyncCommandQueue(taskPoolId, this.timerService);
       try {
         queue.createTasks(count);
         this.commandQueuesByTaskId.set(taskPoolId, queue);
@@ -103,7 +105,7 @@ export class AsyncCommandHandler implements IAsyncCommandHandler, ITickable {
     // CRITICAL: Ensure default queue exists even if creation failed
     if (!this.commandQueuesByTaskId.has('default')) {
       console.error('[AsyncCommandHandler] ❌ CRITICAL: Default queue was not created! Creating empty queue as fallback');
-      const defaultQueue = new AsyncCommandQueue('default');
+      const defaultQueue = new AsyncCommandQueue('default', this.timerService);
       this.commandQueuesByTaskId.set('default', defaultQueue);
       console.warn('[AsyncCommandHandler] ⚠️ Created fallback default queue (no tasks)');
     }

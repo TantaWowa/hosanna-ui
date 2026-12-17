@@ -5,6 +5,7 @@ import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
 import { IROSGNodeEvent, ISGNTask, TaskControl } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { HsInternalCommand, ISystemDeviceInfoEventData, ISystemEvent } from '../hosanna-api';
 import type { IHosannaCurrentDesignResolution } from '../lib/HosannaDeviceUpdateManager';
+import type { TimerService } from '@hs-src/hosanna-bridge-core/TimerService';
 
 /**
  * AsyncCommandQueue manages a single task pool's queue, tasks, and command lifecycle.
@@ -43,7 +44,7 @@ export class AsyncCommandQueue {
    * Constructs a new AsyncCommandQueue for a specific task pool.
    * @param taskPoolId The identifier for this task pool.
    */
-  constructor(taskPoolId: string) {
+  constructor(taskPoolId: string, private uiTimers?: TimerService) {
     this.taskPoolId = taskPoolId;
     console.info(`Created AsyncCommandQueue for task pool: ${taskPoolId}`);
   }
@@ -108,6 +109,7 @@ export class AsyncCommandQueue {
   handleCommand(command: AsyncCommand) {
     command.state = AsyncCommandState.Pending;
     this.commandQueue.push(command);
+    this.uiTimers?.frameClock?.requestFrame();
   }
 
   /**
@@ -322,6 +324,7 @@ export class AsyncCommandQueue {
    */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private onTaskEvent(event: IROSGNodeEvent<IAsyncEvent<any>>) {
+    this.uiTimers?.frameClock?.requestFrame();
     const asyncEvent = event.getData();
     if (asyncEvent.type === AsyncEventType.TaskReady) {
       if (this.tasks.some(task => task.id === asyncEvent.id)) {

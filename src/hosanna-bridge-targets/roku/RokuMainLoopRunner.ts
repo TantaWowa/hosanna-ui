@@ -85,7 +85,7 @@ export class RokuMainLoopRunner {
         if msg <> invalid
             msgType = type(msg)
             if msgType = "roSGNodeEvent" and msg.getField() = "fire"
-                context.scene.callFunc("hs_app_tick")
+                if context.renderFrameTimer <> invalid then context.scene.callFunc("hs_app_tick")
             else if m.processMainLoopMessage(msg, context, msgType)
                 return invalid
             end if
@@ -134,6 +134,8 @@ export class RokuMainLoopRunner {
     screen.show()
 
     scene.setFocus(true)
+    ' The Scene can select its own clock during synchronous application startup.
+    scene.observeField("mainCommand", port)
     if mainThread
         aa = GetGlobalAA()
         aa.top = scene
@@ -145,7 +147,6 @@ export class RokuMainLoopRunner {
     else
         scene.callFunc("hosanna_app_init", launchArgs)
     end if
-    scene.observeField("mainCommand", port)
 
     tts = CreateObject("roTextToSpeech")
     tts.setMessagePort(port)
@@ -249,6 +250,13 @@ export class RokuMainLoopRunner {
         return true
     else if command.command = "RefreshAudioGuide"
         m.refreshAudioGuide()
+    else if command.command = "UseSceneClock"
+        context = m.mainLoopContext
+        if context <> invalid and context.renderFrameTimer <> invalid
+            context.renderFrameTimer.control = "stop"
+            context.renderFrameTimer.unobserveField("fire")
+            context.renderFrameTimer = invalid
+        end if
     else
         print "Unknown command: " + command.command
     end if

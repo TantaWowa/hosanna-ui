@@ -13,6 +13,11 @@ import type { IInputAdapterManager } from '../../../lib/input/input-api';
 import type { BaseApp } from '../../../lib/BaseApp';
 import { PlatformId, resolvePlatformCapabilitiesForId } from '@hs-src/hosanna-bridge-core/platform-capabilities';
 import { HosannaDeviceLayoutInfo } from '@hs-src/hosanna-bridge-targets/common/device/HosannaDeviceLayoutInfo';
+import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
+import { RokuInputClock } from '@hs-src/hosanna-bridge-targets/roku/RokuInputClock';
+import type { ISGNTimer } from '@hs-src/hosanna-bridge-targets/common/sg-api';
+import type { ViewManager } from '../../../lib/ViewManager';
+import { HsMainCommandType, type IHosannaScene } from '../../../hosanna-api';
 
 /**
  * @class PlatformAppInitializer
@@ -47,7 +52,43 @@ export class PlatformAppInitializer extends BaseAppInitializer {
     ];
   }
 
-  override registerInputAdapters(manager: IInputAdapterManager, _app: BaseApp): void {
-    manager.registerAdapter(new RokuRemoteInputAdapter());
+  override registerInputAdapters(manager: IInputAdapterManager, app: BaseApp): void {
+    const remote = new RokuRemoteInputAdapter();
+    manager.registerAdapter(remote);
+    if (__ROKU__ && !__ROKU_RENDER_LOOP_EVENT__ && !__ROKU_RENDER_LOOP_MAIN_THREAD__) {
+      if (AppUtils.getBuildConfig<boolean>('roku.inputDrivenClock', false) === true) {
+        const timer = this.getSceneTimer();
+        if (!timer) return;
+        const scene = GetGlobalAA().scene as IHosannaScene;
+        const clock = new RokuInputClock(app.timerService, timer);
+        app.timerService.frameClock?.stop();
+        app.timerService.frameClock = clock;
+        AppUtils.resolve<ViewManager>('viewManager').frameClock = clock;
+        remote.frameClock = clock;
+        scene.mainCommand = { command: HsMainCommandType.UseSceneClock };
+        clock.start();
+      }
+    }
+  }
+
+  /** Some Scene hosts already drive hs_app_tick with their own repeating Timer. */
+  private getSceneTimer(): ISGNTimer | undefined {
+    const field = AppUtils.getBuildConfig<string>('roku.hostFrameTimerField', '');
+    if (!field) return CreateObject<ISGNTimer>('roSGNode', 'Timer');
+
+    const timer = GetGlobalAA()[field] as ISGNTimer | undefined;
+    let isTimer = false;
+    try {
+      if (timer) isTimer = timer.subtype() === 'Timer';
+    } catch {
+      // A host can have a non-SceneGraph object under the configured name.
+    }
+    if (!timer || !isTimer) {
+      console.warn('Expected a SceneGraph Timer in the configured hostFrameTimerField. Keeping the current clock.');
+      return undefined;
+    }
+    timer.control = 'stop';
+    timer.unobserveField('fire');
+    return timer;
   }
 }

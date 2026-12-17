@@ -112,6 +112,25 @@ describe('AsyncCommandHandler frame scheduling', () => {
     expect(command.assignedTask).toBe(tasks[0]);
   });
 
+  it('wakes the UI on enqueue and on a later Task event without running the handler inline', () => {
+    const requestFrame = vi.fn();
+    const timerService = { registerTickable: vi.fn(), frameClock: { requestFrame } };
+    const sleepingHandler = new AsyncCommandHandler();
+    Object.assign(sleepingHandler, { timerService });
+    sleepingHandler.start({ default: 1 });
+    const task = tasks.at(-1)!;
+    requestFrame.mockClear();
+    const command = makeCommand();
+    sleepingHandler.handleCommand(command);
+    expect(requestFrame).toHaveBeenCalledOnce();
+    expect(task.commands).toHaveLength(0);
+    sleepingHandler._tick(16);
+    expect(task.commands).toHaveLength(1);
+    requestFrame.mockClear();
+    task.complete(task.commands[0]);
+    expect(requestFrame).toHaveBeenCalledOnce();
+  });
+
   it('keeps a synchronous completion chain deferred until the following frame', () => {
     const first = makeCommand();
     const second = makeCommand();
