@@ -7,8 +7,14 @@ import { zipSync } from 'fflate';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const root = resolve(here, '../..');
-const [location, ...selected] = process.argv.slice(2);
+const [location, ...args] = process.argv.slice(2);
 if (!location) throw new Error('Pass a Roku rsg-sdk checkout followed by one or more example names');
+const external = args[0] === '--app';
+if (external && (!args[1] || args[1].startsWith('--') || args.length > 3 ||
+    (args[2] !== undefined && args[2] !== '--app-launch-beacon'))) {
+  throw new Error('Expected --app <project-directory> [--app-launch-beacon]');
+}
+const selected = external ? ['external-app'] : args;
 const sdk = resolve(location);
 const examples = join(sdk, 'examples');
 const dest = resolve(process.env.SOLID_OUTPUT ?? join(root, 'test-results/solid-catalog'));
@@ -20,9 +26,15 @@ const save = (file, value) => {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, typeof value === 'string' ? value : JSON.stringify(value, undefined, 2) + '\n');
 };
-const entries = new Map(filesUnder(examples).filter(file => /\/src\/(?:[^/]+\/)?index\.tsx?$/.test(file) &&
+const examplesFiles = external ? [] : filesUnder(examples);
+const entries = new Map(examplesFiles.filter(file => /\/src\/(?:[^/]+\/)?index\.tsx?$/.test(file) &&
   !file.includes('dcl/brs-dcl/')).map(file => [relative(examples, file).replace(/\/src\//, '/').replace(/\/index\.tsx?$/, ''), file]));
-for (const file of filesUnder(examples)) {
+if (external) {
+  const candidates = ['index.ts', 'index.tsx'].map(file => resolve(args[1], 'src', file)).filter(existsSync);
+  if (candidates.length !== 1) throw new Error('Expected exactly one src/index.ts or src/index.tsx in ' + args[1]);
+  entries.set('external-app', candidates[0]);
+}
+for (const file of examplesFiles) {
   if (!/\/roku-config-[\w-]+\.ts$/.test(file)) continue;
   const entry = text(file).match(/entryPoint:\s*["'](src\/index-[\w-]+\.tsx?)["']/)?.[1];
   if (!entry) continue;
@@ -36,7 +48,7 @@ function archive(channel, id, metadata) {
   const contents = {};
   for (const file of filesUnder(channel)) {
     const key = relative(channel, file);
-    if (!/^(manifest|LICENSE)$|\.(brs|xml|png|jpe?g|webp|gif|ttf|otf|wav|mp3|aac)$/i.test(key) &&
+    if (!/^(manifest|LICENSE|licenses\/rsg-sdk\/LICENSE)$|\.(brs|xml|png|jpe?g|webp|gif|ttf|otf|wav|mp3|aac)$/i.test(key) &&
         ! /^(data|keyboards)\/.+\.(json|txt)$/i.test(key)) continue;
     contents[key] = readFileSync(file);
   }
@@ -91,7 +103,7 @@ function compile(name) {
   if (controls.has(name)) return compileControl(name);
   const entry = entries.get(name);
   if (!entry) throw new Error('Unknown example ' + name);
-  const pkg = entry.slice(0, entry.indexOf('/src/'));
+  const pkg = external ? resolve(args[1]) : entry.slice(0, entry.indexOf('/src/'));
   const id = name.replaceAll('/', '-');
   const build = mkdtempSync(join(dest, id + '-'));
   const channel = join(build, 'channel');
@@ -107,17 +119,23 @@ function compile(name) {
   if (project.requires.includes('hosanna:fetch')) runtime.push('fetch.ts');
   if (project.requires.some(k => k.startsWith('@roku-sdk/slideshow'))) runtime.push('slideshow.ts');
   if (project.requires.some(k => k.startsWith('@roku-sdk/flex-grid'))) runtime.push('flex-grid.ts');
-  for (const file of [...runtime.map(file => 'src/hosanna-solid/' + file), platform, 'src/hosanna-bridge-core/brs-api.ts',
+  const support = runtime.map(file => 'src/hosanna-solid/' + file);
+  if (project.requires.includes('hosanna:date')) support.push('src/hosanna-bridge-core/hs-date.ts');
+  for (const file of [...support, platform, 'src/hosanna-bridge-core/brs-api.ts',
     'src/hosanna-ui/globals.d.ts']) cpSync(join(root, file), join(build, file));
   const xml = project.anchors.map(anchor => 'solid/' + anchor.name + '.xml');
-  const files = [platform, ...runtime.map(file => 'src/hosanna-solid/' + file),
+  // HSC needs the imported roLongInteger brand in its file list to keep
+  // parameter reads in HsDate consistent with their BrightScript signatures.
+  const typeFiles = project.requires.includes('hosanna:date') ? ['src/hosanna-bridge-core/brs-api.ts'] : [];
+  const files = [...typeFiles, platform, ...support,
     ...project.files.map(file => 'src/solid/' + file), ...xml.map(file => 'src/' + file)];
   save(join(build, 'hsconfig.json'), { ...config, files, sourceGenerationOptions: { ...config.sourceGenerationOptions,
     xmlScriptTemplates: xml.map(path => ({ ...config.sourceGenerationOptions.xmlScriptTemplates[0], path })) } });
   save(join(build, 'tsconfig.json'), {
     extends: join(root, 'tsconfig.roku.json'),
     compilerOptions: { rootDir: 'src', noResolve: false, paths: { '@hs-src/*': ['./src/*'] } },
-    include: ['src/solid/**/*.ts', 'src/hosanna-ui/globals.d.ts'],
+    include: ['src/solid/**/*.ts', 'src/hosanna-ui/globals.d.ts', ...support],
+    exclude: [], // The framework excludes index.ts barrels. Here index.ts is an application entry.
   });
   execFileSync(join(root, 'node_modules/.bin/hsc'), ['--project', 'hsconfig.json'], { cwd: build, stdio: 'inherit' });
   const copy = (from, to) => {
@@ -131,10 +149,15 @@ function compile(name) {
     }
   }
   copy(join(pkg, 'pkg/data'), 'data');
+  copy(join(pkg, 'pkg/fonts'), 'fonts');
   copy(join(pkg, 'pkg/images'), 'images');
   copy(join(pkg, 'pkg/components'), 'components');
   copy(join(pkg, 'src/compiled-components'), 'components');
-  copy(existsSync(join(pkg, 'LICENSE')) ? join(pkg, 'LICENSE') : join(sdk, 'LICENSE'), 'LICENSE');
+  if (external) {
+    // Attribute the SDK components separately from the application's own license.
+    copy(join(pkg, 'LICENSE'), 'LICENSE');
+    copy(join(sdk, 'LICENSE'), 'licenses/rsg-sdk/LICENSE');
+  } else copy(existsSync(join(pkg, 'LICENSE')) ? join(pkg, 'LICENSE') : join(sdk, 'LICENSE'), 'LICENSE');
   for (const file of filesUnder(join(pkg, 'src'))) {
     if (/\.(png|webp|jpe?g|ttf|otf|gif|wav|mp3|aac)$/i.test(file)) copy(file, (/\.[ot]tf$/i.test(file) ? 'fonts/' : 'images/') + basename(file));
   }
@@ -174,7 +197,13 @@ function compile(name) {
     return archive(channel, id, { name, build, library, ...project });
   }
   if (scenes.length !== 1) throw new Error(name + ' expected one upstream scene, found ' + scenes.join(', '));
-  save(join(channel, 'source/Main.brs'), text(join(here, 'Main.brs')).replaceAll('__SCENE__', scenes[0]));
+  let host = text(join(here, 'Main.brs')).replaceAll('__SCENE__', scenes[0]);
+  if (external && args[2] === '--app-launch-beacon') {
+    const launch = /^ *scene\.signalBeacon\("AppLaunchComplete"\) *\r?\n/m;
+    if (!launch.test(host)) throw new Error('Missing launch signal in the catalog host');
+    host = host.replace(launch, '');
+  }
+  save(join(channel, 'source/Main.brs'), host);
   const images = artwork(channel, upstreamConfig);
   const resolution = upstreamConfig.match(/ui_resolutions:\s*["'](hd|fhd)["']/)?.[1];
   const baseManifest = join(pkg, 'pkg/manifest');
