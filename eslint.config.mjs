@@ -178,14 +178,18 @@ export default [
       // ],
     },
   },
-  // web (bridge-targets + targets): same rules as main block but WITHOUT Hosanna ESLint
+  // The published plugin in a clean npm ci reports every captured update.
+  // Keep those diagnostics visible until bootstrap installs the live binding rule.
   {
-    files: ['src/hosanna-solid/**/*.ts'],
-    ignores: ['**/*.test.ts', '**/*.spec.ts'],
+    files: ['src/hosanna-solid/{bindings,fetch,resources}.ts'],
     rules: {
-      '@hosanna-eslint/no-closure-variable-modification': ['error', { allowSynchronousCaptures: true }],
+      '@hosanna-eslint/no-closure-variable-modification':
+        hosannaPlugin.rules['no-closure-variable-modification'].meta.schema?.[0]?.properties?.allowSynchronousCaptures
+          ? ['error', { allowSynchronousCaptures: true }]
+          : 'warn',
     },
   },
+  // web (bridge-targets + targets): same rules as main block but WITHOUT Hosanna ESLint
   {
     files: [
       'src/hosanna-bridge-targets/web/**/*.ts',

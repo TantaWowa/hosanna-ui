@@ -107,6 +107,24 @@ const preserveValues: ts.TransformerFactory<ts.SourceFile> = context => {
   return root => ts.visitNode(root, visit, ts.isSourceFile);
 };
 
+// HSC rejects ++ and -- on erased types (HS-1026). A captured counter
+// still needs its original numeric annotation when the initializer is dynamic.
+function counterType(node: ts.ParameterDeclaration | ts.VariableDeclaration) {
+  const original = ts.getOriginalNode(node);
+  if ((!ts.isParameter(original) && !ts.isVariableDeclaration(original)) ||
+      original.type?.kind !== ts.SyntaxKind.NumberKeyword || !ts.isIdentifier(original.name)) return undefined;
+  const name = original.name.text;
+  const fn = ts.findAncestor(original, ts.isFunctionLike);
+  function updated(n: ts.Node): boolean {
+    if (n !== fn && ts.isFunctionLike(n) && n.parameters.some(p => ts.isIdentifier(p.name) && p.name.text === name)) return false;
+    if ((ts.isPostfixUnaryExpression(n) || ts.isPrefixUnaryExpression(n)) &&
+        (n.operator === ts.SyntaxKind.PlusPlusToken || n.operator === ts.SyntaxKind.MinusMinusToken) &&
+        ts.isIdentifier(n.operand) && n.operand.text === name) return true;
+    return !!ts.forEachChild(n, updated);
+  }
+  return fn && updated(fn) ? original.type : undefined;
+}
+
 /** Resolve only the reachable modules from a Roku application entry. No application code runs during discovery. */
 export function generateSolidProject(entry: string, outDir: string) {
   const root = resolveInput(path.resolve(entry));
@@ -126,9 +144,8 @@ export function generateSolidProject(entry: string, outDir: string) {
     }
     // Erase SDK types while preserving JSX, imports, local functions and source-level control flow for HSC.
     const input = fs.readFileSync(file, 'utf8');
-    // HSC needs class fields and constructor parameter properties intact. Save
-    // the lowered declarations before TS erases them, then restore only those
-    // declarations in the emit pass. Type-only imports still disappear.
+    // HSC needs class fields and constructor parameter properties intact.
+    // Restore those declarations after type-only imports disappear.
     const classes = new Map<string, ts.ClassDeclaration>();
     const remember: ts.TransformerFactory<ts.SourceFile> = () => source => {
       for (const stmt of source.statements) {
@@ -136,10 +153,18 @@ export function generateSolidProject(entry: string, outDir: string) {
       }
       return source;
     };
-    const restore: ts.TransformerFactory<ts.SourceFile> = () => source => {
-      if (!classes.size) return source;
+    const restore: ts.TransformerFactory<ts.SourceFile> = context => source => {
+      function visit(node: ts.Node): ts.Node {
+        if (ts.isParameter(node)) {
+          node = ts.factory.updateParameterDeclaration(node, node.modifiers, node.dotDotDotToken,
+            node.name, node.questionToken, counterType(node), node.initializer);
+        } else if (ts.isVariableDeclaration(node)) {
+          node = ts.factory.updateVariableDeclaration(node, node.name, node.exclamationToken, counterType(node), node.initializer);
+        }
+        return ts.visitEachChild(node, visit, context);
+      }
       return ts.factory.updateSourceFile(source, source.statements.map(stmt =>
-        ts.isClassDeclaration(stmt) && stmt.name ? classes.get(stmt.name.text) ?? stmt : stmt));
+        ts.isClassDeclaration(stmt) && stmt.name ? classes.get(stmt.name.text) ?? stmt : ts.visitNode(stmt, visit, ts.isStatement)));
     };
     const result = ts.transpileModule(file.endsWith('.json') ? 'export default ' + JSON.stringify(JSON.parse(input)) + ';' : input, {
       fileName: file.replace(/\.json$/, '.ts'), reportDiagnostics: true,

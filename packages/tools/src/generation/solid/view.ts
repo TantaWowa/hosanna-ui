@@ -33,8 +33,8 @@ function plain(n: ts.Expression): boolean {
 export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anchors: Anchor[], needs: Set<string>,
   exported: string, localPath: (spec: string) => { name: string; path: string }, protectBoot = false, entry = false, methods = new Set<string>()) {
   const selfReferences = new Set<ts.Symbol>();
-  const asyncCaptures = new Set<ts.Symbol>();
-  const syncWrites = new Set<ts.Symbol>();
+  const asyncCaptures = new Map<ts.Symbol, ts.Block | undefined>();
+  const liveBindings = new Set<ts.Symbol>();
   const reserved = new Map<ts.Symbol, string>();
   const externalCallbacks = new Set<string>();
   const storeReaders = new Set<ts.Symbol>();
@@ -87,23 +87,33 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
   }
   function recordCapture(n: ts.Identifier) {
     const symbol = symbolOf(n);
-    const d = symbol?.valueDeclaration;
-    if (!symbol || !d || !ts.isVariableDeclaration(d) || d.name === n || !ts.isIdentifier(d.name) ||
+    const binding = symbol?.valueDeclaration;
+    const d = binding && ts.isBindingElement(binding) && ts.isObjectBindingPattern(binding.parent) ?
+      binding.parent.parent : binding;
+    if (!symbol || !d || !ts.isVariableDeclaration(d) || d.name === n ||
         !ts.isVariableDeclarationList(d.parent) || !ts.isVariableStatement(d.parent.parent) ||
         d.getSourceFile() !== source) return;
     if (d.initializer && d.initializer.pos <= n.pos && n.end <= d.initializer.end &&
         (ts.isArrowFunction(d.initializer) || ts.isCallExpression(d.initializer))) {
       selfReferences.add(symbol);
     }
-    if (d.parent.flags & ts.NodeFlags.Const) return;
+    const forward = n.pos < d.pos && d.parent.declarations.length === 1;
+    if (!forward && (d.parent.flags & ts.NodeFlags.Const || !ts.isIdentifier(d.name))) return;
     const owner = ts.findAncestor(d, ts.isFunctionLike);
     let fn = ts.findAncestor(n, ts.isFunctionLike);
     if (!owner || fn === owner) return;
     // HSC 1.61 skips captures across an async boundary (HS-1023, HS-1155).
-    // A synchronous writer already gives all readers a compiler-owned binding.
+    // A synchronous writer or forward reference already gives all readers a live binding.
     while (fn && fn !== owner && !isAsync(fn)) fn = ts.findAncestor(fn.parent, ts.isFunctionLike);
-    if (fn !== owner || isAsync(owner)) asyncCaptures.add(symbol);
-    else if (isWrite(n)) syncWrites.add(symbol);
+    if (fn === owner && !isAsync(owner)) {
+      if (forward || isWrite(n)) liveBindings.add(symbol);
+      return;
+    }
+    // HSC snapshots later declarations as invalid across an async boundary.
+    // Keep just these handles alive from the start of the enclosing block.
+    const block = d.parent.parent.parent;
+    if (forward && ts.isBlock(block)) asyncCaptures.set(symbol, block);
+    else if (!asyncCaptures.has(symbol)) asyncCaptures.set(symbol, undefined);
   }
   function record(n: ts.Node, asyncLocals?: Set<string>) {
     // HSC 1.61 stores locals in one flat async frame (HS-1155). Use the
@@ -187,6 +197,15 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
     ts.forEachChild(n, child => record(child, asyncLocals));
   }
   record(source);
+  for (const symbol of liveBindings) asyncCaptures.delete(symbol);
+  const asyncForward = new Map<ts.Block, ts.Symbol[]>();
+  for (const [symbol, block] of asyncCaptures) {
+    if (block) {
+      const names = asyncForward.get(block) ?? [];
+      names.push(symbol);
+      asyncForward.set(block, names);
+    }
+  }
 
   const transformed = ts.transform(source, [context => {
     const expr = (n: ts.Expression): ts.Expression => ts.visitNode(n, visit, ts.isExpression);
@@ -238,7 +257,7 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
     // anchor VMs and keep module objects local to their VM (HS-1023).
     function storage(n: ts.Identifier) {
       const symbol = symbolOf(n);
-      if (symbol && asyncCaptures.has(symbol) && !syncWrites.has(symbol)) return 'record';
+      if (symbol && asyncCaptures.has(symbol)) return 'record';
       const d = symbol?.valueDeclaration;
       if (!d || !ts.isVariableDeclaration(d) || !ts.isVariableDeclarationList(d.parent) ||
           d.parent.flags & ts.NodeFlags.Const || !ts.isVariableStatement(d.parent.parent) ||
@@ -261,6 +280,15 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
       return !ts.isFunctionLike(n) && !ts.isContinueStatement(n) && !ts.forEachChild(n, child => !simpleLoop(child));
     }
     function visit(node: ts.Node): ts.VisitResult<ts.Node> {
+      if (ts.isBlock(node) && asyncForward.has(node)) {
+        const declarations = asyncForward.get(node)!.map(symbol =>
+          f.createVariableDeclaration(reserved.get(symbol) ?? symbol.name, undefined, undefined,
+            f.createObjectLiteralExpression([f.createPropertyAssignment('value', no())])));
+        return f.updateBlock(node, [
+          f.createVariableStatement(undefined, f.createVariableDeclarationList(declarations, ts.NodeFlags.Const)),
+          ...ts.visitNodes(node.statements, visit, ts.isStatement),
+        ]);
+      }
       if (ts.isForStatement(node) && node.initializer && ts.isVariableDeclarationList(node.initializer) &&
           node.condition && node.incrementor && ts.isBlock(node.parent) && ts.isFunctionDeclaration(node.parent.parent) &&
           node.parent.parent.asteriskToken && ts.getModifiers(node.parent.parent)?.some(m => m.kind === ts.SyntaxKind.AsyncKeyword) &&
@@ -373,6 +401,9 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
           }
           return parts;
         }
+        if (ts.isIdentifier(d.name) && ts.isBlock(node.parent) && asyncCaptures.get(symbolOf(d.name)!) === node.parent) {
+          return d.initializer ? f.createExpressionStatement(f.createAssignment(expr(d.name), expr(d.initializer))) : undefined;
+        }
         // Split self-referential initializers (HS-1116) so HSC can track the
         // declaration and the assignment as one live binding.
         if (ts.isIdentifier(d.name) && d.initializer && selfReferences.has(symbolOf(d.name)!)) {
@@ -383,7 +414,7 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
             f.createExpressionStatement(f.createAssignment(expr(d.name), expr(d.initializer)))];
         }
         if (ts.isObjectBindingPattern(d.name) && d.initializer && d.name.elements.some(e =>
-          e.dotDotDotToken || e.propertyName || ts.isIdentifier(e.name) && reserved.has(checker.getSymbolAtLocation(e.name)!))) {
+          e.dotDotDotToken || e.propertyName || ts.isIdentifier(e.name) && (storage(e.name) || reserved.has(checker.getSymbolAtLocation(e.name)!)))) {
           const receiver = id('hsSource' + node.pos);
           const declare = (name: ts.Identifier, value: ts.Expression) => f.createVariableStatement(node.modifiers,
             f.createVariableDeclarationList([f.createVariableDeclaration(name, undefined, undefined, value)], ts.NodeFlags.Const));
@@ -396,7 +427,8 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
             let value: ts.Expression = e.dotDotDotToken ? helper('hsExcept', [receiver, f.createArrayLiteralExpression(omitted)]) :
               f.createElementAccessExpression(receiver, name);
             if (e.initializer) value = f.createBinaryExpression(value, ts.SyntaxKind.QuestionQuestionToken, expr(e.initializer));
-            statements.push(declare(id(reserved.get(checker.getSymbolAtLocation(e.name)!) ?? e.name.text), value));
+            if (storage(e.name)) statements.push(f.createExpressionStatement(f.createAssignment(expr(e.name), value)));
+            else statements.push(declare(id(reserved.get(checker.getSymbolAtLocation(e.name)!) ?? e.name.text), value));
             omitted.push(name);
           }
           return statements;
@@ -522,7 +554,7 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
           }
           return f.updateParameterDeclaration(p, p.modifiers, p.dotDotDotToken, temp, p.questionToken, p.type, p.initializer);
         });
-        const tail = ts.isBlock(node.body) ? ts.visitNodes(node.body.statements, visit, ts.isStatement) : [f.createReturnStatement(expr(node.body))];
+        const tail = ts.isBlock(node.body) ? ts.visitNode(node.body, visit, ts.isBlock).statements : [f.createReturnStatement(expr(node.body))];
         const block = f.createBlock([...before, ...tail], true);
         if (ts.isArrowFunction(node)) return f.updateArrowFunction(node, node.modifiers, node.typeParameters, params, node.type, node.equalsGreaterThanToken, block);
         if (ts.isFunctionExpression(node)) return f.updateFunctionExpression(node, node.modifiers, node.asteriskToken, node.name, node.typeParameters, params, node.type, block);
