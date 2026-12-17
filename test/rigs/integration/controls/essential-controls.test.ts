@@ -2,14 +2,21 @@ import { test, expect } from '../fixture';
 import { semanticValue, waitForText } from '../support/assertions';
 import { openRig } from '../support/rig';
 
-test('activates a button and exposes exact state', async ({ hs }) => {
+test('preserves a button click handler across focus style changes', async ({ hs }) => {
   const button = await openRig(hs, 'ButtonRig', 'playButton');
-  await waitForText(hs, hs.control.byId('buttonActivationStatus'), 'Activated: 0');
+  const status = hs.control.byId('buttonActivationStatus');
+  await waitForText(hs, status, 'Activated: 0');
 
   await hs.wait.forFocus(button);
   await hs.remote.press('Select');
 
-  await waitForText(hs, hs.control.byId('buttonActivationStatus'), 'Activated: 1');
+  await waitForText(hs, status, 'Activated: 1');
+  await hs.remote.press('Down');
+  await hs.wait.forFocus(hs.control.byId('playButton2'));
+  await hs.remote.press('Up');
+  await hs.wait.forFocus(button);
+  await hs.remote.press('Select');
+  await waitForText(hs, status, 'Activated: 2');
   await expect(button).toBeFocused();
 });
 
