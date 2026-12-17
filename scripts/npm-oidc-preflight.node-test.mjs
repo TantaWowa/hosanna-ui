@@ -118,3 +118,19 @@ test('does not forward fetch exceptions or arbitrary identity claims', async () 
   assert.equal(JSON.parse(f.output[0]).claims.environment, 'unexpected');
   assertNoSecrets(f.output);
 });
+
+test('package preflight binds the allowed package to the monorepo workflow only', async () => {
+  const environment = { ...env, GITHUB_WORKFLOW_REF: claims.workflow_ref.replace('/release.yml', '/monorepo-release.yml') };
+  for (const packageId of ['supported-apis', 'eslint-plugin']) {
+    const f = fixture({ environment });
+    const result = await runNpmOidcPreflight({ ...f.options, packageId });
+    assert.equal(result.package, `@tantawowa/hosanna-${packageId}`);
+    assert.equal(f.requests[1].url, `https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/%40tantawowa%2Fhosanna-${packageId}`);
+    assertNoSecrets(f.output);
+  }
+  for (const [source, packageId] of [[env, 'eslint-plugin'], [environment, undefined], [environment, 'unrelated']]) {
+    const f = fixture({ environment: source });
+    await assert.rejects(runNpmOidcPreflight({ ...f.options, packageId }), /npm OIDC preflight/);
+    assert.deepEqual(f.requests, []);
+  }
+});

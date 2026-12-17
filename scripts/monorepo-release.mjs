@@ -76,7 +76,7 @@ function writeVersion(files, version, browser) {
   }
 }
 
-function assertNpmVersionAvailable(name, version, output) {
+export function assertNpmVersionAvailable(name, version, output) {
   let versions;
   try { versions = JSON.parse(output); }
   catch { throw new Error(`Cannot establish published npm versions for ${name}: invalid JSON.`); }
