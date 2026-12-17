@@ -56,11 +56,20 @@ function normalizeTimerInterval(interval?: number): number {
   return interval === undefined || interval === null ? 0 : interval;
 }
 
+/** Installed only on a UI loop that sleeps between frames. */
+export interface IFrameClock {
+  start(): void;
+  stop(): void;
+  requestFrame(): void;
+  timersChanged(): void;
+}
+
 /**
  * `TimerService` manages timers and tickable objects.
  * It provides methods for setting and clearing timers, as well as managing periodic updates.
  */
 export class TimerService {
+  frameClock?: IFrameClock;
   /**
    * A record of active timers, keyed by their unique identifiers.
    */
@@ -101,6 +110,8 @@ export class TimerService {
    * @returns The unique identifier for the timer.
    */
   setTimer(callback: Function, interval?: number, repeat: boolean = false): number {
+    // When the UI is asleep the last frame's timestamp can be minutes old.
+    if (this.frameClock) this.systemService._tick(0);
     this.nextId++;
     const id = this.nextId;
     const timer = new Timer(
@@ -111,6 +122,7 @@ export class TimerService {
       id
     );
     this.timers[id.toString()] = timer;
+    this.frameClock?.timersChanged();
     return id;
   }
 
@@ -123,6 +135,7 @@ export class TimerService {
     const key = timerId.toString();
     const timer = this.timers[key];
     delete this.timers[key];
+    this.frameClock?.timersChanged();
     if (timer && !timer.repeat) {
       recycleOwnedClosureIfOwned(timer.callback);
     }
@@ -137,6 +150,7 @@ export class TimerService {
     const key = timerId.toString();
     const timer = this.timers[key];
     delete this.timers[key];
+    this.frameClock?.timersChanged();
     if (timer && !timer.repeat) {
       recycleOwnedClosureIfOwned(timer.callback);
     }
@@ -173,6 +187,7 @@ export class TimerService {
       }
     }
     this.timers = {};
+    this.frameClock?.timersChanged();
   }
 
   /**
@@ -193,6 +208,7 @@ export class TimerService {
       this.tickables[tickable.id] = tickable;
       console.info('TimerService: registered tickable', tickable.id, 'count', this.countTickables());
     }
+    this.frameClock?.requestFrame();
   }
 
   /**
@@ -214,6 +230,7 @@ export class TimerService {
       return;
     }
     delete this.tickables[key];
+    this.frameClock?.timersChanged();
     console.info('TimerService: unregistered tickable', key, 'count', this.countTickables());
   }
 
@@ -222,6 +239,28 @@ export class TimerService {
    */
   clearTickables() {
     this.tickables = {};
+    this.frameClock?.timersChanged();
+  }
+
+  /** Zero for animation, milliseconds to the next deadline, or -1 for no work. */
+  nextFrameDelay(): number {
+    for (const id in this.tickables) {
+      const item = this.tickables[id];
+      if (!item.ticksOnDemand) return 0;
+    }
+    // Cancellation can arrive between frames. Keep the remaining deadline
+    // relative to real time rather than the previous render.
+    this.systemService._tick(0);
+    const now = this.systemService.now();
+    let delay = -1;
+    for (const id in this.timers) {
+      const timer = this.timers[id];
+      if (timer) {
+        const remaining = Math.max(0, timer.lastExecution + timer.interval - now);
+        if (delay < 0 || remaining < delay) delay = remaining;
+      }
+    }
+    return delay;
   }
 
   /**
@@ -283,6 +322,8 @@ export class TimerService {
  * Interface representing an object that requires periodic updates.
  */
 export interface ITickable extends IIdentifiable {
+  /** Passive registrations explicitly request their next frame while busy. */
+  readonly ticksOnDemand?: boolean;
   /**
    * Handles periodic updates.
    * @param delta - The time delta in milliseconds since the last update.

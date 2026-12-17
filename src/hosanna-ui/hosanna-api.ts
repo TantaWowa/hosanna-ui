@@ -67,6 +67,7 @@ export enum HsMainCommandType {
   None = 'None',
   ExitApp = 'ExitApp',
   RefreshAudioGuide = 'RefreshAudioGuide',
+  UseSceneClock = 'UseSceneClock',
 }
 
 export interface IHosannaMainCommand {
