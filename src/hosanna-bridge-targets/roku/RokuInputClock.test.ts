@@ -143,6 +143,26 @@ describe('Roku input-driven clock', () => {
     expect(timer.control).toBe('stop');
   });
 
+  it('replaces the repeat period with a one-shot rounded up to the next millisecond', () => {
+    const callback = vi.fn();
+    timers.setTimeout(callback, 51_587.25);
+    expect(timer.repeat).toBe(true);
+    fire();
+    expect(timer.repeat).toBe(false);
+    expect(timer.duration).toBe(51.588);
+    now = 100;
+    clock.onInput();
+    expect(timer.duration).toBe(51.488);
+    expect(callback).not.toHaveBeenCalled();
+    now = 51_588;
+    fire();
+    expect(callback).toHaveBeenCalledOnce();
+    // The native one-shot ends by itself. Ignore any queued fire after that.
+    const completedFrames = frames;
+    fire();
+    expect(frames).toBe(completedFrames);
+  });
+
   it('retains continuous ticking for existing animations and lets passive views sleep', () => {
     const passive = { id: 'idle', ticksOnDemand: true, _tick: vi.fn() };
     const anim = { id: 'animation', _tick: vi.fn() };
