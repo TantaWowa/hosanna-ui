@@ -95,6 +95,30 @@ const preserveValues: ts.TransformerFactory<ts.SourceFile> = context => {
   return root => ts.visitNode(root, visit, ts.isSourceFile);
 };
 
+// BrightScript has file-level functions and closures. Convert local function
+// declarations before the capture pass so references in later callbacks resolve
+// to a lexical binding. Preserve named module exports and class methods.
+const localFunctions: ts.TransformerFactory<ts.SourceFile> = context => {
+  const f = ts.factory;
+  function visit(node: ts.Node): ts.VisitResult<ts.Node> {
+    if (ts.isBlock(node)) {
+      const body = node.statements.map(statement => {
+        if (ts.isFunctionDeclaration(statement) && statement.name && statement.body && !statement.asteriskToken) {
+          const expression = f.createArrowFunction(ts.getModifiers(statement), statement.typeParameters, statement.parameters,
+            statement.type, undefined, ts.visitNode(statement.body, visit, ts.isBlock));
+          return f.createVariableStatement(undefined, f.createVariableDeclarationList([
+            f.createVariableDeclaration(statement.name, undefined, undefined, expression),
+          ], ts.NodeFlags.Const));
+        }
+        return ts.visitEachChild(statement, visit, context);
+      });
+      return f.updateBlock(node, body);
+    }
+    return ts.visitEachChild(node, visit, context);
+  }
+  return root => ts.visitNode(root, visit, ts.isSourceFile);
+};
+
 /** Resolve only the reachable modules from a Roku application entry. No application code runs during discovery. */
 export function generateSolidProject(entry: string, outDir: string) {
   const root = resolveInput(path.resolve(entry));
@@ -116,14 +140,30 @@ export function generateSolidProject(entry: string, outDir: string) {
     const input = fs.readFileSync(file, 'utf8');
     // HSC has no async iterator protocol. Record omitted generator declarations in the project report.
     for (const gen of input.matchAll(/\basync\s+function\s*\*\s*(\w+)/g)) needs.add('unsupported:async-generator:' + gen[1]);
+    // HSC needs class fields and constructor parameter properties intact. Save
+    // the lowered declarations before TS erases them, then restore only those
+    // declarations in the emit pass. Type-only imports still disappear.
+    const classes = new Map<string, ts.ClassDeclaration>();
+    const remember: ts.TransformerFactory<ts.SourceFile> = () => source => {
+      for (const stmt of source.statements) {
+        if (ts.isClassDeclaration(stmt) && stmt.name) classes.set(stmt.name.text, stmt);
+      }
+      return source;
+    };
+    const restore: ts.TransformerFactory<ts.SourceFile> = () => source => {
+      if (!classes.size) return source;
+      return ts.factory.updateSourceFile(source, source.statements.map(stmt =>
+        ts.isClassDeclaration(stmt) && stmt.name ? classes.get(stmt.name.text) ?? stmt : stmt));
+    };
     const result = ts.transpileModule(file.endsWith('.json') ? 'export default ' + JSON.stringify(JSON.parse(input)) + ';' : input, {
-      fileName: file.replace(/\.json$/, '.ts'), reportDiagnostics: true, transformers: { before: [preserveValues, lowerAsync] }, compilerOptions: {
+      fileName: file.replace(/\.json$/, '.ts'), reportDiagnostics: true,
+      transformers: { before: [preserveValues, lowerAsync, localFunctions, remember], after: [restore] }, compilerOptions: {
         jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ESNext,
         removeComments: true, useDefineForClassFields: false,
       },
     });
     if (result.diagnostics?.length) throw new Error(file + ': ' + ts.flattenDiagnosticMessageText(result.diagnostics[0].messageText, '\n'));
-    const source = ts.createSourceFile(file, /\bexport class\s/.test(input) && !file.endsWith('tsx') ? input : result.outputText,
+    const source = ts.createSourceFile(file, result.outputText,
       ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     inputs.set(file, source);
     anchors.push(...anchorsOf(source, moduleId(file)));
@@ -149,6 +189,32 @@ export function generateSolidProject(entry: string, outDir: string) {
   host.getSourceFile = name => inputs.get(name);
   const program = ts.createProgram([...inputs.keys()], options, host);
   const checker = program.getTypeChecker();
+  // Type erasure loses the signature of functions returned through object
+  // properties. Remember the callable keys for receivers in other modules.
+  const methods = new Set<string>();
+  function collectMethods(n: ts.Node) {
+    if (ts.isImportDeclaration(n) && ts.isStringLiteral(n.moduleSpecifier) && n.moduleSpecifier.text === '@roku-sdk/components') {
+      const bindings = n.importClause?.namedBindings;
+      if (bindings && ts.isNamedImports(bindings) && bindings.elements.some(b => ['Video', 'Audio'].includes((b.propertyName ?? b.name).text))) {
+        for (const name of ['play', 'pause', 'resume', 'stop', 'replay', 'prebuffer', 'skipcontent', 'seekTo', 'setNextContentIndex']) {
+          methods.add(name);
+        }
+      }
+    }
+    if (ts.isObjectLiteralExpression(n)) {
+      for (const p of n.properties) {
+        if (!p.name || !ts.isIdentifier(p.name)) continue;
+        const value = ts.isShorthandPropertyAssignment(p) ? checker.getShorthandAssignmentValueSymbol(p)?.valueDeclaration :
+          ts.isPropertyAssignment(p) ? p.initializer : p;
+        if (value && (ts.isFunctionLike(value) || ts.isParameter(value) ||
+          (ts.isVariableDeclaration(value) && value.initializer && ts.isFunctionLike(value.initializer)))) {
+          methods.add(p.name.text);
+        }
+      }
+    }
+    ts.forEachChild(n, collectMethods);
+  }
+  for (const file of inputs.values()) collectMethods(file);
   const generated: Output[] = [];
   const protectBoot = [...inputs.values()].some(s => s.text.includes('setUncaughtExceptionHandler'));
   const start = ['import type { ISGNNode } from "@hs-src/hosanna-bridge-targets/common/sg-api";',
@@ -164,7 +230,7 @@ export function generateSolidProject(entry: string, outDir: string) {
       const target = resolveInput(path.resolve(path.dirname(file), spec));
       return { name: 'hsExport_' + moduleId(target).replace(/\W/g, '_'),
         path: './' + path.relative(path.dirname(module), moduleId(target)).replaceAll('\\', '/') };
-    }, protectBoot, file === root);
+    }, protectBoot, file === root, methods);
     generated.push({ name: 'app/' + module + '.ts', contents: body, signature: marker });
     for (const anchor of local) {
       const name = anchor.name;
