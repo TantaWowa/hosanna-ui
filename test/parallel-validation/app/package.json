@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "devDependencies": {
-    "@tantawowa/hsc": "1.59.0"
+    "@tantawowa/hsc": "1.61.0"
   }
 }
