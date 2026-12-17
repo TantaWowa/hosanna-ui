@@ -55,6 +55,6 @@
     "node": ">=24.17.0 <25"
   },
   "dependencies": {
-    "@tantawowa/hosanna-supported-apis": "2.0.0"
+    "@tantawowa/hosanna-supported-apis": "2.1.0"
   }
 }
