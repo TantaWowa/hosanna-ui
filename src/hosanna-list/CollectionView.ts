@@ -2237,6 +2237,7 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
     if (!targetRow) return;
 
     this.isAnimating = true;
+    this.timerService.frameClock?.requestFrame();
     // Reset guard flag when starting a new animation
     this.hasCalledOnInteractionComplete = false;
     this.startIndices = [this.focusedIndices[0], this.focusedIndices[1]];
@@ -2280,6 +2281,8 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
     }
   }
 
+  readonly ticksOnDemand = true;
+
   /**
    * Handles the tick event, processes the input, and updates the view accordingly.
    * @param delta - The time delta since the last tick.
@@ -2296,6 +2299,8 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
       //   b. BUT horizontal row.. needs to animate it's children.. but we don't care about that now.
       if (this.targetIndices[0] !== this.startIndices[0] || this.targetIndices[1] !== this.startIndices[1]) {
         this.animateBetweenIndices(delta);
+        // A final tick clears the input guard and runs any queued replay.
+        this.timerService.frameClock?.requestFrame();
       } else {
         this.blockInputEvents = false;
       }
@@ -2381,6 +2386,7 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
 
     console.debug('CollectionViewInteractions: Interaction complete, scheduling queued interaction replay:', nextInteraction);
     this.pendingInteractionReplay = nextInteraction;
+    this.timerService.frameClock?.requestFrame();
   }
 
   private processPendingInteractionReplay(): void {

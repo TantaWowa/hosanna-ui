@@ -20,6 +20,7 @@ export interface IKeyEventInfo {
 }
 
 export class RokuRemoteInputAdapter implements IUIInputAdapter {
+  frameClock?: { readonly running: boolean; onInput(): void; requestFrame(): void };
   readonly name = 'rokuRemote';
   enabled = true;
   private manager: IInputAdapterManager | undefined;
@@ -132,6 +133,7 @@ export class RokuRemoteInputAdapter implements IUIInputAdapter {
     }
     this.manager = undefined;
     this.systemService = undefined;
+    this.frameClock = undefined;
   }
 
   onEnabledChanged(enabled: boolean): void {
@@ -162,6 +164,7 @@ export class RokuRemoteInputAdapter implements IUIInputAdapter {
       this.lastLongPressUpdateAt = 0;
     }
 
+    if (this.frameClock) this.systemService?._tick(0);
     this.nativeInputEvent.timestamp = this.now();
     this.nativeInputEvent.rawKey = key;
     this.nativeInputEvent.pressed = pressed;
@@ -190,11 +193,18 @@ export class RokuRemoteInputAdapter implements IUIInputAdapter {
       }
     }
 
+    if (this.frameClock?.running && this.enabled) {
+      // A tap is recognized on release. Prime the row in this frame so the
+      // next native interval can already show motion.
+      if (!pressed) this.processKeyState();
+      this.frameClock.onInput();
+    }
     return true;
   }
 
   _tick(_delta: number): void {
     this.processKeyState();
+    if (!this.currentKeyEventInfo.finished) this.frameClock?.requestFrame();
   }
 
   getCurrentKeyEventInfo(): IKeyEventInfo {

@@ -4,12 +4,14 @@ import { BaseView } from '../views/lib/BaseView';
 import { IHosannaView, ViewState } from '../views/lib/view-api';
 import { IViewManager } from './IViewManager';
 import { ViewPhase } from './renderer-api';
+import type { IFrameClock } from '@hs-src/hosanna-bridge-core/TimerService';
 
 /**
  * The `ViewManager` class is responsible for managing the state and layout of views.
  * It keeps track of dirty views and views with invalidated layouts, and processes them during each tick.
  */
 export class ViewManager implements IViewManager {
+  frameClock?: IFrameClock;
 
   /**
    * Map of view IDs to views with invalidated layouts.
@@ -60,6 +62,7 @@ export class ViewManager implements IViewManager {
     if (!this.stateDirtyViewsById[view._hid]) {
       this.dirtyViews.push(view);
       this.stateDirtyViewsById[view._hid] = true;
+      this.frameClock?.requestFrame();
     }
   }
 
@@ -78,6 +81,7 @@ export class ViewManager implements IViewManager {
     if (!this.layoutDirtyViewsById[view._hid]) {
       this.layoutInvalidatedViews.push(view);
       this.layoutDirtyViewsById[view._hid] = view;
+      this.frameClock?.requestFrame();
     }
   }
 
@@ -168,6 +172,7 @@ export class ViewManager implements IViewManager {
    */
   registerForCleanup(view: IHosannaView<ViewState>): void {
     this.pendingCleanup.push(view as BaseView<ViewState, ISGNGroup>);
+    this.frameClock?.requestFrame();
   }
 
   /**

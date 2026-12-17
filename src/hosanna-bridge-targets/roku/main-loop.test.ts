@@ -34,6 +34,18 @@ describe('Roku execution mode selection', () => {
 });
 
 describe('Roku main loop runner source contract', () => {
+  it('accepts the Scene clock handoff during launch and ignores queued main timer events after it', () => {
+    const observe = runnerSource.indexOf('scene.observeField("mainCommand", port)');
+    const launch = runnerSource.indexOf('scene.callFunc("hosanna_app_init", launchArgs)');
+    expect(observe).toBeGreaterThan(-1);
+    expect(launch).toBeGreaterThan(observe);
+    const stop = runnerSource.slice(runnerSource.indexOf('else if command.command = "UseSceneClock"'));
+    expect(stop).toContain('context.renderFrameTimer.control = "stop"');
+    expect(stop).toContain('context.renderFrameTimer.unobserveField("fire")');
+    expect(stop).toContain('context.renderFrameTimer = invalid');
+    expect(runnerSource).toContain('if context.renderFrameTimer <> invalid then context.scene.callFunc("hs_app_tick")');
+  });
+
   it('keeps the Main-thread Scene as a native key relay', () => {
     expect(mainThreadScene).toContain('extends="Scene"');
     expect(mainThreadScene.match(/<script\b/g)).toHaveLength(1);
