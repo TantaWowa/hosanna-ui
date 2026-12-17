@@ -36,6 +36,6 @@
     "typescript": "5.9.3",
     "vite": "6.4.3",
     "vitest": "4.1.11",
-    "@tantawowa/hsc": "1.59.0"
+    "@tantawowa/hsc": "1.61.0"
   }
 }
