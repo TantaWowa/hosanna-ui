@@ -1,0 +1,40 @@
+' HSC owns the per-interpreter promise queue. A standalone Solid anchor has
+' no renderer ticking a TimerService, so wake the queue only when it asks.
+sub hsSolidInitAsync()
+    m.hsSolidWake = { setTimer: hsSolidSchedule, isTimerActive: hsSolidScheduled, stopped: false }
+    hs_core_ioc_register("timerService", m.hsSolidWake)
+end sub
+
+function hsSolidSchedule(callback as object, delay as integer, repeating as boolean) as integer
+    if m.stopped then return 0
+    if m.timer = invalid
+        m.timer = CreateObject("roSGNode", "Timer")
+        m.timer.duration = 0.001
+        m.timer.repeat = false
+        m.timer.observeFieldScoped("fire", "hsSolidResume")
+    end if
+    m.callback = callback
+    m.timer.control = "start"
+    return 1
+end function
+
+function hsSolidScheduled(id as integer) as boolean
+    return id = 1 and m.callback <> invalid
+end function
+
+sub hsSolidResume()
+    callback = m.hsSolidWake.callback
+    m.hsSolidWake.callback = invalid
+    if callback <> invalid then hs_closure_call(callback, invalid, invalid)
+end sub
+
+sub hsSolidStopAsync()
+    wake = m.hsSolidWake
+    wake.stopped = true
+    wake.callback = invalid
+    if wake.timer <> invalid
+        wake.timer.control = "stop"
+        wake.timer.unobserveFieldScoped("fire")
+        wake.timer = invalid
+    end if
+end sub

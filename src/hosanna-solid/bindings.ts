@@ -119,7 +119,7 @@ export function onMount(fn: () => void): void {
   createEffect(() => { untrack(fn); });
 }
 
-export function hsSetTimeout(callback: () => void, ms: number): ISGNNode {
+export function hsSetTimeout(callback: (value?: undefined) => void, ms: number): ISGNNode {
   return schedule(callback, ms, false);
 }
 
@@ -161,7 +161,8 @@ export function hsBeginApp(main: () => void) {
 
 function schedule(callback: () => void, ms: number, repeat: boolean): ISGNNode {
   const timer = CreateObject<ISGNNode>('roSGNode', 'Timer');
-  timer.update({ duration: Math.max(0.001, ms / 1000), repeat });
+  // A computed delay may be a LongInteger. Timer.duration needs float seconds.
+  timer.update({ duration: Math.max(0.001, ms * 0.001), repeat });
   timer.observeFieldScoped('fire', () => {
     if (!repeat) hsClearTimeout(timer);
     try {
@@ -243,6 +244,22 @@ function setOne(node: ISGNNode, key: string, value: unknown, media = false) {
   if (typeof value === 'string' && value.startsWith('#')) {
     node.setField(key, '0x' + value.slice(1) + (value.length === 7 ? 'FF' : ''));
     return;
+  }
+  if (__ROKU__) {
+    // HSC widens integer products to avoid overflow. SceneGraph rejects those
+    // LongIntegers in vectors and TimeGrid fields. Keep epoch seconds exact.
+    if (key === 'translation' && Array.isArray(value) && value.length === 2) {
+      hs_native_roku(`
+        if type(value[0]) = "LongInteger" or type(value[1]) = "LongInteger"
+          fieldX! = value[0]
+          fieldY! = value[1]
+          value = [fieldX!, fieldY!]
+        end if
+      `);
+    }
+    if ((key === 'contentStartTime' || key === 'leftEdgeTargetTime') && typeof value === 'number') {
+      hs_native_roku('value = value + 0#');
+    }
   }
   node.setField(key, value);
 }
