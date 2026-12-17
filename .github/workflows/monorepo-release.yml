@@ -17,6 +17,14 @@ on:
         description: Exact main commit approved for publication, optional for preview
         required: false
         type: string
+      recovery_run_id:
+        description: Failed main release run ID for recovery of a tagged npm artifact
+        required: false
+        type: string
+      artifact_sha256:
+        description: Reviewed SHA256 of the original npm tarball, required with recovery_run_id
+        required: false
+        type: string
       publish:
         description: Publish the validated artifact; increments also open a version-update pull request
         required: true
@@ -29,6 +37,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
@@ -38,16 +47,29 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
       - name: Test release coordinator
-        run: npm run test:monorepo
+        run: npm run test:monorepo && node --test scripts/npm-oidc-preflight.node-test.mjs
       - name: Validate and package without publication
+        if: inputs.recovery_run_id == '' && inputs.artifact_sha256 == ''
         env:
           PACKAGE: ${{ inputs.package }}
           BUMP: ${{ inputs.bump }}
         run: node scripts/monorepo-release.mjs "$PACKAGE" "$BUMP" --dry-run
+      - name: Verify original release and preview recovery
+        if: inputs.recovery_run_id != '' || inputs.artifact_sha256 != ''
+        env:
+          PACKAGE: ${{ inputs.package }}
+          BUMP: ${{ inputs.bump }}
+          RELEASE_SOURCE_SHA: ${{ inputs.source_sha }}
+          RECOVERY_RUN_ID: ${{ inputs.recovery_run_id }}
+          ARTIFACT_SHA256: ${{ inputs.artifact_sha256 }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/monorepo-release-recovery.mjs --dry-run
       - uses: actions/upload-artifact@v4
         with:
           name: release-preview-${{ inputs.package }}
@@ -60,6 +82,7 @@ jobs:
     timeout-minutes: 30
     environment: monorepo-release
     permissions:
+      actions: read
       contents: write
       pull-requests: write
       id-token: write
@@ -77,8 +100,14 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
       - name: Test release coordinator
-        run: npm run test:monorepo
+        run: npm run test:monorepo && node --test scripts/npm-oidc-preflight.node-test.mjs
+      - name: Check npm trusted publishing before creating a package tag
+        if: inputs.package == 'supported-apis' || inputs.package == 'eslint-plugin'
+        env:
+          PACKAGE: ${{ inputs.package }}
+        run: node scripts/npm-oidc-preflight.mjs "$PACKAGE"
       - name: Validate, tag and publish approved package
+        if: inputs.recovery_run_id == '' && inputs.artifact_sha256 == ''
         env:
           PACKAGE: ${{ inputs.package }}
           BUMP: ${{ inputs.bump }}
@@ -94,6 +123,16 @@ jobs:
           EDGE_CLIENT_ID: ${{ inputs.package == 'browser' && secrets.EDGE_CLIENT_ID || '' }}
           EDGE_API_KEY: ${{ inputs.package == 'browser' && secrets.EDGE_API_KEY || '' }}
         run: node scripts/monorepo-release.mjs "$PACKAGE" "$BUMP" --publish
+      - name: Verify original release and publish the retained tarball
+        if: inputs.recovery_run_id != '' || inputs.artifact_sha256 != ''
+        env:
+          PACKAGE: ${{ inputs.package }}
+          BUMP: ${{ inputs.bump }}
+          RELEASE_SOURCE_SHA: ${{ inputs.source_sha }}
+          RECOVERY_RUN_ID: ${{ inputs.recovery_run_id }}
+          ARTIFACT_SHA256: ${{ inputs.artifact_sha256 }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/monorepo-release-recovery.mjs --publish
       - uses: actions/upload-artifact@v4
         if: always()
         with:

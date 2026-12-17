@@ -144,7 +144,10 @@ test('shared release and CI changes validate every imported package', () => {
 });
 
 test('release orchestration changes run real previews without imposing publication prerequisites on ordinary package edits', () => {
-  assert.equal(createPlan(['scripts/monorepo-release.mjs']).release_preview, true);
+  for (const file of ['scripts/monorepo-release.mjs', 'scripts/monorepo-release-recovery.mjs', 'scripts/npm-oidc-preflight.mjs']) {
+    assert.equal(createPlan([file]).release_preview, true);
+    assert.deepEqual(selected([file]), packageConfigs.map(({ id }) => id));
+  }
   assert.equal(createPlan(['scripts/monorepo.mjs']).release_preview, true);
   assert.equal(createPlan(['.github/workflows/monorepo-release.yml']).release_preview, true);
   assert.equal(createPlan(['packages/supported-apis/src/index.ts']).release_preview, false);
