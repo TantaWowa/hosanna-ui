@@ -107,6 +107,14 @@ function detach(parent: ISGNNode, child: Child) {
   } else parent.removeChild(child);
 }
 
+export function getSignalBeacon() {
+  const host = contextValue<ISGNNode>('host');
+  return { signal: (event: string) => {
+    const scene = host?.getScene();
+    if (scene) scene.signalBeacon(event);
+  } };
+}
+
 export function onMount(fn: () => void): void {
   createEffect(() => { untrack(fn); });
 }
@@ -179,7 +187,16 @@ export function hsClearInterval(timer: ISGNNode): void {
 function requestFocus(node: ISGNNode) {
   // Roku calls the parent Scene's init after its children. Defer through one SG tick.
   const timer = hsSetTimeout(() => { node.setFocus(true); }, 1);
-  onCleanup(() => { hsClearTimeout(timer); });
+  const host = contextValue<ISGNNode>('host');
+  onCleanup(() => {
+    hsClearTimeout(timer);
+    // A parent already in the focus chain ignores setFocus(true) while a
+    // native child still holds focus. Release the child before detaching it.
+    if (host && (node.hasFocus() || node.isInFocusChain())) {
+      node.setFocus(false);
+      host.setFocus(true);
+    }
+  });
 }
 
 export function hsEnum(group: string, name: string): string {
@@ -189,21 +206,37 @@ export function hsEnum(group: string, name: string): string {
   return name.charAt(0).toLowerCase() + name.slice(1);
 }
 
-function setOne(node: ISGNNode, key: string, value: unknown) {
+function playbackRef(node: ISGNNode) {
+  const control = (command: string) => { node.setField('control', command); };
+  return {
+    play: () => control('play'), pause: () => control('pause'), resume: () => control('resume'),
+    stop: () => control('stop'), replay: () => control('replay'), prebuffer: () => control('prebuffer'),
+    skipcontent: () => control('skipcontent'),
+    seekTo: (seconds: number) => { node.setField('seek', seconds); },
+    setNextContentIndex: (index: number) => { node.setField('nextContentIndex', index); },
+  };
+}
+
+function setOne(node: ISGNNode, key: string, value: unknown, media = false) {
   if (key === 'gainFocus') {
     if (value) requestFocus(node);
     return;
   }
   if (key === 'ref') {
     if (typeof value === 'function') {
-      const assign = value as (value: ISGNNode) => void;
-      assign(node);
-    } else if (value) (value as { current: ISGNNode }).current = node;
+      hsInvoke(value, [media ? playbackRef(node) : node]);
+    } else if (value) (value as Props).current = media ? playbackRef(node) : node;
     return;
   }
   if (key.startsWith('on') && key.length > 2 && typeof value === 'function') {
     const field = key.charAt(2).toLowerCase() + key.substring(3);
-    if (node.hasField(field)) observe(node, field, value as NativeListener);
+    if (!node.hasField(field)) return;
+    if (media && (field === 'position' || field === 'duration')) {
+      // SDK media events report milliseconds. The underlying SG fields are seconds.
+      observe(node, field, (seconds, target, event) => {
+        hsInvoke(value, [(seconds as number) * 1000, target, event]);
+      });
+    } else observe(node, field, value as NativeListener);
     return;
   }
   if (value === undefined || !node.hasField(key)) return;
@@ -214,24 +247,45 @@ function setOne(node: ISGNNode, key: string, value: unknown) {
   node.setField(key, value);
 }
 
-function bindOne(node: ISGNNode, key: string, reader: Read) {
-  createEffect(() => { setOne(node, key, reader()); });
+function bindOne(node: ISGNNode, key: string, reader: Read, media: boolean) {
+  createEffect(() => { setOne(node, key, reader(), media); });
 }
 
 function intrinsic(kind: string, props: Props, live?: Record<string, Read>, children?: Read): ISGNNode {
   const node = CreateObject<ISGNNode>('roSGNode', kind);
   if (!node) throw new Error('Cannot create SceneGraph node ' + kind);
+  const media = kind === 'Video' || kind === 'Audio';
   const names = Object.keys(props);
   for (let i = 0; i < names.length; i++) {
     const key = names[i];
-    if (key !== 'hsBindings') setOne(node, key, props[key]);
+    if (key === 'hsBindings' || (media && key === 'control')) continue;
+    setOne(node, key, props[key], media);
   }
   if (live) {
     const keys = Object.keys(live);
-    for (let i = 0; i < keys.length; i++) bindOne(node, keys[i], live[keys[i]]);
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
+      if (media && key === 'control') continue;
+      bindOne(node, key, live[key], media);
+    }
   }
-  if (children) {
-    const contents = (kind.toLowerCase() === 'contentnode' ? withContext('content', true, children) : children()) as (Child | Read)[];
+  if (media) {
+    // Play only after binding the content and listeners. A ref can also start
+    // playback without a control attribute, so every media node needs teardown.
+    if (live?.control) bindOne(node, 'control', live.control, true);
+    else if (props.control !== undefined) createEffect(() => { setOne(node, 'control', props.control); });
+    onCleanup(() => { node.setField('control', 'stop'); });
+  }
+  if (children && kind.toLowerCase() === 'layoutgroup') {
+    // LayoutGroup positions its immediate children. A Group around an entire
+    // For makes all rows occupy one slot. Let this parent own the list update.
+    createEffect(() => {
+      const items = withContext('directItems', true, children) as Child;
+      append(node, items);
+      onCleanup(() => { detach(node, items); });
+    });
+  } else if (children) {
+    const contents = (kind.toLowerCase() === 'contentnode' ? withContext('directItems', true, children) : children()) as (Child | Read)[];
     if (kind === 'managedListPanel') {
       // The SDK's XML component moves a direct Panel child into nextPanel.
       // A Group between the list and the dynamic child prevents that operation.
@@ -273,13 +327,17 @@ export function hsChild(read: Read): ISGNNode {
 }
 
 function show(props: Props, render?: Read): ISGNNode {
-  const active = createMemo(() => !!hsRead(props, 'when'));
+  const keyed = !!hsRead(props, 'keyed');
+  const active = createMemo(() => keyed ? hsRead(props, 'when') : !!hsRead(props, 'when'));
   return region(() => {
     const visible = active();
     return untrack(() => {
       if (!visible) return hsRead(props, 'fallback');
       const child = render ? render() : hsRead(props, 'children');
-      if (typeof child === 'function') return hsInvoke(child, [() => hsRead(props, 'when')]);
+      if (typeof child === 'function') {
+        if (keyed) return hsInvoke(child, [visible]);
+        return hsInvoke(child, [() => hsRead(props, 'when')]);
+      }
       return child;
     });
   });
@@ -287,14 +345,14 @@ function show(props: Props, render?: Read): ISGNNode {
 
 function switchBranch(props: Props, children?: Read): ISGNNode {
   const choices = children ? children() as Match[] : [];
-  const match = createMemo(() => {
+  const matchIndex = createMemo(() => {
     for (let i = 0; i < choices.length; i++) {
       if (hsRead(choices[i].props, 'when')) return i;
     }
     return -1;
   });
   return region(() => {
-    const index = match();
+    const index = matchIndex();
     if (index < 0) return hsRead(props, 'fallback');
     const branch = choices[index];
     return untrack(() => {
@@ -455,7 +513,9 @@ export function hsView<P extends Props>(tag: string | ((props: P) => Child), pro
 export function hsView(tag: Tag, props: Props, bindings?: Record<string, Read>, children?: Read): Child | Match {
   if (typeof tag === 'function') {
     const component: Component = tag;
-    const reactive: Record<string, Read> = bindings ?? {};
+    // Spreading a component's props forwards its lazy reads. Copy the map so
+    // the child's own attributes and children cannot replace the parent's.
+    const reactive: Record<string, Read> = props.hsBindings ? { ...props.hsBindings, ...bindings } : bindings ?? {};
     if (children) reactive.children = children;
     props.hsBindings = reactive;
     return untrack(() => component(props));
@@ -502,7 +562,7 @@ export function hsView(tag: Tag, props: Props, bindings?: Record<string, Read>, 
     props.hsBindings = bindings;
     if (tag === 'Show') return show(props, children);
     if (tag === 'Dynamic') return dynamic(props, bindings, children);
-    if (bindings?.each && !contextValue('content')) return region(() => eachItem(props, children, tag === 'Index'));
+    if (bindings?.each && !contextValue('directItems')) return region(() => eachItem(props, children, tag === 'Index'));
     return eachItem(props, children, tag === 'Index');
   }
   return intrinsic(tag, props, bindings, children);

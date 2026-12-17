@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { batch, createEffect, createMemo, createRoot, createSignal, onCleanup, untrack } from './solid';
-import { createResource, hsPromise, hsResolved, hsSequential, hsThen, useTransition } from './resources';
+import { createResource, hsPromise, hsResourceField, hsResolved, hsSequential, hsThen, useTransition } from './resources';
 import { hsTakeText, hsWebApi, hsWebGlobals } from './fetch';
 
 function deferred() {
@@ -56,6 +56,33 @@ describe('Solid project lifetimes', () => {
     expect(pending()).toBe(false);
     requests[2].reject('closed');
     expect(seen).toEqual([undefined, 'new']);
+  });
+
+  it('exposes loading, latest and error without carrying a manual refresh over to the next key', () => {
+    const requests = [deferred(), deferred(), deferred()];
+    const [key, setKey] = createSignal('first');
+    const history: unknown[] = [];
+    const root = createRoot(dispose => {
+      const [item, { refetch }] = createResource(key, (id, info) => {
+        history.push([id, info.value, info.refetching]);
+        return requests[history.length - 1].task;
+      });
+      const [seeded] = createResource(() => requests[0].task, { initialValue: 'seed' });
+      return { item, seeded, refetch, dispose };
+    });
+    expect(hsResourceField(root.item, 'loading')).toBe(true);
+    expect(hsResourceField(root.seeded, 'state')).toBe('refreshing');
+    expect(root.seeded()).toBe('seed');
+    requests[0].resolve('one');
+    root.refetch();
+    expect(hsResourceField(root.item, 'latest')).toBe('one');
+    setKey('second');
+    requests[1].resolve('stale');
+    requests[2].reject('offline');
+    expect(hsResourceField(root.item, 'error')).toBe('offline');
+    expect(hsResourceField(root.item, 'loading')).toBe(false);
+    expect(history).toEqual([['first', undefined, false], ['first', 'one', true], ['second', 'one', false]]);
+    root.dispose();
   });
 
   it('does not retain repeated screen mounts through a long-lived pending task', () => {
