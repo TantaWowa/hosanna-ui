@@ -78,14 +78,14 @@ describe('Roku input-driven clock', () => {
     expect(registerAdapter.mock.calls[0][0].frameClock).toBe(timers.frameClock);
   });
 
-  it.each(['Timer', 'Poster', 'missing'])('takes ownership of a host Timer only by explicit name (%s)', subtype => {
+  it.each(['Timer', 'Poster', 'missing'])('parks only a named host Timer and keeps its fire observer isolated (%s)', subtype => {
     vi.stubGlobal('__ROKU__', true);
     vi.stubGlobal('__ROKU_RENDER_LOOP_EVENT__', false);
     vi.stubGlobal('__ROKU_RENDER_LOOP_MAIN_THREAD__', false);
     const scene = { mainCommand: undefined };
-    const existing = { ...timer, subtype: () => subtype, unobserveField: vi.fn() };
+    const existing = { control: 'start', subtype: () => subtype, unobserveField: vi.fn(), observeFieldScoped: vi.fn() };
     vi.stubGlobal('GetGlobalAA', () => ({ scene, myTimer: subtype === 'missing' ? undefined : existing }));
-    const create = vi.fn();
+    const create = vi.fn(() => timer);
     vi.stubGlobal('CreateObject', create);
     vi.spyOn(AppUtils, 'getBuildConfig').mockReturnValueOnce(true).mockReturnValue('myTimer');
     vi.spyOn(AppUtils, 'resolve').mockReturnValue(new ViewManager());
@@ -93,14 +93,17 @@ describe('Roku input-driven clock', () => {
     timers.frameClock = undefined;
     new PlatformAppInitializer().registerInputAdapters({ registerAdapter: vi.fn() } as unknown as IInputAdapterManager,
       { timerService: timers } as BaseApp);
-    expect(create).not.toHaveBeenCalled();
+    expect(existing.unobserveField).not.toHaveBeenCalled();
+    expect(existing.observeFieldScoped).not.toHaveBeenCalled();
     if (subtype === 'Timer') {
-      expect(existing.unobserveField).toHaveBeenCalledWith('fire');
-      expect(existing.control).toBe('start');
+      expect(create).toHaveBeenCalledExactlyOnceWith('roSGNode', 'Timer');
+      expect(existing.control).toBe('stop');
+      expect(timer.control).toBe('start');
       expect(timers.frameClock).toMatchObject({ running: true });
       expect(scene.mainCommand).toEqual({ command: 'UseSceneClock' });
     } else {
-      expect(existing.unobserveField).not.toHaveBeenCalled();
+      expect(create).not.toHaveBeenCalled();
+      expect(existing.control).toBe('start');
       expect(timers.frameClock).toBeUndefined();
       expect(scene.mainCommand).toBeUndefined();
     }

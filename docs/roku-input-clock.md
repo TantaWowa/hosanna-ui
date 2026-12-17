@@ -22,8 +22,8 @@ loop builds ignore this setting.
 If the Scene host already owns a repeating Timer for `hs_app_tick`, also
 set `roku.hostFrameTimerField` to its name in the Scene script. For a timer
 stored at `m.frameTimer`, the value is `"frameTimer"`. Use this only for
-a timer dedicated to frame updates. The clock stops that timer, removes
-the host's fire observer and reuses the node. If the configured field is
+a timer dedicated to frame updates. The clock stops that timer and uses
+a separate node so the host's fire observer stays inactive. If the configured field is
 missing or is not a Timer, the current clock stays active.
 
 ## What to check on device

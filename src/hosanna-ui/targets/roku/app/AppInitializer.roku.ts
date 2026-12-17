@@ -87,8 +87,10 @@ export class PlatformAppInitializer extends BaseAppInitializer {
       console.warn('Expected a SceneGraph Timer in the configured hostFrameTimerField. Keeping the current clock.');
       return undefined;
     }
-    timer.control = 'stop';
-    timer.unobserveField('fire');
-    return timer;
+    // A host can observe fire by BrightScript function name. Removing a scoped
+    // Hosanna observer leaves that callback active if the Timer is reused.
+    const sceneTimer = CreateObject<ISGNTimer>('roSGNode', 'Timer');
+    if (sceneTimer) timer.control = 'stop';
+    return sceneTimer;
   }
 }
