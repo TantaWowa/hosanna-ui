@@ -18,7 +18,9 @@
     "rootDir": "src",
     "lib": [
       "es2017",
+      "es2018.asyncgenerator",
       "es2019.array",
+      "es2019.object",
       "es2019.string",
       "dom"
     ],
@@ -97,7 +99,9 @@
     "compilerOptions": {
       "lib": [
         "es2017",
+        "es2018.asyncgenerator",
         "es2019.array",
+        "es2019.object",
         "es2019.string",
         "dom"
       ]
