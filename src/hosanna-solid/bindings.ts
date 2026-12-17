@@ -119,7 +119,7 @@ export function onMount(fn: () => void): void {
   createEffect(() => { untrack(fn); });
 }
 
-export function hsSetTimeout(callback: () => void, ms: number): ISGNNode {
+export function hsSetTimeout(callback: (value?: undefined) => void, ms: number): ISGNNode {
   return schedule(callback, ms, false);
 }
 

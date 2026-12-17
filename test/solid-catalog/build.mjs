@@ -120,8 +120,16 @@ function compile(name) {
   if (project.requires.some(k => k.startsWith('@roku-sdk/slideshow'))) runtime.push('slideshow.ts');
   if (project.requires.some(k => k.startsWith('@roku-sdk/flex-grid'))) runtime.push('flex-grid.ts');
   const support = runtime.map(file => 'src/hosanna-solid/' + file);
+  const asyncRuntime = project.requires.includes('hosanna:async');
+  if (asyncRuntime) {
+    support.push('src/hosanna-bridge-core/closure-pool.ts', 'src/hosanna-bridge-core/Promises.ts');
+  }
   if (project.requires.includes('hosanna:date')) support.push('src/hosanna-bridge-core/hs-date.ts');
-  for (const file of [...support, platform, 'src/hosanna-bridge-core/brs-api.ts',
+  // Promises.ts also declares PortPromise. Resolve its types without including
+  // the renderer's timer service in the standalone BrightScript bundle.
+  const promiseTypes = asyncRuntime
+    ? ['src/hosanna-bridge-core/decorators.ts', 'src/hosanna-bridge-core/TimerService.ts'] : [];
+  for (const file of [...support, ...promiseTypes, platform, 'src/hosanna-bridge-core/brs-api.ts',
     'src/hosanna-ui/globals.d.ts']) cpSync(join(root, file), join(build, file));
   const xml = project.anchors.map(anchor => 'solid/' + anchor.name + '.xml');
   // HSC needs the imported roLongInteger brand in its file list to keep
@@ -129,8 +137,10 @@ function compile(name) {
   const typeFiles = project.requires.includes('hosanna:date') ? ['src/hosanna-bridge-core/brs-api.ts'] : [];
   const files = [...typeFiles, platform, ...support,
     ...project.files.map(file => 'src/solid/' + file), ...xml.map(file => 'src/' + file)];
-  save(join(build, 'hsconfig.json'), { ...config, files, sourceGenerationOptions: { ...config.sourceGenerationOptions,
-    xmlScriptTemplates: xml.map(path => ({ ...config.sourceGenerationOptions.xmlScriptTemplates[0], path })) } });
+  save(join(build, 'hsconfig.json'), { ...config, files,
+    transpileOptions: { ...config.transpileOptions, ...project.transpileOptions },
+    sourceGenerationOptions: { ...config.sourceGenerationOptions,
+      xmlScriptTemplates: xml.map(path => ({ ...config.sourceGenerationOptions.xmlScriptTemplates[0], path })) } });
   save(join(build, 'tsconfig.json'), {
     extends: join(root, 'tsconfig.roku.json'),
     compilerOptions: { rootDir: 'src', noResolve: false, paths: { '@hs-src/*': ['./src/*'] } },
@@ -141,6 +151,10 @@ function compile(name) {
   const copy = (from, to) => {
     if (existsSync(from)) cpSync(from, join(channel, to), { recursive: true });
   };
+  if (asyncRuntime) {
+    cpSync(join(root, 'src/hosanna-bridge-targets/roku/solid/HsSolidAsync.brs.template'),
+      join(channel, 'components/solid/HsSolidAsync.brs'));
+  }
   if (project.requires.includes('hosanna:fetch')) {
     // Ordinary Hosanna projects glob src/**/*.xml and src/**/*.brs. Only
     // materialize this Task in a standalone Solid channel that requests it.
