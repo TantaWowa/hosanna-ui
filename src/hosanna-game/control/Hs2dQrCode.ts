@@ -111,8 +111,10 @@ function drawFinder(modules: boolean[][], reserved: boolean[][], x0: number, y0:
       const xx = x0 + x;
       const yy = y0 + y;
       if (yy < 0 || yy >= modules.length || xx < 0 || xx >= modules.length) continue;
-      const isDark = x >= 0 && x <= 6 && y >= 0 && y <= 6
-        && (x === 0 || x === 6 || y === 0 || y === 6 || (x >= 2 && x <= 4 && y >= 2 && y <= 4));
+      const inside = x >= 0 && x <= 6 && y >= 0 && y <= 6;
+      const border = x === 0 || x === 6 || y === 0 || y === 6;
+      const center = x >= 2 && x <= 4 && y >= 2 && y <= 4;
+      const isDark = inside && (border || center);
       setFunctionModule(modules, reserved, xx, yy, isDark);
     }
   }
