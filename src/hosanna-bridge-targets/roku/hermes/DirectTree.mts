@@ -44,7 +44,9 @@ const fields: Record<string, Record<string, Field>> = {
   // explicitly requests white needs a native write.
   Label: {
     ...defaults, width: 0, height: 0, color: '#FEFEFE', text: '', horizAlign: 'left', vertAlign: 'top',
-    wrap: false, numLines: 0, maxLines: 0, lineSpacing: 0, ellipsizeOnBoundary: false, font: '',
+    // Roku starts at 12. An explicit zero must reach the Label for the
+    // measured multi-line height to match the rendered height.
+    wrap: false, numLines: 0, maxLines: 0, lineSpacing: 12, ellipsizeOnBoundary: false, font: '',
   },
   Font: { id: '', uri: '', size: 0 },
   ChannelStore: { id: '', request: undefined, requestStatus: undefined, command: '', userData: undefined },

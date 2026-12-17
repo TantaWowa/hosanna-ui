@@ -153,6 +153,21 @@ describe('direct SceneGraph rendering', () => {
     expect(fallback.scene.createChild('Rectangle').hasField('effect')).toBe(false);
   });
 
+  it('sends explicit zero line spacing once so two measured lines fit on the Ultra', () => {
+    const tree = new DirectTree(anchor, send, metrics);
+    const label = tree.scene.createChild('Label');
+    const font = tree.scene.createChild('Font');
+    label.update({ text: 'one two', font, width: 40, wrap: true, maxLines: 2 });
+    expect(label.localBoundingRect().height).toBe(52);
+    label.update({ lineSpacing: 0 });
+    expect(label.localBoundingRect().height).toBe(40);
+    tree.flush();
+    label.update({ lineSpacing: 0 });
+    tree.flush();
+    expect(tm.setNodePropFloat.mock.calls.filter(call => call[2] === 'lineSpacing'))
+      .toEqual([[anchor, label.ref, 'lineSpacing', 0]]);
+  });
+
   it('uses the native Font for measured labels and respects word wrapping and fixed extents', () => {
     const tree = new DirectTree(anchor, send, metrics);
     const label = tree.scene.createChild('Label');
