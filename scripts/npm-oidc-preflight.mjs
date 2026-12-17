@@ -3,10 +3,8 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const repository = 'TantaWowa/hosanna-ui';
-const packageName = '@tantawowa/hosanna-ui';
+const imported = new Set(['supported-apis', 'eslint-plugin']);
 const audience = 'npm:registry.npmjs.org';
-const workflowRef = `${repository}/.github/workflows/release.yml@refs/heads/main`;
-const exchangeUrl = `https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/${encodeURIComponent(packageName)}`;
 const classifications = new Map([
   [400, 'bad-request'], [401, 'unauthorized'], [403, 'forbidden'],
   [404, 'package-or-trust-not-found'], [429, 'rate-limited'], [500, 'registry-error'],
@@ -21,7 +19,7 @@ function safeFailure(body) {
   };
 }
 
-function safeClaims(token) {
+function safeClaims(token, workflowRef) {
   let claims;
   try {
     const parts = token.split('.');
@@ -45,10 +43,15 @@ function safeClaims(token) {
  * API: https://api-docs.npmjs.com/#tag/OIDC
  * A successful exchange does not establish permission for direct publication.
  */
-export async function runNpmOidcPreflight({ env = process.env, fetchImpl = globalThis.fetch, log = console.log } = {}) {
+export async function runNpmOidcPreflight({ env = process.env, fetchImpl = globalThis.fetch, log = console.log, packageId } = {}) {
+  if (packageId !== undefined && !imported.has(packageId)) throw new Error('Unsupported npm OIDC preflight package.');
+  const packageName = packageId ? `@tantawowa/hosanna-${packageId}` : '@tantawowa/hosanna-ui';
+  const workflow = packageId ? 'monorepo-release.yml' : 'release.yml';
+  const workflowRef = `${repository}/.github/workflows/${workflow}@refs/heads/main`;
+  const exchangeUrl = `https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/${encodeURIComponent(packageName)}`;
   if (env.GITHUB_ACTIONS !== 'true' || env.GITHUB_REPOSITORY !== repository
     || env.GITHUB_REF !== 'refs/heads/main' || env.GITHUB_WORKFLOW_REF !== workflowRef) {
-    throw new Error('npm OIDC preflight requires the framework release.yml workflow on repository main.');
+    throw new Error(`npm OIDC preflight requires the ${workflow} workflow on repository main.`);
   }
   if (!env.ACTIONS_ID_TOKEN_REQUEST_URL || !env.ACTIONS_ID_TOKEN_REQUEST_TOKEN) {
     throw new Error('npm OIDC preflight requires GitHub Actions id-token: write permission.');
@@ -89,7 +92,7 @@ export async function runNpmOidcPreflight({ env = process.env, fetchImpl = globa
   if (typeof identity?.value !== 'string' || !identity.value) {
     throw new Error('npm OIDC preflight received no GitHub identity token.');
   }
-  log(JSON.stringify({ event: 'npm-oidc-identity', claims: safeClaims(identity.value) }));
+  log(JSON.stringify({ event: 'npm-oidc-identity', claims: safeClaims(identity.value, workflowRef) }));
   const exchanged = await request(exchangeUrl, 'POST', identity.value, 'registry-exchange', 201);
   // Match npm CLI's exchange contract: the token is required; response metadata
   // varies by registry deployment. npm publish obtains and validates its own token.
@@ -102,6 +105,6 @@ export async function runNpmOidcPreflight({ env = process.env, fetchImpl = globa
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  try { await runNpmOidcPreflight(); }
+  try { await runNpmOidcPreflight({ packageId: process.argv[2] }); }
   catch (error) { console.error(error.message); process.exitCode = 1; }
 }

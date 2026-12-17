@@ -115,6 +115,27 @@ same package again. If GitHub shows **Approve workflows to run** on the bot's PR
 approve the pending CI before reviewing and merging. All imported-package
 releases share one concurrency group.
 
+### Recover an interrupted npm upload
+
+The supported APIs and ESLint jobs check their npm trusted publisher before
+creating tags. If an upload still fails after tagging, keep the original tag,
+release branch, GitHub release and Actions artifact. Check npm first. When the
+exact version is already published, verify its integrity and finish only the
+bookkeeping PR.
+
+For a missing version, compare the retained tarball with the GitHub release
+asset, review its SHA256, and resolve the upload failure. For a patch or minor
+increment, dispatch `monorepo-release.yml` on `main` with the original package
+and bump, the current approved `source_sha`, the failed `recovery_run_id` and
+the tarball's `artifact_sha256`. Preview with `publish=false`. After verification,
+use the same inputs with `publish=true` and approve the protected run.
+
+Recovery checks the original workflow and its source, version-only commit,
+tag, branch, release asset and retained tarball. It refuses a duplicate or
+backwards release. It publishes the original bytes without rebuilding or
+retagging. After confirming the npm version and integrity, open or reuse the
+version-update PR from the existing `release/<id>/v<version>` branch.
+
 Before activating imported-package publication, configure npm trusted publishers
 for `TantaWowa/hosanna-ui`, `monorepo-release.yml`, environment `monorepo-release`.
 The framework package uses `release.yml` in the same environment.

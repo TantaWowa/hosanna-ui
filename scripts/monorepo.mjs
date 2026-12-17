@@ -162,10 +162,12 @@ function websiteOwned(file) {
   return file.startsWith('website/') || file === '.github/workflows/website.yml';
 }
 
+const packageReleaseScripts = ['scripts/monorepo-release.mjs', 'scripts/monorepo-release-recovery.mjs', 'scripts/npm-oidc-preflight.mjs'];
+
 export function selectPackages(changedFiles) {
   const selected = new Set();
   const consumers = new Set();
-  const integrationFiles = new Set(['monorepo.json', 'scripts/monorepo.mjs', 'scripts/monorepo-release.mjs', '.github/workflows/monorepo-ci.yml', '.github/workflows/monorepo-release.yml', '.nvmrc']);
+  const integrationFiles = new Set(['monorepo.json', 'scripts/monorepo.mjs', ...packageReleaseScripts, '.github/workflows/monorepo-ci.yml', '.github/workflows/monorepo-release.yml', '.nvmrc']);
   for (const file of changedFiles) {
     if (file.startsWith('templates/')) {
       selected.add('tools');
@@ -245,7 +247,7 @@ export function createPlan(changedFiles) {
       'scripts/monorepo.mjs', 'monorepo.json', '.github/workflows/monorepo-ci.yml', '.nvmrc',
     ].includes(file)),
     release_preview: changedFiles.some((file) => [
-      'scripts/monorepo.mjs', 'scripts/monorepo-release.mjs',
+      'scripts/monorepo.mjs', ...packageReleaseScripts,
       '.github/workflows/monorepo-ci.yml', '.github/workflows/monorepo-release.yml',
     ].includes(file)),
   };
