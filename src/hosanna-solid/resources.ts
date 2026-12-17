@@ -139,19 +139,42 @@ export function useTransition(): [Read<boolean>, typeof startTransition] {
   return [isPendingTransition, startTransition];
 }
 
-export function createResource(key: Read, load?: Handler, options?: Props): [
+type Fetcher = (source: unknown, context: { value: unknown; refetching: boolean }) => unknown;
+type Resource = Read & { hsInfo?: Read<Props> };
+
+export function hsResourceField(resource: Resource, key: string): unknown {
+  const info = resource.hsInfo;
+  if (!info) return undefined;
+  const current = info();
+  if (key === 'latest') return resource();
+  return current[key];
+}
+
+export function createResource(key: Fetcher, loadOrOptions?: Fetcher | Props, options?: Props): [
   Read, { refetch: () => void; mutate: (value: unknown) => unknown },
 ] {
-  const [value, write] = createSignal<unknown>(options?.initialValue);
+  const load = typeof loadOrOptions === 'function' ? loadOrOptions : undefined;
+  const initial = typeof loadOrOptions === 'object' ? loadOrOptions.initialValue : options?.initialValue;
+  const [value, write] = createSignal<unknown>(initial);
+  const [info, update] = createSignal<Props>({ state: initial === undefined ? 'unresolved' : 'ready', loading: false });
+  const resource = value as Resource;
+  resource.hsInfo = info;
   const [version, refresh] = createSignal(0);
   const refetch = () => refresh(previous => previous + 1);
+  const seen = { version: 0 };
   createEffect(() => {
-    version();
+    const attempt = version();
+    const refetching = attempt !== seen.version;
+    seen.version = attempt;
     const source = load ? hsInvoke(key, []) : true;
-    if (source === undefined) return;
-    if (typeof source === 'boolean' && !source) return;
+    if (source === undefined || (typeof source === 'boolean' && !source)) {
+      update({ state: 'unresolved', loading: false });
+      return;
+    }
     const request = { active: true };
     untrack(() => {
+      const previous = value();
+      update({ state: previous === undefined ? 'pending' : 'refreshing', loading: true });
       countPending(1);
       const release = () => {
         if (!request.active) return;
@@ -164,15 +187,19 @@ export function createResource(key: Read, load?: Handler, options?: Props): [
         batch(() => {
           release();
           write(() => data);
+          update({ state: 'ready', loading: false });
         });
       };
       const failed = (reason: unknown) => {
-        if (request.active) console.info('[solid] resource error', reason);
-        release();
+        if (!request.active) return;
+        batch(() => {
+          release();
+          update({ state: 'errored', loading: false, error: reason });
+        });
       };
       let data: unknown;
       try {
-        data = load ? hsInvoke(load, [source]) : hsInvoke(key, []);
+        data = hsInvoke(load ?? key, [source, { value: previous, refetching }]);
       } catch (error) {
         release();
         throw error;
@@ -199,7 +226,7 @@ export function createResource(key: Read, load?: Handler, options?: Props): [
       watch(task, observer);
     });
   });
-  return [value, { refetch, mutate: write }];
+  return [resource, { refetch, mutate: write }];
 }
 
 // Each continuation retains the cursor, never a reference back to itself.

@@ -5,10 +5,10 @@ import { unsupported, type Anchor } from './anchors.js';
 
 const primitives = new Set(['createSignal', 'createMemo', 'createEffect', 'createRoot', 'onCleanup', 'batch', 'untrack']);
 const transport = new Set(['hsFetch', 'hsWebGlobals', 'hsWebApi', 'hsTakeText', 'hsIterable', 'hsIsBlob']);
-const resources = new Set(['hsAfterTry', 'hsSequential', 'hsThen', 'hsPromise', 'hsAttempt', 'hsResolved', 'useTransition', 'startTransition', 'createResource']);
+const resources = new Set(['hsResourceField', 'hsAfterTry', 'hsSequential', 'hsThen', 'hsPromise', 'hsAttempt', 'hsResolved', 'useTransition', 'startTransition', 'createResource']);
 const hardware = new Set(['getDeviceInfo', 'getAppInfo', 'getAppMemoryMonitor', 'getHdmiStatus', 'scaleForDeviceResolution',
   'cecActiveSourceStateToString', 'whenFontReady', 'hsUnavailable', 'hsLogger']);
-const extensions = new Set(['createStore', 'useInput', 'setUncaughtExceptionHandler', 'enableExceptionTagging', 'createFontReady', 'getFontMeasure', 'useUiResolution', 'useLaunchConfig', 'onMount', 'createUniqueId', 'createSelector', 'on', 'createContext', 'useContext']);
+const extensions = new Set(['getSignalBeacon', 'createStore', 'useInput', 'setUncaughtExceptionHandler', 'enableExceptionTagging', 'createFontReady', 'getFontMeasure', 'useUiResolution', 'useLaunchConfig', 'onMount', 'createUniqueId', 'createSelector', 'on', 'createContext', 'useContext']);
 const special = new Set(['Show', 'For', 'Index', 'Match', 'Switch', 'Dynamic', 'ErrorBoundary', 'Suspense']);
 const literals = new Set([ts.SyntaxKind.TrueKeyword, ts.SyntaxKind.FalseKeyword, ts.SyntaxKind.NullKeyword, ts.SyntaxKind.NumericLiteral,
   ts.SyntaxKind.StringLiteral, ts.SyntaxKind.NoSubstitutionTemplateLiteral]);
@@ -48,13 +48,16 @@ function cellsOf(source: ts.SourceFile, checker: ts.TypeChecker) {
 }
 
 export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anchors: Anchor[], needs: Set<string>,
-  exported: string, localPath: (spec: string) => { name: string; path: string }, protectBoot = false, entry = false) {
+  exported: string, localPath: (spec: string) => { name: string; path: string }, protectBoot = false, entry = false, methods = new Set<string>()) {
   const cells = cellsOf(source, checker);
   const recursive = new Set<ts.Symbol>();
   const forward = new Map<ts.Block, Set<ts.Symbol>>();
   const reserved = new Map<ts.Symbol, string>();
   const externalCallbacks = new Set<string>();
   const storeReaders = new Set<ts.Symbol>();
+  const resourceReaders = new Set<ts.Symbol>();
+  let usesDate = false;
+  const componentParams = new Set<ts.Symbol>();
   const missing = new Set<string>();
   const headers = new Set<ts.Symbol>();
   const sdk = new Map<string, string>();
@@ -81,19 +84,38 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
     }
     return call(name, args);
   }
+  function isProps(n: ts.Identifier) {
+    return ['props', 'inputs', 'outputs'].includes(n.text) || componentParams.has(checker.getSymbolAtLocation(n)!);
+  }
+  function containsView(n: ts.Node): boolean {
+    return ts.isJsxElement(n) || ts.isJsxFragment(n) || ts.isJsxSelfClosingElement(n) ||
+      (!ts.isFunctionLike(n) && !!ts.forEachChild(n, containsView));
+  }
   function record(n: ts.Node) {
+    // A cell template, like any function component, can name its props parameter freely.
+    if (ts.isFunctionDeclaration(n) || ts.isArrowFunction(n) || ts.isFunctionExpression(n)) {
+      const name = ts.isVariableDeclaration(n.parent) ? n.parent.name : n.name;
+      const param = n.parameters[0]?.name;
+      if (name && ts.isIdentifier(name) && /^[A-Z]/.test(name.text) && param && ts.isIdentifier(param) &&
+          n.body && containsView(n.body)) {
+        const symbol = checker.getSymbolAtLocation(param);
+        if (symbol) componentParams.add(symbol);
+      }
+    }
     if (ts.isVariableDeclaration(n) && ts.isArrayBindingPattern(n.name) && n.initializer &&
-        ts.isCallExpression(n.initializer) && n.initializer.expression.getText() === 'createStore') {
+        ts.isCallExpression(n.initializer) && ['createStore', 'createResource'].includes(n.initializer.expression.getText())) {
       const first = n.name.elements[0];
       if (ts.isBindingElement(first)) {
         const sym = checker.getSymbolAtLocation(first.name);
-        if (sym) storeReaders.add(sym);
+        if (sym) (n.initializer.expression.getText() === 'createStore' ? storeReaders : resourceReaders).add(sym);
       }
     }
     if (ts.isIdentifier(n)) {
       const symbol = ts.isShorthandPropertyAssignment(n.parent) ? checker.getShorthandAssignmentValueSymbol(n.parent) : checker.getSymbolAtLocation(n);
-      const decl = symbol?.valueDeclaration;
-      if (symbol && decl && ts.isVariableDeclaration(decl) && ts.isIdentifier(decl.name) &&
+      const binding = symbol?.valueDeclaration;
+      const decl = binding && ts.isBindingElement(binding) && ts.isObjectBindingPattern(binding.parent) ?
+        binding.parent.parent : binding;
+      if (symbol && decl && ts.isVariableDeclaration(decl) && (ts.isIdentifier(decl.name) || ts.isObjectBindingPattern(decl.name)) &&
           decl.getSourceFile() === source && decl.pos > n.pos && ts.isVariableDeclarationList(decl.parent) &&
           decl.parent.declarations.length === 1 && ts.isVariableStatement(decl.parent.parent) && ts.isBlock(decl.parent.parent.parent)) {
         const scope = decl.parent.parent.parent;
@@ -103,7 +125,7 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
         forward.set(scope, names);
       }
     }
-    if (ts.isIdentifier(n) && /^(m|keys|next|run|stop|end|to|step|type|rem|in|goto|line|print|pos|tab|box|exit)$/i.test(n.text)) {
+    if (ts.isIdentifier(n) && /^(m|keys|entries|shift|match|repeat|next|run|stop|end|to|step|type|rem|in|goto|line|print|pos|tab|box|exit)$/i.test(n.text)) {
       const symbol = checker.getSymbolAtLocation(n);
       if (symbol?.valueDeclaration && (ts.isVariableDeclaration(symbol.valueDeclaration) ||
         ts.isParameter(symbol.valueDeclaration) || ts.isBindingElement(symbol.valueDeclaration) || ts.isFunctionDeclaration(symbol.valueDeclaration))) {
@@ -218,13 +240,28 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
       const symbol = ts.isShorthandPropertyAssignment(n.parent) ? checker.getShorthandAssignmentValueSymbol(n.parent) : checker.getSymbolAtLocation(n);
       return symbol && cells.has(symbol);
     }
+    function spreadsDictionary(p: ts.ObjectLiteralElementLike) {
+      if (!ts.isSpreadAssignment(p)) return false;
+      const declaration = ts.isIdentifier(p.expression) ? checker.getSymbolAtLocation(p.expression)?.valueDeclaration : undefined;
+      const value = declaration && ts.isVariableDeclaration(declaration) ? declaration.initializer : p.expression;
+      return value && ts.isCallExpression(value) && value.expression.getText() === 'Object.fromEntries';
+    }
     function visit(node: ts.Node): ts.VisitResult<ts.Node> {
+      if (ts.isObjectLiteralExpression(node) && node.properties.some(spreadsDictionary)) {
+        // HSC's default object spread creates a case-insensitive result.
+        const parts = node.properties.map(p => ts.isSpreadAssignment(p) ? expr(p.expression) :
+          f.createObjectLiteralExpression([ts.visitNode(p, visit, ts.isObjectLiteralElementLike)]));
+        return helper('hsMergeEntries', [f.createArrayLiteralExpression(parts)]);
+      }
       // The JS package reader uses file://pkg:/, while BrightScript accepts pkg:/ directly.
       if (ts.isStringLiteralLike(node) && node.text.includes('file://pkg:/')) {
         return str(node.text.replaceAll('file://pkg:/', 'pkg:/'));
       }
-      if (headers.size && ts.isSpreadElement(node) && ts.isArrayLiteralExpression(node.parent)) {
-        return f.updateSpreadElement(node, helper('hsIterable', [expr(node.expression)]));
+      if (ts.isSpreadElement(node) && ts.isArrayLiteralExpression(node.parent)) {
+        if (checker.getTypeAtLocation(node.expression).flags & ts.TypeFlags.StringLike) {
+          return f.updateSpreadElement(node, helper('hsCharacters', [expr(node.expression)]));
+        }
+        if (headers.size) return f.updateSpreadElement(node, helper('hsIterable', [expr(node.expression)]));
       }
       if (ts.isCatchClause(node) && node.variableDeclaration) {
         const original = node.variableDeclaration;
@@ -292,7 +329,8 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
       if (ts.isExpressionStatement(node) && ts.isVoidExpression(node.expression) && ts.isIdentifier(node.expression.expression)) return undefined;
       if (ts.isVariableStatement(node) && node.declarationList.declarations.length === 1) {
         const d = node.declarationList.declarations[0];
-        if (ts.isSourceFile(node.parent) && d.initializer && ts.isArrayBindingPattern(d.name)) {
+        if (d.initializer && ts.isArrayBindingPattern(d.name) &&
+            (ts.isSourceFile(node.parent) || d.name.elements.some(e => ts.isBindingElement(e) && ts.isObjectBindingPattern(e.name)))) {
           const binding = id('hsPair' + node.pos);
           const make = (name: ts.Identifier, value: ts.Expression, exported = false) =>
             f.createVariableStatement(exported ? node.modifiers : undefined, f.createVariableDeclarationList([
@@ -301,6 +339,18 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
           const parts = [make(binding, expr(d.initializer))];
           for (const [i, item] of d.name.elements.entries()) {
             if (ts.isOmittedExpression(item)) continue;
+            if (ts.isObjectBindingPattern(item.name)) {
+              const field = f.createElementAccessExpression(binding, i);
+              for (const part of item.name.elements) {
+                if (part.dotDotDotToken || !ts.isIdentifier(part.name)) unsupported(part, 'Nested tuple binding');
+                const key = part.propertyName ?? part.name;
+                const value = f.createElementAccessExpression(field, ts.isStringLiteral(key) ? key : str(key.getText()));
+                parts.push(make(id(reserved.get(checker.getSymbolAtLocation(part.name)!) ?? part.name.text),
+                  part.initializer ? f.createBinaryExpression(value, ts.SyntaxKind.QuestionQuestionToken, expr(part.initializer)) : value,
+                  true));
+              }
+              continue;
+            }
             if (!ts.isIdentifier(item.name) || item.dotDotDotToken) unsupported(item, 'Nested module binding');
             parts.push(make(id(reserved.get(checker.getSymbolAtLocation(item.name)!) ?? item.name.text),
               f.createElementAccessExpression(binding, i), true));
@@ -311,9 +361,11 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
           return d.initializer ? f.createExpressionStatement(f.createAssignment(expr(d.name), expr(d.initializer))) : undefined;
         }
         if (ts.isObjectBindingPattern(d.name) && d.initializer && d.name.elements.some(e =>
-          e.dotDotDotToken || e.propertyName || ts.isIdentifier(e.name) && reserved.has(checker.getSymbolAtLocation(e.name)!))) {
+          e.dotDotDotToken || e.propertyName || ts.isIdentifier(e.name) && (cell(e.name) || reserved.has(checker.getSymbolAtLocation(e.name)!)))) {
           const receiver = id('hsSource' + node.pos);
-          const declarations = [f.createVariableDeclaration(receiver, undefined, undefined, expr(d.initializer))];
+          const declare = (name: ts.Identifier, value: ts.Expression) => f.createVariableStatement(node.modifiers,
+            f.createVariableDeclarationList([f.createVariableDeclaration(name, undefined, undefined, value)], ts.NodeFlags.Const));
+          const statements: ts.Statement[] = [declare(receiver, expr(d.initializer))];
           const omitted: ts.Expression[] = [];
           for (const e of d.name.elements) {
             if (!ts.isIdentifier(e.name)) unsupported(e, 'Nested rest destructuring');
@@ -322,10 +374,11 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
             let value: ts.Expression = e.dotDotDotToken ? helper('hsExcept', [receiver, f.createArrayLiteralExpression(omitted)]) :
               f.createElementAccessExpression(receiver, name);
             if (e.initializer) value = f.createBinaryExpression(value, ts.SyntaxKind.QuestionQuestionToken, expr(e.initializer));
-            declarations.push(f.createVariableDeclaration(reserved.get(checker.getSymbolAtLocation(e.name)!) ?? e.name.text, undefined, undefined, value));
+            if (cell(e.name)) statements.push(f.createExpressionStatement(f.createAssignment(expr(e.name), value)));
+            else statements.push(declare(id(reserved.get(checker.getSymbolAtLocation(e.name)!) ?? e.name.text), value));
             omitted.push(name);
           }
-          return f.updateVariableStatement(node, node.modifiers, f.createVariableDeclarationList(declarations, ts.NodeFlags.Const));
+          return statements;
         }
         if (ts.isIdentifier(d.name) && d.initializer && recursive.has(checker.getSymbolAtLocation(d.name)!)) {
           const box = f.createObjectLiteralExpression([f.createPropertyAssignment('value', no())]);
@@ -367,6 +420,27 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
           /^(Error|TypeError|ArrayBuffer|g\.Blob)$/.test(node.right.getText())) {
         if (node.right.getText() === 'g.Blob') return helper('hsIsBlob', [expr(node.left)]);
         return helper('hsInstance', [expr(node.left), str(node.right.getText())]);
+      }
+      // HSC's dynamic equality compares two associative arrays structurally.
+      // Distinct focus IDs can both be empty objects and must retain identity.
+      if (ts.isBinaryExpression(node) && (node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+          node.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken) &&
+          !literals.has(node.left.kind) && !literals.has(node.right.kind) &&
+          node.left.getText() !== 'undefined' && node.right.getText() !== 'undefined') {
+        use('solid', 'solidValueEqual');
+        const compare = call('solidValueEqual', [expr(node.left), expr(node.right)]);
+        return node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ? compare :
+          f.createPrefixUnaryExpression(ts.SyntaxKind.ExclamationToken, compare);
+      }
+      if (ts.isConditionalExpression(node) && ts.isIdentifier(node.condition)) {
+        const declaration = checker.getSymbolAtLocation(node.condition)?.valueDeclaration;
+        const init = declaration && ts.isVariableDeclaration(declaration) ? declaration.initializer : undefined;
+        if (init && ts.isBinaryExpression(init) && (init.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
+            init.operatorToken.kind === ts.SyntaxKind.BarBarToken)) {
+          // A stored conjunction can be undefined. BrightScript requires a boolean in the emitted IF.
+          return f.updateConditionalExpression(node, call('Boolean', [expr(node.condition)]), node.questionToken,
+            expr(node.whenTrue), node.colonToken, expr(node.whenFalse));
+        }
       }
       if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.InKeyword) {
         return helper('hsHas', [expr(node.right), expr(node.left)]);
@@ -450,6 +524,10 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
         const symbol = checker.getShorthandAssignmentValueSymbol(node);
         if (symbol && reserved.has(symbol)) return f.createPropertyAssignment(node.name, id(reserved.get(symbol)!));
         if (cell(node.name)) return f.createPropertyAssignment(node.name, f.createPropertyAccessExpression(node.name, 'value'));
+        // An explicit key avoids a spurious HSC capture of a module function.
+        if (symbol?.valueDeclaration && ts.isFunctionDeclaration(symbol.valueDeclaration)) {
+          return f.createPropertyAssignment(node.name, node.name);
+        }
       }
       if (ts.isIdentifier(node)) {
         if (ts.isPropertyAccessExpression(node.parent) && node.parent.name === node ||
@@ -488,6 +566,19 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
       if (ts.isNewExpression(node) && ['ArrayBuffer', 'Uint8Array', 'Float64Array'].includes(node.expression.getText())) {
         return helper('hsBuffer', [str(node.expression.getText()), ...node.arguments?.map(expr) ?? []]);
       }
+      if (ts.isNewExpression(node) && node.expression.getText() === 'Date') {
+        // HSC's implicit Date conversion can miss the uninitialized hs-date module.
+        needs.add('hosanna:date');
+        usesDate = true;
+        const args = node.arguments?.map(expr);
+        const time = node.arguments?.[0];
+        if (args?.length === 1 && time && ts.isBinaryExpression(time) && time.operatorToken.kind === ts.SyntaxKind.AsteriskToken) {
+          // A dynamic 32-bit second count overflows before the date constructor receives it.
+          if (ts.isNumericLiteral(time.right) && time.right.text === '1000') args[0] = helper('hsEpochMillis', [expr(time.left)]);
+          else if (ts.isNumericLiteral(time.left) && time.left.text === '1000') args[0] = helper('hsEpochMillis', [expr(time.right)]);
+        }
+        return f.createNewExpression(id('HsDate'), undefined, args);
+      }
       if (ts.isNewExpression(node) && node.expression.getText() === 'Promise') return helper('hsPromise', node.arguments?.map(expr) ?? []);
       if (ts.isNewExpression(node) && node.expression.getText() === 'Map' && node.arguments?.length === 1 &&
           ts.isArrayLiteralExpression(node.arguments[0]) && ts.isVariableDeclaration(node.parent) &&
@@ -524,6 +615,12 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
             return f.createCallExpression(sourceFn, undefined, [expr(node.arguments[0])]);
           }
           if (sourceFn.name.text === 'includes') return helper('hsIncludes', [expr(sourceFn.expression), ...node.arguments.map(expr)]);
+          if (sourceFn.getText() === 'Object.fromEntries') return helper('hsFromEntries', node.arguments.map(expr));
+          if (sourceFn.name.text === 'lastIndexOf') return helper('hsLastIndexOf', [expr(sourceFn.expression), ...node.arguments.map(expr)]);
+          if (sourceFn.name.text === 'trimStart') {
+            const receiver = f.createAsExpression(expr(sourceFn.expression), f.createKeywordTypeNode(ts.SyntaxKind.StringKeyword));
+            return f.createCallExpression(f.createPropertyAccessExpression(receiver, 'trimStart'), undefined, []);
+          }
           if (sourceFn.getText() === 'Date.now') return helper('hsNow', []);
           if (sourceFn.getText() === 'globalThis.setTimeout') return helper('hsSetTimeout', node.arguments.map(expr));
           if (sourceFn.getText() === 'Promise.resolve') return helper('hsResolved', node.arguments.map(expr));
@@ -547,10 +644,14 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
         if (ts.isPropertyAccessExpression(sourceFn) &&
             /^(map|forEach|some|every|filter|findIndex|find|reduce|push|pop|splice|unshift|reverse|flatMap|sort|join|indexOf)$/.test(sourceFn.name.text)) {
           const array = f.createAsExpression(expr(sourceFn.expression), f.createArrayTypeNode(f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword)));
-          return f.createCallExpression(f.createPropertyAccessExpression(array, sourceFn.name), undefined, node.arguments.map(expr));
+          const method = ts.isOptionalChain(sourceFn) ?
+            f.createPropertyAccessChain(array, f.createToken(ts.SyntaxKind.QuestionDotToken), sourceFn.name) :
+            f.createPropertyAccessExpression(array, sourceFn.name);
+          return ts.isOptionalChain(sourceFn) ? f.createCallChain(method, node.questionDotToken, undefined, node.arguments.map(expr)) :
+            f.createCallExpression(method, undefined, node.arguments.map(expr));
         }
         if (ts.isPropertyAccessExpression(sourceFn) && !['console', 'logger'].includes(sourceFn.expression.getText()) &&
-            /^(abort|addEventListener|removeEventListener|throwIfAborted|resetScreen|x|dataIndex|open|isOpen|close|focusedId|isActive|hasFootprint|hasReturnFootprint|setFocus|isFocused|onFocus|onSelect|render|children|updateRows|resetRowPosition|setRowHeights|setNumRows|dispose|layoutCount|poolOps|txCounts|warmupComplete|focusedRow|focusedCol|focused|goTo|getTotal|row|col|getManifestValue|getRandomUUID|isConnected|isHdcpActive|getHdcpVersion|getTVPowerStatus|getMemoryLimitPercent|getChannelMemoryLimit|getChannelAvailableMemory|getTSHeapInfo|completeResume|completeSuspend|resumeParams|suspendParams|inputParams|voiceInputParams|updateVoiceInputStatus|run|load|createLibrary|setLoadStatusHandler|onEdgeReached|openBrand|openDetails|column|numCols|activeTab|contentReady|focusedRegion|isCovered|gridFocusChromeVisible|computeScrollY|computeFocusY|getRowY|pushScreen|popScreen|setScreen|getScreen|registerScreen|onScreenCovered|onScreenUncovered|getOneLineHeight|getOneLineWidth|getAscent|getDescent|getMaxAdvance|info|error)$/.test(sourceFn.name.text)) {
+            /^(focus|signal|abort|addEventListener|removeEventListener|throwIfAborted|resetScreen|x|dataIndex|open|isOpen|close|focusedId|isActive|hasFootprint|hasReturnFootprint|setFocus|isFocused|onFocus|onSelect|render|children|updateRows|resetRowPosition|setRowHeights|setNumRows|dispose|layoutCount|poolOps|txCounts|warmupComplete|focusedRow|focusedCol|focused|jumpTo|goTo|getTotal|row|col|getManifestValue|getRandomUUID|isConnected|isHdcpActive|getHdcpVersion|getTVPowerStatus|getMemoryLimitPercent|getChannelMemoryLimit|getChannelAvailableMemory|getTSHeapInfo|completeResume|completeSuspend|resumeParams|suspendParams|inputParams|voiceInputParams|updateVoiceInputStatus|run|load|createLibrary|setLoadStatusHandler|onEdgeReached|openBrand|openDetails|column|numCols|activeTab|contentReady|focusedRegion|isCovered|gridFocusChromeVisible|computeScrollY|computeFocusY|getRowY|pushScreen|popScreen|setScreen|getScreen|registerScreen|onScreenCovered|onScreenUncovered|getOneLineHeight|getOneLineWidth|getAscent|getDescent|getMaxAdvance|info|error)$/.test(sourceFn.name.text)) {
           return helper('hsInvoke', [expr(sourceFn), f.createArrayLiteralExpression(node.arguments.map(expr))]);
         }
         if (ts.isIdentifier(sourceFn) && ['createSignal', 'createMemo'].includes(sourceFn.text) && sdk.has(sourceFn.text)) {
@@ -562,19 +663,51 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
           }
           return helper('hsLog', node.arguments.map(expr));
         }
+        if (ts.isPropertyAccessExpression(sourceFn) && methods.has(sourceFn.name.text) &&
+            !['Math', 'Object', 'Array', 'JSON', 'Number', 'console', 'logger'].includes(sourceFn.expression.getText()) &&
+            !(ts.isIdentifier(sourceFn.expression) && isProps(sourceFn.expression))) {
+          // A callable signature lets HSC preserve the receiver for native methods
+          // and use closure dispatch for function-valued members on plain objects.
+          const dynamic = f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword);
+          const params = node.arguments.map((_, i) => f.createParameterDeclaration(undefined, undefined, 'a' + i, undefined, dynamic));
+          const method = f.createPropertySignature(undefined, sourceFn.name, undefined, f.createFunctionTypeNode(undefined, params, dynamic));
+          const receiver = f.createAsExpression(expr(sourceFn.expression), f.createTypeLiteralNode([method]));
+          const fn = ts.isOptionalChain(sourceFn) ?
+            f.createPropertyAccessChain(receiver, f.createToken(ts.SyntaxKind.QuestionDotToken), sourceFn.name) :
+            f.createPropertyAccessExpression(receiver, sourceFn.name);
+          return ts.isOptionalChain(node) ? f.createCallChain(fn, node.questionDotToken, undefined, node.arguments.map(expr)) :
+            f.createCallExpression(fn, undefined, node.arguments.map(expr));
+        }
         const local = ts.isIdentifier(sourceFn) && checker.getSymbolAtLocation(sourceFn)?.valueDeclaration;
         const parameterCall = local && (ts.isParameter(local) || ts.isBindingElement(local) ||
           (ts.isVariableDeclaration(local) && (!local.initializer || (!ts.isFunctionExpression(local.initializer) && !ts.isArrowFunction(local.initializer)))));
         if (ts.isIdentifier(sourceFn) && (externalCallbacks.has(sourceFn.text) || cell(sourceFn) || parameterCall) ||
           ts.isPropertyAccessExpression(sourceFn) && ts.isIdentifier(sourceFn.expression) &&
-          ['props', 'outputs', 'inputs'].includes(sourceFn.expression.text)) {
+          isProps(sourceFn.expression)) {
           return helper('hsInvoke', [expr(sourceFn), f.createArrayLiteralExpression(node.arguments.map(expr))]);
         }
       }
+      if (ts.isPropertyAccessExpression(node) && node.name.text === 'length' &&
+          !(ts.isBinaryExpression(node.parent) && node.parent.left === node && node.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken) &&
+          (checker.getTypeAtLocation(node.expression).flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown))) {
+        return helper('hsLength', [expr(node.expression)]);
+      }
       if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) {
         const object = node.expression.text;
+        if (resourceReaders.has(checker.getSymbolAtLocation(node.expression)!) &&
+            ['loading', 'state', 'latest', 'error'].includes(node.name.text)) {
+          return f.createAsExpression(helper('hsResourceField', [expr(node.expression), str(node.name.text)]),
+            f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword));
+        }
+        if (node.parent && ts.isBinaryExpression(node.parent) && node.parent.left === node &&
+            node.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken && !cell(node.expression)) {
+          const local = checker.getSymbolAtLocation(node.expression)?.valueDeclaration;
+          if (local && ts.isVariableDeclaration(local) && local.initializer && ts.isCallExpression(local.initializer)) {
+            return f.createPropertyAccessExpression(f.createAsExpression(expr(node.expression), f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword)), node.name);
+          }
+        }
         if (object === 'Symbol' && node.name.text === 'iterator') return str('@@iterator');
-        if (['props', 'inputs', 'outputs'].includes(object)) return helper('hsRead', [node.expression, str(node.name.text)]);
+        if (isProps(node.expression)) return helper('hsRead', [node.expression, str(node.name.text)]);
         if (sdk.get(object) === 'RemoteKey') {
           const name = node.name.text;
           return str(name === 'Select' ? 'OK' : name.charAt(0).toLowerCase() + name.slice(1));
@@ -599,7 +732,7 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
         '  return hsMount(host, ' + a.fn + ', ' + JSON.stringify(a.inputs) + ', ' + JSON.stringify(a.outputs) + ');\n}';
     });
     for (const name of helpers) use(transport.has(name) ? 'fetch' : hardware.has(name) ? 'device' : resources.has(name) ? 'resources' :
-      ['hsLog', 'hsRead', 'hsInvoke', 'hsSharedCell', 'hsGlobals', 'hsExcept', 'hsBuffer', 'hsSlice', 'hsAppend', 'hsNow', 'hsLast', 'hsIncrement', 'hsHas', 'hsInstance', 'hsIncludes', 'hsNumeric'].includes(name) ? 'properties' : 'bindings', name);
+      ['hsLog', 'hsRead', 'hsInvoke', 'hsSharedCell', 'hsGlobals', 'hsExcept', 'hsBuffer', 'hsSlice', 'hsAppend', 'hsEpochMillis', 'hsNow', 'hsLast', 'hsIncrement', 'hsHas', 'hsInstance', 'hsIncludes', 'hsNumeric', 'hsFromEntries', 'hsMergeEntries', 'hsCharacters', 'hsLastIndexOf', 'hsLength'].includes(name) ? 'properties' : 'bindings', name);
     if (imports.has('device')) needs.add('hosanna:device');
     if (imports.has('resources')) needs.add('hosanna:resources');
     if (imports.has('fetch')) {
@@ -608,6 +741,7 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
     }
     const prefix = [...imports].map(([mod, names]) =>
       'import { ' + [...names].sort().join(', ') + ' } from "@hs-src/hosanna-solid/' + mod + '";');
+    if (usesDate) prefix.push('import { HsDate } from "@hs-src/hosanna-bridge-core/hs-date";');
     if (protectBoot && !entry) glue.push('export function hsLoad_' + exported + '(): void {}');
     if (protectBoot && entry) {
       const calls: string[] = [];

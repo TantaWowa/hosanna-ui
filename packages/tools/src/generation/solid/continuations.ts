@@ -25,9 +25,48 @@ export const lowerAsync: ts.TransformerFactory<ts.SourceFile> = context => {
     if (ts.isReturnStatement(node) || ts.isBreakStatement(node) || ts.isContinueStatement(node)) return node;
     return ts.forEachChild(node, loopExit);
   }
+  function unwrap(value?: ts.Expression) {
+    while (value && ts.isParenthesizedExpression(value)) value = value.expression;
+    return value;
+  }
+
+  // A nested choice must also keep its requests inside the selected arm.
+  function choose(value: ts.ConditionalExpression, join?: string): ts.IfStatement {
+    const branch = (arm: ts.Expression) => {
+      const inner = unwrap(arm);
+      if (inner && ts.isConditionalExpression(inner) && !firstAwait(inner.condition)) {
+        return f.createBlock([choose(inner, join)], true);
+      }
+      return resume([f.createReturnStatement(join ? call(join, [arm]) : arm)]);
+    };
+    return f.createIfStatement(value.condition, branch(value.whenTrue), branch(value.whenFalse));
+  }
+
   function resume(list: readonly ts.Statement[]): ts.Block {
     const before: ts.Statement[] = [];
     for (const [i, statement] of list.entries()) {
+      // Evaluate only the chosen branch. Pulling its first await out of a
+      // conditional would issue a request even on a cache hit. Share one
+      // continuation so consecutive lookups don't duplicate the entire tail.
+      const decl = ts.isVariableStatement(statement) && statement.declarationList.declarations.length === 1
+        ? statement.declarationList.declarations[0] : undefined;
+      const value = unwrap(ts.isReturnStatement(statement) ? statement.expression : decl?.initializer);
+      if (value && ts.isConditionalExpression(value) && !firstAwait(value.condition) && firstAwait(value)) {
+        if (!decl || !ts.isVariableStatement(statement)) {
+          before.push(choose(value));
+          return f.createBlock(before, true);
+        }
+        const join = 'hsChoose' + (++sequence);
+        const selected = id('hsSelected' + sequence);
+        const bind = f.updateVariableStatement(statement, statement.modifiers, f.updateVariableDeclarationList(
+          statement.declarationList, [f.updateVariableDeclaration(decl, decl.name, decl.exclamationToken, decl.type, selected)]));
+        const continuation = arrow(resume([bind, ...list.slice(i + 1)]), selected);
+        before.push(f.createVariableStatement(undefined, f.createVariableDeclarationList([
+          f.createVariableDeclaration(join, undefined, undefined, continuation),
+        ], ts.NodeFlags.Const)));
+        before.push(choose(value, join));
+        return f.createBlock(before, true);
+      }
       if (ts.isForOfStatement(statement) && statement.awaitModifier) unsupported(statement, 'Async iteration is unsupported');
       if (ts.isForOfStatement(statement) && firstAwait(statement.statement) && ts.isVariableDeclarationList(statement.initializer)) {
         const source = statement.statement;

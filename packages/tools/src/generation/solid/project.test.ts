@@ -62,6 +62,19 @@ describe('generate:solid --project', () => {
     expect(readFileSync(component, 'utf8')).toBe(button);
   });
 
+  it('keeps cache misses conditional and emits a single tail for successive awaits', () => {
+    const cached = button.replace('if (props.focused) {', `
+      const first = props.focused ? 1 : await fetch('pkg:/first');
+      const second = first ? await fetch('pkg:/second') : 2;
+      if (second) {`);
+    writeFileSync(component, cached);
+    generateSolidProject(entry, out);
+    const code = readFileSync(join(out, 'app/Choice.ts'), 'utf8');
+    expect(code.match(/Finished/g)).toHaveLength(1);
+    expect(code.match(/hsFetch\(/g)).toHaveLength(3);
+    expect(code).toMatch(/if \([^{}]+focused[^{}]*\) \{[^{}]+\}\s*else \{[^{}]+hsFetch\(["']pkg:\/first/);
+  });
+
   it('diagnoses unsupported async control flow instead of emitting a suspended loop as synchronous code', () => {
     writeFileSync(component, button.replace('if (props.focused)', 'while (props.focused)'));
     expect(() => generateSolidProject(entry, out)).toThrow(/Choice.tsx:\d+:\d+ Unsupported await in WhileStatement/);

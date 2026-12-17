@@ -20,6 +20,21 @@ The pinned SDK commit is `a2e44aae8b2b214572fd700a053f9537a293df68`. The builder
 
 Each target has its own new working directory, ZIP and JSON report in `test-results/solid-catalog/` or the directory specified by `SOLID_OUTPUT`. A slash in a target name becomes a dash in output filenames. A failed build returns nonzero. Use a fresh output folder when collecting evidence to prevent stale ZIPs from being mistaken for successful builds.
 
+### Try an external Solid project
+
+Use a trusted, local project with one entry at `src/index.ts` or `src/index.tsx` and one Scene declared in XML. After the bootstrap above, run
+
+```sh
+export SOLID_OUTPUT="$(mktemp -d)"
+node test/solid-catalog/build.mjs ../rsg-sdk --app ../my-roku-project
+```
+
+The harness writes `external-app.json`, `external-app.zip` and a staging directory. The JSON lists reachable source files and required adapters. Retain the directory to inspect `src/solid/app`, the emitted BrightScript and source maps. The conventional launcher supplies input delivery and a launch beacon. Append `--app-launch-beacon` if the application already signals `AppLaunchComplete` after its first screen loads.
+
+Stage the app's own XML and BrightScript in `src/compiled-components` or `pkg/components`. The harness includes images, fonts and data from their usual `pkg` folders. It does not run the upstream build, reproduce the project's manifest, copy arbitrary root files or provision service credentials. Inspect any native components and data before deploying. Keep private sources, configuration, archives and recordings outside the framework repository.
+
+### Inspect generation
+
 To inspect only the generation step, run
 
 ```sh
@@ -55,6 +70,13 @@ The recorded procedure includes the following paths.
 | DCL | Sideload both libraries, then the host. Load all four host/library combinations and unload the four views. Both libraries reached ready in both hosts. The SDK’s BrightScript host reports two failed statuses when it clears the library names on unload. The four views disappeared. Libraries cannot launch directly. |
 
 Reserve a physical target through Device Deck before any device operation. Use the leased target for installation, remote input and capture. Release the lease even after failure. Do not select a device by a configured address alone.
+
+## Application compatibility
+
+- The opt-in adapter handles lazy props on function components, keyed `Show`, list children in layouts and content nodes, nested helpers and common destructured resource actions. The resource accessor exposes `loading`, `state`, `latest` and `error`. Changing the source or disposing the owner releases the previous listener. A refresh can keep the last successful value visible.
+- Conditional declarations such as `const data = cached ? cached : await load()` call only the chosen branch. The adapter uses continuations and explicit capture records. Local declarations become closures at their declaration site. Put direct calls after the declaration. Arbitrary JavaScript evaluation order around an embedded await is outside this subset.
+- Focus can be requested before the view mounts. A native node that gained focus gives it back to its anchor on cleanup. Grid handles support position changes and selection, and held keys repeat discrete steps until release, focus loss or disposal. Repeat timing is independent of animation.
+- The Video and Audio adapters expose playback controls. Position and duration events use milliseconds while `seekTo` takes seconds. Device validation needs both remote input and a visible playback state. A silent recording cannot establish audio quality.
 
 ## Limits and next work
 

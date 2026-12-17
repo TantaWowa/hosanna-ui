@@ -19,6 +19,8 @@ interface Entry {
   parent?: Entry;
   children: Entry[];
   current: Read<Entry | undefined>;
+  pending: Read;
+  request: (value?: unknown) => void;
   choose: (value?: Entry) => void;
   active: () => boolean;
   activate: (value: boolean) => void;
@@ -67,7 +69,9 @@ function activate(item: Entry, active: boolean) {
   if (selected) activate(selected, active);
 }
 
-function selectEntry(parent: Entry, item?: Entry) {
+function selectEntry(parent: Entry, item?: Entry, pending?: unknown) {
+  const request = parent.request;
+  request(pending);
   const current = parent.current;
   const old = current();
   if (solidValueEqual(old, item)) return;
@@ -78,10 +82,28 @@ function selectEntry(parent: Entry, item?: Entry) {
   if (item && active()) activate(item, true);
 }
 
+// A queued target can mount disabled, and the previous sibling of a
+// dismissed panel can also be disabled. Prefer the previous eligible entry.
+function focusCandidate(parent: Entry, start: number): Entry | undefined {
+  const children = parent.children;
+  for (let i = start; i >= 0; i--) {
+    if (eligible(children[i])) return children[i];
+  }
+  for (let i = start + 1; i < children.length; i++) {
+    if (eligible(children[i])) return children[i];
+  }
+  return undefined;
+}
+
 function attach(parent: Entry, entry: Entry) {
   parent.children.push(entry);
   const current = parent.current;
-  if (eligible(entry) && (!current() || solidValueEqual(entry.id, hsRead(parent.props, 'initialFocus')))) {
+  const pending = parent.pending;
+  const target = pending();
+  // A handler can request focus while the branch that owns it is queued to mount.
+  if (target !== undefined) {
+    if (solidValueEqual(entry.id, target)) selectEntry(parent, focusCandidate(parent, parent.children.length - 1));
+  } else if (eligible(entry) && (!current() || solidValueEqual(entry.id, hsRead(parent.props, 'initialFocus')))) {
     selectEntry(parent, entry);
   }
   onCleanup(() => {
@@ -89,7 +111,7 @@ function attach(parent: Entry, entry: Entry) {
     if (where < 0) return;
     parent.children.splice(where, 1);
     if (solidValueEqual(current(), entry)) {
-      selectEntry(parent, parent.children[Math.min(where, parent.children.length - 1)]);
+      selectEntry(parent, focusCandidate(parent, where - 1));
     }
     entry.parent = undefined;
     entry.target = undefined;
@@ -101,7 +123,8 @@ function createEntry(props: Props, root: boolean): Entry {
   const id = hsRead(props, 'focusId') ?? {};
   const [active, setActive] = createSignal(!parent);
   const [current, choose] = createSignal<Entry>();
-  const entry: Entry = { parent, id, props, active, activate: setActive, current, choose, children: [] };
+  const [pending, request] = createSignal<unknown>();
+  const entry: Entry = { parent, id, props, active, activate: setActive, current, choose, pending, request, children: [] };
   if (parent) untrack(() => { attach(parent, entry); });
   return entry;
 }
@@ -222,12 +245,22 @@ export function useFocusable(props: Props = {}) {
     const current = parent.current;
     return solidValueEqual(current(), entry) && !isFocused();
   };
-  return { ref, isFocused, hasFootprint: footprint, hasReturnFootprint: footprint };
+  const focus = () => {
+    const parent = entry.parent;
+    if (!parent || !eligible(entry)) return false;
+    selectEntry(parent, entry);
+    return true;
+  };
+  return { ref, focus, isFocused, hasFootprint: footprint, hasReturnFootprint: footprint };
 }
 
 function setTarget(entry: Entry, id: unknown) {
   const item = childOf(entry, id);
-  if (!item || !eligible(item)) return false;
+  if (!item) {
+    selectEntry(entry, undefined, id);
+    return false;
+  }
+  if (!eligible(item)) return false;
   selectEntry(entry, item);
   return true;
 }
@@ -239,7 +272,8 @@ export function useFocusActions() {
   const focusedId = () => {
     const current = entry.current;
     const selected = current();
-    return selected?.id;
+    const pending = entry.pending;
+    return selected ? selected.id : pending();
   };
   const isActive = entry.active;
   const hasReturnFootprint = () => !isActive() && focusedId() !== undefined;

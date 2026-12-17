@@ -1,4 +1,4 @@
-import type { ISGRODateTime } from '@hs-src/hosanna-bridge-core/brs-api';
+import type { ISGIAssociativeArray, ISGRODateTime, roLongInteger } from '@hs-src/hosanna-bridge-core/brs-api';
 import type { ISGNNode } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 
 const mountScope: { app?: ISGNNode } = {};
@@ -92,9 +92,13 @@ export function hsLast<T>(_first: unknown, last: T) {
   return last;
 }
 
+export function hsEpochMillis(seconds: number) {
+  return seconds * (1000 as roLongInteger);
+}
+
 export function hsNow() {
   const clock = CreateObject<ISGRODateTime>('roDateTime');
-  return clock.AsSeconds() * 1000.0 + clock.GetMilliseconds();
+  return hsEpochMillis(clock.AsSeconds()) + clock.GetMilliseconds();
 }
 
 export function hsIncrement(cell: { value: number }, amount: number, prefix: boolean) {
@@ -121,9 +125,74 @@ export function hsIncludes(input: string | unknown[], search: unknown, offset = 
   return array.indexOf(search, offset) >= 0;
 }
 
+// After SDK types are stripped, HSC cannot choose Len vs Count or the two
+// lastIndexOf implementations for a dynamic receiver. Narrow at the boundary.
+export function hsLength(value: string | unknown[]): number | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value === 'string') return value.length;
+  return (value as unknown[]).length;
+}
+
+export function hsLastIndexOf(value: string | unknown[], search: unknown, position?: number): number {
+  if (typeof value === 'string') {
+    // A negative string position clamps to zero. An empty match may sit
+    // after the last character, beyond the range of HSC's reverse scan.
+    const start = Math.max(0, Math.min(value.length, position ?? value.length));
+    const needle = String(search);
+    if (needle.length === 0) return start;
+    return value.lastIndexOf(needle, start);
+  }
+  const list = value as unknown[];
+  const last = list.length - 1;
+  if (last < 0) return -1;
+  const index = Math.min(position ?? last, last);
+  if (index < -list.length) return -1;
+  return list.lastIndexOf(search, index);
+}
+
+export function hsCharacters(text: string): string[] {
+  const chars: string[] = [];
+  for (let i = 0; i < text.length; i++) chars.push(text.charAt(i));
+  return chars;
+}
+
+// Literal input handlers can differ only in letter case. Limit this mode to
+// user dictionaries. Native SceneGraph fields retain their normal lookup rules.
+function dictionary(): Props {
+  const result: Props = {};
+  if (__ROKU__) (result as unknown as ISGIAssociativeArray).SetModeCaseSensitive();
+  return result;
+}
+
+export function hsMergeEntries(parts: Props[]): Props {
+  const result = dictionary();
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    if (!part) continue;
+    const keys = Object.keys(part);
+    for (let j = 0; j < keys.length; j++) result[keys[j]] = part[keys[j]];
+  }
+  return result;
+}
+
+export function hsFromEntries(pairs: unknown[][]): Props {
+  const values = dictionary();
+  for (let i = 0; i < pairs.length; i++) {
+    const pair = pairs[i];
+    values[String(pair[0])] = pair[1];
+  }
+  return values;
+}
+
 export function hsNumeric(kind: string, value: unknown, radix = 10) {
   if (kind === 'parseInt') {
     return parseInt(value as string, radix) || 0;
+  }
+  if (__ROKU__) {
+    // HSC 1.58 uses ToInt for digit strings, which truncates epoch milliseconds.
+    if (typeof value === 'string' && value.length >= 10 && /^-?[1-9]\d{9,15}$/.test(value)) {
+      return JSON.parse(value) as number;
+    }
   }
   return Number(value) || 0;
 }
