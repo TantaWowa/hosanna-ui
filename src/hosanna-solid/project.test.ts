@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { batch, createEffect, createMemo, createRoot, createSignal, onCleanup, untrack } from './solid';
 import { createResource, hsPromise, hsResourceField, hsResolved, hsSequential, hsThen, useTransition } from './resources';
 import { hsTakeText, hsWebApi, hsWebGlobals } from './fetch';
+import { boundary, useFocusActions, useFocusable } from './navigation';
 
 function deferred() {
   let resolve!: (value?: unknown) => void;
@@ -11,6 +12,29 @@ function deferred() {
 }
 
 describe('Solid project lifetimes', () => {
+  it('skips disabled targets when a pending request mounts and when a screen closes', () => {
+    const stop = createRoot(dispose => {
+      boundary('RootFocusBoundary', {}, () => {
+        const focus = useFocusActions();
+        const button = useFocusable({ focusId: 'button' });
+        focus.setFocus('disabled');
+        const disabled = useFocusable({ focusId: 'disabled', canReceiveFocus: () => false });
+        const afterMount = focus.focusedId();
+        const close = createRoot(remove => {
+          useFocusable({ focusId: 'panel' }).focus();
+          return remove;
+        });
+        expect(focus.focusedId()).toBe('panel');
+        close();
+        expect([afterMount, focus.focusedId()]).toEqual(['button', 'button']);
+        expect(button.isFocused()).toBe(true);
+        expect(disabled.isFocused()).toBe(false);
+      });
+      return dispose;
+    });
+    stop();
+  });
+
   it('switches dependencies and detaches replaced effects and roots', () => {
     const [primary, select] = createSignal(true);
     const [first, setFirst] = createSignal(1);

@@ -82,6 +82,19 @@ function selectEntry(parent: Entry, item?: Entry, pending?: unknown) {
   if (item && active()) activate(item, true);
 }
 
+// A queued target can mount disabled, and the previous sibling of a
+// dismissed panel can also be disabled. Prefer the previous eligible entry.
+function focusCandidate(parent: Entry, start: number): Entry | undefined {
+  const children = parent.children;
+  for (let i = start; i >= 0; i--) {
+    if (eligible(children[i])) return children[i];
+  }
+  for (let i = start + 1; i < children.length; i++) {
+    if (eligible(children[i])) return children[i];
+  }
+  return undefined;
+}
+
 function attach(parent: Entry, entry: Entry) {
   parent.children.push(entry);
   const current = parent.current;
@@ -89,7 +102,7 @@ function attach(parent: Entry, entry: Entry) {
   const target = pending();
   // A handler can request focus while the branch that owns it is queued to mount.
   if (target !== undefined) {
-    if (solidValueEqual(entry.id, target)) selectEntry(parent, entry);
+    if (solidValueEqual(entry.id, target)) selectEntry(parent, focusCandidate(parent, parent.children.length - 1));
   } else if (eligible(entry) && (!current() || solidValueEqual(entry.id, hsRead(parent.props, 'initialFocus')))) {
     selectEntry(parent, entry);
   }
@@ -98,7 +111,7 @@ function attach(parent: Entry, entry: Entry) {
     if (where < 0) return;
     parent.children.splice(where, 1);
     if (solidValueEqual(current(), entry)) {
-      selectEntry(parent, parent.children[Math.max(0, where - 1)]);
+      selectEntry(parent, focusCandidate(parent, where - 1));
     }
     entry.parent = undefined;
     entry.target = undefined;
