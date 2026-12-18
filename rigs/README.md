@@ -91,6 +91,26 @@ focus and state intact. Open and close the panel once more. The final
 npm --prefix test/rigs run test:journeys:web -- navigation/solid-navigation.test.ts
 ```
 
+## Solid Cells
+
+Open **Data → Solid Cells** or launch with
+`defaultSpringboardRig=Solid%20Cells&contentId=TRIP`. The
+[host](src/hosanna-ui-examples/rigs/solid/SolidCellsRig.ts) passes its
+CollectionView state to `mountSolidCollection` while the [TSX screen](solid/Cells.tsx)
+renders under its album provider. The row's `cellSettingsKey` names the
+template. A card reads its current `item`, `row`, `col`, `width`, `height`
+and `focused()` through JSX. Selection remains a CollectionView event.
+
+Press **Play** to revise A0 to Paris II and start a request. Hold **Right**
+past the first five cards, release, reverse with **Left** and press **OK**
+while A0 is offscreen. The selection should match the focused card even as
+A0's late request settles. Repeat on the other row. **Back** shows the
+mounted card, active focus subscription and stale result counts, all zero.
+
+```bash
+npm --prefix test/rigs run test:journeys:web -- collection/solid-cells.test.ts
+```
+
 ## Solid Tabs
 
 Open **Data → Solid Tabs** or launch with
