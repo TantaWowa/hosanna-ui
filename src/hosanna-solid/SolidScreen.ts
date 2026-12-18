@@ -9,8 +9,14 @@ import type { BaseApp } from '@hs-src/hosanna-ui/lib/BaseApp';
 import { state, view } from '@hs-src/hosanna-ui/lib/decorators';
 import type { IAggregateView } from '@hs-src/hosanna-ui/views/aggregate-views/IAggregateView';
 import { BaseView } from '@hs-src/hosanna-ui/views/lib/BaseView';
+import type { ViewState, ViewStruct } from '@hs-src/hosanna-ui/views/lib/view-api';
 import { hsSetTimeout, mountHostedSolid, type SolidKeyHandler, type SolidScreenComponent } from './host';
-import { onCleanup } from './solid';
+import { createEffect, onCleanup, untrack } from './solid';
+
+interface HostedView {
+  view: BaseView<ViewState>;
+  slot: ISGNGroup;
+}
 
 interface ScreenMount {
   group: ISGNGroup;
@@ -18,6 +24,8 @@ interface ScreenMount {
   revision: number;
   released?: boolean;
   onKey?: SolidKeyHandler;
+  children?: Record<string, HostedView>;
+  focused?: HostedView;
   dispose?: () => void;
 }
 
@@ -46,13 +54,65 @@ export class SolidScreenView extends BaseView<SolidScreenState> {
       screen: {
         launchArgs: app.launchArgs,
         onKey: handler => { if (!mount.released) mount.onKey = handler; },
-        dismiss: options => { if (mount.active && this.isFocused) this.dismiss(options); },
+        dismiss: options => { if (mount.active && (this.isFocused || this.isInFocusChain())) this.dismiss(options); },
       },
       requestFocus: node => this.deferFocus(mount, node),
+      mountView: (struct, active) => this.mountView(mount, struct, active),
     });
     // A component can close synchronously while mounting.
     if (mount.released) dispose();
     else mount.dispose = dispose;
+  }
+
+  private mountView(mount: ScreenMount, struct: ViewStruct<ViewState>, active: () => boolean): ISGNGroup {
+    const view = this.buildView(struct, this) as BaseView<ViewState>;
+    this.instancePool.release(struct);
+    const slot = CreateObject<ISGNGroup>('roSGNode', 'Group');
+    const child = { view, slot };
+    if (!mount.children) mount.children = {};
+    const children = mount.children;
+    children[view._hid] = child;
+    if (view.renderer) slot.appendChild(view.renderer);
+    // Only the active SDK focus branch should get first refusal on remote keys.
+    createEffect(() => {
+      const selected = active();
+      untrack(() => {
+        if (selected) {
+          mount.focused = child;
+          if (mount.active && this.isInFocusChain()) this.focusManager.setFocus(view);
+        } else if (mount.focused?.view._hid === view._hid) {
+          mount.focused = undefined;
+          if (mount.active && view.isInFocusChain()) this.focusManager.setFocus(this);
+        }
+      });
+    });
+    onCleanup(() => {
+      if (mount.focused?.view._hid === view._hid) mount.focused = undefined;
+      delete children[view._hid];
+      view.release();
+    });
+    return slot;
+  }
+
+  protected override onChildrenChanged(forced = false): void {
+    // Removing the focused slot must not hand keys to the first (possibly covered) sibling.
+    if (forced && this.mount?.active) this.focusManager.setFocus(this.mount.focused?.view ?? this);
+  }
+
+  protected override onDidFocus(): void {
+    const focused = this.mount?.focused;
+    if (focused && this.mount?.active) this.focusManager.setFocus(focused.view);
+  }
+
+  override wakeView(): void {
+    super.wakeView();
+    // The JSX slot survives hibernation but the child's pooled renderer changes.
+    if (this.mount?.children) {
+      for (const id in this.mount.children) {
+        const child = this.mount.children[id];
+        if (child.view.renderer) child.slot.appendChild(child.view.renderer);
+      }
+    }
   }
 
   private deferFocus(mount: ScreenMount, node: ISGNNode): void {
@@ -67,7 +127,7 @@ export class SolidScreenView extends BaseView<SolidScreenState> {
 
   override onInputEvent(event: HsInputEvent): void {
     const handler = this.mount?.onKey;
-    if (this.mount?.active && this.isFocused && handler && (event.isKeyPress || event.isKeyRelease) && handler(event.key, event.isKeyPress === true)) {
+    if (this.mount?.active && (this.isFocused || this.isInFocusChain()) && handler && (event.isKeyPress || event.isKeyRelease) && handler(event.key, event.isKeyPress === true)) {
       event.preventDefault = true;
       return;
     }
