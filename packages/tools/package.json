@@ -121,6 +121,8 @@
   "devDependencies": {
     "@release-it/conventional-changelog": "^11.0.1",
     "@roku-sdk/components": "2.20.0",
+    "@roku-sdk/flex-grid": "2.20.0",
+    "@roku-sdk/rsg-ts": "2.20.0",
     "@roku-sdk/solid": "2.20.0",
     "@tantawowa/hosanna-eslint-plugin": "^2.1.0",
     "@types/node": "^24.5.2",

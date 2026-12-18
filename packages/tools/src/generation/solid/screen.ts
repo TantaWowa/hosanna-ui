@@ -8,6 +8,11 @@ const navigation = new Set([
   'ScreenControllerContext', 'ScreenControllerProvider', 'RootFocusBoundary', 'FocusBoundary',
   'useFocusActions', 'useFocusable', 'onPress', 'bubble',
 ]);
+const gridImports = new Map([
+  ['@roku-sdk/flex-grid', new Set(['createFlexGrid', 'defineFlexGrid', 'fixedFocusStrategy', 'floatingFocusStrategy', 'floatingFocusYStrategy', 'Position'])],
+  ['@roku-sdk/flex-grid/focus-highlight', new Set(['createFocusHighlightPlugin'])],
+  ['@roku-sdk/components', new Set(['Tween'])],
+]);
 const screenTypes = new Set(['Component', 'Accessor', 'Setter', 'Signal', 'JSX']);
 
 // Check the authored graph before transpileModule can discard unused imports or
@@ -15,7 +20,8 @@ const screenTypes = new Set(['Component', 'Accessor', 'Setter', 'Signal', 'JSX']
 function checkImport(node: ts.Node) {
   if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
     const spec = node.moduleSpecifier.text;
-    if (spec !== '@roku-sdk/solid' && spec !== '@roku-sdk/navigation' && !/^\.\.?\//.test(spec)) unsupported(node, 'Unsupported Solid import ' + spec);
+    const grid = gridImports.get(spec);
+    if (!grid && spec !== '@roku-sdk/solid' && spec !== '@roku-sdk/navigation' && !/^\.\.?\//.test(spec)) unsupported(node, 'Unsupported Solid import ' + spec);
     if (spec.startsWith('.') && /\.[cm]?[jt]sx?$/.test(spec)) unsupported(node, 'Use extensionless local Solid imports');
     const bindings = node.importClause?.namedBindings;
     if (node.importClause?.name || !bindings || !ts.isNamedImports(bindings)) {
@@ -23,6 +29,9 @@ function checkImport(node: ts.Node) {
     }
     for (const binding of bindings.elements) {
       const name = (binding.propertyName ?? binding.name).text;
+      if (grid && !node.importClause?.isTypeOnly && !binding.isTypeOnly && !grid.has(name)) {
+        unsupported(binding, 'Unsupported hosted FlexGrid import ' + spec + ' ' + name);
+      }
       if (spec === '@roku-sdk/solid' && !screenTypes.has(name) && !supportsScreenImport(name)) {
         unsupported(binding, 'Unsupported @roku-sdk/solid import ' + name);
       }
@@ -98,13 +107,17 @@ export function screenDeclarations(entry: string) {
   const sdk = ts.resolveModuleName('@roku-sdk/navigation', entry, options, host).resolvedModule;
   const xml = sdk && path.resolve(path.dirname(sdk.resolvedFileName), '../xml.d.ts');
   if (xml && host.fileExists(xml)) {
-    // Hosted screens have no XML anchor. Use Roku's type-only XML declaration:
-    // the native focus shim imports the entire components implementation and
-    // shadows the device JSX intrinsics with Solid's HTML declarations.
+    // Hosted screens have no XML anchors. The npm-only focus and modal shims
+    // shadow the SDK's SceneGraph types with native XML implementations.
     const exists = host.fileExists;
-    host.fileExists = file => path.basename(file) !== 'FocusBoundaryBaseShim.xml.d.ts' && exists(file);
+    host.fileExists = file => !['FocusBoundaryBaseShim.xml.d.ts', 'Modal.xml.d.ts'].includes(path.basename(file)) && exists(file);
     roots.push(xml);
   }
+  // The grid imports the full components package. Use the SDK's own
+  // jsx-runtime augmentation so <label> is a Roku label even with Tween.
+  const grid = ts.resolveModuleName('@roku-sdk/flex-grid/jsx', entry, options, host).resolvedModule;
+  const rsg = grid && ts.resolveModuleName('@roku-sdk/rsg-ts', entry, options, host).resolvedModule;
+  if (grid && rsg) roots.push(grid.resolvedFileName, path.resolve(path.dirname(rsg.resolvedFileName), 'types/sg-jsx.d.ts'));
   const program = ts.createProgram(roots, options, host);
   for (const source of program.getSourceFiles()) {
     if (!source.isDeclarationFile && !program.isSourceFileFromExternalLibrary(source)) checkImport(source);

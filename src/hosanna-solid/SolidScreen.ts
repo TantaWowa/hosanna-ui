@@ -9,7 +9,7 @@ import type { BaseApp } from '@hs-src/hosanna-ui/lib/BaseApp';
 import { state, view } from '@hs-src/hosanna-ui/lib/decorators';
 import type { IAggregateView } from '@hs-src/hosanna-ui/views/aggregate-views/IAggregateView';
 import { BaseView } from '@hs-src/hosanna-ui/views/lib/BaseView';
-import type { ViewState, ViewStruct } from '@hs-src/hosanna-ui/views/lib/view-api';
+import type { IHosannaView, ViewState, ViewStruct } from '@hs-src/hosanna-ui/views/lib/view-api';
 import { hsSetTimeout, mountHostedSolid, type SolidKeyHandler, type SolidScreenComponent } from './host';
 import { createEffect, onCleanup, untrack } from './solid';
 
@@ -57,14 +57,14 @@ export class SolidScreenView extends BaseView<SolidScreenState> {
         dismiss: options => { if (mount.active && (this.isFocused || this.isInFocusChain())) this.dismiss(options); },
       },
       requestFocus: node => this.deferFocus(mount, node),
-      mountView: (struct, active) => this.mountView(mount, struct, active),
+      mountView: (struct, active, mounted) => this.mountView(mount, struct, active, mounted),
     });
     // A component can close synchronously while mounting.
     if (mount.released) dispose();
     else mount.dispose = dispose;
   }
 
-  private mountView(mount: ScreenMount, struct: ViewStruct<ViewState>, active: () => boolean): ISGNGroup {
+  private mountView(mount: ScreenMount, struct: ViewStruct<ViewState>, active: () => boolean, mounted?: (view: IHosannaView<ViewState>) => void): ISGNGroup {
     const view = this.buildView(struct, this) as BaseView<ViewState>;
     this.instancePool.release(struct);
     const slot = CreateObject<ISGNGroup>('roSGNode', 'Group');
@@ -91,6 +91,7 @@ export class SolidScreenView extends BaseView<SolidScreenState> {
       delete children[view._hid];
       view.release();
     });
+    mounted?.(view);
     return slot;
   }
 

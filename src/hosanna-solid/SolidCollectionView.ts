@@ -133,14 +133,19 @@ export function mountSolidCollection<T extends IIdentifiable>(
 ): ISGNGroup {
   const mount = currentSolidHost()?.mountView;
   if (!mount) throw new Error('Solid collections require a hosted SolidScreen');
-  const scope: CellScope = { context: captureContext(), templates: templates as unknown as Record<string, Component> };
   const focus = useFocusable({ focusId: state.id });
-  return mount(CollectionView({
+  return mount(solidCollection(state, templates), focus.isFocused);
+}
+
+/** @internal Shared by the Hosanna API and the SDK FlexGrid adapter. */
+export function solidCollection<T extends IIdentifiable>(state: CollectionViewState, templates: Record<string, SolidCellTemplate<T>>) {
+  const scope: CellScope = { context: captureContext(), templates: templates as unknown as Record<string, Component> };
+  return CollectionView({
     ...state,
     cellFactory: pool => {
       const cell = pool.get<SolidCell>('SolidCell', SolidCell);
       cell.scope = scope;
       return cell;
     },
-  }), focus.isFocused);
+  });
 }
