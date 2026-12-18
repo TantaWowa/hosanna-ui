@@ -7,17 +7,17 @@ import type { AnNodeRef, TmNodeRef, TmStringRef } from '@hs-platform/RokuTree';
 
 declare global {
   const __HERMES_DIAGNOSTICS__: boolean;
-  const __HERMES_TASK_POINTERS__: Record<string, string>;
+  const hosannaNativeTaskPointers: Record<string, string>;
 }
 
 // Keep the normal JSON path for input, services and diagnostics. Task arguments
 // can additionally carry an exported function that HSC marshals by module id.
 function taskPointer(_key: string, value: unknown) {
   if (typeof value !== 'function') return value;
-  if (!Object.prototype.hasOwnProperty.call(__HERMES_TASK_POINTERS__, value.name)) {
+  if (!Object.prototype.hasOwnProperty.call(hosannaNativeTaskPointers, value.name)) {
     throw new Error('Missing HSC AsyncFunctionPointer for ' + value.name);
   }
-  return __HERMES_TASK_POINTERS__[value.name];
+  return hosannaNativeTaskPointers[value.name];
 }
 
 export function encodeMessages(seq: number, messages: object[]) {

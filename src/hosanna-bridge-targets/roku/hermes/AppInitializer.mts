@@ -10,7 +10,7 @@ import { AppConfig, type IStyleDictionary, type ThemeFontValue } from '@hs-src/h
 import { SceneNode } from './DirectTree.mts';
 import { RendererViewManager } from './RendererViewManager.mts';
 
-declare const __HERMES_FONTS__: readonly string[];
+declare const hosannaPackagedFontKeys: readonly string[];
 
 // The opt-in layer inherits the Roku service map. The host owns the one
 // transaction clock and supplies it before the app constructs its widgets.
@@ -60,7 +60,7 @@ export class PlatformAppInitializer extends RokuInitializer {
   override beforePlatformLaunch() {
     attachClock();
     const fonts = AppUtils.resolve<IFontManager>('fontManager');
-    for (const key of __HERMES_FONTS__) {
+    for (const key of hosannaPackagedFontKeys) {
       const font = fonts.getFontWithKey(key);
       if (font instanceof SceneNode) font.rememberFont();
     }

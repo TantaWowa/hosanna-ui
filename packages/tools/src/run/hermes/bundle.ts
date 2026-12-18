@@ -171,8 +171,8 @@ export async function bundleApp(options: HermesOptions): Promise<string> {
     __REMOTE_DEBUG_SCREEN_RECORDING__: 'false', __REMOTE_DEBUG_CV_RECORDING__: 'false',
     __REMOTE_LOGGING__: 'false', __PERF_TRACE_CV__: 'false', __PERF_LOG_CV__: 'false',
     __SCROLL_JANK_TELEMETRY__: 'false', __HERMES_DIAGNOSTICS__: String(diagnostics),
-    __HERMES_TASK_POINTERS__: JSON.stringify(await taskPointers(input)),
-    __HERMES_FONTS__: JSON.stringify(resources.fonts),
+    hosannaNativeTaskPointers: JSON.stringify(await taskPointers(input)),
+    hosannaPackagedFontKeys: JSON.stringify(resources.fonts),
   };
   if (diagnostics) define['console.error'] = 'reportHosannaError';
   const source = [

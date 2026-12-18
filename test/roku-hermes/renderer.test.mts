@@ -419,7 +419,7 @@ describe('JS clock and HSC Task boundary', () => {
   it('encodes callbacks using the HSC build without executing them on the UI thread', () => {
     const run = vi.fn();
     function applyCatalog() { run(); }
-    vi.stubGlobal('__HERMES_TASK_POINTERS__', { applyCatalog: 'MyAdapter_43.applyCatalog' });
+    vi.stubGlobal('hosannaNativeTaskPointers', { applyCatalog: 'MyAdapter_43.applyCatalog' });
     const command = { args: { postProcessFunction: applyCatalog, count: 3 } };
     const raw = encodeMessages(4, [{ task: 'http-0', command }]);
     expect(JSON.parse(raw)).toEqual({
