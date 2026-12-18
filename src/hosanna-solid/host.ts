@@ -47,7 +47,7 @@ export interface HostedSolidContext {
   screen: SolidScreenProps;
   requestFocus: (node: ISGNNode) => void;
   /** Render a real Hosanna control in this JSX branch, with its own input and recycling. */
-  mountView?: (struct: ViewStruct<ViewState>, active: () => boolean) => ISGNGroup;
+  mountView?: (struct: ViewStruct<ViewState>, active: () => boolean, mounted?: (view: IHosannaView<ViewState>) => void) => ISGNGroup;
 }
 
 /** Available to hosted providers during render, including deferred JSX branches. */

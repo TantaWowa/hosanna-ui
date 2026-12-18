@@ -424,13 +424,14 @@ export function createUniqueId(): string {
 
 /** Bind a Solid tween to the platform's Animation and field interpolator. */
 function tween(props: Props): ISGNNode {
-  const animation = CreateObject<ISGNNode>('roSGNode', 'Animation');
+  // A shelf can mount a Tween with a fixed card size. That first write needs
+  // no animation node, and an unchanged target must never start one.
+  const anchor = CreateObject<ISGNNode>('roSGNode', 'Group');
+  const tweenNodes: { animation?: ISGNNode; interpolator?: ISGNNode } = {};
   const field = hsRead<string>(props, 'field') ?? 'translation';
   const axis = hsRead<string>(props, 'axis');
   const vector = field === 'translation' || field === 'scale' || field === 'scaleRotateCenter';
   const kind = vector ? 'Vector2DFieldInterpolator' : 'FloatFieldInterpolator';
-  const interpolator = CreateObject<ISGNNode>('roSGNode', kind);
-  animation.appendChild(interpolator);
   let initialized = false;
   createEffect(() => {
     const target = hsRead<Read<ISGNNode>>(props, 'targetRef') ?? hsRead<ISGNNode>(props, 'targetNode');
@@ -443,19 +444,27 @@ function tween(props: Props): ISGNNode {
     if (axis === 'x') goal = [value, current[1]];
     if (axis === 'y') goal = [current[0], value];
     const duration = hsRead<number>(props, 'duration') ?? 0.3;
+    tweenNodes.animation?.setField('control', 'stop');
     if (!initialized || duration <= 0) {
       initialized = true;
       node.setField(field, goal);
       return;
     }
+    if (solidValueEqual(current, goal)) return;
     if (!node.id) node.id = createUniqueId();
-    animation.setField('control', 'stop');
+    if (!tweenNodes.animation || !tweenNodes.interpolator) {
+      tweenNodes.animation = CreateObject<ISGNNode>('roSGNode', 'Animation');
+      tweenNodes.interpolator = CreateObject<ISGNNode>('roSGNode', kind);
+      tweenNodes.animation.appendChild(tweenNodes.interpolator);
+      anchor.appendChild(tweenNodes.animation);
+    }
+    const { animation, interpolator } = tweenNodes;
     animation.update({ duration, easeFunction: hsRead(props, 'easeFunction') ?? 'linear' });
     interpolator.update({ fieldToInterp: node.id + '.' + field, key: [0, 1], keyValue: [current, goal] });
     animation.setField('control', 'start');
   });
-  onCleanup(() => { animation.setField('control', 'stop'); });
-  return animation;
+  onCleanup(() => { tweenNodes.animation?.setField('control', 'stop'); });
+  return anchor;
 }
 
 function rowButton(props: Props, index: number, count: number, prefix: string): ISGNNode {

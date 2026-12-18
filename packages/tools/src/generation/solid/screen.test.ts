@@ -98,6 +98,37 @@ describe('opt-in Solid screen generation', () => {
     expect(runtime).not.toMatch(/@roku-sdk|hsMount|hsSetAppScope/);
   });
 
+  it('links typed FlexGrid calls, keys and highlight components only to the hosted adapter', () => {
+    writeFileSync(entry, `import { type CellRenderProps, type FlexGridConfig, createFlexGrid,
+        defineFlexGrid, fixedFocusStrategy, RemoteKey } from '@roku-sdk/flex-grid';
+      import { createFocusHighlightPlugin } from '@roku-sdk/flex-grid/focus-highlight';
+      import { Tween } from '@roku-sdk/components';
+      import type { Component } from '@roku-sdk/solid';
+      const Card: Component<CellRenderProps<string>> = props => <label text={props.item ?? 'Loading'} width={props.width} />;
+      const Grid = defineFlexGrid<string>();
+      const config: FlexGridConfig<string> = {
+        numRows: 2, numCols: 3, cellSize: [300, 200], focusId: {}, getCellComponent: () => Card,
+        focus: { horizontal: { strategy: fixedFocusStrategy }, vertical: { strategy: fixedFocusStrategy } },
+        handleAdditionalKeyEvents: [RemoteKey.Play],
+        plugins: [createFocusHighlightPlugin({
+          render: ({ width }) => <Tween targetNode={{}} field="width" targetValue={width()} duration={0.3} />
+        })],
+      };
+      export const Counter = () => <Grid {...config} rows={[['One']]} />;
+      export const Other = () => {
+        const handle = createFlexGrid(config);
+        handle.updateRows(0, [['One']]);
+        return handle.element;
+      };`);
+    generate();
+    const runtime = readFileSync(join(out, 'runtime/solid/Counter.ts'), 'utf8');
+    expect(runtime).toContain('@hs-src/hosanna-solid/hosted-flex-grid');
+    expect(runtime).toContain('hsView("Tween"');
+    expect(runtime).toContain('"play"');
+    expect(runtime).toContain('createFlexGrid(config)');
+    expect(runtime).not.toMatch(/@roku-sdk|hosanna-solid\/flex-grid|hsSetAppScope/);
+  });
+
   it('enables compiled await without changing ordinary BaseApp promise timing', () => {
     writeFileSync(entry, 'export async function load() { return await Promise.resolve(3); }');
     generate();
@@ -182,6 +213,8 @@ describe('opt-in Solid screen generation', () => {
     [counter.replace('createSignal }', 'createSignal, createComputed }'), /Counter\.tsx:1:\d+.*Unsupported.*createComputed/],
     ["export const load = () => fetch('https://example.org');", /Counter\.tsx.*fetch/],
     ["import 'unavailable';\n" + counter, /Counter\.tsx:1:\d+.*Unsupported.*unavailable/],
+    ["import { createPool } from '@roku-sdk/flex-grid';", /Counter\.tsx:1:\d+.*Unsupported.*createPool/],
+    ["import { createBobPlugin } from '@roku-sdk/flex-grid/bob-in-the-middle';", /Counter\.tsx:1:\d+.*Unsupported.*bob-in-the-middle/],
     ["import { useModal } from '@roku-sdk/navigation';\n" + counter, /Counter\.tsx:1:\d+.*Unsupported.*navigation/],
     ["import * as sdk from '@roku-sdk/solid';\n" + counter, /Counter\.tsx:1:\d+.*named/],
     ["export default function Counter() { return <group />; }", /Counter\.tsx:1:\d+.*named/],

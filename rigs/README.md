@@ -91,6 +91,18 @@ focus and state intact. Open and close the panel once more. The final
 npm --prefix test/rigs run test:journeys:web -- navigation/solid-navigation.test.ts
 ```
 
+## Solid FlexGrid
+
+Open **Data → Solid FlexGrid** or launch with
+`defaultSpringboardRig=Solid%20FlexGrid`. The [shelf](solid/Shelves.tsx)
+starts in floating focus with the second row loading. Hold **Right** to
+scroll, then release. Press **Play** to load row 1 and jump to row 3,
+column 2. **OK** selects London. Move **Up** through the loaded row to
+the top edge and press **Up** again to reach the mode switch. **OK**
+switches between `defineFlexGrid` with floating focus and `createFlexGrid`
+with fixed focus. Both paths use the same CollectionView cell pool.
+See [hosted grid options and timing](../packages/tools/README.md#hosted-flexgrid-shelves).
+
 ## Solid Cells
 
 Open **Data → Solid Cells** or launch with

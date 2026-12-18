@@ -13,6 +13,7 @@ import { ObservableRig } from '../data/ObservableRig';
 import { ViewModelCascadeRig } from './viewmodel/ViewModelCascadeRig';
 import { SolidCounterRig } from './solid/SolidCounterRig';
 import { SolidNavigationRig } from './solid/SolidNavigationRig';
+import { SolidFlexGridRig } from './solid/SolidFlexGridRig';
 import { SolidCellsRig } from './solid/SolidCellsRig';
 import { SolidTabsRig } from './solid/SolidTabsRig';
 import { SolidRowFocusRig } from './solid/SolidRowFocusRig';
@@ -551,6 +552,7 @@ export class ExampleSpringboardView extends SpringboardScreenView<ExampleSpringb
           { label: 'Notifications', view: NotificationRig },
           { label: 'Solid TSX', view: SolidCounterRig },
           { label: 'Solid Navigation', view: SolidNavigationRig },
+          { label: 'Solid FlexGrid', view: SolidFlexGridRig },
           { label: 'Solid Cells', view: SolidCellsRig },
           { label: 'Solid Tabs', view: SolidTabsRig },
           { label: 'Solid Row Focus', view: SolidRowFocusRig },
