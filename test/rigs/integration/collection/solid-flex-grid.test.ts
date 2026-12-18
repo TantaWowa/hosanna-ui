@@ -9,7 +9,7 @@ test('FlexGrid hands keys to CollectionView, updates rows and returns focus at t
   const initial = await grid.state();
   expect(initial.focusedRowIndex).toBe(0);
   expect(initial.focusedItemIndex).toBe(0);
-  expect(initial.rows[0].cells[0].cellSize).toEqual([390, 268]);
+  expect(initial.rows[0].cells[0].cellSize).toEqual([396, 268]);
   if (hs.descriptor.browserCdpEndpoint) {
     await withBrowserPage(hs, page => page.getByText('Loading', { exact: true }).first().waitFor({ state: 'visible' }));
   }

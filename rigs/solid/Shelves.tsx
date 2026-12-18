@@ -53,7 +53,7 @@ const Shelf: Component<Proof & { region: object }> = props => {
   };
   const config: FlexGridConfig<Trip> = {
     id: 'tripGrid', focusId: props.region, numRows: rows.length, numCols: 14,
-    width: 1680, height: 604, cellSize: [390, 268], cellSpacing: [32, 32],
+    width: 1680, height: 568, cellSize: [396, 268], cellSpacing: [32, 32],
     focus: { horizontal: { strategy: floatingFocusStrategy }, vertical: { strategy: floatingFocusYStrategy } },
     smoothScroll: true, smoothScrollConfig: { holdDelay: 500, msPerStep: 160 },
     getCellComponent: getCard,
@@ -94,7 +94,7 @@ const Shelf: Component<Proof & { region: object }> = props => {
         <label width={466} height={82} horizAlign="center" vertAlign="center" color={isFocused() ? '#091825' : '#E4F2FC'}
           text={isFocused() ? 'OK   Switch focus mode' : fixed() ? 'Fixed focus' : 'Floating focus'} />
       </group>
-      <group translation={[120, 277]} clippingRect={[-12, -12, 1680, 594]}>
+      <group translation={[120, 277]} clippingRect={[-12, -12, 1704, 592]}>
         <Show when={!fixed()} fallback={<Fixed />}>
           <Grid {...config} gridHandleRef={handle => {
             if (handle) setGrid(handle);
