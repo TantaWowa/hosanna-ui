@@ -6,9 +6,8 @@ interface Card { id: string; title: string; art: string }
 interface Actions { selectedTab: () => string; selectTab: (id: string) => void }
 interface Proof {
   report: (text: string) => void;
-  load: () => Promise<string>;
-  settle: (text: string) => void;
-  cancel: () => void;
+  load: () => Promise<string | undefined>;
+  settle: (text?: string) => void;
   results: Card[];
   tabs: (options: {
     tabs: { id: string; screen: () => JSX.Element }[];
@@ -46,13 +45,13 @@ const Bar: Component<Actions & { report: Proof['report'] }> = props => {
   );
 };
 
-const Details: Component<{ item: Card; load: Proof['load']; cancel: Proof['cancel']; report: Proof['report'] }> = props => {
+const Details: Component<{ item: Card; load: Proof['load']; settle: Proof['settle']; report: Proof['report'] }> = props => {
   const { isFocused } = useFocusable();
   const [note] = createResource(async () => await props.load());
   createEffect(() => { if (isFocused()) props.report('details ' + props.item.id); });
   createEffect(() => { if (note()) props.report('loaded ' + note()); });
   onCleanup(() => {
-    props.cancel();
+    props.settle();
     props.report('released Details');
   });
   return (
@@ -78,7 +77,7 @@ const Home: Component<Proof> = props => {
   return (
     <group>
       <label translation={[162, 200]} text="Home    /    Previous card" color="#A3C4D4" />
-      {props.home(Photo, item => screens.pushScreen(() => <Details item={item} load={props.load} cancel={props.cancel} report={props.report} />))}
+      {props.home(Photo, item => screens.pushScreen(() => <Details item={item} load={props.load} settle={props.settle} report={props.report} />))}
     </group>
   );
 };

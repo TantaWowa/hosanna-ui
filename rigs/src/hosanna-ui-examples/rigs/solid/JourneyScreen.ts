@@ -36,7 +36,7 @@ export function JourneyScreen(art: string[], cellSettingsKey: string) {
       const first = shelf('A', art, cellSettingsKey);
       const second = shelf('B', art, cellSettingsKey);
       const source = new CollectionViewDataSource([first, second]);
-      const request: { resolve?: (text: string) => void } = {};
+      const request: { resolve?: (text?: string) => void } = {};
       const report = (text: string) => console.info('[Journey]', text);
       const position = (event: CollectionViewEvent) => {
         const row = event.rowIndex;
@@ -61,13 +61,14 @@ export function JourneyScreen(art: string[], cellSettingsKey: string) {
         tabs: mountSolidTabs,
         results: cards('S', art),
         report,
-        // Selecting a search result completes the request from the hidden Details page.
-        load: () => new Promise<string>((resolve: (text: string) => void) => { request.resolve = resolve; }),
-        cancel: () => { request.resolve = undefined; },
+        // Search supplies a value. Closing Details first settles the request without one.
+        load: () => new Promise<string | undefined>((resolve: (text?: string) => void) => { request.resolve = resolve; }),
         settle: text => {
           const resolve = request.resolve;
           request.resolve = undefined;
-          resolve?.(text);
+          if (!resolve) return;
+          resolve(text);
+          if (text === undefined) report('cancelled Details');
         },
         home: (card: SolidCellTemplate<Card>, open: (item: Card) => void) => {
           const templates: Record<string, SolidCellTemplate<Card>> = {};

@@ -99,5 +99,9 @@ test('Solid Home keeps the scrolled card across tabs, delayed data, refresh and 
     expect(difference(b0, phase === 'refreshed' ? replacement : initialB0)).toBeLessThan(5);
   }
 
+  // The app owns the pending request even if Search never supplies a value.
+  await press('Select', /Journey.*details A15/);
+  await press('Back', /Journey.*cancelled Details/, /Journey.*released Details/);
+  expect(await atHome(0, 15)).toEqual(before);
   await press('Back', /Journey.*released Home/, /Journey.*released Search/);
 });
