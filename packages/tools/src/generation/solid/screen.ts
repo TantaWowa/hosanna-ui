@@ -4,6 +4,10 @@ import * as ts from 'typescript';
 import { unsupported } from './anchors.js';
 import { supportsScreenImport } from './view.js';
 
+const navigation = new Set([
+  'ScreenControllerContext', 'ScreenControllerProvider', 'RootFocusBoundary', 'FocusBoundary',
+  'useFocusActions', 'useFocusable', 'onPress', 'bubble',
+]);
 const screenTypes = new Set(['Component', 'Accessor', 'Setter', 'Signal', 'JSX']);
 
 // Check the authored graph before transpileModule can discard unused imports or
@@ -11,18 +15,19 @@ const screenTypes = new Set(['Component', 'Accessor', 'Setter', 'Signal', 'JSX']
 function checkImport(node: ts.Node) {
   if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
     const spec = node.moduleSpecifier.text;
-    if (spec !== '@roku-sdk/solid' && !/^\.\.?\//.test(spec)) unsupported(node, 'Unsupported Solid import ' + spec);
+    if (spec !== '@roku-sdk/solid' && spec !== '@roku-sdk/navigation' && !/^\.\.?\//.test(spec)) unsupported(node, 'Unsupported Solid import ' + spec);
     if (spec.startsWith('.') && /\.[cm]?[jt]sx?$/.test(spec)) unsupported(node, 'Use extensionless local Solid imports');
     const bindings = node.importClause?.namedBindings;
     if (node.importClause?.name || !bindings || !ts.isNamedImports(bindings)) {
-      unsupported(node, 'Use named imports from local components or @roku-sdk/solid');
+      unsupported(node, 'Use named imports from local components or supported Roku SDK modules');
     }
-    if (spec === '@roku-sdk/solid') {
-      for (const binding of bindings.elements) {
-        const name = (binding.propertyName ?? binding.name).text;
-        if (!screenTypes.has(name) && !supportsScreenImport(name)) {
-          unsupported(binding, 'Unsupported @roku-sdk/solid import ' + name);
-        }
+    for (const binding of bindings.elements) {
+      const name = (binding.propertyName ?? binding.name).text;
+      if (spec === '@roku-sdk/solid' && !screenTypes.has(name) && !supportsScreenImport(name)) {
+        unsupported(binding, 'Unsupported @roku-sdk/solid import ' + name);
+      }
+      if (spec === '@roku-sdk/navigation' && !navigation.has(name)) {
+        unsupported(binding, 'Unsupported @roku-sdk/navigation import ' + name);
       }
     }
   }
@@ -89,7 +94,18 @@ export function screenDeclarations(entry: string) {
   };
   const host = ts.createCompilerHost(options, true);
   host.getCurrentDirectory = () => rootDir;
-  const program = ts.createProgram([entry], options, host);
+  const roots = [entry];
+  const sdk = ts.resolveModuleName('@roku-sdk/navigation', entry, options, host).resolvedModule;
+  const xml = sdk && path.resolve(path.dirname(sdk.resolvedFileName), '../xml.d.ts');
+  if (xml && host.fileExists(xml)) {
+    // Hosted screens have no XML anchor. Use Roku's type-only XML declaration:
+    // the native focus shim imports the entire components implementation and
+    // shadows the device JSX intrinsics with Solid's HTML declarations.
+    const exists = host.fileExists;
+    host.fileExists = file => path.basename(file) !== 'FocusBoundaryBaseShim.xml.d.ts' && exists(file);
+    roots.push(xml);
+  }
+  const program = ts.createProgram(roots, options, host);
   for (const source of program.getSourceFiles()) {
     if (!source.isDeclarationFile && !program.isSourceFileFromExternalLibrary(source)) checkImport(source);
   }

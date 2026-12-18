@@ -8,7 +8,7 @@ import { KeyState } from '@hs-src/hosanna-bridge-lib/IFocusManager';
 import type { IFocusable, INextFocusResolutionEvent, HsInputEvent } from '@hs-src/hosanna-bridge-lib/IFocusManager';
 import { HsInputEventType } from '@hs-src/hosanna-ui/lib/input/input-api';
 import { BaseCollectionViewRow } from './BaseCollectionViewRow';
-import { ICollectionView, RenderEvent, RenderEventReason, ApplyChangesRenderEvent, ICollectionViewDataSourceRow, IDataSourceChange, ICollectionViewFocusManager, CollectionEventType, CollectionViewDirection, CollectionViewReadingDirection, CollectionViewSupplementaryKind, IBaseCollectionViewRow, IFocusInfo, DataSourceChangeType, ICollectionViewFocusIndicatorAppearance, ICollectionViewCell, IRowCallbacksProvider, IRowConfigurationData, RowCallbackType, VerticalFocusAnimationType, CollectionViewItemBounds, CollectionViewVisibleItem, CollectionViewSettledVisibilityOptions, CollectionViewVisibleRow, CollectionViewScrollInsets, CollectionViewSafeAreaBehavior, CollectionViewFocusIndicatorTransitionType } from './CollectionViewAPI';
+import { CollectionViewCellFactory, ICollectionView, RenderEvent, RenderEventReason, ApplyChangesRenderEvent, ICollectionViewDataSourceRow, IDataSourceChange, ICollectionViewFocusManager, CollectionEventType, CollectionViewDirection, CollectionViewReadingDirection, CollectionViewSupplementaryKind, IBaseCollectionViewRow, IFocusInfo, DataSourceChangeType, ICollectionViewFocusIndicatorAppearance, ICollectionViewCell, IRowCallbacksProvider, IRowConfigurationData, RowCallbackType, VerticalFocusAnimationType, CollectionViewItemBounds, CollectionViewVisibleItem, CollectionViewSettledVisibilityOptions, CollectionViewVisibleRow, CollectionViewScrollInsets, CollectionViewSafeAreaBehavior, CollectionViewFocusIndicatorTransitionType } from './CollectionViewAPI';
 
 import { CollectionViewFocusManager } from './CollectionViewFocusManager';
 import { CollectionViewInteractions, CollectionViewInteractionType, type ICollectionInteraction } from './CollectionViewInteractions';
@@ -144,6 +144,7 @@ interface CollectionViewHorizontalScrollMetrics {
 export interface CollectionViewState extends ViewState {
   /** The data source for the collection view. */
   dataSource?: CollectionViewDataSource;
+  cellFactory?: CollectionViewCellFactory;
   /** Handler for row focus events. */
   onRowFocus?: ViewEventHandler<CollectionViewEvent>;
   /** Handler for item focus events. */
@@ -216,6 +217,7 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
 
   /** The data source for the collection view. */
   @state dataSource?: CollectionViewDataSource;
+  @state cellFactory?: CollectionViewCellFactory;
   @state focusIndicatorTranslation?: [number, number] = [251, 51];
   /** Handler for row focus events. */
   @state onRowFocus?: ViewEventHandler<CollectionViewEvent>;
@@ -1597,6 +1599,10 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
    */
   getDataSourceRowForIndex(rowIndex: number): ICollectionViewDataSourceRow | undefined {
     return this._dataSource.getRow(rowIndex);
+  }
+
+  getCellFactory(): CollectionViewCellFactory | undefined {
+    return this.cellFactory;
   }
 
   /**
@@ -5231,7 +5237,7 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
       }
       const cells = row.layout.renderedCells as DynamicCell[];
       for (const cell of cells) {
-        const cellView = cell.viewFragment?.view;
+        const cellView = cell.viewFragment?.view ?? cell.getFocusHolder?.();
         if (cellView) {
           container.appendChild(cellView);
         }

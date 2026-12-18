@@ -3,10 +3,11 @@ import { IHsFetchResponse } from '@hs-src/hosanna-bridge-core/api';
 import { IIdentifiable, roLongInteger } from '@hs-src/hosanna-bridge-core/brs-api';
 import { ISGNGroup } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { JsonData } from '@hs-src/hosanna-ui/async/AsyncApi';
-import { IAudioGuideItem, IReusable, ViewStatus } from '@hs-src/hosanna-ui/hosanna-api';
+import { IAudioGuideItem, IInstancePool, IReusable, ViewStatus } from '@hs-src/hosanna-ui/hosanna-api';
 import { IFragmentStyle, IStyleDictionary } from '@hs-src/hosanna-ui/views/lib/AppConfig';
 import { IHosannaView, ViewState } from '@hs-src/hosanna-ui/views/lib/view-api';
 import { ReadingDirection } from '@hs-src/hosanna-ui/lib/locale';
+import type { BaseCell } from './BaseCell';
 import { CollectionViewDataSource } from './CollectionViewDataSource';
 import { IVerticalFocusAnimationStrategy } from './focusStrategies/VerticalBaseFocusAnimationStrategy';
 
@@ -110,11 +111,15 @@ export interface CollectionViewVisibleRow {
   firstSettledVisibleItem: CollectionViewVisibleItem;
 }
 
+/** Optional framework cell adapter. The layout retains sole ownership of release and reuse. */
+export type CollectionViewCellFactory = (pool: IInstancePool) => BaseCell;
+
 /**
  * Interface for a collection view, extending IHosannaView.
  * Provides methods and properties for focus, data source, and cell access.
  */
 export interface ICollectionView extends IHosannaView<ViewState> {
+  getCellFactory?(): CollectionViewCellFactory | undefined;
   /** Whether the collection contains any rows that can participate in sticky-row behavior. */
   hasStickyRows: boolean;
   /** The indices of the currently focused row and item. */

@@ -4,6 +4,9 @@ import * as path from 'node:path';
 import { unsupported, type Anchor } from './anchors.js';
 
 const primitives = new Set(['createSignal', 'createMemo', 'createEffect', 'createRoot', 'onCleanup', 'batch', 'untrack']);
+const timers = new Map(Object.entries({
+  setTimeout: 'hsSetTimeout', setInterval: 'hsSetInterval', clearTimeout: 'hsClearTimeout', clearInterval: 'hsClearInterval',
+}));
 const transport = new Set(['hsFetch', 'hsWebGlobals', 'hsWebApi', 'hsIterable', 'hsIsBlob']);
 const resources = new Set(['hsResourceField', 'useTransition', 'startTransition', 'createResource']);
 const hardware = new Set(['getDeviceInfo', 'getAppInfo', 'getAppMemoryMonitor', 'getHdmiStatus', 'scaleForDeviceResolution',
@@ -26,7 +29,7 @@ const call = (name: string, args: ts.Expression[]) => f.createCallExpression(id(
 const printer = ts.createPrinter({ newLine: ts.NewLineKind.LineFeed, removeComments: true });
 
 export function supportsScreenImport(name: string) {
-  return primitives.has(name) || extensions.has(name) || special.has(name);
+  return primitives.has(name) || extensions.has(name) || special.has(name) || (resources.has(name) && name !== 'hsResourceField');
 }
 
 function plain(n: ts.Expression): boolean {
@@ -35,7 +38,7 @@ function plain(n: ts.Expression): boolean {
 }
 
 export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anchors: Anchor[], needs: Set<string>,
-  exported: string, localPath: (spec: string) => { name: string; path: string }, protectBoot = false, entry = false, methods = new Set<string>()) {
+  exported: string, localPath: (spec: string) => { name: string; path: string }, protectBoot = false, entry = false, methods = new Set<string>(), screen = false) {
   const selfReferences = new Set<ts.Symbol>();
   const asyncCaptures = new Map<ts.Symbol, ts.Block | undefined>();
   const liveBindings = new Set<ts.Symbol>();
@@ -143,11 +146,15 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
       }
     }
     if (ts.isVariableDeclaration(n) && ts.isArrayBindingPattern(n.name) && n.initializer &&
-        ts.isCallExpression(n.initializer) && ['createStore', 'createResource'].includes(n.initializer.expression.getText())) {
+        ts.isCallExpression(n.initializer)) {
+      // A named import may be aliased or appear after the component.
+      const target = n.initializer.expression;
+      const binding = checker.getSymbolAtLocation(target)?.declarations?.[0];
+      const factory = binding && ts.isImportSpecifier(binding) ? (binding.propertyName ?? binding.name).text : target.getText();
       const first = n.name.elements[0];
-      if (ts.isBindingElement(first)) {
+      if ((factory === 'createStore' || factory === 'createResource') && ts.isBindingElement(first)) {
         const sym = checker.getSymbolAtLocation(first.name);
-        if (sym) (n.initializer.expression.getText() === 'createStore' ? storeReaders : resourceReaders).add(sym);
+        if (sym) (factory === 'createStore' ? storeReaders : resourceReaders).add(sym);
       }
     }
     if (ts.isIdentifier(n)) recordCapture(n);
@@ -266,7 +273,8 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
       if (!d || !ts.isVariableDeclaration(d) || !ts.isVariableDeclarationList(d.parent) ||
           d.parent.flags & ts.NodeFlags.Const || !ts.isVariableStatement(d.parent.parent) ||
           !ts.isSourceFile(d.parent.parent.parent)) return undefined;
-      if (!d.initializer) return 'record';
+      // Hosted modules share the BaseApp interpreter. Only separate XML anchors need SG fields.
+      if (screen || !d.initializer) return 'record';
       if (ts.isNumericLiteral(d.initializer)) return 'double';
       if (ts.isStringLiteralLike(d.initializer)) return 'string';
       if (d.initializer.kind === ts.SyntaxKind.TrueKeyword || d.initializer.kind === ts.SyntaxKind.FalseKeyword) return 'boolean';
@@ -759,9 +767,10 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
         if (sdk.has(object) && /^[A-Z]/.test(object)) return helper('hsEnum', [str(sdk.get(object)!), str(node.name.text)]);
       }
       if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
-        const name = node.expression.text;
-        if (['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval'].includes(name)) {
-          return helper('hs' + name[0].toUpperCase() + name.slice(1), node.arguments.map(expr));
+        const timer = timers.get(node.expression.text);
+        if (timer) {
+          use(screen ? 'host' : 'bindings', timer);
+          return call(timer, node.arguments.map(expr));
         }
       }
       return ts.visitEachChild(node, visit, context);

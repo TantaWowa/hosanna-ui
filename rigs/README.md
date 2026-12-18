@@ -56,9 +56,19 @@ launches and their simulator CI suites have been removed.
 
 ## Solid TSX
 
-Open **Data → Solid TSX** and press OK. A Hosanna button increments the
-signal in [Counter.tsx](solid/Counter.tsx). Its typed child updates the
-SceneGraph label and progress bar. Run the same check from the repository root.
+Open **Data → Solid TSX** or launch with
+`defaultSpringboardRig=Solid%20TSX&contentId=Lakeview`. The hosted
+[Counter](solid/Counter.tsx) shows the launch title and a timer confirmation.
+Press **OK** once to update its typed child and request a resource title.
+**Right** covers the screen and **OK** returns with the same count.
+**Left** opens a Hosanna dialog. Close it with **OK**.
+
+Press **Play** to start another request and dismiss the screen. Select
+**Open fresh screen** before the second request settles. After four seconds
+the fresh screen should still show the launch title and zero. **Back** shows
+the event totals, including two releases and one applied update.
+
+Run the focused emulator journey from the repository root.
 
 ```bash
 npm --prefix test/rigs run test:journeys:web -- scenegraph/solid-tsx.test.ts
@@ -66,6 +76,40 @@ npm --prefix test/rigs run test:journeys:web -- scenegraph/solid-tsx.test.ts
 
 See [Typed Solid screens](../packages/tools/README.md#typed-solid-screens)
 for the project setting, declarations and generated import.
+
+## Solid Navigation
+
+Open **Data → Solid Navigation** or launch with
+`defaultSpringboardRig=Solid%20Navigation`. Press **Right** to focus Harbour
+and **OK** to open its translucent details panel. Press **OK** again.
+Only the panel count should change. **Play** opens a Hosanna dialog.
+Press **Back** to dismiss the dialog, then **Back** to uncover Harbour with
+focus and state intact. Open and close the panel once more. The final
+**Back** leaves the stack and shows the event totals.
+
+```bash
+npm --prefix test/rigs run test:journeys:web -- navigation/solid-navigation.test.ts
+```
+
+## Solid Cells
+
+Open **Data → Solid Cells** or launch with
+`defaultSpringboardRig=Solid%20Cells&contentId=TRIP`. The
+[host](src/hosanna-ui-examples/rigs/solid/SolidCellsRig.ts) passes its
+CollectionView state to `mountSolidCollection` while the [TSX screen](solid/Cells.tsx)
+renders under its album provider. The row's `cellSettingsKey` names the
+template. A card reads its current `item`, `row`, `col`, `width`, `height`
+and `focused()` through JSX. Selection remains a CollectionView event.
+
+Press **Play** to revise A0 to Paris II and start a request. Hold **Right**
+past the first five cards, release, reverse with **Left** and press **OK**
+while A0 is offscreen. The selection should match the focused card even as
+A0's late request settles. Repeat on the other row. **Back** shows the
+mounted card, active focus subscription and stale result counts, all zero.
+
+```bash
+npm --prefix test/rigs run test:journeys:web -- collection/solid-cells.test.ts
+```
 
 ## ViewModel Cascade
 

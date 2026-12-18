@@ -12,7 +12,7 @@ type Cleanup = () => void;
 type Compute = (previous: unknown) => unknown;
 type Primitive = number | string | boolean | undefined;
 
-interface RenderContext {
+export interface RenderContext {
   key: string;
   value: unknown;
   parent?: RenderContext;
@@ -114,11 +114,16 @@ export function createEffect<T>(fn: (previous: T) => T, initial?: T): void {
   flush();
 }
 
-export function createRoot<T>(fn: (dispose: Cleanup) => T): T {
+/** A deferred render inherits its providers, without retaining its parent computation. */
+export function captureContext(): RenderContext | undefined {
+  return graph.owner?.context;
+}
+
+export function createRoot<T>(fn: (dispose: Cleanup) => T, context?: RenderContext): T {
   const state = graph;
   const owner = state.owner;
   const listener = state.listener;
-  const root: Owner = { context: owner?.context };
+  const root: Owner = { context: context ?? owner?.context };
   state.owner = root;
   state.listener = undefined;
   state.roots++;

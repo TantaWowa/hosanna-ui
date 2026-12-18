@@ -141,36 +141,73 @@ npm install --save-dev --save-exact @roku-sdk/solid@2.20.0 @roku-sdk/components@
 npx hst sdk:install
 ```
 
-For example, `solid/Counter.tsx` can export a typed component.
+Define the props that the screen needs in `solid/Counter.tsx`. The TSX
+graph uses named imports from `@roku-sdk/solid` and extensionless relative
+imports for local components. Keep screen state inside the component.
 
 ```tsx
-import { createSignal, type Component } from '@roku-sdk/solid';
+import { createResource, createSignal, type Component } from '@roku-sdk/solid';
 
-export const Counter: Component<{ initial: number }> = props => {
-  const [count] = createSignal(props.initial);
-  return <label text={'Signal value ' + count()} />;
+interface CounterProps {
+  launchArgs: { contentId?: string };
+  onKey: (handler: (key: string, pressed: boolean) => boolean) => void;
+  dismiss: () => void;
+  load: (count: number) => Promise<string>;
+}
+
+export const Counter: Component<CounterProps> = props => {
+  const [count, setCount] = createSignal(0);
+  const [title] = createResource(() => count() || false, value => props.load(value));
+  props.onKey((key, pressed) => {
+    if (!pressed) return false;
+    if (key === 'ok') setCount(count() + 1);
+    else if (key === 'back') props.dismiss();
+    else return false;
+    return true;
+  });
+  return <label text={title() ?? props.launchArgs.contentId ?? 'Ready'} />;
 };
 ```
 
 Run `npx hst generate:all --rootFolder ./src` or the starter's `npm run generate`.
-Generation strictly checks the TSX using the installed Roku JSX declarations,
-then emits the types and runtime for the same public import. The host can use
-its existing SceneGraph node and call the returned disposer when it unmounts.
+Generation checks the TSX against the installed Roku JSX declarations and
+emits a typed host import. In a Hosanna view, present the component through
+the existing navigation controller. Here `loadTitle` is the app's request.
 
 ```ts
 import { Counter } from '@hs-generated/solid/Counter';
-import { hsMount } from '@hs-src/hosanna-solid/bindings';
+import { SolidScreen } from '@hs-src/hosanna-solid/SolidScreen';
+import type { SolidScreenProps } from '@hs-src/hosanna-solid/host';
 
-const dispose = hsMount(host, () => Counter({ initial: 0 }), [], []);
+// Inside a view method
+this.present(SolidScreen({
+  component: (screen: SolidScreenProps) => Counter({ ...screen, load: loadTitle }),
+}));
 ```
 
-Use named imports from `@roku-sdk/solid` and extensionless relative imports
-for local TS or TSX modules. Screen generation supports synchronous Solid
-bindings and the SDK's `Component`, `Accessor`, `Setter`, `Signal` and `JSX`
-types. Keep signal state inside the component. Async resources need a
-host promise queue and shared module scalars need an application scope.
-Standalone Roku anchors continue to use `generate:solid` or
-`generate:solid --project`.
+BaseApp supplies launch arguments, a single key handler and dismissal. Return
+`true` to consume a key or `false` to pass it to Hosanna. Timers scheduled during
+render or an effect use the app's TimerService and end with their owner.
+Covering a screen preserves its state. Releasing it disposes the root and
+disconnects pending resource results. Pass a request into `createResource`
+from the app. A hosted screen does not install a fetch task. For screens
+using `await`, `hst` enables HSC async support without deferring the app's
+other promise callbacks.
+
+For a page stack, install `@roku-sdk/navigation@2.20.0` as an exact dev
+dependency. Use named imports for `ScreenControllerProvider` and
+`ScreenControllerContext` inside a `RootFocusBoundary`. Each hosted provider
+uses one Hosanna NavController. `pushScreen` keeps the previous page mounted
+behind the next one. `popScreen` uncovers it, `setScreen` replaces the top
+page and `resetScreen` clears the stack before showing the new page.
+Use `FocusBoundary`, `useFocusable` and `useFocusActions` to move focus to
+the new page and restore it on return. The focus boundary handles keys
+first, then the screen's `onKey` and the surrounding Hosanna view.
+`onPress` and `bubble` are also available.
+
+For a custom SceneGraph host, `hsMount` from
+`@hs-src/hosanna-solid/bindings` still returns a disposer. Standalone Roku
+anchors use `generate:solid` or `generate:solid --project`.
 
 After a clean `npm ci`, run the starter's `npm run setup` to restore SDK
 links and regenerate the screen. The usual browser and Roku builds consume

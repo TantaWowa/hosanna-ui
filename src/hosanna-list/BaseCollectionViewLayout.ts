@@ -655,22 +655,20 @@ export class BaseCollectionViewLayout {
       cell.applyViewStatus(this.getExpectedCellViewStatus(index, cell.viewStatus));
       return cell;
     }
-    // Pool key: loading placeholder vs row default vs per-item (useMixedCellStyleKeys: different styles within one row).
-    let key = '';
     const row = this.row;
-    const items = row.content.items;
-    const loadingCellStyleKey = row.loadingCellStyleKey;
-    const cellSettingsKey = row.cellSettingsKey;
-    const useMixedCellStyleKeys = row.useMixedCellStyleKeys;
-    if ((items[index] as unknown as ILoadingItem)?.isLoadingItem) {
-      key = loadingCellStyleKey;
-    } else if (useMixedCellStyleKeys) {
-      const content = items[index] as JsonData;
-      key = content.cellSettingsKey ?? cellSettingsKey;
+    const factory = row.parent?.getCellFactory?.();
+    if (factory) {
+      cell = factory(this.instancePool);
     } else {
-      key = cellSettingsKey;
+      const item = row.content.items[index];
+      let key = row.cellSettingsKey;
+      if ((item as unknown as ILoadingItem)?.isLoadingItem) {
+        key = row.loadingCellStyleKey;
+      } else if (row.useMixedCellStyleKeys) {
+        key = (item as JsonData).cellSettingsKey ?? key;
+      }
+      cell = this.instancePool.get<DynamicCell>(key, DynamicCell);
     }
-    cell = this.instancePool.get<DynamicCell>(key, DynamicCell);
     if (cell !== undefined) {
       if (deferVisibility === false) {
         if ((cell as ICollectionViewCell).supportsFocusPercent !== true) {

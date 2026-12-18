@@ -4,43 +4,87 @@ import { SolidCounterRig, SolidCounterRigViewStruct } from '@hs-generated/hosann
 export { SolidCounterRig, SolidCounterRigViewStruct };
 
 import { Counter } from '@hs-generated/solid/Counter';
-import { hsMount } from '@hs-src/hosanna-solid/bindings';
-import { view } from '@hs-src/hosanna-ui/lib/decorators';
+import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
+import { SolidScreen } from '@hs-src/hosanna-solid/SolidScreen';
+import { state, view } from '@hs-src/hosanna-ui/lib/decorators';
 import { Button } from '@hs-src/hosanna-ui/views/controls/Button';
+import { Label } from '@hs-src/hosanna-ui/views/primitives/Label';
+import { Rectangle } from '@hs-src/hosanna-ui/views/primitives/Rectangle';
 import type { ViewState, ViewStruct } from '@hs-src/hosanna-ui/views/lib/view-api';
 import { BaseExampleScreenView } from '../BaseExampleScreen';
+import { Dialog } from '@hs-src/hosanna-ui/views/dialogs/Dialog';
 
-export type SolidCounterRigState = ViewState;
+export interface SolidCounterRigState extends ViewState {
+  cover?: boolean;
+}
 
 @view('SolidCounterRig')
 export class SolidCounterRigView extends BaseExampleScreenView<SolidCounterRigState> {
-  private dispose?: () => void;
-  private increment?: () => void;
+  @state cover = false;
+  @state summary = '';
+  private counts: Record<string, number> = {};
+  private requests: number[] = [];
 
-  override onAppear(): void {
-    super.onAppear();
-    if (this.renderer && !this.dispose) {
-      this.dispose = hsMount(this.renderer, () => Counter({
-        title: 'Typed signal counter',
-        initial: 0,
-        ready: increment => { this.increment = increment; },
-      }), [], []);
-    }
+  override onFirstAppear(): void {
+    super.onFirstAppear();
+    if (this.cover) return;
+    this.counts = { mount: 0, timer: 0, press: 0, update: 0, settled: 0, cleanup: 0 };
+    this.requests.push(AppUtils.setTimer(() => { if (this.isPresented) this.openCounter(); }, 1));
   }
 
   override onUnmount(): void {
-    this.dispose?.();
-    this.dispose = undefined;
-    this.increment = undefined;
+    for (const id of this.requests) AppUtils.clearInterval(id);
+    this.requests = [];
     super.onUnmount();
+  }
+
+  private record(event: string): void {
+    const counts = this.counts;
+    counts[event] += 1;
+    this.summary = `Mounts ${counts.mount}   Timers ${counts.timer}   Presses ${counts.press}   Settled ${counts.settled}   Updates ${counts.update}   Cleanups ${counts.cleanup}`;
+    console.info('[SolidCounter]', event, this.summary);
+  }
+
+  private openCounter(): void {
+    const nav = this.getNavController();
+    this.present(SolidScreen({
+      id: 'solidScreen',
+      component: screen => Counter({
+        ...screen,
+        report: event => this.record(event),
+        // The request belongs to this underlying Hosanna screen and survives dismissal.
+        load: count => new Promise<string>((resolveTitle: (title: string) => void) => {
+          this.requests.push(AppUtils.setTimer(() => {
+            this.record('settled');
+            resolveTitle('Resource title ' + count);
+          }, count > 1 ? 3500 : 650));
+        }),
+        cover: () => nav?.push(SolidCounterRig({ cover: true }), false),
+        dialog: () => this.showDialog(Dialog({
+          title: 'Hosanna dialog',
+          message: 'Close to return to Solid',
+          buttonTexts: ['OK'],
+        }), { animated: false }),
+      }),
+    }), { animated: false });
   }
 
   protected override getViews(): ViewStruct<ViewState>[] {
     return [
-      Button({ id: 'solidIncrement', text: 'OK   Increase', width: 300, height: 76 })
-        .translation([480, 712])
-        .onClick(() => this.increment?.())
-        .isInitialFocus(),
+      Rectangle({ width: 1920, height: 1080, color: '#091521' }).canReceiveFocus(false),
+      Label({ text: 'HOSANNA   /   SCREEN', color: '#67DDC0' }).translation([380, 318]),
+      Label({ text: this.cover ? 'The Solid screen is hidden' : 'The Solid screen was released' }).translation([380, 410]),
+      Label({ id: 'solidSummary', text: this.summary }).translation([380, 490]),
+      Button({
+        id: this.cover ? 'solidReveal' : 'solidReturn',
+        text: this.cover ? 'Resume Solid' : 'Open fresh screen',
+        width: 420,
+        height: 76,
+        onClick: () => {
+          if (this.cover) this.dismiss({ animated: false });
+          else this.openCounter();
+        },
+      }).translation([380, 630]).isInitialFocus(),
     ];
   }
 }

@@ -1,6 +1,6 @@
 import type { ISGRODeviceInfo, ISGROFont, ISGROFontRegistry } from '@hs-src/hosanna-bridge-core/brs-api';
 import type { ISGNNode, IROSGNodeEvent } from '@hs-src/hosanna-bridge-targets/common/sg-api';
-import { withContext, contextValue, solidValueEqual, createEffect, createMemo, createRoot, createSignal, onCleanup, untrack } from '@hs-src/hosanna-solid/solid';
+import { withContext, contextValue, type RenderContext, solidValueEqual, createEffect, createMemo, createRoot, createSignal, onCleanup, untrack } from '@hs-src/hosanna-solid/solid';
 
 import { hsAppScope, hsRead, hsInvoke, type Child, type Component, type Props, type Read } from '@hs-src/hosanna-solid/properties';
 import { boundary, useFocusable } from '@hs-src/hosanna-solid/navigation';
@@ -26,6 +26,8 @@ export function useUiResolution() {
 }
 
 export function useLaunchConfig() {
+  const hosted = contextValue<{ screen: { launchArgs: Props } }>('hosanna');
+  if (hosted) return { launchParams: () => hosted.screen.launchArgs };
   const scope = hsAppScope();
   const [launchParams, update] = createSignal<Props>({});
   if (scope) {
@@ -72,7 +74,7 @@ function declareField(node: ISGNNode, spec: Field) {
 
 // Descendants of a mounted anchor carry their host in the reactive owner context.
 
-export function hsMount(host: ISGNNode, component: (inputs: Props, outputs: Props) => Child, inputs: Field[], outputs: Field[]): () => void {
+export function hsMount(host: ISGNNode, component: (inputs: Props, outputs: Props) => Child, inputs: Field[], outputs: Field[], context?: RenderContext): () => void {
   return createRoot(dispose => {
     const bindings: Record<string, Read> = {};
     const events: Props = {};
@@ -90,7 +92,7 @@ export function hsMount(host: ISGNNode, component: (inputs: Props, outputs: Prop
     append(host, roots);
     onCleanup(() => { detach(host, roots); });
     return dispose;
-  });
+  }, context);
 }
 
 function append(parent: ISGNNode, child: Child) {
@@ -186,6 +188,12 @@ export function hsClearInterval(timer: ISGNNode): void {
 }
 
 function requestFocus(node: ISGNNode) {
+  const hosted = contextValue<{ requestFocus: (node: ISGNNode) => void }>('hosanna');
+  if (hosted) {
+    const focus = hosted.requestFocus;
+    focus(node);
+    return;
+  }
   // Roku calls the parent Scene's init after its children. Defer through one SG tick.
   const timer = hsSetTimeout(() => { node.setFocus(true); }, 1);
   const host = contextValue<ISGNNode>('host');

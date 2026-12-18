@@ -1,7 +1,13 @@
 import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { WebSGGroup } from '@hs-src/hosanna-bridge-targets/web/sg/WebSGGroup';
-import { addWebGlobals } from '@hs-src/hosanna-bridge-targets/web/sg/sg-global-functions-web';
-import { hsChild, hsView, onMount, useContext } from './bindings';
+import { InstancePool } from '@hs-src/hosanna-ui/lib/InstancePool';
+import { prepareUITestEnv } from '@hs-src/hosanna-ui/lib/test-utils';
+import { NavControllerView } from '@hs-src/hosanna-ui/views/aggregate-views/NavController';
+import type { BaseView } from '@hs-src/hosanna-ui/views/lib/BaseView';
+import type { ViewState } from '@hs-src/hosanna-ui/views/lib/view-api';
+import { SolidScreenView } from './SolidScreen';
+import { mountHostedSolid } from './host';
+import { hsChild, hsMount, hsView, onMount, useContext } from './bindings';
 import { ScreenControllerContext, ScreenControllerProvider } from './navigation';
 import type { Child } from './properties';
 import { createEffect, createRoot, createSignal, onCleanup } from './solid';
@@ -28,25 +34,115 @@ function screen(id: string) {
 // Exercise the same public context and rendered children for each provider.
 // Roku 2.20.0's Showcase registry resolves a missing id to a null factory.
 describe.each([
-  { name: 'standalone', provider: ScreenControllerProvider },
-])('$name ScreenController', ({ provider }) => {
-  beforeAll(() => { addWebGlobals(); });
+  { name: 'standalone', hosted: false },
+  { name: 'hosted', hosted: true },
+])('$name ScreenController', ({ hosted }) => {
+  beforeAll(() => {
+    const instancePool = new InstancePool();
+    prepareUITestEnv({ __hs_container: {
+      instancePool,
+      viewBuilder: { release: (view: BaseView<ViewState>) => instancePool.release(view) },
+      viewManager: { registerForCleanup: (view: BaseView<ViewState>) => view.release() },
+    } });
+  });
 
   function mount(prepare?: (controller: Controller) => void) {
     let controller!: Controller;
-    let unmount!: () => void;
-    const region = createRoot(dispose => {
-      unmount = dispose;
-      onTestFinished(dispose);
-      return hsView(provider, { fallback: screen('fallback') }, undefined, () => {
-        controller = useContext(ScreenControllerContext) as Controller;
-        prepare?.(controller);
-        return hsChild(controller.getScreen);
-      });
-    }) as WebSGGroup;
+    const host = new WebSGGroup();
+    const render = () => hsView(ScreenControllerProvider, { fallback: screen('fallback') }, undefined, () => {
+      controller = useContext(ScreenControllerContext) as Controller;
+      prepare?.(controller);
+      return hsChild(controller.getScreen);
+    });
+    const unmount = hosted ? mountHostedSolid(host, render, {
+      owner: new SolidScreenView(),
+      requestFocus: vi.fn(),
+      screen: { launchArgs: {}, onKey: vi.fn(), dismiss: vi.fn() },
+    }) : hsMount(host, render, [], []);
+    onTestFinished(unmount);
+    const region = host.getChild(0) as WebSGGroup;
     const names = () => Array.from({ length: region.getChildCount() }, (_, i) => region.getChild(i).id);
     return { controller, region, names, unmount };
   }
+
+  it('isolates independent providers', () => {
+    const first = mount();
+    const second = mount();
+    first.controller.pushScreen(screen('Home'));
+    second.controller.pushScreen(screen('Browse'));
+    first.controller.pushScreen(screen('Details'));
+    second.controller.setScreen(screen('Search'));
+    expect(first.names()).toEqual(['Home', 'Details']);
+    first.unmount();
+    expect(second.names()).toEqual(['Search']);
+  });
+
+  it.runIf(hosted)('renders a direct Hosanna pop from the same stack and releases each page once', () => {
+    const push = vi.spyOn(NavControllerView.prototype, 'push');
+    onTestFinished(() => { push.mockRestore(); });
+    const { controller, names, unmount } = mount();
+    const removed = vi.fn();
+    const revealed = vi.fn();
+    controller.pushScreen(screen('Home'));
+    controller.onScreenUncovered(revealed);
+    controller.pushScreen(() => {
+      onCleanup(removed);
+      return screen('Panel')();
+    });
+    const nav = push.mock.contexts[0] as NavControllerView;
+    expect(nav.numberOfViews).toBe(2);
+    nav.pop();
+    expect(names()).toEqual(['Home']);
+    expect(revealed).toHaveBeenCalledOnce();
+    expect(nav.numberOfViews).toBe(1);
+    controller.popScreen();
+    expect(nav.numberOfViews).toBe(0);
+    unmount();
+    const next = mount();
+    next.controller.pushScreen(screen('New'));
+    expect(push.mock.contexts[2]).toBe(nav);
+    controller.popScreen();
+    expect(next.names()).toEqual(['New']);
+    expect(removed).toHaveBeenCalledOnce();
+  });
+
+  it('rejects stale commands after provider disposal and controller reuse', () => {
+    const old = mount();
+    old.controller.pushScreen(screen('Old'));
+    old.unmount();
+    const next = mount();
+    next.controller.pushScreen(screen('New'));
+    const called = vi.fn();
+    old.controller.onScreenCovered(called);
+    old.controller.pushScreen(screen('Stale'));
+    old.controller.popScreen();
+    old.controller.resetScreen(screen('Stale'));
+    old.controller.setScreen(screen('Stale'));
+    expect(old.controller.getScreen()).toBeUndefined();
+    expect(next.names()).toEqual(['New']);
+    next.controller.pushScreen(screen('Panel'));
+    expect(called).not.toHaveBeenCalled();
+  });
+
+  it('runs successive navigation commands from a cover callback without dropping a transition', () => {
+    const { controller, names, unmount } = mount();
+    const events: string[] = [];
+    const page = (id: string) => () => {
+      onCleanup(() => events.push('remove ' + id));
+      return screen(id)();
+    };
+    controller.setScreen(page('Home'));
+    controller.onScreenCovered(() => {
+      events.push('covered');
+      controller.setScreen(page('Player'));
+      controller.popScreen();
+    });
+    controller.onScreenUncovered(() => events.push('uncovered'));
+    controller.pushScreen(page('Details'));
+    expect(names()).toEqual(['Home']);
+    unmount();
+    expect(events).toEqual(['covered', 'remove Details', 'remove Player', 'uncovered', 'remove Home']);
+  });
 
   it('leaves an empty pop alone and creates one entry on an empty replacement', () => {
     const { controller, region, names } = mount();
