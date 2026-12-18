@@ -1,8 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { HsPromise } from '@hs-src/hosanna-bridge-core/Promises';
 import { WebSGGroup } from '@hs-src/hosanna-bridge-targets/web/sg/WebSGGroup';
 import type { CollectionViewState } from '@hs-src/hosanna-list/CollectionView';
-import type { IBaseCollectionViewRow } from '@hs-src/hosanna-list/CollectionViewAPI';
+import { CollectionViewRowFocusStrategy, RowFocusAnimationStrategy, type IBaseCollectionViewRow } from '@hs-src/hosanna-list/CollectionViewAPI';
 import { CollectionViewDataSource } from '@hs-src/hosanna-list/CollectionViewDataSource';
 import { ViewStatus } from '@hs-src/hosanna-ui/hosanna-api';
 import { InstancePool } from '@hs-src/hosanna-ui/lib/InstancePool';
@@ -12,7 +12,36 @@ import { currentSolidHost, type HostedSolidContext } from './host';
 import { hsRead, type Props } from './properties';
 import { createResource } from './resources';
 import { contextValue, createEffect, createRoot, onCleanup, withContext } from './solid';
-import { mountSolidCollection, type SolidCellProps } from './SolidCollectionView';
+import { mountSolidCollection, type SolidCellProps, type SolidRowFocus, withSolidRowFocus } from './SolidCollectionView';
+
+describe('Solid shelf focus', () => {
+  it('leaves omitted options alone and keeps row layout and feedback when opting in', () => {
+    const settings = { cellSettingsKey: 'poster', focusSettings: { canLongPress: true } };
+    expect(withSolidRowFocus(settings)).toBe(settings);
+    expect(withSolidRowFocus(settings, { animation: 'hybrid', entry: 'leadingEdge' })).toEqual({
+      cellSettingsKey: 'poster',
+      focusStrategy: CollectionViewRowFocusStrategy.FocusOnLeadingEdgeItem,
+      focusSettings: { canLongPress: true, horizAnimSettings: RowFocusAnimationStrategy.Hybrid },
+    });
+    expect(settings).toEqual({ cellSettingsKey: 'poster', focusSettings: { canLongPress: true } });
+  });
+
+  it('only offers entry policies supported by each native horizontal strategy', () => {
+    expectTypeOf<{ animation: 'hybrid'; entry: 'closest' }>().not.toMatchTypeOf<SolidRowFocus>();
+    expectTypeOf<{ animation: 'floating'; entry: 'leadingEdge' }>().not.toMatchTypeOf<SolidRowFocus>();
+  });
+
+  it('uses the native previous and closest strategies with their matching animations', () => {
+    expect(withSolidRowFocus({}, { animation: 'hybrid', entry: 'previous' })).toEqual({
+      focusStrategy: CollectionViewRowFocusStrategy.FocusOnPreviousItem,
+      focusSettings: { horizAnimSettings: RowFocusAnimationStrategy.Hybrid },
+    });
+    expect(withSolidRowFocus({}, { animation: 'floating', entry: 'closest' })).toEqual({
+      focusStrategy: CollectionViewRowFocusStrategy.FocusOnClosestItem,
+      focusSettings: { horizAnimSettings: RowFocusAnimationStrategy.Floating },
+    });
+  });
+});
 
 describe('Solid CollectionView templates', () => {
   it('binds under deferred provider scope, updates in place and drops subscriptions before the holder is reused', () => {
