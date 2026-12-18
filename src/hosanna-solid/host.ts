@@ -5,6 +5,8 @@ import type { ILaunchArgs } from '@hs-src/hosanna-ui/hosanna-api';
 import type { IHosannaView, IScreenDismissOptions, ViewState } from '@hs-src/hosanna-ui/views/lib/view-api';
 import { hsMount } from './bindings';
 import type { Child } from './properties';
+import type { HostedNavigation } from './navigation';
+import { createHostedStack } from './hosted-navigation';
 import { contextValue, onCleanup, withContext } from './solid';
 
 export type SolidKeyHandler = (key: Key, pressed: boolean) => boolean;
@@ -53,5 +55,20 @@ export function currentSolidHost(): HostedSolidContext | undefined {
 
 export function mountHostedSolid(host: ISGNNode, component: SolidScreenComponent, context: HostedSolidContext): () => void {
   // withContext must run inside the reactive owner created by hsMount.
-  return hsMount(host, () => withContext('hosanna', context, () => component(context.screen)), [], []);
+  return hsMount(host, () => {
+    const navigation: HostedNavigation = { createStack: createHostedStack };
+    const fallback: { handler?: SolidKeyHandler } = {};
+    const screen = { ...context.screen, onKey: (handler: SolidKeyHandler) => { fallback.handler = handler; } };
+    // A virtual focus boundary handles the key first. Only unhandled keys
+    // continue to the screen and then to the surrounding Hosanna view.
+    const onKey = context.screen.onKey;
+    onKey((key, pressed) => {
+      const dispatch = navigation.root;
+      if (dispatch && dispatch(key === 'ok' ? 'OK' : key, pressed)) return true;
+      const handler = fallback.handler;
+      return handler ? handler(key, pressed) : false;
+    });
+    return withContext('hosanna', { ...context, screen }, () =>
+      withContext('hosted-navigation', navigation, () => component(screen)));
+  }, [], []);
 }

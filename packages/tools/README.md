@@ -194,6 +194,17 @@ from the app. A hosted screen does not install a fetch task. For screens
 using `await`, `hst` enables HSC async support without deferring the app's
 other promise callbacks.
 
+For a page stack, install `@roku-sdk/navigation@2.20.0` as an exact dev
+dependency. Use named imports for `ScreenControllerProvider` and
+`ScreenControllerContext` inside a `RootFocusBoundary`. Each hosted provider
+uses one Hosanna NavController. `pushScreen` keeps the previous page mounted
+behind the next one. `popScreen` uncovers it, `setScreen` replaces the top
+page and `resetScreen` clears the stack before showing the new page.
+Use `FocusBoundary`, `useFocusable` and `useFocusActions` to move focus to
+the new page and restore it on return. The focus boundary handles keys
+first, then the screen's `onKey` and the surrounding Hosanna view.
+`onPress` and `bubble` are also available.
+
 For a custom SceneGraph host, `hsMount` from
 `@hs-src/hosanna-solid/bindings` still returns a disposer. Standalone Roku
 anchors use `generate:solid` or `generate:solid --project`.

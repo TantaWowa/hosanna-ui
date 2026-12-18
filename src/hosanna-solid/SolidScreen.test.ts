@@ -4,8 +4,9 @@ import { HsPromise } from '@hs-src/hosanna-bridge-core/Promises';
 import type { HsInputEvent } from '@hs-src/hosanna-bridge-lib/IFocusManager';
 import { WebSGGroup } from '@hs-src/hosanna-bridge-targets/web/sg/WebSGGroup';
 import { prepareUITestEnv } from '@hs-src/hosanna-ui/lib/test-utils';
-import { hsView, useInput, useLaunchConfig } from './bindings';
+import { hsChild, hsView, useInput, useLaunchConfig } from './bindings';
 import { currentSolidHost, hsSetInterval, type SolidScreenProps } from './host';
+import { onPress, useFocusable } from './navigation';
 import { createResource } from './resources';
 import { createEffect, createSignal, onCleanup } from './solid';
 import { SolidScreenView } from './SolidScreen';
@@ -66,6 +67,40 @@ describe('SolidScreen under BaseApp', () => {
     view.onUnmount();
     expect(cleanup).toHaveBeenCalledTimes(1);
     expect(timers.clearTimeout).toHaveBeenCalledExactlyOnceWith(7);
+  });
+
+  it('dispatches to the attached focus boundary first and bubbles one unhandled Back', () => {
+    const [present, show] = createSignal(true);
+    const action = vi.fn();
+    const fallback = vi.fn(() => false);
+    const parent = vi.fn();
+    view.eventHandlers.onInputEvent = parent;
+    view.component = props => {
+      props.onKey(fallback);
+      return hsChild(() => present() ? hsView('RootFocusBoundary', {}, undefined, () => {
+        useFocusable({ onKey: { OK: onPress(action) } });
+        return hsView('group', {});
+      }) : undefined);
+    };
+    view.onAppear();
+    const press = (key: Key) => view.onInputEvent({ key, isKeyPress: true } as HsInputEvent);
+    press(Key.Ok);
+    expect(action).toHaveBeenCalledOnce();
+    expect(fallback).not.toHaveBeenCalled();
+    expect(parent).not.toHaveBeenCalled();
+    press(Key.Back);
+    expect(parent).toHaveBeenCalledOnce();
+    expect(fallback).toHaveBeenCalledExactlyOnceWith(Key.Back, true);
+    show(false);
+    press(Key.Ok);
+    expect(action).toHaveBeenCalledOnce();
+    expect(fallback).toHaveBeenLastCalledWith(Key.Ok, true);
+    show(true);
+    press(Key.Ok);
+    expect(action).toHaveBeenCalledTimes(2);
+    view.onUnmount();
+    press(Key.Ok);
+    expect(action).toHaveBeenCalledTimes(2);
   });
 
   it('drops stale focus, dismiss and resource callbacks even when the same view instance returns', () => {
