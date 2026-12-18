@@ -84,29 +84,29 @@ export function createResource(key: Fetcher, loadOrOptions?: Fetcher | Props, op
   resource.hsInfo = info;
   const [version, refresh] = createSignal(0);
   const refetch = () => refresh(previous => previous + 1);
-  const seen = { version: 0 };
+  let seenVersion = 0;
   createEffect(() => {
     const attempt = version();
-    const refetching = attempt !== seen.version;
-    seen.version = attempt;
+    const refetching = attempt !== seenVersion;
+    seenVersion = attempt;
     const source = load ? hsInvoke(key, []) : true;
     if (source === undefined || (typeof source === 'boolean' && !source)) {
       update({ state: 'unresolved', loading: false });
       return;
     }
-    const request = { active: true };
+    let active = true;
     untrack(() => {
       const previous = value();
       update({ state: previous === undefined ? 'pending' : 'refreshing', loading: true });
       countPending(1);
       const release = () => {
-        if (!request.active) return;
-        request.active = false;
+        if (!active) return;
+        active = false;
         countPending(-1);
       };
       onCleanup(release);
       const ready = (data: unknown) => {
-        if (!request.active) return;
+        if (!active) return;
         batch(() => {
           release();
           write(() => data);
@@ -114,7 +114,7 @@ export function createResource(key: Fetcher, loadOrOptions?: Fetcher | Props, op
         });
       };
       const failed = (reason: unknown) => {
-        if (!request.active) return;
+        if (!active) return;
         batch(() => {
           release();
           update({ state: 'errored', loading: false, error: reason });

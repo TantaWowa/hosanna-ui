@@ -797,7 +797,7 @@ Validates property keys and values in `rows` and `cells` objects within `app.con
 #### `no-closure-variable-modification` [LOW]
 **Error level:** `error`
 
-Detects modification of closure variables within nested functions.
+Detects writes to captured variables in nested functions. For projects built with HSC 1.60 or newer, the rule option `{ allowSynchronousCaptures: true }` permits writes to outer locals and parameters in synchronous closures. The default keeps the earlier restrictions. The option excludes captures through async functions, module bindings, catch parameters and loop bindings.
 
 **Example violations:**
 ```typescript
