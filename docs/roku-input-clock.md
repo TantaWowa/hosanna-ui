@@ -19,6 +19,19 @@ the original clock. The browser emulator and the event and main-thread
 loop builds ignore this setting. Check for an additional host timer below
 before comparing performance.
 
+## During input
+
+Remote input wakes the Main timer and requests an 8 ms Scene timer
+interval. These are opportunities to advance work between display frames.
+The TV still presents at its own refresh rate. Taps are delivered on
+release. If a handler injects another key while a tap is being delivered,
+the adapter finishes the original press and release before processing
+the extra key.
+
+When the Scene completes a frame without a follow-up request, it parks
+Main. Background work can still run at the ordinary Scene cadence or
+wake at its next deadline. With no work pending, both timers stop.
+
 ## Who needs to request frames
 
 App screens using normal Hosanna APIs need no new calls. The framework
@@ -50,9 +63,9 @@ Never choose a timer from its name alone or point this at a shared timer.
    Right once, let the screen settle, hold Right and then release it.
    Verify that focus stops moving and that the next direction responds.
 2. In a Perfetto trace, check that direct `hs_app_tick` callbacks from Main
-   end during startup in the opt-in build. Look for key handling and Scene
-   field callbacks when scrolling. A continuous stream of direct callbacks
-   can indicate that a host still has its own frame timer.
+   stop after the startup handoff, resume during input, and stop again
+   after scrolling settles. Try several fast taps and direction changes.
+   Check both the press and release sequence and the final focus.
 3. Leave the screen idle. A static screen can stop ticking. Timed work arms
    a one-shot wakeup, and held input and animation keep frames running.
    Existing tickable services keep continuous frames unless they declare

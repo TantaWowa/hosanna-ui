@@ -46,6 +46,19 @@ describe('Roku main loop runner source contract', () => {
     expect(runnerSource).toContain('if context.renderFrameTimer <> invalid then context.scene.callFunc("hs_app_tick")');
   });
 
+  it('only resumes a Main timer parked by the opt-in handoff', () => {
+    const handoff = runnerSource.indexOf('else if command.command = "UseSceneClock"');
+    const resume = runnerSource.indexOf('else if command.command = "SetSceneClockActive"');
+    expect(resume).toBeGreaterThan(handoff);
+    expect(runnerSource.slice(handoff, resume)).toContain('context.sceneClockTimer = context.renderFrameTimer');
+    const active = runnerSource.slice(resume);
+    expect(active).toContain('context.sceneClockTimer <> invalid');
+    expect(active).toContain('context.renderFrameTimer = context.sceneClockTimer');
+    expect(active).toContain('context.renderFrameTimer.observeField("fire", context.port)');
+    expect(active).toContain('context.renderFrameTimer.unobserveField("fire")');
+    expect(active).toContain('context.renderFrameTimer = invalid');
+  });
+
   it('keeps the Main-thread Scene as a native key relay', () => {
     expect(mainThreadScene).toContain('extends="Scene"');
     expect(mainThreadScene.match(/<script\b/g)).toHaveLength(1);
