@@ -7,6 +7,7 @@ export interface RokuMainLoopContext {
   deviceInfo: object;
   memoryMonitor?: object;
   renderFrameTimer?: object;
+  sceneClockTimer?: object;
 }
 
 export class RokuMainLoopRunner {
@@ -255,7 +256,22 @@ export class RokuMainLoopRunner {
         if context <> invalid and context.renderFrameTimer <> invalid
             context.renderFrameTimer.control = "stop"
             context.renderFrameTimer.unobserveField("fire")
+            ' Only the explicit Scene handoff can park and later resume this timer.
+            context.sceneClockTimer = context.renderFrameTimer
             context.renderFrameTimer = invalid
+        end if
+    else if command.command = "SetSceneClockActive"
+        context = m.mainLoopContext
+        if context <> invalid and context.sceneClockTimer <> invalid
+            if command.active = true and context.renderFrameTimer = invalid
+                context.renderFrameTimer = context.sceneClockTimer
+                context.renderFrameTimer.observeField("fire", context.port)
+                context.renderFrameTimer.control = "start"
+            else if command.active = false and context.renderFrameTimer <> invalid
+                context.renderFrameTimer.control = "stop"
+                context.renderFrameTimer.unobserveField("fire")
+                context.renderFrameTimer = invalid
+            end if
         end if
     else
         print "Unknown command: " + command.command
