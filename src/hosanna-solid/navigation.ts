@@ -3,12 +3,13 @@ import { batch, contextValue, createEffect, createRoot, createSignal, onCleanup,
 import { hsInvoke, hsRead, type Child, type Props, type Read } from '@hs-src/hosanna-solid/properties';
 
 type Directions = [unknown, Props][];
+type ScreenFactory = Read<Child> | null;
 interface Page {
-  factory: Read;
+  factory: Read<Child>;
   cover: Read[];
   uncover: Read[];
   dispose?: () => void;
-  element?: unknown;
+  element?: Child;
 }
 
 export const bubble = 'hs:decline';
@@ -306,6 +307,7 @@ export const ScreenControllerContext = { key: 'screen-controller' };
 export function ScreenControllerProvider(props: Props) {
   const [revision, update] = createSignal(0);
   const stack: Page[] = [];
+  const fallback = hsRead<Read<Child>>(props, 'fallback');
   const latest = () => stack[stack.length - 1];
   const refresh = () => { update(value => value + 1); };
   const notify = (page: Page | undefined, event: 'cover' | 'uncover') => {
@@ -313,10 +315,15 @@ export function ScreenControllerProvider(props: Props) {
     const callbacks: Read[] = page[event];
     for (let i = 0; i < callbacks.length; i++) hsInvoke(callbacks[i], []);
   };
-  const pushScreen = (factory: Read) => {
-    notify(latest(), 'cover');
-    stack.push({ factory, cover: [], uncover: [] });
+  const appendPage = (factory?: ScreenFactory) => {
+    // A null entry is a real stack slot, distinct from the empty-stack fallback.
+    stack.push({ factory: factory ?? fallback, cover: [], uncover: [] });
     refresh();
+  };
+  const pushScreen = (factory: ScreenFactory) => {
+    const covered = latest();
+    appendPage(factory);
+    notify(covered, 'cover');
   };
   const clearPage = () => {
     const last = stack.pop();
@@ -325,35 +332,53 @@ export function ScreenControllerProvider(props: Props) {
   const popScreen = () => {
     if (!stack.length) return;
     clearPage();
-    notify(latest(), 'uncover');
+    const revealed = latest();
     refresh();
+    notify(revealed, 'uncover');
   };
-  const setScreen = (factory: Read) => {
-    while (stack.length) clearPage();
-    if (factory) pushScreen(factory);
-    else refresh();
+  const setScreen = (factory: ScreenFactory) => {
+    if (stack.length) clearPage();
+    appendPage(factory);
   };
-  const onScreenCovered = (callback: Read) => {
+  const clearStack = () => { while (stack.length) clearPage(); };
+  const resetScreen = (factory?: ScreenFactory) => {
+    clearStack();
+    appendPage(factory);
+  };
+  const register = (event: 'cover' | 'uncover', callback: Read) => {
     const page = latest();
-    if (page) page.cover.push(callback);
+    if (!page) return;
+    const callbacks: Read[] = page[event];
+    callbacks.push(callback);
+    onCleanup(() => {
+      for (let i = 0; i < callbacks.length; i++) {
+        if (solidValueEqual(callbacks[i], callback)) {
+          callbacks.splice(i, 1);
+          return;
+        }
+      }
+    });
   };
-  const onScreenUncovered = (callback: Read) => {
-    const page = latest();
-    if (page) page.uncover.push(callback);
-  };
-  const getScreen = () => {
-    revision();
-    const page = latest();
-    if (!page) return hsInvoke(hsRead(props, 'fallback'), []);
+  const onScreenCovered = (callback: Read) => { register('cover', callback); };
+  const onScreenUncovered = (callback: Read) => { register('uncover', callback); };
+  const renderPage = (page: Page) => {
     if (!page.dispose) {
       page.element = createRoot(release => {
         page.dispose = release;
-        return hsInvoke(page.factory, []);
+        return hsInvoke<Child>(page.factory, []);
       });
     }
     return page.element;
   };
-  onCleanup(() => { while (stack.length) clearPage(); });
-  const identity = { pushScreen, popScreen, setScreen, getScreen, onScreenCovered, onScreenUncovered };
+  const getScreen = (): Child => {
+    revision();
+    if (!stack.length) return hsInvoke<Child>(fallback, []);
+    // Like Roku's keyed For, retain each root and render the stack bottom first.
+    const elements: Child[] = [];
+    for (let i = 0; i < stack.length; i++) elements.push(renderPage(stack[i]));
+    return elements;
+  };
+  onCleanup(clearStack);
+  const identity = { pushScreen, popScreen, setScreen, resetScreen, getScreen, onScreenCovered, onScreenUncovered };
   return withContext(ScreenControllerContext.key, identity, () => hsRead<Child>(props, 'children'));
 }

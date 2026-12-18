@@ -68,10 +68,12 @@ export enum HsMainCommandType {
   ExitApp = 'ExitApp',
   RefreshAudioGuide = 'RefreshAudioGuide',
   UseSceneClock = 'UseSceneClock',
+  SetSceneClockActive = 'SetSceneClockActive',
 }
 
 export interface IHosannaMainCommand {
   command: HsMainCommandType;
+  active?: boolean;
 }
 
 export interface IHosannaScene extends ISGNScene {

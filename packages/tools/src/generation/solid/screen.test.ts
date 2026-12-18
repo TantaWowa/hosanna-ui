@@ -1,0 +1,139 @@
+import { once } from 'node:events';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import * as ts from 'typescript';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ChangeType, generateAll, watchGeneration, handleFileChange } from '../generation-utils';
+import { loadEffectiveRegistry } from '../../updater/symlink-registry';
+
+const counter = `import { createSignal } from '@roku-sdk/solid';
+import { Badge } from './Badge';
+export interface CounterProps { initial: number }
+export function Counter(props: CounterProps) {
+  const [count, setCount] = createSignal(props.initial);
+  return <group><Badge value={count()} /></group>;
+}`;
+const badge = 'export const Badge = (props: { value: number }) => <label text={"Total " + props.value} />;';
+
+describe('opt-in Solid screen generation', () => {
+  let project: string;
+  let entry: string;
+  let out: string;
+  function generate() {
+    generateAll(join(project, 'src'), out);
+  }
+  beforeEach(() => {
+    // Use the actual Roku SDK types in the tools package's devDependencies.
+    project = mkdtempSync(join(process.cwd(), '.solid-consumer-'));
+    mkdirSync(join(project, 'src'));
+    mkdirSync(join(project, 'solid'));
+    entry = join(project, 'solid/Counter.tsx');
+    out = join(project, 'src-generated');
+    writeFileSync(join(project, 'hosanna.json'), JSON.stringify({ 'solid-entry': 'solid/Counter.tsx' }));
+    writeFileSync(entry, counter);
+    writeFileSync(join(project, 'solid/Badge.tsx'), badge);
+  });
+  afterEach(() => { rmSync(project, { recursive: true, force: true }); });
+
+  it('links only opted-in apps and regenerates typed modules without an anchor or app startup', () => {
+    expect(loadEffectiveRegistry(project).extraFolders).toContain('src/hosanna-solid');
+    generate();
+    const runtime = join(out, 'runtime/solid/Counter.ts');
+    const component = join(out, 'runtime/solid/Badge.ts');
+    expect(readFileSync(runtime, 'utf8')).toContain('hsView(Badge');
+    expect(readFileSync(runtime, 'utf8')).not.toMatch(/@roku-sdk|hsMount|hsSetAppScope/);
+    expect(existsSync(join(out, 'runtime/solid/entry.ts'))).toBe(false);
+    expect(existsSync(join(out, 'runtime/solid/Counter.xml'))).toBe(false);
+    writeFileSync(join(project, 'solid/Badge.tsx'), badge.replace('Total', 'Changed'));
+    generate();
+    expect(readFileSync(component, 'utf8')).toContain('Changed');
+  });
+
+  it('leaves ordinary projects alone', () => {
+    rmSync(join(project, 'hosanna.json'));
+    expect(loadEffectiveRegistry(project).extraFolders).not.toContain('src/hosanna-solid');
+    generate();
+    expect(existsSync(join(out, 'runtime/solid'))).toBe(false);
+    expect(existsSync(join(out, 'types/solid'))).toBe(false);
+  });
+
+  it('watches the app and screen roots even when an ancestor is hidden', async () => {
+    const watcher = watchGeneration(join(project, 'src'), { generatedFolder: out });
+    try {
+      await once(watcher, 'ready');
+      expect(Object.keys(watcher.getWatched())).toEqual(expect.arrayContaining([join(project, 'src'), join(project, 'solid')]));
+    } finally {
+      await watcher.close();
+    }
+  });
+
+  it.each([true, '../Counter.tsx', 'solid/Counter.ts'])('rejects an invalid screen entry (%#)', value => {
+    writeFileSync(join(project, 'hosanna.json'), JSON.stringify({ 'solid-entry': value }));
+    expect(generate).toThrow(/solid-entry.*TSX/);
+  });
+
+  it.each([
+    counter,
+    counter.replace('{ createSignal }', '{ createSignal, type Component as Screen }')
+      .replace('function Counter(props: CounterProps)', 'const Counter: Screen<CounterProps> = props =>'),
+    counter.replace('function Counter(props: CounterProps)', 'const Counter: Screen<CounterProps> = props =>')
+      + "\nimport type { Component as Screen } from '@roku-sdk/solid';",
+  ])('preserves the typed props and host return type of a generated import (%#)', text => {
+    writeFileSync(entry, text);
+    generate();
+    const declaration = readFileSync(join(out, 'types/solid/Counter.d.ts'), 'utf8');
+    expect(declaration).not.toContain('@roku-sdk');
+    expect(declaration).toContain('CounterProps');
+    expect(declaration).toContain('Child');
+    const caller = join(project, 'src/caller.ts');
+    writeFileSync(join(project, 'src/properties.d.ts'), 'export type Child = { node: true } | undefined;');
+    writeFileSync(caller, `import { Counter } from '@hs-generated/solid/Counter';
+      declare function mount(screen: () => import('@hs-src/hosanna-solid/properties').Child): void;
+      mount(() => Counter({ initial: 0 }));
+      mount(() => Counter({ initial: 'bad' }));`);
+    const program = ts.createProgram([caller], {
+      strict: true, noEmit: true, types: [],
+      paths: { '@hs-generated/*': [join(out, 'types/*')], '@hs-src/hosanna-solid/*': [join(project, 'src/*')] },
+    });
+    const diagnostics = program.getSemanticDiagnostics();
+    expect(diagnostics.map(d => d.code)).toEqual([2322]);
+    expect(diagnostics[0].file?.getLineAndCharacterOfPosition(diagnostics[0].start ?? 0).line).toBe(3);
+  });
+
+  it('regenerates a changed child in watch mode and removes obsolete output when the import or opt-in goes away', () => {
+    const src = join(project, 'src');
+    const child = join(project, 'solid/Badge.tsx');
+    generate();
+    writeFileSync(child, badge.replace('Total', 'Changed'));
+    handleFileChange(child, ChangeType.Change, src, { generatedFolder: out });
+    expect(readFileSync(join(out, 'runtime/solid/Badge.ts'), 'utf8')).toContain('Changed');
+    writeFileSync(entry, 'export const Counter = () => <group />;');
+    generate();
+    expect(existsSync(join(out, 'runtime/solid/Badge.ts'))).toBe(false);
+    expect(existsSync(join(out, 'types/solid/Badge.d.ts'))).toBe(false);
+    writeFileSync(join(out, 'runtime/solid/handwritten.ts'), 'export const keep = true;');
+    rmSync(join(project, 'hosanna.json'));
+    generate();
+    expect(existsSync(join(out, 'runtime/solid/Counter.ts'))).toBe(false);
+    expect(existsSync(join(out, 'types/solid/Counter.d.ts'))).toBe(false);
+    expect(existsSync(join(out, 'solid/solid-project.json'))).toBe(false);
+    expect(existsSync(join(out, 'runtime/solid/handwritten.ts'))).toBe(true);
+  });
+
+  it.each([
+    [counter.replace('value={count()}', 'value="wrong"'), /Counter\.tsx:6:\d+.*TS2322.*number/],
+    [counter.replace('createSignal(props.initial)', "createSignal<number>('bad')"), /Counter\.tsx:5:\d+.*TS2345/],
+    [counter.replace('createSignal }', 'createSignal, createComputed }'), /Counter\.tsx:1:\d+.*Unsupported.*createComputed/],
+    [counter.replace('createSignal }', 'createSignal, createResource }'), /Counter\.tsx:1:\d+.*Unsupported.*createResource/],
+    ['export async function load() { return 3; }', /Counter\.tsx.*async.*host/],
+    ["import 'unavailable';\n" + counter, /Counter\.tsx:1:\d+.*Unsupported.*unavailable/],
+    ["import { useModal } from '@roku-sdk/navigation';\n" + counter, /Counter\.tsx:1:\d+.*Unsupported.*navigation/],
+    ["import * as sdk from '@roku-sdk/solid';\n" + counter, /Counter\.tsx:1:\d+.*named/],
+    ["export default function Counter() { return <group />; }", /Counter\.tsx:1:\d+.*named/],
+    ["import { Badge } from './Badge.js';", /Counter\.tsx:1:\d+.*extensionless/],
+  ])('rejects invalid TSX and imports at the original location (%#)', (text, diagnostic) => {
+    writeFileSync(entry, text);
+    expect(generate).toThrow(diagnostic);
+    expect(existsSync(join(out, 'runtime/solid'))).toBe(false);
+  });
+});

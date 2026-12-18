@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 
 // hs:exclude-from-platform roku
-import * as chokidar from 'chokidar';
 import * as path from 'path';
 import * as fs from 'fs';
 import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
-import { generateAll, debounceHandler, handleFileChange, ChangeType, cleanGeneratedFolder } from './generation/generation-utils.js';
+import { generateAll, watchGeneration, cleanGeneratedFolder } from './generation/generation-utils.js';
 import { GenerationMode } from './generation/struct-generator.js';
 import { prepareGitIgnore, installSdk, migrateSdk, createTemplateApp } from './updater/sdk-manager.js';
 
@@ -1316,28 +1315,9 @@ yargs(hideBin(process.argv))
         }); // Ensure generateAll completes
         if (args.watch) {
           console.info(`Initial generation completed. Watching for changes in ${rootFolder}...`);
-          const watcher = chokidar.watch(rootFolder, {
-            persistent: true,
-            ignoreInitial: true,
-            ignored: [
-              /(^|[/\\])\../, // ignore dotfiles
-              /(^|[/\\])node_modules[/\\]/,
-              /(^|[/\\])dist[/\\]/,
-              /(^|[/\\])coverage[/\\]/,
-              /(^|[/\\])\.git[/\\]/,
-              /(^|[/\\])\.DS_Store$/,
-              /\.d\.ts$/ // ignore type definition files
-            ]
+          watchGeneration(rootFolder, {
+            mode: parseGenerationMode(args.mode), generatedFolder, fileFilter: args.fileFilter as string | undefined,
           });
-
-          const options = {
-            mode: parseGenerationMode(args.mode),
-            generatedFolder,
-            fileFilter: args.fileFilter as string | undefined
-          };
-          watcher.on('add', (filePath: string) => debounceHandler(handleFileChange)(filePath, ChangeType.Add, rootFolder, options));
-          watcher.on('change', (filePath: string) => debounceHandler(handleFileChange)(filePath, ChangeType.Change, rootFolder, options));
-          watcher.on('unlink', (filePath: string) => debounceHandler(handleFileChange)(filePath, ChangeType.Unlink, rootFolder, options));
         } else {
           if (!args.quiet) console.info(`Generate command completed.`);
           process.exit(0); // Exit after finishing when not in watch mode

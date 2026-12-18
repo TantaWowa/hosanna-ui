@@ -25,6 +25,10 @@ const thunk = (value: ts.Expression) => f.createArrowFunction(undefined, undefin
 const call = (name: string, args: ts.Expression[]) => f.createCallExpression(id(name), undefined, args);
 const printer = ts.createPrinter({ newLine: ts.NewLineKind.LineFeed, removeComments: true });
 
+export function supportsScreenImport(name: string) {
+  return primitives.has(name) || extensions.has(name) || special.has(name);
+}
+
 function plain(n: ts.Expression): boolean {
   return literals.has(n.kind) || ts.isIdentifier(n) || ts.isArrowFunction(n) || ts.isFunctionExpression(n) ||
     (ts.isArrayLiteralExpression(n) && n.elements.every(plain));
