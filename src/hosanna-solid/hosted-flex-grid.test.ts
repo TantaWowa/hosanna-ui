@@ -204,6 +204,15 @@ describe('hosted FlexGrid', () => {
     dispose();
   });
 
+  it('only clips the mounted collection when the SDK caller requests it', () => {
+    const normal = mount({});
+    expect(normal.state).not.toHaveProperty('clippingRect');
+    normal.dispose();
+    const clipped = mount({ enableClipping: true, width: 900, height: 420 });
+    expect(clipped.state.clippingRect).toEqual([0, 0, 900, 420]);
+    clipped.dispose();
+  });
+
   it('uses CollectionView row geometry and hold timing and reports a requested non-native threshold', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {

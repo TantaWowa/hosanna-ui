@@ -205,7 +205,7 @@ function mountGrid(config: Props) {
   const element = mount(solidCollection<Card>({
     id: hsRead<string>(config, 'id') ?? source.id,
     dataSource: source, translation: hsRead(config, 'translation') ?? [0, 0],
-    clippingRect: hsRead(config, 'enableClipping') ? [0, 0, width, height] : [0, 0, 0, 0],
+    ...(hsRead(config, 'enableClipping') ? { clippingRect: [0, 0, width, height] as [number, number, number, number] } : {}),
     viewportWidth: width, viewportHeight: height, floatingFocusAreaHeight: height, rowSpacing: spacing[1],
     verticalFocusAnimationType: floatingY ? VerticalFocusAnimationType.Floating : VerticalFocusAnimationType.Fixed,
     focusIndicatorAppearance: ICollectionViewFocusIndicatorAppearance.None,

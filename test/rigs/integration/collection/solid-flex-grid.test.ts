@@ -1,6 +1,16 @@
+import sharp from 'sharp';
 import { expect, test } from '../fixture';
 import { openRig } from '../support/rig';
 import { withBrowserPage } from '../support/browser';
+
+async function expectFirstCardHighlight(screenshot: string) {
+  // The first column starts at x=120. Sample the middle of its eight-pixel mint border.
+  const pixel = await sharp(screenshot).resize(1920, 1080)
+    .extract({ left: 116, top: 380, width: 1, height: 1 }).removeAlpha().raw().toBuffer();
+  for (const [channel, value] of [0x83, 0xf2, 0xc9].entries()) {
+    expect(Math.abs(pixel[channel] - value), 'visible card highlight').toBeLessThan(32);
+  }
+}
 
 test('FlexGrid hands keys to CollectionView, updates rows and returns focus at the edge', async ({ hs }) => {
   const control = await openRig(hs, 'Solid FlexGrid', 'tripGrid');
@@ -13,7 +23,7 @@ test('FlexGrid hands keys to CollectionView, updates rows and returns focus at t
   if (hs.descriptor.browserCdpEndpoint) {
     await withBrowserPage(hs, page => page.getByText('Loading', { exact: true }).first().waitFor({ state: 'visible' }));
   }
-  await hs.screenshot.capture('floating-loading');
+  await expectFirstCardHighlight(await hs.screenshot.capture('floating-loading'));
   const since = Date.now();
   await hs.remote.press('Right');
   await hs.wait.forData(() => grid.state(), state => state.focusedItemIndex === 1);
@@ -69,5 +79,5 @@ test('FlexGrid hands keys to CollectionView, updates rows and returns focus at t
   await hs.remote.press('Right');
   await hs.wait.forData(() => fixed.state(), state => state.focusedItemIndex === 2);
   await hs.wait.forIdle({ stableMs: 300 });
-  await hs.screenshot.capture('fixed-after-right');
+  await expectFirstCardHighlight(await hs.screenshot.capture('fixed-after-right'));
 });
