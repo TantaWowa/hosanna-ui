@@ -23,8 +23,9 @@ export interface ScreenStack {
   release: () => void;
 }
 
-export interface HostedNavigation {
-  createStack: (changed: StackChanged) => ScreenStack;
+/** Keep native controller types on the hosted side of the standalone runtime. */
+export interface HostedNavigation<T = never> {
+  createStack: (changed: StackChanged, borrowed?: T) => ScreenStack;
   root?: (key: string, pressed: boolean) => boolean;
 }
 
@@ -261,6 +262,7 @@ export function boundary(tag: string, props: Props, children?: Read): Child {
 
 export function useFocusable(props: Props = {}) {
   const entry = createEntry(props, false);
+  const pageActive = contextValue<Read<boolean>>('page-active');
   const ref = (node: ISGNNode) => { entry.target = node; };
   const isFocused = entry.active;
   const footprint = () => {
@@ -271,7 +273,7 @@ export function useFocusable(props: Props = {}) {
   };
   const focus = () => {
     const parent = entry.parent;
-    if (!parent || !eligible(entry)) return false;
+    if (!parent || (pageActive && !untrack(pageActive)) || !eligible(entry)) return false;
     selectEntry(parent, entry);
     return true;
   };
@@ -292,7 +294,8 @@ function setTarget(entry: Entry, id: unknown) {
 export function useFocusActions() {
   const entry = contextValue<Entry>('focus');
   if (!entry) throw new Error('useFocusActions needs a focus boundary');
-  const setFocus = (id: unknown) => setTarget(entry, id);
+  const pageActive = contextValue<Read<boolean>>('page-active');
+  const setFocus = (id: unknown) => (!pageActive || untrack(pageActive)) && setTarget(entry, id);
   const focusedId = () => {
     const current = entry.current;
     const selected = current();
@@ -362,8 +365,13 @@ function standaloneStack(changed: StackChanged): ScreenStack {
 }
 
 export function ScreenControllerProvider(props: Props) {
+  const identity = createScreenController(hsRead<Read<Child>>(props, 'fallback'));
+  return withContext(ScreenControllerContext.key, identity, () => hsRead<Child>(props, 'children'));
+}
+
+export function createScreenController<T = never>(fallback: Read<Child>, tabController?: T) {
   const [revision, update] = createSignal(0);
-  const fallback = hsRead<Read<Child>>(props, 'fallback');
+  const focusPage = tabController ? useFocusActions().setFocus : undefined;
   const notify = (page: Page | undefined, event: 'cover' | 'uncover') => {
     if (!page) return;
     const callbacks: Read[] = page[event];
@@ -375,14 +383,14 @@ export function ScreenControllerProvider(props: Props) {
     notify(revealed, 'uncover');
   };
   // The provider owns exactly one stack. Standalone anchors have no BaseApp.
-  const createStack = contextValue<HostedNavigation>('hosted-navigation')?.createStack;
-  const { size, at, push, pop, replace, reset, release } = createStack ? createStack(changed) : standaloneStack(changed);
+  const createStack = contextValue<HostedNavigation<T>>('hosted-navigation')?.createStack;
+  const { size, at, push, pop, replace, reset, release } = createStack ? createStack(changed, tabController) : standaloneStack(changed);
   // A stale callback must never operate on a controller returned to the pool.
   const lifetime = { active: true };
   // A null entry is a real stack slot, distinct from the empty-stack fallback.
   const pageFor = (factory?: ScreenFactory): Page => ({ factory: factory ?? fallback, cover: [], uncover: [] });
   const pushScreen = (factory: ScreenFactory) => { if (lifetime.active) push(pageFor(factory)); };
-  const popScreen = () => { if (lifetime.active && size()) pop(); };
+  const popScreen = () => { if (lifetime.active && size() > (tabController ? 1 : 0)) pop(); };
   const setScreen = (factory: ScreenFactory) => { if (lifetime.active) replace(pageFor(factory)); };
   const resetScreen = (factory?: ScreenFactory) => { if (lifetime.active) reset(pageFor(factory)); };
   const register = (event: 'cover' | 'uncover', callback: Read) => {
@@ -406,7 +414,11 @@ export function ScreenControllerProvider(props: Props) {
     if (!page.dispose) {
       page.element = createRoot(release => {
         page.dispose = release;
-        return hsInvoke<Child>(page.factory, []);
+        const render = () => hsInvoke<Child>(page.factory, []);
+        if (!tabController) return render();
+        // Each page keeps its own focus path while covered or on a hidden tab.
+        return boundary('FocusBoundary', { focusId: page }, () =>
+          withContext('page-active', useFocusActions().isActive, render));
       });
     }
     return page.element;
@@ -418,12 +430,14 @@ export function ScreenControllerProvider(props: Props) {
     // Like Roku's keyed For, retain each root and render the stack bottom first.
     const elements: Child[] = [];
     for (let i = 0; i < size(); i++) elements.push(renderPage(at(i)!));
+    if (focusPage) untrack(() => focusPage(at(size() - 1)));
     return elements;
   };
   onCleanup(() => {
     lifetime.active = false;
+    // Disposing a whole history must not reveal each covered page in turn.
+    if (focusPage) focusPage(undefined);
     release();
   });
-  const identity = { pushScreen, popScreen, setScreen, resetScreen, getScreen, onScreenCovered, onScreenUncovered };
-  return withContext(ScreenControllerContext.key, identity, () => hsRead<Child>(props, 'children'));
+  return { pushScreen, popScreen, setScreen, resetScreen, getScreen, onScreenCovered, onScreenUncovered };
 }
