@@ -4,8 +4,8 @@ import * as path from 'node:path';
 import { unsupported, type Anchor } from './anchors.js';
 
 const primitives = new Set(['createSignal', 'createMemo', 'createEffect', 'createRoot', 'onCleanup', 'batch', 'untrack']);
-const transport = new Set(['hsFetch', 'hsWebGlobals', 'hsWebApi', 'hsTakeText', 'hsIterable', 'hsIsBlob']);
-const resources = new Set(['hsResourceField', 'hsAfterTry', 'hsSequential', 'hsThen', 'hsPromise', 'hsAttempt', 'hsResolved', 'useTransition', 'startTransition', 'createResource']);
+const transport = new Set(['hsFetch', 'hsWebGlobals', 'hsWebApi', 'hsIterable', 'hsIsBlob']);
+const resources = new Set(['hsResourceField', 'useTransition', 'startTransition', 'createResource']);
 const hardware = new Set(['getDeviceInfo', 'getAppInfo', 'getAppMemoryMonitor', 'getHdmiStatus', 'scaleForDeviceResolution',
   'cecActiveSourceStateToString', 'whenFontReady', 'hsUnavailable', 'hsLogger']);
 const extensions = new Set(['getSignalBeacon', 'createStore', 'useInput', 'setUncaughtExceptionHandler', 'enableExceptionTagging', 'createFontReady', 'getFontMeasure', 'useUiResolution', 'useLaunchConfig', 'onMount', 'createUniqueId', 'createSelector', 'on', 'createContext', 'useContext']);
@@ -75,10 +75,6 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
     if (name === 'hsRead' || name === 'hsInvoke' || name === 'hsWebApi' || name === 'hsIterable') {
       return f.createCallExpression(id(name), [f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword)], args);
     }
-    if (name === 'hsThen') {
-      return f.createCallExpression(id(name), [f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword), f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword)], args);
-    }
-    if (name === 'hsSequential') return f.createCallExpression(id(name), [f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword)], args);
     if (name === 'hsWebGlobals' || name === 'hsUnavailable' || name === 'hsBuffer' || name === 'hsLogger') {
       return f.createAsExpression(call(name, args), f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword));
     }
@@ -91,7 +87,19 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
     return ts.isJsxElement(n) || ts.isJsxFragment(n) || ts.isJsxSelfClosingElement(n) ||
       (!ts.isFunctionLike(n) && !!ts.forEachChild(n, containsView));
   }
-  function record(n: ts.Node) {
+  function record(n: ts.Node, asyncLocals?: Set<string>) {
+    // HSC 1.61 stores locals in one flat async frame (HS-1155). Use the
+    // existing symbol aliases only when a second block reuses a name.
+    if (ts.isFunctionLike(n)) {
+      asyncLocals = ts.canHaveModifiers(n) && ts.getModifiers(n)?.some(m => m.kind === ts.SyntaxKind.AsyncKeyword) ? new Set() : undefined;
+    }
+    if (asyncLocals && (ts.isParameter(n) || ts.isVariableDeclaration(n) && !ts.isCatchClause(n.parent)) &&
+        ts.isIdentifier(n.name)) {
+      const name = n.name.text.toLowerCase();
+      const symbol = checker.getSymbolAtLocation(n.name);
+      if (symbol && asyncLocals.has(name)) reserved.set(symbol, 'hsLocal' + n.pos + '_' + n.name.text);
+      asyncLocals.add(name);
+    }
     // A cell template, like any function component, can name its props parameter freely.
     if (ts.isFunctionDeclaration(n) || ts.isArrowFunction(n) || ts.isFunctionExpression(n)) {
       const name = ts.isVariableDeclaration(n.parent) ? n.parent.name : n.name;
@@ -127,7 +135,7 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
     }
     if (ts.isIdentifier(n) && /^(m|keys|entries|shift|match|repeat|next|run|stop|end|to|step|type|rem|in|goto|line|print|pos|tab|box|exit)$/i.test(n.text)) {
       const symbol = checker.getSymbolAtLocation(n);
-      if (symbol?.valueDeclaration && (ts.isVariableDeclaration(symbol.valueDeclaration) ||
+      if (symbol?.valueDeclaration && !reserved.has(symbol) && (ts.isVariableDeclaration(symbol.valueDeclaration) ||
         ts.isParameter(symbol.valueDeclaration) || ts.isBindingElement(symbol.valueDeclaration) || ts.isFunctionDeclaration(symbol.valueDeclaration))) {
         reserved.set(symbol, 'hsLocal_' + n.text);
       }
@@ -186,7 +194,7 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
         }
       }
     }
-    ts.forEachChild(n, record);
+    ts.forEachChild(n, child => record(child, asyncLocals));
   }
   record(source);
 
@@ -246,7 +254,22 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
       const value = declaration && ts.isVariableDeclaration(declaration) ? declaration.initializer : p.expression;
       return value && ts.isCallExpression(value) && value.expression.getText() === 'Object.fromEntries';
     }
+    // Async generators support a suspending while loop in HSC 1.61. Keep the
+    // counter local and lazy. Leave captures and control transfers to HSC.
+    function simpleLoop(n: ts.Node): boolean {
+      return !ts.isFunctionLike(n) && !ts.isContinueStatement(n) && !ts.forEachChild(n, child => !simpleLoop(child));
+    }
     function visit(node: ts.Node): ts.VisitResult<ts.Node> {
+      if (ts.isForStatement(node) && node.initializer && ts.isVariableDeclarationList(node.initializer) &&
+          node.condition && node.incrementor && ts.isBlock(node.parent) && ts.isFunctionDeclaration(node.parent.parent) &&
+          node.parent.parent.asteriskToken && ts.getModifiers(node.parent.parent)?.some(m => m.kind === ts.SyntaxKind.AsyncKeyword) &&
+          simpleLoop(node)) {
+        const loop = ts.visitEachChild(node, visit, context);
+        return f.createBlock([
+          f.createVariableStatement(undefined, loop.initializer as ts.VariableDeclarationList),
+          f.createWhileStatement(loop.condition!, f.createBlock([loop.statement, f.createExpressionStatement(loop.incrementor!)], true)),
+        ], true);
+      }
       if (ts.isObjectLiteralExpression(node) && node.properties.some(spreadsDictionary)) {
         // HSC's default object spread creates a case-insensitive result.
         const parts = node.properties.map(p => ts.isSpreadAssignment(p) ? expr(p.expression) :
@@ -322,7 +345,8 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
         return f.createPropertyAssignment(node.name, expr(node.body.statements[0].expression));
       }
       if (ts.isMethodDeclaration(node) && ts.isObjectLiteralExpression(node.parent) && node.body) {
-        return f.createPropertyAssignment(node.name, f.createArrowFunction(undefined, undefined,
+        if (node.asteriskToken) unsupported(node, 'Generator methods require a class or module function');
+        return f.createPropertyAssignment(node.name, f.createArrowFunction(ts.getModifiers(node), undefined,
           ts.visitNodes(node.parameters, visit, ts.isParameter), undefined, undefined, ts.visitNode(node.body, visit, ts.isBlock)));
       }
       if (ts.isVariableStatement(node) && node.declarationList.declarations[0]?.name.getText() === 'DCL_COMPONENTS') return undefined;
@@ -522,7 +546,10 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
       }
       if (ts.isShorthandPropertyAssignment(node)) {
         const symbol = checker.getShorthandAssignmentValueSymbol(node);
-        if (symbol && reserved.has(symbol)) return f.createPropertyAssignment(node.name, id(reserved.get(symbol)!));
+        if (symbol && reserved.has(symbol)) {
+          const local = id(reserved.get(symbol)!);
+          return f.createPropertyAssignment(node.name, cell(node.name) ? f.createPropertyAccessExpression(local, 'value') : local);
+        }
         if (cell(node.name)) return f.createPropertyAssignment(node.name, f.createPropertyAccessExpression(node.name, 'value'));
         // An explicit key avoids a spurious HSC capture of a module function.
         if (symbol?.valueDeclaration && ts.isFunctionDeclaration(symbol.valueDeclaration)) {
@@ -579,7 +606,6 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
         }
         return f.createNewExpression(id('HsDate'), undefined, args);
       }
-      if (ts.isNewExpression(node) && node.expression.getText() === 'Promise') return helper('hsPromise', node.arguments?.map(expr) ?? []);
       if (ts.isNewExpression(node) && node.expression.getText() === 'Map' && node.arguments?.length === 1 &&
           ts.isArrayLiteralExpression(node.arguments[0]) && ts.isVariableDeclaration(node.parent) &&
           /nav(?:igation)?map$/i.test(node.parent.name.getText())) return expr(node.arguments[0]);
@@ -623,9 +649,6 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
           }
           if (sourceFn.getText() === 'Date.now') return helper('hsNow', []);
           if (sourceFn.getText() === 'globalThis.setTimeout') return helper('hsSetTimeout', node.arguments.map(expr));
-          if (sourceFn.getText() === 'Promise.resolve') return helper('hsResolved', node.arguments.map(expr));
-          if (sourceFn.name.text === 'then') return helper('hsThen', [expr(sourceFn.expression), ...node.arguments.map(expr)]);
-          if (sourceFn.name.text === 'catch') return helper('hsThen', [expr(sourceFn.expression), no(), ...node.arguments.map(expr)]);
         }
         if (ts.isPropertyAccessExpression(sourceFn) && sourceFn.getText() === 'Array.from' && node.arguments.length >= 1 &&
             ts.isObjectLiteralExpression(node.arguments[0]) && node.arguments[0].properties.length === 1) {
