@@ -67,6 +67,15 @@ describe('hosted FlexGrid', () => {
     dispose();
   });
 
+  it('animates a nearby two-argument jump and respects an explicit false', () => {
+    const { handle, scroll, snap, dispose } = mount({ rows: [[1, 2]] });
+    expect(handle.jumpTo(0, 1)).toBe(true);
+    expect(scroll.mock.calls).toEqual([[0, 1]]);
+    expect(handle.jumpTo(0, 0, false)).toBe(true);
+    expect(snap.mock.calls).toEqual([[0, 0]]);
+    dispose();
+  });
+
   it('keeps the handle and untouched card records through loading, replacement and repeated jumps', () => {
     const a = { id: 'a' };
     const b = { id: 'b' };

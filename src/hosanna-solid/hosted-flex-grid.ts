@@ -266,7 +266,7 @@ function mountGrid(config: Props) {
   };
   const allowEmpty = () => resolve(hsRead<boolean | Read<boolean>>(config, 'allowJumpOnEmpty'));
   const clampCol = (row: number, col: number) => Math.max(0, Math.min(col, count(row, store.rows[row]) - 1));
-  const jumpTo = (row: number, column: number, animate = true) => {
+  const jumpTo = (row: number, column: number, animate?: boolean) => {
     const view = owner.view;
     if (!view || row < 0 || row >= store.rows.length) return false;
     const col = clampCol(row, column);
@@ -288,7 +288,7 @@ function mountGrid(config: Props) {
     if (!view.getRowForIndex(row)) return false;
     owner.waiting = undefined;
     owner.command = [row, col];
-    if (animate && Math.abs(view.focusedIndices[0] - row) <= 1) view.scrollToRow(row, col);
+    if (animate !== false && Math.abs(view.focusedIndices[0] - row) <= 1) view.scrollToRow(row, col);
     else {
       view.jumpToRow(row, col);
       change(view.focusedIndices[0], view.focusedIndices[1]);

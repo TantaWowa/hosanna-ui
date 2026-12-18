@@ -226,8 +226,9 @@ A deferred jump waits for data unless `allowJumpOnEmpty` is set. Moving focus
 with the remote cancels the pending jump. Use `setNumRows` to resize the grid.
 
 Hosanna starts a held direction after **500 ms**. Requesting a different
-`smoothScrollConfig.holdDelay` logs a warning. The grid maps `msPerStep`
-to the CollectionView fast scroll duration. Native easing and input timing
+`smoothScrollConfig.holdDelay` logs a warning in development. Production
+builds strip console warnings and keep the same 500 ms threshold.
+The grid maps `msPerStep` to the CollectionView fast scroll duration. Native easing and input timing
 still apply. The Roku emulator supports fixed-size highlight tweens and
 requires a physical Roku to check animated size changes.
 

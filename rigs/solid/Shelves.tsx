@@ -46,7 +46,7 @@ const Shelf: Component<Proof & { region: object }> = props => {
     const handle = grid();
     if (!handle) return;
     handle.updateRows(1, [trips(1)]);
-    if (fixed() || target()) handle.jumpTo(3, 2, false);
+    if (fixed() || target()) handle.jumpTo(3, 2);
     else jump([3, 2]);
     show('Loaded row 1   /   Jumped to 3, 2');
     props.report('loaded');

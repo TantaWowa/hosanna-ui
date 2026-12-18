@@ -46,7 +46,8 @@ test('FlexGrid hands keys to CollectionView, updates rows and returns focus at t
   await hs.wait.forData(() => grid.state(), state => state.focusedItemIndex === 3);
   await hs.wait.forIdle({ stableMs: 300 });
   await hs.remote.press('Play');
-  const repeated = await hs.wait.forData(() => grid.state(), state => state.focusedItemIndex === 2);
+  const repeated = await hs.wait.forData(() => grid.state(), state => state.focusedRowIndex === 3 && state.focusedItemIndex === 2,
+    { stableMs: 300, description: 'two-argument jump settles back on London' });
   expect(repeated.rows[3].cells.find(cell => cell.item?.id === '3-2')?.id).toBe(occupant?.id);
   await hs.remote.press('Up');
   await hs.wait.forData(() => grid.state(), state => state.focusedRowIndex === 2);
