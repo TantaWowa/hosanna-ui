@@ -182,8 +182,9 @@ tab histories and a Home collection with previous-card row entry.
    Move **Right** to S1. Press **Up**, **Left**, **Down**, then **Back**.
 3. Repeat. Search remembers S1. Press **OK** there to deliver a result to
    the covered Details page. Return and check A15 before moving again.
-4. Press **Play** to change B0's title and artwork, repeat the round trip,
-   then press **Back** from Home to release both stacks.
+4. Press **Play** to change B0's title and artwork and repeat the round trip.
+5. Press **OK**, then **Back** with Details still pending. Check that the request
+   was cancelled and A15 is focused. **Back** from Home releases both stacks.
 
 ```bash
 npm --prefix test/rigs run test:journeys:web -- navigation/solid-journey.test.ts

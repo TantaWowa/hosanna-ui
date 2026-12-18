@@ -71,7 +71,7 @@ test('Solid Home keeps the scrolled card across tabs, delayed data, refresh and 
   const replacement = await artwork(original, 408, 1);
   expect(difference(initialB0, replacement)).toBeGreaterThan(12);
 
-  for (const phase of ['baseline', 'delayed', 'refreshed']) {
+  for (const phase of ['pending', 'delayed', 'refreshed']) {
     if (phase === 'refreshed') {
       await press('Play', /Journey.*refresh B0/);
       await hs.wait.forData(() => home.state(), value => value.rows[1].cells.some(cell => cell.item?.title === 'B0 updated'));
@@ -82,9 +82,9 @@ test('Solid Home keeps the scrolled card across tabs, delayed data, refresh and 
     await press('Right', /Journey.*tab Search/);
     await hs.remote.press('Down');
     await hs.wait.forFocus(hs.control.byId('journeySearch'));
-    const initial = phase === 'baseline' ? 0 : 1;
+    const initial = phase === 'pending' ? 0 : 1;
     expect((await search.state()).focusedItemIndex).toBe(initial);
-    if (phase === 'baseline') await press('Right', /Journey.*result 1/);
+    if (phase === 'pending') await press('Right', /Journey.*result 1/);
     else await press('Select', /Journey.*loaded Result\s+S1/);
     const result = focusedCard(await search.state(), '0-1');
     await checkPhoto(await hs.screenshot.capture(phase + '-search'), result.x);
