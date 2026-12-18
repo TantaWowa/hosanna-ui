@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addImageRetryObserver, removeImageRetryObserver } from '../../src/hosanna-ui/lib/image-retry-utils';
 import type { ISGNPoster } from '../../src/hosanna-bridge-targets/common/sg-api';
@@ -416,6 +418,18 @@ describe('direct SceneGraph rendering', () => {
 });
 
 describe('JS clock and HSC Task boundary', () => {
+  it('accepts the Main timer stop confirmation without driving a second frame clock', () => {
+    const path = resolve(__dirname, '../../src/hosanna-bridge-targets/roku/hermes');
+    const host = readFileSync(resolve(path, 'HosannaHermes.brs.template'), 'utf8');
+    const xml = readFileSync(resolve(path, 'HosannaApp.xml.template'), 'utf8');
+    const scene = new DOMParser().parseFromString(xml, 'application/xml');
+    expect(host).toContain('command: "UseSceneClock"');
+    const signal = scene.querySelector('interface > field[id="hsMainClock"]');
+    expect(signal?.getAttribute('type')).toBe('boolean');
+    expect(signal?.hasAttribute('onChange')).toBe(false);
+    expect(scene.querySelector('Timer')).toBeNull();
+  });
+
   it('encodes callbacks using the HSC build without executing them on the UI thread', () => {
     const run = vi.fn();
     function applyCatalog() { run(); }
