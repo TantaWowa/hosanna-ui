@@ -46,7 +46,7 @@ describe('generate:solid --project', () => {
   });
   afterEach(() => { rmSync(directory, { recursive: true, force: true }); });
 
-  it('lowers reachable TSX and a suspended branch, preserving both the join and its early return', () => {
+  it('lowers reachable TSX but leaves async functions and response body awaits to HSC', () => {
     writeFileSync(join(source, 'unused.ts'), 'throw new Error("unreachable");');
     const report = generateSolidProject(entry, out);
     expect(report.inputs).toEqual(['index.ts', 'Choice.tsx']);
@@ -54,10 +54,16 @@ describe('generate:solid --project', () => {
     expect(report.anchors).toMatchObject([{ name: 'Choice', base: 'Group', inputs: [{ name: 'focused', initial: false }] }]);
     const code = readFileSync(join(out, 'app/Choice.ts'), 'utf8');
     expect(code).toContain('hsView("label"');
-    expect(code).toContain('hsAfterTry(');
-    expect(code).toContain('hsFetch(');
-    expect(code).not.toMatch(/\b(?:async|await)\b|@roku-sdk\//);
-    expect(readFileSync(join(out, 'Choice.xml'), 'utf8')).toContain('hsStartChoice(m.top, m.global)');
+    expect(report.transpileOptions).toEqual({ enableAsyncAwait: true, deferPromiseCallbacks: true });
+    expect(report.requires).toContain('hosanna:async');
+    expect(code).toContain('async () =>');
+    expect(code).toContain('await hsFetch(');
+    expect(code).toContain('await result.text()');
+    expect(code).not.toMatch(/hsAfterTry|hsThen|hsAttempt|hsTakeText|@roku-sdk\//);
+    const xml = readFileSync(join(out, 'Choice.xml'), 'utf8');
+    expect(xml).toContain('pkg:/components/solid/HsSolidAsync.brs');
+    expect(xml).toMatch(/hs_core_init\(\)\s+hsSolidInitAsync\(\)\s+m.hsRelease = hsStartChoice\(m.top, m.global\)/);
+    expect(xml).toContain('hsSolidStopAsync()');
     expect(generateSolidProject(entry, out)).toEqual(report);
     expect(readFileSync(component, 'utf8')).toBe(button);
   });
@@ -72,13 +78,47 @@ describe('generate:solid --project', () => {
     const code = readFileSync(join(out, 'app/Choice.ts'), 'utf8');
     expect(code.match(/Finished/g)).toHaveLength(1);
     expect(code.match(/hsFetch\(/g)).toHaveLength(3);
-    expect(code).toMatch(/if \([^{}]+focused[^{}]*\) \{[^{}]+\}\s*else \{[^{}]+hsFetch\(["']pkg:\/first/);
+    expect(code).toMatch(/focused[^?]+\? 1 : await hsFetch\(["']pkg:\/first/);
+    expect(code).toMatch(/first \? await hsFetch\(["']pkg:\/second["']\) : 2/);
   });
 
-  it('diagnoses unsupported async control flow instead of emitting a suspended loop as synchronous code', () => {
-    writeFileSync(component, button.replace('if (props.focused)', 'while (props.focused)'));
-    expect(() => generateSolidProject(entry, out)).toThrow(/Choice.tsx:\d+:\d+ Unsupported await in WhileStatement/);
-    expect(existsSync(join(out, 'app'))).toBe(false);
+  it('uses the HSC promise queue for ordinary reactions and leaves synchronous anchors alone', () => {
+    const sync = button.replace(/onMount\(async[\s\S]*?\n  \}\);/, 'onMount(() => setTitle("Ready"));');
+    writeFileSync(component, sync);
+    const report = generateSolidProject(entry, out);
+    expect(report.requires).not.toContain('hosanna:async');
+    expect(report.transpileOptions).toEqual({});
+    expect(readFileSync(join(out, 'Choice.xml'), 'utf8')).not.toContain('Async');
+    writeFileSync(component, sync + `
+      const task = new Promise(resolve => resolve(1));
+      task.then(value => Promise.resolve(value)).catch(reason => console.log(reason));
+    `);
+    expect(generateSolidProject(entry, out).requires).toContain('hosanna:async');
+    const code = readFileSync(join(out, 'app/Choice.ts'), 'utf8');
+    expect(code).toContain('new Promise(');
+    expect(code).toContain('task.then(value => Promise.resolve(value)).catch(');
+  });
+
+  it('keeps lazy page producers and distinct symbols in sibling async blocks', () => {
+    writeFileSync(component, button + `
+      export async function* pages(limit: number) {
+        for (let i = 0; i < limit; i++) {
+          const row = await Promise.resolve(i);
+          yield { row };
+        }
+      }
+      export async function choose(useFirst: boolean) {
+        if (useFirst) { const data = await Promise.resolve(1); return { data }; }
+        const data = await Promise.resolve(2);
+        return { data };
+      }
+    `);
+    generateSolidProject(entry, out);
+    const code = readFileSync(join(out, 'app/Choice.ts'), 'utf8');
+    expect(code).toMatch(/async function\* pages\(limit\)/);
+    expect(code).toMatch(/while \(i < limit\)[\s\S]*await Promise.resolve\(i\)[\s\S]*yield \{ row \};[\s\S]*i\+\+/);
+    expect(code).toMatch(/const data = await Promise.resolve\(1\);\s*return \{ data \}/);
+    expect(code).toMatch(/const (\w+_data) = await Promise.resolve\(2\);\s*return \{ data: \1 \}/);
   });
 
   it.each(['Choice.xml', 'entry.ts', 'solid-project.json'])('preflights %s before replacing any files', file => {

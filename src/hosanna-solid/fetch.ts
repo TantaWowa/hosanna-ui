@@ -2,7 +2,7 @@ import type { ISGROByteArray } from '@hs-src/hosanna-bridge-core/brs-api';
 import type { ISGNNode, IROSGNodeEvent } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { hsSetTimeout } from '@hs-src/hosanna-solid/bindings';
 import { hsInvoke, type Props } from '@hs-src/hosanna-solid/properties';
-import { hsAttempt, hsPromise, hsResolved } from '@hs-src/hosanna-solid/resources';
+import { HsPromise } from '@hs-src/hosanna-bridge-core/Promises';
 import { solidValueEqual } from '@hs-src/hosanna-solid/solid';
 
 // The transport is GET-only. There is no JS engine, streaming body, browser cache or cookie jar.
@@ -143,7 +143,7 @@ function textBlob(parts: string[], options?: Props) {
   const body = parts.join('');
   const size = toBytes(body).Count();
   return { hsBlob: true, type: options?.type ?? '', size,
-    text: () => hsResolved(body), arrayBuffer: () => hsResolved(toBytes(body)) };
+    text: () => HsPromise.resolve(body), arrayBuffer: () => HsPromise.resolve(toBytes(body)) };
 }
 
 function readForm(text: string, contentType: string) {
@@ -169,6 +169,11 @@ export function hsTakeText(source: Source): string {
   return source.body;
 }
 
+// The promise executor converts a failed body read or parse into a rejection.
+function readBody<T>(read: () => T): HsPromise<T> {
+  return new HsPromise<T>(resolve => resolve(read()));
+}
+
 // A method uses the receiver only while running. An unread response therefore has
 // no response -> reader closure -> response cycle on a reference-counted Roku.
 class TextBody {
@@ -184,12 +189,12 @@ class TextBody {
     this.contentType = hsInvoke<string>(meta.headers.get, ['content-type']) ?? '';
   }
 
-  text() { return hsAttempt(() => hsTakeText(this)); }
-  json() { return hsAttempt(() => JSON.parse(hsTakeText(this))); }
-  arrayBuffer() { return hsAttempt(() => toBytes(hsTakeText(this))); }
+  text() { return readBody(() => hsTakeText(this)); }
+  json() { return readBody(() => JSON.parse(hsTakeText(this))); }
+  arrayBuffer() { return readBody(() => toBytes(hsTakeText(this))); }
   bytes() { return this.arrayBuffer(); }
-  blob() { return hsAttempt(() => textBlob([hsTakeText(this)], { type: this.contentType })); }
-  formData() { return hsAttempt(() => readForm(hsTakeText(this), this.contentType)); }
+  blob() { return readBody(() => textBlob([hsTakeText(this)], { type: this.contentType })); }
+  formData() { return readBody(() => readForm(hsTakeText(this), this.contentType)); }
 
   clone(): TextBody {
     if (this.bodyUsed) throw typeError('Body already consumed');
@@ -198,12 +203,14 @@ class TextBody {
   }
 }
 
-function responseData(body: string, init?: RequestSettings): TextBody {
+type FetchResponse = TextBody & { ok: boolean; status: number; headers: ReturnType<typeof headerCollection> };
+
+function responseData(body: string, init?: RequestSettings): FetchResponse {
   const status = init?.status ?? 200;
   if ((status < 200 || status > 599) && init?.type !== 'error') throw typeError('Invalid response status');
   const fields = { url: init?.url ?? '', status, ok: status >= 200 && status < 300, headers: headerCollection(init?.headers),
     statusText: init?.statusText ?? '', type: init?.type ?? 'default', redirected: false };
-  return new TextBody(fields, body, () => responseData(body, init));
+  return new TextBody(fields, body, () => responseData(body, init)) as FetchResponse;
 }
 
 function requestData(url: string, init?: RequestSettings): TextBody {
@@ -218,7 +225,7 @@ function requestData(url: string, init?: RequestSettings): TextBody {
 }
 
 export function hsFetch(input: string | (RequestSettings & { url: string }), options?: RequestSettings) {
-  return hsPromise((resolve, reject) => {
+  return new HsPromise<FetchResponse>((resolve, reject) => {
     const url = typeof input === 'string' ? input : input.url;
     const config = typeof input === 'string' ? options : { ...input, ...options };
     const method = config?.method ?? 'GET';

@@ -1,8 +1,9 @@
 # Testing the input-driven Roku clock
 
-The default Roku build uses a repeating timer on Main. To test the
-input-driven clock, add this setting to a local build configuration and
-rebuild the channel.
+The default Roku build uses a repeating timer on Main. With an SDK that
+includes the input clock, merge this setting into the app's development
+configuration (typically `build-config/dev.roku.json`). Keep any existing
+settings under `roku`. Rebuild and sideload the channel.
 
 ```json
 {
@@ -15,7 +16,34 @@ rebuild the channel.
 Check the resolved `assets/meta/build-config.json` in the package. The
 setting must be a JSON boolean. Remove it or set it to `false` to restore
 the original clock. The browser emulator and the event and main-thread
-loop builds ignore this setting.
+loop builds ignore this setting. Check for an additional host timer below
+before comparing performance.
+
+## During input
+
+Remote input wakes the Main timer and requests an 8 ms Scene timer
+interval. These are opportunities to advance work between display frames.
+The TV still presents at its own refresh rate. Taps are delivered on
+release. If a handler injects another key while a tap is being delivered,
+the adapter finishes the original press and release before processing
+the extra key.
+
+When the Scene completes a frame without a follow-up request, it parks
+Main. Background work can still run at the ordinary Scene cadence or
+wake at its next deadline. With no work pending, both timers stop.
+
+## Who needs to request frames
+
+App screens using normal Hosanna APIs need no new calls. The framework
+handles remote input, invalidated views, timers, collection movement and
+incoming HSC Task results. Leave background processing in the Task.
+
+A custom tickable stays continuous by default. Unregister it when finished,
+including when a view disappears or is reused. A spinner that outlives its
+screen can keep the clock awake. Only opt a tickable into `ticksOnDemand`
+if it can call `timerService.frameClock?.requestFrame()` when work starts
+and again during a tick while work remains. Test completion after idle
+with the flag both off and on.
 
 ## Hosts with an additional timer
 
@@ -24,7 +52,10 @@ set `roku.hostFrameTimerField` to its name in the Scene script. For a timer
 stored at `m.frameTimer`, the value is `"frameTimer"`. Use this only for
 a timer dedicated to frame updates. The clock stops that timer and uses
 a separate node so the host's fire observer stays inactive. If the configured field is
-missing or is not a Timer, the current clock stays active.
+missing or is not a Timer, the current clock stays active. Set this field
+once in the development config, then switch only `inputDrivenClock`.
+Confirm the timer's creation and its `fire` observer in the Scene host.
+Never choose a timer from its name alone or point this at a shared timer.
 
 ## What to check on device
 
@@ -32,14 +63,18 @@ missing or is not a Timer, the current clock stays active.
    Right once, let the screen settle, hold Right and then release it.
    Verify that focus stops moving and that the next direction responds.
 2. In a Perfetto trace, check that direct `hs_app_tick` callbacks from Main
-   end during startup in the opt-in build. Look for key handling and Scene
-   field callbacks when scrolling. A continuous stream of direct callbacks
-   can indicate that a host still has its own frame timer.
+   stop after the startup handoff, resume during input, and stop again
+   after scrolling settles. Try several fast taps and direction changes.
+   Check both the press and release sequence and the final focus.
 3. Leave the screen idle. A static screen can stop ticking. Timed work arms
    a one-shot wakeup, and held input and animation keep frames running.
    Existing tickable services keep continuous frames unless they declare
    `ticksOnDemand` and request frames while busy. An animated screen may
-   therefore continue ticking at rest.
+   therefore continue ticking at rest. Direct callback counts alone do
+   not prove idle. Check for repeated Scene timer fires and for
+   `roSGNode.AddReplace` errors on `duration` after scrolling stops. For
+   a long one-shot, the timer must replace the short repeat period and
+   still wake for the deadline.
 4. Verify that a Task result delivered during idle updates the UI. Task
    execution, request and result formats, and background scheduling stay
    unchanged. Only the UI queue requests a frame on arrival.
