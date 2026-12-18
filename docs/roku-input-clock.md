@@ -21,16 +21,26 @@ before comparing performance.
 
 ## During input
 
-Remote input wakes the Main timer and requests an 8 ms Scene timer
-interval. These are opportunities to advance work between display frames.
-The TV still presents at its own refresh rate. Taps are delivered on
-release. If a handler injects another key while a tap is being delivered,
-the adapter finishes the original press and release before processing
-the extra key.
+Only one frame timer runs at a time. On startup Main stops its repeating
+timer and signals the Scene. Scene can then render pending work, schedule
+a deadline, or sleep.
 
-When the Scene completes a frame without a follow-up request, it parks
-Main. Background work can still run at the ordinary Scene cadence or
-wake at its next deadline. With no work pending, both timers stop.
+When a remote key arrives, Scene stops its timer before asking Main to
+start its 16 ms timer. The frames run through the same scheduler as
+background work. Continued input or animation can request another frame.
+When no follow-up frame is requested, Main stops its timer and confirms
+the stop. Scene then checks for fresh input and recalculates deadlines.
+An input arriving during the handoff goes to Main as soon as it stops.
+A background timer alone does not extend an input burst.
+
+Reserve the Scene field `hsMainClock` for the framework. It adds this
+boolean field at runtime. Main writes `true` for a tick and `false` after stopping. The
+field notifies on every write, including consecutive ticks. Custom hosts
+keep their existing `hs_app_tick` implementation and Scene XML.
+
+Taps are delivered on release. If a handler injects another key while
+a tap is being delivered, the adapter finishes the original press and
+release before processing the extra key.
 
 ## Who needs to request frames
 
@@ -62,9 +72,10 @@ Never choose a timer from its name alone or point this at a shared timer.
 1. Start from the same screen and focus in both builds. After launch, press
    Right once, let the screen settle, hold Right and then release it.
    Verify that focus stops moving and that the next direction responds.
-2. In a Perfetto trace, check that direct `hs_app_tick` callbacks from Main
-   stop after the startup handoff, resume during input, and stop again
-   after scrolling settles. Try several fast taps and direction changes.
+2. In a Perfetto trace, check that direct Main calls to `hs_app_tick`
+   stop after startup. During input look for `hsMainClock` field callbacks
+   without concurrent Scene frame timer fires. After movement settles,
+   check that the callbacks stop. Try fast taps and direction changes.
    Check both the press and release sequence and the final focus.
 3. Leave the screen idle. A static screen can stop ticking. Timed work arms
    a one-shot wakeup, and held input and animation keep frames running.

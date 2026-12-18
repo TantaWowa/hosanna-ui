@@ -6,6 +6,7 @@ import type { IInputAdapterManager } from '@hs-src/hosanna-ui/lib/input/input-ap
 import { prepareUITestEnv } from '@hs-src/hosanna-ui/lib/test-utils';
 import { TimerService } from '@hs-src/hosanna-bridge-core/TimerService';
 import type { ISGNTimer } from '@hs-src/hosanna-bridge-targets/common/sg-api';
+import type { IHosannaScene, IHosannaMainCommand } from '@hs-src/hosanna-ui/hosanna-api';
 import { RokuInputClock } from './RokuInputClock';
 import { RokuRemoteInputAdapter } from './lib/input/RokuRemoteInputAdapter';
 import { KeyState, type HsInputEvent } from '@hs-src/hosanna-ui/lib/input/input-api';
@@ -17,6 +18,20 @@ describe('Roku input-driven clock', () => {
   let frames: number;
   let main: boolean[];
   let fire: () => void;
+  let signal: (event: { getData(): boolean }) => void;
+  const mainTick = () => signal({ getData: () => true });
+  const parked = () => signal({ getData: () => false });
+
+  function makeScene() {
+    return {
+      hasField: vi.fn(() => false),
+      addField: vi.fn(() => true),
+      observeFieldScoped: vi.fn((_field, cb) => { signal = cb; }),
+      unobserveFieldScoped: vi.fn(),
+      mainCommand: undefined,
+    };
+  }
+
   let timers: TimerService;
   let clock: RokuInputClock;
   let timer: ISGNTimer;
@@ -34,10 +49,6 @@ describe('Roku input-driven clock', () => {
       unobserveFieldScoped: vi.fn(),
     } as unknown as ISGNTimer;
     class Clock extends RokuInputClock {
-      protected override driveMain(active: boolean) {
-        main.push(active);
-      }
-
       protected override tick() {
         frames++;
         system._tick();
@@ -45,9 +56,16 @@ describe('Roku input-driven clock', () => {
         work();
       }
     }
-    clock = new Clock(timers, timer);
+    const scene = makeScene();
+    Object.defineProperty(scene, 'mainCommand', {
+      set(command: IHosannaMainCommand) {
+        if (command.active !== undefined) main.push(command.active);
+      },
+    });
+    clock = new Clock(timers, timer, scene as unknown as IHosannaScene);
     timers.frameClock = clock;
     clock.start();
+    parked();
   });
 
   afterEach(() => {
@@ -65,7 +83,7 @@ describe('Roku input-driven clock', () => {
     vi.stubGlobal('__ROKU__', true);
     vi.stubGlobal('__ROKU_RENDER_LOOP_EVENT__', event);
     vi.stubGlobal('__ROKU_RENDER_LOOP_MAIN_THREAD__', main);
-    const scene = { mainCommand: undefined };
+    const scene = makeScene();
     const viewManager = new ViewManager();
     vi.stubGlobal('GetGlobalAA', () => ({ scene }));
     const create = vi.fn(() => timer);
@@ -80,6 +98,12 @@ describe('Roku input-driven clock', () => {
     expect(registerAdapter).toHaveBeenCalledOnce();
     expect(create).toHaveBeenCalledTimes(enabled ? 1 : 0);
     expect(scene.mainCommand).toEqual(enabled ? { command: 'UseSceneClock' } : undefined);
+    if (enabled) {
+      expect(scene.addField).toHaveBeenCalledWith('hsMainClock', 'boolean', true);
+      expect(timer.control).toBe('stop');
+      parked();
+      expect(timer.control).toBe('start');
+    }
     expect(viewManager.frameClock).toBe(timers.frameClock);
     expect(registerAdapter.mock.calls[0][0].frameClock).toBe(timers.frameClock);
   });
@@ -88,7 +112,7 @@ describe('Roku input-driven clock', () => {
     vi.stubGlobal('__ROKU__', true);
     vi.stubGlobal('__ROKU_RENDER_LOOP_EVENT__', false);
     vi.stubGlobal('__ROKU_RENDER_LOOP_MAIN_THREAD__', false);
-    const scene = { mainCommand: undefined };
+    const scene = makeScene();
     const existing = { control: 'start', subtype: () => subtype, unobserveField: vi.fn(), observeFieldScoped: vi.fn() };
     vi.stubGlobal('GetGlobalAA', () => ({ scene, myTimer: subtype === 'missing' ? undefined : existing }));
     const create = vi.fn(() => timer);
@@ -104,6 +128,7 @@ describe('Roku input-driven clock', () => {
     if (subtype === 'Timer') {
       expect(create).toHaveBeenCalledExactlyOnceWith('roSGNode', 'Timer');
       expect(existing.control).toBe('stop');
+      parked();
       expect(timer.control).toBe('start');
       expect(timers.frameClock).toMatchObject({ running: true });
       expect(scene.mainCommand).toEqual({ command: 'UseSceneClock' });
@@ -123,12 +148,73 @@ describe('Roku input-driven clock', () => {
     work = () => { clock.onInput(); clock.requestFrame(); };
     clock.onInput();
     expect(frames).toBe(1);
+    fire(); // A queued Scene fire cannot advance the application.
+    expect(frames).toBe(1);
+    mainTick();
+    expect(frames).toBe(2);
+    expect(timer.control).toBe('stop');
+    work = () => {};
+    mainTick();
+    expect(frames).toBe(3);
+    expect(timer.control).toBe('stop');
+  });
+
+  it('queues input during startup and during a stop without starting a second timer', () => {
+    clock.stop();
+    clock.start();
+    clock.onInput();
+    mainTick();
+    fire();
+    expect(main).toEqual([]);
+    expect(frames).toBe(0);
+    parked();
+    expect(main).toEqual([true]);
+    mainTick();
+    expect(main).toEqual([true, false]);
+    clock.onInput();
+    clock.onInput();
+    mainTick();
+    fire();
+    expect(frames).toBe(1);
+    expect(timer.control).toBe('stop');
+    parked();
+    expect(main).toEqual([true, false, true]);
+    mainTick();
+    expect(frames).toBe(2);
+    expect(main).toEqual([true, false, true, false]);
+  });
+
+  it('recomputes a changed deadline only after the stop is acknowledged', () => {
+    const later = timers.setTimeout(vi.fn(), 500);
+    clock.onInput();
+    mainTick();
+    timers.clearTimeout(later);
+    timers.setTimeout(vi.fn(), 200);
+    now = 75;
+    expect(timer.control).toBe('stop');
+    parked();
+    expect(timer.control).toBe('start');
+    expect(timer.duration).toBeCloseTo(0.125);
+    expect(timer.repeat).toBe(false);
+  });
+
+  it('keeps a layout request pending while Main stops and ignores stale callbacks', () => {
+    work = () => mainTick();
+    clock.onInput();
+    mainTick();
+    clock.requestFrame();
+    mainTick();
+    expect(frames).toBe(1);
+    expect(timer.control).toBe('stop');
+    parked();
+    expect(timer.control).toBe('start');
     fire();
     expect(frames).toBe(2);
-    expect(timer.repeat).toBe(true);
-    work = () => {};
+    clock.stop();
+    parked();
+    mainTick();
     fire();
-    expect(frames).toBe(3);
+    expect(frames).toBe(2);
     expect(timer.control).toBe('stop');
   });
 
@@ -160,7 +246,8 @@ describe('Roku input-driven clock', () => {
     expect(timer.duration).toBe(51.588);
     now = 100;
     clock.onInput();
-    fire();
+    mainTick();
+    parked();
     expect(timer.duration).toBe(51.488);
     expect(callback).not.toHaveBeenCalled();
     now = 51_588;
@@ -221,20 +308,21 @@ describe('Roku input-driven clock', () => {
     now += 30;
     remote.onKeyEvent('Right', false);
     expect(events).toEqual([KeyState.None, KeyState.Press, KeyState.Release]);
-    fire();
+    mainTick();
     expect(timer.control).toBe('stop');
+    parked();
     now += 8000;
     remote.onKeyEvent('Right', true);
     now += 499;
-    fire();
+    mainTick();
     expect(events.at(-1)).toBe(KeyState.None);
     now++;
-    fire();
+    mainTick();
     now += 110;
-    fire();
+    mainTick();
     remote.onKeyEvent('Right', false);
     expect(events.slice(3)).toEqual([KeyState.None, KeyState.LongPress, KeyState.LongPressUpdate, KeyState.LongPressEnd]);
-    fire();
+    mainTick();
     expect(timer.control).toBe('stop');
     remote.detach();
   });
@@ -256,15 +344,16 @@ describe('Roku input-driven clock', () => {
     expect(main).toEqual([]);
     now = 250;
     remote.onKeyEvent('Down', true);
-    expect(timer.repeat).toBe(true);
-    expect(timer.duration).toBe(0.008);
+    expect(timer.control).toBe('stop');
     now = 850;
-    fire();
+    mainTick();
     expect(main).toEqual([true]);
     now = 900;
     remote.onKeyEvent('Down', false);
-    fire();
+    mainTick();
     expect(main).toEqual([true, false]);
+    expect(timer.control).toBe('stop');
+    parked();
     expect(timer.repeat).toBe(false);
     expect(timer.duration).toBeCloseTo(1.1);
     expect(deadline).not.toHaveBeenCalled();
@@ -291,11 +380,14 @@ describe('Roku input-driven clock', () => {
     fire();
     work = () => clock.requestFrame();
     clock.onInput();
-    fire();
+    mainTick();
     expect(main).toEqual([true]);
     work = () => {};
-    fire();
+    mainTick();
     expect(main).toEqual([true, false]);
+    expect(timer.control).toBe('stop');
+    parked();
+    expect(timer.control).toBe('start');
     expect(timer.repeat).toBe(true);
     expect(timer.duration).toBeCloseTo(1 / 60, 5);
     timers.unregisterTickable(animation);
@@ -316,7 +408,7 @@ describe('Roku input-driven clock', () => {
       now++;
       remote.onKeyEvent(key, false);
     }
-    fire();
+    mainTick();
     expect(events).toEqual(keys.flatMap(key => [[key, KeyState.Press], [key, KeyState.Release]]));
     expect(main).toEqual([true, false]);
     expect(timer.control).toBe('stop');
@@ -328,7 +420,7 @@ describe('Roku input-driven clock', () => {
     work = layout;
     clock.requestFrame();
     clock.onInput();
-    fire();
+    mainTick();
     expect(layout).toHaveBeenCalledOnce();
     expect(main).toEqual([true, false]);
     expect(timer.control).toBe('stop');
@@ -348,9 +440,9 @@ describe('Roku input-driven clock', () => {
     remote.onKeyEvent('Right', true);
     remote.onKeyEvent('Right', false);
     if (pending) remote.onKeyEvent('Down', true);
-    fire();
+    mainTick();
     if (pending) remote.onKeyEvent('Down', false);
-    fire();
+    mainTick();
     const keys = pending ? ['Right', 'Left', 'Down'] : ['Right', 'Left'];
     expect(events).toEqual(keys.flatMap(key => [[key, KeyState.None], [key, KeyState.Press], [key, KeyState.Release]]));
     remote.detach();
@@ -362,9 +454,8 @@ describe('Roku input-driven clock', () => {
     const inject = vi.fn(() => remote.onKeyEvent('Right', false));
     timers.setTimeout(inject, 100);
     now = 100;
-    system._tick();
-    timers._tick(16);
-    fire();
+    mainTick();
+    mainTick();
     expect(inject).toHaveBeenCalledOnce();
     remote.detach();
   });
@@ -382,6 +473,7 @@ describe('Roku input-driven clock', () => {
     expect(timer.unobserveFieldScoped).toHaveBeenCalledExactlyOnceWith('fire');
     clock.start();
     clock.start();
+    parked();
     fire();
     expect(callback).toHaveBeenCalledOnce();
     expect(timer.observeFieldScoped).toHaveBeenCalledTimes(2);

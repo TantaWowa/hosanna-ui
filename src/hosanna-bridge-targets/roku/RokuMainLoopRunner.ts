@@ -86,7 +86,13 @@ export class RokuMainLoopRunner {
         if msg <> invalid
             msgType = type(msg)
             if msgType = "roSGNodeEvent" and msg.getField() = "fire"
-                if context.renderFrameTimer <> invalid then context.scene.callFunc("hs_app_tick")
+                if context.renderFrameTimer <> invalid
+                    if context.sceneClockTimer <> invalid
+                        context.scene.hsMainClock = true
+                    else
+                        context.scene.callFunc("hs_app_tick")
+                    end if
+                end if
             else if m.processMainLoopMessage(msg, context, msgType)
                 return invalid
             end if
@@ -240,6 +246,15 @@ export class RokuMainLoopRunner {
     return false;
   }
 
+  private parkMainTimer(context: RokuMainLoopContext): void {
+    hs_native_roku(`
+    context.renderFrameTimer.control = "stop"
+    context.renderFrameTimer.unobserveField("fire")
+    context.renderFrameTimer = invalid
+    context.scene.hsMainClock = false
+    `);
+  }
+
   protected processMainCommand(command: object): boolean {
     hs_native_roku(`
     if type(command) <> "roAssociativeArray"
@@ -253,12 +268,14 @@ export class RokuMainLoopRunner {
         m.refreshAudioGuide()
     else if command.command = "UseSceneClock"
         context = m.mainLoopContext
-        if context <> invalid and context.renderFrameTimer <> invalid
-            context.renderFrameTimer.control = "stop"
-            context.renderFrameTimer.unobserveField("fire")
-            ' Only the explicit Scene handoff can park and later resume this timer.
-            context.sceneClockTimer = context.renderFrameTimer
-            context.renderFrameTimer = invalid
+        if context <> invalid
+            if context.renderFrameTimer <> invalid
+                context.sceneClockTimer = context.renderFrameTimer
+                m.parkMainTimer(context)
+            else if context.sceneClockTimer <> invalid
+                ' The clock can restart while Main is already parked.
+                context.scene.hsMainClock = false
+            end if
         end if
     else if command.command = "SetSceneClockActive"
         context = m.mainLoopContext
@@ -268,9 +285,7 @@ export class RokuMainLoopRunner {
                 context.renderFrameTimer.observeField("fire", context.port)
                 context.renderFrameTimer.control = "start"
             else if command.active = false and context.renderFrameTimer <> invalid
-                context.renderFrameTimer.control = "stop"
-                context.renderFrameTimer.unobserveField("fire")
-                context.renderFrameTimer = invalid
+                m.parkMainTimer(context)
             end if
         end if
     else

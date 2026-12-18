@@ -39,24 +39,35 @@ describe('Roku main loop runner source contract', () => {
     const launch = runnerSource.indexOf('scene.callFunc("hosanna_app_init", launchArgs)');
     expect(observe).toBeGreaterThan(-1);
     expect(launch).toBeGreaterThan(observe);
-    const stop = runnerSource.slice(runnerSource.indexOf('else if command.command = "UseSceneClock"'));
-    expect(stop).toContain('context.renderFrameTimer.control = "stop"');
-    expect(stop).toContain('context.renderFrameTimer.unobserveField("fire")');
-    expect(stop).toContain('context.renderFrameTimer = invalid');
-    expect(runnerSource).toContain('if context.renderFrameTimer <> invalid then context.scene.callFunc("hs_app_tick")');
+    const stop = runnerSource.slice(runnerSource.indexOf('private parkMainTimer'), runnerSource.indexOf('protected processMainCommand'));
+    const lines = [
+      'context.renderFrameTimer.control = "stop"',
+      'context.renderFrameTimer.unobserveField("fire")',
+      'context.renderFrameTimer = invalid',
+      'context.scene.hsMainClock = false',
+    ];
+    let previous = -1;
+    for (const line of lines) {
+      const pos = stop.indexOf(line);
+      expect(pos).toBeGreaterThan(previous);
+      previous = pos;
+    }
+    expect(runnerSource).toMatch(/if context.renderFrameTimer <> invalid\s+if context.sceneClockTimer <> invalid\s+context.scene.hsMainClock = true\s+else\s+context.scene.callFunc\("hs_app_tick"\)/);
   });
 
   it('only resumes a Main timer parked by the opt-in handoff', () => {
     const handoff = runnerSource.indexOf('else if command.command = "UseSceneClock"');
     const resume = runnerSource.indexOf('else if command.command = "SetSceneClockActive"');
     expect(resume).toBeGreaterThan(handoff);
-    expect(runnerSource.slice(handoff, resume)).toContain('context.sceneClockTimer = context.renderFrameTimer');
+    const startup = runnerSource.slice(handoff, resume);
+    expect(startup).toContain('context.sceneClockTimer = context.renderFrameTimer');
+    expect(startup).toContain('m.parkMainTimer(context)');
+    expect(startup).toContain('context.scene.hsMainClock = false');
     const active = runnerSource.slice(resume);
     expect(active).toContain('context.sceneClockTimer <> invalid');
     expect(active).toContain('context.renderFrameTimer = context.sceneClockTimer');
     expect(active).toContain('context.renderFrameTimer.observeField("fire", context.port)');
-    expect(active).toContain('context.renderFrameTimer.unobserveField("fire")');
-    expect(active).toContain('context.renderFrameTimer = invalid');
+    expect(active).toContain('m.parkMainTimer(context)');
   });
 
   it('keeps the Main-thread Scene as a native key relay', () => {
