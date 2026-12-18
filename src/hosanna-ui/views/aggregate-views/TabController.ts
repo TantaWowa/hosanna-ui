@@ -80,7 +80,12 @@ export class TabControllerView extends BaseAggregateViewView<TabControllerState>
   private activeViews: Record<string, NavControllerView> = {};
 
   /** Internal cache of tab definitions. */
-  private _tabs: ITabControllerTab[] = [];
+  private _tabs: { id: string; view?: ViewStruct<ViewState>; transitionStyleKey?: string }[] = [];
+
+  /** @internal Initialize lazy stacks whose roots are supplied by the hosted renderer on selection. */
+  initializeEmptyTabs(ids: string[]): void {
+    this._tabs = ids.map(id => ({ id }));
+  }
 
   /**
    * Constructs a new TabControllerView.
