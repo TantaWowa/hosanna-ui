@@ -152,15 +152,14 @@ export class DialogView extends BaseView<DialogState> {
         width: this.contentWidth,
         styleKey: this.buttonStyles?.[index] || 'controls.Button.default',
         audioGuideHint: `Button ${index + 1} of ${this.buttonTexts.length}`,
-      })
-        .isInitialFocus(index === 0)
-        .onClick(() => {
+        onClick: () => {
           const callback = this.buttonCallbacks?.[index];
           if (callback) {
             callback();
           }
           this.dismiss();
-        }),
+        },
+      }).isInitialFocus(index === 0),
       )
     ])
       .itemSpacing(this.buttonGap);
