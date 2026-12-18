@@ -40,6 +40,7 @@ const expectedFiles = [
   'layout/essential-layouts.test.ts',
   'navigation/history.test.ts',
   'navigation/nested-pop.test.ts',
+  'navigation/solid-navigation.test.ts',
   'scenegraph/button-shadows.test.ts',
   'scenegraph/field-contract.test.ts',
   'scenegraph/poster-effect.test.ts',
@@ -60,7 +61,7 @@ async function filesUnder(root) {
   return files.flat();
 }
 
-test('the semantic cut is exactly 38 Roku/browser files and 94 static declarations', async () => {
+test('the semantic cut is exactly 39 Roku/browser files and 95 static declarations', async () => {
   const files = (await filesUnder(integrationRoot))
     .filter((file) => file.endsWith('.test.ts'))
     .map((file) => path.relative(integrationRoot, file))
@@ -71,10 +72,10 @@ test('the semantic cut is exactly 38 Roku/browser files and 94 static declaratio
   const declarations = sources.flatMap((source) => [
     ...source.matchAll(/^\s*test(?:\.(?:runIf|skipIf)\([^)]*\))?\(/gm),
   ]);
-  assert.equal(declarations.length, 94);
+  assert.equal(declarations.length, 95);
 });
 
-test('all 60 journey launch aliases are registered by the canonical rig springboard', async () => {
+test('all 61 journey launch aliases are registered by the canonical rig springboard', async () => {
   const files = (await filesUnder(integrationRoot)).filter((file) => file.endsWith('.test.ts'));
   const aliases = new Set();
   for (const file of files) {
@@ -89,7 +90,7 @@ test('all 60 journey launch aliases are registered by the canonical rig springbo
       aliases.add(alias);
     }
   }
-  assert.equal(aliases.size, 60);
+  assert.equal(aliases.size, 61);
 
   const springboard = await readFile(springboardPath, 'utf8');
   for (const alias of aliases) {

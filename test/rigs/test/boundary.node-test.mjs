@@ -92,7 +92,7 @@ test('the rig and disposable journey host lock the public npm compiler without l
     assert.match(compiler.integrity, /^sha512-/);
     const config = path.join(root, 'hosanna.json');
     if (root === appRoot) {
-      assert.deepEqual(JSON.parse(await readFile(config, 'utf8')), { 'solid-entry': 'solid/Counter.tsx' });
+      assert.deepEqual(JSON.parse(await readFile(config, 'utf8')), { 'solid-entry': 'solid/Screens.tsx' });
     } else {
       await assert.rejects(access(config));
     }
