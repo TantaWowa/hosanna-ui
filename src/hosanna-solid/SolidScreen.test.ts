@@ -3,6 +3,7 @@ import { Key } from '@hs-src/hosanna-bridge-core/api';
 import { HsPromise } from '@hs-src/hosanna-bridge-core/Promises';
 import type { HsInputEvent } from '@hs-src/hosanna-bridge-lib/IFocusManager';
 import { WebSGGroup } from '@hs-src/hosanna-bridge-targets/web/sg/WebSGGroup';
+import type { ViewState, ViewStruct } from '@hs-src/hosanna-ui/views/lib/view-api';
 import { prepareUITestEnv } from '@hs-src/hosanna-ui/lib/test-utils';
 import { hsChild, hsView, useInput, useLaunchConfig } from './bindings';
 import { currentSolidHost, hsSetInterval, type SolidScreenProps } from './host';
@@ -17,11 +18,14 @@ describe('SolidScreen under BaseApp', () => {
     setTimer: vi.fn((_callback: () => void, _delay: number, _repeat: boolean) => 7),
     clearTimeout: vi.fn(),
   };
+  const setFocus = vi.fn();
+  const release = vi.fn();
   let view: SolidScreenView;
   beforeEach(() => {
     vi.clearAllMocks();
     prepareUITestEnv({ __hs_container: {
       app: { launchArgs, timerService: timers },
+      focusManager: { setFocus }, instancePool: { release },
       timerService: timers,
       nodePool: { get: () => new WebSGGroup(), release: vi.fn() },
       viewManager: { invalidateViewState: vi.fn(), invalidateViewLayout: vi.fn() },
@@ -101,6 +105,61 @@ describe('SolidScreen under BaseApp', () => {
     view.onUnmount();
     press(Key.Ok);
     expect(action).toHaveBeenCalledTimes(2);
+  });
+
+  it('routes child keys through the active branch and restores the JSX slot on wake', () => {
+    const [active, select] = createSignal(true);
+    const child = new SolidScreenView();
+    child.renderer = new WebSGGroup();
+    const free = vi.spyOn(child, 'release').mockImplementation(() => {});
+    vi.spyOn(view, 'buildView').mockReturnValue(child);
+    vi.spyOn(view, 'isInFocusChain').mockReturnValue(true);
+    vi.spyOn(child, 'isInFocusChain').mockImplementation(active);
+    const dismiss = vi.spyOn(view, 'dismiss').mockImplementation(() => {});
+    const struct = {} as ViewStruct<ViewState>;
+    const handler = vi.fn(() => true);
+    let screen!: SolidScreenProps;
+    view.component = props => {
+      screen = props;
+      props.onKey(handler);
+      return hsView('RootFocusBoundary', {}, { focusActive: active }, () => {
+        const owner = useFocusable({ focusId: 'places' });
+        return currentSolidHost()!.mountView!(struct, owner.isFocused);
+      });
+    };
+    view.onAppear();
+    expect(view.buildView).toHaveBeenCalledWith(struct, view);
+    expect(release).toHaveBeenCalledExactlyOnceWith(struct);
+    expect(setFocus).toHaveBeenCalledExactlyOnceWith(child);
+    const slot = view.renderer!.getChild(0)!.getChild(0)!;
+    expect(slot.getChild(0)).toBe(child.renderer);
+    view.isFocused = false;
+    const event = { key: Key.Back, isKeyPress: true } as HsInputEvent;
+    view.onInputEvent(event);
+    expect(event.preventDefault).toBe(true);
+    screen.dismiss();
+    expect(dismiss).toHaveBeenCalledOnce();
+    vi.mocked(child.isInFocusChain).mockReturnValue(true);
+    select(false);
+    expect(setFocus).toHaveBeenLastCalledWith(view);
+    view.onDisappear();
+    select(true);
+    screen.dismiss();
+    view.onInputEvent(event);
+    expect(setFocus).toHaveBeenCalledTimes(2);
+    expect(dismiss).toHaveBeenCalledOnce();
+    expect(handler).toHaveBeenCalledOnce();
+    view.hibernateView();
+    slot.removeChild(child.renderer);
+    child.renderer = new WebSGGroup();
+    view.onAppear();
+    view.wakeView();
+    expect(slot.getChild(0)).toBe(child.renderer);
+    view.onUnmount();
+    select(false);
+    view.onUnmount();
+    expect(free).toHaveBeenCalledOnce();
+    expect(setFocus).toHaveBeenCalledTimes(2);
   });
 
   it('drops stale focus, dismiss and resource callbacks even when the same view instance returns', () => {

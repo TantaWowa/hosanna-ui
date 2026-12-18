@@ -1,6 +1,6 @@
 import type { ISGRODeviceInfo, ISGROFont, ISGROFontRegistry } from '@hs-src/hosanna-bridge-core/brs-api';
 import type { ISGNNode, IROSGNodeEvent } from '@hs-src/hosanna-bridge-targets/common/sg-api';
-import { withContext, contextValue, solidValueEqual, createEffect, createMemo, createRoot, createSignal, onCleanup, untrack } from '@hs-src/hosanna-solid/solid';
+import { withContext, contextValue, type RenderContext, solidValueEqual, createEffect, createMemo, createRoot, createSignal, onCleanup, untrack } from '@hs-src/hosanna-solid/solid';
 
 import { hsAppScope, hsRead, hsInvoke, type Child, type Component, type Props, type Read } from '@hs-src/hosanna-solid/properties';
 import { boundary, useFocusable } from '@hs-src/hosanna-solid/navigation';
@@ -74,7 +74,7 @@ function declareField(node: ISGNNode, spec: Field) {
 
 // Descendants of a mounted anchor carry their host in the reactive owner context.
 
-export function hsMount(host: ISGNNode, component: (inputs: Props, outputs: Props) => Child, inputs: Field[], outputs: Field[]): () => void {
+export function hsMount(host: ISGNNode, component: (inputs: Props, outputs: Props) => Child, inputs: Field[], outputs: Field[], context?: RenderContext): () => void {
   return createRoot(dispose => {
     const bindings: Record<string, Read> = {};
     const events: Props = {};
@@ -92,7 +92,7 @@ export function hsMount(host: ISGNNode, component: (inputs: Props, outputs: Prop
     append(host, roots);
     onCleanup(() => { detach(host, roots); });
     return dispose;
-  });
+  }, context);
 }
 
 function append(parent: ISGNNode, child: Child) {
