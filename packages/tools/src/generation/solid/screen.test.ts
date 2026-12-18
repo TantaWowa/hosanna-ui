@@ -70,6 +70,34 @@ describe('opt-in Solid screen generation', () => {
     expect(report.requires).toContain('hosanna:resources');
   });
 
+  it('links typed navigation calls and focus boundaries to the hosted runtime without an anchor', () => {
+    writeFileSync(entry, `import { useContext } from '@roku-sdk/solid';
+      import { ScreenControllerProvider as Pages, ScreenControllerContext, RootFocusBoundary,
+        FocusBoundary, useFocusActions, useFocusable, onPress } from '@roku-sdk/navigation';
+      const home = {};
+      const Button = () => {
+        const { isFocused } = useFocusable({ focusId: home, onKey: { OK: onPress(() => {}) } });
+        return <label text={isFocused() ? 'Ready' : 'Waiting'} />;
+      };
+      const Stack = () => {
+        const screens = useContext(ScreenControllerContext);
+        const root = useFocusActions();
+        screens.setScreen(() => <FocusBoundary focusId={home} initialFocus={home}><Button /></FocusBoundary>);
+        root.setFocus(home);
+        return <group>{screens.getScreen()}</group>;
+      };
+      export const Counter = () => <RootFocusBoundary initialFocus={home}>
+        <Pages fallback={() => <group />}><Stack /></Pages>
+      </RootFocusBoundary>;`);
+    generate();
+    const runtime = readFileSync(join(out, 'runtime/solid/Counter.ts'), 'utf8');
+    expect(runtime).toContain('ScreenControllerProvider as Pages');
+    expect(runtime).toContain('@hs-src/hosanna-solid/navigation');
+    expect(runtime).toContain('hsView(Pages');
+    expect(runtime).toContain('hsView("RootFocusBoundary"');
+    expect(runtime).not.toMatch(/@roku-sdk|hsMount|hsSetAppScope/);
+  });
+
   it('enables compiled await without changing ordinary BaseApp promise timing', () => {
     writeFileSync(entry, 'export async function load() { return await Promise.resolve(3); }');
     generate();

@@ -4,12 +4,28 @@ import { hsInvoke, hsRead, type Child, type Props, type Read } from '@hs-src/hos
 
 type Directions = [unknown, Props][];
 type ScreenFactory = Read<Child> | null;
-interface Page {
+export interface Page {
   factory: Read<Child>;
   cover: Read[];
   uncover: Read[];
   dispose?: () => void;
   element?: Child;
+}
+
+export type StackChanged = (covered?: Page, revealed?: Page) => void;
+export interface ScreenStack {
+  size: () => number;
+  at: (index: number) => Page | undefined;
+  push: (page: Page) => void;
+  pop: () => void;
+  replace: (page: Page) => void;
+  reset: (page: Page) => void;
+  release: () => void;
+}
+
+export interface HostedNavigation {
+  createStack: (changed: StackChanged) => ScreenStack;
+  root?: (key: string, pressed: boolean) => boolean;
 }
 
 export const bubble = 'hs:decline';
@@ -212,6 +228,13 @@ export function boundary(tag: string, props: Props, children?: Read): Child {
   const root = tag === 'RootFocusBoundary';
   const entry = createEntry(props, root);
   if (root) {
+    const host = contextValue<HostedNavigation>('hosted-navigation');
+    if (host && !contextValue('focus')) {
+      const active = entry.active;
+      const handler = (key: string, pressed: boolean) => active() && dispatch(entry, key, pressed);
+      host.root = handler;
+      onCleanup(() => { if (solidValueEqual(host.root, handler)) host.root = undefined; });
+    }
     createEffect(() => {
       const report = hsRead(props, 'setHandledKeys');
       if (report) {
@@ -304,49 +327,67 @@ export function useModal() {
 
 export const ScreenControllerContext = { key: 'screen-controller' };
 
+function standaloneStack(changed: StackChanged): ScreenStack {
+  const stack: Page[] = [];
+  const clearPage = () => {
+    const page = stack.pop();
+    if (page?.dispose) hsInvoke(page.dispose, []);
+  };
+  const release = () => { while (stack.length) clearPage(); };
+  return {
+    size: () => stack.length,
+    at: index => stack[index],
+    push: page => {
+      const covered = stack[stack.length - 1];
+      stack.push(page);
+      changed(covered);
+    },
+    pop: () => {
+      if (!stack.length) return;
+      clearPage();
+      changed(undefined, stack[stack.length - 1]);
+    },
+    replace: page => {
+      if (stack.length) clearPage();
+      stack.push(page);
+      changed();
+    },
+    reset: page => {
+      release();
+      stack.push(page);
+      changed();
+    },
+    release,
+  };
+}
+
 export function ScreenControllerProvider(props: Props) {
   const [revision, update] = createSignal(0);
-  const stack: Page[] = [];
   const fallback = hsRead<Read<Child>>(props, 'fallback');
-  const latest = () => stack[stack.length - 1];
-  const refresh = () => { update(value => value + 1); };
   const notify = (page: Page | undefined, event: 'cover' | 'uncover') => {
     if (!page) return;
     const callbacks: Read[] = page[event];
     for (let i = 0; i < callbacks.length; i++) hsInvoke(callbacks[i], []);
   };
-  const appendPage = (factory?: ScreenFactory) => {
-    // A null entry is a real stack slot, distinct from the empty-stack fallback.
-    stack.push({ factory: factory ?? fallback, cover: [], uncover: [] });
-    refresh();
-  };
-  const pushScreen = (factory: ScreenFactory) => {
-    const covered = latest();
-    appendPage(factory);
+  const changed = (covered?: Page, revealed?: Page) => {
+    update(value => value + 1);
     notify(covered, 'cover');
-  };
-  const clearPage = () => {
-    const last = stack.pop();
-    if (last?.dispose) hsInvoke(last.dispose, []);
-  };
-  const popScreen = () => {
-    if (!stack.length) return;
-    clearPage();
-    const revealed = latest();
-    refresh();
     notify(revealed, 'uncover');
   };
-  const setScreen = (factory: ScreenFactory) => {
-    if (stack.length) clearPage();
-    appendPage(factory);
-  };
-  const clearStack = () => { while (stack.length) clearPage(); };
-  const resetScreen = (factory?: ScreenFactory) => {
-    clearStack();
-    appendPage(factory);
-  };
+  // The provider owns exactly one stack. Standalone anchors have no BaseApp.
+  const createStack = contextValue<HostedNavigation>('hosted-navigation')?.createStack;
+  const { size, at, push, pop, replace, reset, release } = createStack ? createStack(changed) : standaloneStack(changed);
+  // A stale callback must never operate on a controller returned to the pool.
+  const lifetime = { active: true };
+  // A null entry is a real stack slot, distinct from the empty-stack fallback.
+  const pageFor = (factory?: ScreenFactory): Page => ({ factory: factory ?? fallback, cover: [], uncover: [] });
+  const pushScreen = (factory: ScreenFactory) => { if (lifetime.active) push(pageFor(factory)); };
+  const popScreen = () => { if (lifetime.active && size()) pop(); };
+  const setScreen = (factory: ScreenFactory) => { if (lifetime.active) replace(pageFor(factory)); };
+  const resetScreen = (factory?: ScreenFactory) => { if (lifetime.active) reset(pageFor(factory)); };
   const register = (event: 'cover' | 'uncover', callback: Read) => {
-    const page = latest();
+    if (!lifetime.active || !size()) return;
+    const page = at(size() - 1);
     if (!page) return;
     const callbacks: Read[] = page[event];
     callbacks.push(callback);
@@ -371,14 +412,18 @@ export function ScreenControllerProvider(props: Props) {
     return page.element;
   };
   const getScreen = (): Child => {
+    if (!lifetime.active) return undefined;
     revision();
-    if (!stack.length) return hsInvoke<Child>(fallback, []);
+    if (!size()) return hsInvoke<Child>(fallback, []);
     // Like Roku's keyed For, retain each root and render the stack bottom first.
     const elements: Child[] = [];
-    for (let i = 0; i < stack.length; i++) elements.push(renderPage(stack[i]));
+    for (let i = 0; i < size(); i++) elements.push(renderPage(at(i)!));
     return elements;
   };
-  onCleanup(clearStack);
+  onCleanup(() => {
+    lifetime.active = false;
+    release();
+  });
   const identity = { pushScreen, popScreen, setScreen, resetScreen, getScreen, onScreenCovered, onScreenUncovered };
   return withContext(ScreenControllerContext.key, identity, () => hsRead<Child>(props, 'children'));
 }
