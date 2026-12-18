@@ -1,8 +1,8 @@
 import type { Key } from '@hs-src/hosanna-bridge-core/api';
 import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
-import type { ISGNNode } from '@hs-src/hosanna-bridge-targets/common/sg-api';
+import type { ISGNGroup, ISGNNode } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import type { ILaunchArgs } from '@hs-src/hosanna-ui/hosanna-api';
-import type { IHosannaView, IScreenDismissOptions, ViewState } from '@hs-src/hosanna-ui/views/lib/view-api';
+import type { IHosannaView, IScreenDismissOptions, ViewState, ViewStruct } from '@hs-src/hosanna-ui/views/lib/view-api';
 import { hsMount } from './bindings';
 import type { Child } from './properties';
 import type { HostedNavigation } from './navigation';
@@ -46,6 +46,8 @@ export interface HostedSolidContext {
   owner: IHosannaView<ViewState>;
   screen: SolidScreenProps;
   requestFocus: (node: ISGNNode) => void;
+  /** Render a real Hosanna control in this JSX branch, with its own input and recycling. */
+  mountView?: (struct: ViewStruct<ViewState>, active: () => boolean) => ISGNGroup;
 }
 
 /** Available to hosted providers during render, including deferred JSX branches. */
