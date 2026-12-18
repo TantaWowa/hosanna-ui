@@ -15,6 +15,7 @@ import { SolidCounterRig } from './solid/SolidCounterRig';
 import { SolidNavigationRig } from './solid/SolidNavigationRig';
 import { SolidFlexGridRig } from './solid/SolidFlexGridRig';
 import { SolidCellsRig } from './solid/SolidCellsRig';
+import { JourneyScreen } from './solid/JourneyScreen';
 import { SolidTabsRig } from './solid/SolidTabsRig';
 import { SolidRowFocusRig } from './solid/SolidRowFocusRig';
 import { ViewModelPerformanceRig } from './viewmodel/ViewModelPerformanceRig';
@@ -555,6 +556,7 @@ export class ExampleSpringboardView extends SpringboardScreenView<ExampleSpringb
           { label: 'Solid FlexGrid', view: SolidFlexGridRig },
           { label: 'Solid Cells', view: SolidCellsRig },
           { label: 'Solid Tabs', view: SolidTabsRig },
+          { label: 'Solid Journey', view: () => JourneyScreen(['pkg:/assets/images/rigs/paris.jpg', 'pkg:/assets/images/rigs/london.jpg'], 'cells.default') },
           { label: 'Solid Row Focus', view: SolidRowFocusRig },
         ],
       },

@@ -169,6 +169,29 @@ settings. The collection's vertical animation remains independently configurable
 npm --prefix test/rigs run test:journeys:web -- collection/solid-row-focus.test.ts
 ```
 
+## Solid Journey
+
+Open **Data → Solid Journey** or launch with `defaultSpringboardRig=Solid%20Journey`.
+The [screen](solid/Journey.tsx) uses the Roku SDK's FlexGrid on Search. The
+[host](src/hosanna-ui-examples/rigs/solid/JourneyScreen.ts) supplies independent
+tab histories and a Home collection with previous-card row entry.
+
+1. Press **Down**, then **Right** 15 times. Leave A15 with **Down** and return
+   with **Up**. A15 remains in the second visible slot at offset 5,712.
+2. Press **OK** for Details, then **Up**, **Right**, **Down** for Search.
+   Move **Right** to S1. Press **Up**, **Left**, **Down**, then **Back**.
+3. Repeat. Search remembers S1. Press **OK** there to deliver a result to
+   the covered Details page. Return and check A15 before moving again.
+4. Press **Play** to change B0's title and artwork, repeat the round trip,
+   then press **Back** from Home to release both stacks.
+
+```bash
+npm --prefix test/rigs run test:journeys:web -- navigation/solid-journey.test.ts
+```
+
+See the [consumer guide](../website/docs/native-development-roku-solid.md) to
+run these two app files with installed packages.
+
 ## ViewModel Cascade
 
 Open **ViewModel Cascade** in Data, or launch with
