@@ -1,5 +1,5 @@
-import { describe, it } from 'vitest';
-import { RuleTester } from 'eslint';
+import { describe, expect, it } from 'vitest';
+import { Linter, RuleTester } from 'eslint';
 import parser from '@typescript-eslint/parser';
 import rule from './no-closure-variable-modification';
 
@@ -210,5 +210,34 @@ describe('no-closure-variable-modification', () => {
         },
       ],
     });
+  });
+});
+
+describe('synchronous live bindings', () => {
+  function lint(code: string, enabled = true) {
+    const options = enabled ? [{ allowSynchronousCaptures: true }] : [];
+    return new Linter().verify(code, [{
+      files: ['**/*.ts'],
+      languageOptions: { parser },
+      plugins: { hosanna: { rules: { capture: rule } } },
+      rules: { 'hosanna/capture': ['error', ...options] },
+    }], { filename: 'example.ts' }).map(message => message.messageId);
+  }
+
+  it('allows shared locals and parameters only when opted in', () => {
+    const code = 'function make(n: number) { let value = 0; return () => { value = ++n; }; }';
+    expect(lint(code)).toEqual([]);
+    expect(lint(code, false)).toEqual(['closureVariableModification', 'closureVariableModification']);
+    expect(lint('function make() { if (ready) { let n = 0; return () => () => ++n; } }')).toEqual([]);
+  });
+
+  it.each([
+    'let n = 0; function make() { return () => ++n; }',
+    'async function make() { let n = 0; return () => ++n; }',
+    'function make() { let n = 0; return async () => () => ++n; }',
+    'function make() { for (let n of values) visit(() => ++n); }',
+    'function make() { try { read(); } catch (e) { visit(() => { e = 1; }); } }',
+  ])('retains the diagnostic for %s', code => {
+    expect(lint(code)).toEqual(['closureVariableModification']);
   });
 });

@@ -19,12 +19,12 @@ function typeError(message: string) {
 }
 
 function iterator(values: unknown[]): Props {
-  const cursor = { index: 0 };
+  let index = 0;
   const advance = () => {
-    const index = cursor.index;
     if (index >= values.length) return { done: true, value: undefined };
-    cursor.index = index + 1;
-    return { done: false, value: values[index] };
+    const value = values[index];
+    index++;
+    return { done: false, value };
   };
   return { next: advance };
 }

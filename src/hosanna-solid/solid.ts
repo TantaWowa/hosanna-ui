@@ -44,8 +44,7 @@ const CLEAN = 0;
 const CHECK = 1;
 const STALE = 2;
 
-// Never capture a mutable lexical binding. HSC snapshots captures, so callbacks
-// share records. These queues and the two current pointers are temporary roots.
+// The owner, listener and pending queues are temporary roots shared by this VM.
 const graph = {
   owner: undefined as Owner | undefined,
   listener: undefined as Computation | undefined,
