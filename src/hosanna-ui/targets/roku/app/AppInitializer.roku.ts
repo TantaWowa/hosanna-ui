@@ -17,7 +17,7 @@ import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
 import { RokuInputClock } from '@hs-src/hosanna-bridge-targets/roku/RokuInputClock';
 import type { ISGNTimer } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import type { ViewManager } from '../../../lib/ViewManager';
-import { HsMainCommandType, type IHosannaScene } from '../../../hosanna-api';
+import type { IHosannaScene } from '../../../hosanna-api';
 
 /**
  * @class PlatformAppInitializer
@@ -57,15 +57,16 @@ export class PlatformAppInitializer extends BaseAppInitializer {
     manager.registerAdapter(remote);
     if (__ROKU__ && !__ROKU_RENDER_LOOP_EVENT__ && !__ROKU_RENDER_LOOP_MAIN_THREAD__) {
       if (AppUtils.getBuildConfig<boolean>('roku.inputDrivenClock', false) === true) {
+        const scene = GetGlobalAA().scene as IHosannaScene;
+        // Custom Scene hosts need no new XML interface. Every Main tick writes true.
+        if (!scene.hasField('hsMainClock') && !scene.addField('hsMainClock', 'boolean', true)) return;
         const timer = this.getSceneTimer();
         if (!timer) return;
-        const scene = GetGlobalAA().scene as IHosannaScene;
-        const clock = new RokuInputClock(app.timerService, timer);
+        const clock = new RokuInputClock(app.timerService, timer, scene);
         app.timerService.frameClock?.stop();
         app.timerService.frameClock = clock;
         AppUtils.resolve<ViewManager>('viewManager').frameClock = clock;
         remote.frameClock = clock;
-        scene.mainCommand = { command: HsMainCommandType.UseSceneClock };
         clock.start();
       }
     }
