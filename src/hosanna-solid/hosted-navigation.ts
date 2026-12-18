@@ -30,9 +30,9 @@ class SolidTransition extends AggregateViewTransition {
   }
 }
 
-export function createHostedStack(changed: StackChanged): ScreenStack {
+export function createHostedStack(changed: StackChanged, borrowed?: NavControllerView): ScreenStack {
   const pool = AppUtils.resolve<IInstancePool>('instancePool');
-  const nav = pool.get<NavControllerView>('SolidNavController', NavControllerView);
+  const nav = borrowed ?? pool.get<NavControllerView>('SolidNavController', NavControllerView);
   nav.shouldRemoveFromAggregateView = false;
   nav.transition = new SolidTransition(changed);
   const entry = (page: Page) => {
@@ -53,7 +53,8 @@ export function createHostedStack(changed: StackChanged): ScreenStack {
     reset: page => { nav.reset(0, entry(page), false); },
     release: () => {
       nav.reset();
-      nav.release();
+      // A tab owns its controller, even while it is detached.
+      if (!borrowed) nav.release();
     },
   };
 }
