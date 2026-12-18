@@ -42,9 +42,8 @@ export function mountSolidTabs(options: SolidTabOptions): Child {
   });
   // The outer SolidScreen owns native focus. The SDK focus tree routes keys
   // between the tab bar, the active stack and any embedded Hosanna controls.
-  controller.tabs = ids.map(id => ({ id }));
+  controller.initializeEmptyTabs(ids);
   controller.skipFocusOnTabChange = true;
-  controller.applyStateChanges();
   const selectTab = (id: string) => {
     if (lifetime.active && id !== selectedTab() && ids.includes(id)) controller.selectTab(id);
   };

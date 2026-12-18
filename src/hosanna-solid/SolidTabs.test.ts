@@ -12,7 +12,7 @@ import type { ViewState } from '@hs-src/hosanna-ui/views/lib/view-api';
 import { SolidScreenView } from './SolidScreen';
 import { mountSolidTabs, type SolidTabActions, type SolidTabOptions } from './SolidTabs';
 import { hsChild, hsView, useContext } from './bindings';
-import { type createScreenController, onPress, ScreenControllerContext, useFocusActions, useFocusable } from './navigation';
+import { boundary, type createScreenController, onPress, ScreenControllerContext, useFocusActions, useFocusable } from './navigation';
 import { createResource } from './resources';
 import { createEffect, onCleanup } from './solid';
 
@@ -40,7 +40,7 @@ describe('Hosted Solid tabs', () => {
     } });
   });
 
-  function mount(options: SolidTabOptions) {
+  function mount(options: SolidTabOptions, inRoot = false) {
     const view = new SolidScreenView();
     const fallback = vi.fn(() => true);
     const select = vi.spyOn(TabControllerView.prototype, 'selectTab');
@@ -48,7 +48,8 @@ describe('Hosted Solid tabs', () => {
     view.isFocused = true;
     view.component = screen => {
       screen.onKey(fallback);
-      return hsChild(() => mountSolidTabs(options));
+      const tabs = () => hsChild(() => mountSolidTabs(options));
+      return inRoot ? boundary('RootFocusBoundary', {}, tabs) : tabs();
     };
     view.onAppear();
     const controller = select.mock.contexts[0] as TabControllerView;
@@ -123,6 +124,31 @@ describe('Hosted Solid tabs', () => {
     press(Key.Back);
     expect(fallback).toHaveBeenCalledExactlyOnceWith(Key.Back, true);
     expect(nativeFocus).not.toHaveBeenCalled();
+  });
+
+  it('joins an existing focus root and enters the selected page by default', () => {
+    const selections: string[] = [];
+    const { press, fallback } = mount({
+      tabs: ['home', 'search'].map(id => ({
+        id,
+        screen: () => {
+          useFocusable({ onKey: { OK: onPress(() => selections.push(id)) } });
+          return new WebSGGroup();
+        },
+      })),
+      tabBar: ({ selectTab }) => {
+        useFocusable({ onKey: { right: onPress(() => selectTab('search')) } });
+        return new WebSGGroup();
+      },
+    }, true);
+    press(Key.Ok);
+    press(Key.Up);
+    press(Key.Right);
+    press(Key.Ok);
+    expect(selections).toEqual(['home', 'search']);
+    expect(fallback).not.toHaveBeenCalled();
+    press(Key.Back);
+    expect(fallback).toHaveBeenCalledExactlyOnceWith(Key.Back, true);
   });
 
   it('drops virtual and deferred native focus requests from a hidden page and preserves its return control', () => {
