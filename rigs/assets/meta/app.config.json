@@ -5481,6 +5481,29 @@
         }
       }
     },
+    "rowFocus": {
+      "$supportsDataMap": true,
+      "views": {
+        "base": [
+          {
+            "id": "city", "subType": "Poster", "uri": "${data.imageUrl}", "loadDisplayMode": "scaleToZoom",
+            "width": "{{constraint.fillX(cell.left, cell.right, 0, 0)}}",
+            "height": "{{constraint.fillY(cell.top, cell.bottom, 0, 0)}}"
+          },
+          {
+            "id": "shade", "subType": "Rectangle", "color": "#06162A99",
+            "width": "{{constraint.fillX(cell.left, cell.right, 0, 0)}}",
+            "height": "{{constraint.fillY(cell.top, cell.bottom, 0, 0)}}"
+          },
+          {
+            "id": "name", "subType": "Label", "text": "${data.title}", "fontKey": "~theme.fonts.heading-32",
+            "horizAlign": "center", "vertAlign": "center", "color": "#FFFFFF",
+            "width": "{{constraint.fillX(cell.left, cell.right, 0, 0)}}",
+            "height": "{{constraint.fillY(cell.top, cell.bottom, 0, 0)}}"
+          }
+        ]
+      }
+    },
     "leadingEdgeRailFocus": {
       "$extends": "cells.textDataSourceVariableWidth",
       "views": {

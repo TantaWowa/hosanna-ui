@@ -132,6 +132,31 @@ The tab bar reads `selectedTab()` and calls `selectTab(id)`. With
 npm --prefix test/rigs run test:journeys:web -- navigation/solid-tabs.test.ts
 ```
 
+## Solid Row Focus
+
+Open **Data → Solid Row Focus** or launch with
+`defaultSpringboardRig=Solid%20Row%20Focus`. Add `&rowRenderer=standard` to
+repeat the same steps on a regular CollectionView with the same data.
+
+1. Scroll **Right** to P8. Press **Down**, then scroll to L8. L5 now
+   straddles the green margin. L6 is the first card fully inside it.
+2. Press **Down** to C5, the closest poster. Press **OK** to refresh D1.
+3. Press **Up** to L6 without moving the rail. Press **Up** again to P8.
+4. Press **Down**, **Right** to L7 and **Down** to C3. Closest uses the last
+   horizontal focus position. The default row remembers D3 after **Up** and
+   **Down**.
+
+The [TSX screen](solid/RowFocus.tsx) chooses each shelf's entry policy.
+The [host](src/hosanna-ui-examples/rigs/solid/SolidRowFocusRig.ts) applies
+`withSolidRowFocus(settings, options)` before constructing the data source.
+Horizontal `hybrid` accepts `previous` or `leadingEdge`, while `floating`
+accepts `previous` or `closest`. Omit the options to keep the original row
+settings. The collection's vertical animation remains independently configurable.
+
+```bash
+npm --prefix test/rigs run test:journeys:web -- collection/solid-row-focus.test.ts
+```
+
 ## ViewModel Cascade
 
 Open **ViewModel Cascade** in Data, or launch with
