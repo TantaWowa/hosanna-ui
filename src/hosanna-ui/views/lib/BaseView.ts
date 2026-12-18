@@ -708,7 +708,10 @@ export class BaseView<T extends ViewState, R extends ISGNGroup = ISGNGroup> impl
         }
       }
 
-      const nextStateData: JsonData = {};
+      // View state uses both generated dot setters and keyed reads on Roku.
+      // A JsonData literal would make keys such as onClick case-sensitive.
+      const nextState = {} as T;
+      const nextStateData = nextState as JsonData;
       const curState = this.state as JsonData;
       for (const key in curState) {
         if (Object.keys(curState).includes(key)) {
@@ -729,7 +732,6 @@ export class BaseView<T extends ViewState, R extends ISGNGroup = ISGNGroup> impl
           nextStateData[key] = pend[key];
         }
       }
-      const nextState = nextStateData as T;
       const focused = this.activeViewStatus === ViewStatus.Focused || this.activeViewStatus === ViewStatus.FocusSelected;
       const previousWasFocusState = previousStatus === ViewStatus.Normal || previousStatus === ViewStatus.Selected
         || previousStatus === ViewStatus.Focused || previousStatus === ViewStatus.FocusSelected;
@@ -2887,12 +2889,13 @@ export class BaseView<T extends ViewState, R extends ISGNGroup = ISGNGroup> impl
     this.recycleViewModel();
     this.cancelActiveViewDrag();
     const className = this._cacheKey;
-    const classDefaults =
+    const classDefaults = (
       className !== '' && className !== undefined
         ? this.instancePool.getClassDefaults(className)
-        : undefined;
+        : undefined
+    ) as Partial<T> | undefined;
     this.state = {} as T;
-    this.pendingState = (classDefaults ? { ...classDefaults } : {}) as Partial<T>;
+    this.pendingState = classDefaults ? { ...classDefaults } : {};
     this.isDirty = false;
     this._viewPhase = ViewPhase.Initial;
     this.isLayoutDirty = false;
