@@ -423,7 +423,7 @@ function tween(props: Props): ISGNNode {
   const kind = vector ? 'Vector2DFieldInterpolator' : 'FloatFieldInterpolator';
   const interpolator = CreateObject<ISGNNode>('roSGNode', kind);
   animation.appendChild(interpolator);
-  const state = { initialized: false };
+  let initialized = false;
   createEffect(() => {
     const target = hsRead<Read<ISGNNode>>(props, 'targetRef') ?? hsRead<ISGNNode>(props, 'targetNode');
     const node: ISGNNode = typeof target === 'function' ? hsInvoke(target, []) : target;
@@ -435,8 +435,8 @@ function tween(props: Props): ISGNNode {
     if (axis === 'x') goal = [value, current[1]];
     if (axis === 'y') goal = [current[0], value];
     const duration = hsRead<number>(props, 'duration') ?? 0.3;
-    if (!state.initialized || duration <= 0) {
-      state.initialized = true;
+    if (!initialized || duration <= 0) {
+      initialized = true;
       node.setField(field, goal);
       return;
     }
@@ -507,15 +507,15 @@ function dialog(props: Props) {
       names.push(typeof button === 'string' ? button : button.text);
     }
     popup.update({ title: hsRead(props, 'title') ?? '', message: hsRead(props, 'text') ?? '', buttons: names });
-    const data = { selected: false };
+    let selected = false;
     observe(popup, 'buttonSelected', index => {
-      data.selected = true;
+      selected = true;
       hsInvoke(hsRead(props, 'onButtonSelected'), [index]);
       popup.setField('close', true);
     });
     observe(popup, 'wasClosed', closed => {
       if (!closed) return;
-      if (!data.selected) hsInvoke(hsRead(props, 'onDismiss'), []);
+      if (!selected) hsInvoke(hsRead(props, 'onDismiss'), []);
       hsInvoke(hsRead(props, 'onClosed'), []);
     });
     scene.setField('dialog', popup);
@@ -610,12 +610,13 @@ export function createSelector(read: Read) {
 }
 
 export function on(read: Read, effect: (value: unknown, previous: unknown) => unknown, options?: Props) {
-  const state: Props = { started: false };
+  let started = false;
+  let previous: unknown;
   return () => {
     const value = read();
-    if (state.started || !options?.defer) untrack(() => hsInvoke(effect, [value, state.previous]));
-    state.previous = value;
-    state.started = true;
+    if (started || !options?.defer) untrack(() => hsInvoke(effect, [value, previous]));
+    previous = value;
+    started = true;
   };
 }
 
