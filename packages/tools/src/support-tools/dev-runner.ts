@@ -2,8 +2,7 @@ import path from 'path';
 import fs from 'fs';
 import net from 'net';
 import { spawn, type ChildProcess } from 'child_process';
-import * as chokidar from 'chokidar';
-import { generateAll, debounceHandler, handleFileChange, ChangeType } from '../generation/generation-utils.js';
+import { generateAll, watchGeneration } from '../generation/generation-utils.js';
 import { GenerationMode } from '../generation/struct-generator.js';
 import { startCommandDebugger } from './command-debugger.js';
 import { checkPortInUse } from '../lib/port-utils.js';
@@ -98,28 +97,7 @@ export async function runDevProcesses(options?: {
 
   // 2) Start watch mode directly (non-blocking)
   console.info('[generate] Initial generation completed. Watching for changes in ' + rootFolder + '...');
-  const watcher = chokidar.watch(rootFolder, {
-    persistent: true,
-    ignoreInitial: true,
-    ignored: [
-      /(^|[/\\])\../, // ignore dotfiles
-      /(^|[/\\])node_modules[/\\]/,
-      /(^|[/\\])dist[/\\]/,
-      /(^|[/\\])coverage[/\\]/,
-      /(^|[/\\])\.git[/\\]/,
-      /(^|[/\\])\.DS_Store$/,
-      /\.d\.ts$/ // ignore type definition files
-    ]
-  });
-
-  const watchOptions = {
-    mode: GenerationMode.Runtime,
-    generatedFolder,
-  };
-
-  watcher.on('add', (filePath: string) => debounceHandler(handleFileChange)(filePath, ChangeType.Add, rootFolder, watchOptions));
-  watcher.on('change', (filePath: string) => debounceHandler(handleFileChange)(filePath, ChangeType.Change, rootFolder, watchOptions));
-  watcher.on('unlink', (filePath: string) => debounceHandler(handleFileChange)(filePath, ChangeType.Unlink, rootFolder, watchOptions));
+  watchGeneration(rootFolder, { mode: GenerationMode.Runtime, generatedFolder });
 
   // Expose app name to the app so it can use it when calling assign-port (multi-app; can use same value for appId and appName)
   if (options?.appName) {

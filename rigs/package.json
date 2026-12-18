@@ -39,6 +39,8 @@
   "devDependencies": {
     "@babel/plugin-proposal-decorators": "^7.28.0",
     "@eslint/js": "^9.39.4",
+    "@roku-sdk/components": "2.20.0",
+    "@roku-sdk/solid": "2.20.0",
     "@rollup/pluginutils": "5.1.0",
     "@tantawowa/hosanna-eslint-plugin": "^2.1.0",
     "@tantawowa/hosanna-tools": "5.1.1",
