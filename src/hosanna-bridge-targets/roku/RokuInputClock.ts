@@ -79,7 +79,11 @@ export class RokuInputClock implements IFrameClock {
     if (this.armed >= 0) this.timer.control = 'stop';
     this.armed = repeating ? 0 : delay;
     if (delay < 0) return;
-    this.timer.duration = (repeating ? FRAME_MS : delay) / 1000;
+    // LongInteger division loses milliseconds and Timer.duration rejects the result.
+    // HSC lowers ceil to Int, so division yields Float seconds without rounding down.
+    let durationMs = FRAME_MS;
+    if (!repeating) durationMs = Math.ceil(delay);
+    this.timer.duration = durationMs / 1000;
     this.timer.repeat = repeating;
     this.timer.control = 'start';
   }
