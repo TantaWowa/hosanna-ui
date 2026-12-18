@@ -27,6 +27,8 @@
     "lottie-web": "^5.13.0"
   },
   "devDependencies": {
+    "@roku-sdk/components": "2.20.0",
+    "@roku-sdk/solid": "2.20.0",
     "@tantawowa/hosanna-tools": "5.1.1",
     "@types/crypto-js": "^4.2.2",
     "@types/node": "^24.5.2",

@@ -20,4 +20,6 @@ for (const template of templates) {
     recursive: true,
     filter: file => !/(?:^|[/\\])(?:node_modules|\.git|dist|src-generated|bin|\.hosanna-tools)(?:[/\\]|$)/.test(path.relative(source, file)),
   });
+  // Keep the template grant separate from the license a project author may add.
+  fs.copyFileSync(path.join(source, 'LICENSE'), path.join(target, template, 'LICENSE-HOSANNA-STARTER.txt'));
 }

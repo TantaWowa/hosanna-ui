@@ -1,15 +1,14 @@
 import { prepareAppArtwork } from './artwork/app-artwork.js';
 export * from './artwork/app-artwork.js';
 import path from 'path';
-import * as chokidar from 'chokidar';
+import type { FSWatcher } from 'chokidar';
 import {
   ChangeType,
   cleanGeneratedFiles,
   cleanGeneratedFolder,
-  debounceHandler,
   generateAll,
+  watchGeneration,
   generateStructsForFiles,
-  handleFileChange,
 } from './generation/generation-utils.js';
 import { GenerationMode } from './generation/struct-generator.js';
 import { findAllTSFiles } from './lib/hosanna-tools-utils.js';
@@ -186,7 +185,7 @@ export type GenerateAllResult = {
   generatedFolder: string;
   mode: GenerationMode;
   watching: boolean;
-  watcher?: chokidar.FSWatcher;
+  watcher?: FSWatcher;
 };
 
 export type GenerateStructsOptions = {
@@ -294,23 +293,7 @@ export const generate = {
       return { rootFolder, generatedFolder, mode, watching: false };
     }
 
-    const watcher = chokidar.watch(rootFolder, {
-      persistent: true,
-      ignoreInitial: true,
-      ignored: [
-        /(^|[/\\])\../,
-        /(^|[/\\])node_modules[/\\]/,
-        /(^|[/\\])dist[/\\]/,
-        /(^|[/\\])coverage[/\\]/,
-        /(^|[/\\])\.git[/\\]/,
-        /(^|[/\\])\.DS_Store$/,
-        /\.d\.ts$/,
-      ],
-    });
-    const watchOptions = { mode, generatedFolder, fileFilter: options.fileFilter };
-    watcher.on('add', (filePath: string) => debounceHandler(handleFileChange)(filePath, ChangeType.Add, rootFolder, watchOptions));
-    watcher.on('change', (filePath: string) => debounceHandler(handleFileChange)(filePath, ChangeType.Change, rootFolder, watchOptions));
-    watcher.on('unlink', (filePath: string) => debounceHandler(handleFileChange)(filePath, ChangeType.Unlink, rootFolder, watchOptions));
+    const watcher = watchGeneration(rootFolder, { mode, generatedFolder, fileFilter: options.fileFilter });
 
     return { rootFolder, generatedFolder, mode, watching: true, watcher };
   },

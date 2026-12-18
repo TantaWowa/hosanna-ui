@@ -94,17 +94,30 @@ The application manifest and lockfile select the framework, tools and compiler.
 `npm ci` installs `@tantawowa/hsc` and the matching native compiler; keep npm
 optional dependencies enabled. Supported compiler hosts are macOS and
 glibc-based Linux on x64 and arm64. Run `npx hsc --version` and `npx hst doctor`
-to inspect the installation. No compiler license key is required. The published
-`@tantawowa/hsc@1.58.0` executable uses its bundled Hosanna Compiler Binary
-License. The compiler is proprietary and closed source.
+to inspect the installation. No compiler license key is required. Check the terms
+shipped with your installed compiler version.
+
+### Licenses in Roku packages
+
+For apps with an installed `@tantawowa/hosanna-ui` dependency, native Roku
+builds, deployments from source, signing from source and component-library
+packaging include the SDK's `LICENSE` and, when supplied, `NOTICE` at
+`pkg:/assets/licenses/hosanna-ui/LICENSE.txt` and
+`pkg:/assets/licenses/hosanna-ui/NOTICE.txt`. Provide recipients with readable
+copies, for example through an app credits page or accompanying documentation.
+Include any other notices required by your assets, dependencies and starter.
+Check the final package if you use custom build scripts, run `hsc` directly,
+or supply a prebuilt ZIP. HST leaves prebuilt ZIPs unchanged.
+
+### Compiler installation
 
 `hst doctor --fix` and `hst compiler:install` without a version repair the
 project-selected compiler rather than upgrading it. An explicit
 `hst compiler:install 1.58.0` saves the npm compiler dependency and updates the
 lockfile. Review and commit manifest and lockfile changes together.
 
-`hosanna.json` is optional legacy configuration for settings such as
-`symlink-extra-folders`. A legacy `transpiler-version` is a compatibility input
+`hosanna.json` is optional project configuration for settings such as
+`solid-entry` and `symlink-extra-folders`. A legacy `transpiler-version` is a compatibility input
 when no npm compiler dependency is declared. After moving the pin to npm,
 remove that field.
 Migrate old `bin/hsc` commands to `hsc` in npm scripts or `npx hsc` in a
@@ -116,6 +129,53 @@ wrappers and legacy binaries remain supported for existing contributor flows.
 `config source`, `framework:update`, `framework:sync` and `framework:doctor`
 were removed in tools 5. Framework delivery no longer uses Git clones, Keygen
 source artifacts or private source overrides.
+
+## Typed Solid screens
+
+In an existing Hosanna app, add `"solid-entry": "solid/Counter.tsx"` to
+`hosanna.json`. Keep the screen and its local modules under that folder.
+Install the Roku SDK 2.20.0 declarations as development dependencies.
+
+```sh
+npm install --save-dev --save-exact @roku-sdk/solid@2.20.0 @roku-sdk/components@2.20.0
+npx hst sdk:install
+```
+
+For example, `solid/Counter.tsx` can export a typed component.
+
+```tsx
+import { createSignal, type Component } from '@roku-sdk/solid';
+
+export const Counter: Component<{ initial: number }> = props => {
+  const [count] = createSignal(props.initial);
+  return <label text={'Signal value ' + count()} />;
+};
+```
+
+Run `npx hst generate:all --rootFolder ./src` or the starter's `npm run generate`.
+Generation strictly checks the TSX using the installed Roku JSX declarations,
+then emits the types and runtime for the same public import. The host can use
+its existing SceneGraph node and call the returned disposer when it unmounts.
+
+```ts
+import { Counter } from '@hs-generated/solid/Counter';
+import { hsMount } from '@hs-src/hosanna-solid/bindings';
+
+const dispose = hsMount(host, () => Counter({ initial: 0 }), [], []);
+```
+
+Use named imports from `@roku-sdk/solid` and extensionless relative imports
+for local TS or TSX modules. Screen generation supports synchronous Solid
+bindings and the SDK's `Component`, `Accessor`, `Setter`, `Signal` and `JSX`
+types. Keep signal state inside the component. Async resources need a
+host promise queue and shared module scalars need an application scope.
+Standalone Roku anchors continue to use `generate:solid` or
+`generate:solid --project`.
+
+After a clean `npm ci`, run the starter's `npm run setup` to restore SDK
+links and regenerate the screen. The usual browser and Roku builds consume
+the generated files. Remove `solid-entry` and the host import, then run
+`npm run setup` again to remove the screen outputs and optional SDK link.
 
 ## Embedding as a library
 

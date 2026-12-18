@@ -56,10 +56,14 @@ npm run test:package -- --compiler /absolute/path/to/app/node_modules/.bin/hsc
 
 This optional check installs the SDK, creates the documented source link, compiles a fresh SceneGraph consumer and verifies that the resulting BrightScript contains the library implementation and no missing module references. It uses the compiler already installed in the app and does not install or update it. No compiler license key is required.
 
-The published `@tantawowa/hsc@1.58.0` executable uses its bundled Hosanna Compiler Binary License. The compiler is proprietary and closed source.
-
 Run the consuming app's browser-emulator and native Roku builds when your library changes. A source-library package is different from a Roku `ComponentLibrary` archive. Use the `component-library` starter for independently loaded SceneGraph nodes.
 
 ## Publish
 
 Choose your package name, license and version in `package.json`, add a license file, and remove `private: true` when you are ready to publish. `npm pack` builds the package first. Commit `package-lock.json` and verify `npm run lint`, `npm test`, and `npm run test:package` before publishing.
+
+## Licenses
+
+TantaWowa's starter code uses the MIT License. Keep `LICENSE-HOSANNA-STARTER.txt` with copies or substantial portions of the starter. You can choose your own terms for your additions. The npm package includes the starter notice.
+
+Hosanna UI and Hosanna Tools use Apache-2.0. Check the license bundled with the installed version of `@tantawowa/hsc` for the compiler terms.

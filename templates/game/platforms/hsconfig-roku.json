@@ -10,6 +10,10 @@
   ],
   "staticFiles": [
     {
+      "src": "LICENSE-HOSANNA-STARTER.txt",
+      "dest": "../assets/licenses/hosanna-starter/LICENSE.txt"
+    },
+    {
       "src": "platforms/roku/main.brs",
       "dest": "main.brs"
     },

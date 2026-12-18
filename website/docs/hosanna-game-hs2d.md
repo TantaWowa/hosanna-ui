@@ -75,7 +75,7 @@ npm run build:browser
 npm run build:roku
 ```
 
-Use `npm run dev` for the Roku browser emulator. Use `npm run run:roku` with a reserved device and its developer credentials for hardware testing. The Roku build uses the proprietary compiler installed from npm without a license key.
+Use `npm run dev` for the Roku browser emulator. Use `npm run run:roku` with a reserved device and its developer credentials for hardware testing. The Roku build uses the compiler installed from npm and requires no license key.
 
 ## Rendering And Layers
 

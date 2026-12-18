@@ -90,7 +90,12 @@ test('the rig and disposable journey host lock the public npm compiler without l
     assert.equal(compiler.version, version);
     assert.equal(new URL(compiler.resolved).origin, 'https://registry.npmjs.org');
     assert.match(compiler.integrity, /^sha512-/);
-    await assert.rejects(access(path.join(root, 'hosanna.json')));
+    const config = path.join(root, 'hosanna.json');
+    if (root === appRoot) {
+      assert.deepEqual(JSON.parse(await readFile(config, 'utf8')), { 'solid-entry': 'solid/Counter.tsx' });
+    } else {
+      await assert.rejects(access(config));
+    }
   }
 });
 

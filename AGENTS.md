@@ -89,15 +89,16 @@ The sole framework-owned `public/` exception is `public/device-chrome/v1/**`: or
 | Concern | Owner |
 |---------|-------|
 | `hst`, code generation, Roku/browser run orchestration, debugger, MCP | `packages/tools` |
-| TypeScript to BrightScript compiler / `hsc` | Proprietary compiler distributed as `@tantawowa/hsc` on npm |
+| TypeScript to BrightScript compiler / `hsc` | Separate compiler distributed as `@tantawowa/hsc` on npm |
 | ESLint rules / `@tantawowa/hosanna-eslint-plugin` | `packages/eslint-plugin` |
 | Shared diagnostic/API metadata | `packages/supported-apis` |
 | VS Code extension | `extensions/vscode` |
 | Browser developer tools | `extensions/browser` |
 | Public documentation site | `website` |
 
-Keep these implementation owners separate inside the repository. The proprietary
-compiler source remains in its private repository; never copy it here. Each imported
+Keep these implementation owners separate inside the repository. Keep compiler
+source in its own repository. Preserve Apache-2.0 for the framework and tools,
+MIT for starter and example code, and separate asset notices. Each imported
 package retains its own lockfile, dependencies and release version. Use
 `npm run monorepo:install` and `npm run monorepo:check` for package validation.
 After root `npm ci`, `npm run monorepo:bootstrap` builds the core packages,

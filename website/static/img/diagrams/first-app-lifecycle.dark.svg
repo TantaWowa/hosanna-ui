@@ -149,7 +149,7 @@
       <g>
         <rect x="48" y="544" width="1104" height="74" rx="14" fill="#172c43" stroke="#8ec8ff" stroke-width="1.5"/>
         <circle cx="68" cy="567" r="5" fill="#8ec8ff"/>
-        <text class="body-small" x="84" y="572" text-anchor="start">package.json and the lockfile own SDK, tools and compiler versions. npm ci installs hsc without activation. The framework source uses</text>
-<text class="body-small" x="84" y="593" text-anchor="start">Apache-2.0. The proprietary compiler ships with its own binary license.</text>
+        <text class="body-small" x="84" y="572" text-anchor="start">package.json and the lockfile select the SDK, tools and compiler versions. npm ci installs hsc without activation. The framework uses</text>
+<text class="body-small" x="84" y="593" text-anchor="start">Apache-2.0. Check the license in your compiler package.</text>
       </g>
 </svg>

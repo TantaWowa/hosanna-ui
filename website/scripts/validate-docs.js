@@ -185,8 +185,8 @@ function validateGeneratedApiVersion() {
 }
 
 function validatePublishedRepositoryPrivacy() {
-  const allowedPublicRepositories = new Set();
-  const repositoryPattern = /github\.com\/tantawowa\/([a-z0-9._-]+)/gi;
+  const allowedPublicLinks = new Set(['https://github.com/TantaWowa/hosanna-ui/blob/main/TRADEMARKS.md']);
+  const repositoryPattern = /(?:https:\/\/)?github\.com\/tantawowa\/([a-z0-9._-]+)(?:\/[^\s"'<>()[\]]*)?/gi;
   const privateSiblingPathPattern = /\.\.\/hosanna-(?:ui(?!-)|tools|transpiler|lint)(?:\/|\\)/i;
   const generatedSourceLocationPattern = /<p>Defined in\s/i;
   const commitSourceLinkPattern = /github\.com\/[^/\s]+\/[^/\s]+\/(?:blob|tree)\/[0-9a-f]{7,40}\//i;
@@ -220,7 +220,7 @@ function validatePublishedRepositoryPrivacy() {
     }
     for (const match of source.matchAll(repositoryPattern)) {
       const repository = match[1].toLowerCase().replace(/\.git$/, '');
-      if (!allowedPublicRepositories.has(repository)) {
+      if (!allowedPublicLinks.has(match[0])) {
         exposedLinks.push(`${path.relative(projectRoot, file)} (${repository})`);
       }
     }
