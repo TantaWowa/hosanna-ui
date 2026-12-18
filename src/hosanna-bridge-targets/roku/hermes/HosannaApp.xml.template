@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="HosannaApp" extends="Scene">
+  <customization suspendhandler="customSuspend" />
+  <customization resumehandler="customResume" />
+  <interface>
+    <function name="hosanna_app_init" />
+    <function name="hs_app_tick" />
+    <function name="hs_onSystemEvent" />
+    <function name="hs_onCurrentDesignResolutionChanged" />
+    <field id="mainCommand" type="assocarray" />
+    <!-- Main acknowledges UseSceneClock here. Only the JS renderer drives frames. -->
+    <field id="hsMainClock" type="boolean" alwaysNotify="true" />
+  </interface>
+  <script type="text/brightscript" uri="pkg:/components/HosannaHermes.brs" />
+</component>
