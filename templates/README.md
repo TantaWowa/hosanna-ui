@@ -1,6 +1,12 @@
 # Hosanna project starters
 
 These are the source templates bundled with `@tantawowa/hosanna-tools`.
+TantaWowa's starter code is available under the [MIT License](LICENSE).
+The tools build puts a copy in each starter as `LICENSE-HOSANNA-STARTER.txt`.
+Keep that notice when distributing copies or substantial portions of the starter.
+Choose your own terms for your additions. The SDK and tools retain Apache-2.0.
+Bundled media and artwork retain the terms in each app's `THIRD_PARTY_NOTICES.md`.
+
 Hosanna targets Roku only; its browser runtime emulates Roku for development
 and testing.
 
@@ -16,7 +22,11 @@ Create a project with `npx --yes --package @tantawowa/hosanna-tools@5.3.2 hst te
 default is `app`. Creation installs npm dependencies and runs the selected
 starter's `setup` script. Use `--no-install` to inspect the files first and
 `--no-git` to omit Git initialization. Existing directories are never overwritten.
-Read the generated README for browser, device, library and IDE commands. Tools 5.3.2 on npm generates projects with older SDK and compiler pins. The next Tools release built from this checkout will generate SDK 2.6.0 and, for starters that compile Roku apps or components, compiler 1.58.0. To use those versions now, follow the [app setup guide](../website/docs/environment-setup-getting-started.md).
+Read the generated README for browser, device, library and IDE commands. Tools
+5.3.2 on npm generates projects with older SDK and compiler pins. Check the
+generated project's `package.json` for the versions it uses. See the
+[app setup guide](../website/docs/environment-setup-getting-started.md) for
+installation instructions.
 
 Choose `app-mvvm` to keep screen state and commands in `HsViewModel` subclasses. Views read model fields and forward user intent; Hosanna binds observable changes and forwards the view lifecycle. Both app starters use the same catalogue, media, presentation, controls and browser journey. The default remains `app`.
 
@@ -38,8 +48,8 @@ They install the public SDK and tools through npm. The `app`, `app-mvvm`,
 compiler binary for the current platform without a license key. The `library`
 starter uses an app's installed compiler for its optional Roku check.
 
-The published `@tantawowa/hsc@1.58.0` executable uses its bundled Hosanna
-Compiler Binary License. The compiler is proprietary and closed source.
+Check the license bundled with the installed `@tantawowa/hsc` version.
+Earlier binaries retain the terms under which they were released.
 
 The `app`, `app-mvvm`, `component-library` and `library` starters need no `hosanna.json`.
 The `game` starter keeps that file for its `symlink-extra-folders` override,

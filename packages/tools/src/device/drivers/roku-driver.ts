@@ -8,6 +8,7 @@ import type { Device, DeviceDiscoveryOptions, DeviceDriver, DeviceRunOptions, Lo
 import { loadDevicesFile, mergeDevices } from '../devices-file.js';
 import { killExistingTcpConnections, startTcpLogOutput } from '../log-stream.js';
 import { discoverRokus, fetchRokuDeviceInfo } from '../discovery/roku-ssdp.js';
+import { rokuFrameworkNotices } from '../../lib/roku-framework-notices.js';
 
 const ROKU_TELNET_PORT = 8085;
 const DEFAULT_ROKU_DEPLOY_TIMEOUT_MS = 30_000;
@@ -180,7 +181,7 @@ export async function performDeploy(params: ResolvedDeployParams): Promise<void>
       host: ip,
       password: installerPassword,
       rootDir: rootDir,
-      files: files,
+      files: [...files, ...rokuFrameworkNotices(cwd)],
       timeout: deployTimeoutMs,
       deleteInstalledChannel,
     };

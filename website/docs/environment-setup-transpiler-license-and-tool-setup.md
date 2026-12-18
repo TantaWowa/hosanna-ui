@@ -2,18 +2,17 @@
 sidebar_position: 1
 id: environment-setup-transpiler-license-and-tool-setup
 title: Hosanna Compiler and Tool Setup
-description: Install the proprietary Hosanna compiler from public npm without license keys or machine activation.
+description: Install the Hosanna compiler from public npm without license keys or machine activation.
 ---
 
 # Hosanna Compiler and Tool Setup
 
 Install the Hosanna compiler from public npm as
 [`@tantawowa/hsc`](https://www.npmjs.com/package/@tantawowa/hsc). It is free to
-download and run without a license key or machine activation. The compiler
-implementation is proprietary and closed source.
-The published 1.58.0 executable uses its bundled Hosanna Compiler Binary
-License; the packaged `LICENSE` contains its usage terms. See
-[Licensing](./the-basics-pricing-and-licensing.md).
+download and run without a license key or machine activation. Check the license
+packaged with your compiler version. The 1.58.0 executable used below carries
+the Hosanna Compiler Binary License. See the
+[licensing FAQ](./the-basics-pricing-and-licensing.md).
 
 Hosanna UI supports Roku only. The browser emulator is a development and testing
 environment for the Roku application.

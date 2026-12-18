@@ -3,6 +3,7 @@ import fs from 'fs';
 import os from 'os';
 import { execSync } from 'child_process';
 import { deployAndSignPackage, rekeyDevice } from 'roku-deploy';
+import { rokuFrameworkNotices } from '../lib/roku-framework-notices.js';
 
 export type PublishRokuOptions = {
   ip?: string;
@@ -229,6 +230,7 @@ export async function publishRoku(opts: PublishRokuOptions): Promise<{ outPath: 
     console.info(`  - Out dir: ${outDir}`);
   }
 
+  const notices = rokuFrameworkNotices(cwd);
   await rekeyDevice({
     host: ip!,
     password: installerPassword!,
@@ -247,7 +249,7 @@ export async function publishRoku(opts: PublishRokuOptions): Promise<{ outPath: 
     outDir,
     outFile,
     incrementBuildNumber: true,
-    files: ['**/*', '**/*.*', '*.*', '*', '!**/*.map'],
+    files: ['**/*', '**/*.*', '*.*', '*', '!**/*.map', ...notices],
   });
 
     const zipPath = path.resolve(outDir, `${outFile}.zip`);

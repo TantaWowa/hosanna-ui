@@ -62,4 +62,10 @@ See the [Hosanna Game documentation](https://tantawowa.github.io/hosanna-ui/docs
 
 Commit `package.json` and `package-lock.json`. Use npm to select SDK, tools and compiler versions, then run `npm run setup`.
 
-Keep `hosanna.json` for this starter's `symlink-extra-folders: ["hosanna-game"]` override. It connects the game runtime source and contains no compiler version. Application and build settings stay in their own configuration files. SDK source links and generated files are ignored. Keep game code in this project and framework changes in the SDK. The SDK is Apache-2.0. The compiler is proprietary; the published `@tantawowa/hsc@1.58.0` executable uses its bundled Hosanna Compiler Binary License.
+Keep `hosanna.json` for this starter's `symlink-extra-folders: ["hosanna-game"]` override. It connects the game runtime source and contains no compiler version. Application and build settings stay in their own configuration files. SDK source links and generated files are ignored. Keep game code in this project and framework changes in the SDK.
+
+## Licenses
+
+TantaWowa's starter code uses the MIT License. Keep `LICENSE-HOSANNA-STARTER.txt` with copies or substantial portions of the starter. You can choose your own terms for your additions. The Roku build copies the starter notice to `assets/licenses/hosanna-starter/`.
+
+Hosanna UI and Hosanna Tools use Apache-2.0. Check the license bundled with the installed version of `@tantawowa/hsc` for the compiler terms.

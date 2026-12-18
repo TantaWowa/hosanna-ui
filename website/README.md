@@ -23,7 +23,7 @@ hosanna-ui/
 Run the commands below from `website/`. The API generator, validator and editor
 aliases use the parent framework by default. Normal validation uses the committed snippet snapshot and its provenance.
 
-The framework SDK uses Apache-2.0. The proprietary, closed-source compiler ships through npm as `@tantawowa/hsc` with the Hosanna Compiler Binary License. It requires no license key or activation.
+The framework SDK uses Apache-2.0. The compiler ships separately through npm as `@tantawowa/hsc`. See the [licensing FAQ](docs/the-basics-pricing-and-licensing.md) for compiler terms by release and notices to include in a Roku app.
 
 ## Local development
 

@@ -45,7 +45,7 @@ Bridge Layer      -> platform abstractions, SG API, IOC
 | Area | Owner |
 |------|------|
 | `hst`, generator, debugger, MCP | `packages/tools` |
-| Compiler / `hsc` | Proprietary compiler distributed as `@tantawowa/hsc` on npm |
+| Compiler / `hsc` | Separate compiler distributed as `@tantawowa/hsc` on npm |
 | ESLint rules | `packages/eslint-plugin` |
 | Shared diagnostic mappings | `packages/supported-apis` |
 

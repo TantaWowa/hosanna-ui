@@ -16,10 +16,9 @@ The five starter projects live in root `templates/` and are bundled into the
 Hosanna Tools npm package during its build. See [starter maintenance](../templates/README.md).
 Template changes select tools checks and fresh-project validation.
 
-The proprietary compiler source stays in `hosanna-transpiler`. Its executable
+The compiler source stays in `hosanna-transpiler`. Its executable
 packages are published through npm as `@tantawowa/hsc`, with separate OS/CPU
-packages. The published 1.58.0 executable uses its bundled Hosanna Compiler
-Binary License.
+packages. Check the license shipped with the installed release.
 Compiler installation and release discovery in `packages/tools` use npm without
 license keys. The compiler keeps its own release workflow and supported-APIs
 dependency. The framework source SDK is published to npm as `@tantawowa/hosanna-ui`.
@@ -172,6 +171,6 @@ existing release branch's version-update PR separately.
 Recovery changes select browser package checks and their focused contracts.
 Unrelated changes skip the recovery contracts and do not allocate release jobs.
 
-The framework SDK uses Apache-2.0. The proprietary compiler stays in its separate
+The framework SDK uses Apache-2.0. The compiler stays in its separate
 repository. npm publication and repository visibility are separate operations;
 use the staged SDK package for consumer releases.
