@@ -21,6 +21,7 @@ src/hosanna-bridge-http
 src/hosanna-bridge-lib
 src/hosanna-bridge-targets
 src/hosanna-list
+src/hosanna-solid
 src/hosanna-ui
 # hosanna sources
 source_*.brs

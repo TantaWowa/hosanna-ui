@@ -49,6 +49,7 @@ export const SYMLINK_FOLDER_REGISTRY: SymlinkRegistry = {
 // for .gitignore or symlink creation.
 export const RETIRED_REGISTRY_FOLDERS = [
   'src/hosanna-game',
+  'src/hosanna-solid',
   'src/hosanna-game-examples',
   'src/hosanna-ui-examples',
 ];
@@ -182,6 +183,7 @@ function normalizeRegistry(raw: unknown): SymlinkRegistry | null {
 export type EffectiveRegistry = {
   registry: SymlinkRegistry;
   source: RegistrySource;
+  solidEntry?: string;
   extraFolders: string[]; // from "symlink-extra-folders", appended to the resolved set
   warning?: string; // set when a "symlink-registry"/"symlink-extra-folders" key exists but is invalid
 };
@@ -212,6 +214,7 @@ export function loadEffectiveRegistry(projectDir: string): EffectiveRegistry {
   let registry: SymlinkRegistry = SYMLINK_FOLDER_REGISTRY;
   let source: RegistrySource = 'built-in';
   let extraFolders: string[] = [];
+  let entry: unknown;
   const warnings: string[] = [];
 
   try {
@@ -239,15 +242,26 @@ export function loadEffectiveRegistry(projectDir: string): EffectiveRegistry {
           warnings.push('hosanna.json "symlink-extra-folders" is invalid (expected ["folder", ...]); ignoring it.');
         }
       }
+      entry = cfg['solid-entry'];
     }
   } catch {
     // unreadable/invalid hosanna.json -> built-in (other env checks cover that)
   }
 
+  let solidEntry: string | undefined;
+  if (entry !== undefined) {
+    if (typeof entry !== 'string' || path.isAbsolute(entry) || !entry.endsWith('.tsx') ||
+      path.normalize(entry).startsWith('..' + path.sep) || path.dirname(path.normalize(entry)) === '.') {
+      throw new Error('hosanna.json "solid-entry" must point to a TSX file in a project folder, e.g. "solid/Counter.tsx"');
+    }
+    solidEntry = path.resolve(projectDir, entry);
+    if (!extraFolders.includes('src/hosanna-solid')) extraFolders.push('src/hosanna-solid');
+  }
   return {
     registry,
     source,
     extraFolders,
+    solidEntry,
     warning: warnings.length ? warnings.join(' ') : undefined,
   };
 }

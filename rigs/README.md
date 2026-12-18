@@ -54,6 +54,19 @@ Platform build and launch commands live in `rigs/package.json`. For example,
 Roku through Device Deck before using `hst run roku dev device`. Other platform
 launches and their simulator CI suites have been removed.
 
+## Solid TSX
+
+Open **Data → Solid TSX** and press OK. A Hosanna button increments the
+signal in [Counter.tsx](solid/Counter.tsx). Its typed child updates the
+SceneGraph label and progress bar. Run the same check from the repository root.
+
+```bash
+npm --prefix test/rigs run test:journeys:web -- scenegraph/solid-tsx.test.ts
+```
+
+See [Typed Solid screens](../packages/tools/README.md#typed-solid-screens)
+for the project setting, declarations and generated import.
+
 ## ViewModel Cascade
 
 Open **ViewModel Cascade** in Data, or launch with

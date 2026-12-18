@@ -13,19 +13,20 @@ const rule: Rule.RuleModule = {
       noGeneratedImports: 'Do not import from generated files. These are auto-generated files that should not be imported directly.',
     },
   },
-      create: function (context) {
-        return {
-          ImportDeclaration: function (node) {
-            const source = node.source.value;
-            if (typeof source === 'string' && ((source.startsWith('@hs-generated') && !source.startsWith('@hs-generated-async')) || source.includes('-generated-struct'))) {
-              context.report({
-                node: node.source,
-                messageId: 'noGeneratedImports',
-              });
-            }
-          },
-        };
+  create(context) {
+    return {
+      ImportDeclaration(node) {
+        const source = node.source.value;
+        if (typeof source !== 'string') return;
+        // Solid screens and async commands expose public, typed entry points.
+        const internal = source.startsWith('@hs-generated') &&
+          !source.startsWith('@hs-generated-async') && !source.startsWith('@hs-generated/solid/');
+        if (internal || source.includes('-generated-struct')) {
+          context.report({ node: node.source, messageId: 'noGeneratedImports' });
+        }
       },
+    };
+  },
 };
 
 export default rule;

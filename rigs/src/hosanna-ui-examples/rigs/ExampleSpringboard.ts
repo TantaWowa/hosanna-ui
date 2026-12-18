@@ -11,6 +11,7 @@ import { SimpleAddRemoveReuseRigView } from './navigation/SimpleAddRemoveReuseRi
 // import { HelloWorldRig } from '../hello-world/HelloWorldRig';
 import { ObservableRig } from '../data/ObservableRig';
 import { ViewModelCascadeRig } from './viewmodel/ViewModelCascadeRig';
+import { SolidCounterRig } from './solid/SolidCounterRig';
 import { ViewModelPerformanceRig } from './viewmodel/ViewModelPerformanceRig';
 import { ObservableAlwaysNotifyRig } from '../data/ObservableAlwaysNotifyRig';
 import { TaskRig } from './async/TaskRig';
@@ -544,6 +545,7 @@ export class ExampleSpringboardView extends SpringboardScreenView<ExampleSpringb
           { label: 'Observe SG Node field', view: ObserveSGNodeFieldRig },
           { label: 'SceneGraph Field Contract', view: SceneGraphFieldContractRig },
           { label: 'Notifications', view: NotificationRig },
+          { label: 'Solid TSX', view: SolidCounterRig },
         ],
       },
       {

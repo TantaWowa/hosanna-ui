@@ -1,10 +1,13 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { watch } from 'chokidar';
 import { findAllTSFiles } from '../lib/hosanna-tools-utils.js';
 import { generateStructForFile, containsHosannaView, GenerationMode } from './struct-generator.js';
 import { generateCommandHandlerMaps, fileHasCommandCateogry, mapContainsHandlerForFile } from './command-handler-generator';
 import { StateTypesCollector } from './state-types-generator';
 import { generateNodeLibraryMocks } from './node-library-generator';
+import { loadEffectiveRegistry } from '../updater/symlink-registry';
+import { generateSolidProject, removeObsoleteScreens } from './solid/project';
 
 export enum ChangeType {
   Add = 'add',
@@ -17,7 +20,32 @@ export function isQuiet(): boolean {
   return v === '1' || v === 'true' || v === 'yes';
 }
 
+function screenEntry(rootFolder: string) {
+  return loadEffectiveRegistry(path.dirname(path.resolve(rootFolder))).solidEntry;
+}
+
+export function watchGeneration(rootFolder: string, options: { mode?: GenerationMode, generatedFolder: string, fileFilter?: string }) {
+  const entry = screenEntry(rootFolder);
+  const roots = entry && path.relative(rootFolder, entry).startsWith('..' + path.sep)
+    ? [rootFolder, path.dirname(entry)] : rootFolder;
+  const project = path.dirname(path.resolve(rootFolder));
+  const watcher = watch(roots, {
+    persistent: true,
+    ignoreInitial: true,
+    // A parent of the project may itself be hidden, e.g. a .codex worktree.
+    ignored: file => /(^|[/\\])(\.|(?:node_modules|dist|coverage)(?:[/\\]|$))|\.d\.ts$/.test(path.relative(project, file)),
+  });
+  const change = debounceHandler(handleFileChange);
+  for (const type of Object.values(ChangeType)) {
+    watcher.on(type, file => change(file, type, rootFolder, options));
+  }
+  return watcher;
+}
+
 export function generateAll(rootFolder: string, generatedFolder: string, options?: { mode?: GenerationMode, fileFilter?: string }) {
+  const solidEntry = screenEntry(rootFolder);
+  if (solidEntry) generateSolidProject(solidEntry, generatedFolder, 'screen');
+  else removeObsoleteScreens(generatedFolder);
   if (!isQuiet()) console.info('Generating structs...');
   let structFiles = findAllTSFiles(rootFolder)
     .filter(f =>
@@ -181,6 +209,17 @@ export async function cleanGeneratedFolder(generatedFolder: string, rootFolder?:
 
 export function handleFileChange(filePath: string, changeType: ChangeType, rootFolder: string, options?: { mode?: GenerationMode, generatedFolder?: string, fileFilter?: string }) {
   const generatedFolder = options?.generatedFolder || path.resolve(process.cwd(), 'src-generated');
+  const entry = screenEntry(rootFolder);
+  if (entry && /\.tsx?$/.test(filePath) && path.resolve(filePath).startsWith(path.dirname(entry) + path.sep) &&
+    !path.resolve(filePath).startsWith(path.resolve(generatedFolder) + path.sep)) {
+    try {
+      generateSolidProject(entry, generatedFolder, 'screen');
+    } catch (error) {
+      // Keep the last successful output while the author fixes an incomplete edit.
+      console.error(error instanceof Error ? error.message : error);
+    }
+    if (path.relative(rootFolder, filePath).startsWith('..' + path.sep)) return;
+  }
 
   if (filePath.endsWith('.ts') && !filePath.endsWith('.d.ts')) {
     if (changeType === ChangeType.Unlink) {

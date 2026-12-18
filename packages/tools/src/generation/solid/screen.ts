@@ -1,0 +1,108 @@
+// hs:exclude-from-platform roku
+import * as path from 'node:path';
+import * as ts from 'typescript';
+import { unsupported } from './anchors.js';
+import { supportsScreenImport } from './view.js';
+
+const screenTypes = new Set(['Component', 'Accessor', 'Setter', 'Signal', 'JSX']);
+
+// Check the authored graph before transpileModule can discard unused imports or
+// change line numbers. A hosted screen cannot register a second application.
+function checkImport(node: ts.Node) {
+  if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+    const spec = node.moduleSpecifier.text;
+    if (spec !== '@roku-sdk/solid' && !/^\.\.?\//.test(spec)) unsupported(node, 'Unsupported Solid import ' + spec);
+    if (spec.startsWith('.') && /\.[cm]?[jt]sx?$/.test(spec)) unsupported(node, 'Use extensionless local Solid imports');
+    const bindings = node.importClause?.namedBindings;
+    if (node.importClause?.name || !bindings || !ts.isNamedImports(bindings)) {
+      unsupported(node, 'Use named imports from local components or @roku-sdk/solid');
+    }
+    if (spec === '@roku-sdk/solid') {
+      for (const binding of bindings.elements) {
+        const name = (binding.propertyName ?? binding.name).text;
+        if (!screenTypes.has(name) && !supportsScreenImport(name)) {
+          unsupported(binding, 'Unsupported @roku-sdk/solid import ' + name);
+        }
+      }
+    }
+  }
+  if (ts.isImportEqualsDeclaration(node) || ts.isExportAssignment(node) ||
+    ts.canHaveModifiers(node) && ts.getModifiers(node)?.some(modifier => modifier.kind === ts.SyntaxKind.DefaultKeyword) ||
+    ts.isExportDeclaration(node) && node.moduleSpecifier ||
+    ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || node.expression.getText() === 'require')) {
+    unsupported(node, 'Unsupported Solid import or export. Use named imports and exports');
+  }
+  ts.forEachChild(node, checkImport);
+}
+
+// Keep TypeScript's inferred props, local interfaces and type imports. A
+// lowered JSX expression produces SceneGraph children in both Hosanna hosts.
+const sceneGraphTypes: ts.TransformerFactory<ts.SourceFile | ts.Bundle> = context => {
+  const f = ts.factory;
+  const child = () => f.createImportTypeNode(f.createLiteralTypeNode(f.createStringLiteral('@hs-src/hosanna-solid/properties')),
+    undefined, f.createIdentifier('Child'));
+  return root => {
+    function visit(node: ts.Node): ts.VisitResult<ts.Node> {
+      if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text === '@roku-sdk/solid') {
+        const clause = node.importClause;
+        if (clause?.namedBindings && ts.isNamedImports(clause.namedBindings)) {
+          // Roku ships TypeScript sources that expect the device-global "roku".
+          // Its exported types come from Solid. Keep the host's globals separate.
+          const statements: ts.Statement[] = [];
+          const names: ts.ImportSpecifier[] = [];
+          for (const binding of clause.namedBindings.elements) {
+            if ((binding.propertyName ?? binding.name).text === 'Component') {
+              // Keep the alias and scope of Component<P> even when its import
+              // follows the component or a nested declaration shadows it.
+              statements.push(f.createTypeAliasDeclaration(undefined, binding.name,
+                [f.createTypeParameterDeclaration(undefined, 'P', undefined, f.createTypeLiteralNode([]))],
+                f.createFunctionTypeNode(undefined,
+                  [f.createParameterDeclaration(undefined, undefined, 'props', undefined, f.createTypeReferenceNode('P'))], child())));
+            } else names.push(binding);
+          }
+          if (names.length) statements.push(f.updateImportDeclaration(node, node.modifiers,
+            f.updateImportClause(clause, clause.isTypeOnly, undefined, f.createNamedImports(names)),
+            f.createStringLiteral('solid-js'), undefined));
+          return statements;
+        }
+      }
+      const name = ts.isImportTypeNode(node) ? node.qualifier : ts.isTypeReferenceNode(node) ? node.typeName : undefined;
+      if (name && ts.isQualifiedName(name) && ts.isIdentifier(name.left) && name.left.text === 'JSX' && name.right.text === 'Element') {
+        return child();
+      }
+      return ts.visitEachChild(node, visit, context);
+    }
+    return ts.visitEachChild(root, visit, context);
+  };
+};
+
+/** Use Roku's JSX and signal declarations only for typechecking, never as a runtime dependency. */
+export function screenDeclarations(entry: string) {
+  if (!entry.endsWith('.tsx')) throw new Error('Expected a .tsx Solid screen entry');
+  const rootDir = path.dirname(entry);
+  const options: ts.CompilerOptions = {
+    rootDir, strict: true, skipLibCheck: true, target: ts.ScriptTarget.ES2020, lib: ['lib.es2020.d.ts'],
+    module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
+    jsx: ts.JsxEmit.ReactJSX, jsxImportSource: '@roku-sdk/solid',
+    types: ['@roku-sdk/interfaces/global', '@roku-sdk/components/jsx'],
+    declaration: true, emitDeclarationOnly: true,
+  };
+  const host = ts.createCompilerHost(options, true);
+  host.getCurrentDirectory = () => rootDir;
+  const program = ts.createProgram([entry], options, host);
+  for (const source of program.getSourceFiles()) {
+    if (!source.isDeclarationFile && !program.isSourceFileFromExternalLibrary(source)) checkImport(source);
+  }
+  const diagnostic = ts.getPreEmitDiagnostics(program)[0];
+  if (diagnostic) {
+    const { file, start, messageText, code } = diagnostic;
+    const pos = file?.getLineAndCharacterOfPosition(start ?? 0);
+    const location = file && pos ? file.fileName + ':' + (pos.line + 1) + ':' + (pos.character + 1) : entry;
+    throw new Error(location + ' TS' + code + ' ' + ts.flattenDiagnosticMessageText(messageText, '\n'));
+  }
+  const declarations = new Map<string, string>();
+  program.emit(undefined, (file, text) => {
+    declarations.set(path.relative(rootDir, file).replaceAll('\\', '/'), text);
+  }, undefined, true, { afterDeclarations: [sceneGraphTypes] });
+  return declarations;
+}

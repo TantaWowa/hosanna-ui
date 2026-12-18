@@ -13,25 +13,10 @@ import {
   runStructuredDevCommand,
 } from './dev-runner';
 
-// Mock chokidar (support both default.watch and named watch for ESM/CJS)
-vi.mock('chokidar', () => {
-  const watchFn = vi.fn(() => ({ on: vi.fn() }));
-  return {
-    default: { watch: watchFn },
-    watch: watchFn,
-  };
-});
-
 // Mock generation functions
 vi.mock('../generation/generation-utils', () => ({
   generateAll: vi.fn(() => Promise.resolve()),
-  debounceHandler: vi.fn((fn) => fn),
-  handleFileChange: vi.fn(),
-  ChangeType: {
-    Add: 'add',
-    Change: 'change',
-    Unlink: 'unlink',
-  },
+  watchGeneration: vi.fn(),
 }));
 
 // Use a different port range than command-debugger.test.ts (59250-59253) to avoid EADDRINUSE
