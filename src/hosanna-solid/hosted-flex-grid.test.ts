@@ -218,6 +218,13 @@ describe('hosted FlexGrid', () => {
     }
   });
 
+  it('rejects a shelf mounted inside a grid cell even with its own focusId', () => {
+    createRoot(dispose => {
+      expect(() => withContext('flex-grid-cell', true, () => mount({ focusId: {} }))).toThrow(/nested or bare/);
+      dispose();
+    });
+  });
+
   it.each([
     [{ focus: { horizontal: { strategy: { name: 'fixed' } }, vertical: fixed } }, /custom horizontal/],
     [{ focus: { horizontal: fixed, vertical: { strategy: {} } } }, /custom vertical/],

@@ -94,7 +94,7 @@ function mountGrid(config: Props) {
   const mount = currentSolidHost()?.mountView;
   if (!mount) throw new Error('Hosted FlexGrid requires a SolidScreen');
   const focusId = hsRead(config, 'focusId');
-  if (!focusId || contextValue('flex-grid-cell')) unsupported('nested or bare grids. Supply a top-level focusId');
+  if (!focusId || contextValue<boolean>('flex-grid-cell') === true) unsupported('nested or bare grids. Supply a top-level focusId');
   if (hsRead(config, 'pool')) unsupported('shared pools');
   for (const option of ['colWidths', 'poolBuffer', 'viewportBuffer', 'debugViewport', 'debugViewportColor', 'captureKeyPress']) {
     if (hsRead(config, option)) unsupported(option);
