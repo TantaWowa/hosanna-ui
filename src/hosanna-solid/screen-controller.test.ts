@@ -98,6 +98,11 @@ describe.each([
     controller.popScreen();
     expect(nav.numberOfViews).toBe(0);
     unmount();
+    const next = mount();
+    next.controller.pushScreen(screen('New'));
+    expect(push.mock.contexts[2]).toBe(nav);
+    controller.popScreen();
+    expect(next.names()).toEqual(['New']);
     expect(removed).toHaveBeenCalledOnce();
   });
 
