@@ -2760,6 +2760,16 @@ describe('remote-debug-api', () => {
       expect(result[0].focusedSupplementary).toBeUndefined();
     });
 
+    it('reports a non-fragment cell at its rendered focus holder position', () => {
+      const cell = { _hid: 'holder-cell', item: { id: 'L6' }, getFocusHolder: () => ({ translation: [240, 0] }) };
+      const row = { index: 1, content: { id: 'L', items: [cell.item] }, getLayoutRenderedCells: () => [cell] };
+      const collectionView = createMockCollectionView({ getRows: () => [row] });
+
+      expect(getCollectionViewData(collectionView)).toMatchObject([{
+        rows: [{ cells: [{ item: { id: 'L6' }, translation: [240, 0] }] }],
+      }]);
+    });
+
     it('serializes SG-style fragment with children (Roku fallback path)', () => {
       const posterChild = {
         id: 'poster',

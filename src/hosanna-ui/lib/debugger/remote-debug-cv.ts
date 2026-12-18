@@ -1081,8 +1081,9 @@ function getRowCells(
       // Cell dimensions, position, status (cellSize is protected; access via runtime object)
       const cellSize = (cell as unknown as { cellSize?: number[] }).cellSize;
       const dynCell = cell as DynamicCell;
-      const fragView = dynCell.viewFragment?.view;
-      const translation = fragView?.translation as number[] | undefined;
+      // Solid cells expose their rendered group through the normal focus holder.
+      const holder = dynCell.viewFragment?.view ?? cell.getFocusHolder?.();
+      const translation = holder?.translation as number[] | undefined;
 
       const cellInfo: JsonData = {
         index: i,
