@@ -92,4 +92,10 @@ Device selection and credentials are local developer settings. See the [Roku set
 
 ## Dependency updates
 
-Commit `package.json` and `package-lock.json`. Use npm to select SDK, tools and compiler versions, then run `npm run setup`. This app does not need `hosanna.json`; appearance and build settings stay in their existing app configuration files. Keep reusable framework behavior in the SDK. The SDK is Apache-2.0. The compiler is proprietary; the published `@tantawowa/hsc@1.58.0` executable uses its bundled Hosanna Compiler Binary License.
+Commit `package.json` and `package-lock.json`. Use npm to select SDK, tools and compiler versions, then run `npm run setup`. This app does not need `hosanna.json`; appearance and build settings stay in their existing app configuration files. Keep reusable framework behavior in the SDK.
+
+## Licenses
+
+TantaWowa's starter code uses the MIT License. Keep `LICENSE-HOSANNA-STARTER.txt` with copies or substantial portions of the starter. You can choose your own terms for your additions. The Roku build copies the starter notice and [asset credits](./THIRD_PARTY_NOTICES.md) to `assets/licenses/hosanna-starter/`. Keep the credits for any demo media you ship.
+
+Hosanna UI and Hosanna Tools use Apache-2.0. Check the license bundled with the installed version of `@tantawowa/hsc` for the compiler terms.

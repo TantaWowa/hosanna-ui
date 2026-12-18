@@ -2,6 +2,7 @@ import AdmZip from 'adm-zip';
 import * as fs from 'fs';
 import * as http from 'http';
 import * as path from 'path';
+import { rokuFrameworkNotices } from '../lib/roku-framework-notices.js';
 
 /**
  * Packaging and dev-serving for Roku component libraries built with
@@ -42,11 +43,14 @@ export function packageComponentLibrary(options: PackageComplibOptions): string 
   zip.addLocalFile(manifestPath);
   addFolder(componentsPath, 'components', filter);
   // optional extra trees a library may carry (fonts, images, locale)
-  for (const extra of ['source', 'images', 'fonts', 'locale']) {
+  for (const extra of ['source', 'images', 'fonts', 'locale', 'assets/licenses']) {
     const extraPath = path.join(src, extra);
     if (fs.existsSync(extraPath) && fs.statSync(extraPath).isDirectory()) {
       addFolder(extraPath, extra, filter);
     }
+  }
+  for (const { src: notice, dest } of rokuFrameworkNotices(process.cwd())) {
+    zip.addFile(dest, fs.readFileSync(notice));
   }
   zip.writeZip(out);
   return out;

@@ -25,6 +25,9 @@ node scripts/monorepo.mjs pack browser
 
 In your pull request, describe the behavior change, how to reproduce it, and
 the checks you ran. Credit any bundled third-party assets and include their
-license terms. Contributions to the project's code use the [Apache License
-2.0](LICENSE). See the [monorepo guide](docs/monorepo.md) for package ownership
+license terms. Contribute under the license of the component you
+change. The framework and tools use [Apache 2.0](LICENSE). Original code in
+[templates](templates/LICENSE) and [docs/examples](docs/examples/LICENSE)
+uses MIT. Only submit material you have the right to license on those terms.
+See the [monorepo guide](docs/monorepo.md) for package ownership
 and [SECURITY.md](SECURITY.md) for private reports.

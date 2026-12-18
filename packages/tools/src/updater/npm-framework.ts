@@ -50,19 +50,24 @@ function assertIndependentPackagePath(packageRoot: string, compatibilityRoot: st
   throw new Error('The npm framework package has too many symbolic links.');
 }
 
-export function resolveInstalledFramework(projectRoot = process.cwd()): InstalledFramework {
+export function resolveInstalledFramework(projectRoot?: string): InstalledFramework;
+export function resolveInstalledFramework(projectRoot: string, options: { optional: true }): InstalledFramework | undefined;
+export function resolveInstalledFramework(projectRoot = process.cwd(), options?: { optional: true }): InstalledFramework | undefined {
   const root = path.resolve(projectRoot);
   const instruction = `Run npm install --save-dev --save-exact ${FRAMEWORK_PACKAGE} and retry.`;
+  if (options?.optional && !fs.existsSync(path.join(root, 'package.json'))) return undefined;
   const appManifest = readObject(path.join(root, 'package.json'));
   const declarations = [appManifest.dependencies, appManifest.devDependencies, appManifest.optionalDependencies];
   if (!declarations.some(section => section && typeof section === 'object' && FRAMEWORK_PACKAGE in section)) {
+    if (options?.optional) return undefined;
     throw new Error(`${FRAMEWORK_PACKAGE} must be declared in the app package.json. ${instruction}`);
   }
   const appRequire = createRequire(path.join(root, 'package.json'));
   let resolvedManifest: string;
   try {
     resolvedManifest = appRequire.resolve(`${FRAMEWORK_PACKAGE}/package.json`);
-  } catch {
+  } catch (error) {
+    if (options?.optional && (error as NodeJS.ErrnoException).code === 'MODULE_NOT_FOUND') return undefined;
     throw new Error(`${FRAMEWORK_PACKAGE} is not installed for ${root}. ${instruction}`);
   }
   // Preserve npm's logical package path even when npm link/file dependencies

@@ -4,6 +4,18 @@ Hosanna UI is an Apache-2.0 TypeScript framework for Roku. Its browser emulator 
 
 Start with the [app starters](templates/README.md) for a new project. To contribute to the framework or tools, see [Contributing](CONTRIBUTING.md) and the [monorepo guide](docs/monorepo.md).
 
+## Licensing
+
+Use Hosanna UI in commercial and closed-source Roku apps under
+[Apache 2.0](LICENSE). Give recipients the license and applicable
+[attribution notices](NOTICE). If you change framework files, mark your
+changes. The [starter code](templates/LICENSE) and
+[standalone examples](docs/examples/LICENSE) use MIT. Assets and dependencies
+retain their own terms.
+
+See the [licensing FAQ](https://tantawowa.github.io/hosanna-ui/docs/the-basics-pricing-and-licensing)
+for packaging guidance and the [brand guidelines](TRADEMARKS.md) for naming forks.
+
 ## Install in an application
 
 Read the [documentation website](https://tantawowa.github.io/hosanna-ui/).
@@ -29,9 +41,8 @@ repairs a missing or mismatched compiler using the project's declared and locked
 version. Package version selection does not require `hosanna.json`; application and build
 configuration remain in their own files.
 
-Install the proprietary, closed-source compiler from npm without a license key. The published
-`@tantawowa/hsc@1.58.0` executable uses its bundled Hosanna Compiler Binary
-License.
+No compiler license key is required. The compiler has its own release cycle
+and license. Check the terms shipped with your installed version of `@tantawowa/hsc`.
 
 Existing applications use the [npm migration guide](docs/npm-migration.md).
 

@@ -13,7 +13,7 @@ For a new application, game or reusable library, choose an npm starter in [Getti
 
 npm installs the framework source. `hst sdk:install` creates the app's `hosanna-ui/` compatibility link and repairs the registered `src/hosanna-*` links. Your application imports stay the same. It does not download a framework release or select a separate source mode.
 
-The compiler is separately distributed through public npm as `@tantawowa/hsc`, without license keys. The compiler is proprietary and closed source; the published 1.58.0 executable uses its bundled binary license. See [Compiler and tool setup](./environment-setup-transpiler-license-and-tool-setup.md) for Roku compilation.
+The compiler ships separately through public npm as `@tantawowa/hsc` and runs without a license key. See [compiler setup](./environment-setup-transpiler-license-and-tool-setup.md) for Roku compilation and the [licensing FAQ](./the-basics-pricing-and-licensing.md) for version-specific terms.
 
 ![Framework installation from a locked npm package, local npm development, and trusted npm publication](/img/diagrams/sdk-source-lanes.svg "diagram:sdk-source-lanes")
 

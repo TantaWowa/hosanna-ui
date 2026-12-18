@@ -146,6 +146,7 @@ const config: Config = {
           title: 'Documentation',
           items: [
             { label: 'Introduction', to: '/docs/introduction' },
+            { label: 'Licensing FAQ', to: '/docs/the-basics-pricing-and-licensing' },
             {
               label: 'API Reference',
               href: `${siteBaseUrl}api/modules.html`,
@@ -154,7 +155,7 @@ const config: Config = {
           ],
         },
       ],
-      copyright: `© ${new Date().getFullYear()} Tantawowa LTD · Hosanna UI 2: Apache-2.0 · Compiler: separately licensed.`,
+      copyright: `© ${new Date().getFullYear()} TantaWowa Ltd · Hosanna UI 2 · Apache-2.0`,
     },
     prism: {
       theme: prismThemes.github,

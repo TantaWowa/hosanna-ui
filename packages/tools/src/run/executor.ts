@@ -19,6 +19,7 @@ import {
 import { resolveAppLocalViteExecutable } from './web-build.js';
 import { bundleWebApp, type BundleWebAppOptions } from './web-build.js';
 import { prepareAppArtwork, type PreparedAppArtwork } from '../artwork/app-artwork.js';
+import { rokuFrameworkNotices } from '../lib/roku-framework-notices.js';
 
 export interface ExecuteRunPlanOptions {
   env?: NodeJS.ProcessEnv | Record<string, string | undefined>;
@@ -168,6 +169,12 @@ export async function executeRunPlan(plan: RunPlan, options: ExecuteRunPlanOptio
         source: stringOption(action.options?.source, 'assets/meta/build-config.json'),
         destination: stringOption(action.options?.destination, 'platforms/roku/src/assets/meta/build-config.json'),
       });
+      for (const { src, dest } of rokuFrameworkNotices(plan.cwd)) {
+        const destination = path.resolve(plan.cwd, sourceRoot ?? 'platforms/roku/src', dest);
+        assertInsideRoot(plan.cwd, destination, dest);
+        assertNoSymlinkedParent(plan.cwd, destination);
+        copyFileIfChanged(src, destination);
+      }
       continue;
     }
     if (action.type === 'app-config:stage-package') {
@@ -445,7 +452,7 @@ function assertNoSymlinkedParent(root: string, candidate: string): void {
   const relative = path.relative(current, path.resolve(candidate));
   for (const segment of relative.split(path.sep).filter(Boolean)) {
     current = path.join(current, segment);
-    if (fs.existsSync(current) && fs.lstatSync(current).isSymbolicLink()) {
+    if (fs.lstatSync(current, { throwIfNoEntry: false })?.isSymbolicLink()) {
       throw new Error(`Refusing isolated build output through symbolic link: ${path.relative(root, current)}`);
     }
   }

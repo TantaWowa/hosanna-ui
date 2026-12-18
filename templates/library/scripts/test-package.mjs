@@ -14,6 +14,7 @@ if (compilerArg !== -1 && !compiler) throw new Error('--compiler requires the pa
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 try {
   const packed = JSON.parse(execFileSync(npm, ['pack', '--json', '--pack-destination', temporary], { cwd: root, encoding: 'utf8' }));
+  assert.ok(packed[0].files.some(file => file.path === 'LICENSE-HOSANNA-STARTER.txt'), 'The package must include the starter notice.');
   assert.ok(packed[0].files.every(file => !/\.test\.ts$/.test(file.path)), 'The published package must exclude tests.');
   writeFileSync(join(temporary, 'package.json'), JSON.stringify({ private: true }));
   execFileSync(npm, ['install', '--ignore-scripts', '--no-audit', '--no-fund', join(temporary, packed[0].filename)], { cwd: temporary, stdio: 'inherit' });

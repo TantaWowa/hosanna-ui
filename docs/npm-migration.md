@@ -53,8 +53,8 @@ Review and commit the changed app manifests, lockfile, any remaining legacy
 configuration, and `.gitignore`. Run the app's generation, Roku browser-emulator
 build and native Roku build commands.
 
-The published `@tantawowa/hsc@1.58.0` executable uses its bundled Hosanna
-Compiler Binary License. The compiler is proprietary and closed source. HST resolves the declared `@tantawowa/hsc` package.
+HST resolves the declared `@tantawowa/hsc` package. Check the compiler terms
+shipped with that version when upgrading.
 
 ## Subsequent installs and upgrades
 

@@ -14,6 +14,14 @@
   ],
   "staticFiles": [
     {
+      "src": "LICENSE-HOSANNA-STARTER.txt",
+      "dest": "../assets/licenses/hosanna-starter/LICENSE.txt"
+    },
+    {
+      "src": "THIRD_PARTY_NOTICES.md",
+      "dest": "../assets/licenses/hosanna-starter/THIRD_PARTY_NOTICES.txt"
+    },
+    {
       "src": "src/hosanna-bridge-targets/roku/main.brs",
       "dest": "../source/main.brs"
     },
