@@ -29,7 +29,12 @@ function mount(props: Props = {}) {
   };
   const snap = vi.fn(setFocus);
   const scroll = vi.fn(setFocus);
-  const view = { focusedIndices: [0, 0], jumpToRow: snap, scrollToRow: scroll } as unknown as CollectionViewView;
+  let ready = false;
+  const applyStateChanges = vi.fn(() => { ready = true; });
+  const view = {
+    focusedIndices: [0, 0], jumpToRow: snap, scrollToRow: scroll, applyStateChanges,
+    getRowForIndex: (row: number) => ready ? state.dataSource!.getRow(row) : undefined,
+  } as unknown as CollectionViewView;
   const host = {
     mountView(struct, _active, mounted) {
       state = struct.state;
@@ -53,6 +58,15 @@ function mount(props: Props = {}) {
 }
 
 describe('hosted FlexGrid', () => {
+  it('commits pending CollectionView rows before applying a non-zero initial target', () => {
+    const { handle, view, snap, dispose } = mount({ rows: [[1], [2], [3, 4]], initialFocus: [2, 1] });
+    expect(snap.mock.calls).toEqual([[2, 1]]);
+    expect(handle.focusedItem()).toBe(4);
+    expect(handle.jumpTo(0, 0, false)).toBe(true);
+    expect(view.applyStateChanges).toHaveBeenCalledOnce();
+    dispose();
+  });
+
   it('keeps the handle and untouched card records through loading, replacement and repeated jumps', () => {
     const a = { id: 'a' };
     const b = { id: 'b' };

@@ -77,7 +77,7 @@ const Shelf: Component<Proof & { region: object }> = props => {
   };
   const Fixed = () => {
     const handle = createFlexGrid<Trip>({
-      ...config, id: 'fixedTrips',
+      ...config, id: 'fixedTrips', initialFocus: [0, 1],
       focus: { horizontal: { strategy: fixedFocusStrategy }, vertical: { strategy: fixedFocusStrategy } },
     });
     handle.updateRows(0, rows);

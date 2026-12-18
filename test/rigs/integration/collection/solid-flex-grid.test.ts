@@ -62,9 +62,11 @@ test('FlexGrid hands keys to CollectionView, updates rows and returns focus at t
   await hs.screenshot.capture('shelf-handoff');
   await hs.remote.press('Select');
   await hs.wait.forFocus(hs.control.byId('fixedTrips'));
-  await hs.remote.press('Right');
   const fixed = hs.collection.byId('fixedTrips');
-  await hs.wait.forData(() => fixed.state(), state => state.focusedItemIndex === 1);
+  await hs.wait.forData(() => fixed.state(), state => state.focusedItemIndex === 1,
+    { description: 'initial focus applied after the imperative grid receives its first rows' });
+  await hs.remote.press('Right');
+  await hs.wait.forData(() => fixed.state(), state => state.focusedItemIndex === 2);
   await hs.wait.forIdle({ stableMs: 300 });
   await hs.screenshot.capture('fixed-after-right');
 });

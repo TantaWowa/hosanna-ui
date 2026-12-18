@@ -282,6 +282,10 @@ function mountGrid(config: Props) {
       }
     }
     if (!count(row, store.rows[row])) return false;
+    // A declarative initial target can be ready before the first app tick
+    // commits the CollectionView data source. Flush that pending state once.
+    if (!view.getRowForIndex(row)) view.applyStateChanges();
+    if (!view.getRowForIndex(row)) return false;
     owner.waiting = undefined;
     owner.command = [row, col];
     if (animate && Math.abs(view.focusedIndices[0] - row) <= 1) view.scrollToRow(row, col);
