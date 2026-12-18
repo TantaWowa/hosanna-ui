@@ -77,6 +77,20 @@ npm --prefix test/rigs run test:journeys:web -- scenegraph/solid-tsx.test.ts
 See [Typed Solid screens](../packages/tools/README.md#typed-solid-screens)
 for the project setting, declarations and generated import.
 
+## Solid Navigation
+
+Open **Data → Solid Navigation** or launch with
+`defaultSpringboardRig=Solid%20Navigation`. Press **Right** to focus Harbour
+and **OK** to open its translucent details panel. Press **OK** again.
+Only the panel count should change. **Play** opens a Hosanna dialog.
+Press **Back** to dismiss the dialog, then **Back** to uncover Harbour with
+focus and state intact. Open and close the panel once more. The final
+**Back** leaves the stack and shows the event totals.
+
+```bash
+npm --prefix test/rigs run test:journeys:web -- navigation/solid-navigation.test.ts
+```
+
 ## Solid Cells
 
 Open **Data → Solid Cells** or launch with

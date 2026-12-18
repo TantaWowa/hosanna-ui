@@ -11,8 +11,9 @@ import { SimpleAddRemoveReuseRigView } from './navigation/SimpleAddRemoveReuseRi
 // import { HelloWorldRig } from '../hello-world/HelloWorldRig';
 import { ObservableRig } from '../data/ObservableRig';
 import { ViewModelCascadeRig } from './viewmodel/ViewModelCascadeRig';
-import { SolidCellsRig } from './solid/SolidCellsRig';
 import { SolidCounterRig } from './solid/SolidCounterRig';
+import { SolidNavigationRig } from './solid/SolidNavigationRig';
+import { SolidCellsRig } from './solid/SolidCellsRig';
 import { ViewModelPerformanceRig } from './viewmodel/ViewModelPerformanceRig';
 import { ObservableAlwaysNotifyRig } from '../data/ObservableAlwaysNotifyRig';
 import { TaskRig } from './async/TaskRig';
@@ -547,6 +548,7 @@ export class ExampleSpringboardView extends SpringboardScreenView<ExampleSpringb
           { label: 'SceneGraph Field Contract', view: SceneGraphFieldContractRig },
           { label: 'Notifications', view: NotificationRig },
           { label: 'Solid TSX', view: SolidCounterRig },
+          { label: 'Solid Navigation', view: SolidNavigationRig },
           { label: 'Solid Cells', view: SolidCellsRig },
         ],
       },
