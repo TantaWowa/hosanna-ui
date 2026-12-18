@@ -20,11 +20,11 @@ offset, even when data changes while Home is covered.
 
 This walkthrough uses **local candidate archives**. The measured run used
 Hosanna UI `2.6.3-next`, Tools `5.3.2` and the ESLint plugin `2.1.0` built
-from revision `dd04957`. The two walkthrough files come from the later
-Solid Journey revision `fc25e6b`. To build everything below, use a clean Hosanna UI
-checkout containing that change. Published packages with matching numbers can
-differ. The candidate linter recognizes the public `@hs-generated/solid/`
-import. Keep all three archives together with the app's lockfile. See
+from revision `dfce91c`. That revision includes both walkthrough files.
+To build everything below, use a clean Hosanna UI checkout containing the
+Solid Journey screen. Published packages with matching numbers can differ.
+The candidate linter recognizes the public `@hs-generated/solid/` import.
+Keep all three archives together with the app's lockfile. See
 [framework installation](./workflow-sdk-source-distribution.md) for npm SDK setup.
 
 The run used Node 24.17.0, npm 11.13.0, TypeScript 5.9.3 and `@tantawowa/hsc`
@@ -247,9 +247,9 @@ Lower-memory hardware was untested.
 
 | Development run | Observation |
 | --- | --- |
-| Ultra input | 204 of 204 timed keys produced the expected callback exactly once. Median 50.55 ms, p95 266.9 ms, maximum 277.9 ms. |
-| Back to A15 | 27 of 27 returns, including 10 early dismissals. Median 51.1 ms, maximum 60.5 ms. |
-| Settled Home | 9 SceneGraph roots, 246 total nodes and 31,036 KiB resident after five warmup trips, each of 12 more trips and a batch of 10 early dismissals. |
+| Ultra input | 204 of 204 timed keys produced the expected callback exactly once. Median 51.1 ms, p95 266.8 ms, maximum 276.9 ms. |
+| Back to A15 | 27 of 27 returns, including 10 early dismissals. Median 53.1 ms, maximum 62.4 ms. |
+| Settled Home | 9 SceneGraph roots and 246 total nodes after five warmup trips, each of 12 more trips and a batch of 10 early dismissals. Resident memory rose from 30,856 to 31,008 KiB and stayed there from the seventh extra trip through the early dismissals. |
 | Teardown | Both dismissals left 21 roots and 140 nodes without Journey card labels. Reopening started at A0, offset 0. Relaunch restored the starter’s 3 roots and 105 nodes. |
 
 Timing runs from sending an ECP key to receiving the matching app log on port
@@ -263,11 +263,12 @@ nodes. Read the development channel's resident bytes from
 
 Compare idle time with active use. An earlier run grew by 2,928 KiB over 12
 trips. We also observed growth on the idle starter before opening Journey.
-In a separate run of the final app without forced collection, memory stayed
-at 29,816 KiB on the idle starter and at 31,228 KiB on warmed Home over
-78-second intervals. It held at 31,228 KiB at every five-trip sample through
-60 more round trips and for another 78 seconds at rest. The full node counts
-stayed at 9 and 246 at trips 20, 40 and 60. All 606 timed inputs matched.
+In a separate run of the final app, the measurement script left garbage
+collection to the app and Roku. Memory held at 29,828 KiB on the idle starter
+and at 31,376 KiB on warmed Home over separate 78-second intervals.
+Home stayed at 31,376 KiB at every five-trip sample through 60 more trips
+and for another 78 seconds at rest. The full counts remained 9 roots and
+246 nodes at trips 20, 40 and 60. All 606 timed inputs matched.
 Establish a separate budget on each target device.
 
 A separate diagnostic build called `RunGarbageCollector()` on the render
