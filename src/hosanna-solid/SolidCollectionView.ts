@@ -2,13 +2,30 @@ import type { IIdentifiable } from '@hs-src/hosanna-bridge-core/brs-api';
 import type { ISGNGroup } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { BaseCell } from '@hs-src/hosanna-list/BaseCell';
 import { CollectionView, type CollectionViewState } from '@hs-src/hosanna-list/CollectionView';
-import { isSameRowItem, type IBaseCollectionViewRow, type ICollectionViewDataSourceItem, type ILoadingItem } from '@hs-src/hosanna-list/CollectionViewAPI';
+import {
+  CollectionViewRowFocusStrategy, isSameRowItem, RowFocusAnimationStrategy,
+  type IBaseCollectionViewRow, type ICollectionViewDataSourceItem, type ICollectionViewRowSettings, type ILoadingItem,
+} from '@hs-src/hosanna-list/CollectionViewAPI';
 import { ViewStatus } from '@hs-src/hosanna-ui/hosanna-api';
 import { hsMount, hsView } from './bindings';
 import { currentSolidHost } from './host';
 import { useFocusable } from './navigation';
 import type { Child, Component } from './properties';
 import { captureContext, createSignal, type RenderContext } from './solid';
+
+/** Valid horizontal animation and vertical entry pairs for hosted TSX shelves. */
+export type SolidRowFocus =
+  | { animation: 'hybrid'; entry: 'previous' | 'leadingEdge' }
+  | { animation: 'floating'; entry: 'previous' | 'closest' };
+
+/** Apply before constructing the data source. CollectionView owns movement and row history. */
+export function withSolidRowFocus(settings: ICollectionViewRowSettings, focus?: SolidRowFocus): ICollectionViewRowSettings {
+  if (!focus) return settings;
+  const horizAnimSettings = focus.animation === 'hybrid' ? RowFocusAnimationStrategy.Hybrid : RowFocusAnimationStrategy.Floating;
+  const focusStrategy = focus.entry === 'leadingEdge' ? CollectionViewRowFocusStrategy.FocusOnLeadingEdgeItem
+    : focus.entry === 'closest' ? CollectionViewRowFocusStrategy.FocusOnClosestItem : CollectionViewRowFocusStrategy.FocusOnPreviousItem;
+  return { ...settings, focusStrategy, focusSettings: { ...settings.focusSettings, horizAnimSettings } };
+}
 
 /** The authored component reads item, position and size as reactive JSX props. */
 export interface SolidCellProps<T> {
