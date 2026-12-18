@@ -20,8 +20,8 @@ offset, even when data changes while Home is covered.
 
 This walkthrough uses **local candidate archives**. The measured run used
 Hosanna UI `2.6.3-next`, Tools `5.3.2` and the ESLint plugin `2.1.0` built
-from revision `dd04957`. The two walkthrough files arrived in the subsequent
-Solid Journey change, `8bc9154`. To build everything below, use a clean Hosanna UI
+from revision `dd04957`. The two walkthrough files come from the later
+Solid Journey revision `fc25e6b`. To build everything below, use a clean Hosanna UI
 checkout containing that change. Published packages with matching numbers can
 differ. The candidate linter recognizes the public `@hs-generated/solid/`
 import. Keep all three archives together with the app's lockfile. See
@@ -50,6 +50,9 @@ directory containing `packs/` and an empty `scaffold/`. For the hosted walkthrou
 put the supplied `Journey.tsx` and `JourneyScreen.ts` in `$proof/screens/`.
 You can skip the standalone section entirely.
 
+The verification install pins Sharp for comparing artwork pixels and Playwright
+for driving Edge. Omit those two test dependencies if you only run the app.
+
 ```bash
 cd "$proof/scaffold"
 npm install --no-fund --no-audit ../packs/tantawowa-hosanna-tools-*.tgz
@@ -57,7 +60,8 @@ npm install --no-fund --no-audit ../packs/tantawowa-hosanna-tools-*.tgz
 cd "$proof/consumer"
 npm install --no-fund --no-audit --save-dev --save-exact ../packs/*.tgz \
   @roku-sdk/solid@2.20.0 @roku-sdk/components@2.20.0 \
-  @roku-sdk/navigation@2.20.0 @roku-sdk/rsg-ts@2.20.0 @roku-sdk/flex-grid@3.5.0
+  @roku-sdk/navigation@2.20.0 @roku-sdk/rsg-ts@2.20.0 @roku-sdk/flex-grid@3.5.0 \
+  sharp@0.33.5 playwright@1.66.1
 ```
 
 ## Keep your standalone Scene
@@ -169,9 +173,12 @@ Tabs supply the root focus boundary when needed. A screen without tabs can
 put `ScreenControllerProvider` inside `RootFocusBoundary` and use
 `useFocusable` and `useFocusActions` to manage focus. Give `createResource`
 an app-owned request. The screen keeps its state while hidden. Use `onCleanup`
-to disconnect external handles when it closes. To remove Solid from the
-starter, remove the button, imports, screen files and `solid-entry`, then run
-`npm run setup` again.
+to finish or cancel external work when it closes. In this walkthrough
+`settle()` resolves an unanswered request with `undefined` so the suspended
+load can finish. Dropping the resolver alone leaves the promise pending.
+
+To remove Solid from the starter, remove the button, imports, screen files
+and `solid-entry`, then run `npm run setup` again.
 
 ### Hosted grid limits
 
@@ -224,8 +231,11 @@ and Space for Play.
    deliver the delayed result while Details is hidden. Return to Home, verify
    **Result S1** on Details and press **Back**.
 5. Press **Play** on Home. B0 changes from an aurora to a forest and reads
-   **B0 updated**. Repeat step 4. Back from the shelf releases both tab stacks.
-   Reopen Journey or launch the app again and enter Home to check A0 at zero.
+   **B0 updated**. Repeat step 4 and check that only B0 changed.
+6. Press **OK** and then **Back** without delivering a result. Check for one
+   `[Journey] cancelled Details` message and the focus border on A15.
+   Press **Back** from the shelf to release both tab stacks. Reopen Journey
+   or launch the app again and enter Home to check A0 at offset zero.
 
 ## Observed on the candidate
 
@@ -237,10 +247,10 @@ Lower-memory hardware was untested.
 
 | Development run | Observation |
 | --- | --- |
-| Ultra input | 184 of 184 timed keys produced the expected callback exactly once. Median 50.6 ms, p95 266.7 ms, maximum 275.9 ms. |
-| Back to A15 | 17 of 17 returns. Median 50.7 ms, maximum 57.8 ms. |
-| Settled Home | After five warmup trips and each of 12 more trips, 9 SceneGraph roots and 246 total nodes. Resident memory rose from 36,328 to 39,256 KiB. |
-| Teardown | Both tab stacks released. Reopening started at A0, offset 0. A channel relaunch restored the ordinary starter's 3 roots and 105 total nodes. |
+| Ultra input | 204 of 204 timed keys produced the expected callback exactly once. Median 50.55 ms, p95 266.9 ms, maximum 277.9 ms. |
+| Back to A15 | 27 of 27 returns, including 10 early dismissals. Median 51.1 ms, maximum 60.5 ms. |
+| Settled Home | 9 SceneGraph roots, 246 total nodes and 31,036 KiB resident after five warmup trips, each of 12 more trips and a batch of 10 early dismissals. |
+| Teardown | Both dismissals left 21 roots and 140 nodes without Journey card labels. Reopening started at A0, offset 0. Relaunch restored the starter’s 3 roots and 105 nodes. |
 
 Timing runs from sending an ECP key to receiving the matching app log on port
 8085. It includes transport and focus animation where applicable. Six starter
@@ -251,15 +261,17 @@ for the app's Scene, a complete response and matching declared and counted
 nodes. Read the development channel's resident bytes from
 `/query/chanperf?duration-seconds=1` and divide by 1,024.
 
-A separate run with no forced collection compared 78-second idle intervals.
-Memory grew by 2,376 KiB on the ordinary starter before opening Journey and
-by 1,716 KiB on warmed Home. It then stayed at 39,336 KiB at every five-trip
-sample through 60 more round trips. The full node counts remained 9 and 246
-at trips 20, 40 and 60. Establish a separate budget on each target device.
+Compare idle time with active use. An earlier run grew by 2,928 KiB over 12
+trips. We also observed growth on the idle starter before opening Journey.
+In a separate run of the final app without forced collection, memory stayed
+at 29,816 KiB on the idle starter and at 31,228 KiB on warmed Home over
+78-second intervals. It held at 31,228 KiB at every five-trip sample through
+60 more round trips and for another 78 seconds at rest. The full node counts
+stayed at 9 and 246 at trips 20, 40 and 60. All 606 timed inputs matched.
+Establish a separate budget on each target device.
 
-For a separate diagnostic build, the app called `RunGarbageCollector()` on
-the render thread. The first check found 67 unreachable objects after warmup.
-The immediate recheck and the checks after 5, 10 and 15 further trips each
-reported 7,361 objects, 23 roots and zero unreachable objects. Those figures
-describe the BrightScript heap. The input and resident memory runs used the
+A separate diagnostic build called `RunGarbageCollector()` on the render
+thread. After warmup, after 5, 10 and 15 more trips, and after ten early
+dismissals, each first pass reported 7,357 BrightScript objects, 23 roots
+and zero unreachable objects. The input and resident memory runs used the
 original app without this probe.
