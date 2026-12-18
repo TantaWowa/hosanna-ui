@@ -65,11 +65,16 @@ type VitePlugin = {
   configureServer?(server: ViteServer): void;
   configurePreviewServer?(server: ViteServer): void;
   handleHotUpdate?(ctx: ViteHotUpdateContext): void;
+  buildStart?(this: {
+    emitFile(asset: { type: 'asset'; fileName: string; source: string | Uint8Array }): string;
+  }): Promise<void>;
+  load?: { order: 'pre'; handler(id: string): string | undefined };
   buildEnd?(): void;
 };
 
 type ViteUserConfigInput = {
   root?: string;
+  build?: { lib?: object | false; ssr?: boolean | string };
   server?: {
     watch?: object | null;
   };
@@ -158,11 +163,15 @@ const PKG_ASSET_SCAN_ROOTS: Array<{ relativeDir: string; pkgBase: string }> = [
 export function hosannaBuildConfigPlugin(options: HosannaBuildConfigPluginOptions = {}): VitePlugin {
   const configuredPlatform = options.platform ?? 'web';
   let projectRoot = process.cwd();
+  let runtimeConfig: Record<string, unknown> | undefined;
+  let stagedAssets: string | undefined;
+  const packageUrls = new Map<string, string>();
 
   return {
     name: 'hosanna-build-config',
     config(config, viteEnv) {
       const root = path.resolve(config.root ?? process.cwd());
+      runtimeConfig = undefined;
       if (viteEnv.command === 'serve') {
         if (config.server?.watch === null) return null;
         // The compatibility link can point at a development monorepo whose rigs
@@ -184,6 +193,7 @@ export function hosannaBuildConfigPlugin(options: HosannaBuildConfigPluginOption
       const platform = process.env.HOSANNA_BUILD_PLATFORM ?? process.env.HS_PLATFORM ?? configuredPlatform;
       const profile = process.env.HS_BUILD_PROFILE;
       const isolatedAssetsRoot = isolatedBuildAssetsRoot(root);
+      stagedAssets = isolatedAssetsRoot;
       const isolatedCacheDir = isolatedBuildCacheDir(root);
       const resolvedConfig = isolatedAssetsRoot
         ? readIsolatedBuildConfig(isolatedAssetsRoot)
@@ -194,6 +204,7 @@ export function hosannaBuildConfigPlugin(options: HosannaBuildConfigPluginOption
           profile,
           allowProfileInProd: env === 'prod' && Boolean(profile) && process.env.HS_ALLOW_PROFILE_IN_PROD === 'true',
         }).config;
+      runtimeConfig = config.build?.lib || config.build?.ssr ? undefined : resolvedConfig;
       const build = isRecord(resolvedConfig.build) ? resolvedConfig.build : {};
       if (!isolatedAssetsRoot && !isolatedCacheDir && build.stripLogs !== true) return null;
       const currentEsbuild = config.esbuild === false ? {} : config.esbuild ?? {};
@@ -210,6 +221,41 @@ export function hosannaBuildConfigPlugin(options: HosannaBuildConfigPluginOption
     },
     configResolved(config) {
       projectRoot = config.root;
+    },
+    async buildStart() {
+      packageUrls.clear();
+      if (!runtimeConfig) return;
+      const emit = (url: string, source: string | Uint8Array) => {
+        this.emitFile({ type: 'asset', fileName: url.slice(1), source });
+        packageUrls.set(path.resolve(projectRoot, url.slice(1)), url);
+        if (stagedAssets) packageUrls.set(path.resolve(stagedAssets, url.slice('/assets/'.length)), url);
+      };
+      emit(BUILD_CONFIG_ASSET_PATH, JSON.stringify(runtimeConfig, null, 2) + '\n');
+      if (stagedAssets) return;
+
+      // Match the dev server's compiled theme overlay without picking up a Roku build.
+      const dir = getActiveCompiledAppConfigPackageDir(projectRoot);
+      if (!dir) return;
+      const target = path.relative(path.join(projectRoot, 'src-generated', 'app-config'), dir).split(path.sep)[0];
+      if (target !== 'browser' && target !== 'web') return;
+      const compiledAssets = path.join(dir, 'assets');
+      const files: string[] = [];
+      await walkProjectFiles(compiledAssets, files);
+      for (const file of files) {
+        const url = toPkgPath(file, compiledAssets, '/assets');
+        if (url !== BUILD_CONFIG_ASSET_PATH) emit(url, fs.readFileSync(file));
+      }
+    },
+    // WebFileSystem's eager glob must reference the same files as early boot.
+    // Otherwise Vite can inline stale source JSON into the application bundle.
+    load: {
+      order: 'pre',
+      handler(id) {
+        const [file, query] = id.split('?');
+        if (!query || !new URLSearchParams(query).has('url')) return;
+        const url = packageUrls.get(path.normalize(file));
+        if (url) return `export default ${JSON.stringify(url)};`;
+      },
     },
     configureServer(server) {
       attachCompiledAppConfigPackageMiddleware(server, projectRoot);
@@ -439,9 +485,8 @@ export function webFileSystemServerPlugin(): VitePlugin {
   return {
     name: 'hosanna-web-file-system-server',
     apply: 'serve',
-    configureServer(server) {
-      attachWebFileSystemMiddleware(server);
-    },
+    configureServer: attachWebFileSystemMiddleware,
+    configurePreviewServer: attachWebFileSystemMiddleware,
   };
 }
 

@@ -20,6 +20,7 @@ export class PinnedHeaderWakeRigView extends BaseExampleScreenView<ViewState> {
 
   constructor() {
     super();
+    const heading = { id: 'heading', title: 'Station guide', color: '#237c71' };
     const stations = [];
     for (let i = 1; i <= 24; i++) {
       stations.push({ id: `station-${i}`, title: `Station ${i}`, color: '#263549' });
@@ -27,7 +28,7 @@ export class PinnedHeaderWakeRigView extends BaseExampleScreenView<ViewState> {
     this.dataSource.appendRows([
       {
         id: 'station-guide', settingsKey: 'rows.pinnedWakeHeader', data: {},
-        items: [{ id: 'heading', title: 'Station guide', color: '#237c71' }],
+        items: [heading],
       },
       { id: 'stations', settingsKey: 'rows.pinnedWakeGrid', data: {}, items: stations },
     ]);

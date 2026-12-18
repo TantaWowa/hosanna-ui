@@ -3,6 +3,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as ts from 'typescript';
+import { writeFileIfChanged } from '../lib/write-file-if-changed.js';
 import { StateInterfaceGenerator } from './StateInterfaceGenerator';
 import { getRelativePath } from './generation-utils';
 import { OutputLocator } from './OutputLocator';
@@ -467,8 +468,7 @@ export function generateStructForFile(fileName: string, rootProjectPath: string,
   for (const emitter of emitters) {
     const files = emitter.emit(ir, locator, { mode });
     for (const { path: filePath, contents } of files) {
-      fs.mkdirSync(path.dirname(filePath), { recursive: true });
-      fs.writeFileSync(filePath, contents);
+      writeFileIfChanged(filePath, contents);
     }
   }
 

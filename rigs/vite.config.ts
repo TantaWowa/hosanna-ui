@@ -102,6 +102,8 @@ function copyRuntimeAssetsForBuildPlugin(): Plugin {
     { source: 'assets', destination: 'assets' },
     { source: 'public/assets', destination: 'assets' },
     { source: 'src/hosanna-ui-examples/assets', destination: 'assets' },
+    // The rig requires these shapes at boot, before a screen can open.
+    { source: 'asset-bundles/roku-glass-rendering/shapes', destination: 'asset-bundles/roku-glass-rendering/shapes' },
   ];
   let projectRoot = process.cwd();
   let outDir = 'dist';
@@ -122,7 +124,8 @@ function copyRuntimeAssetsForBuildPlugin(): Plugin {
         const destinationPath = path.resolve(outDir, destination);
         fs.cpSync(sourcePath, destinationPath, {
           recursive: true,
-          force: true,
+          // Preserve the resolved build config and compiled theme emitted by Vite.
+          force: false,
           errorOnExist: false,
         });
       }
@@ -229,7 +232,9 @@ export function createHosannaWebConfig({ mode, command }: ConfigEnv) {
       https: getHttpsConfig(),
       watch: {
         ignored: [
-          '**/src-generated/**',
+          // Solid TSX edits reach Vite through the generated runtime modules.
+          '**/src-generated/types/**',
+          '**/src-generated/app-config/**',
           'node_modules/**',
           'dist/**',
           '.git/**',

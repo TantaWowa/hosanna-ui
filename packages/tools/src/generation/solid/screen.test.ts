@@ -1,5 +1,5 @@
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as ts from 'typescript';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -191,9 +191,12 @@ describe('opt-in Solid screen generation', () => {
     const src = join(project, 'src');
     const child = join(project, 'solid/Badge.tsx');
     generate();
+    const parent = join(out, 'runtime/solid/Counter.ts');
+    utimesSync(parent, 1, 1);
     writeFileSync(child, badge.replace('Total', 'Changed'));
     handleFileChange(child, ChangeType.Change, src, { generatedFolder: out });
     expect(readFileSync(join(out, 'runtime/solid/Badge.ts'), 'utf8')).toContain('Changed');
+    expect(statSync(parent).mtimeMs).toBe(1000);
     writeFileSync(entry, 'export const Counter = () => <group />;');
     generate();
     expect(existsSync(join(out, 'runtime/solid/Badge.ts'))).toBe(false);
