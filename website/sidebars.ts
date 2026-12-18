@@ -314,6 +314,7 @@ const sidebars: SidebarsConfig = {
     ],
     'Native Development': [
       'native-development-roku',
+      'native-development-roku-solid',
       'native-development-roku-component-libraries',
       'native-development-roku-code-libraries',
     ],
