@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<component name="HosannaLabel" extends="Label">
+  <interface>
+    <field id="systemFontSpec" type="string" alwaysNotify="true" onChange="applySystemFont" />
+    <field id="measureFont" type="node" alwaysNotify="true" onChange="loadFont" />
+  </interface>
+  <script type="text/brightscript"><![CDATA[
+    ' A Font is loaded only when SceneGraph needs its glyphs. One detached
+    ' label visits the theme fonts during the launch transaction.
+    sub loadFont()
+        m.top.font = m.top.measureFont
+        m.top.text = "M"
+        bounds = m.top.localBoundingRect()
+    end sub
+
+    ' TM cannot read back the native Font of a scratch label. Resize it
+    ' before assigning it so the visible label measures the final glyphs.
+    sub applySystemFont()
+        parts = m.top.systemFontSpec.split(",")
+        scratch = CreateObject("roSGNode", "Label")
+        scratch.font = parts[0]
+        font = scratch.font
+        font.size = parts[1].toInt()
+        m.top.font = font
+    end sub
+  ]]></script>
+</component>

@@ -1,0 +1,14 @@
+import type { AnNodeRef, TmNodeRef, TmStringRef } from '@roku-sdk/interfaces/tm/v1';
+import type { AppInfo, DeviceInfo, FontMeasure, Registry } from '@roku-sdk/interfaces';
+
+// The consumer and the platform bootstrap have separate TypeScript projects.
+// Describe their boundary without recursively inferring the bundled app.
+export declare const classes: Record<string, unknown>;
+export declare function intern(name: string): TmStringRef;
+export declare function createApp(scene: unknown, args: object): unknown;
+export declare function start(anchor: AnNodeRef, host: { app: AppInfo; device: DeviceInfo; registry: Registry; metrics: FontMeasure },
+  registryOfViews: typeof classes, launch: typeof createApp): {
+  input(raw: string): void;
+  changed(ref: TmNodeRef, field: TmStringRef, value?: unknown): void;
+  dispose(): void;
+};
