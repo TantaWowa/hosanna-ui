@@ -9,7 +9,7 @@ const navigation = new Set([
   'useFocusActions', 'useFocusable', 'onPress', 'bubble',
 ]);
 const gridImports = new Map([
-  ['@roku-sdk/flex-grid', new Set(['createFlexGrid', 'defineFlexGrid', 'fixedFocusStrategy', 'floatingFocusStrategy', 'floatingFocusYStrategy', 'Position'])],
+  ['@roku-sdk/flex-grid', new Set(['createFlexGrid', 'defineFlexGrid', 'fixedFocusStrategy', 'floatingFocusStrategy', 'floatingFocusYStrategy', 'Position', 'RemoteKey'])],
   ['@roku-sdk/flex-grid/focus-highlight', new Set(['createFocusHighlightPlugin'])],
   ['@roku-sdk/components', new Set(['Tween'])],
 ]);
@@ -120,7 +120,15 @@ export function screenDeclarations(entry: string) {
   if (grid && rsg) roots.push(grid.resolvedFileName, path.resolve(path.dirname(rsg.resolvedFileName), 'types/sg-jsx.d.ts'));
   const program = ts.createProgram(roots, options, host);
   for (const source of program.getSourceFiles()) {
-    if (!source.isDeclarationFile && !program.isSourceFileFromExternalLibrary(source)) checkImport(source);
+    if (source.isDeclarationFile || program.isSourceFileFromExternalLibrary(source)) continue;
+    checkImport(source);
+    if (!grid || !rsg) {
+      for (const stmt of source.statements) {
+        if (ts.isImportDeclaration(stmt) && ts.isStringLiteral(stmt.moduleSpecifier) && stmt.moduleSpecifier.text.startsWith('@roku-sdk/flex-grid')) {
+          unsupported(stmt, 'Hosted FlexGrid requires @roku-sdk/flex-grid and @roku-sdk/rsg-ts in the app');
+        }
+      }
+    }
   }
   const diagnostic = ts.getPreEmitDiagnostics(program)[0];
   if (diagnostic) {

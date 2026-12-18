@@ -18,14 +18,30 @@ export const floatingFocusStrategy = { name: 'floating' };
 export const floatingFocusYStrategy = { name: 'floatingY' };
 
 type Pair = [number, number];
+interface GridOwner {
+  view?: CollectionViewView;
+  disposed?: boolean;
+  declared?: Pair;
+  applied?: Pair;
+  waiting?: Pair;
+  command?: Pair;
+  navigated?: boolean;
+}
+
+function matches(pair: Pair | undefined, row: number, col: number) {
+  return pair?.[0] === row && pair?.[1] === col;
+}
+
 type Axis = { strategy: unknown; options?: { focusOffset?: number } };
 type Row = unknown[] | undefined;
 type Card = { id: string; cellSettingsKey: string; value: unknown };
 type Shelf = ICollectionViewDataSourceRow<unknown, Card>;
-type Highlight = { render?: Component; layer?: string; visible?: Read<boolean>; color?: string; hideOnSmoothScroll?: boolean };
+type Highlight = { render?: Component; layer?: string; visible?: Read<boolean>; color?: string; renderNode?: boolean; hideOnSmoothScroll?: boolean };
+
+const highlightPlugin = {};
 
 export function createFocusHighlightPlugin(options: Highlight = {}) {
-  return { kind: 'highlight', options };
+  return { kind: highlightPlugin, options };
 }
 
 function unsupported(feature: string): never {
@@ -37,21 +53,23 @@ function resolve<T>(value: T | Read<T>): T {
 }
 
 function getHighlight(config: Props): Highlight | undefined {
-  const plugins = hsRead<{ kind?: string; options?: Highlight }[]>(config, 'plugins');
+  const plugins = hsRead<{ kind?: object; options?: Highlight }[]>(config, 'plugins');
   if (!plugins?.length) return undefined;
-  if (plugins.length !== 1 || plugins[0].kind !== 'highlight' || !plugins[0].options) {
+  if (plugins.length !== 1 || !solidValueEqual(plugins[0].kind, highlightPlugin) || !plugins[0].options) {
     unsupported('custom or multiple plugins. Use createFocusHighlightPlugin');
   }
   const highlight = plugins[0].options;
   if (highlight.hideOnSmoothScroll) unsupported('hideOnSmoothScroll');
-  return highlight;
+  return highlight.renderNode === false ? undefined : highlight;
 }
 
 // The same reactive root as the pooled SolidCell owns the occupant and its
 // decoration. No renderer, focus cursor or frame timer sits beside the row.
-function cardTemplate(component: Component, highlight?: Highlight): SolidCellTemplate<Card> {
+function cardTemplate(component: Component, gridKey: object, highlight?: Highlight): SolidCellTemplate<Card> {
   return input => withContext('flex-grid-cell', true, () => {
     const props = input as unknown as Props;
+    const lifetime = { active: true };
+    onCleanup(() => { lifetime.active = false; });
     const focused = input.focused;
     const visible = highlight?.visible;
     const showHighlight = () => focused() && (!visible || visible());
@@ -59,7 +77,7 @@ function cardTemplate(component: Component, highlight?: Highlight): SolidCellTem
     const height = () => hsRead<number>(props, 'height');
     const row = () => hsRead<number>(props, 'row');
     const cell = hsView(component, {
-      focused, isActive: () => true,
+      focused, gridKey, isActive: () => lifetime.active,
       setKeyDelegate: () => unsupported('nested grid key delegates'),
       setFocusBoundary: () => unsupported('nested grid focus boundaries'),
     }, { ...props.hsBindings, item: () => hsRead<Card>(props, 'item').value });
@@ -81,7 +99,7 @@ function mountGrid(config: Props) {
   for (const option of ['colWidths', 'poolBuffer', 'viewportBuffer', 'debugViewport', 'debugViewportColor', 'captureKeyPress']) {
     if (hsRead(config, option)) unsupported(option);
   }
-  const align = hsRead(config, 'cellVAlign');
+  const align = hsRead<string>(config, 'cellVAlign');
   if (align && align !== 'top') unsupported('cellVAlign ' + align);
   const focus = hsRead<{ horizontal: Axis; vertical: Axis }>(config, 'focus');
   const floatingX = solidValueEqual(focus.horizontal.strategy, floatingFocusStrategy);
@@ -106,11 +124,12 @@ function mountGrid(config: Props) {
   }
   const templateId = hsRead(config, 'getCellTemplateId');
   const getComponent = hsRead(config, 'getCellComponent');
+  const gridKey = {};
   const templates: Record<string, SolidCellTemplate<Card>> = {};
   const makeCard = (row: number, col: number, value: unknown): Card => {
     const key = hsInvoke<string>(templateId, [value, row]) ?? 'default';
     const style = 'grid.' + key;
-    if (!templates[style]) templates[style] = cardTemplate(hsInvoke<Component>(getComponent, [key]), highlight);
+    if (!templates[style]) templates[style] = cardTemplate(hsInvoke<Component>(getComponent, [key]), gridKey, highlight);
     return { id: row + '-' + col, value, cellSettingsKey: style };
   };
   const count = (index: number, row: Row) => {
@@ -147,7 +166,7 @@ function mountGrid(config: Props) {
     shelves.push(shelf(i, data));
   }
   const source = new CollectionViewDataSource(shelves);
-  const owner: { view?: CollectionViewView; waiting?: Pair; declared?: Pair; disposed?: boolean } = {};
+  const owner: GridOwner = {};
   const [position, select] = createSignal<Pair>([-1, -1]);
   const [version, revise] = createSignal(0);
   const focusedRow = createMemo(() => position()[0]);
@@ -159,8 +178,11 @@ function mountGrid(config: Props) {
   const change = (row: number, col: number) => {
     if (owner.disposed || row < 0 || col < 0) return;
     const previous = untrack(position);
-    if (previous[0] === row && previous[1] === col) return;
-    owner.waiting = undefined;
+    if (matches(previous, row, col)) return;
+    // A viewer who moved while a requested row was loading owns the new
+    // position. Do not pull them back when that row eventually arrives.
+    if (owner.declared && !matches(owner.command, row, col)) owner.navigated = true;
+    owner.command = undefined;
     select([row, col]);
     hsInvoke(hsRead(config, 'onFocusChanged'), [row, col, store.rows[row]?.[col]]);
   };
@@ -183,7 +205,7 @@ function mountGrid(config: Props) {
   const element = mount(solidCollection<Card>({
     id: hsRead<string>(config, 'id') ?? source.id,
     dataSource: source, translation: hsRead(config, 'translation') ?? [0, 0],
-    clippingRect: hsRead(config, 'enableClipping') ? [0, 0, width, height] : undefined,
+    clippingRect: hsRead(config, 'enableClipping') ? [0, 0, width, height] : [0, 0, 0, 0],
     viewportWidth: width, viewportHeight: height, floatingFocusAreaHeight: height, rowSpacing: spacing[1],
     verticalFocusAnimationType: floatingY ? VerticalFocusAnimationType.Floating : VerticalFocusAnimationType.Fixed,
     focusIndicatorAppearance: ICollectionViewFocusIndicatorAppearance.None,
@@ -243,25 +265,25 @@ function mountGrid(config: Props) {
     publish();
   };
   const allowEmpty = () => resolve(hsRead<boolean | Read<boolean>>(config, 'allowJumpOnEmpty'));
+  const clampCol = (row: number, col: number) => Math.max(0, Math.min(col, count(row, store.rows[row]) - 1));
   const jumpTo = (row: number, column: number, animate = true) => {
     const view = owner.view;
     if (!view || row < 0 || row >= store.rows.length) return false;
-    const length = count(row, store.rows[row]);
-    if (!length) return false;
-    const col = Math.max(0, Math.min(column, length - 1));
+    const col = clampCol(row, column);
     if (!allowEmpty()) {
       for (let i = 0; i <= row; i++) {
         if (store.rows[i] === undefined) {
-          if (owner.waiting?.[0] !== row || owner.waiting?.[1] !== col) {
+          if (!matches(owner.waiting, row, col)) {
             owner.waiting = [row, col];
             hsInvoke(hsRead(config, 'onJumpToDataNeeded'), [row, col]);
           }
           return false;
         }
       }
-      if (column >= length) return false;
     }
+    if (!count(row, store.rows[row])) return false;
     owner.waiting = undefined;
+    owner.command = [row, col];
     if (animate && Math.abs(view.focusedIndices[0] - row) <= 1) view.scrollToRow(row, col);
     else {
       view.jumpToRow(row, col);
@@ -295,12 +317,16 @@ function mountGrid(config: Props) {
     if (!target) return;
     version();
     allowEmpty();
-    const previous = owner.declared;
-    const waiting = owner.waiting;
-    if (previous?.[0] === target[0] && previous?.[1] === target[1]
-      && (waiting?.[0] !== target[0] || waiting?.[1] !== target[1])) return;
-    owner.declared = target;
-    untrack(() => jumpTo(target[0], target[1], !!previous));
+    const [row, column] = target;
+    if (!matches(owner.declared, row, column)) {
+      owner.declared = [row, column];
+      owner.navigated = false;
+    }
+    // Data can arrive late, be empty, or clamp the requested column. Only
+    // deduplicate a successful declarative jump to the resolved destination.
+    const col = clampCol(row, column);
+    if (owner.navigated || matches(owner.applied, row, col)) return;
+    if (untrack(() => jumpTo(row, col, !!owner.applied))) owner.applied = [row, col];
   });
   return handle;
 }
