@@ -837,7 +837,8 @@ export interface ITabControllerTab {
   title?: string;
   icon?: string;
   data?: unknown;
-  view: ViewStruct<ViewState>;
+  /** Omit when onTabSelected supplies the initial entry to the empty controller. */
+  view?: ViewStruct<ViewState>;
   buttonStyle?: string;
   transitionStyleKey?: string;
 }

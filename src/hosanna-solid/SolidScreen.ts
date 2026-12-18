@@ -10,7 +10,7 @@ import { state, view } from '@hs-src/hosanna-ui/lib/decorators';
 import type { IAggregateView } from '@hs-src/hosanna-ui/views/aggregate-views/IAggregateView';
 import { BaseView } from '@hs-src/hosanna-ui/views/lib/BaseView';
 import { hsSetTimeout, mountHostedSolid, type SolidKeyHandler, type SolidScreenComponent } from './host';
-import { onCleanup } from './solid';
+import { contextValue, onCleanup, untrack } from './solid';
 
 interface ScreenMount {
   group: ISGNGroup;
@@ -56,12 +56,14 @@ export class SolidScreenView extends BaseView<SolidScreenState> {
   }
 
   private deferFocus(mount: ScreenMount, node: ISGNNode): void {
-    if (!mount.active) return;
+    const pageActive = contextValue<() => boolean>('page-active');
+    if (!mount.active || (pageActive && !untrack(pageActive))) return;
     const revision = mount.revision;
     const pending = { active: true };
     onCleanup(() => { pending.active = false; });
     hsSetTimeout(() => {
-      if (pending.active && mount.active && mount.revision === revision && this.visible && this.isFocused) node.setFocus(true);
+      if (pending.active && mount.active && mount.revision === revision && this.visible && this.isFocused
+        && (!pageActive || pageActive())) node.setFocus(true);
     }, 1);
   }
 
