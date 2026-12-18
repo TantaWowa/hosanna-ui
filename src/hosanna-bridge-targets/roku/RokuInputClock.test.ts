@@ -15,6 +15,7 @@ describe('Roku input-driven clock', () => {
   let now: number;
   let cached: number;
   let frames: number;
+  let main: boolean[];
   let fire: () => void;
   let timers: TimerService;
   let clock: RokuInputClock;
@@ -24,6 +25,7 @@ describe('Roku input-driven clock', () => {
 
   beforeEach(() => {
     now = cached = frames = 0;
+    main = [];
     work = () => {};
     prepareUITestEnv({ __hs_container: { systemService: system } });
     timers = new TimerService();
@@ -32,6 +34,10 @@ describe('Roku input-driven clock', () => {
       unobserveFieldScoped: vi.fn(),
     } as unknown as ISGNTimer;
     class Clock extends RokuInputClock {
+      protected override driveMain(active: boolean) {
+        main.push(active);
+      }
+
       protected override tick() {
         frames++;
         system._tick();
@@ -116,6 +122,8 @@ describe('Roku input-driven clock', () => {
     expect(frames).toBe(1);
     work = () => { clock.onInput(); clock.requestFrame(); };
     clock.onInput();
+    expect(frames).toBe(1);
+    fire();
     expect(frames).toBe(2);
     expect(timer.repeat).toBe(true);
     work = () => {};
@@ -141,6 +149,27 @@ describe('Roku input-driven clock', () => {
     expect(timer.duration).toBeCloseTo(1);
     timers.clearInterval(id);
     expect(timer.control).toBe('stop');
+  });
+
+  it('replaces the repeat period with a one-shot rounded up to the next millisecond', () => {
+    const callback = vi.fn();
+    timers.setTimeout(callback, 51_587.25);
+    expect(timer.repeat).toBe(true);
+    fire();
+    expect(timer.repeat).toBe(false);
+    expect(timer.duration).toBe(51.588);
+    now = 100;
+    clock.onInput();
+    fire();
+    expect(timer.duration).toBe(51.488);
+    expect(callback).not.toHaveBeenCalled();
+    now = 51_588;
+    fire();
+    expect(callback).toHaveBeenCalledOnce();
+    // The native one-shot ends by itself. Ignore any queued fire after that.
+    const completedFrames = frames;
+    fire();
+    expect(frames).toBe(completedFrames);
   });
 
   it('retains continuous ticking for existing animations and lets passive views sleep', () => {
@@ -192,6 +221,7 @@ describe('Roku input-driven clock', () => {
     now += 30;
     remote.onKeyEvent('Right', false);
     expect(events).toEqual([KeyState.None, KeyState.Press, KeyState.Release]);
+    fire();
     expect(timer.control).toBe('stop');
     now += 8000;
     remote.onKeyEvent('Right', true);
@@ -204,7 +234,138 @@ describe('Roku input-driven clock', () => {
     fire();
     remote.onKeyEvent('Right', false);
     expect(events.slice(3)).toEqual([KeyState.None, KeyState.LongPress, KeyState.LongPressUpdate, KeyState.LongPressEnd]);
+    fire();
     expect(timer.control).toBe('stop');
+    remote.detach();
+  });
+
+  function attachRemote(dispatchInputEvent: (event: HsInputEvent) => void = vi.fn()) {
+    const remote = new RokuRemoteInputAdapter();
+    remote.attach({ dispatchInputEvent } as unknown as IInputAdapterManager);
+    remote.frameClock = clock;
+    work = () => remote._tick(16);
+    return remote;
+  }
+
+  it('keeps Main awake for one active burst and parks it before the next timer deadline', () => {
+    const remote = attachRemote();
+    const deadline = vi.fn();
+    timers.setTimeout(deadline, 2000);
+    fire();
+    expect(timer.repeat).toBe(false);
+    expect(main).toEqual([]);
+    now = 250;
+    remote.onKeyEvent('Down', true);
+    expect(timer.repeat).toBe(true);
+    expect(timer.duration).toBe(0.008);
+    now = 850;
+    fire();
+    expect(main).toEqual([true]);
+    now = 900;
+    remote.onKeyEvent('Down', false);
+    fire();
+    expect(main).toEqual([true, false]);
+    expect(timer.repeat).toBe(false);
+    expect(timer.duration).toBeCloseTo(1.1);
+    expect(deadline).not.toHaveBeenCalled();
+    now = 2000;
+    fire();
+    expect(deadline).toHaveBeenCalledOnce();
+    expect(main).toEqual([true, false]);
+    remote.detach();
+  });
+
+  it('parks the active timer on shutdown even while input is held', () => {
+    const remote = attachRemote();
+    remote.onKeyEvent('Right', true);
+    clock.stop();
+    clock.stop();
+    fire();
+    expect(main).toEqual([true, false]);
+    remote.detach();
+  });
+
+  it('lets the Scene timer service ongoing work alone once input and layout settle', () => {
+    const animation = { id: 'animation', _tick: vi.fn() };
+    timers.registerTickable(animation);
+    fire();
+    work = () => clock.requestFrame();
+    clock.onInput();
+    fire();
+    expect(main).toEqual([true]);
+    work = () => {};
+    fire();
+    expect(main).toEqual([true, false]);
+    expect(timer.repeat).toBe(true);
+    expect(timer.duration).toBeCloseTo(1 / 60, 5);
+    timers.unregisterTickable(animation);
+    expect(timer.control).toBe('stop');
+  });
+
+  it('delivers every press and release across rapid reversals between native frames', () => {
+    const events: [string | undefined, KeyState][] = [];
+    const remote = attachRemote(event => {
+      if (event.keyState === KeyState.Press || event.keyState === KeyState.Release) {
+        events.push([event.rawKey, event.keyState]);
+      }
+    });
+    fire();
+    const keys = ['Right', 'Right', 'Left', 'Left', 'Right', 'Left'];
+    for (const key of keys) {
+      remote.onKeyEvent(key, true);
+      now++;
+      remote.onKeyEvent(key, false);
+    }
+    fire();
+    expect(events).toEqual(keys.flatMap(key => [[key, KeyState.Press], [key, KeyState.Release]]));
+    expect(main).toEqual([true, false]);
+    expect(timer.control).toBe('stop');
+    remote.detach();
+  });
+
+  it('retains a pending layout wake when input switches the repeat cadence', () => {
+    const layout = vi.fn();
+    work = layout;
+    clock.requestFrame();
+    clock.onInput();
+    fire();
+    expect(layout).toHaveBeenCalledOnce();
+    expect(main).toEqual([true, false]);
+    expect(timer.control).toBe('stop');
+  });
+
+  it.each([false, true])('keeps nested taps in order with another key pending (%s)', pending => {
+    const events: [string | undefined, KeyState][] = [];
+    let injected = false;
+    const remote = attachRemote(event => {
+      events.push([event.rawKey, event.keyState]);
+      if (!injected && event.keyState === KeyState.Press) {
+        injected = true;
+        remote.onKeyEvent('Left', true);
+        remote.onKeyEvent('Left', false);
+      }
+    });
+    remote.onKeyEvent('Right', true);
+    remote.onKeyEvent('Right', false);
+    if (pending) remote.onKeyEvent('Down', true);
+    fire();
+    if (pending) remote.onKeyEvent('Down', false);
+    fire();
+    const keys = pending ? ['Right', 'Left', 'Down'] : ['Right', 'Left'];
+    expect(events).toEqual(keys.flatMap(key => [[key, KeyState.None], [key, KeyState.Press], [key, KeyState.Release]]));
+    remote.detach();
+  });
+
+  it('does not re-enter an uncompleted one-shot from a Main-driven frame', () => {
+    const remote = attachRemote();
+    remote.onKeyEvent('Right', true);
+    const inject = vi.fn(() => remote.onKeyEvent('Right', false));
+    timers.setTimeout(inject, 100);
+    now = 100;
+    system._tick();
+    timers._tick(16);
+    fire();
+    expect(inject).toHaveBeenCalledOnce();
     remote.detach();
   });
 

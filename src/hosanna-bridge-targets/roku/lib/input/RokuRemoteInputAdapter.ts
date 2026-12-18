@@ -56,6 +56,7 @@ export class RokuRemoteInputAdapter implements IUIInputAdapter {
     // @ts-ignore - populated by FocusManager during dispatch.
     view: undefined,
   };
+  private deferredKeys?: { key: string; pressed: boolean }[];
   private isPendingKeyEventInfo = false;
   private longPressTriggered = false;
   private lastLongPressUpdateAt = 0;
@@ -134,15 +135,29 @@ export class RokuRemoteInputAdapter implements IUIInputAdapter {
     this.manager = undefined;
     this.systemService = undefined;
     this.frameClock = undefined;
+    this.deferredKeys = undefined;
   }
 
   onEnabledChanged(enabled: boolean): void {
+    if (!enabled && this.deferredKeys) this.deferredKeys = undefined;
     if (!enabled && !this.currentKeyEventInfo.finished) {
       this.cancelActiveInput('adapterDisabled');
     }
   }
 
   onKeyEvent(key: string, pressed: boolean): boolean {
+    // A release owns the shared event record until both Press and Release
+    // have been delivered. Keep any overlapping edges in arrival order.
+    if (this.frameClock?.running && this.enabled && (this.deferredKeys || (!this.currentKeyEventInfo.pressed && !this.currentKeyEventInfo.finished))) {
+      if (!this.deferredKeys) this.deferredKeys = [];
+      this.deferredKeys.push({ key, pressed });
+      this.frameClock.requestFrame();
+      return true;
+    }
+    return this.applyKeyEvent(key, pressed);
+  }
+
+  private applyKeyEvent(key: string, pressed: boolean): boolean {
     const keyEnum = this.keyMap[key] ?? Key.None;
     if (pressed && this.cancelledKey === keyEnum) {
       this.cancelledKey = Key.None;
@@ -194,16 +209,22 @@ export class RokuRemoteInputAdapter implements IUIInputAdapter {
     }
 
     if (this.frameClock?.running && this.enabled) {
-      // A tap is recognized on release. Prime the row in this frame so the
-      // next native interval can already show motion.
       if (!pressed) this.processKeyState();
-      this.frameClock.onInput();
+      this.frameClock?.onInput();
     }
     return true;
   }
 
   _tick(_delta: number): void {
     this.processKeyState();
+    if (this.deferredKeys && this.frameClock?.running) {
+      const keys = this.deferredKeys;
+      this.deferredKeys = undefined;
+      for (const edge of keys) {
+        if (!this.enabled || !this.frameClock?.running) break;
+        this.applyKeyEvent(edge.key, edge.pressed);
+      }
+    }
     if (!this.currentKeyEventInfo.finished) this.frameClock?.requestFrame();
   }
 

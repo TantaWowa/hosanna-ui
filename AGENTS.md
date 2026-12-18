@@ -148,6 +148,8 @@ Parallel self-hosted jobs must allocate exclusive ports and similar machine-loca
 
 ## Coding Notes
 
+- See [Roku input clock](docs/roku-input-clock.md) when changing a Scene host, timer or tickable.
+  Keep the clock opt-in. Screens using ordinary Hosanna APIs need no manual frame requests.
 - Use `undefined` for absent optional values; avoid `null` unless an existing API requires it.
 - Use `-1` for invalid indexes where BrightScript parity matters.
 - Keep shared framework code behind the Roku/browser bridge APIs. Runtime-specific fixes belong in the matching implementation.

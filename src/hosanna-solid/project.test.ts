@@ -1,13 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { batch, createEffect, createMemo, createRoot, createSignal, onCleanup, untrack } from './solid';
-import { createResource, hsPromise, hsResourceField, hsResolved, hsSequential, hsThen, useTransition } from './resources';
+import { createResource, hsResourceField, useTransition } from './resources';
+import { HsPromise } from '../hosanna-bridge-core/Promises';
 import { hsTakeText, hsWebApi, hsWebGlobals } from './fetch';
 import { boundary, useFocusActions, useFocusable } from './navigation';
 
 function deferred() {
   let resolve!: (value?: unknown) => void;
   let reject!: (reason: unknown) => void;
-  const task = hsPromise((yes, no) => { resolve = yes; reject = no; });
+  const task = new HsPromise<unknown>((yes, no) => { resolve = yes; reject = no; }) as
+    HsPromise<unknown> & { hsResources?: { listeners: unknown[] } };
   return { task, resolve, reject };
 }
 
@@ -70,7 +72,7 @@ describe('Solid project lifetimes', () => {
     });
     expect(pending()).toBe(true);
     setKey(1);
-    expect(requests[0].task.observers).toHaveLength(0);
+    expect(requests[0].task.hsResources?.listeners).toHaveLength(0);
     requests[1].resolve('new');
     requests[0].resolve('stale');
     expect(pending()).toBe(false);
@@ -111,38 +113,69 @@ describe('Solid project lifetimes', () => {
 
   it('does not retain repeated screen mounts through a long-lived pending task', () => {
     const request = deferred();
+    const then = vi.spyOn(request.task, 'then');
     for (let i = 0; i < 100; i++) {
       const stop = createRoot(dispose => {
         createResource(() => request.task);
         return dispose;
       });
-      expect(request.task.observers).toHaveLength(1);
+      expect(request.task.hsResources?.listeners).toHaveLength(1);
       stop();
     }
-    expect(request.task.observers).toHaveLength(0);
+    expect(request.task.hsResources?.listeners).toHaveLength(0);
+    expect(then).toHaveBeenCalledTimes(1);
     const [pending] = useTransition();
     expect(() => createRoot(() => { createResource(() => { throw new Error('load failed'); }); })).toThrow('load failed');
     expect(pending()).toBe(false);
   });
 
-  it('adopts the first resolution and runs sibling handlers before their descendants', () => {
-    const parent = deferred();
-    const child = deferred();
-    const seen: unknown[] = [];
-    hsThen(hsThen(parent.task, value => { seen.push(value); }), () => seen.push('child'));
-    hsThen(parent.task, () => seen.push('sibling'));
-    parent.resolve(child.task);
-    parent.reject('late');
-    child.resolve('first');
-    expect(seen).toEqual(['first', 'sibling', 'child']);
+  it('keeps delivering a shared result when its first listener unmounts a sibling', () => {
+    const request = deferred();
+    const seen: string[] = [];
+    function mount(name: string) {
+      return createRoot(dispose => {
+        const [result] = createResource(() => request.task);
+        createEffect(() => {
+          if (!result()) return;
+          seen.push(name);
+          if (name === 'first') closeSecond();
+        });
+        return dispose;
+      });
+    }
+    const closeFirst = mount('first');
+    const closeSecond = mount('second');
+    const closeThird = mount('third');
+    request.resolve('ok');
+    expect(seen).toEqual(['first', 'third']);
+    expect(request.task.hsResources?.listeners).toHaveLength(0);
+    closeFirst();
+    closeThird();
   });
 
-  it('runs a sequential loop without growing the JavaScript stack', () => {
-    let count = 0;
-    const result = hsSequential(Array.from({ length: 5000 }, (_, i) => i), () => hsResolved(++count));
-    expect(result.settled).toBe(true);
-    expect(result.failed).toBe(false);
-    expect(count).toBe(5000);
+  it('adopts the result of an async fetcher and ignores its late rejection after disposal', async () => {
+    const [pending] = useTransition();
+    const [key, setKey] = createSignal(1);
+    const root = createRoot(dispose => {
+      const [item] = createResource(key, async n => {
+        const id = await Promise.resolve(n);
+        if (id === 2) throw new Error('closed');
+        return id;
+      });
+      return { item, dispose };
+    });
+    expect(pending()).toBe(true);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(root.item()).toBe(1);
+    expect(pending()).toBe(false);
+    setKey(2);
+    expect(pending()).toBe(true);
+    root.dispose();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(root.item()).toBe(1);
+    expect(pending()).toBe(false);
   });
 
   it('keeps callable response factories and static helpers local to each catalog environment', () => {
@@ -155,13 +188,14 @@ describe('Solid project lifetimes', () => {
     expect(second.json({ id: 3 }).body).toBe('{"id":3}');
   });
 
-  it('lets cloned responses be consumed independently and rejects a second read', () => {
-    type Response = { body: string; bodyUsed: boolean; clone: () => Response; json: () => unknown };
+  it('lets cloned responses be consumed independently and rejects a second read', async () => {
+    type Response = { body: string; bodyUsed: boolean; clone: () => Response; json: () => HsPromise<unknown> };
     const response = hsWebApi<Response>('Response', ['{"total":2}']);
     const copy = response.clone();
     expect(hsTakeText(response)).toBe('{"total":2}');
     expect(() => hsTakeText(response)).toThrow();
     expect(() => response.clone()).toThrow();
-    expect(copy.json()).toMatchObject({ settled: true, value: { total: 2 } });
+    await expect(copy.json()).resolves.toEqual({ total: 2 });
+    await expect(copy.json()).rejects.toMatchObject({ message: 'Body already consumed' });
   });
 });
