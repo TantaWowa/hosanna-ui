@@ -56,9 +56,19 @@ launches and their simulator CI suites have been removed.
 
 ## Solid TSX
 
-Open **Data → Solid TSX** and press OK. A Hosanna button increments the
-signal in [Counter.tsx](solid/Counter.tsx). Its typed child updates the
-SceneGraph label and progress bar. Run the same check from the repository root.
+Open **Data → Solid TSX** or launch with
+`defaultSpringboardRig=Solid%20TSX&contentId=Lakeview`. The hosted
+[Counter](solid/Counter.tsx) shows the launch title and a timer confirmation.
+Press **OK** once to update its typed child and request a resource title.
+**Right** covers the screen and **OK** returns with the same count.
+**Left** opens a Hosanna dialog. Close it with **OK**.
+
+Press **Play** to start another request and dismiss the screen. Select
+**Open fresh screen** before the second request settles. After four seconds
+the fresh screen should still show the launch title and zero. **Back** shows
+the event totals, including two releases and one applied update.
+
+Run the focused emulator journey from the repository root.
 
 ```bash
 npm --prefix test/rigs run test:journeys:web -- scenegraph/solid-tsx.test.ts

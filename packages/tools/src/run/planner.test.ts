@@ -21,6 +21,24 @@ describe('run planner', () => {
     fs.writeFileSync(filePath, JSON.stringify(value, null, 2), 'utf8');
   }
 
+  it('uses only the hosted screen await option for both Roku build paths', async () => {
+    const { createRunPlan } = await import('./planner');
+    const args = (outputRoot?: string) => createRunPlan({
+      cwd, argv: [], env: {}, flags: { platform: 'roku', target: 'device', buildOnly: true, outputRoot },
+    }).actions.find(action => action.type === 'hsc')?.args;
+    const generated = 'src-generated/solid/solid-project.json';
+    const transpileOptions = { enableAsyncAwait: true, deferPromiseCallbacks: true };
+    writeJson(generated, { transpileOptions });
+    expect(args()).not.toContain('--transpileOptions');
+    fs.writeFileSync(path.join(cwd, generated), 'unrelated');
+    expect(args()).not.toContain('--transpileOptions');
+    writeJson(generated, { generatedBy: 'hst generate:all', transpileOptions });
+    expect(args()).toContain('enableAsyncAwait:true');
+    expect(args('output')).toContain('enableAsyncAwait:true');
+    writeJson(generated, { generatedBy: 'hst generate:all', transpileOptions: {} });
+    expect(args()).not.toContain('--transpileOptions');
+  });
+
   it('creates a browser plan from Client3 style run config defaults', async () => {
     writeJson('.hosanna-tools/run.json', {
       schemaVersion: 1,
