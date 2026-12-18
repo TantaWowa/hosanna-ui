@@ -1085,6 +1085,13 @@ export class BaseApp extends BaseView<ViewState> implements IObserver {
     console.info('Starting Main Loop');
     this.isLoopRunning = true;
     hs_native_roku('return invalid'); // roku does not use intervals like this - the loop is run by main thread
+    if (!__ROKU__) {
+      const clock = this.timerService?.frameClock;
+      if (clock) {
+        clock.start();
+        return;
+      }
+    }
 
     const interval = 1000 / this.fps;
     //TODO need an interval service with the app framework.
@@ -1155,6 +1162,7 @@ export class BaseApp extends BaseView<ViewState> implements IObserver {
   stopLoop(): void {
     this.isLoopRunning = false;
     hs_native_roku('return invalid'); // roku does not use intervals like this - the loop is run by main thread
+    if (!__ROKU__) this.timerService?.frameClock?.stop();
     if (this.loopIntervalId !== undefined) {
       clearInterval(this.loopIntervalId);
       this.loopIntervalId = undefined;

@@ -1,0 +1,74 @@
+import { makeStructuredDataHandler } from '@roku-sdk/ts-core';
+import { RuntimeInterfaces } from '@roku-sdk/interfaces';
+import type { AnNodeRef, TmNodeRef, TmStringRef } from '@roku-sdk/interfaces/tm/v1';
+import { classes, createApp, intern, start } from './app';
+
+const noop = () => {};
+const sd = makeStructuredDataHandler();
+const registry = roku.getRuntimeSingleton(RuntimeInterfaces.Registry);
+let owner: AnNodeRef | undefined;
+let active: ReturnType<typeof start> | undefined;
+let pending: string[] = [];
+
+function dispose() {
+  owner = undefined;
+  active?.dispose();
+  active = undefined;
+  pending = [];
+}
+
+function attach(anchor: AnNodeRef) {
+  dispose();
+  owner = anchor;
+  registry.then(value => {
+    if (owner !== anchor) return;
+    active = start(anchor, {
+      app: roku.getRuntimeSingletonSync(RuntimeInterfaces.AppInfo),
+      device: roku.getRuntimeSingletonSync(RuntimeInterfaces.DeviceInfo),
+      metrics: roku.getRuntimeSingletonSync(RuntimeInterfaces.FontMeasureApi),
+      registry: value,
+    }, classes, createApp);
+    for (const input of pending.splice(0)) active.input(input);
+  }).catch((error: Error) => console.error('HS_JS_INIT_ERROR ' + String(error)));
+}
+
+function change(anchor: AnNodeRef, ref: TmNodeRef, name: TmStringRef, value?: unknown) {
+  if (anchor === owner) active?.changed(ref, name, value);
+}
+
+roku.Setup.initApiObject({
+  anchorNode: {
+    createAnchorNode: (_, anchor) => attach(anchor),
+    removeAnchorNode: (anchor) => { if (owner === anchor) dispose(); },
+    removeAllAnchorNodes: dispose,
+    updateAnchorNodePropString: (anchor, _, data) => {
+      if (anchor !== owner || !data) return;
+      if (active) active.input(data);
+      else pending.push(data);
+    },
+    updateAnchorNodePropInt: noop, updateAnchorNodePropBool: noop, updateAnchorNodePropFloat: noop,
+    updateAnchorNodePropArray: noop, updateAnchorNodePropObject: noop,
+    registerAnchorNodeEventListener: noop, unregisterAnchorNodeEventListener: noop,
+  },
+  structuredData: sd,
+  treeManipulation: {
+    onNodeNullFieldChange: change, onNodeBoolFieldChange: change, onNodeIntFieldChange: change,
+    onNodeFloatFieldChange: change, onNodeStringFieldChange: change,
+    onNodeObjectFieldChange: (anchor, ref, name, data) => change(anchor, ref, name, sd.getObject(data)),
+    onNodeArrayFieldChange: (anchor, ref, name, data) => change(anchor, ref, name, sd.getArray(data)),
+  },
+});
+roku.Transaction.setErrorCallback?.((ref, count) => {
+  const tx = roku.Transaction;
+  for (let i = 0; i < count; i++) {
+    console.error('HS_TX_ERROR ' + tx.getErrorNodeId?.(ref, i) + '.' + tx.getErrorPropName?.(ref, i) +
+      ' ' + tx.getErrorMessage?.(ref, i));
+  }
+});
+const declare = roku.ComponentDeclarationApi;
+const name = intern('HosannaRenderer');
+declare.declareComponent(name, intern('Group'));
+declare.addStringField(name, intern('incoming'), false, false);
+declare.addStringField(name, intern('outgoing'), false, true);
+declare.commit();
+console.log('HS_JS_READY');
