@@ -1045,6 +1045,22 @@ function resolveAppConfigCompilerSettings(options: {
   };
 }
 
+// A generated hosted screen can opt into HSC's await scheduler. Do not
+// apply other options from the standalone anchor manifest to a Hosanna app.
+function solidAwaitArgs(cwd: string): string[] {
+  const file = path.join(cwd, 'src-generated/solid/solid-project.json');
+  if (!fs.existsSync(file)) return [];
+  try {
+    const screen = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (screen?.generatedBy === 'hst generate:all' && screen.transpileOptions?.enableAsyncAwait === true) {
+      return ['--transpileOptions', 'enableAsyncAwait:true'];
+    }
+  } catch {
+    // An unrecognized file is not a generated screen manifest.
+  }
+  return [];
+}
+
 function createActions(cwd: string, resolved: RunPlanResolved, allowProfileInProd: boolean): RunPlanAction[] {
   if (resolved.isolation) {
     return createIsolatedBuildActions(cwd, resolved, allowProfileInProd);
@@ -1093,7 +1109,7 @@ function createActions(cwd: string, resolved: RunPlanResolved, allowProfileInPro
       actions.push({
         type: 'hsc',
         command: resolveCompilerCommand(cwd),
-        args: ['--project', resolved.hscProject ?? 'platforms/hsconfig-roku.json'],
+        args: ['--project', resolved.hscProject ?? 'platforms/hsconfig-roku.json', ...solidAwaitArgs(cwd)],
       });
       if (resolved.appConfigCompiler?.enabled === true) {
         actions.push({
@@ -1183,6 +1199,7 @@ function createIsolatedBuildActions(
     args: [
       '--project', resolved.hscProject ?? 'platforms/hsconfig-roku.json',
       '--outDir', isolation.compilerOutDir ?? '',
+      ...solidAwaitArgs(cwd),
     ],
     options: { outDir: isolation.compilerOutDir },
   });

@@ -235,7 +235,7 @@ export function generateSolidProject(entry: string, outDir: string, mode: 'proje
   // properties. Remember the callable keys for receivers in other modules.
   const methods = new Set<string>();
   function collectMethods(n: ts.Node) {
-    if (n.kind === ts.SyntaxKind.AsyncKeyword || ts.isAwaitExpression(n) || (ts.isIdentifier(n) && n.text === 'Promise')) {
+    if (n.kind === ts.SyntaxKind.AsyncKeyword || ts.isAwaitExpression(n) || (!screen && ts.isIdentifier(n) && n.text === 'Promise')) {
       needs.add('hosanna:async');
     }
     if (ts.isImportDeclaration(n) && ts.isStringLiteral(n.moduleSpecifier) && n.moduleSpecifier.text === '@roku-sdk/components') {
@@ -275,7 +275,7 @@ export function generateSolidProject(entry: string, outDir: string, mode: 'proje
       const target = resolveInput(path.resolve(path.dirname(file), spec));
       return { name: 'hsExport_' + moduleId(target).replace(/\W/g, '_'),
         path: './' + path.relative(path.dirname(module), moduleId(target)).replaceAll('\\', '/') };
-    }, protectBoot, file === root, methods);
+    }, protectBoot, file === root, methods, screen);
     generated.push({ name: (screen ? 'runtime/solid/' : 'app/') + module + '.ts', contents: body, signature: screen ? screenMarker : marker });
     for (const anchor of local) {
       const name = anchor.name;
@@ -291,15 +291,14 @@ export function generateSolidProject(entry: string, outDir: string, mode: 'proje
     start.push('function hsStopSolid(dispose: () => void): void { dispose(); }');
     generated.push({ name: 'entry.ts', contents: start.join('\n'), signature: '// hs:no-module\n' + marker });
   }
-  // Promise callbacks, resource requests and await all share the compiler's queue.
-  if (needs.has('hosanna:resources') || needs.has('hosanna:fetch')) needs.add('hosanna:async');
+  // Standalone anchors need a scheduler. Hosted screens use the existing BaseApp
+  // TimerService and must not change how the rest of the app settles HsPromise.
+  if (screen && needs.has('hosanna:fetch')) throw new Error(root + ': Hosted Solid fetch requires an app-provided request');
+  if (!screen && (needs.has('hosanna:resources') || needs.has('hosanna:fetch'))) needs.add('hosanna:async');
   const asyncRuntime = needs.has('hosanna:async');
-  if (screen && asyncRuntime) {
-    throw new Error(root + ': Solid async operations require host support for the HSC promise queue');
-  }
   const manifest = { files: generated.map(file => file.name), inputs: [...inputs.keys()].map(name => path.relative(sourceDir, name)),
     anchors, xml: [...xml], requires: [...needs].sort(),
-    transpileOptions: asyncRuntime ? { enableAsyncAwait: true, deferPromiseCallbacks: true } : {} };
+    transpileOptions: asyncRuntime ? { enableAsyncAwait: true, ...(!screen && { deferPromiseCallbacks: true }) } : {} };
   for (const anchor of anchors) generated.push({ name: anchor.name + '.xml', contents: anchorXml(anchor, asyncRuntime), signature: xmlMarker });
   generated.push({ name: screen ? screenManifest : 'solid-project.json',
     contents: JSON.stringify({ generatedBy: screen ? 'hst generate:all' : 'hst generate:solid', ...manifest }, undefined, 2) });

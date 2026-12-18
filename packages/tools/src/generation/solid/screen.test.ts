@@ -49,6 +49,34 @@ describe('opt-in Solid screen generation', () => {
     expect(readFileSync(component, 'utf8')).toContain('Changed');
   });
 
+  it('allows typed resources and app timers without an anchor, global scope or standalone queue', () => {
+    writeFileSync(entry, `let mounts = 0;
+      export const Counter: Component<{ load: () => Promise<string> }> = props => {
+        mounts++;
+        const [title] = request(props.load);
+        setTimeout(() => {}, 10);
+        return <label text={title.loading ? "Waiting" : title()} />;
+      };
+      import { createResource as request, type Component } from '@roku-sdk/solid';`);
+    generate();
+    const runtime = readFileSync(join(out, 'runtime/solid/Counter.ts'), 'utf8');
+    const report = JSON.parse(readFileSync(join(out, 'solid/solid-project.json'), 'utf8'));
+    expect(runtime).toContain('createResource as request');
+    expect(runtime).toContain('hsResourceField(title, "loading")');
+    expect(runtime).toContain('@hs-src/hosanna-solid/host');
+    expect(runtime).not.toMatch(/hsSharedCell|hsSetAppScope|hsSolidInitAsync/);
+    expect(report.transpileOptions).toEqual({});
+    expect(report.anchors).toEqual([]);
+    expect(report.requires).toContain('hosanna:resources');
+  });
+
+  it('enables compiled await without changing ordinary BaseApp promise timing', () => {
+    writeFileSync(entry, 'export async function load() { return await Promise.resolve(3); }');
+    generate();
+    const report = JSON.parse(readFileSync(join(out, 'solid/solid-project.json'), 'utf8'));
+    expect(report.transpileOptions).toEqual({ enableAsyncAwait: true });
+  });
+
   it('leaves ordinary projects alone', () => {
     rmSync(join(project, 'hosanna.json'));
     expect(loadEffectiveRegistry(project).extraFolders).not.toContain('src/hosanna-solid');
@@ -124,8 +152,7 @@ describe('opt-in Solid screen generation', () => {
     [counter.replace('value={count()}', 'value="wrong"'), /Counter\.tsx:6:\d+.*TS2322.*number/],
     [counter.replace('createSignal(props.initial)', "createSignal<number>('bad')"), /Counter\.tsx:5:\d+.*TS2345/],
     [counter.replace('createSignal }', 'createSignal, createComputed }'), /Counter\.tsx:1:\d+.*Unsupported.*createComputed/],
-    [counter.replace('createSignal }', 'createSignal, createResource }'), /Counter\.tsx:1:\d+.*Unsupported.*createResource/],
-    ['export async function load() { return 3; }', /Counter\.tsx.*async.*host/],
+    ["export const load = () => fetch('https://example.org');", /Counter\.tsx.*fetch/],
     ["import 'unavailable';\n" + counter, /Counter\.tsx:1:\d+.*Unsupported.*unavailable/],
     ["import { useModal } from '@roku-sdk/navigation';\n" + counter, /Counter\.tsx:1:\d+.*Unsupported.*navigation/],
     ["import * as sdk from '@roku-sdk/solid';\n" + counter, /Counter\.tsx:1:\d+.*named/],

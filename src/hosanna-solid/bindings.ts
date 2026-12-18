@@ -26,6 +26,8 @@ export function useUiResolution() {
 }
 
 export function useLaunchConfig() {
+  const hosted = contextValue<{ screen: { launchArgs: Props } }>('hosanna');
+  if (hosted) return { launchParams: () => hosted.screen.launchArgs };
   const scope = hsAppScope();
   const [launchParams, update] = createSignal<Props>({});
   if (scope) {
@@ -186,6 +188,12 @@ export function hsClearInterval(timer: ISGNNode): void {
 }
 
 function requestFocus(node: ISGNNode) {
+  const hosted = contextValue<{ requestFocus: (node: ISGNNode) => void }>('hosanna');
+  if (hosted) {
+    const focus = hosted.requestFocus;
+    focus(node);
+    return;
+  }
   // Roku calls the parent Scene's init after its children. Defer through one SG tick.
   const timer = hsSetTimeout(() => { node.setFocus(true); }, 1);
   const host = contextValue<ISGNNode>('host');
