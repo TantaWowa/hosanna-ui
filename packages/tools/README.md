@@ -205,6 +205,40 @@ the new page and restore it on return. The focus boundary handles keys
 first, then the screen's `onKey` and the surrounding Hosanna view.
 `onPress` and `bubble` are also available.
 
+### Hosted FlexGrid shelves
+
+For standard shelves in a `SolidScreen`, install the matching grid types.
+Use `@roku-sdk/flex-grid@3.5.0` in place of `2.20.0` for SDK examples that
+resolve the grid to 3.x. Keep the other Roku packages at 2.20.0.
+
+```sh
+npm install --save-dev --save-exact @roku-sdk/flex-grid@2.20.0 @roku-sdk/rsg-ts@2.20.0 @roku-sdk/navigation@2.20.0
+```
+
+Keep the SDK's `createFlexGrid` or `defineFlexGrid` call. Supply a stable
+`focusId` under `RootFocusBoundary`. A single Hosanna CollectionView handles
+movement, scrolling and cell recycling. Fixed and floating axes, per-row
+sizes, column counts and gaps, template selection, a single focus highlight,
+loading rows, selection, extra keys and edge callbacks are supported.
+Use `rows` or `updateRows` to deliver data and `jumpTo` to move the existing
+handle. An undefined row displays loading cells. A loaded empty row is hidden.
+A deferred jump waits for data unless `allowJumpOnEmpty` is set. Moving focus
+with the remote cancels the pending jump. Use `setNumRows` to resize the grid.
+
+Hosanna starts a held direction after **500 ms**. Requesting a different
+`smoothScrollConfig.holdDelay` logs a warning in development. Production
+builds strip console warnings and keep the same 500 ms threshold.
+The grid maps `msPerStep` to the CollectionView fast scroll duration. Native easing and input timing
+still apply. The Roku emulator supports fixed-size highlight tweens and
+requires a physical Roku to check animated size changes.
+
+Choose geometry and strategies at mount. Hosted grids reject nested grids
+and key delegates, shared pools, buffer overrides, custom strategies, custom
+plugins, multiple highlights, `captureKeyPress`, viewport debugging,
+per-column widths, non-top alignment, `hideOnSmoothScroll`, custom easing and
+imperative geometry changes. To use other SDK plugins or nested layouts, keep
+the app on the standalone path.
+
 For a custom SceneGraph host, `hsMount` from
 `@hs-src/hosanna-solid/bindings` still returns a disposer. Standalone Roku
 anchors use `generate:solid` or `generate:solid --project`.

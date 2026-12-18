@@ -3,5 +3,6 @@ import { Navigation } from './Navigation';
 import { Cells } from './Cells';
 import { Tabs } from './Tabs';
 import { RowFocus } from './RowFocus';
+import { Shelves } from './Shelves';
 
-export { Counter, Navigation, Cells, Tabs, RowFocus };
+export { Counter, Navigation, Cells, Tabs, RowFocus, Shelves };

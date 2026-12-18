@@ -28,6 +28,8 @@
   },
   "devDependencies": {
     "@roku-sdk/components": "2.20.0",
+    "@roku-sdk/flex-grid": "3.5.0",
+    "@roku-sdk/rsg-ts": "2.20.0",
     "@roku-sdk/solid": "2.20.0",
     "@tantawowa/hosanna-tools": "5.1.1",
     "@types/crypto-js": "^4.2.2",
