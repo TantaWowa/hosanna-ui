@@ -1551,6 +1551,25 @@ See **`.cursor/rules/hosanna-debugger-mcp.mdc`** section 16 for full workflow pa
 
 After `configure_roku_device` + `connect_roku_logs`: `get_roku_logs`, `get_roku_errors`, `search_roku_logs`, `send_debugger_command`, `take_screenshot`, etc. See `docs/remote-debugger.md`.
 
+### Poster still loading after Roku Instant Resume
+
+Trace the URI across system suspend and resume. Seeing the same pooled node
+twice does not tell you whether its request survived.
+
+- **Released and rebound.** For example, an `Image` that hibernates clears
+  `renderer.uri` on release and reapplies `imageUri` on wake. Verify both writes
+  before suggesting extra recovery.
+- **Retained.** For example, a slideshow may keep a Poster bound to a pending
+  URL. For managed fragments, check the scene calls the two
+  `ViewFragmentProvider` hooks. For a renderer-owned Poster, check that suspend
+  saves and clears only a loading HTTP(S) URI and resume restores it once if
+  still empty. Rebinding or releasing the renderer discards pending state.
+
+Compare OK in **Poster Wake** (collection navigation) with Home and resume
+(system lifecycle). Only the second should restart the held photo request.
+See [Image examples](../../../website/docs/ui-and-interaction-image.mdx#roku-instant-resume)
+and the [fixture instructions](../../../rigs/README.md#poster-wake).
+
 ---
 
 ## Common flows (concise)

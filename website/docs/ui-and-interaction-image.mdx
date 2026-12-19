@@ -43,6 +43,84 @@ Image({
 
 Retries apply to failed or stuck loads. `retryCount: 0` disables them.
 
+## Roku Instant Resume
+
+A remote Poster can stay in `loading` after system resume. To decide whether
+your component needs recovery, trace what happens to its **URI binding** across
+suspend and resume. The node pool can return the same native node in both cases.
+
+### A view releases and rebinds its Poster
+
+Use the standard `Image` when a view just needs to show a photo.
+
+```ts
+Image({ imageUri: photoUrl, width: 640, height: 360 })
+```
+
+When the app hibernates this view, `ImageView.onReleaseRenderer()` clears
+`renderer.uri` before returning the Poster to the pool. On wake, the view
+acquires a renderer and `render()` assigns `imageUri` again. That assignment
+starts a fresh load even if the pool returns the same Poster. This path
+already handles the interrupted binding. Check that the view actually
+participates in `hibernateView()` and `wakeView()` before relying on it.
+
+### A custom renderer retains its Poster
+
+A slideshow might keep its native Posters attached while the app is suspended.
+If a request was still loading, the same URI can remain bound without a new
+request on resume. First check who owns the binding.
+
+- For visible fragments managed by `ViewFragmentProvider`, the default Roku
+  scene already calls `suspendLoadingPosters()` and `resumeLoadingPosters()`.
+  A custom scene can call these hooks before hibernating and after waking its
+  views. Avoid a second recovery path for the same Posters.
+- For a Poster the renderer owns directly, save and clear a pending remote
+  URI on system suspend. Restore it once on system resume if the binding
+  still belongs to the same item. Leave ready, failed and local images alone.
+
+The following methods belong inside a custom renderer with one retained
+`poster: ISGNPoster`. Import `ISGNPoster` and `SGImageLoadStatus` from
+`@hs-src/hosanna-bridge-targets/common/sg-api`. Call these example methods
+from the app's system handlers. They are not automatic view callbacks.
+
+```ts
+private pendingUri?: string;
+
+suspendPhoto(): void {
+  const poster = this.poster;
+  const uri = poster.uri;
+  if (poster.loadStatus !== SGImageLoadStatus.Loading) return;
+  if (!uri || (!uri.startsWith('https://') && !uri.startsWith('http://'))) return;
+
+  this.pendingUri = uri;
+  poster.uri = '';
+}
+
+resumePhoto(): void {
+  const uri = this.pendingUri;
+  this.pendingUri = undefined;
+  if (uri && this.poster.uri === '') this.poster.uri = uri;
+}
+
+bindPhoto(uri: string): void {
+  this.pendingUri = undefined;
+  this.poster.uri = uri;
+}
+```
+
+Use `bindPhoto()` for every item change, including a new item with an empty
+URI. Clear `pendingUri` before releasing the renderer as well. For multiple
+Posters, keep separate pending state for each binding. No retry timer is needed.
+
+### Check the behavior on Roku
+
+In the **Poster Wake** rig, use the controlled fixture described in
+`rigs/README.md`. It holds the first request for photo 2. Press OK to
+hibernate and wake the collection. Ordinary navigation should leave the
+request alone. Then press Home and reopen the retained app with Instant
+Resume enabled. The server should receive a second request for photo 2
+and the rig should show four ready images.
+
 ## `pkg:/` and `@res`
 
 Develop this behavior in the web simulator and validate its native implementation on Roku.
