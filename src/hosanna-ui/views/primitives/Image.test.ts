@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, expect, beforeEach, beforeAll, vi } from 'vitest';
+import { NodePool } from '../../lib/NodePool';
 import { ImageView } from './Image';
 import { SGImageLoadDisplayMode, SGImageLoadStatus } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { prepareUITestEnv } from '../../lib/test-utils';
@@ -30,6 +31,7 @@ describe('ImageView', () => {
           }
           if (key === 'nodePool') {
             return {
+              bindPosterUri: (poster: any, uri: string) => { poster.uri = uri; },
               get: vi.fn().mockReturnValue({
                 observeField: vi.fn(),
                 observeFieldScoped: vi.fn(),
@@ -146,6 +148,30 @@ describe('ImageView', () => {
 
       expect(mockRenderer.observeFieldScoped).toHaveBeenCalledWith('loadStatus', expect.any(Function));
     });
+  });
+
+  it('keeps a retained Image empty when rebound during system suspend', () => {
+    const pool = new NodePool();
+    const posterStub: any = {
+      subtype: () => 'Poster', Keys: () => [], mount: vi.fn(), div: {},
+      observeFieldScoped: vi.fn(), update: (s: object) => Object.assign(posterStub, s)
+    };
+    pool['holder'].createChild = vi.fn().mockReturnValue(posterStub);
+    imageView.nodePool = pool;
+    imageView.renderer = (imageView as any).createRenderer();
+    const url = 'https://example.org/replaced.jpg';
+    imageView.setState({ imageUri: url });
+    imageView.render({});
+    expect(imageView.renderer!.uri).toBe(url);
+    posterStub.loadStatus = SGImageLoadStatus.Loading;
+    pool.suspendLoadingPosters();
+    expect(imageView.renderer!.uri).toBe('');
+    imageView.setState({ imageUri: '' });
+    imageView.render({});
+    expect(imageView.imageUri).toBe('');
+    expect(imageView.renderer!.uri).toBe('');
+    pool.resumeLoadingPosters();
+    expect(imageView.renderer!.uri, 'retained image after resume').toBe('');
   });
 
   describe('render method', () => {

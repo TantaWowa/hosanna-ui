@@ -233,6 +233,20 @@ slide B. Use a Roku package with `sdk_instant_resume=1` and the default scene.
    through `nodePool.bindPosterUri`. After resume, Right should show an
    empty slide and the server should see no second request for B.
 
+For a physical standby run, start the same rig, press OK, then leave the
+device idle until its native screensaver starts and the Roku reports automatic
+standby. Use the Roku remote to wake and reopen the retained rig. Record the
+power states and post-wake artwork before pressing Right to show B. Press Up
+to scroll to the last four photos, then Up again to return to the first four.
+The rig samples the expected URI at each index and logs its mismatch count.
+Repeat the full idle/wake cycle on a physical Roku. The request may finish or
+time out before standby if the device's screensaver delay exceeds the fixture
+hold; record the observed load states. For a controlled pending request at
+screensaver entry, set the launch argument `posterWakeScreensaverDelay` to the
+configured screensaver delay (`1min`, `5min`, or `10min`). OK schedules a new
+pair of held requests 15 seconds before that deadline, using fresh fixture
+run names without further remote input.
+
 Stop the server with Ctrl+C. Custom scenes should call
 `suspendLoadingPosters()` on the view fragment provider and node pool before
 hibernating views on system suspend, then `resumeLoadingPosters()` on both

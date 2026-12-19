@@ -173,6 +173,35 @@ describe('ViewFragmentProvider Tests', () => {
     (globalThis as typeof globalThis & { __ROKU__?: boolean }).__ROKU__ = undefined;
   });
 
+  it('restores a pending static logo after a caption-only update during system suspend', () => {
+    const url = 'https://example.org/logo.png';
+    appConfig.setConfig({
+      card: {
+        views: {
+          base: [{ id: 'logo', subType: 'Poster', uri: url }, { id: 'caption', subType: 'Label', text: '' }],
+          normal: {},
+        },
+        _dataMap: { view: {}, data: { caption: { text: 'title' } }, fn: {} },
+      } as IFragmentStyle,
+    });
+    const fragment = viewProvider.getViewFragmentByStyleKey('card');
+    fragment.view.visible = true;
+    const logo = fragment.viewsById.logo as any;
+    const caption = fragment.viewsById.caption as any;
+    caption.setField = (field: string, value: string) => { caption[field] = value; };
+    applyDataMap(fragment, { title: 'old' });
+    expect(caption.text).toBe('old');
+    expect(logo.uri).toBe(url);
+    expect(fragment.posterResetEntries?.[0].staticUri).toBe(url);
+    logo.loadStatus = 'loading';
+    viewProvider.suspendLoadingPosters();
+    expect(logo.uri).toBe('');
+    applyDataMap(fragment, { title: 'updated' });
+    expect(caption.text).toBe('updated');
+    viewProvider.resumeLoadingPosters();
+    expect(logo.uri, 'unmodified logo after resume').toBe(url);
+  });
+
   describe('Roku system suspend and resume', () => {
     // The SG mock uses the style's child objects directly. Allocate one per instance.
     let nextStyle: number;

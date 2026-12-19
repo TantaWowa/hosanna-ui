@@ -27,6 +27,11 @@ export class PosterWakeRigView extends BaseExampleScreenView<ViewState> {
   private started = 0;
   private controlled = false;
   private slideBase = '';
+  private photoUrls: string[] = [];
+  private photoOffset = 0;
+  private idleDelayMs = 0;
+  private idleTimer?: ReturnType<typeof setTimeout>;
+  private fixtureBase = '';
   private slideA?: ISGNPoster;
   private slideB?: ISGNPoster;
   private recycleOnClear = false;
@@ -40,12 +45,22 @@ export class PosterWakeRigView extends BaseExampleScreenView<ViewState> {
     const app = AppUtils.resolve<{ launchArgs?: Record<string, string> }>('app', false);
     const fixture = app?.launchArgs?.posterWakeBase;
     this.controlled = !!fixture;
+    this.fixtureBase = fixture || '';
+    const saverDelay = app?.launchArgs?.posterWakeScreensaverDelay;
+    if (saverDelay === '1min') this.idleDelayMs = 45000;
+    if (saverDelay === '5min') this.idleDelayMs = 285000;
+    if (saverDelay === '10min') this.idleDelayMs = 585000;
     const base = fixture || 'https://picsum.photos';
     this.slideBase = base;
     if (fixture) this.slideBase += '-slides';
     const items = [];
-    for (const id of PHOTO_IDS) {
-      items.push({ id, imageUrl: `${base}/id/${id}/512/608` });
+    // Three pages use different ordering so recycled cells must bind new artwork.
+    for (let index = 0; index < 12; index++) {
+      const page = Math.floor(index / PHOTO_IDS.length);
+      const id = PHOTO_IDS[(index + page) % PHOTO_IDS.length];
+      const imageUrl = `${base}/id/${id}/512/608`;
+      this.photoUrls.push(imageUrl);
+      items.push({ id: 'photo-' + index, imageUrl });
     }
     this.dataSource.appendRows([{ id: 'photos', settingsKey: 'rows.posterWake', data: {}, items }]);
   }
@@ -66,7 +81,7 @@ export class PosterWakeRigView extends BaseExampleScreenView<ViewState> {
         ]).size(1780, 540).translation([88, 270]),
         Label({ text: 'Slideshow  /  Left or Right', fontKey: '~theme.fonts.text-regular-24', width: 460, height: 42 }).translation([1130, 70]),
         Label({ text: this.slideStatus, fontKey: '~theme.fonts.text-regular-24', width: 490, height: 46 }).translation([1130, 120]),
-        Label({ text: 'Down arms empty rebind', fontKey: '~theme.fonts.text-regular-24', width: 480, height: 42 }).translation([1130, 180]),
+        Label({ text: 'Down: empty rebind / Up: scroll', fontKey: '~theme.fonts.text-regular-24', width: 480, height: 42 }).translation([1130, 180]),
         Rectangle({ width: 1704, height: 2, color: '#354860' }).translation([108, 838]),
         Label({ id: 'posterWakeResult', text: this.result, fontKey: '~theme.fonts.heading-32', color: this.accent, width: 1700, height: 62 }).translation([108, 864]),
         Label({ text: 'Source   /   Lorem Picsum     /     Native Poster load status', fontKey: '~theme.fonts.text-regular-24', color: '#90A8C3', width: 1700, height: 42 }).translation([108, 946]),
@@ -79,6 +94,15 @@ export class PosterWakeRigView extends BaseExampleScreenView<ViewState> {
     if (event.isKeyPress && event.key === Key.Ok) {
       event.preventDefault = true;
       this.cycle();
+    } else if (event.isKeyPress && event.key === Key.Up) {
+      const collection = this.getSubView<CollectionViewView>(COLLECTION_ID, true);
+      if (collection && this.sampleTimer === undefined) {
+        event.preventDefault = true;
+        this.photoOffset = this.photoOffset === 0 ? 8 : 0;
+        collection.scrollToRow(0, this.photoOffset, true);
+        this.started = HsDate.now();
+        this.sampleTimer = setTimeout(() => this.sample(), 1500);
+      }
     } else if (event.isKeyPress && this.slideA && this.slideB) {
       if (event.key === Key.Down && this.slideB.loadStatus === SGImageLoadStatus.Loading) {
         event.preventDefault = true;
@@ -154,6 +178,22 @@ export class PosterWakeRigView extends BaseExampleScreenView<ViewState> {
     console.info('[PosterWake] Collection hibernated and woken');
     this.started = HsDate.now();
     this.sampleTimer = setTimeout(() => this.sample(), 250);
+    if (this.fixtureBase && this.idleDelayMs > 0 && this.idleTimer === undefined) {
+      this.idleTimer = setTimeout(() => this.startPendingBeforeStandby(), this.idleDelayMs);
+    }
+  }
+
+  // Optional fixture timing: start new requests without a remote key just
+  // before the configured native screensaver deadline.
+  private startPendingBeforeStandby(): void {
+    this.idleTimer = undefined;
+    if (!this.slideB) return;
+    const collectionUri = this.fixtureBase + '-late/id/1018/512/608';
+    this.photoUrls[1] = collectionUri;
+    const item = { id: 'photo-1', imageUrl: collectionUri };
+    this.dataSource.updateItem('photos', 1, item, true);
+    this.nodePool.bindPosterUri(this.slideB, this.fixtureBase + '-late-slides/id/1018/512/608');
+    console.info('[PosterWake] Started late pending requests');
   }
 
   // Observe the native nodes only. The rig never assigns a second URI.
@@ -164,16 +204,20 @@ export class PosterWakeRigView extends BaseExampleScreenView<ViewState> {
     let ready = 0;
     let loading = 0;
     let failed = 0;
-    for (let i = 0; i < PHOTO_IDS.length; i++) {
+    let mismatches = 0;
+    for (let i = this.photoOffset; i < this.photoOffset + PHOTO_IDS.length; i++) {
       const cell = collection.getCellForIndex(0, i) as DynamicCell | undefined;
       const poster = cell?.viewFragment?.viewsById.photo as ISGNPoster | undefined;
-      if (poster?.loadStatus === SGImageLoadStatus.Ready) ready++;
+      if (poster?.loadStatus === SGImageLoadStatus.Ready) {
+        ready++;
+        if (poster.uri !== this.photoUrls[i]) mismatches++;
+      }
       if (poster?.loadStatus === SGImageLoadStatus.Loading) loading++;
       if (poster?.loadStatus === SGImageLoadStatus.Failed) failed++;
     }
     this.showSlideStatus();
     const seconds = Math.floor((HsDate.now() - this.started) / 1000);
-    const complete = ready === PHOTO_IDS.length;
+    const complete = ready === PHOTO_IDS.length && mismatches === 0;
     const slidesReady = this.slideA?.loadStatus === SGImageLoadStatus.Ready &&
       (this.slideB?.loadStatus === SGImageLoadStatus.Ready || (this.recycled && this.slideB?.uri === ''));
     const done = (complete && slidesReady) || seconds >= 12;
@@ -181,7 +225,7 @@ export class PosterWakeRigView extends BaseExampleScreenView<ViewState> {
     this.accent = complete ? '#66E3BA' : done ? '#FF937B' : '#FFD072';
     this.result = `Wake +${seconds}s     /     ${counts}`;
     if (done) {
-      console.info('[PosterWake]', this.result, this.slideStatus);
+      console.info('[PosterWake]', this.result, this.slideStatus, 'offset', this.photoOffset, 'mismatched', mismatches);
     } else {
       this.sampleTimer = setTimeout(() => this.sample(), 500);
     }
@@ -189,6 +233,8 @@ export class PosterWakeRigView extends BaseExampleScreenView<ViewState> {
 
   override onUnmount(): void {
     if (this.sampleTimer !== undefined) clearTimeout(this.sampleTimer);
+    if (this.idleTimer !== undefined) clearTimeout(this.idleTimer);
+    this.idleTimer = undefined;
     this.sampleTimer = undefined;
     super.onUnmount();
   }
