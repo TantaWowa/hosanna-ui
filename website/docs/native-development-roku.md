@@ -9,6 +9,8 @@ description: Build, deploy, diagnose, and package a Hosanna Roku app.
 
 Use the Roku-shaped browser runtime for fast shared UI work, then validate on physical Roku hardware. The browser renderer cannot reproduce SceneGraph execution, device networking, memory pressure, packaging, or firmware behavior.
 
+If your app uses the Roku RSG SDK, see [Roku Solid screens in Hosanna](./native-development-roku-solid.md) for standalone generation, hosted screens, tabs and collection focus.
+
 ## Prerequisites
 
 - Enable developer mode by following Roku’s [developer setup guide](https://developer.roku.com/docs/developer-program/getting-started/developer-setup.md).

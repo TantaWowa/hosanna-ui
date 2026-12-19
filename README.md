@@ -129,6 +129,10 @@ Validate runtime changes with focused framework tests and the `rigs/`
 application or a real host app using `hst run`. Physical Roku sessions require a
 Device Deck reservation. Browser validation uses the Roku emulator.
 
+For on-device browsing experiments, [stage a separate Hermes developer build](docs/roku-hermes.md)
+with `hst roku:hermes`. It runs the UI in JavaScript and keeps the existing
+BrightScript Tasks. Regular Roku builds continue to use HSC.
+
 ## Roku Render Loop Selection
 
 Roku host apps choose the framework main loop at compile time with the boolean Hosanna Compiler build flag `ROKU_RENDER_LOOP_EVENT`.

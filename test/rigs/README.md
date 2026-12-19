@@ -7,7 +7,7 @@ source SDK.
 
 The canonical rig catalog is
 `rigs/src/hosanna-ui-examples/rigs/ExampleSpringboard.ts`. The semantic suite has
-43 journey files, 99 static declarations and 65 registered launch aliases. It
+44 journey files, 100 static declarations and 66 registered launch aliases. It
 covers controls, layouts, focus, collections, images, input, navigation,
 SceneGraph contracts, view-model binding and component-library assets. Conditional browser tests
 retain their existing target selection; platform-specific Apple and Android

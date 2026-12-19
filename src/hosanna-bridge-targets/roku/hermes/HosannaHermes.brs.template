@@ -1,0 +1,149 @@
+' Only used in a separately staged JavaScript package. The original Main,
+' Task XML, HSC scripts, configuration, resources and command handlers remain.
+sub init()
+    m.top.backgroundURI = ""
+    m.top.backgroundColor = "0x000000FF"
+    m.tasks = {}
+    m.services = {}
+    m.seq = 0
+end sub
+
+sub hosanna_app_init(args)
+    m.ui = m.top.createChild("HosannaRenderer")
+    m.ui.observeField("outgoing", "onRendererMessage")
+    m.top.mainCommand = { command: "UseSceneClock" }
+    info = createObject("roDeviceInfo")
+    hdmi = createObject("roHdmiStatus")
+    device = {
+        defaultFontSize: createObject("roSGNode", "Label").font.size
+        resolution: info.getUIResolution()
+        display: info.getDisplaySize()
+        name: info.getFriendlyName()
+        reducedmotion: info.hasFeature("reducedmotion")
+        resolutions: info.getSupportedGraphicsResolutions()
+        drm: info.getDrmInfoEx()
+        link: info.getLinkStatus()
+        guide: info.isAudioGuideEnabled()
+        hdcp: hdmi.isHdcpActive("2.2")
+        hevc: info.canDecodeVideo({ Codec: "hevc", Profile: "main", Level: "5.1" })
+        vp9: info.canDecodeVideo({ Codec: "vp9", Profile: "profile 0" })
+    }
+    files = {}
+    files.setModeCaseSensitive()
+    for each file in readHosannaMetadataPaths()
+        files[file] = readAsciiFile(file)
+    end for
+    toRenderer({ args: args, device: device, files: files, services: readHosannaServiceTypes() })
+end sub
+
+sub toRenderer(message)
+    if m.ui = invalid then return
+    m.seq++
+    message.seq = m.seq
+    m.ui.incoming = formatJson(message)
+end sub
+
+function onKeyEvent(key as string, pressed as boolean) as boolean
+    toRenderer({ key: key, pressed: pressed })
+    return true
+end function
+
+sub hs_app_tick()
+    ' Main may already have queued a tick before it processes UseSceneClock.
+end sub
+
+sub hs_onSystemEvent(event)
+    toRenderer({ system: event })
+end sub
+
+sub hs_onCurrentDesignResolutionChanged(resolution)
+    toRenderer({ resolution: resolution })
+end sub
+
+sub customSuspend(args)
+    toRenderer({ suspend: args })
+end sub
+
+sub customResume(args)
+    toRenderer({ resume: args })
+end sub
+
+sub onRendererMessage(event)
+    batch = parseJson(event.getData())
+    for each data in batch.messages
+        routeRendererMessage(data)
+    end for
+end sub
+
+sub routeRendererMessage(data)
+    if data.task <> invalid
+        routeTask(data)
+    else if data.service <> invalid
+        routeService(data)
+    else if data.beacon <> invalid
+        m.top.signalBeacon(data.beacon)
+    else if data.focus <> invalid
+        m.top.setFocus(data.focus)
+    else if data.mainCommand <> invalid
+        m.top.mainCommand = data.mainCommand
+    else if data.stats <> invalid
+        print "HS_JS_FRAME "; formatJson(data.stats)
+    end if
+end sub
+
+sub routeTask(message)
+    id = message.task
+    if message.control = "RUN"
+        task = createObject("roSGNode", "AsyncManagerTask")
+        task.id = id
+        task.functionName = "HosannaTask_execute"
+        task.observeField("event", "onTaskResult")
+        m.tasks[id] = task
+        task.control = "RUN"
+    else if message.control = "STOP"
+        task = m.tasks[id]
+        task.unobserveField("event")
+        task.control = "STOP"
+        m.tasks.delete(id)
+    else
+        m.tasks[id].command = message.command
+    end if
+end sub
+
+sub onTaskResult(event)
+    task = event.getRoSGNode()
+    if m.tasks[task.id] = invalid then return
+    if not m.tasks[task.id].isSameNode(task) then return
+    toRenderer({ task: task.id, event: event.getData() })
+end sub
+
+sub routeService(message)
+    id = message.service.toStr()
+    node = m.services[id]
+    if message.create <> invalid
+        m.services[id] = createObject("roSGNode", message.create)
+    else if message.method <> invalid
+        if message.doesExist("arg")
+            node.callFunc(message.method, message.arg)
+        else
+            node.callFunc(message.method)
+        end if
+    else if message.observe <> invalid
+        node.observeField(message.observe, "onServiceEvent")
+    else if message.unobserve <> invalid
+        node.unobserveField(message.unobserve)
+    else if message.global <> invalid
+        fields = {}
+        fields[message.global] = node
+        m.global.update(fields, true)
+    end if
+end sub
+
+sub onServiceEvent(event)
+    for each id in m.services
+        if m.services[id].isSameNode(event.getRoSGNode())
+            toRenderer({ service: id.toInt(), field: event.getField(), value: event.getData() })
+            exit for
+        end if
+    end for
+end sub
