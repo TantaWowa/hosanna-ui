@@ -1,10 +1,11 @@
+import { interruptedPosterUri, restorePosterUri } from '../../lib/PosterRecovery';
 import { applyFragmentFocusStyle, applyFragmentItemFocusStyle, applyFragmentRowFocusStyle, compileFragmentFocusStyle, statusOverridesFragmentFocusStyle } from '../../lib/FragmentFocusStyle';
 import { applyEffectStyle } from '../../lib/EffectStyle';
 import { IHosannaDevice } from '@hs-src/hosanna-bridge-core/api';
 import { inject } from '@hs-src/hosanna-bridge-core/decorators';
 import { FontManager } from '@hs-src/hosanna-bridge-lib/FontManager';
 
-import { ISGNGroup, ISGNScene, ISGNNode, ISGNPoster, SGImageLoadStatus } from '@hs-src/hosanna-bridge-targets/common/sg-api';
+import { ISGNGroup, ISGNScene, ISGNNode, ISGNPoster } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { IBaseCollectionViewRow } from '@hs-src/hosanna-list/CollectionViewAPI';
 import { JsonData } from '../../async/AsyncApi';
 import { IViewFragmentPoolBounds, ViewStatus } from '../../hosanna-api';
@@ -322,9 +323,8 @@ export class ViewFragmentProvider implements IViewFragmentProvider {
       if (!fragment.view.visible || !fragment.posterResetEntries) continue;
       for (const entry of fragment.posterResetEntries) {
         const poster = entry.poster as ISGNPoster;
-        if (poster.loadStatus !== SGImageLoadStatus.Loading) continue;
-        const uri = poster.uri;
-        if (!uri || (!uri.startsWith('https://') && !uri.startsWith('http://'))) continue;
+        const uri = interruptedPosterUri(poster);
+        if (!uri) continue;
         // Separate the two URI writes across the actual Roku suspension.
         if (!fragment.suspendedPosters) fragment.suspendedPosters = [];
         fragment.suspendedPosters.push({ poster, uri });
@@ -341,7 +341,7 @@ export class ViewFragmentProvider implements IViewFragmentProvider {
       fragment.suspendedPosters = undefined;
       if (!fragment.view.visible) continue;
       for (const request of pending) {
-        if (request.poster.uri === '') request.poster.uri = request.uri;
+        restorePosterUri(request.poster, request.uri);
       }
     }
   }

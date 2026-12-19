@@ -6,7 +6,7 @@ import { Key } from '@hs-src/hosanna-bridge-core/api';
 import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
 import { HsDate } from '@hs-src/hosanna-bridge-core/hs-date';
 import type { HsInputEvent } from '@hs-src/hosanna-bridge-lib/IFocusManager';
-import { ISGNPoster, SGImageLoadStatus } from '@hs-src/hosanna-bridge-targets/common/sg-api';
+import { ISGNGroup, ISGNPoster, SGImageLoadStatus } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { CollectionView, CollectionViewView } from '@hs-src/hosanna-list/CollectionView';
 import { CollectionViewDataSource } from '@hs-src/hosanna-list/CollectionViewDataSource';
 import { state, view } from '@hs-src/hosanna-ui/lib/decorators';
@@ -26,6 +26,12 @@ export class PosterWakeRigView extends BaseExampleScreenView<ViewState> {
   private sampleTimer: ReturnType<typeof setTimeout> | undefined;
   private started = 0;
   private controlled = false;
+  private slideBase = '';
+  private slideA?: ISGNPoster;
+  private slideB?: ISGNPoster;
+  private recycleOnClear = false;
+  private recycled = false;
+  @state private slideStatus = 'OK starts two slides';
   @state private result = 'Press OK to hibernate and wake the collection';
   @state private accent = '#8DC6FF';
 
@@ -35,6 +41,8 @@ export class PosterWakeRigView extends BaseExampleScreenView<ViewState> {
     const fixture = app?.launchArgs?.posterWakeBase;
     this.controlled = !!fixture;
     const base = fixture || 'https://picsum.photos';
+    this.slideBase = base;
+    if (fixture) this.slideBase += '-slides';
     const items = [];
     for (const id of PHOTO_IDS) {
       items.push({ id, imageUrl: `${base}/id/${id}/512/608` });
@@ -56,6 +64,9 @@ export class PosterWakeRigView extends BaseExampleScreenView<ViewState> {
           CollectionView({ id: COLLECTION_ID, dataSource: this.dataSource, width: 1780, height: 540, viewportHeight: 540 })
             .canReceiveFocus(false),
         ]).size(1780, 540).translation([88, 270]),
+        Label({ text: 'Slideshow  /  Left or Right', fontKey: '~theme.fonts.text-regular-24', width: 460, height: 42 }).translation([1130, 70]),
+        Label({ text: this.slideStatus, fontKey: '~theme.fonts.text-regular-24', width: 490, height: 46 }).translation([1130, 120]),
+        Label({ text: 'Down arms empty rebind', fontKey: '~theme.fonts.text-regular-24', width: 480, height: 42 }).translation([1130, 180]),
         Rectangle({ width: 1704, height: 2, color: '#354860' }).translation([108, 838]),
         Label({ id: 'posterWakeResult', text: this.result, fontKey: '~theme.fonts.heading-32', color: this.accent, width: 1700, height: 62 }).translation([108, 864]),
         Label({ text: 'Source   /   Lorem Picsum     /     Native Poster load status', fontKey: '~theme.fonts.text-regular-24', color: '#90A8C3', width: 1700, height: 42 }).translation([108, 946]),
@@ -68,13 +79,76 @@ export class PosterWakeRigView extends BaseExampleScreenView<ViewState> {
     if (event.isKeyPress && event.key === Key.Ok) {
       event.preventDefault = true;
       this.cycle();
+    } else if (event.isKeyPress && this.slideA && this.slideB) {
+      if (event.key === Key.Down && this.slideB.loadStatus === SGImageLoadStatus.Loading) {
+        event.preventDefault = true;
+        this.recycleOnClear = true;
+        this.showSlideStatus();
+      } else if (event.key === Key.Left || event.key === Key.Right) {
+        event.preventDefault = true;
+        const showingB = event.key === Key.Right;
+        this.slideA.opacity = showingB ? 0 : 1;
+        this.slideB.opacity = showingB ? 1 : 0;
+        this.showSlideStatus();
+      }
     }
     super.onInputEvent(event);
+  }
+
+  // A custom renderer keeps both slides checked out across system suspend.
+  private startSlideshow(): void {
+    if (!this.renderer || this.slideA) return;
+    this.slideA = this.nodePool.get<ISGNPoster>('Poster', { width: 152, height: 180, translation: [1620, 58] });
+    this.slideB = this.nodePool.get<ISGNPoster>('Poster', { width: 152, height: 180, translation: [1620, 58], opacity: 0 });
+    this.renderer.appendChild(this.slideA);
+    this.renderer.appendChild(this.slideB);
+    this.slideA.observeFieldScoped('uri', this.onReadySlideBindingChanged.bind(this));
+    this.slideB.observeFieldScoped('uri', this.onSlideBindingChanged.bind(this));
+    this.nodePool.bindPosterUri(this.slideA, this.slideBase + '/id/1015/512/608');
+    this.nodePool.bindPosterUri(this.slideB, this.slideBase + '/id/1018/512/608');
+  }
+
+  private onReadySlideBindingChanged(): void {
+    console.info('[PosterWake] A URI changed');
+  }
+
+  private onSlideBindingChanged(): void {
+    console.info('[PosterWake] B URI changed', this.slideB?.uri ? 'bound' : 'empty');
+    if (!this.recycleOnClear || !this.slideB || this.slideB.uri !== '') return;
+    // Simulate a new item with no artwork while the old request is suspended.
+    this.recycleOnClear = false;
+    this.recycled = true;
+    this.nodePool.bindPosterUri(this.slideB, '');
+    console.info('[PosterWake] Rebound slide B to empty');
+  }
+
+  private showSlideStatus(): void {
+    if (!this.slideA || !this.slideB) return;
+    const status = this.recycled && !this.slideB.uri ? 'empty' : this.slideB.loadStatus;
+    const suffix = this.recycleOnClear ? ' (armed)' : '';
+    this.slideStatus = `A ${this.slideA.loadStatus}   /   B ${status}${suffix}`;
+  }
+
+  protected override onReleaseRenderer(renderer: ISGNGroup): void {
+    if (this.slideB) {
+      this.slideB.unobserveFieldScoped('uri');
+      this.nodePool.release(this.slideB);
+    }
+    if (this.slideA) {
+      this.slideA.unobserveFieldScoped('uri');
+      this.nodePool.release(this.slideA);
+    }
+    this.slideA = undefined;
+    this.slideB = undefined;
+    this.recycleOnClear = false;
+    this.recycled = false;
+    super.onReleaseRenderer(renderer);
   }
 
   private cycle(): void {
     const collection = this.getSubView<CollectionViewView>(COLLECTION_ID, true);
     if (!collection || this.sampleTimer !== undefined) return;
+    this.startSlideshow();
     collection.hibernateView();
     collection.wakeView();
     console.info('[PosterWake] Collection hibernated and woken');
@@ -97,14 +171,17 @@ export class PosterWakeRigView extends BaseExampleScreenView<ViewState> {
       if (poster?.loadStatus === SGImageLoadStatus.Loading) loading++;
       if (poster?.loadStatus === SGImageLoadStatus.Failed) failed++;
     }
+    this.showSlideStatus();
     const seconds = Math.floor((HsDate.now() - this.started) / 1000);
     const complete = ready === PHOTO_IDS.length;
-    const done = complete || seconds >= 12;
+    const slidesReady = this.slideA?.loadStatus === SGImageLoadStatus.Ready &&
+      (this.slideB?.loadStatus === SGImageLoadStatus.Ready || (this.recycled && this.slideB?.uri === ''));
+    const done = (complete && slidesReady) || seconds >= 12;
     const counts = `${ready} / ${PHOTO_IDS.length} ready     /     ${loading} loading     /     ${failed} failed`;
     this.accent = complete ? '#66E3BA' : done ? '#FF937B' : '#FFD072';
     this.result = `Wake +${seconds}s     /     ${counts}`;
     if (done) {
-      console.info('[PosterWake]', this.result);
+      console.info('[PosterWake]', this.result, this.slideStatus);
     } else {
       this.sampleTimer = setTimeout(() => this.sample(), 500);
     }

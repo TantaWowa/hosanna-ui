@@ -36,7 +36,9 @@ createServer((request, response) => {
     return;
   }
   const image = photos.get(id);
-  response.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': image.length, 'Cache-Control': 'no-store' });
+  // A ready slide can be served from Roku's cache independently of the SDK binding.
+  const cache = run.endsWith('-slides') && id === '1015' ? 'max-age=600' : 'no-store';
+  response.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': image.length, 'Cache-Control': cache });
   response.end(image);
   log('served');
 }).listen(18962, host, () => console.log(`Ready for ${device} at http://${host}:18962/<run>`));

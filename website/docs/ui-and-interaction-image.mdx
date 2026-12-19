@@ -66,60 +66,34 @@ participates in `hibernateView()` and `wakeView()` before relying on it.
 
 ### A custom renderer retains its Poster
 
-A slideshow might keep its native Posters attached while the app is suspended.
-If a request was still loading, the same URI can remain bound without a new
-request on resume. First check who owns the binding.
+The default Roku scene handles visible managed fragments and Posters checked
+out of the SDK node pool. On system suspend, Hosanna clears pending HTTP(S)
+bindings and saves their URIs. On resume, it restores each interrupted binding
+once. Ready images keep their URIs. Releasing a pooled Poster cancels recovery.
 
-- For visible fragments managed by `ViewFragmentProvider`, the default Roku
-  scene already calls `suspendLoadingPosters()` and `resumeLoadingPosters()`.
-  A custom scene can call these hooks before hibernating and after waking its
-  views. Avoid a second recovery path for the same Posters.
-- For a Poster the renderer owns directly, save and clear a pending remote
-  URI on system suspend. Restore it once on system resume if the binding
-  still belongs to the same item. Leave ready, failed and local images alone.
-
-The following methods belong inside a custom renderer with one retained
-`poster: ISGNPoster`. Import `ISGNPoster` and `SGImageLoadStatus` from
-`@hs-src/hosanna-bridge-targets/common/sg-api`. Call these example methods
-from the app's system handlers. They are not automatic view callbacks.
+For a two-slide renderer, use the pool's binding helper for each item change.
 
 ```ts
-private pendingUri?: string;
-
-suspendPhoto(): void {
-  const poster = this.poster;
-  const uri = poster.uri;
-  if (poster.loadStatus !== SGImageLoadStatus.Loading) return;
-  if (!uri || (!uri.startsWith('https://') && !uri.startsWith('http://'))) return;
-
-  this.pendingUri = uri;
-  poster.uri = '';
-}
-
-resumePhoto(): void {
-  const uri = this.pendingUri;
-  this.pendingUri = undefined;
-  if (uri && this.poster.uri === '') this.poster.uri = uri;
-}
-
-bindPhoto(uri: string): void {
-  this.pendingUri = undefined;
-  this.poster.uri = uri;
-}
+this.nodePool.bindPosterUri(this.currentSlide, currentUrl);
+this.nodePool.bindPosterUri(this.nextSlide, nextUrl);
 ```
 
-Use `bindPhoto()` for every item change, including a new item with an empty
-URI. Clear `pendingUri` before releasing the renderer as well. For multiple
-Posters, keep separate pending state for each binding. No retry timer is needed.
+If the renderer recycles the second slide for an item without artwork, bind
+the empty image explicitly.
 
-### Check the behavior on Roku
+```ts
+this.nodePool.bindPosterUri(this.nextSlide, '');
+```
 
-In the **Poster Wake** rig, use the controlled fixture described in
-`rigs/README.md`. It holds the first request for photo 2. Press OK to
-hibernate and wake the collection. Ordinary navigation should leave the
-request alone. Then press Home and reopen the retained app with Instant
-Resume enabled. The server should receive a second request for photo 2
-and the rig should show four ready images.
+This cancels the previous request even when the URI is already empty because
+the system suspended the app. Assigning an empty string directly cannot
+communicate that the item changed. Keep the normal renderer release path.
+
+A custom scene replacing the default system handlers should call
+`suspendLoadingPosters()` on the view fragment provider and node pool before
+hibernating views, then `resumeLoadingPosters()` on both after waking them.
+Ordinary navigation needs no recovery calls. Native nodes created outside
+both owners are outside this automatic recovery path.
 
 ## `pkg:/` and `@res`
 

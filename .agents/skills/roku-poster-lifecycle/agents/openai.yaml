@@ -1,4 +1,0 @@
-interface:
-  display_name: "Roku Poster Lifecycle"
-  short_description: "Handle Poster bindings in custom Roku components"
-  default_prompt: "Use $roku-poster-lifecycle to check how a custom component handles image bindings on Roku suspend and resume."

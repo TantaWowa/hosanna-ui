@@ -217,20 +217,26 @@ defaultSpringboardRig=Poster Wake
 posterWakeBase=http://<host-ip>:18962/run1
 ```
 
-The server preloads all four photos, then holds the first request for photo 2.
-Press OK as soon as three images appear, before the device times out the
-request. This is a navigation control. OK alone should leave photo 2
-loading without a second request from the recovery code.
+The fixture holds the first request for collection photo 2 and, separately,
+slide B. Use a Roku package with `sdk_instant_resume=1` and the default scene.
 
-To test recovery, use a Roku package with `sdk_instant_resume=1` and the
-SDK's default scene. Suspend with Home while photo 2 is loading, then
-reopen the retained app. The server should see a second request for photo 2
-on resume. Stop the server with Ctrl+C after the run.
+1. When three photos appear, press OK to cycle the collection and start the
+   two-slide renderer. Check that A is ready and B is loading. Ordinary
+   navigation should leave photo 2 pending.
+2. Press Home before the requests time out, then reopen the retained app.
+   Expect four ready photos and two ready slides. Press Right to view B.
+   Check the fixture for one additional request each for photo 2 and B.
+   Check the rig's URI logs for an unchanged A binding. Roku can refetch
+   artwork independently of URI changes.
+3. Repeat with a fresh run name. After OK, press Down before Home to arm
+   recycling. When suspend clears B, the renderer binds B to an empty image
+   through `nodePool.bindPosterUri`. After resume, Right should show an
+   empty slide and the server should see no second request for B.
 
-Apps with custom scene XML should call the view fragment provider's
-`suspendLoadingPosters()` before hibernating their views in the system
-suspend handler, and `resumeLoadingPosters()` after waking those views in
-the system resume handler. Keep regular navigation outside that pair.
+Stop the server with Ctrl+C. Custom scenes should call
+`suspendLoadingPosters()` on the view fragment provider and node pool before
+hibernating views on system suspend, then `resumeLoadingPosters()` on both
+after waking views on system resume.
 
 ## ViewModel Cascade
 
