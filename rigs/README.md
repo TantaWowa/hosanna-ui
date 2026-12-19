@@ -193,6 +193,45 @@ npm --prefix test/rigs run test:journeys:web -- navigation/solid-journey.test.ts
 See the [consumer guide](../website/docs/native-development-roku-solid.md) to
 run these two app files with installed packages.
 
+## Poster Wake
+
+Open **Poster Wake** in the collection rigs. Press OK to run
+`hibernateView()` and `wakeView()` on a retained row of four
+[Lorem Picsum](https://picsum.photos/) photos. The screen samples native
+Poster states until all four are ready or 12 seconds have elapsed. This
+exercises the collection lifecycle without waiting for system standby.
+
+For a repeatable stalled request, reserve the Roku, install the rig app and
+start the fixture from the repository root on a host reachable by the Roku.
+
+```sh
+node test/rigs/runner/poster-wake-server.mjs <host-ip> <roku-ip>
+```
+
+After the server prints Ready, exit the app with Home. Launch it again with
+the two arguments below. Substitute the host address and use a new run name
+in the URL for each launch to avoid a cached response.
+
+```text
+defaultSpringboardRig=Poster Wake
+posterWakeBase=http://<host-ip>:18962/run1
+```
+
+The server preloads all four photos, then holds the first request for photo 2.
+Press OK as soon as three images appear, before the device times out the
+request. This is a navigation control. OK alone should leave photo 2
+loading without a second request from the recovery code.
+
+To test recovery, use a Roku package with `sdk_instant_resume=1` and the
+SDK's default scene. Suspend with Home while photo 2 is loading, then
+reopen the retained app. The server should see a second request for photo 2
+on resume. Stop the server with Ctrl+C after the run.
+
+Apps with custom scene XML should call the view fragment provider's
+`suspendLoadingPosters()` before hibernating their views in the system
+suspend handler, and `resumeLoadingPosters()` after waking those views in
+the system resume handler. Keep regular navigation outside that pair.
+
 ## ViewModel Cascade
 
 Open **ViewModel Cascade** in Data, or launch with

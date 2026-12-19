@@ -224,6 +224,8 @@ function applyDataMapInner(fragment: IViewFragment, content: unknown): void {
 }
 
 export function applyDataMap(fragment: IViewFragment, content: unknown) {
+  // A new binding owns its artwork, even if it intentionally leaves the URI empty.
+  if (fragment?.suspendedPosters) fragment.suspendedPosters = undefined;
   if (!fragmentPerfInstrumentationActive()) {
     applyDataMapInner(fragment, content);
     return;

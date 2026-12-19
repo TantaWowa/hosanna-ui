@@ -4,7 +4,7 @@ import { IHosannaDevice } from '@hs-src/hosanna-bridge-core/api';
 import { inject } from '@hs-src/hosanna-bridge-core/decorators';
 import { FontManager } from '@hs-src/hosanna-bridge-lib/FontManager';
 
-import { ISGNGroup, ISGNScene, ISGNNode, ISGNPoster } from '@hs-src/hosanna-bridge-targets/common/sg-api';
+import { ISGNGroup, ISGNScene, ISGNNode, ISGNPoster, SGImageLoadStatus } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { IBaseCollectionViewRow } from '@hs-src/hosanna-list/CollectionViewAPI';
 import { JsonData } from '../../async/AsyncApi';
 import { IViewFragmentPoolBounds, ViewStatus } from '../../hosanna-api';
@@ -220,6 +220,9 @@ export interface IViewFragmentProvider {
   trim?(maxIdlePerStyleKey?: number): number;
   clear?(): number;
   evictUnusedTextures?(): number;
+  /** Roku Instant Resume only. Call before suspending and after restoring the scene. */
+  suspendLoadingPosters?(): void;
+  resumeLoadingPosters?(): void;
 }
 
 /**
@@ -309,6 +312,36 @@ export class ViewFragmentProvider implements IViewFragmentProvider {
       scene.appendChild(this.fragmentHolder);
       if (__SCROLL_JANK_TELEMETRY__) {
         scrollJankLog('add-sg-node', `source=ViewFragmentProvider.constructor parentId=${scrollJankNodeId(scene)} childId=${scrollJankNodeId(this.fragmentHolder)} reason=fragment-holder childCountBefore=${childCountBefore} childCountAfter=${scrollJankChildCount(scene)}`);
+      }
+    }
+  }
+
+  suspendLoadingPosters(): void {
+    for (const key in this.inUseFragmentById) {
+      const fragment = this.inUseFragmentById[key];
+      if (!fragment.view.visible || !fragment.posterResetEntries) continue;
+      for (const entry of fragment.posterResetEntries) {
+        const poster = entry.poster as ISGNPoster;
+        if (poster.loadStatus !== SGImageLoadStatus.Loading) continue;
+        const uri = poster.uri;
+        if (!uri || (!uri.startsWith('https://') && !uri.startsWith('http://'))) continue;
+        // Separate the two URI writes across the actual Roku suspension.
+        if (!fragment.suspendedPosters) fragment.suspendedPosters = [];
+        fragment.suspendedPosters.push({ poster, uri });
+        poster.uri = '';
+      }
+    }
+  }
+
+  resumeLoadingPosters(): void {
+    for (const key in this.inUseFragmentById) {
+      const fragment = this.inUseFragmentById[key];
+      const pending = fragment.suspendedPosters;
+      if (!pending) continue;
+      fragment.suspendedPosters = undefined;
+      if (!fragment.view.visible) continue;
+      for (const request of pending) {
+        if (request.poster.uri === '') request.poster.uri = request.uri;
       }
     }
   }
@@ -486,11 +519,14 @@ export class ViewFragmentProvider implements IViewFragmentProvider {
   }
 
   private registerFragmentInUse(fragment: IViewFragment): void {
-    this.inUseFragmentById[fragment.id] = fragment;
+    // Explicit style IDs can be shared by several live instances.
+    const token = (fragment as IViewFragment & { _instanceToken?: string })._instanceToken;
+    this.inUseFragmentById[token ?? fragment.id] = fragment;
   }
 
   private unregisterFragmentInUse(fragment: IViewFragment): void {
-    delete this.inUseFragmentById[fragment.id];
+    const token = (fragment as IViewFragment & { _instanceToken?: string })._instanceToken;
+    delete this.inUseFragmentById[token ?? fragment.id];
   }
 
   /**
@@ -636,6 +672,7 @@ export class ViewFragmentProvider implements IViewFragmentProvider {
   }
 
   private clearFragmentPosters(fragment: IViewFragment, clearStaticPosters: boolean): void {
+    fragment.suspendedPosters = undefined;
     const entries = fragment.posterResetEntries;
     if (entries) {
       for (let i = 0; i < entries.length; i++) {

@@ -12,6 +12,7 @@ import { ViewFragmentProvider } from './ViewFragmentProvider';
 import { ViewStatus } from '../../hosanna-api';
 import { ISGNFont, ISGNGroup } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { IBaseCollectionViewRow, RowState, ICollectionViewDataSourceRow, CollectionViewRowFocusStrategy, ICollectionViewHeaderSettings, ICollectionViewFocusSettings } from '@hs-src/hosanna-list/CollectionViewAPI';
+import { applyDataMap } from '../../lib/FragmentUtils';
 import { prepareUITestEnv } from '../../lib/test-utils';
 import { FontManager } from '@hs-src/hosanna-bridge-lib/FontManager';
 import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
@@ -170,6 +171,80 @@ describe('ViewFragmentProvider Tests', () => {
 
   afterEach(() => {
     (globalThis as typeof globalThis & { __ROKU__?: boolean }).__ROKU__ = undefined;
+  });
+
+  describe('Roku system suspend and resume', () => {
+    // The SG mock uses the style's child objects directly. Allocate one per instance.
+    let nextStyle: number;
+    beforeEach(() => {
+      nextStyle = 0;
+      const styles: Record<string, IFragmentStyle> = {};
+      for (let index = 0; index < 8; index++) {
+        styles['photo' + index] = {
+          id: 'shared-style-id',
+          views: { base: [{ id: 'thumb', subType: 'Poster', uri: '' }], normal: {} },
+          _dataMap: { view: {}, data: { thumb: { uri: 'imageUrl' } }, fn: {} },
+        } as IFragmentStyle;
+      }
+      appConfig.setConfig(styles);
+    });
+
+    function acquire(uri = 'https://example.org/photo.jpg', status = 'loading') {
+      const fragment = viewProvider.getViewFragmentByStyleKey('photo' + nextStyle++);
+      fragment.view.visible = true;
+      const poster = fragment.viewsById.thumb as any;
+      const writes: string[] = [];
+      poster.setField = (field: string, value: string) => { poster[field] = value; };
+      Object.defineProperty(poster, 'loadStatus', { configurable: true, value: status });
+      Object.defineProperty(poster, 'uri', {
+        configurable: true,
+        get: () => uri,
+        set: (value: string) => { writes.push(value); uri = value; },
+      });
+      return { fragment, poster, writes };
+    }
+
+    it('restarts only interrupted HTTP requests immediately and once per instance', () => {
+      const first = acquire();
+      const second = acquire('http://example.org/other.jpg');
+      expect(first.fragment.id).toBe(second.fragment.id);
+      const hidden = acquire();
+      hidden.fragment.view.visible = false;
+      const untouched = [hidden, acquire(undefined, 'ready'), acquire(undefined, 'failed'), acquire('pkg:/local.png'), acquire('')];
+      viewProvider.resumeLoadingPosters();
+      viewProvider.suspendLoadingPosters();
+      viewProvider.suspendLoadingPosters();
+      expect(first.writes).toEqual(['']);
+      expect(second.writes).toEqual(['']);
+      viewProvider.resumeLoadingPosters();
+      viewProvider.resumeLoadingPosters();
+      expect(first.writes).toEqual(['', 'https://example.org/photo.jpg']);
+      expect(second.writes).toEqual(['', 'http://example.org/other.jpg']);
+      for (const item of untouched) expect(item.writes).toEqual([]);
+    });
+
+    it('drops pending artwork on release, rebinding, replacement or hiding', () => {
+      const recycled = acquire();
+      const rebound = acquire();
+      const replaced = acquire();
+      const hidden = acquire();
+      viewProvider.suspendLoadingPosters();
+      for (const item of [recycled, rebound, replaced, hidden]) expect(item.writes).toEqual(['']);
+      viewProvider.releaseFragment(recycled.fragment);
+      const reused = viewProvider.getViewFragmentByStyleKey(recycled.fragment.styleKey);
+      expect(reused).toBe(recycled.fragment);
+      reused.view.visible = true;
+      applyDataMap(rebound.fragment, { imageUrl: '' });
+      replaced.poster.uri = 'https://example.org/new.jpg';
+      hidden.fragment.view.visible = false;
+      viewProvider.resumeLoadingPosters();
+      hidden.fragment.view.visible = true;
+      viewProvider.resumeLoadingPosters();
+      expect(recycled.poster.uri).toBe('');
+      expect(rebound.poster.uri).toBe('');
+      expect(replaced.poster.uri).toBe('https://example.org/new.jpg');
+      expect(hidden.poster.uri).toBe('');
+    });
   });
 
   describe('getViewFragmentByStyleKey', () => {

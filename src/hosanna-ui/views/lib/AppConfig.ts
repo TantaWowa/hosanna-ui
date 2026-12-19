@@ -2,7 +2,7 @@ import type { FragmentFocusStyleTracks } from '../../lib/FragmentFocusStyle';
 import { IHosannaDevice } from '@hs-src/hosanna-bridge-core/api';
 import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
 import { IResolutionInfo } from '@hs-src/hosanna-bridge-core/device-api';
-import { ISGNGroup, ISGNNode } from '@hs-src/hosanna-bridge-targets/common/sg-api';
+import { ISGNGroup, ISGNNode, ISGNPoster } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { ICollectionViewCell, ICollectionViewCellSettings, ICollectionViewDataSourceRow, ICollectionViewRowSettings } from '@hs-src/hosanna-list/CollectionViewAPI';
 import { JsonData } from '../../async/AsyncApi';
 import { createOperationResult, OperationReason, IOperationResult, ViewStatus, IAppPerformanceSettingsJSON } from '../../hosanna-api';
@@ -175,6 +175,8 @@ export interface IViewFragment {
   styleLayoutRevision?: number;
   /** Cached Poster nodes and their static base/normal URIs for fast texture cleanup on release/eviction. */
   posterResetEntries?: Array<{ poster: ISGNNode; staticUri: string; staticLoadingBitmapUri: string; staticFailedBitmapUri: string }>;
+  /** Remote requests interrupted by Roku suspend, valid only for the current binding. */
+  suspendedPosters?: Array<{ poster: ISGNPoster; uri: string }>;
   /** True when memory-pressure texture eviction cleared static poster URIs on an idle pooled fragment. */
   staticPostersEvicted?: boolean;
   /** Resolved configuration used to build this fragment's nodes and tracks. */
