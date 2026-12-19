@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
 import { HsPromise } from '@hs-src/hosanna-bridge-core/Promises';
 import { AssetBundleManifest, DEFAULT_ASSET_BUNDLE_BASE_DIR } from '@hs-src/hosanna-bridge-core/assets/AssetBundleTypes';
 
@@ -200,5 +201,132 @@ describe('AssetBundleManager', () => {
     mockState.promise = HsPromise.resolve(manifest('theme'));
     manager.ensureBundle({ bundleId: 'theme', assets: [], compLib: { uri: 'pkg:/library.zip', libraryName: 'Theme' } });
     expect(manager.resolve('theme', 'hero')).toBeDefined();
+  });
+
+  it('syncs font asset availability with FontManager during ensure and clear', () => {
+    const setLocalFontAvailable = vi.fn();
+    const clearLocalFontAvailability = vi.fn();
+    AppUtils.register('fontManager', {
+      getFontWithKey: vi.fn(),
+      getSimpleLabelFontInfoWithKey: vi.fn(),
+      setLocalFontAvailable,
+      clearLocalFontAvailability,
+    });
+
+    const manager = new AssetBundleManager();
+    let finishEnsure!: (value: AssetBundleManifest) => void;
+    mockState.promise = new HsPromise(resolve => { finishEnsure = resolve; });
+
+    const fontPath = 'cachefs:/hope-fonts/arabic/Tajawal-Regular.ttf';
+    manager.ensureBundle({
+      bundleId: 'arabic',
+      baseDir: 'cachefs:/hope-fonts',
+      assets: [
+        { key: 'regular', url: 'https://example.com/Tajawal-Regular.ttf', fileName: 'Tajawal-Regular.ttf' },
+        { key: 'hero', url: 'https://example.com/hero.png', fileName: 'hero.png' },
+      ],
+    });
+
+    expect(setLocalFontAvailable).toHaveBeenCalledWith(fontPath, false);
+
+    finishEnsure({
+      bundleId: 'arabic',
+      baseDir: 'cachefs:/hope-fonts',
+      assets: {
+        regular: { key: 'regular', url: 'https://example.com/Tajawal-Regular.ttf', path: fontPath, state: 'ready', fromCache: false },
+        hero: { key: 'hero', url: 'https://example.com/hero.png', path: 'cachefs:/hope-fonts/arabic/hero.png', state: 'ready', fromCache: false },
+      },
+      readyKeys: ['regular', 'hero'],
+      downloadedKeys: ['regular', 'hero'],
+      failedKeys: [],
+    });
+
+    expect(setLocalFontAvailable).toHaveBeenCalledWith(fontPath, true);
+    expect(setLocalFontAvailable).not.toHaveBeenCalledWith('cachefs:/hope-fonts/arabic/hero.png', expect.anything());
+
+    setLocalFontAvailable.mockClear();
+    mockState.promise = HsPromise.resolve({
+      bundleId: 'arabic',
+      baseDir: 'cachefs:/hope-fonts',
+      assets: {},
+      readyKeys: [],
+      downloadedKeys: [],
+      failedKeys: [],
+    });
+    manager.clearBundle({ bundleId: 'arabic', baseDir: 'cachefs:/hope-fonts' });
+
+    expect(setLocalFontAvailable).toHaveBeenCalledWith(fontPath, false);
+    expect(clearLocalFontAvailability).not.toHaveBeenCalled();
+  });
+
+  it('invalidates ready font assets on version upgrades and forceDownload', () => {
+    const setLocalFontAvailable = vi.fn();
+    AppUtils.register('fontManager', {
+      getFontWithKey: vi.fn(),
+      getSimpleLabelFontInfoWithKey: vi.fn(),
+      setLocalFontAvailable,
+    });
+
+    const manager = new AssetBundleManager();
+    const regularPath = 'cachefs:/hope-fonts/arabic/regular.ttf';
+    const removedPath = 'cachefs:/hope-fonts/arabic/bold.ttf';
+    mockState.promise = HsPromise.resolve({
+      bundleId: 'arabic',
+      version: 'v1',
+      baseDir: 'cachefs:/hope-fonts',
+      assets: {
+        regular: { key: 'regular', url: 'https://example.com/regular.ttf', path: regularPath, state: 'ready', fromCache: false },
+        bold: { key: 'bold', url: 'https://example.com/bold.ttf', path: removedPath, state: 'ready', fromCache: false },
+      },
+      readyKeys: ['regular', 'bold'],
+      downloadedKeys: ['regular', 'bold'],
+      failedKeys: [],
+    });
+    manager.ensureBundle({
+      bundleId: 'arabic',
+      version: 'v1',
+      baseDir: 'cachefs:/hope-fonts',
+      assets: [
+        { key: 'regular', url: 'https://example.com/regular.ttf', fileName: 'regular.ttf' },
+        { key: 'bold', url: 'https://example.com/bold.ttf', fileName: 'bold.ttf' },
+      ],
+    });
+
+    setLocalFontAvailable.mockClear();
+    let finishUpgrade!: (value: AssetBundleManifest) => void;
+    mockState.promise = new HsPromise(resolve => { finishUpgrade = resolve; });
+    manager.ensureBundle({
+      bundleId: 'arabic',
+      version: 'v2',
+      baseDir: 'cachefs:/hope-fonts',
+      assets: [{ key: 'regular', url: 'https://example.com/regular.ttf', fileName: 'regular.ttf' }],
+    });
+
+    expect(setLocalFontAvailable).toHaveBeenCalledWith(regularPath, false);
+    expect(setLocalFontAvailable).toHaveBeenCalledWith(removedPath, false);
+
+    finishUpgrade({
+      bundleId: 'arabic',
+      version: 'v2',
+      baseDir: 'cachefs:/hope-fonts',
+      assets: {
+        regular: { key: 'regular', url: 'https://example.com/regular.ttf', path: regularPath, state: 'ready', fromCache: false },
+      },
+      readyKeys: ['regular'],
+      downloadedKeys: ['regular'],
+      failedKeys: [],
+    });
+    expect(setLocalFontAvailable).toHaveBeenCalledWith(regularPath, true);
+
+    setLocalFontAvailable.mockClear();
+    mockState.promise = new HsPromise(() => undefined);
+    manager.ensureBundle({
+      bundleId: 'arabic',
+      version: 'v2',
+      forceDownload: true,
+      baseDir: 'cachefs:/hope-fonts',
+      assets: [{ key: 'regular', url: 'https://example.com/regular.ttf', fileName: 'regular.ttf' }],
+    });
+    expect(setLocalFontAvailable).toHaveBeenCalledWith(regularPath, false);
   });
 });

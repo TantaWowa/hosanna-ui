@@ -274,29 +274,46 @@ describe('FontManager', () => {
       }
     });
 
-    it('refuses missing cachefs: files on Roku without poison-caching and succeeds once file exists', () => {
+    it('never instantiates roFileSystem on Roku render thread, refuses unavailable cachefs: URIs without poison-caching, and succeeds once ready', () => {
       (globalThis as any).__ROKU__ = true;
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       const prevCreateObject = (globalThis as any).CreateObject;
-      let filePresent = false;
-      (globalThis as any).CreateObject = vi.fn((type: string, subtype?: string) => {
+      const createObjectSpy = vi.fn((type: string, subtype?: string) => {
         if (type === 'roFileSystem') {
-          return { Exists: () => filePresent };
+          throw new Error('roFileSystem must not be created on the SceneGraph render thread');
         }
         return prevCreateObject(type, subtype);
       });
+      (globalThis as any).CreateObject = createObjectSpy;
 
       try {
-        const missing = fontManager.getFontWithKey('cachefs:/demo-rtl-fonts/rtl/tajawal.ttf,32');
+        const uri = 'cachefs:/demo-rtl-fonts/rtl/tajawal.ttf';
+        fontManager.setLocalFontAvailable(uri, false);
+        const missing = fontManager.getFontWithKey(`${uri},32`);
         expect(missing).toBeUndefined();
         expect(warn).toHaveBeenCalled();
         expect(Object.keys((fontManager as any).cachedFonts)).toHaveLength(0);
 
-        filePresent = true;
-        const ready = fontManager.getFontWithKey('cachefs:/demo-rtl-fonts/rtl/tajawal.ttf,32');
+        fontManager.setLocalFontAvailable(uri, true);
+        const ready = fontManager.getFontWithKey(`${uri},32`);
         expect(ready).toBeDefined();
-        expect(ready?.uri).toBe('cachefs:/demo-rtl-fonts/rtl/tajawal.ttf');
+        expect(ready?.uri).toBe(uri);
         expect(ready?.size).toBe(32);
+
+        const direct = fontManager.getFontWithKey('cachefs:/custom-task/font.ttf,24');
+        expect(direct).toBeDefined();
+        expect(direct?.uri).toBe('cachefs:/custom-task/font.ttf');
+        expect(direct?.size).toBe(24);
+        expect(createObjectSpy).not.toHaveBeenCalledWith('roFileSystem');
+
+        fontManager.setLocalFontAvailable(uri, false);
+        expect((fontManager as any).cachedFonts[`${uri},32`]).toBeUndefined();
+        expect(fontManager.getFontWithKey(`${uri},32`)).toBeUndefined();
+
+        fontManager.clearLocalFontAvailability('cachefs:/demo-rtl-fonts');
+        const restored = fontManager.getFontWithKey(`${uri},32`);
+        expect(restored).toBeDefined();
+        expect(restored?.uri).toBe(uri);
       } finally {
         (globalThis as any).CreateObject = prevCreateObject;
         warn.mockRestore();
