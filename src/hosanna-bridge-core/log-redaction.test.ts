@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { WebRoTimespan } from '../hosanna-bridge-targets/web/brs/WebRoTimespan';
 import { AppUtils } from './AppUtils';
 import {
   REDACTED_LOG_VALUE,
@@ -222,6 +223,7 @@ describe('log-redaction', () => {
     vi.stubGlobal('CreateObject', (name: string) => {
       if (name === 'roUrlTransfer') return transfer;
       if (name === 'roMessagePort') return port;
+      if (name === 'roTimespan') return new WebRoTimespan();
       return undefined;
     });
 

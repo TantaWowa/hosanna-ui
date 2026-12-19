@@ -142,7 +142,7 @@ describe('GameAssetBundleManager', () => {
     vi.stubGlobal('CreateObject', vi.fn((type: string) => {
       if (type === 'roFileSystem') return fs;
       if (type === 'roMessagePort') return new FakeMessagePort();
-      if (type === 'roTimespan') return { TotalMilliseconds: () => 0 };
+      if (type === 'roTimespan') return { Mark: vi.fn(), TotalMilliseconds: () => 0 };
       if (type === 'roUrlTransfer') {
         const transfer = new FakeUrlTransfer(descriptor);
         transfers.push(transfer);
@@ -192,7 +192,7 @@ describe('GameAssetBundleManager', () => {
     vi.stubGlobal('CreateObject', vi.fn((type: string) => {
       if (type === 'roFileSystem') return fs;
       if (type === 'roMessagePort') return new FakeMessagePort();
-      if (type === 'roTimespan') return { TotalMilliseconds: () => 0 };
+      if (type === 'roTimespan') return { Mark: vi.fn(), TotalMilliseconds: () => 0 };
       if (type === 'roUrlTransfer') {
         const transfer = new FakeUrlTransfer(descriptor);
         transfers.push(transfer);
@@ -242,7 +242,7 @@ describe('GameAssetBundleManager', () => {
     vi.stubGlobal('CreateObject', vi.fn((type: string) => {
       if (type === 'roFileSystem') return fs;
       if (type === 'roMessagePort') return new FakeMessagePort();
-      if (type === 'roTimespan') return { TotalMilliseconds: () => 0 };
+      if (type === 'roTimespan') return { Mark: vi.fn(), TotalMilliseconds: () => 0 };
       if (type === 'roUrlTransfer') {
         const transfer = new FakeUrlTransfer('{"assets":[]}');
         transfers.push(transfer);
@@ -300,7 +300,7 @@ describe('GameAssetBundleManager', () => {
     vi.stubGlobal('CreateObject', vi.fn((type: string) => {
       if (type === 'roFileSystem') return fs;
       if (type === 'roMessagePort') return new FakeMessagePort();
-      if (type === 'roTimespan') return { TotalMilliseconds: () => 0 };
+      if (type === 'roTimespan') return { Mark: vi.fn(), TotalMilliseconds: () => 0 };
       if (type === 'roUrlTransfer') {
         const transfer = new FakeUrlTransfer(remoteDescriptor);
         transfers.push(transfer);
