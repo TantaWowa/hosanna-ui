@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import { generateStructForFile, GenerationMode } from './struct-generator';
+import { ChangeType, handleFileChange } from './generation-utils';
 
 const projectRoot = path.resolve(process.cwd(), 'tmp-test-project');
 const srcRoot = path.join(projectRoot, 'src');
@@ -22,6 +23,23 @@ describe('struct-generator: ui-and-interaction-animations', () => {
 
   afterEach(() => {
     fs.rmSync(projectRoot, { recursive: true, force: true });
+  });
+
+  it('does not trigger extra reloads for unchanged view factories or reflection after a text edit', () => {
+    const out = path.join(projectRoot, 'src-generated');
+    const source = (text: string) => `@view('Banner')
+export class BannerView extends BaseView<BannerState> {
+  title() { return '${text}'; }
+}`;
+    const file = path.join(srcRoot, 'Banner.ts');
+    write(file, source('before'));
+    handleFileChange(file, ChangeType.Add, srcRoot, { generatedFolder: out });
+    const factory = path.join(out, 'runtime/Banner-generated-struct.ts');
+    const reflection = path.join(out, 'reflection/state-types.ts');
+    for (const output of [factory, reflection]) fs.utimesSync(output, 1, 1);
+    write(file, fs.readFileSync(file, 'utf8').replace('before', 'after'));
+    handleFileChange(file, ChangeType.Change, srcRoot, { generatedFolder: out });
+    for (const output of [factory, reflection]) expect(fs.statSync(output).mtimeMs).toBe(1000);
   });
 
   it('adds correct import/export with proper casing for UiAndInteractionAnimations', () => {

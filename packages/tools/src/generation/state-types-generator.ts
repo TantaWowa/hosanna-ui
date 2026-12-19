@@ -1,5 +1,5 @@
-import * as fs from 'fs';
 import * as path from 'path';
+import { writeFileIfChanged } from '../lib/write-file-if-changed.js';
 import { ViewIR } from './struct-generator';
 
 interface FieldInfo {
@@ -262,14 +262,7 @@ export class StateTypesCollector {
    * Generates the reflection TypeScript file with state types.
    */
   generateReflectionFile(generatedFolder: string): void {
-    const reflectionDir = path.join(generatedFolder, 'reflection');
-
-    // Ensure reflection directory exists
-    if (!fs.existsSync(reflectionDir)) {
-      fs.mkdirSync(reflectionDir, { recursive: true });
-    }
-
-    const outputPath = path.join(reflectionDir, 'state-types.ts');
+    const outputPath = path.join(generatedFolder, 'reflection', 'state-types.ts');
 
     // Build the stateTypes dictionary
     const stateTypesEntries: string[] = [];
@@ -326,7 +319,7 @@ ${stateTypesEntries.join(',\n')}
 };
 `;
 
-    fs.writeFileSync(outputPath, content, 'utf-8');
+    writeFileIfChanged(outputPath, content);
   }
 
   /**

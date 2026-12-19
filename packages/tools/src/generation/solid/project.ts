@@ -2,6 +2,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as ts from 'typescript';
+import { writeFileIfChanged } from '../../lib/write-file-if-changed.js';
 import { anchorsOf, unsupported, type Anchor } from './anchors.js';
 import { compileView } from './view.js';
 import { screenDeclarations } from './screen.js';
@@ -72,8 +73,7 @@ function writeProject(outDir: string, files: Output[]) {
   }
   for (const { name, contents, signature } of files) {
     const file = path.join(outDir, name);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, (signature ? signature + '\n' : '') + contents + '\n');
+    writeFileIfChanged(file, (signature ? signature + '\n' : '') + contents + '\n');
   }
 }
 

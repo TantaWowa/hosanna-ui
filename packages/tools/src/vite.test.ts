@@ -2,7 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { execFileSync } from 'child_process';
-import { createServer as createViteServer } from 'vite';
+import { build as buildWithVite, createServer as createViteServer } from 'vite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   attachCompiledAppConfigPackageMiddleware,
@@ -15,6 +15,7 @@ import {
   hosannaInjectPlugin,
   selectGameControllerAdvertisedHost,
   toWebFileSystemHttpPath,
+  webFileSystemServerPlugin,
 } from './vite.js';
 
 type ViteCompatibleUserConfig = {
@@ -133,6 +134,64 @@ describe('Vite build config plugin helpers', () => {
 
     expect(plugin.config?.({ root: process.cwd() }, { command: 'build', mode: 'production' }))
       .toMatchObject({ esbuild: { drop: ['console'] } });
+  });
+
+  it.each([false, true])('packages the runtime config at its fixed preview URL (isolated = %s)', async isolated => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hosanna-vite-preview-'));
+    const staged = path.join(root, 'staged/assets');
+    process.env = {
+      ...originalEnv,
+      HOSANNA_BUILD_ENV: 'prod',
+      HOSANNA_BUILD_PLATFORM: 'web',
+      HOSANNA_BUILD_ASSETS_ROOT: isolated ? staged : '',
+      HS_BUILD_PROFILE: '',
+    };
+
+    try {
+      fs.writeFileSync(path.join(root, 'index.html'), '<script type="module" src="/app.js"></script>');
+      fs.writeFileSync(path.join(root, 'app.js'), `globalThis.files = import.meta.glob('/assets/**/*', { query: '?url', import: 'default', eager: true });`);
+      fs.mkdirSync(path.join(root, 'build-config'));
+      fs.writeFileSync(path.join(root, 'build-config/prod.web.json'), '{"name":"production","build":{"stripLogs":false}}');
+      const previous = path.join(root, 'assets/meta/build-config.json');
+      fs.mkdirSync(path.dirname(previous), { recursive: true });
+      fs.writeFileSync(previous, '{"name":"stale dev"}');
+      if (!isolated) fs.writeFileSync(path.join(root, 'assets/meta/app.config.tv.json'), '{"name":"uncompiled"}');
+      const state = path.join(root, 'src-generated/app-config');
+      const packageDir = path.join(state, 'browser/tv/package');
+      fs.mkdirSync(path.join(packageDir, 'assets/meta'), { recursive: true });
+      fs.writeFileSync(path.join(state, '.active-package.json'), JSON.stringify({ packageDir }));
+      fs.writeFileSync(path.join(packageDir, 'assets/meta/app.config.tv.json'), '{"compiled":true}');
+      if (isolated) {
+        fs.mkdirSync(path.join(staged, 'meta'), { recursive: true });
+        fs.writeFileSync(path.join(staged, 'meta/build-config.json'), '{"name":"staged"}');
+      }
+
+      await buildWithVite({
+        root,
+        configFile: false,
+        logLevel: 'silent',
+        plugins: [hosannaBuildConfigPlugin()],
+        build: { outDir: 'preview' },
+      });
+      const packaged = JSON.parse(fs.readFileSync(path.join(root, 'preview/assets/meta/build-config.json'), 'utf8'));
+      expect(packaged).toEqual(isolated
+        ? { name: 'staged' }
+        : expect.objectContaining({ name: 'production', $buildConfig: expect.objectContaining({ env: 'prod', platform: 'web' }) }));
+      expect(fs.readFileSync(previous, 'utf8')).toBe('{"name":"stale dev"}');
+      const assets = path.join(root, 'preview/assets');
+      const code = fs.readdirSync(assets).filter(file => file.endsWith('.js'))
+        .map(file => fs.readFileSync(path.join(assets, file), 'utf8')).join('\n');
+      expect(code).toContain('/assets/meta/build-config.json');
+      expect(code).not.toContain('data:application/json');
+      const appConfig = path.join(root, 'preview/assets/meta/app.config.tv.json');
+      if (isolated) {
+        expect(fs.existsSync(appConfig)).toBe(false);
+      } else {
+        expect(JSON.parse(fs.readFileSync(appConfig, 'utf8'))).toEqual({ compiled: true });
+      }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('reads and aliases an isolated staged assets tree without resolving canonical build config', () => {
@@ -321,6 +380,16 @@ function makeServer() {
 }
 
 describe('Vite web filesystem server helpers', () => {
+  it('serves the emulator cache in preview', async () => {
+    const { server, request } = makeServer();
+    const plugin = webFileSystemServerPlugin();
+    expect(plugin.configurePreviewServer).toBeDefined();
+    plugin.configurePreviewServer?.(server);
+    const url = '/__hosanna-files/cachefs/theme/shape.png';
+    expect((await request({ method: 'PUT', url, body: Buffer.from('shape') })).statusCode).toBe(204);
+    expect((await request({ method: 'GET', url })).body).toBe('shape');
+  });
+
   it('rejects cross-origin writes and their preflight without changing stored files', async () => {
     const { server, request } = makeServer();
     attachWebFileSystemMiddleware(server);

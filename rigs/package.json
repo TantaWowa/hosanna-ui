@@ -26,7 +26,7 @@
     "assets:clean": "hst app-config:clean --expression tv --platform web --bundle-id hosanna-ui-rigs-theme --bundle-output-dir public/asset-bundles --static-bundle-manifest asset-bundles/static-bundles.json",
     "dev:browser": "npm run assets:button-shadows && hst run browser dev emulator --no-open",
     "build": "npm run build:browser",
-    "build:browser": "npm run generate && hst build-config:resolve --env prod --platform web --out assets/meta/build-config.json && tsc -p tsconfig.browser.json && vite build && node scripts/copy-web-runtime-assets.mjs && node scripts/assert-no-device-preview-chrome.mjs dist",
+    "build:browser": "npm run generate && hst run browser prod emulator --build-only --non-interactive && tsc -p tsconfig.browser.json && vite build && node scripts/assert-no-device-preview-chrome.mjs dist",
     "build:roku": "npm run assets:button-shadows && hst build roku dev device --hsc-project platforms/hsconfig-roku.dev.json --non-interactive",
     "build:all": "npm run build:browser && npm run build:roku",
     "lint": "eslint --no-cache --config eslint.config.mjs \"src/hosanna-ui-examples/**/*.ts\" \"src/index.ts\" --ignore-pattern \"node_modules/**\" --ignore-pattern \"dist*/**\" --ignore-pattern \"**/*.d.ts\" --ignore-pattern \"**/*.js\" --ignore-pattern \"**/__test__/**\"",

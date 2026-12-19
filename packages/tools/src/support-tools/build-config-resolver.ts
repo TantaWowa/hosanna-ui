@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import os, { type NetworkInterfaceInfo } from 'os';
+import { writeFileIfChanged } from '../lib/write-file-if-changed.js';
 
 export type BuildConfigResolveOptions = {
   cwd?: string;
@@ -211,15 +212,6 @@ export function writeResolvedBuildConfig(options: BuildConfigWriteOptions): Buil
 
 function renderJson(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
-}
-
-function writeFileIfChanged(filePath: string, contents: string): boolean {
-  if (fs.existsSync(filePath) && fs.readFileSync(filePath, 'utf8') === contents) {
-    return false;
-  }
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  fs.writeFileSync(filePath, contents, 'utf8');
-  return true;
 }
 
 export function explainBuildConfig(result: BuildConfigResolveResult): string {

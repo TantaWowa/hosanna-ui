@@ -33,6 +33,9 @@ let hs_classRegistryInitialized = false;
 const hs_classModuleLoaders = import.meta.glob([
   '../../../hosanna-list/**/*.ts',
   '../../../**/*.ts',
+  // Importing the bootstrap back into its own registry leaves Vite no entry
+  // at which to reload the app. Nested index modules can still export classes.
+  '!../../../index.ts',
   '!../../../hosanna-bridge-core/**/*.ts',
   '!../../../hosanna-bridge-http/**/*.ts',
   '!../../../hosanna-bridge-lib/**/*.ts',
