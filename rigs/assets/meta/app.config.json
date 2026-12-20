@@ -4325,6 +4325,16 @@
       ],
       "cellSettingsKey": "cells.regular"
     },
+    "posterWake": {
+      "$extends": "rows.regular",
+      "headerSettings": { "headerAppearance": "none", "height": 0 },
+      "cellSettingsKey": "cells.posterWake",
+      "cellSize": [408, 484],
+      "contentOffset": [20, 0],
+      "screenPosition": [0, 20],
+      "spacing": 24,
+      "height": 510
+    },
     "pinnedWakeHeader": {
       "$extends": "rows.regular",
       "sectionHeader": true,
@@ -5569,6 +5579,23 @@
             "color": "~theme.colors.white"
           }
         }
+      }
+    },
+    "posterWake": {
+      "$supportsDataMap": true,
+      "views": {
+        "base": [
+          { "id": "background", "subType": "Rectangle", "width": 408, "height": 484, "color": "#20344D" },
+          {
+            "id": "placeholder", "subType": "Label", "text": "Waiting for photo",
+            "width": 408, "height": 484, "horizAlign": "center", "vertAlign": "center",
+            "fontKey": "~theme.fonts.text-regular-28", "color": "#BBCDE1"
+          },
+          {
+            "id": "photo", "subType": "Poster", "uri": "${data.imageUrl}",
+            "width": 408, "height": 484, "loadDisplayMode": "scaleToFill", "loadSync": false
+          }
+        ]
       }
     },
     "pinnedWakeCard": {
