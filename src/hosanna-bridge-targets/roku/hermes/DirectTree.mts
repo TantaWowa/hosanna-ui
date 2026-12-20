@@ -183,10 +183,12 @@ export class SceneNode {
     if (font instanceof SceneNode) {
       node = font;
     } else if (font instanceof SystemFont) {
-      // The system label owns its Font. Use a same-size native default font
-      // for measurement when the platform doesn't expose its node reference.
+      // The visible Label owns its system Font. Load the same face and
+      // size on the scratch Label before measuring this separate reference.
       node = font.metricFont ??= new SceneNode(this.tree, 'Font');
+      node.setField('uri', font.token);
       if (font.size) node.setField('size', font.size);
+      if (node.dirty.size) this.tree.pendingFonts.add(node.ref);
     } else {
       return { x: 0, y: 0, width: Number(this.values.width ?? 0), height: Number(this.values.height ?? 0) };
     }

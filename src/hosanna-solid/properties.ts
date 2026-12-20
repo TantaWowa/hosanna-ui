@@ -158,14 +158,14 @@ export function hsCharacters(text: string): string[] {
 
 // Literal input handlers can differ only in letter case. Limit this mode to
 // user dictionaries. Native SceneGraph fields retain their normal lookup rules.
-function dictionary(): Props {
+export function hsDictionary(): Props {
   const result: Props = {};
   if (__ROKU__) (result as unknown as ISGIAssociativeArray).SetModeCaseSensitive();
   return result;
 }
 
 export function hsMergeEntries(parts: Props[]): Props {
-  const result = dictionary();
+  const result = hsDictionary();
   for (let i = 0; i < parts.length; i++) {
     const part = parts[i];
     if (!part) continue;
@@ -176,7 +176,7 @@ export function hsMergeEntries(parts: Props[]): Props {
 }
 
 export function hsFromEntries(pairs: unknown[][]): Props {
-  const values = dictionary();
+  const values = hsDictionary();
   for (let i = 0; i < pairs.length; i++) {
     const pair = pairs[i];
     values[String(pair[0])] = pair[1];

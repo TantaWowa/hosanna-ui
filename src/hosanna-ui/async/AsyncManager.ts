@@ -308,9 +308,12 @@ export class AsyncManager implements IAsyncManager {
   completeCommandWithEvent(event: IAsyncEvent<any>) {
     const command = this.commandRegistry.get(event.id);
     if (command) {
-      if (!command.cancellationToken?.isCancellationRequested() === true) {
+      // The browser emulator can synchronously reenter from the event observer.
+      this.commandRegistry.delete(event.id);
+      const token = command.cancellationToken;
+      if (token) token.onCancel = undefined;
+      if (!token?.isCancellationRequested()) {
         this.eventDispatcher.dispatch(event);
-        this.commandRegistry.delete(event.id);
       } else {
         console.debug(`[AsyncManager] Command ${event.id} was cancelled; skipping event dispatch`);
       }
@@ -345,25 +348,28 @@ export class AsyncManager implements IAsyncManager {
       }>);
       return;
     }
-    let handler = this.commandHandlersByScope[scope];
-    if (!handler) {
-      //try to instantiate it
-      if (this.commandHandlerClazzByScope[scope]) {
-        handler = new this.commandHandlerClazzByScope[scope](this, this.functionMap[scope]);
-        if (handler) {
-          this.commandHandlersByScope[scope] = handler;
-        } else {
-          console.error(`[AsyncManager] Failed to instantiate handler for event: ${command.scope}.${command.handler}`);
+    this.registerCommand(command);
+    try {
+      let handler = this.commandHandlersByScope[scope];
+      if (!handler) {
+        if (!this.commandHandlerClazzByScope[scope]) {
+          this.completeCommandWithEvent({
+            id: command.id, state: AsyncCommandState.Failed,
+            data: `Unknown Task command ${scope}.${command.handler}`,
+          });
           return;
         }
-      } else {
-        console.error(`[AsyncManager] No handler class found in commandHandlerClazzByScope for scope "${scope}"`);
-        return;
+        handler = new this.commandHandlerClazzByScope[scope](this, this.functionMap[scope]);
+        this.commandHandlersByScope[scope] = handler;
       }
+      handler.handleCommand(command);
+    } catch (error) {
+      // A downstream observer may throw after a terminal event was delivered.
+      if (!this.commandRegistry.has(command.id)) throw error;
+      const message = `Failed Task command ${scope}.${command.handler}`;
+      console.error(message, error);
+      this.completeCommandWithEvent({ id: command.id, state: AsyncCommandState.Failed, data: message });
     }
-
-    this.registerCommand(command);
-    handler.handleCommand(command);
   }
 
   private applySystemDeviceInfoEvent(command: IAsyncCommand<{ event?: ISystemEvent<ISystemDeviceInfoEventData> }>): void {
@@ -425,10 +431,14 @@ export class AsyncManager implements IAsyncManager {
   cancelCommand(commandId: string) {
     const command = this.commandRegistry.get(commandId);
     if (command) {
-      command.cancellationToken!.cancel();
-      //TODO -
-      console.info(`Command ${commandId} cancelled.`);
       this.commandRegistry.delete(commandId);
+      const token = command.cancellationToken!;
+      try {
+        token.cancel();
+      } finally {
+        token.onCancel = undefined;
+      }
+      console.info(`Command ${commandId} cancelled.`);
     }
   }
 }

@@ -67,6 +67,43 @@ describe('hsconfig static asset staging', () => {
     });
   });
 
+  it('removes old HSC bundles when disabling a Solid extension shrinks the build', async () => {
+    const { cleanHsconfigGeneratedOutputs } = await import('./hsconfig-static-assets');
+    const hsconfig = 'platforms/hsconfig-roku.json';
+    const source = 'platforms/roku/src/source';
+    const generated = '\nfunction __hs_m_create_Meter_361()\nend function';
+    const extension = 'src-generated/runtime/solid/extensions/@example/meter/index.ts';
+    const map = JSON.stringify({ version: 3, sources: [extension] });
+    const config = {
+      cwd: '..', rootDir: '..', outDir: 'platforms/roku/src/components',
+      sourceGenerationOptions: { sourceMode: 'bundle', bundlePath: '../source', bundleFileTemplate: 'source_${index}.brs' },
+    };
+    write(hsconfig, JSON.stringify(config));
+    write(extension, 'export const Meter = () => 0;');
+    write(source + '/source_17.brs', generated);
+    write(source + '/source_17.brs.map', map);
+    write(source + '/main.brs', 'sub main()\nend sub');
+    write(source + '/source_1.brs', 'authored');
+    write(source + '/source_1.brs.map', map);
+    write(source + '/source_2.brs', generated);
+    write(source + '/source_3.brs', generated);
+    write(source + '/source_3.brs.map', JSON.stringify({ version: 3, sources: ['src/app/App.ts'] }));
+    expect(cleanHsconfigGeneratedOutputs({ cwd, hsconfig }).cleaned).toEqual([]);
+    fs.unlinkSync(path.join(cwd, extension));
+    const result = cleanHsconfigGeneratedOutputs({ cwd, hsconfig });
+    expect(result.cleaned).toEqual([source + '/source_17.brs', source + '/source_17.brs.map']);
+    expect(fs.readdirSync(path.join(cwd, source)).sort()).toEqual([
+      'main.brs', 'source_1.brs', 'source_1.brs.map', 'source_2.brs', 'source_3.brs', 'source_3.brs.map',
+    ]);
+
+    fs.symlinkSync('source', path.join(cwd, 'platforms/roku/src/linked'), 'dir');
+    config.sourceGenerationOptions.bundlePath = '../linked';
+    write(hsconfig, JSON.stringify(config));
+    write(source + '/source_2.brs.map', map);
+    expect(cleanHsconfigGeneratedOutputs({ cwd, hsconfig }).cleaned).toEqual([]);
+    expect(fs.existsSync(path.join(cwd, source, 'source_2.brs'))).toBe(true);
+  });
+
   it('cleans generated compiler output and directory static destinations before a build', async () => {
     write('assets/client1/current.png', 'current');
     write('src/roku/main.brs', 'sub main()\nend sub');

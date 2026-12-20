@@ -163,6 +163,11 @@ export class AsyncCommandHandler implements IAsyncCommandHandler, ITickable {
    * Public API
    *******************************************************************/
 
+  /** Strict callers can check a named pool without changing legacy fallback routing. */
+  hasTaskPool(taskId: string): boolean {
+    return this.commandQueuesByTaskId.has(taskId);
+  }
+
   /**
    * Handles a new AsyncCommand by routing it to the appropriate task pool queue.
    * @param command The AsyncCommand to handle.

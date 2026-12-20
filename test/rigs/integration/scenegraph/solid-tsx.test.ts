@@ -6,7 +6,7 @@ import { openRig } from '../support/rig';
 
 // Native SG descendants are outside the Hosanna control tree. Check text
 // directly in the emulator and capture those same visible states on Roku.
-async function checkLabels(hs: HosannaTestClient, title: string, count: number) {
+async function checkLabels(hs: HosannaTestClient, title: string | RegExp, count: number) {
   if (!hs.descriptor.browserCdpEndpoint) return;
   await withBrowserPage(hs, async page => {
     await page.getByText(title, { exact: true }).waitFor({ state: 'visible' });
@@ -15,7 +15,7 @@ async function checkLabels(hs: HosannaTestClient, title: string, count: number) 
   });
 }
 
-test('BaseApp hosts one typed Solid screen, retains it under a cover and discards a pending request', async ({ hs }) => {
+test('BaseApp retains a Solid Task result under a cover and discards a late result after disposal', async ({ hs }) => {
   const screen = await openRig(hs, 'Solid TSX', 'solidScreen', { contentId: 'Lakeview' });
   await hs.wait.forFocus(screen);
   await checkLabels(hs, 'Lakeview', 0);
@@ -24,7 +24,8 @@ test('BaseApp hosts one typed Solid screen, retains it under a cover and discard
   const firstRequest = Date.now();
   await hs.remote.press('Select');
   await hs.wait.forLog({ since: firstRequest, message: /SolidCounter.*update.*Updates 1/ });
-  await checkLabels(hs, 'Resource title 1', 1);
+  const taskTitle = /^Resource title 1 from Task default-\d+$/;
+  await checkLabels(hs, taskTitle, 1);
   await hs.wait.forFocus(screen);
   await hs.screenshot.capture('solid-after');
 
@@ -32,13 +33,13 @@ test('BaseApp hosts one typed Solid screen, retains it under a cover and discard
   await hs.wait.forFocus(hs.control.byId('solidReveal'));
   await hs.remote.press('Select');
   await hs.wait.forFocus(screen);
-  await checkLabels(hs, 'Resource title 1', 1);
+  await checkLabels(hs, taskTitle, 1);
   await hs.remote.press('Left');
   await hs.wait.forFocus(hs.control.byId('dialogButton0'));
   await hs.remote.press('Select');
   await hs.wait.forFocus(screen);
 
-  // Play starts a second request and immediately dismisses. Reopen before
+  // Play dispatches Wait3Seconds and immediately dismisses. Reopen before
   // that request settles, then verify its result neither renders nor refocuses.
   const secondRequest = Date.now();
   await hs.remote.press('Play');
