@@ -20,12 +20,14 @@ export function isQuiet(): boolean {
   return v === '1' || v === 'true' || v === 'yes';
 }
 
-function screenEntry(rootFolder: string) {
-  return loadEffectiveRegistry(path.dirname(path.resolve(rootFolder))).solidEntry;
+function screenConfig(rootFolder: string) {
+  const project = path.dirname(path.resolve(rootFolder));
+  const { solidEntry, solidExtensions } = loadEffectiveRegistry(project);
+  return { project, solidEntry, solidExtensions };
 }
 
 export function watchGeneration(rootFolder: string, options: { mode?: GenerationMode, generatedFolder: string, fileFilter?: string }) {
-  const entry = screenEntry(rootFolder);
+  const { solidEntry: entry } = screenConfig(rootFolder);
   const roots = entry && path.relative(rootFolder, entry).startsWith('..' + path.sep)
     ? [rootFolder, path.dirname(entry)] : rootFolder;
   const project = path.dirname(path.resolve(rootFolder));
@@ -43,9 +45,9 @@ export function watchGeneration(rootFolder: string, options: { mode?: Generation
 }
 
 export function generateAll(rootFolder: string, generatedFolder: string, options?: { mode?: GenerationMode, fileFilter?: string }) {
-  const solidEntry = screenEntry(rootFolder);
-  if (solidEntry) generateSolidProject(solidEntry, generatedFolder, 'screen');
-  else removeObsoleteScreens(generatedFolder);
+  const config = screenConfig(rootFolder);
+  if (config.solidEntry) generateSolidProject(config.solidEntry, generatedFolder, 'screen', config);
+  else removeObsoleteScreens(generatedFolder, [], rootFolder);
   if (!isQuiet()) console.info('Generating structs...');
   let structFiles = findAllTSFiles(rootFolder)
     .filter(f =>
@@ -209,11 +211,12 @@ export async function cleanGeneratedFolder(generatedFolder: string, rootFolder?:
 
 export function handleFileChange(filePath: string, changeType: ChangeType, rootFolder: string, options?: { mode?: GenerationMode, generatedFolder?: string, fileFilter?: string }) {
   const generatedFolder = options?.generatedFolder || path.resolve(process.cwd(), 'src-generated');
-  const entry = screenEntry(rootFolder);
+  const config = screenConfig(rootFolder);
+  const entry = config.solidEntry;
   if (entry && /\.tsx?$/.test(filePath) && path.resolve(filePath).startsWith(path.dirname(entry) + path.sep) &&
     !path.resolve(filePath).startsWith(path.resolve(generatedFolder) + path.sep)) {
     try {
-      generateSolidProject(entry, generatedFolder, 'screen');
+      generateSolidProject(entry, generatedFolder, 'screen', config);
     } catch (error) {
       // Keep the last successful output while the author fixes an incomplete edit.
       console.error(error instanceof Error ? error.message : error);

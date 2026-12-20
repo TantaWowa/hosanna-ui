@@ -89,7 +89,7 @@ const config: Config = {
     // Replace with your project's social card
     image: 'img/hosanna-lockup.svg',
     colorMode: {
-      defaultMode: 'dark',
+      defaultMode: 'light',
       disableSwitch: false,
       respectPrefersColorScheme: false,
     },

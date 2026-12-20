@@ -1,0 +1,101 @@
+# Hosted Roku Solid extensions
+
+This experimental package contains the public declarations and bindings for
+hosted Solid screens. Use matching local builds of Hosanna UI and Tools.
+The installed framework owns the runtime and the existing Solid screen owns
+the reactive lifetime. The same generated modules run on BrightScript, the
+Roku browser emulator and the experimental Hermes build.
+
+From a Hosanna UI checkout, pack the declarations and the independent meter
+fixture into a directory outside the repository.
+
+```sh
+packs="$(mktemp -d)"
+npm pack ./packages/solid --pack-destination "$packs"
+npm pack ./packages/tools/__tests__/solid-extension --pack-destination "$packs"
+```
+
+In a hosted Solid app with Roku SDK declarations installed, run
+`npm install --save-dev "$packs"/*.tgz`. Add the packages once beside the
+existing entry in `hosanna.json`.
+
+```json
+{
+  "solid-entry": "solid/Counter.tsx",
+  "solid-extensions": ["@tantawowa/hosanna-solid", "@example/meter"]
+}
+```
+
+Import the package names directly from TSX. For example, pass the live count
+from a counter to this child.
+
+```tsx
+import { Meter, useElapsed } from '@example/meter';
+
+export function Status(props: { count: number }) {
+  const seconds = useElapsed();
+  return <Meter count={props.count} seconds={seconds()} />;
+}
+```
+
+Run `npm run setup` in the app starter. This links the SDK and runs
+`hst generate:all`, which checks the authored TSX and writes the runtime
+modules and host types under `src-generated`. To remove the example, restore
+the previous screen and configuration, run
+`npm uninstall @example/meter @tantawowa/hosanna-solid` and rerun setup.
+Generation removes its obsolete files. Apps without extensions need no
+additional packages or configuration.
+
+## Author an extension
+
+Ship the source as the package's public TypeScript entry. List the named
+runtime bindings and any other required extensions in `package.json`.
+
+```json
+{
+  "name": "@example/meter",
+  "version": "1.0.0",
+  "types": "./index.tsx",
+  "hosannaSolid": {
+    "requires": ["@tantawowa/hosanna-solid"],
+    "bindings": {
+      "Meter": "./index.tsx",
+      "useElapsed": "./index.tsx"
+    }
+  }
+}
+```
+
+Export the functions in `index.tsx`. Use named imports from supported Roku
+modules, required extensions or extensionless local files inside the package.
+Tools checks the same source it lowers, including reactive JSX props.
+Export interfaces normally and use `import type` to consume them.
+Registered value names must be unique, including case-insensitive matches.
+
+`useService<T>(name)` from `@tantawowa/hosanna-solid` looks up a required
+service on the hosting application. The type parameter describes the service
+registered by that app. Call it during render or inside a reactive owner.
+A missing context or registration raises an error naming the service.
+Keep the shared service alive and release only the work the hook started.
+
+```tsx
+import { createSignal, onCleanup } from '@roku-sdk/solid';
+import { useService } from '@tantawowa/hosanna-solid';
+
+interface Timer {
+  setTimer(callback: () => void, ms: number, repeat: boolean): number;
+  clearTimeout(id: number): void;
+}
+
+export function useElapsed() {
+  const timer = useService<Timer>('timerService');
+  const [seconds, update] = createSignal(0);
+  const id = timer.setTimer(() => update(seconds() + 1), 1000, true);
+  onCleanup(() => timer.clearTimeout(id));
+  return seconds;
+}
+
+export function Meter(props: { count: number; seconds: number }) {
+  return <label text={props.count + ' presses in ' + props.seconds + ' s'} />;
+}
+```

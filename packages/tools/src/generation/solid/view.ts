@@ -2,6 +2,7 @@
 import * as ts from 'typescript';
 import * as path from 'node:path';
 import { unsupported, type Anchor } from './anchors.js';
+import type { SolidExtensions } from './extensions.js';
 
 const primitives = new Set(['createSignal', 'createMemo', 'createEffect', 'createRoot', 'onCleanup', 'batch', 'untrack']);
 const timers = new Map(Object.entries({
@@ -38,12 +39,14 @@ function plain(n: ts.Expression): boolean {
 }
 
 export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anchors: Anchor[], needs: Set<string>,
-  exported: string, localPath: (spec: string) => { name: string; path: string }, protectBoot = false, entry = false, methods = new Set<string>(), screen = false) {
+  exported: string, localPath: (spec: string) => { name: string; path: string }, protectBoot = false, entry = false,
+  methods = new Set<string>(), screen = false, installed: SolidExtensions = new Map()) {
   const selfReferences = new Set<ts.Symbol>();
   const asyncCaptures = new Map<ts.Symbol, ts.Block | undefined>();
   const liveBindings = new Set<ts.Symbol>();
   const reserved = new Map<ts.Symbol, string>();
   const externalCallbacks = new Set<string>();
+  const installedBindings = new Set<ts.Symbol>();
   const storeReaders = new Set<ts.Symbol>();
   const resourceReaders = new Set<ts.Symbol>();
   let usesDate = false;
@@ -173,8 +176,19 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
     if (ts.isCallExpression(n) && n.expression.getText() === 'defineAnchorNode') descriptors.add(n.arguments[0].getText());
     if (ts.isImportDeclaration(n) && ts.isStringLiteral(n.moduleSpecifier)) {
       const spec = n.moduleSpecifier.text;
-      if (spec.startsWith('.') && n.importClause?.namedBindings && ts.isNamedImports(n.importClause.namedBindings)) {
-        for (const b of n.importClause.namedBindings.elements) externalCallbacks.add(b.name.text);
+      const extension = installed.get(spec);
+      if ((extension || spec.startsWith('.')) && n.importClause?.namedBindings && ts.isNamedImports(n.importClause.namedBindings)) {
+        for (const b of n.importClause.namedBindings.elements) {
+          if (extension) {
+            const symbol = checker.getSymbolAtLocation(b.name);
+            if (symbol) installedBindings.add(symbol);
+          } else externalCallbacks.add(b.name.text);
+          if (extension && !extension.source) {
+            const name = (b.propertyName ?? b.name).text;
+            const target = extension.bindings.get(name)!;
+            use(target.slice('@hs-src/hosanna-solid/'.length), name === b.name.text ? name : name + ' as ' + b.name.text);
+          }
+        }
       }
       if (spec.startsWith('@roku-sdk/')) {
         const named = n.importClause?.namedBindings;
@@ -342,6 +356,10 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
           ], ts.NodeFlags.Const));
         }
         if (spec.startsWith('@roku-sdk/') || !node.importClause) return undefined;
+        const extension = installed.get(spec);
+        if (extension) return extension.source
+          ? f.updateImportDeclaration(node, node.modifiers, node.importClause, str(localPath(spec).path), undefined)
+          : undefined;
         if (/\.(xml|brs)$/i.test(spec)) {
           const target = node.importClause.name;
           if (!target) return undefined;
@@ -639,6 +657,10 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
           /nav(?:igation)?map$/i.test(node.parent.name.getText())) return expr(node.arguments[0]);
       if (ts.isCallExpression(node)) {
         const sourceFn = node.expression;
+        // An installed hook may be aliased to a name used by a built-in SDK transform.
+        if (installedBindings.size && ts.isIdentifier(sourceFn) && installedBindings.has(symbolOf(sourceFn)!)) {
+          return helper('hsInvoke', [sourceFn, f.createArrayLiteralExpression(node.arguments.map(expr))]);
+        }
         if (ts.isIdentifier(sourceFn) && sdk.has(sourceFn.text)) {
           const sdkName = sdk.get(sourceFn.text)!;
           if (sdkName === 'useContext' || sdkName === 'useInput' || hardware.has(sdkName)) {
