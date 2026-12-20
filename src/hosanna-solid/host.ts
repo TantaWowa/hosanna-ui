@@ -55,6 +55,12 @@ export function currentSolidHost(): HostedSolidContext | undefined {
   return contextValue<HostedSolidContext>('hosanna');
 }
 
+/** Borrow the application's registered service. The Solid owner releases only work it starts. */
+export function useService<T>(name: string): T {
+  if (!currentSolidHost()) throw new Error('useService("' + name + '") requires a hosted Solid screen');
+  return AppUtils.resolve<T>(name);
+}
+
 export function mountHostedSolid(host: ISGNNode, component: SolidScreenComponent, context: HostedSolidContext): () => void {
   // withContext must run inside the reactive owner created by hsMount.
   return hsMount(host, () => {

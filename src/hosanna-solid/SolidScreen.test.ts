@@ -6,7 +6,7 @@ import { WebSGGroup } from '@hs-src/hosanna-bridge-targets/web/sg/WebSGGroup';
 import type { ViewState, ViewStruct } from '@hs-src/hosanna-ui/views/lib/view-api';
 import { prepareUITestEnv } from '@hs-src/hosanna-ui/lib/test-utils';
 import { hsChild, hsView, useInput, useLaunchConfig } from './bindings';
-import { currentSolidHost, hsSetInterval, type SolidScreenProps } from './host';
+import { currentSolidHost, hsSetInterval, useService, type SolidScreenProps } from './host';
 import { onPress, useFocusable } from './navigation';
 import { createResource } from './resources';
 import { createEffect, createSignal, onCleanup } from './solid';
@@ -71,6 +71,25 @@ describe('SolidScreen under BaseApp', () => {
     view.onUnmount();
     expect(cleanup).toHaveBeenCalledTimes(1);
     expect(timers.clearTimeout).toHaveBeenCalledExactlyOnceWith(7);
+  });
+
+  it('resolves required extension services in the host and releases each subscription with its screen', () => {
+    expect(() => useService('timerService')).toThrow(/timerService.*hosted Solid/);
+    view.component = () => {
+      expect(() => useService('missingClock')).toThrow(/missingClock.*not found/);
+      const clock = useService<typeof timers>('timerService');
+      const handle = clock.setTimer(() => {}, 100, true);
+      onCleanup(() => clock.clearTimeout(handle));
+      return hsView('group', {});
+    };
+    view.onAppear();
+    view.onDisappear();
+    view.onAppear();
+    expect(timers.setTimer).toHaveBeenCalledTimes(1);
+    expect(timers.clearTimeout).not.toHaveBeenCalled();
+    view.onUnmount();
+    expect(timers.clearTimeout).toHaveBeenCalledExactlyOnceWith(7);
+    expect(() => useService('timerService')).toThrow(/hosted Solid/);
   });
 
   it('dispatches to the attached focus boundary first and bubbles one unhandled Back', () => {

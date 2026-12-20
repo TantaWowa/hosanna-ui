@@ -1,0 +1,13 @@
+{
+  "name": "@example/meter",
+  "version": "1.0.0",
+  "private": true,
+  "types": "./index.tsx",
+  "hosannaSolid": {
+    "requires": ["@tantawowa/hosanna-solid"],
+    "bindings": {
+      "Meter": "./index.tsx",
+      "useElapsed": "./index.tsx"
+    }
+  }
+}
