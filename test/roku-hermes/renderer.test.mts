@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addImageRetryObserver, removeImageRetryObserver } from '../../src/hosanna-ui/lib/image-retry-utils';
 import type { ISGNPoster } from '../../src/hosanna-bridge-targets/common/sg-api';
 import { ViewManager } from '../../src/hosanna-ui/lib/ViewManager';
+import { NodePool } from '../../src/hosanna-ui/lib/NodePool';
+import { NODE_POOL_REQUIRED_FIELD_FALLBACKS } from '../../src/hosanna-ui/lib/node-pool-pristine-schema';
 import { ViewPhase } from '../../src/hosanna-ui/lib/renderer-api';
 import { ByteArray } from '../../src/hosanna-bridge-targets/roku/hermes/ByteArray.mts';
 import { RendererViewManager } from '../../src/hosanna-bridge-targets/roku/hermes/RendererViewManager.mts';
@@ -309,6 +311,39 @@ describe('direct SceneGraph rendering', () => {
     expect(tm.removeNode).not.toHaveBeenCalled();
     expect(tm.createNode).toHaveBeenCalledTimes(3);
     expect(tm.appendNode).toHaveBeenCalledTimes(3);
+  });
+
+  it('removes the collection clip when its pooled Group is reused for a dialog', () => {
+    const tree = new DirectTree(anchor, send, metrics);
+    const holder = tree.scene.createChild('Group');
+    vi.stubGlobal('CreateObject', () => holder);
+    const pool = new NodePool();
+    const grid = pool.get('Group');
+    const group = holder.getChild(0);
+    tree.scene.appendChild(group);
+    group.update({ clippingRect: [0, 0, 0, 0] });
+    tree.flush();
+    expect(tm.setNodePropArray).not.toHaveBeenCalled();
+
+    group.update({ clippingRect: [0, 0, 1680, 620] });
+    tree.flush();
+    expect(tm.setNodePropArray).toHaveBeenLastCalledWith(anchor, group.ref, 'clippingRect', [0, 0, 1680, 620]);
+
+    pool.release(grid);
+    expect(pool.get('Group')).toBe(grid);
+    tree.scene.appendChild(group);
+    tree.flush();
+    expect(tm.setNodePropArray).toHaveBeenLastCalledWith(anchor, group.ref, 'clippingRect',
+      NODE_POOL_REQUIRED_FIELD_FALLBACKS['*'].clippingRect);
+
+    // Reapplying the layout default is a no-op. Other zero-area clips remain intentional.
+    expect(group.values.clippingRect).toEqual([0, 0, 0, 0]);
+    group.update({ clippingRect: [0, 0, 0, 0] });
+    tree.flush();
+    expect(tm.setNodePropArray).toHaveBeenCalledTimes(2);
+    group.update({ clippingRect: [0, 0, 1680, 0] });
+    tree.flush();
+    expect(tm.setNodePropArray).toHaveBeenLastCalledWith(anchor, group.ref, 'clippingRect', [0, 0, 1680, 0]);
   });
 
   it('detaches before reparenting and only edits native order when the order changes', () => {
