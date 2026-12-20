@@ -1,49 +1,89 @@
 ---
 id: solid
 title: SolidJS on Roku
-description: Choose a standalone Roku Solid app or add a typed TSX counter to a Hosanna BaseApp screen.
+description: Explore Roku’s RSG 2.0 SDK public beta, try SolidJS on BrightScript today with TantaWowa’s polyfill, or add a Solid screen to a Hosanna UI app.
 ---
 
 import SolidWalkthrough from '@site/src/components/shared/SolidWalkthrough';
 
 # SolidJS on Roku
 
-You can build a Roku UI with SolidJS signals, effects and TSX. Hosanna Tools
-(HST) translates supported Roku SDK components and imports into TypeScript
-and SceneGraph bindings. The Hosanna compiler (HSC) then produces BrightScript
-for SceneGraph 1.3. **Both Solid paths work without Hermes.**
+**Roku is bringing SolidJS to SceneGraph.** Its [RSG 2.0 SDK](https://developer.roku.com/dev/docs/rsg-sdk-standing-docs-getting-started)
+is in **[public beta](https://blog.roku.com/developer/rsg-2-0-sdk-beta-starts)**.
+You write components in TypeScript and TSX, import
+signals from `@roku-sdk/solid` and render native Roku nodes. Roku runs your
+app logic on the Hermes JavaScript engine.
+
+Want to try the beta? [Build your first app with Roku](https://developer.roku.com/dev/docs/rsg-sdk-standing-docs-getting-started-first-app)
+or explore [Roku’s SDK and examples](https://gitlab.com/rokudev/rsg-sdk).
+
+## Try Roku’s SolidJS APIs on BrightScript today
+
+At TantaWowa, we built an **experimental polyfill** so you can start using
+Roku’s SolidJS APIs even if your app runs on BrightScript. Keep your Roku SDK
+imports. Hosanna Tools (HST) translates supported TSX and the Hosanna compiler
+(HSC) produces BrightScript for SceneGraph 1.3. **No Hermes required.**
+
+Start with [Roku’s Baseline App](./solid-standalone.md#build-the-baseline).
+You can run it on its own, without creating a Hosanna UI app. The polyfill
+covers a [subset of the Roku SDK](./solid-standalone.md#check-standalone-sdk-support).
+
+## Build Solid screens with Hosanna UI
+
+Already have a Hosanna UI app? Add one TSX screen with `SolidScreen` and keep
+your existing navigation and services. Write the cards in Solid and let
+Hosanna’s `CollectionView` handle scrolling, focus and cell recycling.
+[Watch what happens when you switch tabs and press Back](./native-development-roku-solid.md#watch-the-return-to-home).
+You land on the same card, exactly where you left it.
+
+**Hosanna Solid extensions** are TantaWowa’s own additions to Roku’s APIs.
+We’re building `@tantawowa/hosanna-solid` so you can use proven Hosanna
+features, like access to your app’s services, directly from TSX.
+The hosted examples here use the BrightScript polyfill today. We’re working
+to make the same extensions available on Roku’s Hermes runtime, too.
+
+## Where to start
+
+The Hosanna examples are experimental and require a **source checkout**.
+For a standalone app, the first guide builds the tools in place. For a
+hosted screen, follow the [local starter setup](./workflow-local-toolchain.md)
+including the hosted Solid dependencies.
+
+| I want to… | Guide |
+| --- | --- |
+| Run a Roku SDK example or my own TSX app | [Build a standalone channel](./solid-standalone.md) |
+| Add my first Solid screen to Hosanna UI | [Count OK presses](#add-a-counter-to-baseapp) |
+| Build tabs that remember where I was | [Follow the Journey walkthrough](./native-development-roku-solid.md) |
+| Display shelves and grids | [Choose CollectionView or FlexGrid](./solid-collections.md) |
+| Check supported signals, effects and imports | [Explore the hosted Solid APIs](./solid-api.md) |
+| Bring an existing app across one screen at a time | [Migrate one route](./solid-migration.md) |
+| Share a missing API or a fix | [Contribute to Solid support](./solid-contributing.md) |
+
+:::tip From Maestro to SolidJS
+
+TantaWowa’s George Cook recalls building the [world’s first working
+BrighterScript compiler](https://georgejecook.github.io/index.html) into the
+original Maestro framework. That was about a year before [RokuCommunity added
+classes, namespaces and imports](https://github.com/rokucommunity/brighterscript/blob/v0.8.0/CHANGELOG.md)
+in 2020. We love getting tomorrow’s Roku tools into your hands early.
+We can’t wait to see what you build with SolidJS!
+
+:::
 
 ## Choose who owns the Scene
 
+In a standalone app, your Scene launches the app and routes remote input.
+An anchor is a SceneGraph component that mounts a Solid tree. In a Hosanna UI
+app, `BaseApp` handles launch and routes input to the active screen.
+`SolidScreen` mounts the tree inside a Hosanna view. Both approaches use
+Roku nodes such as `<group>` and `<label>`.
+
 ![Standalone apps mount generated anchors in their own Scene. Hosted apps import generated TSX components into a SolidScreen inside BaseApp.](/img/diagrams/solid-integration-paths.svg "diagram:solid-integration-paths")
 
-| What you want to do | Start here | Who handles launch and input |
-| --- | --- | --- |
-| Run a Roku SDK Solid example or an existing TSX app on its own | [Build a standalone channel](./solid-standalone.md) | The standalone Scene and its anchors |
-| Add one TSX screen to a Hosanna app | [Try a counter](#add-a-counter-to-baseapp) | BaseApp, the active focus boundary and the screen |
-| Combine Solid tabs, details, shelves and grids | [Build the Journey example](./native-development-roku-solid.md) | Hosanna navigation and CollectionView |
-
-An anchor is a SceneGraph component that mounts a Solid tree. A hosted screen
-mounts that tree inside an existing Hosanna view. In either case, author Roku
-nodes such as `<group>` and `<label>` and import from `@roku-sdk/solid`.
-The adapter implements a [subset of SolidJS 1.x](./solid-api.md#solidjs-primitives-in-hosted-tsx).
-There is no browser DOM on the device.
-
-Already have an app? [Migrate one route](./solid-migration.md) and verify
-that Back returns to the same item before moving the next screen.
-
-:::caution Source checkout required
-
-The Solid support described here is experimental. The npm releases of
-Hosanna UI 2.6.3 and Tools 5.3.2 predate it. Use matching framework,
-Tools and ESLint builds from the same checkout. The
-[standalone guide](./solid-standalone.md#build-the-baseline) builds the
-required tools in place. For a hosted app, follow the
-[local starter setup](./workflow-local-toolchain.md) including the
-hosted Solid dependencies, then return here.
-:::
-
 ## Add a counter to BaseApp
+
+Start with the [local app starter and hosted Solid dependencies](./workflow-local-toolchain.md).
+The counter uses the polyfill’s [SolidJS 1.x primitives](./solid-api.md#solidjs-primitives-in-hosted-tsx).
 
 Watch what happens to a signal when you dismiss its screen. Open Count,
 press OK twice, then press Back. Opening Count again starts at zero.
