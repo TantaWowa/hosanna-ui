@@ -4,7 +4,7 @@ import type { NavControllerView } from '@hs-src/hosanna-ui/views/aggregate-views
 import { TabControllerView } from '@hs-src/hosanna-ui/views/aggregate-views/TabController';
 import { hsChild } from './bindings';
 import { boundary, bubble, createScreenController, ScreenControllerContext, useFocusActions } from './navigation';
-import { hsInvoke, type Child } from './properties';
+import { hsInvoke, type Child, type Props } from './properties';
 import { batch, contextValue, createMemo, createSignal, onCleanup, untrack, withContext } from './solid';
 
 export interface SolidTabActions {
@@ -28,7 +28,7 @@ export function controllerBack(current: () => NavControllerView) {
     if (pressed) {
       const nav = current();
       key.handled = nav.numberOfViews > 1;
-      if (key.handled) nav.pop(false);
+      if (key.handled) nav.pop();
     }
     const handled = key.handled;
     if (!pressed) key.handled = false;
@@ -36,14 +36,15 @@ export function controllerBack(current: () => NavControllerView) {
   };
 }
 
-export function mountSolidStack(root: () => Child, nav: NavControllerView, selected?: () => boolean, topOnly = true): Child {
-  const screens = createScreenController(root, nav, selected, topOnly);
+export function mountSolidStack(root: () => Child, nav: NavControllerView, selected?: () => boolean, topOnly = true,
+  transitionProps?: Props): Child {
+  const screens = createScreenController(root, nav, selected, topOnly, transitionProps);
   screens.setScreen(root);
   return withContext(ScreenControllerContext.key, screens, () => hsChild(screens.getScreen));
 }
 
 /** Render a hosted tab set. Each screen receives the standard Roku ScreenControllerContext. */
-export function mountSolidTabs(options: SolidTabOptions, topOnly = false): Child {
+export function mountSolidTabs(options: SolidTabOptions, topOnly = false, transitionProps?: Props): Child {
   if (!contextValue('hosted-navigation')) throw new Error('Solid tabs require a hosted SolidScreen');
   const ids: string[] = [];
   for (const item of options.tabs) {
@@ -104,7 +105,7 @@ export function mountSolidTabs(options: SolidTabOptions, topOnly = false): Child
             if (!nav) return undefined;
             const selected = () => selectedTab() === item.id;
             return untrack(() => boundary('FocusBoundary', { focusId: item.id, canReceiveFocus: selected },
-              () => mountSolidStack(() => hsInvoke<Child>(item.screen, [actions]), nav, () => selected() && presented(), topOnly)));
+              () => mountSolidStack(() => hsInvoke<Child>(item.screen, [actions]), nav, () => selected() && presented(), topOnly, transitionProps)));
           });
           return hsChild(() => selectedTab() === item.id ? region : undefined);
         });
