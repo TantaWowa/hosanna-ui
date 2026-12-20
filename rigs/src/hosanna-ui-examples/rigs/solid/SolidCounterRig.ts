@@ -3,6 +3,7 @@ import { SolidCounterRig, SolidCounterRigViewStruct } from '@hs-generated/hosann
 
 export { SolidCounterRig, SolidCounterRigViewStruct };
 
+import { TaskIdRigCommands } from '@hs-generated-async/AsyncManagerCommands';
 import { Counter } from '@hs-generated/solid/Counter';
 import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
 import { SolidScreen } from '@hs-src/hosanna-solid/SolidScreen';
@@ -23,18 +24,20 @@ export class SolidCounterRigView extends BaseExampleScreenView<SolidCounterRigSt
   @state cover = false;
   @state summary = '';
   private counts: Record<string, number> = {};
-  private requests: number[] = [];
+  private timer?: number;
+  private generation = 0;
 
   override onFirstAppear(): void {
     super.onFirstAppear();
     if (this.cover) return;
     this.counts = { mount: 0, timer: 0, press: 0, update: 0, settled: 0, cleanup: 0 };
-    this.requests.push(AppUtils.setTimer(() => { if (this.isPresented) this.openCounter(); }, 1));
+    this.timer = AppUtils.setTimer(() => { if (this.isPresented) this.openCounter(); }, 1);
   }
 
   override onUnmount(): void {
-    for (const id of this.requests) AppUtils.clearInterval(id);
-    this.requests = [];
+    if (this.timer !== undefined) AppUtils.clearInterval(this.timer);
+    this.timer = undefined;
+    this.generation++;
     super.onUnmount();
   }
 
@@ -52,12 +55,14 @@ export class SolidCounterRigView extends BaseExampleScreenView<SolidCounterRigSt
       component: screen => Counter({
         ...screen,
         report: event => this.record(event),
-        // The request belongs to this underlying Hosanna screen and survives dismissal.
-        load: count => new Promise<string>((resolveTitle: (title: string) => void) => {
-          this.requests.push(AppUtils.setTimer(() => {
-            this.record('settled');
-            resolveTitle('Resource title ' + count);
-          }, count > 1 ? 3500 : 650));
+        // The Task outlives the Solid screen. Only its original host may count the result.
+        load: count => new Promise<string>((resolveTitle: (title: string) => void, reject: (reason?: unknown) => void) => {
+          const generation = this.generation;
+          const command = count > 1 ? TaskIdRigCommands.Wait3Seconds : TaskIdRigCommands.GetTaskId;
+          this.dispatch<{ taskId: string }>(command).then(result => {
+            if (generation === this.generation) this.record('settled');
+            resolveTitle('Resource title ' + count + ' from Task ' + result.taskId);
+          }, reject);
         }),
         cover: () => nav?.push(SolidCounterRig({ cover: true }), false),
         dialog: () => this.showDialog(Dialog({
