@@ -30,6 +30,31 @@ and HSC versions, source revision for a local build, and Roku model and OS
 or browser version. Remove credentials and private app data. Follow
 `SECURITY.md` for private vulnerability reports.
 
+## Add a hook or component
+
+For an app-specific package, [write an extension](./solid-extensions.md)
+and test it in a fresh consumer. To propose a built-in addition to
+`@tantawowa/hosanna-solid`, keep three parts together.
+
+1. Export the public signature and supporting types from
+   `packages/solid/index.d.ts` or a declaration file it exports.
+   For JSX declarations, import the type from `@roku-sdk/solid/jsx-runtime`.
+2. Add each value under `hosannaSolid.bindings` in
+   `packages/solid/package.json`. Point it at the implementing module
+   under `@hs-src/hosanna-solid/`. If the runtime export has a different
+   name, append `#ExportName`, as in `controllers#SolidTab`. A type-only
+   export needs no binding.
+3. Implement the behavior in `src/hosanna-solid/` using the existing
+   application, screen, focus and cleanup owners. Test it there and
+   exercise generation through
+   `packages/tools/src/generation/solid/extensions.test.ts`. Include an
+   invalid input, disposal and an app with the extension disabled.
+
+[Pack the local builds](./workflow-local-toolchain.md) and [test the same
+screen on both runtimes](./solid-install.md). Verify removal in a clean
+app as well. If an example fails, provide its package names, enabled list,
+first setup diagnostic and whether it also fails after a clean install.
+
 ## Find the code to change
 
 | Symptom | Start in the Hosanna UI checkout |

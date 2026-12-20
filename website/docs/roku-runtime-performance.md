@@ -116,3 +116,8 @@ Include a Back press while a request is pending and use
 [`onCleanup`](./solid-api.md#load-data-with-createresource) to cancel or
 settle app-owned work. For long shelves, compare how often cells mount and
 dispose when using [CollectionView recycling](./solid-collections.md).
+
+For a repeatable extension test, use [the Movies catalog](./solid-catalog.md#check-the-return-path).
+Time the array replacement separately from the native Task delay and
+the transition. Compare the same selected ID and settled offset on return.
+Use a fresh run without `--diagnostics` for renderer measurements.

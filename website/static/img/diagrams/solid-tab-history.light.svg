@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 645" role="img" aria-labelledby="solid-tab-history-title solid-tab-history-desc">
+  <title id="solid-tab-history-title">The active tab owns the Back press</title>
+  <desc id="solid-tab-history-desc">Coast retains Details while City opens. Switching back reveals Details. Back then pops just that page and restores the Coast poster. Sequence notation uses solid lines with filled arrowheads for synchronous calls, solid lines with open arrowheads for asynchronous messages, and dashed lines with open arrowheads for returns. Message transcript: Synchronous call from TabController to Coast: Open Coast on Low tide. Synchronous call from Coast to Coast: OK pushes Details. Synchronous call from TabController to City: Open City on Night train. Synchronous call from TabController to Coast: Reveal Details. Synchronous call from Coast to Coast: Back pops Details. Return message from Coast to TabController: Back at the root bubbles out.</desc>
+  <metadata>{&quot;id&quot;:&quot;solid-tab-history&quot;,&quot;output&quot;:&quot;solid-tab-history&quot;,&quot;renderer&quot;:&quot;sequence&quot;,&quot;docs&quot;:[&quot;docs/solid-navigation.md&quot;],&quot;sources&quot;:[&quot;../hosanna-ui/src/hosanna-solid/controllers.ts&quot;,&quot;../hosanna-ui/src/hosanna-solid/SolidTabs.ts&quot;,&quot;../hosanna-ui/src/hosanna-solid/navigation.ts&quot;,&quot;../hosanna-ui/src/hosanna-solid/host.ts&quot;],&quot;reviewedBy&quot;:&quot;Codex documentation review against Hosanna UI and Tools&quot;,&quot;lastVerified&quot;:&quot;2026-12-20&quot;,&quot;sourceVersion&quot;:&quot;hosanna-ui@f964d6d8c8af0dff52a283c65fce4846f965eede; hosanna-ui/packages/tools@f964d6d8c8af0dff52a283c65fce4846f965eede&quot;}</metadata>
+  <defs>
+    <marker id="solid-tab-history-arrow-neutral" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9d76bc"/></marker>
+<marker id="solid-tab-history-arrow-primary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#7d24d3"/></marker>
+<marker id="solid-tab-history-arrow-secondary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#b52690"/></marker>
+<marker id="solid-tab-history-arrow-info" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2367a5"/></marker>
+<marker id="solid-tab-history-arrow-success" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#27724b"/></marker>
+<marker id="solid-tab-history-arrow-warning" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8a5b00"/></marker>
+<marker id="solid-tab-history-arrow-danger" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#a13245"/></marker>
+    <filter id="solid-tab-history-shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#3622471f"/>
+    </filter>
+    <style>
+      text{font-family:Sora,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#21162c}
+      .diagram-title{font-size:30px;font-weight:700}
+      .diagram-title-compact{font-size:24px;font-weight:700}
+      .diagram-kicker{font-size:13px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;fill:#7d24d3}
+      .card-title{font-size:20px;font-weight:700}
+      .card-title-small{font-size:17px;font-weight:700}
+      .body{font-size:16px;font-weight:400;fill:#665c70}
+      .body-small{font-size:14px;font-weight:400;fill:#665c70}
+      .eyebrow{font-size:12px;font-weight:700;letter-spacing:1px;fill:#695d74}
+      .edge-label{font-size:13px;font-weight:600;fill:#665c70}
+      .lane-title{font-size:17px;font-weight:700}
+      .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;font-weight:500;fill:#21162c}
+    </style>
+  </defs>
+  <rect width="1200" height="645" rx="22" fill="#f8f6fb"/>
+  <rect x="1" y="1" width="1198" height="643" rx="21" fill="none" stroke="#d8c8e6" stroke-width="2"/>
+  <text class="diagram-kicker" x="48" y="42">HOSANNA UI · Hosanna SolidJS</text>
+  <text class="diagram-title" x="48" y="79">The active tab owns the Back press</text>
+
+      <rect x="48" y="112" width="190" height="64" rx="14" fill="#e2f0fb" stroke="#2367a5" stroke-width="2"/>
+      <text class="card-title-small" x="143" y="141" text-anchor="middle">Coast</text>
+      <text class="body-small" x="143" y="162" text-anchor="middle">First history</text>
+
+
+      <rect x="505" y="112" width="190" height="64" rx="14" fill="#eee3f8" stroke="#7d24d3" stroke-width="2"/>
+      <text class="card-title-small" x="600" y="141" text-anchor="middle">TabController</text>
+      <text class="body-small" x="600" y="162" text-anchor="middle">Selected tab</text>
+
+
+      <rect x="962" y="112" width="190" height="64" rx="14" fill="#e1f2e8" stroke="#27724b" stroke-width="2"/>
+      <text class="card-title-small" x="1057" y="141" text-anchor="middle">City</text>
+      <text class="body-small" x="1057" y="162" text-anchor="middle">Second history</text>
+
+<line x1="143" y1="176" x2="143" y2="540" stroke="#9d76bc" stroke-width="2" stroke-dasharray="6 7"/>
+<line x1="600" y1="176" x2="600" y2="540" stroke="#9d76bc" stroke-width="2" stroke-dasharray="6 7"/>
+<line x1="1057" y1="176" x2="1057" y2="540" stroke="#9d76bc" stroke-width="2" stroke-dasharray="6 7"/>
+
+    <g class="sequence-message sequence-message-sync" data-message-kind="sync">
+      <path d="M593 216 H151" fill="none" stroke="#7d24d3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#solid-tab-history-arrow-primary)"/>
+
+      <text class="edge-label" x="371.5" y="207" text-anchor="middle">Open Coast on Low tide</text>
+    </g>
+
+    <g class="sequence-message sequence-message-sync" data-message-kind="sync">
+      <path d="M143 266 h64 v24 h-57" fill="none" stroke="#7d24d3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#solid-tab-history-arrow-primary)"/>
+
+      <text class="edge-label" x="209" y="258" text-anchor="middle">OK pushes Details</text>
+    </g>
+
+    <g class="sequence-message sequence-message-sync" data-message-kind="sync">
+      <path d="M607 316 H1049" fill="none" stroke="#7d24d3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#solid-tab-history-arrow-primary)"/>
+
+      <text class="edge-label" x="828.5" y="307" text-anchor="middle">Open City on Night train</text>
+    </g>
+
+    <g class="sequence-message sequence-message-sync" data-message-kind="sync">
+      <path d="M593 366 H151" fill="none" stroke="#7d24d3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#solid-tab-history-arrow-primary)"/>
+
+      <text class="edge-label" x="371.5" y="357" text-anchor="middle">Reveal Details</text>
+    </g>
+
+    <g class="sequence-message sequence-message-sync" data-message-kind="sync">
+      <path d="M143 416 h64 v24 h-57" fill="none" stroke="#7d24d3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#solid-tab-history-arrow-primary)"/>
+
+      <text class="edge-label" x="209" y="408" text-anchor="middle">Back pops Details</text>
+    </g>
+
+    <g class="sequence-message sequence-message-return" data-message-kind="return">
+      <path d="M150 466 H592" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 7" />
+      <path class="sequence-arrowhead sequence-arrowhead-open" d="M582 460.5 L592 466 L582 471.5" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <text class="edge-label" x="371.5" y="457" text-anchor="middle">Back at the root bubbles out</text>
+    </g>
+
+      <g>
+        <rect x="48" y="558" width="1104" height="53" rx="14" fill="#e2f0fb" stroke="#2367a5" stroke-width="1.5"/>
+        <circle cx="68" cy="581" r="5" fill="#2367a5"/>
+        <text class="body-small" x="84" y="586" text-anchor="start">Moving focus to the tab bar keeps the page visible. Selecting another tab hides it and keeps its history.</text>
+      </g>
+</svg>

@@ -16,9 +16,10 @@ based on which app should own that route.
 | A Roku SDK component you want to use in BaseApp | [Extract a named component](#move-an-anchor-into-baseapp) | Its SceneGraph JSX and supported Solid primitives |
 | An existing Hosanna app | [Present one Solid screen](#add-one-screen-to-an-existing-hosanna-app) | The app's launch path, navigation stack, tabs and services |
 
-Both paths are experimental and compile to BrightScript for SceneGraph 1.3.
-When adding a screen to BaseApp, you can keep its
-[current Roku clock](./roku-runtimes.md).
+Both paths compile to BrightScript for SceneGraph 1.3. For a hosted
+screen, keep the [current Roku clock](./roku-runtimes.md) on the regular
+build. The [experimental Hermes build](./solid-install.md#try-experimental-hermes)
+needs a hosted app and the regular timer loop.
 
 ## Keep your Roku Scene
 
@@ -97,7 +98,7 @@ component, check these dependencies before moving more code.
 | Scene launch fields or key observer | `launchArgs` and `onKey` from [SolidScreen](./solid-api.md#solidscreen) |
 | Direct `fetch` call | An app request passed to [createResource](./solid-api.md#load-data-with-createresource) |
 | Existing FlexGrid | Review [hosted grid limits](./solid-collections.md#layout-and-limits) before moving the grid. |
-| Default imports or SDK runtime services | Use named, extensionless local imports and [supported SDK imports](./solid-api.md#where-to-import-each-api). Keep app services in the host. |
+| Default imports or SDK runtime services | Use named, extensionless local imports and [supported SDK imports](./solid-api.md#where-to-import-each-api). Pass app callbacks or [borrow a service](./solid-screen.md#use-the-existing-app-and-screen). |
 
 ## Add one screen to an existing Hosanna app
 
@@ -166,6 +167,27 @@ Button({ id: 'readStory', text: 'Story', styleKey: 'starter.secondaryButton' })
 If the new screen later grows its own [Solid tabs](./solid-api.md#mountsolidtabs),
 let the selected tab handle Back first. Keep the outer `onKey` callback
 as the fallback at the tab root.
+
+## Move from callbacks to extensions
+
+Existing hosted screens keep working without extensions. To migrate one
+screen, [install the optional package](./solid-install.md#install-the-extension)
+and add `"solid-extensions": ["@tantawowa/hosanna-solid"]` beside your
+existing `solid-entry` in `hosanna.json`. Keep the host’s `SolidScreen`.
+Change one interaction at a time and run `npm run setup` after each change.
+
+| Current code | Change in TSX |
+| --- | --- |
+| `onKey` and `dismiss` passed down as props | [Use the screen handle](./solid-screen.md). Remove a redundant fallback only after verifying Back. |
+| Host-provided tab mount | [Declare the tabs](./solid-navigation.md) and keep a single owner for each history. Preserve tab IDs, bar focus and the initial tab. |
+| Host passes a load function to `createResource` | [Bind the existing command](./solid-tasks.md) and remove the extra prop when cancellation and retry work. |
+| Host supplies rows and cells | Keep [mountSolidCollection](./solid-collections.md#mountsolidcollection) for a native data source. For TSX arrays, [declare rows](./solid-catalog.md) with stable IDs. |
+| An app subclass overrides suspend or resume | Call `super.onRokuSuspend(args)` and `super.onRokuResume(args)` in the respective overrides to keep [mounted pages informed](./solid-screen.md#distinguish-visibility-focus-and-suspension). |
+
+Try rapid Back during motion, return from a dialog, switch tabs during a
+load and dismiss while the Task is pending. Check the selected ID, focus
+and offset against the original route. To roll back, restore the old
+callbacks before [removing the package](./solid-install.md#disable-or-remove-an-extension).
 
 ## Check the return path
 

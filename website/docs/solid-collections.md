@@ -6,12 +6,13 @@ description: Render TSX cells in a Hosanna CollectionView, choose shelf entry be
 
 # Solid cells, row focus and FlexGrid
 
-Inside a [SolidScreen](./solid-api.md), both approaches use a Hosanna
+Inside a [SolidScreen](./solid-api.md), all three APIs use a Hosanna
 [CollectionView](./collections/collectionview-overview.md) for scrolling,
 focus movement and recycling. Choose the API based on where you keep the data.
 
 | If you already have… | Use |
 | --- | --- |
+| Typed arrays in TSX and the optional Hosanna SolidJS package | [Declare a Shelf and Grid](./solid-catalog.md) with `CollectionView` from `@tantawowa/hosanna-solid`. |
 | A Hosanna data source, row settings or mixed cell styles | `mountSolidCollection` in the TypeScript host. Supply TSX components for the cells. |
 | Roku FlexGrid components and arrays of rows | `defineFlexGrid` or `createFlexGrid` in TSX. The hosted adapter maps them to a CollectionView. |
 

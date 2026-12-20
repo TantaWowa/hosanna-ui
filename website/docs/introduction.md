@@ -15,7 +15,8 @@ A Hosanna view extends `BaseView`, declares reactive fields with `@state` and re
 
 **[SolidJS on Roku](./solid.md)** introduces Roku’s RSG 2.0 SDK public beta.
 Try Roku’s SolidJS APIs on BrightScript with TantaWowa’s experimental polyfill
-or add a TSX screen to your Hosanna UI app.
+or add a TSX screen to your Hosanna UI app. [Install Hosanna SolidJS](./solid-install.md)
+for navigation, focus and background Tasks in hosted screens.
 
 See [Roku runtimes and frame clocks](./roku-runtimes.md) to choose between
 regular and input-driven frames or try the experimental Hermes renderer.

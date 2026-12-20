@@ -27,16 +27,20 @@ considers unsupported for custom renderers and may change. See
 
 ![The staged Scene passes a key to Hermes, forwards a background command to the original BrightScript Task, then sends the result back to the JavaScript UI.](/img/diagrams/roku-hermes-task.svg "diagram:roku-hermes-task")
 
-For [Solid screens](./solid.md), use the HSC workflow. The Hermes command
-expects a Hosanna app entry and a native Task. It does not convert a
-standalone Solid project or verify compatibility with hosted TSX.
+[Hosted Solid screens](./solid.md) can run on both builds. Keep your
+`SolidScreen` host and TSX imports. To use hooks or components from an
+extension, [install Hosanna SolidJS](./solid-install.md) once and
+[stage that app](./solid-install.md#try-experimental-hermes). The Hermes
+command needs a Hosanna app entry and a native Task. A
+[standalone Solid project](./solid-standalone.md) owns its own Scene and
+uses a separate build.
 
 ## Prepare the two projects
 
 Use matching builds of Hosanna UI and Tools that include the Hermes
 renderer and `roku:hermes` command. The [local starter setup](./workflow-local-toolchain.md)
-shows how to build local archives and create the app starter. You can
-skip the Solid dependencies and screens.
+shows how to build local archives and create the app starter. Apps
+without TSX can skip the Solid dependencies and screens.
 
 In the app, keep the [regular timer loop](./roku-runtimes.md#how-the-regular-clock-works)
 and leave `roku.inputDrivenClock` off. Use the app's own generation and

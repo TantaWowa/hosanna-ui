@@ -8,8 +8,11 @@ description: Build matching framework, Tools and ESLint packages from one checko
 
 Use a local build to try [hosted Solid screens](./solid.md),
 [the input-driven clock](./roku-runtimes.md) or [Roku Hermes](./roku-hermes.md).
-The published UI 2.6.3 and Tools 5.3.2 archives predate these features.
-A local build can carry the same version number as a release.
+UI 2.6.4 on npm includes the Solid host. Published Tools 5.3.2 lacks
+hosted generation and Hermes staging. A local build can carry the same
+version number as a release. To add the optional
+[Hosanna SolidJS extensions](./solid-install.md), build these packages
+first and install the fourth archive from the same checkout.
 
 To run an existing Roku SDK Solid app on its own, go straight to the
 [standalone build](./solid-standalone.md). For a released starter, follow
@@ -25,17 +28,20 @@ one shell so `repo` and `proof` stay available.
 repo="$PWD"
 proof="$(mktemp -d)"
 mkdir "$proof/packs" "$proof/scaffold"
-npm ci
-npm run monorepo:bootstrap
-node scripts/monorepo.mjs pack tools
-GITHUB_SHA="$(git rev-parse HEAD)" node scripts/monorepo.mjs build eslint-plugin
-node scripts/monorepo.mjs pack eslint-plugin
-cp artifacts/monorepo-packages/tools/*.tgz "$proof/packs/"
-cp artifacts/monorepo-packages/eslint-plugin/*.tgz "$proof/packs/"
-npm run package:source -- --out-dir "$proof/packs"
+(
+  set -e
+  npm ci
+  GITHUB_SHA="$(git rev-parse HEAD)" npm run monorepo:bootstrap
+  node scripts/monorepo.mjs pack tools
+  node scripts/monorepo.mjs pack eslint-plugin
+  cp artifacts/monorepo-packages/tools/*.tgz "$proof/packs/"
+  cp artifacts/monorepo-packages/eslint-plugin/*.tgz "$proof/packs/"
+  npm run package:source -- --out-dir "$proof/packs"
+)
 ```
 
-Bootstrap prepares local Tools, lint rules and API metadata. Running
+Stop if any command fails. Bootstrap builds the local Tools, lint rules
+and API metadata. `GITHUB_SHA` records the source revision in the linter. Running
 `npm ci` again at the repository root restores the published dependencies.
 Repeat bootstrap before building new packages.
 
@@ -68,15 +74,21 @@ npm install --save-dev --save-exact @roku-sdk/solid@2.20.0 @roku-sdk/components@
 npm run setup
 npx hsc --version
 node -p "require('./node_modules/@tantawowa/hosanna-ui/dist-manifest.json').sourceCommit"
+node -p "require('./node_modules/@tantawowa/hosanna-tools/dist/build-info.json').gitHash"
+node -p "require('./node_modules/@tantawowa/hosanna-eslint-plugin/dist/build-info.json').commit"
 git -C "$repo" rev-parse HEAD
 ```
 
-The two commit IDs should match. Keep `packs/` beside `consumer/` for
+All three packages should point to the checkout’s commit. Tools reports
+a short hash. If the linter revision is missing, repeat the clean build
+above with `GITHUB_SHA` set during bootstrap. Keep `packs/` beside `consumer/` for
 clean reinstalls because the lockfile references the local archives.
 Repeat `npm run setup` after an app-level `npm ci` or a change to
 `solid-entry`.
 
-Continue from `$proof/consumer` with the [counter](./solid.md#add-a-counter-to-baseapp),
+To use `@tantawowa/hosanna-solid`, continue with
+[Install the extension](./solid-install.md#install-the-extension).
+For a host without extensions, continue from `$proof/consumer` with the [counter](./solid.md#add-a-counter-to-baseapp),
 [Journey example](./native-development-roku-solid.md#add-a-hosted-screen),
 [input-driven clock](./roku-runtimes.md#enable-the-input-driven-clock)
 or [Hermes stage](./roku-hermes.md#prepare-the-two-projects).
