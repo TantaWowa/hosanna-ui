@@ -193,6 +193,65 @@ npm --prefix test/rigs run test:journeys:web -- navigation/solid-journey.test.ts
 See the [consumer guide](../website/docs/native-development-roku-solid.md) to
 run these two app files with installed packages.
 
+## Poster Wake
+
+Open **Poster Wake** in the collection rigs. Press OK to run
+`hibernateView()` and `wakeView()` on a retained row of four
+[Lorem Picsum](https://picsum.photos/) photos. The screen samples native
+Poster states until all four are ready or 12 seconds have elapsed. This
+exercises the collection lifecycle without waiting for system standby.
+
+For a repeatable stalled request, reserve the Roku, install the rig app and
+start the fixture from the repository root on a host reachable by the Roku.
+
+```sh
+node test/rigs/runner/poster-wake-server.mjs <host-ip> <roku-ip>
+```
+
+After the server prints Ready, exit the app with Home. Launch it again with
+the two arguments below. Substitute the host address and use a new run name
+in the URL for each launch to avoid a cached response.
+
+```text
+defaultSpringboardRig=Poster Wake
+posterWakeBase=http://<host-ip>:18962/run1
+```
+
+The fixture holds the first request for collection photo 2 and, separately,
+slide B. Use a Roku package with `sdk_instant_resume=1` and the default scene.
+
+1. When three photos appear, press OK to cycle the collection and start the
+   two-slide renderer. Check that A is ready and B is loading. Ordinary
+   navigation should leave photo 2 pending.
+2. Press Home before the requests time out, then reopen the retained app.
+   Expect four ready photos and two ready slides. Press Right to view B.
+   Check the fixture for one additional request each for photo 2 and B.
+   Check the rig's URI logs for an unchanged A binding. Roku can refetch
+   artwork independently of URI changes.
+3. Repeat with a fresh run name. After OK, press Down before Home to arm
+   recycling. When suspend clears B, the renderer binds B to an empty image
+   through `nodePool.bindPosterUri`. After resume, Right should show an
+   empty slide and the server should see no second request for B.
+
+For a physical standby run, start the same rig, press OK, then leave the
+device idle until its native screensaver starts and the Roku reports automatic
+standby. Use the Roku remote to wake and reopen the retained rig. Record the
+power states and post-wake artwork before pressing Right to show B. Press Up
+to scroll to the last four photos, then Up again to return to the first four.
+The rig samples the expected URI at each index and logs its mismatch count.
+Repeat the full idle/wake cycle on a physical Roku. The request may finish or
+time out before standby if the device's screensaver delay exceeds the fixture
+hold; record the observed load states. For a controlled pending request at
+screensaver entry, set the launch argument `posterWakeScreensaverDelay` to the
+configured screensaver delay (`1min`, `5min`, or `10min`). OK schedules a new
+pair of held requests 15 seconds before that deadline, using fresh fixture
+run names without further remote input.
+
+Stop the server with Ctrl+C. Custom scenes should call
+`suspendLoadingPosters()` on the view fragment provider and node pool before
+hibernating views on system suspend, then `resumeLoadingPosters()` on both
+after waking views on system resume.
+
 ## ViewModel Cascade
 
 Open **ViewModel Cascade** in Data, or launch with

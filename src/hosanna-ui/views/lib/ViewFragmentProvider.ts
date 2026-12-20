@@ -1,3 +1,4 @@
+import { interruptedPosterUri, restorePosterUri } from '../../lib/PosterRecovery';
 import { applyFragmentFocusStyle, applyFragmentItemFocusStyle, applyFragmentRowFocusStyle, compileFragmentFocusStyle, statusOverridesFragmentFocusStyle } from '../../lib/FragmentFocusStyle';
 import { applyEffectStyle } from '../../lib/EffectStyle';
 import { IHosannaDevice } from '@hs-src/hosanna-bridge-core/api';
@@ -220,6 +221,9 @@ export interface IViewFragmentProvider {
   trim?(maxIdlePerStyleKey?: number): number;
   clear?(): number;
   evictUnusedTextures?(): number;
+  /** Roku Instant Resume only. Call before suspending and after restoring the scene. */
+  suspendLoadingPosters?(): void;
+  resumeLoadingPosters?(): void;
 }
 
 /**
@@ -309,6 +313,35 @@ export class ViewFragmentProvider implements IViewFragmentProvider {
       scene.appendChild(this.fragmentHolder);
       if (__SCROLL_JANK_TELEMETRY__) {
         scrollJankLog('add-sg-node', `source=ViewFragmentProvider.constructor parentId=${scrollJankNodeId(scene)} childId=${scrollJankNodeId(this.fragmentHolder)} reason=fragment-holder childCountBefore=${childCountBefore} childCountAfter=${scrollJankChildCount(scene)}`);
+      }
+    }
+  }
+
+  suspendLoadingPosters(): void {
+    for (const key in this.inUseFragmentById) {
+      const fragment = this.inUseFragmentById[key];
+      if (!fragment.view.visible || !fragment.posterResetEntries) continue;
+      for (const entry of fragment.posterResetEntries) {
+        const poster = entry.poster as ISGNPoster;
+        const uri = interruptedPosterUri(poster);
+        if (!uri) continue;
+        // Separate the two URI writes across the actual Roku suspension.
+        if (!fragment.suspendedPosters) fragment.suspendedPosters = [];
+        fragment.suspendedPosters.push({ poster, uri });
+        poster.uri = '';
+      }
+    }
+  }
+
+  resumeLoadingPosters(): void {
+    for (const key in this.inUseFragmentById) {
+      const fragment = this.inUseFragmentById[key];
+      const pending = fragment.suspendedPosters;
+      if (!pending) continue;
+      fragment.suspendedPosters = undefined;
+      if (!fragment.view.visible) continue;
+      for (const request of pending) {
+        restorePosterUri(request.poster, request.uri);
       }
     }
   }
@@ -486,11 +519,14 @@ export class ViewFragmentProvider implements IViewFragmentProvider {
   }
 
   private registerFragmentInUse(fragment: IViewFragment): void {
-    this.inUseFragmentById[fragment.id] = fragment;
+    // Explicit style IDs can be shared by several live instances.
+    const token = (fragment as IViewFragment & { _instanceToken?: string })._instanceToken;
+    this.inUseFragmentById[token ?? fragment.id] = fragment;
   }
 
   private unregisterFragmentInUse(fragment: IViewFragment): void {
-    delete this.inUseFragmentById[fragment.id];
+    const token = (fragment as IViewFragment & { _instanceToken?: string })._instanceToken;
+    delete this.inUseFragmentById[token ?? fragment.id];
   }
 
   /**
@@ -636,6 +672,7 @@ export class ViewFragmentProvider implements IViewFragmentProvider {
   }
 
   private clearFragmentPosters(fragment: IViewFragment, clearStaticPosters: boolean): void {
+    fragment.suspendedPosters = undefined;
     const entries = fragment.posterResetEntries;
     if (entries) {
       for (let i = 0; i < entries.length; i++) {

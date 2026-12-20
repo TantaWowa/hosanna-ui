@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component name="HosannaApp" extends="Scene">
+  <customization suspendhandler="hs_suspendFragmentPosters" />
+  <customization resumehandler="hs_resumeFragmentPosters" />
   <interface>
     <function name="hosanna_app_init" />
     <function name="hs_app_tick" />

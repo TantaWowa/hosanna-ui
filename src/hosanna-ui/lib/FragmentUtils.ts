@@ -116,6 +116,15 @@ function setDataMapField(fragment: IViewFragment, childId: string, field: string
     layoutInputs.push([childId, field, value]);
   }
   const child = fragment.dataMapViewsById![childId];
+  if (field === 'uri' && fragment.suspendedPosters) {
+    // An explicit URI binding supersedes that Poster's interrupted request.
+    // Leave pending artwork on other nodes (such as static logos) intact.
+    const pending = fragment.suspendedPosters;
+    for (let index = pending.length - 1; index >= 0; index--) {
+      if (pending[index].poster.id === childId) pending.splice(index, 1);
+    }
+    if (pending.length === 0) fragment.suspendedPosters = undefined;
+  }
   if (field === 'effectStyleKey' && fragment.applyEffectStyle) {
     fragment.applyEffectStyle(childId, typeof value === 'string' ? value : undefined);
     return;

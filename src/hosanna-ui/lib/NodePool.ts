@@ -1,3 +1,4 @@
+import { interruptedPosterUri, restorePosterUri } from './PosterRecovery';
 import { ISGNGroup, ISGNNode, ISGNPoster } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { removeImageRetryObserver } from './image-retry-utils';
 import { INodePoolBounds } from '../hosanna-api';
@@ -47,6 +48,10 @@ export interface INodePool {
    * Returns counts of total, available, and created nodes by component type.
    */
   getPoolCounts(): INodePoolCounts;
+  /** Bind every item change, including a deliberate empty image. */
+  bindPosterUri(poster: ISGNPoster, uri: string): void;
+  suspendLoadingPosters?(): void;
+  resumeLoadingPosters?(): void;
   /**
    * Retrieves a node of the specified component type from the pool, optionally applying an initial state.
    * @param componentType - The type of node to retrieve.
@@ -432,6 +437,39 @@ export class NodePool implements INodePool {
     return node as T;
   }
 
+  // Keys live only between system suspend and resume. A released node can
+  // be checked out again with the same native ID but a different binding.
+  private suspendedPosterUris?: Record<string, string>;
+
+  bindPosterUri(poster: ISGNPoster, uri: string): void {
+    if (this.suspendedPosterUris) delete this.suspendedPosterUris[ensureSGNodeHid(poster)];
+    poster.uri = uri;
+  }
+
+  suspendLoadingPosters(): void {
+    const posters = this.inUseByType.Poster;
+    if (!posters) return;
+    for (const key in posters) {
+      const poster = posters[key] as ISGNPoster;
+      const uri = interruptedPosterUri(poster);
+      if (!uri) continue;
+      if (!this.suspendedPosterUris) this.suspendedPosterUris = {};
+      this.suspendedPosterUris[key] = uri;
+      poster.uri = '';
+    }
+  }
+
+  resumeLoadingPosters(): void {
+    const pending = this.suspendedPosterUris;
+    if (!pending) return;
+    const posters = this.inUseByType.Poster;
+    for (const key in pending) {
+      const poster = posters[key] as ISGNPoster;
+      if (poster) restorePosterUri(poster, pending[key]);
+    }
+    this.suspendedPosterUris = undefined;
+  }
+
   private registerInUse(node: ISGNNode): void {
     const subtype = node.subtype();
     const key = ensureSGNodeHid(node);
@@ -444,6 +482,7 @@ export class NodePool implements INodePool {
   private unregisterInUse(node: ISGNNode): void {
     const subtype = node.subtype();
     const key = ensureSGNodeHid(node);
+    if (this.suspendedPosterUris && subtype === 'Poster') delete this.suspendedPosterUris[key];
     if (this.inUseByType[subtype]) {
       delete this.inUseByType[subtype][key];
     }
