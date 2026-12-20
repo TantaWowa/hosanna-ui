@@ -1,72 +1,43 @@
 ---
 sidebar_position: 1
 id: the-basics-comparison-to-roku-sdk
-title: Comparison To Roku SDK
-description: Compare Hosanna UI with direct Roku SceneGraph development.
+title: Roku SDK and Hosanna UI
+description: Decide which parts of a Roku app to keep in SceneGraph and where to use Hosanna views or Solid TSX.
 ---
 
-# Comparison To Roku SDK
+# Roku SDK and Hosanna UI
 
-Hosanna UI and the Roku SDK both enable TV app development, but they differ significantly in architecture, developer experience, and platform reach. Here’s a direct comparison:
+Start with the code you already have. A Roku app can keep its native Scene
+and components, or use Hosanna's BaseApp to manage launch, services, focus
+and navigation. Both approaches target Roku.
 
-## Language and UI Model
+## Language and UI model
 
-- **Direct Roku development:** BrightScript/BrighterScript plus SceneGraph XML
-  and nodes.
-- **Hosanna:** TypeScript classes decorated with `@view`; `getViews()` returns
-  typed view structs. The Hosanna Compiler produces BrightScript and SceneGraph
-  output for Roku. Hosanna does not use React or JSX.
+| Approach | Describe the UI | Manage changes |
+| --- | --- | --- |
+| Native SceneGraph | XML components and BrightScript | Fields, observers and component callbacks |
+| [Hosanna views](./the-basics-hosanna-fundamentals.md) | TypeScript `@view` classes returning typed view descriptions from `getViews()` | `@state` fields and view lifecycle hooks |
+| [Roku Solid with Hosanna](./solid.md) | TSX functions returning Roku nodes such as `<group>` and `<label>` | Signals, effects and cleanup within a reactive root |
 
-## UI Development
+## Choose an integration point
 
-- **Roku SDK:** screens and components are built directly from SceneGraph
-  components, XML, and BrightScript.
-- **Hosanna:** shared views return `Label(...)`, `Button(...)`, groups,
-  controls, or generated app-component factories from `getViews()`. The same
-  view model has platform implementations for other supported targets.
+- **Existing XML or BrightScript components.** Keep them in the Roku package.
+  [Native development](./native-development-roku.md) covers the host, compiler
+  inputs and typed SceneGraph interfaces.
+- **Existing Roku SDK Solid app.** Use [standalone generation](./solid-standalone.md)
+  to compile the reachable modules and anchors for SceneGraph 1.3. Inspect
+  the adapter report for unsupported services.
+- **A new Hosanna app.** Use [the starter](./environment-setup-getting-started.md)
+  for app launch, navigation and tooling. You can add a
+  [hosted TSX screen](./solid.md#add-a-counter-to-baseapp) alongside
+  class-based screens.
 
-## State and Lifecycle
+## Development and deployment
 
-- **Roku SDK:** applications manage SceneGraph fields, observers, tasks, and
-  component lifecycle directly.
-- **Hosanna:** generated state contracts and `@state` fields drive
-  reconciliation. `BaseView` supplies mount, unmount, focus, layout, and lookup
-  behavior.
+Use the [browser emulator](./environment-setup-building-for-web.md) to
+iterate on Hosanna UI layouts and remote navigation. Test native components,
+input timing, memory and playback on a Roku.
 
-## Tooling & Developer Experience
-- **Roku SDK**: Limited IDE support, basic debugging, and no hot reload.
-- **Hosanna UI**: Terminal-first `hst` tooling, hot reload where supported, optional editor integration, Hosanna DevTools, and MCP debugging. No React-specific tooling is required.
-
-## Performance
-
-Both approaches still require device measurement. Hosanna provides view/node
-pooling, virtualized collections, source maps, and shared diagnostics, but an
-app can still create expensive trees, decode oversized images, or do too much
-work during input and animation.
-
-## Summary Table
-
-| Feature                | Roku SDK         | Hosanna UI                |
-|------------------------|------------------|---------------------------|
-| Language               | BrightScript     | TypeScript/JavaScript     |
-| UI Framework           | SceneGraph/XML   | JavaScript Classes        |
-| State Management       | SceneGraph fields/observers and app logic | Generated state plus `@state` fields |
-| Tooling                | Basic            | Modern CLI, DevTools, MCP, optional editor support |
-| Debug source           | BrightScript/SceneGraph | TypeScript source maps plus generated BrightScript |
-
-## When to Use Hosanna UI
-- You want to develop Roku applications in a fast browser simulator, then deploy native Roku output.
-- You prefer modern JavaScript/TypeScript and plain JavaScript class patterns.
-- You want a faster, more productive development experience.
-
-## When to Use Roku SDK
-- You are building exclusively for Roku and need deep integration with Roku-specific features.
-- You have an existing BrightScript codebase.
-
----
-
-For a Roku-only integration that depends heavily on firmware-specific
-SceneGraph behavior, direct Roku development can remain the right boundary.
-For a product that shares screens and behavior across targets, Hosanna reduces
-the amount of target-specific application code while retaining Roku escape
-hatches where required.
+HSC compiles Hosanna TypeScript and generated Solid modules to BrightScript.
+For clock selection and the experimental Hermes developer build, see
+[Roku runtimes and frame clocks](./roku-runtimes.md).

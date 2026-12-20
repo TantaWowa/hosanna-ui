@@ -108,6 +108,36 @@ The compiler maps Hosanna ESLint rule names to HS codes. For example:
 
 The compiler and ESLint each default to reporting `HS-1032` for `await`. For files compiled with `transpileOptions.enableAsyncAwait: true`, configure `'@hosanna-eslint/no-await-expression': ['error', { enableAsyncAwait: true }]`. This accepts supported async arrows and awaited call arguments while retaining diagnostics for unsupported forms. See [Experimental Async/Await on Roku](/hosanna-ui/docs/javascript-runtime-async-await#enable-the-compiler-flag).
 
+The ESLint plugin 2.1.0 checks a narrower subset than HSC 1.61.0.
+For example, it still reports `HS-1151` for a sequential await in a
+`for...of` loop. See [compiler and editor differences](./javascript-runtime-async-await.md#process-pages-one-at-a-time)
+before rewriting a loop.
+
+For a [hosted Solid screen](./solid.md), the local plugin accepts named
+imports under `@hs-generated/solid/`. Continue to use the authored
+framework modules for Hosanna controls and views.
+
+### Synchronous closure captures
+
+With HSC 1.60 or later and the [local ESLint plugin](./workflow-local-toolchain.md),
+you can allow writes to a shared local or parameter across synchronous
+functions. Scope the setting to the files using this compiler behavior.
+
+```js
+{
+  files: ['src/app/sync/**/*.ts'],
+  rules: {
+    '@hosanna-eslint/no-closure-variable-modification': [
+      'error', { allowSynchronousCaptures: true },
+    ],
+  },
+}
+```
+
+The option excludes async functions, module bindings, catch parameters
+and per-iteration bindings. For a captured value that changes across an
+async boundary, use a property on a shared object.
+
 ## Diagnostic Filters
 
 Compiler config supports `diagnosticFilters` for broader project-level filtering. Use them sparingly because they hide diagnostics across a larger scope than a line comment.

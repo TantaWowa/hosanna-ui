@@ -163,9 +163,14 @@ npx hst app-config:resolve --input app.config.roku.json --out /tmp/app-config.js
 
 ## Code and Asset Generation
 
+The Solid options and `roku:hermes` below require
+[local Tools](./workflow-local-toolchain.md). Check `npx hst --help` in
+the app directory before using them.
+
 | Command | Purpose |
 | --- | --- |
-| `generate:all` | Generate structs and command-handler maps |
+| `generate:all` | Generate structs and command-handler maps. With local Tools and [`solid-entry`](./solid.md#register-the-entry), also generate typed hosted screens. |
+| `generate:solid <entry> [--project] [--outDir <path>]` | Generate one standalone anchor or follow project imports with `--project`. The default output is `src-generated/solid`. [Package the result separately](./solid-standalone.md). |
 | `generate:structs [files...]` | Generate structs for selected files or the project |
 | `generate:clean` | Remove generated output managed by HST |
 | `generate:9patch` | Generate 9-patch assets |
@@ -228,6 +233,7 @@ These commands remain for older Keygen installations. Public npm compiler releas
 | Command | Purpose |
 | --- | --- |
 | `roku:run` | Deploy an app zip or folder |
+| `roku:hermes --input <dir> --output <new-dir> --sdk <dir> --entry <module.ts#Export>` | Stage an experimental [Hermes developer package](./roku-hermes.md) from a native build. Options include `--factory`, `--diagnostics` and `--optimize-on-device`. |
 | `roku:command <command>` | Send an app command through ECP |
 | `roku:package` | Package and sign a channel with `roku-deploy` |
 | `roku:map-stack` | Map BrightScript stack/compile locations through `.brs.map` files |

@@ -157,27 +157,25 @@ Equivalent resolver command:
 npx hst build-config:resolve --env dev --platform web --profile studio --format json
 ```
 
-For browser emulator previews built in production mode, resolve once during
-the build and include the generated `assets/meta/build-config.json`. These
-previews validate the Roku application; they are not a separate web release.
+With [local Tools](./workflow-local-toolchain.md), the starter's Vite plugin
+writes the resolved config into the browser preview and includes the active
+compiled browser theme. Rebuild the preview after changing those inputs.
+See [reload and preview](./workflow-fast-refresh.md).
 
 ## Roku builds
 
-Resolve the Roku configuration before invoking the app's compiler build script.
+The starter passes the selected profile to HST, which resolves the build
+config before compiling. Run one of these commands from the app root.
 
 ```bash
-npx hst build-config:resolve --env dev --platform roku --out assets/meta/build-config.json
-npm run roku:build
-
-
+npm run build:roku
+npm run build:roku -- --profile studio
 ```
 
-With a developer profile:
-
-```bash
-HS_ENV=dev HS_PLATFORM=roku HS_BUILD_PROFILE=studio npx hst build-config:resolve --out assets/meta/build-config.json
-npm run roku:build
-```
+For an [input-driven clock](./roku-runtimes.md#enable-the-input-driven-clock),
+set `roku.inputDrivenClock` in `build-config/dev.roku.json`. Check the
+packaged `assets/meta/build-config.json` after building. Keep this setting
+off when staging the [Hermes renderer](./roku-hermes.md).
 
 ## Runtime APIs
 
