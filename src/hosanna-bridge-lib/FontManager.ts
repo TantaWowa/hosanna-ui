@@ -1,5 +1,4 @@
 import { ISGNFont, ISGNLabel, FontLoadStatus } from '@hs-src/hosanna-bridge-targets/common/sg-api';
-import type { ISGROFileSystem } from '@hs-src/hosanna-bridge-core/brs-api';
 import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
 import { PlatformType } from '@hs-src/hosanna-bridge-core/api';
 import { safeParseInt } from '@hs-src/hosanna-ui/views/lib/utils';
@@ -65,6 +64,8 @@ export interface IFontManager {
   trim?(maxEntries?: number): number;
   clear?(): number;
   invalidate?(key?: string): number;
+  setLocalFontAvailable?(path: string, available: boolean): void;
+  clearLocalFontAvailability?(prefix?: string): void;
 }
 
 /**
@@ -101,6 +102,7 @@ export class FontManager implements IFontManager {
   private cachedFonts: { [key: string]: ISGNFont } = {};
   private cachedFontKeys: string[] = [];
   private maxCachedFonts = DEFAULT_FONT_CACHE_MAX_ENTRIES;
+  private localFontAvailability: Record<string, boolean> = {};
 
   /**
    * A label node used for retrieving system fonts.
@@ -353,6 +355,35 @@ export class FontManager implements IFontManager {
     return [fontUri, fontSize];
   }
 
+  setLocalFontAvailable(path: string, available: boolean): void {
+    const trimmed = path ? path.trim() : '';
+    if (!trimmed || !/^(?:cachefs|tmp):/i.test(trimmed)) {
+      return;
+    }
+    this.localFontAvailability[trimmed] = available;
+    if (!available) {
+      this.invalidate(trimmed);
+    }
+  }
+
+  clearLocalFontAvailability(prefix?: string): void {
+    const trimmed = prefix ? prefix.trim() : '';
+    if (!trimmed) {
+      this.localFontAvailability = {};
+      return;
+    }
+    const normalized = trimmed.endsWith('/') ? trimmed.slice(0, -1) : trimmed;
+    const slashPrefix = `${normalized}/`;
+    const keys = Object.keys(this.localFontAvailability);
+    for (let index = 0; index < keys.length; index++) {
+      const key = keys[index];
+      if (key === normalized || key.startsWith(slashPrefix)) {
+        delete this.localFontAvailability[key];
+        this.invalidate(key);
+      }
+    }
+  }
+
   /**
    * Retrieves a font based on the provided name and size.
    * If the font is not cached, it will be created and cached.
@@ -370,12 +401,9 @@ export class FontManager implements IFontManager {
         console.warn(`[FontManager] Refusing remote HTTP(S) font URI on Roku before cachefs download: ${trimmed}`);
         return undefined;
       }
-      if (/^(?:cachefs|tmp):/i.test(trimmed)) {
-        const fs = CreateObject<ISGROFileSystem>('roFileSystem');
-        if (!fs || !fs.Exists(trimmed)) {
-          console.warn(`[FontManager] Refusing missing local font URI on Roku: ${trimmed}`);
-          return undefined;
-        }
+      if (/^(?:cachefs|tmp):/i.test(trimmed) && this.localFontAvailability[trimmed] === false) {
+        console.warn(`[FontManager] Refusing unavailable local font URI on Roku: ${trimmed}`);
+        return undefined;
       }
     }
 
