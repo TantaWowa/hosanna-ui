@@ -180,6 +180,33 @@ describe('AsyncCommandHandler frame scheduling', () => {
     expect(tasks[0].commands.map(item => item.id)).toEqual([remaining.id]);
   });
 
+  it('does not dispatch a cancelled sibling from the frame already being drained', async () => {
+    const first = makeCommand();
+    const second = makeCommand();
+    tasks[0].onCommand = command => tasks[0].complete(command);
+    first.promise!.then(() => handler.cancelCommand(second));
+    handler.handleCommand(first);
+    handler.handleCommand(second);
+    handler._tick(16);
+    expect(tasks[0].commands.map(item => item.id)).toEqual([first.id]);
+    expect(second.state).toBe(AsyncCommandState.Cancelled);
+    await expect(Promise.resolve(second.promise)).rejects.toThrow(/cancelled/i);
+  });
+
+  it('detaches before terminal callbacks can cancel, reenter or deliver the same event twice', async () => {
+    const command = makeCommand();
+    const callback = vi.fn(() => handler.cancelCommand(command));
+    command.callback = callback;
+    handler.handleCommand(command);
+    handler._tick(16);
+    tasks[0].complete(tasks[0].commands[0], 'first');
+    tasks[0].complete(tasks[0].commands[0], 'duplicate');
+    expect(callback).toHaveBeenCalledOnce();
+    expect(command.callback).toBeUndefined();
+    expect(tasks[0].commands).toHaveLength(1);
+    await expect(Promise.resolve(command.promise)).resolves.toBe('first');
+  });
+
   it('drains named and fallback pools on the next frame', () => {
     const fileCommand = makeCommand('files');
     const fallbackCommand = makeCommand('missing');
