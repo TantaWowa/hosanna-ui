@@ -4,6 +4,7 @@ import type {
 import { NativeServices } from './NativeServices.mts';
 import type { Send } from './Task.mts';
 import type { FontMeasure } from '@hs-platform/RokuSdk';
+import { NODE_POOL_REQUIRED_FIELD_FALLBACKS } from '@hs-src/hosanna-ui/lib/node-pool-pristine-schema';
 import { measureLabel } from './TextMetrics.mts';
 
 declare const roku: {
@@ -432,7 +433,11 @@ export class DirectTree {
           if (key === 'gradientColors') {
             for (const item of value) data.appendString(array, '0x' + rgba(item).toString(16).padStart(8, '0'));
           } else {
-            for (const item of value) data.appendFloat(array, Number(item));
+            // BaseView and NodePool use four zeros for no clip. Writing those zeros
+            // to Roku would hide the next view to borrow a previously clipped Group.
+            const numbers = key === 'clippingRect' && equal(value, defaults.clippingRect)
+              ? NODE_POOL_REQUIRED_FIELD_FALLBACKS['*'].clippingRect as number[] : value;
+            for (const item of numbers) data.appendFloat(array, Number(item));
           }
           tm.setNodePropArray(anchor, node.ref, prop, array);
         } else if (value instanceof SystemFont) {

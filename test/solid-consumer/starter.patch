@@ -1,0 +1,37 @@
+--- a/assets/meta/app.config.json
++++ b/assets/meta/app.config.json
+@@ -109,6 +109,6 @@
+         "translation": [
+-          1370,
++          1158,
+           58
+         ],
+-        "width": 454,
++        "width": 666,
+         "height": 64,
+--- a/src/app/AppShell.ts
++++ b/src/app/AppShell.ts
+@@ -14,2 +14,4 @@
+ import type { ITabControllerTab, ViewState, ViewStruct } from '@hs-src/hosanna-ui/views/lib/view-api';
++import { SolidScreen } from '@hs-src/hosanna-solid/SolidScreen';
++import { Movies } from '@hs-generated/solid/Movies';
+ import { HomeScreen } from '@hs-src/app/HomeScreen';
+@@ -36,2 +38,4 @@
+           .onClick(() => { this.selectedTab = 'browse'; }),
++        Button({ id: 'menuMovies', text: 'Movies', styleKey: 'starter.menuButton' })
++          .onClick(() => this.present(SolidScreen({ component: () => Movies() }), { animated: false })),
+       ]).id('mainMenu').styleKey('starter.menu').nextFocusMap({ down: 'contentTabs' }),
+--- a/src/app/StarterApp.ts
++++ b/src/app/StarterApp.ts
+@@ -16,2 +16,3 @@
+     AppUtils.register('actionManager', actions);
++    AppUtils.register('movieHistory', { closed: 0 });
+     navigation.push(AppShell({ id: 'appShell' }), false);
+--- a/build-config/base.json
++++ b/build-config/base.json
+@@ -11,3 +11,4 @@
+   "tasks": {
+-    "default": 1
++    "default": 1,
++    "cinema": 1
+   }
