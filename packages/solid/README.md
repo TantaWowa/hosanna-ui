@@ -182,6 +182,53 @@ At the root, `pop()` does nothing and Back bubbles to the enclosing controller
 or host. For a separate bar, pass a component to `tabBar` and call `useTabs()`
 inside it. Set `skipFocusOnTabChange` to keep the bar focused until Down.
 
+## Return focus after a dialog
+
+Use these hooks inside a controller page, tab bar or Roku SDK focus boundary.
+The controls share the SDK focus path with `useFocusable`. Here Right saves
+the current target and moves to Help. Left returns to the saved target.
+OK opens the app's regular Hosanna dialog. Back dismisses it before the
+page can receive another Back.
+
+```tsx
+import { onPress } from '@roku-sdk/navigation';
+import { NavController, useDialog, useFocus, useFocusManager, useFocusRestoration } from '@tantawowa/hosanna-solid';
+
+function Home() {
+  const focus = useFocusManager();
+  const previous = useFocusRestoration('play');
+  const dialog = useDialog();
+  const play = useFocus({ focusId: 'play', onKey: {
+    right: onPress(() => { previous.save(); focus.requestFocus('help'); }),
+    OK: onPress(() => dialog.open({ title: 'Play', message: 'Ready to watch?' })),
+  } });
+  useFocus({ focusId: 'help', onKey: {
+    left: onPress(() => previous.restore()),
+    OK: onPress(() => dialog.open({ title: 'Help', message: 'Left returns to Play.' })),
+  } });
+  return <label text={dialog.isOpen() ? 'Dialog' : play.isFocused() ? 'Play' : 'Help'} />;
+}
+
+export function Player() {
+  return <NavController screen={Home} />;
+}
+```
+
+`play.requestFocus()` targets one mounted control. `focus.requestFocus(id)`
+can also request a child that will mount later. It returns true for an
+immediate move. A newer move, hide or disposal cancels the pending request.
+`focus.focusedId()` reports the active child. Use your collection's `id`
+or optional `focusId` for the whole collection. Within it, use
+`jumpTo(rowId, itemId)` for a particular cell.
+
+Navigation retains focus automatically. Use `save()` and `restore()` for
+explicit moves within a boundary. If the saved target disappeared, restoration
+tries the supplied fallback ID and then an eligible sibling.
+`dialog.close()` dismisses only that handle's own dialog. The optional
+`onClose` callback receives the zero-based button index, or `undefined`
+after Back or programmatic dismissal. A hidden or disposed owner receives
+no callback.
+
 ## Animate page changes
 
 Set `transition` on `NavController` or `TabController` for a default across

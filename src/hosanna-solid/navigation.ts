@@ -55,6 +55,7 @@ interface Entry {
   children: Entry[];
   current: Read<Entry | undefined>;
   pending: Read;
+  pendingOwner?: object;
   request: (value?: unknown) => void;
   choose: (value?: Entry) => void;
   active: () => boolean;
@@ -104,8 +105,9 @@ function activate(item: Entry, active: boolean) {
   if (selected) activate(selected, active);
 }
 
-function selectEntry(parent: Entry, item?: Entry, pending?: unknown) {
+function selectEntry(parent: Entry, item?: Entry, pending?: unknown, owner?: object) {
   const request = parent.request;
+  parent.pendingOwner = owner;
   request(pending);
   const current = parent.current;
   const old = current();
@@ -137,7 +139,14 @@ function attach(parent: Entry, entry: Entry) {
   const target = pending();
   // A handler can request focus while the branch that owns it is queued to mount.
   if (target !== undefined) {
-    if (solidValueEqual(entry.id, target)) selectEntry(parent, focusCandidate(parent, parent.children.length - 1));
+    if (solidValueEqual(entry.id, target)) {
+      const previous = current();
+      const candidate = parent.pendingOwner && !eligible(entry) && previous && eligible(previous)
+        ? previous : focusCandidate(parent, parent.children.length - 1);
+      selectEntry(parent, candidate);
+    } else if (parent.pendingOwner && !current() && eligible(entry)) {
+      selectEntry(parent, entry, target, parent.pendingOwner);
+    }
   } else if (eligible(entry) && (!current() || solidValueEqual(entry.id, hsRead(parent.props, 'initialFocus')))) {
     selectEntry(parent, entry);
   }
@@ -146,7 +155,7 @@ function attach(parent: Entry, entry: Entry) {
     if (where < 0) return;
     parent.children.splice(where, 1);
     if (solidValueEqual(current(), entry)) {
-      selectEntry(parent, focusCandidate(parent, where - 1));
+      selectEntry(parent, focusCandidate(parent, where - 1), pending(), parent.pendingOwner);
     }
     entry.parent = undefined;
     entry.target = undefined;
@@ -280,6 +289,7 @@ export function boundary(tag: string, props: Props, children?: Read): Child {
 export function useFocusable(props: Props = {}) {
   const entry = createEntry(props, false);
   const pageActive = contextValue<Read<boolean>>('page-active');
+  const hostActive = contextValue<Read<boolean>>('host-active');
   const ref = (node: ISGNNode) => { entry.target = node; };
   const isFocused = entry.active;
   const footprint = () => {
@@ -290,11 +300,11 @@ export function useFocusable(props: Props = {}) {
   };
   const focus = () => {
     const parent = entry.parent;
-    if (!parent || (pageActive && !untrack(pageActive)) || !eligible(entry)) return false;
+    if (!parent || (hostActive && !untrack(hostActive)) || (pageActive && !untrack(pageActive)) || !eligible(entry)) return false;
     selectEntry(parent, entry);
     return true;
   };
-  return { ref, focus, isFocused, hasFootprint: footprint, hasReturnFootprint: footprint };
+  return { ref, focus, isFocused, hasFootprint: footprint, hasReturnFootprint: footprint, focusId: entry.id };
 }
 
 function setTarget(entry: Entry, id: unknown) {
@@ -312,7 +322,9 @@ export function useFocusActions() {
   const entry = contextValue<Entry>('focus');
   if (!entry) throw new Error('useFocusActions needs a focus boundary');
   const pageActive = contextValue<Read<boolean>>('page-active');
-  const setFocus = (id: unknown) => (!pageActive || untrack(pageActive)) && setTarget(entry, id);
+  const hostActive = contextValue<Read<boolean>>('host-active');
+  const setFocus = (id: unknown) => (!pageActive || untrack(pageActive)) &&
+    (id === undefined || !hostActive || untrack(hostActive)) && setTarget(entry, id);
   const focusedId = () => {
     const current = entry.current;
     const selected = current();
@@ -322,6 +334,89 @@ export function useFocusActions() {
   const isActive = entry.active;
   const hasReturnFootprint = () => !isActive() && focusedId() !== undefined;
   return { setFocus, focusedId, hasReturnFootprint, isActive };
+}
+
+// Hosted hooks share the SDK's direct-child IDs and retained focus path. Check
+// live visibility too: a retiring page can still be mounted during a slide.
+function focusScope(name: string) {
+  const host = contextValue<Read<boolean>>('host-active');
+  if (!host) throw new Error(name + ' requires a hosted Solid screen');
+  const entry = contextValue<Entry>('focus');
+  if (!entry) throw new Error(name + ' requires a controller page or focus boundary');
+  const visible = contextValue<Read<boolean>>('page-visible');
+  const active = entry.active;
+  const lifetime = { live: true };
+  onCleanup(() => { lifetime.live = false; });
+  const isActive = () => lifetime.live && host() && active() && (!visible || visible());
+  return { entry, lifetime, isActive };
+}
+
+export function useFocus(options: Props = {}) {
+  const { entry, isActive } = focusScope('useFocus');
+  const { focusId, focus, isFocused } = useFocusable(options);
+  const current = entry.current;
+  if (options.canReceiveFocus) {
+    createEffect(() => {
+      if (!isActive()) return;
+      const enabled = hsInvoke<boolean>(options.canReceiveFocus, []);
+      untrack(() => {
+        const selected = current();
+        if (enabled && !selected) focus();
+        if (!enabled && selected && solidValueEqual(selected.id, focusId)) {
+          selectEntry(entry, focusCandidate(entry, position(entry, selected) - 1));
+        }
+      });
+    });
+  }
+  return { focusId, isFocused: () => isActive() && isFocused(), requestFocus: () => untrack(() => isActive() && focus()) };
+}
+
+export function useFocusManager() {
+  const { entry, lifetime, isActive } = focusScope('useFocusManager');
+  const current = entry.current;
+  const cancel = () => {
+    if (!solidValueEqual(entry.pendingOwner, lifetime)) return;
+    const request = entry.request;
+    entry.pendingOwner = undefined;
+    request(undefined);
+  };
+  createEffect(() => { if (!isActive()) cancel(); });
+  onCleanup(cancel);
+  const requestFocus = (id: unknown) => untrack(() => {
+    if (!isActive()) return false;
+    const target = childOf(entry, id);
+    if (!target) {
+      // Keep a usable control selected while a delayed sibling mounts.
+      selectEntry(entry, current(), id, lifetime);
+      return false;
+    }
+    if (!eligible(target)) return false;
+    selectEntry(entry, target);
+    return true;
+  });
+  return { isActive, focusedId: () => isActive() ? current()?.id : undefined, requestFocus };
+}
+
+export function useFocusRestoration(fallbackId?: unknown) {
+  const { entry, isActive } = focusScope('useFocusRestoration');
+  const current = entry.current;
+  const state: { saved?: unknown } = {};
+  const save = () => untrack(() => {
+    if (!isActive()) return false;
+    state.saved = current()?.id;
+    return state.saved !== undefined;
+  });
+  const restore = () => untrack(() => {
+    if (!isActive()) return false;
+    let target = childOf(entry, state.saved);
+    if (!target || !eligible(target)) target = childOf(entry, fallbackId);
+    if (!target || !eligible(target)) target = current();
+    if (!target || !eligible(target)) target = focusCandidate(entry, -1);
+    // Restoration must never queue a removed ID and steal focus on a later visit.
+    selectEntry(entry, target);
+    return !!target;
+  });
+  return { save, restore };
 }
 
 export function useModal() {

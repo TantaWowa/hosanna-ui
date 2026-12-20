@@ -121,6 +121,37 @@ describe('installed Solid extensions', () => {
     expect(existsSync(output)).toBe(false);
   });
 
+  it('links hosted focus and native dialog hooks alongside SDK controls', { timeout: 20_000 }, () => {
+    configure([core]);
+    const source = `import { onPress, useFocusable } from '@roku-sdk/navigation';
+import { NavController, useDialog, useFocus, useFocusManager, useFocusRestoration,
+  type FocusId } from '@tantawowa/hosanna-solid';
+function Home() {
+  const focus = useFocusManager();
+  const dialog = useDialog();
+  const previous = useFocusRestoration('play');
+  const menu: FocusId = {};
+  const play = useFocus({ focusId: 'play', onKey: {
+    OK: onPress(() => dialog.open({ title: 'Play?', buttons: ['Play', 'Cancel'],
+      onClose: index => { if (index === 0) play.requestFocus(); } })),
+    right: onPress(() => { previous.save(); focus.requestFocus(menu); }),
+  } });
+  useFocusable({ focusId: menu, onKey: { left: onPress(() => previous.restore()) } });
+  return <label text={play.isFocused() ? 'Play' : dialog.isOpen() ? 'Confirm' : 'Menu'} />;
+}
+export function Counter() { return <NavController screen={Home} />; }`;
+    writeFileSync(entry, source);
+    generate();
+    const code = runtime('Counter');
+    expect(code).toContain('from "@hs-src/hosanna-solid/dialog"');
+    expect(code).toContain('from "@hs-src/hosanna-solid/navigation"');
+    expect(code).toContain('hsInvoke<any>(useFocusRestoration, [');
+    expect(code).toContain('focus["requestFocus"](menu)');
+    expect(code).toContain('dialog["open"](');
+    writeFileSync(entry, source.replace('focus.requestFocus(menu)', 'focus.requestFocus(3)'));
+    expect(generate).toThrow(/Counter\.tsx:.*TS2345.*FocusId/);
+  });
+
   it('checks the current generated Task enum and typed resource before writing a hosted screen', { timeout: 15_000 }, () => {
     const handler = join(project, 'src/Movies.ts');
     const movies = `@commandCategory('Movies') export class MoviesHandler {

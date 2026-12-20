@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { Key } from '@hs-src/hosanna-bridge-core/api';
+import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
 import { HsPromise } from '@hs-src/hosanna-bridge-core/Promises';
 import type { HsInputEvent } from '@hs-src/hosanna-bridge-lib/IFocusManager';
 import { WebSGGroup } from '@hs-src/hosanna-bridge-targets/web/sg/WebSGGroup';
@@ -8,14 +9,18 @@ import { InstancePool } from '@hs-src/hosanna-ui/lib/InstancePool';
 import { prepareUITestEnv } from '@hs-src/hosanna-ui/lib/test-utils';
 import { NavControllerView } from '@hs-src/hosanna-ui/views/aggregate-views/NavController';
 import { TabControllerView } from '@hs-src/hosanna-ui/views/aggregate-views/TabController';
+import { DialogManagerView } from '@hs-src/hosanna-ui/views/dialogs/DialogManager';
 import type { BaseView } from '@hs-src/hosanna-ui/views/lib/BaseView';
 import type { ViewState } from '@hs-src/hosanna-ui/views/lib/view-api';
 import { SolidScreenView } from './SolidScreen';
 import { mountSolidTabs, type SolidTabActions, type SolidTabOptions } from './SolidTabs';
 import { hsChild, hsView, useContext } from './bindings';
 import { NavController, SolidTab as Tab, TabController, useNavigation, useTabs } from './controllers';
+import { useDialog } from './dialog';
+import { currentSolidHost } from './host';
 import { Application, onAppear, onDisappear, Screen, useScreen } from './lifecycle';
-import { boundary, type createScreenController, onPress, ScreenControllerContext, useFocusActions, useFocusable } from './navigation';
+import { boundary, type createScreenController, onPress, ScreenControllerContext, useFocus, useFocusActions, useFocusable,
+  useFocusManager, useFocusRestoration } from './navigation';
 import type { Child } from './properties';
 import { createResource } from './resources';
 import { contextValue, createEffect, createSignal, onCleanup, withContext } from './solid';
@@ -41,7 +46,8 @@ describe('Hosted Solid tabs', () => {
       },
       nodePool: { get: () => new WebSGGroup(), release: vi.fn() },
       instancePool: pool,
-      focusManager: { setFocus: nativeFocus },
+      focusManager: { setFocus: nativeFocus, _setFocusLocked: vi.fn() },
+      deviceLayout: { designWidth: 1920, designHeight: 1080 },
       viewBuilder: { release: (view: BaseView<ViewState>) => pool.release(view) },
       viewManager: {
         registerForCleanup: (view: BaseView<ViewState>) => view.release(),
@@ -75,6 +81,221 @@ describe('Hosted Solid tabs', () => {
     return { view, press, current, fallback, renderer: view.renderer, release: () => view.onUnmount() };
   }
 
+  // Exercise the native manager's actual input route with a synchronous
+  // stand-in for its rendered Dialog and private NavController.
+  function dialogs() {
+    type Popup = { state: { buttonCallbacks: (() => void)[]; onDismissed: () => void } };
+    const manager = new DialogManagerView();
+    const nav = {
+      currentView: undefined as Popup | undefined, numberOfViews: 0,
+      push(view: Popup) { this.currentView = view; this.numberOfViews++; },
+      pop() {
+        const view = this.currentView;
+        this.currentView = undefined;
+        this.numberOfViews--;
+        view?.state.onDismissed();
+        return view;
+      },
+    };
+    vi.spyOn(manager, 'setShowOnScreen').mockImplementation(() => {});
+    vi.spyOn(manager, 'getDialogNavController').mockReturnValue(nav as unknown as NavControllerView);
+    Object.assign(AppUtils.resolve<object>('app'), {
+      getAppDialogManager: () => manager, showDialog: manager.addDialog.bind(manager),
+    });
+    return { nav, back: () => manager.onInputEvent({ key: Key.Back, isKeyPress: true } as HsInputEvent) };
+  }
+
+  it('shares SDK focus, honors a delayed target and cancels stale requests on a move, hide or disposal', () => {
+    const [late, show] = createSignal('');
+    const [enabled, enable] = createSignal(true);
+    const [waiting, wait] = createSignal(true);
+    const sdkId = {};
+    const called = vi.fn();
+    let control!: ReturnType<typeof useFocus>;
+    let sdk!: ReturnType<typeof useFocusable>;
+    let focus!: ReturnType<typeof useFocusManager>;
+    let temporary!: ReturnType<typeof useFocusManager>;
+    let saved!: ReturnType<typeof useFocusRestoration>;
+    const { press, view, release } = mount(() => hsView(NavController, { screen: () => {
+      focus = useFocusManager();
+      saved = useFocusRestoration(sdkId);
+      control = useFocus({ focusId: 'first', onKey: { OK: onPress(called) } });
+      sdk = useFocusable({ focusId: sdkId });
+      return [
+        hsChild(() => { if (waiting()) temporary = useFocusManager(); return undefined; }),
+        hsChild(() => {
+          if (late()) useFocus({ focusId: late(), canReceiveFocus: enabled });
+          return undefined;
+        }),
+      ];
+    } }));
+    expect(control.isFocused()).toBe(true);
+    press(Key.Ok);
+    expect(called).toHaveBeenCalledOnce();
+    expect(focus.requestFocus('later')).toBe(false);
+    expect(focus.focusedId()).toBe('first');
+    show('later');
+    expect(focus.focusedId()).toBe('later');
+    expect(saved.save()).toBe(true);
+    control.requestFocus();
+    expect(saved.restore()).toBe(true);
+    expect(focus.focusedId()).toBe('later');
+    enable(false);
+    expect(focus.focusedId()).toBe(sdkId);
+    expect(sdk.isFocused()).toBe(true);
+    show('');
+    enable(true);
+    control.requestFocus();
+    expect(saved.restore()).toBe(true);
+    expect(focus.focusedId()).toBe(sdkId);
+    focus.requestFocus('next');
+    control.requestFocus();
+    show('next');
+    expect(control.isFocused()).toBe(true);
+    temporary.requestFocus('disposed');
+    wait(false);
+    show('disposed');
+    expect(temporary.requestFocus(sdkId)).toBe(false);
+    expect(control.isFocused()).toBe(true);
+    focus.requestFocus('hidden');
+    view.onDisappear();
+    expect(focus.isActive()).toBe(false);
+    expect(focus.focusedId()).toBeUndefined();
+    expect(control.isFocused()).toBe(false);
+    expect(sdk.focus()).toBe(false);
+    expect(saved.restore()).toBe(false);
+    show('hidden');
+    view.onAppear();
+    expect(control.isFocused()).toBe(true);
+    release();
+    expect(control.requestFocus()).toBe(false);
+    expect(focus.requestFocus(sdkId)).toBe(false);
+    expect(saved.restore()).toBe(false);
+  });
+
+  it('pairs dialog Back with its release after a refresh removes the opener, then pops exactly one page', () => {
+    const popup = dialogs();
+    const [available, refresh] = createSignal(true);
+    const onClose = vi.fn();
+    const pageKey = vi.fn(() => false);
+    let dialog!: ReturnType<typeof useDialog>;
+    let focus!: ReturnType<typeof useFocusManager>;
+    let sdk!: ReturnType<typeof useFocusActions>;
+    let nav!: ReturnType<typeof useNavigation>;
+    let handlers!: NonNullable<ReturnType<typeof currentSolidHost>>['keyHandlers'];
+    const details = () => {
+      handlers = currentSolidHost()!.keyHandlers;
+      useScreen().onKey(pageKey);
+      nav = useNavigation();
+      dialog = useDialog();
+      focus = useFocusManager();
+      sdk = useFocusActions();
+      useFocus({ focusId: 'fallback' });
+      return hsChild(() => {
+        if (available()) useFocus({ focusId: 'play' });
+        return undefined;
+      });
+    };
+    const { press, fallback, current } = mount({ tabs: [{ id: 'movies', screen: () => {
+      const history = useNavigation();
+      useFocus({ onKey: { OK: onPress(() => history.push(details)) } });
+      return new WebSGGroup();
+    } }] });
+    press(Key.Ok);
+    expect(current().numberOfViews).toBe(2);
+    expect(handlers).toHaveLength(1);
+    expect(focus.requestFocus('play')).toBe(true);
+    expect(dialog.open({ title: 'Play?', onClose })).toBe(true);
+    expect(handlers).toHaveLength(0);
+    expect(dialog.isOpen()).toBe(true);
+    expect(dialog.open({ title: 'Duplicate' })).toBe(false);
+    expect(focus.isActive()).toBe(false);
+    expect(focus.requestFocus('fallback')).toBe(false);
+    expect(sdk.setFocus('fallback')).toBe(false);
+    nav.pop();
+    press(Key.Play);
+    refresh(false);
+    popup.back();
+    press(Key.Back, false);
+    expect(onClose).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect(dialog.isOpen()).toBe(false);
+    expect(handlers).toHaveLength(1);
+    expect(current().numberOfViews).toBe(2);
+    expect(focus.focusedId()).toBe('fallback');
+    refresh(true);
+    expect(focus.focusedId()).toBe('fallback');
+    press(Key.Back);
+    press(Key.Back, false);
+    expect(current().numberOfViews).toBe(1);
+    expect(handlers).toHaveLength(0);
+    expect(pageKey).not.toHaveBeenCalled();
+    expect(fallback).not.toHaveBeenCalled();
+    expect(dialog.open({ title: 'Disposed' })).toBe(false);
+  });
+
+  it('restores the opener after OK and programmatic close, ignoring obsolete and disposed dialogs', () => {
+    const popup = dialogs();
+    const onClose = vi.fn();
+    let dialog!: ReturnType<typeof useDialog>;
+    let selected!: ReturnType<typeof useFocus>;
+    const { view, press, fallback, release } = mount(() => hsView(NavController, { screen: () => {
+      dialog = useDialog();
+      useFocus();
+      selected = useFocus({ focusId: 'selected' });
+      return new WebSGGroup();
+    } }));
+    selected.requestFocus();
+    const options = { title: 'Continue?', buttons: ['OK', 'Skip'], onClose };
+    expect(dialog.open(options)).toBe(true);
+    expect(selected.isFocused()).toBe(false);
+    const first = popup.nav.currentView!.state;
+    first.buttonCallbacks[1]();
+    popup.nav.pop();
+    press(Key.Ok, false);
+    expect(fallback).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledExactlyOnceWith(1);
+    expect(selected.isFocused()).toBe(true);
+    expect(dialog.open(options)).toBe(true);
+    first.onDismissed();
+    expect(dialog.isOpen()).toBe(true);
+    expect(dialog.close()).toBe(true);
+    expect(dialog.close()).toBe(false);
+    expect(selected.isFocused()).toBe(true);
+    expect(onClose).toHaveBeenLastCalledWith(undefined);
+    dialog.open(options);
+    view.onDisappear();
+    expect(popup.nav.numberOfViews).toBe(0);
+    expect(dialog.open(options)).toBe(false);
+    view.onAppear();
+    expect(dialog.open(options)).toBe(true);
+    release();
+    expect(popup.nav.numberOfViews).toBe(0);
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps input usable after a refused presentation and never closes another owner’s dialog', () => {
+    const popup = dialogs();
+    let first!: ReturnType<typeof useDialog>;
+    let second!: ReturnType<typeof useDialog>;
+    const received = vi.fn();
+    const { press } = mount(() => hsView(NavController, { screen: () => {
+      first = useDialog();
+      second = useDialog();
+      useFocus({ onKey: { play: onPress(received) } });
+      return new WebSGGroup();
+    } }));
+    vi.spyOn(popup.nav, 'push').mockImplementationOnce(() => {});
+    expect(first.open({ title: 'Ignored' })).toBe(false);
+    expect(first.isOpen()).toBe(false);
+    press(Key.Play);
+    expect(received).toHaveBeenCalledOnce();
+    expect(second.open({ title: 'Owned' })).toBe(true);
+    expect(first.close()).toBe(false);
+    expect(first.open({ title: 'Covered' })).toBe(false);
+    expect(second.isOpen()).toBe(true);
+    expect(second.close()).toBe(true);
+  });
+
   describe('navigation transitions', () => {
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ['Date'] });
@@ -85,6 +306,40 @@ describe('Hosted Solid tabs', () => {
       vi.setSystemTime(Date.now() + ms);
       for (const item of Array.from(animations)) item._tick(ms);
     }
+
+    it('rejects late focus and dialog requests while a popped page is still visible in the slide', () => {
+      dialogs();
+      let manager!: ReturnType<typeof useFocusManager>;
+      let control!: ReturnType<typeof useFocus>;
+      let dialog!: ReturnType<typeof useDialog>;
+      let home!: ReturnType<typeof useFocus>;
+      const onKey = vi.fn(() => true);
+      const { renderer, press } = mount(() => hsView(NavController, { transition: 'slide', screen: () => {
+        const nav = useNavigation();
+        home = useFocus({ onKey: { OK: onPress(() => nav.push(() => {
+          useScreen().onKey(onKey);
+          manager = useFocusManager();
+          control = useFocus();
+          dialog = useDialog();
+          const node = new WebSGGroup();
+          node.id = 'departing';
+          return node;
+        })) } });
+        return new WebSGGroup();
+      } }));
+      press(Key.Ok);
+      advance(350);
+      press(Key.Back);
+      expect(renderer.findNode('departing')).toBeDefined();
+      expect(manager.requestFocus(control.focusId)).toBe(false);
+      expect(control.requestFocus()).toBe(false);
+      expect(dialog.open({ title: 'Late' })).toBe(false);
+      press(Key.Play);
+      expect(onKey).not.toHaveBeenCalled();
+      expect(home.isFocused()).toBe(true);
+      advance(350);
+      expect(renderer.findNode('departing')).toBeUndefined();
+    });
 
     function pages() {
       const events: string[] = [];

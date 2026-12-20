@@ -1,4 +1,5 @@
 import type { JSX } from '@roku-sdk/solid/jsx-runtime';
+import type { FocusId } from './focus';
 
 /** IDs are stable across replacements and unique within a row. */
 export interface CollectionItem {
@@ -34,8 +35,8 @@ export declare function useCollection<T extends CollectionItem>(): CollectionCon
 /** Declare a fixed set of Shelf and Grid children. The native CollectionView owns remote input and recycling. */
 export declare function CollectionView<T extends CollectionItem>(props: {
   id: string;
-  /** Optional identity for a surrounding Roku SDK focus boundary. */
-  focusId?: object;
+  /** Identity in the surrounding focus boundary. Defaults to the collection's id. */
+  focusId?: FocusId;
   controller?: CollectionController<T>;
   width: number;
   height: number;

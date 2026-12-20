@@ -3,7 +3,7 @@ import type { BaseApp } from '@hs-src/hosanna-ui/lib/BaseApp';
 import type { IScreenDismissOptions } from '@hs-src/hosanna-ui/views/lib/view-api';
 import { currentSolidHost, useService, type HostedSolidContext, type SolidKeyHandler } from './host';
 import { hsInvoke, hsRead, type Child, type Props } from './properties';
-import { contextValue, createEffect, createMemo, onCleanup, solidValueEqual, untrack, withContext } from './solid';
+import { contextValue, createEffect, createMemo, createSignal, onCleanup, solidValueEqual, untrack, withContext } from './solid';
 
 function requireHost(name: string): HostedSolidContext {
   const host = currentSolidHost();
@@ -37,28 +37,35 @@ export function useScreen() {
   const visible = visibility(host);
   const suspended = host.suspended;
   const focused = contextValue<() => boolean>('page-active');
+  const hostActive = contextValue<() => boolean>('host-active');
   const handlers = host.keyHandlers;
   const state: { disposed: boolean; key?: SolidKeyHandler } = { disposed: false };
   const isVisible = () => !state.disposed && visible();
   const isSuspended = () => !state.disposed && !!suspended && suspended();
-  const active = () => isVisible() && !isSuspended() && (!focused || focused());
+  const active = () => isVisible() && (!hostActive || hostActive()) && (!focused || focused());
   const handle: SolidKeyHandler = (key, pressed) =>
     active() && hsInvoke<boolean>(state.key, [key, pressed]);
+  const [listening, listen] = createSignal(false);
+  createEffect(() => {
+    if (!listening() || !handlers || !active()) return;
+    handlers.push(handle);
+    onCleanup(() => {
+      for (let i = 0; i < handlers.length; i++) {
+        if (solidValueEqual(handlers[i], handle)) {
+          handlers.splice(i, 1);
+          break;
+        }
+      }
+    });
+  });
   const onKey = (handler: SolidKeyHandler) => {
     if (state.disposed) return;
-    if (!state.key && handlers) handlers.push(handle);
     state.key = handler;
+    listen(true);
   };
   onCleanup(() => {
     state.disposed = true;
-    if (!state.key || !handlers) return;
     state.key = undefined;
-    for (let i = 0; i < handlers.length; i++) {
-      if (solidValueEqual(handlers[i], handle)) {
-        handlers.splice(i, 1);
-        break;
-      }
-    }
   });
   const dismissScreen = host.screen.dismiss;
   const dismiss = (options?: IScreenDismissOptions) => {
