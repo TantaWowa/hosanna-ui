@@ -102,9 +102,11 @@ or failure. The experimental Hermes build should log `HS_JS_READY`. Both builds 
    (5.6 seconds from its start), Premieres must still be visible.
 6. Press Play for an empty Archive, then Play for Coast. Press Play and Back
    before Storm finishes. Reopen Movies. Wait for the late result. Expect Coast,
-   Shelf 1, no selection and one closed visit. Open Details, refresh and leave
-   the dialog up until the request finishes. Dismiss it and visit Activity again.
-   Check Meter starts at zero presses.
+   Shelf 1, no selection and one closed visit. Return to Grid 47 as in step 1.
+   Open Details, refresh and check that the title, body and OK button stay visible
+   until the request finishes. Dismiss the dialog and visit Activity again.
+   Check Meter starts at zero presses. Return to Details and press Back to check
+   that High tide 47 still has focus in Grid 48.
 
 The delays are intentional fixtures. The Task logs start, cancellation and completion
 with the request ID. Storm deliberately finishes after cancellation to test stale results.
