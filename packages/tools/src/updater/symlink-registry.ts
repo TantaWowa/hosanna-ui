@@ -184,6 +184,7 @@ export type EffectiveRegistry = {
   registry: SymlinkRegistry;
   source: RegistrySource;
   solidEntry?: string;
+  solidExtensions?: string[];
   extraFolders: string[]; // from "symlink-extra-folders", appended to the resolved set
   warning?: string; // set when a "symlink-registry"/"symlink-extra-folders" key exists but is invalid
 };
@@ -215,6 +216,7 @@ export function loadEffectiveRegistry(projectDir: string): EffectiveRegistry {
   let source: RegistrySource = 'built-in';
   let extraFolders: string[] = [];
   let entry: unknown;
+  let extensions: unknown;
   const warnings: string[] = [];
 
   try {
@@ -243,6 +245,7 @@ export function loadEffectiveRegistry(projectDir: string): EffectiveRegistry {
         }
       }
       entry = cfg['solid-entry'];
+      extensions = cfg['solid-extensions'];
     }
   } catch {
     // unreadable/invalid hosanna.json -> built-in (other env checks cover that)
@@ -257,11 +260,21 @@ export function loadEffectiveRegistry(projectDir: string): EffectiveRegistry {
     solidEntry = path.resolve(projectDir, entry);
     if (!extraFolders.includes('src/hosanna-solid')) extraFolders.push('src/hosanna-solid');
   }
+  let solidExtensions: string[] | undefined;
+  if (extensions !== undefined) {
+    if (!Array.isArray(extensions) || extensions.some(name => typeof name !== 'string' ||
+      !/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(name) || name.startsWith('@roku-sdk/'))) {
+      throw new Error('hosanna.json "solid-extensions" must be an array of installed extension package names');
+    }
+    if (extensions.length && !solidEntry) throw new Error('hosanna.json "solid-extensions" requires a "solid-entry"');
+    solidExtensions = extensions;
+  }
   return {
     registry,
     source,
     extraFolders,
     solidEntry,
+    solidExtensions,
     warning: warnings.length ? warnings.join(' ') : undefined,
   };
 }

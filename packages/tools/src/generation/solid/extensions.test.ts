@@ -1,0 +1,211 @@
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import * as ts from 'typescript';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { generateAll } from '../generation-utils';
+
+const core = '@tantawowa/hosanna-solid';
+const meter = '@example/meter';
+const original = 'export const Counter = () => <group />;';
+const screen = `import { Meter as Bar, useElapsed as clock, type MeterProps } from '@example/meter';
+export function Counter(props: Pick<MeterProps, 'count'>) {
+  const seconds = clock();
+  return <Bar count={props.count} seconds={seconds()} />;
+}`;
+
+describe('installed Solid extensions', () => {
+  let project: string;
+  let entry: string;
+  let output: string;
+  let pkg: string;
+  const configure = (extensions?: unknown) => writeFileSync(join(project, 'hosanna.json'),
+    JSON.stringify({ 'solid-entry': 'solid/Counter.tsx', 'solid-extensions': extensions }));
+  const generate = () => generateAll(join(project, 'src'), output);
+  const runtime = (module: string) => readFileSync(join(output, 'runtime/solid/' + module + '.ts'), 'utf8');
+  const install = (name: string, config: object) => {
+    const dir = join(project, 'node_modules', name);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, types: './index.tsx', hosannaSolid: config }));
+    writeFileSync(join(dir, 'index.tsx'), 'export const Meter = () => <group />;');
+  };
+
+  beforeEach(() => {
+    project = mkdtempSync(join(process.cwd(), '.solid-extensions-'));
+    entry = join(project, 'solid/Counter.tsx');
+    output = join(project, 'src-generated');
+    pkg = join(project, 'node_modules', meter);
+    mkdirSync(join(project, 'src/hosanna-solid'), { recursive: true });
+    mkdirSync(join(project, 'solid'));
+    cpSync(join(process.cwd(), '../solid'), join(project, 'node_modules', core), { recursive: true });
+    const bindings = JSON.parse(readFileSync(join(project, 'node_modules', core, 'package.json'), 'utf8')).hosannaSolid.bindings;
+    for (const module of new Set<string>(Object.values(bindings))) {
+      const file = module.replace('@hs-src/', 'src/') + '.ts';
+      symlinkSync(join(process.cwd(), '../..', file), join(project, file));
+    }
+    cpSync(join(process.cwd(), '__tests__/solid-extension'), pkg, { recursive: true });
+    configure([core, meter]);
+    writeFileSync(entry, screen);
+  });
+  afterEach(() => rmSync(project, { recursive: true, force: true }));
+
+  // Three complete SDK typechecks in one test, including a cold start.
+  it('lowers the same installed TSX that the app checks, then restores the original generated app', { timeout: 20_000 }, () => {
+    configure();
+    writeFileSync(entry, original);
+    generate();
+    const before = runtime('Counter');
+    configure([meter, core]);
+    writeFileSync(entry, screen);
+    generate();
+    const module = 'extensions/@example/meter/index';
+    expect(runtime('Counter')).toContain('from "./' + module + '"');
+    expect(runtime('Counter')).toContain('hsView(Bar');
+    expect(runtime('Counter')).toContain('hsInvoke<any>(clock, [])');
+    const implementation = runtime(module);
+    expect(implementation).toContain('from "@hs-src/hosanna-solid/host"');
+    expect(implementation).toContain('onCleanup(');
+    expect(implementation).toContain('hsRead<any>(props, "seconds")');
+    expect(implementation).not.toContain('@roku-sdk/');
+    const manifest = readFileSync(join(output, 'solid/solid-project.json'), 'utf8');
+    expect(manifest).toContain(module + '.tsx');
+    expect(manifest).not.toContain(project);
+    configure();
+    writeFileSync(entry, original);
+    rmSync(join(project, 'node_modules'), { recursive: true });
+    generate();
+    expect(runtime('Counter')).toBe(before);
+    expect(existsSync(join(output, 'runtime/solid/' + module + '.ts'))).toBe(false);
+    expect(existsSync(join(output, 'types/solid/' + module + '.d.ts'))).toBe(false);
+  });
+
+  it('reports bad props in the original app before writing anything', () => {
+    writeFileSync(entry, screen.replace('seconds={seconds()}', 'seconds="bad"'));
+    expect(generate).toThrow(/Counter\.tsx:4:.*TS2322.*number/);
+    expect(existsSync(output)).toBe(false);
+  });
+
+  it('drops the generated host struct when setup unlinks the last Solid entry', () => {
+    const host = join(project, 'src/hosanna-solid/SolidScreen.ts');
+    if (!existsSync(host)) symlinkSync(join(process.cwd(), '../../src/hosanna-solid/SolidScreen.ts'), host);
+    generate();
+    const struct = 'hosanna-solid/SolidScreen-generated-struct';
+    const files = [join(output, 'runtime', struct + '.ts'), join(output, 'types', struct + '.d.ts'),
+      join(output, 'types', struct + '.d.ts.map')];
+    for (const file of files) expect(existsSync(file), file).toBe(true);
+    const keep = join(output, 'runtime/hosanna-solid/custom.ts');
+    writeFileSync(keep, 'export const keep = true;');
+    rmSync(join(project, 'hosanna.json'));
+    rmSync(join(project, 'src/hosanna-solid'), { recursive: true });
+    generate();
+    for (const file of files) expect(existsSync(file), file).toBe(false);
+    expect(existsSync(keep)).toBe(true);
+  });
+
+  it('preserves handwritten output and linked folders when disabling Solid', () => {
+    generate();
+    const folder = join(output, 'runtime/hosanna-solid');
+    mkdirSync(folder, { recursive: true });
+    const authored = join(folder, 'SolidScreen-generated-struct.ts');
+    writeFileSync(authored, 'export const keep = true;');
+    const external = join(project, 'SolidScreen-generated-struct.d.ts');
+    writeFileSync(external, '/* AUTO-GENERATED TYPES ONLY for editor UX */');
+    symlinkSync(project, join(output, 'types/hosanna-solid'), 'dir');
+    rmSync(join(project, 'hosanna.json'));
+    generate();
+    expect(existsSync(authored)).toBe(true);
+    expect(existsSync(external)).toBe(true);
+  });
+
+  it('keeps public prop types on the non-JSX host side of the generated boundary', () => {
+    generate();
+    const caller = join(project, 'src/caller.ts');
+    writeFileSync(caller, `import { Counter } from '@hs-generated/solid/Counter';
+      Counter({ count: 1 });
+      Counter({ count: 'wrong' });`);
+    const program = ts.createProgram([caller], {
+      strict: true, noEmit: true, types: [], skipLibCheck: true,
+      module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
+      paths: { '@hs-generated/*': [join(output, 'types/*')] },
+    });
+    expect(program.getSemanticDiagnostics().map(d => d.code)).toEqual([2322]);
+  });
+
+  it('rejects a nested package that would check against a different copy than the runtime', () => {
+    cpSync(pkg, join(project, 'solid/node_modules', meter), { recursive: true });
+    expect(generate).toThrow(/Counter\.tsx:1:.*@example\/meter.*different copy/);
+  });
+
+  it('diagnoses a stale SDK with a missing binding before compiling the app', () => {
+    const host = join(project, 'src/hosanna-solid/host.ts');
+    rmSync(host);
+    writeFileSync(host, 'export function currentSolidHost() {}');
+    expect(generate).toThrow(/useService.*host.*matching framework/);
+  });
+
+  it('includes extension-local modules and rejects undeclared dependencies', () => {
+    writeFileSync(join(pkg, 'clock.ts'), 'export const period = 1000;');
+    const file = join(pkg, 'index.tsx');
+    writeFileSync(file, "import { period } from './clock';\n" + readFileSync(file, 'utf8').replace('1000', 'period'));
+    generate();
+    expect(runtime('extensions/@example/meter/clock')).toContain('period = 1000');
+    const packageFile = join(pkg, 'package.json');
+    const manifest = JSON.parse(readFileSync(packageFile, 'utf8'));
+    delete manifest.hosannaSolid.requires;
+    writeFileSync(packageFile, JSON.stringify(manifest));
+    expect(generate).toThrow(/@example\/meter.*declare.*@tantawowa\/hosanna-solid/);
+  });
+
+  it('validates imports before type erasure even inside the installed extension', () => {
+    const file = join(pkg, 'index.tsx');
+    writeFileSync(file, "import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';\n" + readFileSync(file, 'utf8'));
+    expect(generate).toThrow(/index\.tsx:1:.*Unsupported Solid import @hs-src/);
+  });
+
+  it('keeps relative imports inside the installed package, including symlinks', () => {
+    const file = join(pkg, 'index.tsx');
+    writeFileSync(join(project, 'outside.ts'), 'export const time = 1000;');
+    symlinkSync(join(project, 'outside.ts'), join(pkg, 'clock.ts'));
+    writeFileSync(file, "import { time } from './clock';\n" + readFileSync(file, 'utf8').replace('1000', 'time'));
+    expect(generate).toThrow(/outside.*@example\/meter/);
+  });
+
+  it.each([
+    [true, /solid-extensions.*array/],
+    [['../meter'], /solid-extensions.*package/],
+    [[core], /Unsupported Solid import @example\/meter.*solid-extensions/],
+    [[meter], /@example\/meter.*requires.*@tantawowa\/hosanna-solid/],
+    [[meter, core, core], /Duplicate.*@tantawowa\/hosanna-solid/],
+    [[core, meter, 'absent-clock'], /absent-clock.*install/i],
+  ])('rejects invalid registrations (%#)', (extensions, message) => {
+    configure(extensions);
+    expect(generate).toThrow(message as RegExp);
+    expect(existsSync(output)).toBe(false);
+  });
+
+  it('rejects competing bindings and disallows third-party access to private framework modules', () => {
+    configure([core, meter, 'other-meter']);
+    install('other-meter', { bindings: { Meter: './index.tsx' } });
+    expect(generate).toThrow(/Meter.*@example\/meter.*other-meter/);
+    install('other-meter', { bindings: { Other: '@hs-src/hosanna-solid/host' } });
+    expect(generate).toThrow(/other-meter.*Other.*index\.tsx/);
+  });
+
+  it('does not silently link a value missing from the package binding list', () => {
+    writeFileSync(entry, "import { Missing } from '@example/meter';\n" + screen);
+    expect(generate).toThrow(/Counter\.tsx:1:.*@example\/meter.*Missing/);
+  });
+
+  it('resolves a named extension alias before applying SDK-specific call transforms', () => {
+    writeFileSync(entry, screen.replaceAll('clock', 'createResource'));
+    generate();
+    expect(runtime('Counter')).toContain('hsInvoke<any>(createResource, [])');
+    expect(runtime('Counter')).not.toContain('@hs-src/hosanna-solid/resources');
+  });
+
+  it('rejects a type-only implementation even when the authored screen type checks', () => {
+    const file = join(pkg, 'index.tsx');
+    writeFileSync(file, readFileSync(file, 'utf8').replace(/export function useElapsed[\s\S]*?\n\}/,
+      'export declare function useElapsed(): () => number;'));
+    expect(generate).toThrow(/@example\/meter.*runtime.*useElapsed/);
+  });
+});

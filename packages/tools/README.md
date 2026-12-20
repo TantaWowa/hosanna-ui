@@ -117,7 +117,7 @@ project-selected compiler rather than upgrading it. An explicit
 lockfile. Review and commit manifest and lockfile changes together.
 
 `hosanna.json` is optional project configuration for settings such as
-`solid-entry` and `symlink-extra-folders`. A legacy `transpiler-version` is a compatibility input
+`solid-entry`, `solid-extensions` and `symlink-extra-folders`. A legacy `transpiler-version` is a compatibility input
 when no npm compiler dependency is declared. After moving the pin to npm,
 remove that field.
 Migrate old `bin/hsc` commands to `hsc` in npm scripts or `npx hsc` in a
@@ -143,7 +143,9 @@ npx hst sdk:install
 
 Define the props that the screen needs in `solid/Counter.tsx`. The TSX
 graph uses named imports from `@roku-sdk/solid` and extensionless relative
-imports for local components. Keep screen state inside the component.
+imports for local components. To enable other installed packages, follow
+the [hosted extension example](../solid/README.md). Keep screen state inside
+the component.
 
 ```tsx
 import { createResource, createSignal, type Component } from '@roku-sdk/solid';
