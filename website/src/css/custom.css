@@ -795,6 +795,18 @@ html[data-theme='light'] .navbar {
   background: rgba(12, 11, 26, 0.96) !important;
 }
 
+/* The header stays dark in light mode, including the mobile drawer brand. */
+html[data-theme='light'] .navbar-product-lockup {
+  --hos-ink: #fafafc;
+  --hos-purple-muted: #bf92ff;
+  --hos-text-muted: #c8c1d6;
+  --hos-text-quiet: #aaa4b7;
+}
+
+html[data-theme='light'] .navbar .DocSearch-Button .DocSearch-Search-Icon {
+  color: inherit;
+}
+
 html[data-theme='light'] .navbar__item.navbar__link {
   color: #c8c1d6;
 }
