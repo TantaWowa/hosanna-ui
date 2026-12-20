@@ -7,7 +7,12 @@
   "files": ["*.d.ts"],
   "hosannaSolid": {
     "bindings": {
-      "useService": "@hs-src/hosanna-solid/host"
+      "useService": "@hs-src/hosanna-solid/host",
+      "NavController": "@hs-src/hosanna-solid/controllers",
+      "TabController": "@hs-src/hosanna-solid/controllers",
+      "Tab": "@hs-src/hosanna-solid/controllers#SolidTab",
+      "useNavigation": "@hs-src/hosanna-solid/controllers",
+      "useTabs": "@hs-src/hosanna-solid/controllers"
     }
   }
 }

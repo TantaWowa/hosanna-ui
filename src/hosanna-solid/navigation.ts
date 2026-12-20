@@ -1,5 +1,5 @@
 import type { ISGNNode } from '@hs-src/hosanna-bridge-targets/common/sg-api';
-import { batch, contextValue, createEffect, createRoot, createSignal, onCleanup, solidValueEqual, untrack, withContext } from '@hs-src/hosanna-solid/solid';
+import { batch, contextValue, createEffect, createMemo, createRoot, createSignal, onCleanup, solidValueEqual, untrack, withContext } from '@hs-src/hosanna-solid/solid';
 import { hsInvoke, hsRead, type Child, type Props, type Read } from '@hs-src/hosanna-solid/properties';
 
 type Directions = [unknown, Props][];
@@ -369,8 +369,9 @@ export function ScreenControllerProvider(props: Props) {
   return withContext(ScreenControllerContext.key, identity, () => hsRead<Child>(props, 'children'));
 }
 
-export function createScreenController<T = never>(fallback: Read<Child>, tabController?: T) {
+export function createScreenController<T = never>(fallback: Read<Child>, tabController?: T, selected?: Read<boolean>, topOnly = false) {
   const [revision, update] = createSignal(0);
+  const parentVisible = contextValue<Read<boolean>>('page-visible');
   const focusPage = tabController ? useFocusActions().setFocus : undefined;
   const notify = (page: Page | undefined, event: 'cover' | 'uncover') => {
     if (!page) return;
@@ -415,10 +416,18 @@ export function createScreenController<T = never>(fallback: Read<Child>, tabCont
       page.element = createRoot(release => {
         page.dispose = release;
         const render = () => hsInvoke<Child>(page.factory, []);
-        if (!tabController) return render();
+        if (!createStack) return render();
+        // A selected page remains visible while its tab bar has focus.
+        const top = () => {
+          revision();
+          return lifetime.active && size() > 0 && solidValueEqual(at(size() - 1), page);
+        };
+        const visible = createMemo(() => top() && (!selected || selected()) && (!parentVisible || parentVisible()));
+        const content = () => withContext('page-visible', visible, render);
+        if (!tabController) return content();
         // Each page keeps its own focus path while covered or on a hidden tab.
-        return boundary('FocusBoundary', { focusId: page }, () =>
-          withContext('page-active', useFocusActions().isActive, render));
+        return boundary('FocusBoundary', { focusId: page, canReceiveFocus: top }, () =>
+          withContext('page-active', useFocusActions().isActive, content));
       });
     }
     return page.element;
@@ -427,9 +436,10 @@ export function createScreenController<T = never>(fallback: Read<Child>, tabCont
     if (!lifetime.active) return undefined;
     revision();
     if (!size()) return hsInvoke<Child>(fallback, []);
-    // Like Roku's keyed For, retain each root and render the stack bottom first.
+    // The SDK provider supports transparent panels. Declarative controllers
+    // detach covered pages, keeping their roots alive for a later pop.
     const elements: Child[] = [];
-    for (let i = 0; i < size(); i++) elements.push(renderPage(at(i)!));
+    for (let i = topOnly ? size() - 1 : 0; i < size(); i++) elements.push(renderPage(at(i)!));
     if (focusPage) untrack(() => focusPage(at(size() - 1)));
     return elements;
   };

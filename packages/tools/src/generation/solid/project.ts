@@ -173,7 +173,8 @@ export function generateSolidProject(entry: string, outDir: string, mode: 'proje
   const root = resolveInput(path.resolve(entry));
   const screen = mode === 'screen';
   const extensions = screen && config ? loadSolidExtensions(config.project, config.solidExtensions) : new Map<string, SolidExtension>();
-  const declarations = screen ? screenDeclarations(root, extensions) : undefined;
+  const extensionMembers = new Map<string, Set<number>>();
+  const declarations = screen ? screenDeclarations(root, extensions, extensionMembers) : undefined;
   let sourceDir = path.dirname(root);
   if (!screen) {
     while (path.basename(sourceDir) !== 'src' && path.dirname(sourceDir) !== sourceDir) sourceDir = path.dirname(sourceDir);
@@ -211,8 +212,18 @@ export function generateSolidProject(entry: string, outDir: string, mode: 'proje
       }
       return source;
     };
+    const members = extensionMembers.get(file);
     const restore: ts.TransformerFactory<ts.SourceFile> = context => source => {
       function visit(node: ts.Node): ts.Node {
+        if (ts.isPropertyAccessExpression(node) && members?.has(node.name.end)) {
+          // Indexed calls use HSC's receiver-aware closure dispatch and
+          // bypass array and string transforms for push, pop and replace.
+          const receiver = ts.visitNode(node.expression, visit, ts.isExpression);
+          const key = ts.factory.createStringLiteral(node.name.text);
+          return ts.isPropertyAccessChain(node)
+            ? ts.factory.createElementAccessChain(receiver, node.questionDotToken, key)
+            : ts.factory.createElementAccessExpression(receiver, key);
+        }
         if (ts.isParameter(node)) {
           node = ts.factory.updateParameterDeclaration(node, node.modifiers, node.dotDotDotToken,
             node.name, node.questionToken, counterType(node), node.initializer);

@@ -185,8 +185,8 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
           } else externalCallbacks.add(b.name.text);
           if (extension && !extension.source) {
             const name = (b.propertyName ?? b.name).text;
-            const target = extension.bindings.get(name)!;
-            use(target.slice('@hs-src/hosanna-solid/'.length), name === b.name.text ? name : name + ' as ' + b.name.text);
+            const [target, runtime = name] = extension.bindings.get(name)!.split('#');
+            use(target.slice('@hs-src/hosanna-solid/'.length), runtime === b.name.text ? runtime : runtime + ' as ' + b.name.text);
           }
         }
       }

@@ -38,7 +38,7 @@ describe('installed Solid extensions', () => {
     mkdirSync(join(project, 'solid'));
     cpSync(join(process.cwd(), '../solid'), join(project, 'node_modules', core), { recursive: true });
     const bindings = JSON.parse(readFileSync(join(project, 'node_modules', core, 'package.json'), 'utf8')).hosannaSolid.bindings;
-    for (const module of new Set<string>(Object.values(bindings))) {
+    for (const module of new Set((Object.values(bindings) as string[]).map(target => target.split('#')[0]))) {
       const file = module.replace('@hs-src/', 'src/') + '.ts';
       symlinkSync(join(process.cwd(), '../..', file), join(project, file));
     }
@@ -200,6 +200,55 @@ describe('installed Solid extensions', () => {
     generate();
     expect(runtime('Counter')).toContain('hsInvoke<any>(createResource, [])');
     expect(runtime('Counter')).not.toContain('@hs-src/hosanna-solid/resources');
+  });
+
+  it('checks typed navigation factories and links tab declarations to the installed controllers', { timeout: 20_000 }, () => {
+    configure([core]);
+    const app = `import { NavController, Tab, TabController, useNavigation as navigate, useTabs } from '@tantawowa/hosanna-solid';
+import { onPress, useFocusable } from '@roku-sdk/navigation';
+function Details(props: { number: number }) {
+  const nav = navigate();
+  useFocusable({ onKey: { OK: onPress(() => nav.replace(() => <label text="Done" />)), back: onPress(() => nav.pop()) } });
+  return <label text={String(props.number)} />;
+}
+function Home() {
+  const nav = navigate();
+  const { push: open } = nav;
+  const tabs = useTabs();
+  const ids: number[] = [];
+  ids.push(1);
+  ids.pop();
+  useFocusable({ onKey: {
+    OK: onPress(() => nav.push(() => <Details number={2} />)),
+    left: onPress(() => open(() => <Details number={1} />)),
+    right: onPress(() => tabs.selectTab('next')),
+  } });
+  return <label text={tabs.selectedTab().replace('next', 'second')} />;
+}
+export function Counter() {
+  return <TabController initialTab="home">
+    <Tab id="home" screen={Home} />
+    <Tab id="next" screen={() => <NavController screen={Home} />} />
+  </TabController>;
+}`;
+    writeFileSync(entry, app);
+    generate();
+    const code = runtime('Counter');
+    expect(code).toContain('hsView(TabController');
+    expect(code).toContain('SolidTab as Tab');
+    expect(code).toContain('hsView(Tab,');
+    expect(code).toContain('hsView(NavController');
+    expect(code).toContain('hsInvoke<any>(navigate, [])');
+    expect(code).toContain('hsInvoke<any>(open, [');
+    expect(code).toContain('hsInvoke<any>(useTabs, [])');
+    expect(code).toContain('nav["push"](');
+    expect(code).toContain('nav["pop"]()');
+    expect(code).toContain('nav["replace"](');
+    expect(code).toContain('tabs["selectedTab"]().replace(');
+    expect(code).toContain('hsAppend(ids, 1)');
+    expect(code).toContain('(ids as any[]).pop()');
+    writeFileSync(entry, app.replace('number={2}', 'number="two"'));
+    expect(generate).toThrow(/Counter\.tsx:.*TS2322.*number/);
   });
 
   it('rejects a type-only implementation even when the authored screen type checks', () => {

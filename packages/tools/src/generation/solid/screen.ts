@@ -115,7 +115,8 @@ const sceneGraphTypes = (extensions: SolidExtensions): ts.TransformerFactory<ts.
 };
 
 /** Use Roku's JSX and signal declarations only for typechecking, never as a runtime dependency. */
-export function screenDeclarations(entry: string, extensions: SolidExtensions = new Map()) {
+export function screenDeclarations(entry: string, extensions: SolidExtensions = new Map(),
+  extensionMembers = new Map<string, Set<number>>()) {
   if (!entry.endsWith('.tsx')) throw new Error('Expected a .tsx Solid screen entry');
   const rootDir = path.dirname(entry);
   const packages = [...extensions.values()].filter(extension => extension.source);
@@ -147,9 +148,27 @@ export function screenDeclarations(entry: string, extensions: SolidExtensions = 
   const rsg = grid && ts.resolveModuleName('@roku-sdk/rsg-ts', entry, options, host).resolvedModule;
   if (grid && rsg) roots.push(grid.resolvedFileName, path.resolve(path.dirname(rsg.resolvedFileName), 'types/sg-jsx.d.ts'));
   const program = ts.createProgram(roots, options, host);
+  const checker = program.getTypeChecker();
+  const bindings = [...extensions.values()].filter(item => !item.source);
+  // Capture the declared receiver before type erasure. A hook result can
+  // reach a call through a prop or alias, even in another module.
+  function rememberMembers(node: ts.Node) {
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+      const method = checker.getResolvedSignature(node)?.declaration;
+      if (method && ts.isMethodSignature(method) &&
+          bindings.some(item => method.getSourceFile().fileName.startsWith(item.directory + path.sep))) {
+        const file = node.getSourceFile().fileName;
+        const offsets = extensionMembers.get(file) ?? new Set<number>();
+        offsets.add(node.expression.name.end);
+        extensionMembers.set(file, offsets);
+      }
+    }
+    ts.forEachChild(node, rememberMembers);
+  }
   for (const source of program.getSourceFiles()) {
     if (source.isDeclarationFile || program.isSourceFileFromExternalLibrary(source)) continue;
     checkImport(source, extensions, ownerOf(source.fileName));
+    if (bindings.length) rememberMembers(source);
     if (!grid || !rsg) {
       for (const stmt of source.statements) {
         if (ts.isImportDeclaration(stmt) && ts.isStringLiteral(stmt.moduleSpecifier) && stmt.moduleSpecifier.text.startsWith('@roku-sdk/flex-grid')) {
