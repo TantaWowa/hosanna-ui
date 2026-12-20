@@ -1,4 +1,5 @@
 export * from './controllers';
+export * from './tasks';
 
 /** Resolve a required service from the current hosted screen's application. */
 export declare function useService<T>(name: string): T;

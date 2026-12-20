@@ -12,7 +12,10 @@
       "Tab": "@hs-src/hosanna-solid/controllers#SolidTab",
       "useNavigation": "@hs-src/hosanna-solid/controllers",
       "useTabs": "@hs-src/hosanna-solid/controllers",
-      "useService": "@hs-src/hosanna-solid/host"
+      "useService": "@hs-src/hosanna-solid/host",
+      "useTask": "@hs-src/hosanna-solid/tasks",
+      "useCommand": "@hs-src/hosanna-solid/tasks",
+      "createTaskResource": "@hs-src/hosanna-solid/tasks"
     }
   }
 }
