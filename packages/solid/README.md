@@ -137,6 +137,53 @@ At the root, `pop()` does nothing and Back bubbles to the enclosing controller
 or host. For a separate bar, pass a component to `tabBar` and call `useTabs()`
 inside it. Set `skipFocusOnTabChange` to keep the bar focused until Down.
 
+## Animate page changes
+
+Set `transition` on `NavController` or `TabController` for a default across
+that controller's pages. With tabs this affects navigation inside each tab.
+Switching tabs stays immediate. Omit the transition for the original
+synchronous behavior.
+
+```tsx
+import { onPress, useFocusable } from '@roku-sdk/navigation';
+import { NavController, useNavigation, type NavigationTransition } from '@tantawowa/hosanna-solid';
+
+const lift: NavigationTransition = {
+  type: 'custom', duration: 360,
+  enter: { translation: [0, 240], opacity: 0 },
+  exit: { translation: [0, -80], opacity: 0 },
+};
+
+function Home() {
+  const nav = useNavigation();
+  useFocusable({ onKey: {
+    OK: onPress(() => nav.push(() => <label text="Story" />)),
+    left: onPress(() => nav.push(() => <label text="Credits" />, 'fade')),
+    right: onPress(() => nav.push(() => <label text="Notes" />, lift)),
+    down: onPress(() => nav.push(() => <label text="Photos" />, 'crossfade')),
+  } });
+  return <label text="OK   Story      Left   Credits      Right   Notes      Down   Photos" />;
+}
+
+export function Reader(props: { motion: boolean }) {
+  return <NavController screen={Home} transition="slide" motion={props.motion} />;
+}
+```
+
+Slide brings the new page in from the right. Fade shows the background
+between pages. Crossfade changes both opacities together. For a custom
+transition, `enter` describes the incoming page's starting offset in pixels
+and opacity. The outgoing page moves toward `exit`. Both transforms are
+relative to the authored layout. The default duration is 300 ms. Pass
+`{ type: 'fade', duration: 500 }` to choose another duration.
+
+An override on `push` or `replace` also applies in reverse on Back. Pass
+`'none'` for one immediate change, including `nav.pop('none')`. Setting
+`motion={false}` finishes any active animation and disables overrides.
+History, visibility and focus follow the destination immediately. Only the
+outgoing artwork stays for the transition. A removed page is disposed at
+the end. A second command during motion settles on its destination immediately.
+
 ## Browse shelves and grids
 
 Pass a cell component to each row. The native collection handles directional

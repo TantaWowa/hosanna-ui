@@ -2,7 +2,7 @@ import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
 import type { IInstancePool } from '@hs-src/hosanna-ui/hosanna-api';
 import { NavControllerView } from '@hs-src/hosanna-ui/views/aggregate-views/NavController';
 import { controllerBack, mountSolidStack, mountSolidTabs, type SolidTabActions, type SolidTabOptions } from './SolidTabs';
-import { boundary, type createScreenController, ScreenControllerContext } from './navigation';
+import { boundary, type createScreenController, type NavigationTransition, ScreenControllerContext } from './navigation';
 import { hsInvoke, hsRead, type Child, type Props, type Read } from './properties';
 import { contextValue, onCleanup, untrack, withContext } from './solid';
 
@@ -21,7 +21,7 @@ export function NavController(props: Props): Child {
   onCleanup(() => controller.release());
   const back = controllerBack(() => controller);
   return boundary(contextValue('focus') ? 'FocusBoundary' : 'RootFocusBoundary', { onUnhandledKey: { back } },
-    () => mountSolidStack(screen, controller));
+    () => mountSolidStack(screen, controller, undefined, true, props));
 }
 
 type TabList = SolidTabOptions['tabs'];
@@ -45,7 +45,7 @@ export function TabController(props: Props): Child {
     tabBar: bar ? () => hsInvoke<Child>(bar, []) : undefined,
     skipFocusOnTabChange: hsRead(props, 'skipFocusOnTabChange'),
     onTabSelected: hsRead(props, 'onTabSelected'),
-  }, true);
+  }, true, props);
 }
 
 // Delayed results must not navigate away from the page that replaced their owner.
@@ -63,9 +63,9 @@ export function useNavigation() {
   const allowed = canNavigate();
   const { pushScreen, setScreen, popScreen } = screens;
   return {
-    push: (screen: Read<Child>) => { if (allowed()) pushScreen(screen); },
-    replace: (screen: Read<Child>) => { if (allowed()) setScreen(screen); },
-    pop: () => { if (allowed()) popScreen(); },
+    push: (screen: Read<Child>, transition?: NavigationTransition) => { if (allowed()) pushScreen(screen, transition); },
+    replace: (screen: Read<Child>, transition?: NavigationTransition) => { if (allowed()) setScreen(screen, transition); },
+    pop: (transition?: NavigationTransition) => { if (allowed()) popScreen(transition); },
   };
 }
 
