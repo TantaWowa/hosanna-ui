@@ -15,6 +15,9 @@ export interface SolidExtension {
 
 export type SolidExtensions = ReadonlyMap<string, SolidExtension>;
 
+/** Only the app's generated string enums are visible to a hosted Task consumer. */
+export const taskCommands = '@hs-generated-async/AsyncManagerCommands';
+
 export function resolveExtensionEntry(name: string, from: string) {
   return ts.resolveModuleName(name, from, {
     moduleResolution: ts.ModuleResolutionKind.Bundler, jsx: ts.JsxEmit.Preserve, preserveSymlinks: true,

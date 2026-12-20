@@ -82,14 +82,11 @@ export class AbstractAsyncHandler {
    */
   handleCommand(command: IAsyncCommand<unknown>) {
     const handlerName = this.handlerMap[command.handler];
-    if (!handlerName) {
-      console.error(`No handler found for ${command.handler}`);
-      return;
-    }
-    const handler = (this as JsonData)[handlerName];
-    if (!handler) {
-      console.error(`No handler function found for ${handlerName}`);
-      this.complete({ id: command.id, state: AsyncCommandState.Failed });
+    if (!handlerName || !(this as JsonData)[handlerName]) {
+      this.complete({
+        id: command.id, state: AsyncCommandState.Failed,
+        data: `Unknown Task command ${command.scope}.${command.handler}`,
+      });
       return;
     }
 

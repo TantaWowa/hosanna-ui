@@ -2,7 +2,7 @@
 import * as ts from 'typescript';
 import * as path from 'node:path';
 import { unsupported, type Anchor } from './anchors.js';
-import type { SolidExtensions } from './extensions.js';
+import { taskCommands, type SolidExtensions } from './extensions.js';
 
 const primitives = new Set(['createSignal', 'createMemo', 'createEffect', 'createRoot', 'onCleanup', 'batch', 'untrack']);
 const timers = new Map(Object.entries({
@@ -155,7 +155,10 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
       const binding = checker.getSymbolAtLocation(target)?.declarations?.[0];
       const factory = binding && ts.isImportSpecifier(binding) ? (binding.propertyName ?? binding.name).text : target.getText();
       const first = n.name.elements[0];
-      if ((factory === 'createStore' || factory === 'createResource') && ts.isBindingElement(first)) {
+      const taskResource = factory === 'createTaskResource' && binding && ts.isImportSpecifier(binding) &&
+        ts.isStringLiteral(binding.parent.parent.parent.moduleSpecifier) &&
+        binding.parent.parent.parent.moduleSpecifier.text === '@tantawowa/hosanna-solid';
+      if ((factory === 'createStore' || factory === 'createResource' || taskResource) && ts.isBindingElement(first)) {
         const sym = checker.getSymbolAtLocation(first.name);
         if (sym) (factory === 'createStore' ? storeReaders : resourceReaders).add(sym);
       }
@@ -348,6 +351,7 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
       }
       if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
         const spec = node.moduleSpecifier.text;
+        if (screen && spec === taskCommands) return node;
         if (spec === '@roku-sdk/components/glyphs' && node.importClause?.namedBindings && ts.isNamespaceImport(node.importClause.namedBindings)) {
           needs.add('hosanna:glyphs');
           return f.createVariableStatement(undefined, f.createVariableDeclarationList([
