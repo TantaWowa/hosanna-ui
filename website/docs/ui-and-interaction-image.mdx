@@ -43,6 +43,58 @@ Image({
 
 Retries apply to failed or stuck loads. `retryCount: 0` disables them.
 
+## Roku Instant Resume
+
+A remote Poster can stay in `loading` after system resume. To decide whether
+your component needs recovery, trace what happens to its **URI binding** across
+suspend and resume. The node pool can return the same native node in both cases.
+
+### A view releases and rebinds its Poster
+
+Use the standard `Image` when a view just needs to show a photo.
+
+```ts
+Image({ imageUri: photoUrl, width: 640, height: 360 })
+```
+
+When the app hibernates this view, `ImageView.onReleaseRenderer()` clears
+`renderer.uri` before returning the Poster to the pool. On wake, the view
+acquires a renderer and `render()` assigns `imageUri` again. That assignment
+starts a fresh load even if the pool returns the same Poster. This path
+already handles the interrupted binding. Check that the view actually
+participates in `hibernateView()` and `wakeView()` before relying on it.
+
+### A custom renderer retains its Poster
+
+The default Roku scene handles visible managed fragments and Posters checked
+out of the SDK node pool. On system suspend, Hosanna clears pending HTTP(S)
+bindings and saves their URIs. On resume, it restores each interrupted binding
+once. Ready images keep their URIs. Releasing a pooled Poster cancels recovery.
+
+For a two-slide renderer, use the pool's binding helper for each item change.
+
+```ts
+this.nodePool.bindPosterUri(this.currentSlide, currentUrl);
+this.nodePool.bindPosterUri(this.nextSlide, nextUrl);
+```
+
+If the renderer recycles the second slide for an item without artwork, bind
+the empty image explicitly.
+
+```ts
+this.nodePool.bindPosterUri(this.nextSlide, '');
+```
+
+This cancels the previous request even when the URI is already empty because
+the system suspended the app. Assigning an empty string directly cannot
+communicate that the item changed. Keep the normal renderer release path.
+
+A custom scene replacing the default system handlers should call
+`suspendLoadingPosters()` on the view fragment provider and node pool before
+hibernating views, then `resumeLoadingPosters()` on both after waking them.
+Ordinary navigation needs no recovery calls. Native nodes created outside
+both owners are outside this automatic recovery path.
+
 ## `pkg:/` and `@res`
 
 Develop this behavior in the web simulator and validate its native implementation on Roku.

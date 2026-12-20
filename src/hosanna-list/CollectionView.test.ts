@@ -8362,6 +8362,20 @@ describe('CollectionView web renderer ownership regression', () => {
     };
   }
 
+  it('leaves poster requests alone when navigation covers and uncovers a collection', () => {
+    const env = makeRendererOwnershipEnvironment();
+    const fragments = { suspendLoadingPosters: vi.fn(), resumeLoadingPosters: vi.fn(), scheduleWakePosterRecovery: vi.fn() };
+    env.testGlobals.__hs_container.viewFragmentProvider = fragments;
+    const { cv } = makeMountedCollectionView(env);
+    cv.rows = [makeRow(0, 0)];
+    cv.numberOfItems = 1;
+    cv.hibernateView();
+    cv.wakeView();
+    expect(fragments.suspendLoadingPosters).not.toHaveBeenCalled();
+    expect(fragments.resumeLoadingPosters).not.toHaveBeenCalled();
+    expect(fragments.scheduleWakePosterRecovery).not.toHaveBeenCalled();
+  });
+
   it.each([1, 2])('restores %i pinned headers and their cells before input on wake', (headerCount) => {
     const { cv } = makeMountedCollectionView();
     const headers = Array.from({ length: headerCount }, (_, index) => {
