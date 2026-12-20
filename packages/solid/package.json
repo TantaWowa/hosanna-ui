@@ -12,6 +12,10 @@
       "Tab": "@hs-src/hosanna-solid/controllers#SolidTab",
       "useNavigation": "@hs-src/hosanna-solid/controllers",
       "useTabs": "@hs-src/hosanna-solid/controllers",
+      "CollectionView": "@hs-src/hosanna-solid/collections",
+      "Shelf": "@hs-src/hosanna-solid/collections",
+      "Grid": "@hs-src/hosanna-solid/collections",
+      "useCollection": "@hs-src/hosanna-solid/collections",
       "useService": "@hs-src/hosanna-solid/host"
     }
   }
