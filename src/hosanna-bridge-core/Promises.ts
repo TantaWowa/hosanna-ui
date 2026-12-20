@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { ISGROMessagePort } from '@hs-src/hosanna-bridge-core/brs-api';
+import { ISGROMessagePort, ISGROTimespan } from '@hs-src/hosanna-bridge-core/brs-api';
 import { markClosurePoolOwned, recycleOwnedClosureIfOwned } from './closure-pool';
 import { inject } from './decorators';
 import { ITickable, TimerService } from './TimerService';
@@ -437,7 +437,8 @@ export class PortPromise<T> extends HsPromise<T> implements ITickable {
    */
   protected port: ISGROMessagePort;
 
-  private currentMs: number = 0;
+  // The first timer tick can include time spent suspended before this request existed.
+  private elapsed = CreateObject<ISGROTimespan>('roTimespan');
   private maxMs: number = 0;
 
   /**
@@ -462,26 +463,23 @@ export class PortPromise<T> extends HsPromise<T> implements ITickable {
 
     this.id = `PortPromise-${promiseId} with maxMs ${maxMs}`;
     this.port = port;
+    this.elapsed.Mark();
     this.timerService.registerTickable(this);
   }
 
   /**
    * Periodic update method for checking the message port.
    * Resolves the promise when a message is received.
-   * @param delta - The time delta since the last update.
    */
-  _tick(delta?: number) {
+  _tick(_delta?: number) {
     const message = this.port.GetMessage();
     if (message) {
       this.timerService.unregisterTickable(this);
       this.resolve(message);
-    } else {
-      this.currentMs += delta || 0;
-      if (this.currentMs >= this.maxMs) {
-        console.error(`[PortPromise] ${this.id} timed out after ${this.maxMs} ms - no message received`);
-        this.timerService.unregisterTickable(this);
-        this.reject(new Error(`PortPromise ${this.id} timed out after ${this.maxMs} ms`));
-      }
+    } else if (this.elapsed.TotalMilliseconds() >= this.maxMs) {
+      console.error(`[PortPromise] ${this.id} timed out after ${this.maxMs} ms - no message received`);
+      this.timerService.unregisterTickable(this);
+      this.reject(new Error(`PortPromise ${this.id} timed out after ${this.maxMs} ms`));
     }
   }
 }

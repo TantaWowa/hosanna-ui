@@ -1,3 +1,4 @@
+import { WebRoTimespan } from '../hosanna-bridge-targets/web/brs/WebRoTimespan';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // CRITICAL: Pre-emptively mock platform-only modules that may be imported transitively
 // These do not exist in the web test environment and must be mocked BEFORE any imports execute
@@ -261,6 +262,7 @@ describe('HsFetch', () => {
       mockPort = { GetMessage: vi.fn() };
 
       (globalThis as any).CreateObject = vi.fn((type: string) => {
+        if (type === 'roTimespan') return new WebRoTimespan();
         if (type === 'roUrlTransfer') {
           return mockTransfer;
         }

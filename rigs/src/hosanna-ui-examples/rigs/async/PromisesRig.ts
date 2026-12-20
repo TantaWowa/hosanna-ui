@@ -14,7 +14,8 @@ import { VGroup } from '@hs-src/hosanna-ui/views/groups/VGroup';
 import { HGroup } from '@hs-src/hosanna-ui/views/groups/HGroup';
 import { Label } from '@hs-src/hosanna-ui/views/primitives/Label';
 import { Button } from '@hs-src/hosanna-ui/views/controls/Button';
-import { HsPromise } from '@hs-src/hosanna-bridge-core/Promises';
+import { HsPromise, PortPromise } from '@hs-src/hosanna-bridge-core/Promises';
+import { ISGROMessagePort, ISGROTimespan } from '@hs-src/hosanna-bridge-core/brs-api';
 
 @view('PromisesRig')
 export class PromisesRigView extends BaseExampleScreenView<PromisesRigState> {
@@ -77,6 +78,11 @@ export class PromisesRigView extends BaseExampleScreenView<PromisesRigState> {
         ]),
         HGroup([
           Button({
+            text: 'Port after idle',
+            width: 360,
+            onClick: () => this.runPortAfterIdle()
+          }),
+          Button({
             text: 'Clear',
             width: 180,
             onClick: () => {
@@ -113,6 +119,30 @@ export class PromisesRigView extends BaseExampleScreenView<PromisesRigState> {
 
       ])
     ];
+  }
+
+  private runPortAfterIdle(): void {
+    const runId = this.startScenario(
+      'New port after a long idle interval',
+      'The empty port should time out after 1 second of its own lifetime.'
+    );
+    const port = CreateObject<ISGROMessagePort>('roMessagePort');
+    const clock = CreateObject<ISGROTimespan>('roTimespan');
+    clock.Mark();
+    const request = new PortPromise(port, 1000);
+    request.then(
+      () => this.failScenario(runId, 'Unexpected message on an empty port.'),
+      () => {
+        const age = clock.TotalMilliseconds();
+        if (age < 1000) {
+          this.failScenario(runId, `Premature timeout at ${age} ms. The request inherited idle time.`);
+        } else {
+          this.passScenario(runId, `Timeout at ${age} ms. The prior idle interval was excluded.`);
+        }
+      }
+    );
+    this.addStatusText('Simulating a 33,528 ms first tick on a newly registered port.', runId);
+    request._tick(33528);
   }
 
   private runOnePromiseTest() {
