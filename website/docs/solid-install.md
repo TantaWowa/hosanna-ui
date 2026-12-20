@@ -262,3 +262,7 @@ include `source/compiled/index.js`. To return to BrightScript, run the
 - **The build succeeded but the screen is blank.** Check the package path,
   [renderer diagnostics](./roku-hermes.md#sideload-and-check-the-result)
   and the first runtime error. Compare the same input on BrightScript.
+- **A dialog loses its title or buttons only in the production preview.**
+  [Keep class names in Vite](./workflow-fast-refresh.md#preview-a-production-build)
+  and rebuild the emulator. Reopen the dialog and check that **Back**
+  restores focus to the original button.

@@ -27,7 +27,21 @@ changing `solid-entry`, stop the server, run `npm run setup` and restart it.
 
 ## Preview a production build
 
-In the app starter, run both commands to build and serve a local preview.
+Check `vite.config.ts` before building a production preview of the Roku
+emulator. Hosanna matches each view’s class name to the name in the
+generated layout. If minification shortens the class names, a
+[dialog](./solid-focus.md#open-and-close-a-dialog) can lose its title
+and buttons even when it works in `npm run dev`.
+
+If your starter predates this setting, add the following property beside
+`plugins` in the object returned by `defineConfig`. If you already configure
+`esbuild`, set `keepNames` in that object.
+
+```ts
+esbuild: { keepNames: true },
+```
+
+Rebuild and serve the preview from the app directory.
 
 ```bash
 npm run build:browser
