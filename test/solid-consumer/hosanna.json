@@ -1,0 +1,4 @@
+{
+  "solid-entry": "solid/Movies.tsx",
+  "solid-extensions": ["@tantawowa/hosanna-solid", "@example/meter"]
+}
