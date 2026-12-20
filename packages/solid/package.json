@@ -7,6 +7,15 @@
   "files": ["*.d.ts"],
   "hosannaSolid": {
     "bindings": {
+      "Application": "@hs-src/hosanna-solid/lifecycle",
+      "Screen": "@hs-src/hosanna-solid/lifecycle",
+      "useApp": "@hs-src/hosanna-solid/lifecycle",
+      "useScreen": "@hs-src/hosanna-solid/lifecycle",
+      "useTimer": "@hs-src/hosanna-solid/lifecycle",
+      "onAppear": "@hs-src/hosanna-solid/lifecycle",
+      "onDisappear": "@hs-src/hosanna-solid/lifecycle",
+      "onSuspend": "@hs-src/hosanna-solid/lifecycle",
+      "onResume": "@hs-src/hosanna-solid/lifecycle",
       "NavController": "@hs-src/hosanna-solid/controllers",
       "TabController": "@hs-src/hosanna-solid/controllers",
       "Tab": "@hs-src/hosanna-solid/controllers#SolidTab",

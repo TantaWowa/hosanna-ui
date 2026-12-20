@@ -14,6 +14,7 @@ import { SolidScreenView } from './SolidScreen';
 import { mountSolidTabs, type SolidTabActions, type SolidTabOptions } from './SolidTabs';
 import { hsChild, hsView, useContext } from './bindings';
 import { NavController, SolidTab as Tab, TabController, useNavigation, useTabs } from './controllers';
+import { Application, onAppear, onDisappear, Screen, useScreen } from './lifecycle';
 import { boundary, type createScreenController, onPress, ScreenControllerContext, useFocusActions, useFocusable } from './navigation';
 import type { Child } from './properties';
 import { createResource } from './resources';
@@ -71,7 +72,7 @@ describe('Hosted Solid tabs', () => {
     }
     const press = (key: Key, down = true) => view.onInputEvent({ key, isKeyPress: down, isKeyRelease: !down } as HsInputEvent);
     const current = () => controller.currentView as NavControllerView;
-    return { press, current, fallback, renderer: view.renderer, release: () => view.onUnmount() };
+    return { view, press, current, fallback, renderer: view.renderer, release: () => view.onUnmount() };
   }
 
   describe('navigation transitions', () => {
@@ -440,6 +441,63 @@ describe('Hosted Solid tabs', () => {
     expect(events.filter(event => event.startsWith('release')).sort()).toEqual(['release a', 'release a detail', 'release b', 'release b detail']);
     expect(pool.getPoolCounts().NavControllerView).toEqual({ free: 2, total: 2 });
     expect(pool.getPoolCounts().SolidNavController).toBeUndefined();
+  });
+
+  it('tracks page visits through real tabs, Back and host cover independently of focus', () => {
+    const events: string[] = [];
+    const handles: Record<string, ReturnType<typeof useScreen>> = {};
+    const leaving = vi.fn();
+    const page = (name: string) => (): Child => hsView(Screen, { id: name }, undefined, () => {
+      const screen = useScreen();
+      const nav = useNavigation();
+      handles[name] = screen;
+      onAppear(() => { events.push('show ' + screen.id); });
+      onDisappear(() => { events.push('hide ' + screen.id); });
+      onCleanup(() => {
+        events.push('release ' + screen.id);
+        if (name === 'story') {
+          leaving(screen.isVisible());
+          screen.dismiss();
+        }
+      });
+      useFocusable({ onKey: { OK: onPress(() => nav.push(page('story'))) } });
+      return new WebSGGroup();
+    });
+    const bar = () => {
+      const tabs = useTabs();
+      useFocusable({ onKey: { right: onPress(() => tabs.selectTab('b')), left: onPress(() => tabs.selectTab('a')) } });
+      return new WebSGGroup();
+    };
+    const { press, view, release } = mount(() => hsView(Application, {}, undefined, () =>
+      hsView(TabController, { skipFocusOnTabChange: true }, { tabBar: () => bar }, () => [
+        hsView(Tab, { id: 'a' }, { screen: () => page('a') }),
+        hsView(Tab, { id: 'b' }, { screen: () => page('b') }),
+      ])));
+    const dismiss = vi.spyOn(view, 'dismiss').mockImplementation(() => {});
+    press(Key.Down);
+    press(Key.Ok);
+    press(Key.Up);
+    const story = handles.story;
+    expect(story.isVisible()).toBe(true);
+    expect(events).toEqual(['show a', 'hide a', 'show story']);
+    press(Key.Right);
+    expect(story.isVisible()).toBe(false);
+    expect(story.isDisposed()).toBe(false);
+    view.onDisappear();
+    view.onAppear();
+    press(Key.Left);
+    expect(handles.story).toBe(story);
+    expect(events.slice(3)).toEqual(['hide story', 'show b', 'hide b', 'show b', 'hide b', 'show story']);
+    press(Key.Down);
+    press(Key.Back);
+    press(Key.Back, false);
+    expect(story.isDisposed()).toBe(true);
+    expect(leaving).toHaveBeenCalledExactlyOnceWith(false);
+    expect(dismiss).not.toHaveBeenCalled();
+    expect(events.slice(-3)).toEqual(['hide story', 'release story', 'show a']);
+    release();
+    expect(events.filter(e => e.startsWith('release')).sort()).toEqual(['release a', 'release b', 'release story']);
+    expect(events.filter(e => e === 'hide a')).toHaveLength(2);
   });
 
   it('diagnoses missing providers, invalid tab ids and missing screen factories', () => {

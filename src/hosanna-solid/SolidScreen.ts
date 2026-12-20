@@ -11,7 +11,7 @@ import type { IAggregateView } from '@hs-src/hosanna-ui/views/aggregate-views/IA
 import { BaseView } from '@hs-src/hosanna-ui/views/lib/BaseView';
 import type { IHosannaView, ViewState, ViewStruct } from '@hs-src/hosanna-ui/views/lib/view-api';
 import { hsSetTimeout, mountHostedSolid, type SolidKeyHandler, type SolidScreenComponent } from './host';
-import { contextValue, createEffect, onCleanup, untrack } from './solid';
+import { contextValue, createEffect, createSignal, onCleanup, untrack } from './solid';
 
 interface HostedView {
   view: BaseView<ViewState>;
@@ -21,6 +21,7 @@ interface HostedView {
 interface ScreenMount {
   group: ISGNGroup;
   active: boolean;
+  setVisible: (visible: boolean) => void;
   revision: number;
   released?: boolean;
   onKey?: SolidKeyHandler;
@@ -40,17 +41,22 @@ export class SolidScreenView extends BaseView<SolidScreenState> {
     super.onAppear();
     if (this.mount) {
       this.mount.active = true;
+      const setVisible = this.mount.setVisible;
+      setVisible(true);
       return;
     }
     const component = this.component;
     if (!this.renderer || !component) return;
     const app = AppUtils.resolve<BaseApp>('app');
     const group = CreateObject<ISGNGroup>('roSGNode', 'Group');
-    const mount: ScreenMount = { group, active: true, revision: 0 };
+    const [visible, setVisible] = createSignal(true);
+    const mount: ScreenMount = { group, active: true, revision: 0, setVisible };
     this.mount = mount;
     this.renderer.appendChild(group);
     const dispose = mountHostedSolid(group, component, {
       owner: this,
+      // Direct teardown can skip onDisappear. Cleanup still sees a hidden host.
+      visible: () => !mount.released && visible(),
       screen: {
         launchArgs: app.launchArgs,
         onKey: handler => { if (!mount.released) mount.onKey = handler; },
@@ -146,6 +152,8 @@ export class SolidScreenView extends BaseView<SolidScreenState> {
     if (this.mount) {
       this.mount.active = false;
       this.mount.revision++;
+      const setVisible = this.mount.setVisible;
+      setVisible(false);
     }
     super.onDisappear();
   }

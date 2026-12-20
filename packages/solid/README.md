@@ -46,6 +46,51 @@ the previous screen and configuration, run
 Generation removes its obsolete files. Apps without extensions need no
 additional packages or configuration.
 
+## Follow a hosted screen
+
+`Application` and `Screen` share the existing Hosanna app and hosted screen.
+Read the launch arguments with `useApp()`. Use `useScreen()` in a child to
+access the screen's ID, visibility, input and dismiss action.
+
+```tsx
+import { createSignal } from '@roku-sdk/solid';
+import { Application, Screen, onAppear, useApp, useScreen, useTimer } from '@tantawowa/hosanna-solid';
+
+function Visit() {
+  const app = useApp();
+  const page = useScreen();
+  const [seconds, update] = createSignal(0);
+  onAppear(() => {
+    update(0);
+    useTimer().setInterval(() => update(seconds() + 1), 1000);
+  });
+  page.onKey((key, down) => {
+    if (key !== 'back' || !down) return false;
+    page.dismiss();
+    return true;
+  });
+  return <label text={(app.launchArgs.contentId ?? page.id) + ' • ' + seconds() + ' s'} />;
+}
+
+export function Notes() {
+  return <Application><Screen id="notes"><Visit /></Screen></Application>;
+}
+```
+
+`onAppear` runs at first display and on each reveal. Covering the screen
+ends that interval, clears its timer and calls `onDisappear`. The screen
+retains its state until removal. Use `onCleanup` during render for final
+release, or call `useTimer` there for work that should survive a cover.
+`onSuspend` and `onResume` follow Roku Instant Resume events, including on
+retained screens. Moving focus between controls leaves visibility unchanged.
+
+Inside a `Tab` or `NavController` page, the same hooks follow the top page
+of the selected history. Switching tabs or pushing a page ends the visible
+interval. Switching back or popping starts another interval on the retained
+page. Moving focus to the tab bar keeps the page visible. `page.dismiss()`
+closes the enclosing Hosanna screen. To return one page, get `nav` from
+`useNavigation()` during render and call `nav.pop()` in the handler.
+
 ## Author an extension
 
 Ship the source as the package's public TypeScript entry. List the named

@@ -78,6 +78,43 @@ describe('installed Solid extensions', () => {
     expect(existsSync(join(output, 'types/solid/' + module + '.d.ts'))).toBe(false);
   });
 
+  it('checks and links hosted app, screen and timer hooks through the installed package', () => {
+    configure([core]);
+    const source = `import { Application, Screen, NavController, useApp, useScreen, useTimer, useService,
+      onAppear, onDisappear, onSuspend, onResume, type ScreenHandle } from '@tantawowa/hosanna-solid';
+    function Page() {
+      const app = useApp();
+      const screen: ScreenHandle = useScreen();
+      const log = useService<{ write(message: string): void }>('log');
+      const timer = useTimer();
+      onAppear(() => log.write('shown'));
+      onDisappear(() => log.write('hidden'));
+      onSuspend(() => log.write('suspended'));
+      onResume(() => log.write('resumed'));
+      const id = timer.setInterval(() => log.write(screen.id), 1000);
+      screen.onKey((key, pressed) => {
+        if (!pressed || key !== 'back') return false;
+        timer.clearInterval(id);
+        screen.dismiss({ animated: false });
+        return true;
+      });
+      return <label text={app.launchArgs.contentId ?? screen.id} />;
+    }
+    export function Counter() {
+      return <Application><Screen id="home"><NavController screen={Page} /></Screen></Application>;
+    }`;
+    writeFileSync(entry, source);
+    generate();
+    const generated = runtime('Counter');
+    expect(generated).toContain('from "@hs-src/hosanna-solid/lifecycle"');
+    expect(generated).toContain('hsView(Application');
+    expect(generated).toContain('hsView(Screen');
+    expect(generated).toContain('hsView(NavController');
+    expect(generated).toContain('hsInvoke<any>(useTimer, [])');
+    writeFileSync(entry, source.replace('1000', "'soon'"));
+    expect(generate).toThrow(/Counter\.tsx:.*TS2345.*number/);
+  }, 20_000);
+
   it('reports bad props in the original app before writing anything', () => {
     writeFileSync(entry, screen.replace('seconds={seconds()}', 'seconds="bad"'));
     expect(generate).toThrow(/Counter\.tsx:4:.*TS2322.*number/);
@@ -295,9 +332,15 @@ export function Counter() {
     expect(runtime('Counter')).not.toContain('@hs-src/hosanna-solid/resources');
   });
 
-  it('exposes controller declarations without project-specific Roku globals or skipLibCheck', { timeout: 20_000 }, () => {
+  it('exposes screen and controller declarations without project-specific Roku globals or skipLibCheck', { timeout: 20_000 }, () => {
     const caller = join(project, 'consumer.ts');
-    writeFileSync(caller, `import type { NavigationScreen, NavigationActions, TabActions } from '@tantawowa/hosanna-solid';
+    writeFileSync(caller, `import type { NavigationScreen, NavigationActions, TabActions, HostedApp, ScreenHandle, ScreenTimer } from '@tantawowa/hosanna-solid';
+import { useApp, useScreen, useTimer } from '@tantawowa/hosanna-solid';
+const app: HostedApp = useApp();
+const screen: ScreenHandle = useScreen();
+const timer: ScreenTimer = useTimer();
+const title: string = app.launchArgs.contentId ?? screen.id;
+timer.setTimeout(() => screen.dismiss(), 200);
 declare const page: NavigationScreen;
 declare const nav: NavigationActions;
 declare const tabs: TabActions;
