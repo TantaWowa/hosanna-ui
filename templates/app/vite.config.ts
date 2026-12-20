@@ -23,6 +23,8 @@ export default defineConfig(({ mode }) => {
       },
     },
     server: { host: '127.0.0.1', port: Number(process.env.HS_VITE_PORT ?? 5170), strictPort: true },
+    // BaseView matches generated view names against constructor.name during reconciliation.
+    esbuild: { keepNames: true },
     build: { outDir: 'dist', sourcemap: true },
     define: {
       'process.env.SRC_PATH': JSON.stringify(path.resolve(__dirname, 'src')),
