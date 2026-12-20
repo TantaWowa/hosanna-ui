@@ -59,12 +59,13 @@ launches and their simulator CI suites have been removed.
 Open **Data → Solid TSX** or launch with
 `defaultSpringboardRig=Solid%20TSX&contentId=Lakeview`. The hosted
 [Counter](solid/Counter.tsx) shows the launch title and a timer confirmation.
-Press **OK** once to update its typed child and request a resource title.
+Press **OK** once to update its typed child and dispatch `GetTaskId`.
+The resource title shows the responding Task, for example `default-0`.
 **Right** covers the screen and **OK** returns with the same count.
 **Left** opens a Hosanna dialog. Close it with **OK**.
 
-Press **Play** to start another request and dismiss the screen. Select
-**Open fresh screen** before the second request settles. After four seconds
+Press **Play** to dispatch `Wait3Seconds` and dismiss the screen. Select
+**Open fresh screen** before the second Task result arrives. After four seconds
 the fresh screen should still show the launch title and zero. **Back** shows
 the event totals, including two releases and one applied update.
 
