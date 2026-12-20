@@ -12,9 +12,11 @@ import type { ViewState } from '@hs-src/hosanna-ui/views/lib/view-api';
 import { SolidScreenView } from './SolidScreen';
 import { mountSolidTabs, type SolidTabActions, type SolidTabOptions } from './SolidTabs';
 import { hsChild, hsView, useContext } from './bindings';
+import { NavController, SolidTab as Tab, TabController, useNavigation, useTabs } from './controllers';
 import { boundary, type createScreenController, onPress, ScreenControllerContext, useFocusActions, useFocusable } from './navigation';
+import type { Child } from './properties';
 import { createResource } from './resources';
-import { createEffect, onCleanup } from './solid';
+import { contextValue, createEffect, createSignal, onCleanup, withContext } from './solid';
 
 type Screens = ReturnType<typeof createScreenController>;
 
@@ -40,7 +42,7 @@ describe('Hosted Solid tabs', () => {
     } });
   });
 
-  function mount(options: SolidTabOptions, inRoot = false) {
+  function mount(options: SolidTabOptions | (() => Child), inRoot = false) {
     const view = new SolidScreenView();
     const fallback = vi.fn(() => true);
     const select = vi.spyOn(TabControllerView.prototype, 'selectTab');
@@ -48,17 +50,183 @@ describe('Hosted Solid tabs', () => {
     view.isFocused = true;
     view.component = screen => {
       screen.onKey(fallback);
-      const tabs = () => hsChild(() => mountSolidTabs(options));
+      const tabs = () => hsChild(() => typeof options === 'function' ? options() : mountSolidTabs(options));
       return inRoot ? boundary('RootFocusBoundary', {}, tabs) : tabs();
     };
-    view.onAppear();
-    const controller = select.mock.contexts[0] as TabControllerView;
-    select.mockRestore();
     onTestFinished(() => { view.onUnmount(); });
-    const press = (key: Key) => view.onInputEvent({ key, isKeyPress: true } as HsInputEvent);
+    let controller: TabControllerView;
+    try {
+      view.onAppear();
+      controller = select.mock.contexts[0] as TabControllerView;
+    } finally {
+      select.mockRestore();
+    }
+    const press = (key: Key, down = true) => view.onInputEvent({ key, isKeyPress: down, isKeyRelease: !down } as HsInputEvent);
     const current = () => controller.currentView as NavControllerView;
-    return { press, current, fallback, release: () => view.onUnmount() };
+    return { press, current, fallback, renderer: view.renderer, release: () => view.onUnmount() };
   }
+
+  it('shares one NavController with SDK callers across push, replace, repeated Back and root Back', () => {
+    const events: string[] = [];
+    const labels = ['home', 'details', 'player'];
+    const navigators: ReturnType<typeof useNavigation>[] = [];
+    const contexts: Screens[] = [];
+    const page = (index: number) => () => {
+      const nav = useNavigation();
+      const sdk = useContext(ScreenControllerContext) as Screens;
+      contexts.push(sdk);
+      navigators.push(nav);
+      const name = labels[index];
+      const visible = contextValue<() => boolean>('page-visible')!;
+      createEffect(() => { events.push(name + ' ' + visible()); });
+      onCleanup(() => events.push('release ' + name));
+      useFocusable({ onKey: { OK: onPress(() => {
+        if (!index) {
+          nav.push(page(1));
+          nav.push(page(1));
+        } else nav.replace(page(2));
+      }) } });
+      const group = new WebSGGroup();
+      group.id = name;
+      return group;
+    };
+    const { press, fallback, release, renderer } = mount(() => hsView(NavController, {}, { screen: () => page(0) }), true);
+    const home = renderer.findNode('home');
+    expect(home).toBeDefined();
+    press(Key.Ok);
+    expect(renderer.findNode('home')).toBeUndefined();
+    expect(renderer.findNode('details')).toBeDefined();
+    navigators[0].pop();
+    press(Key.Ok);
+    navigators[1].push(page(1));
+    expect(new Set(contexts).size).toBe(1);
+    expect(events).toEqual(['home true', 'home false', 'details true', 'release details', 'player true']);
+    press(Key.Back);
+    press(Key.Back, false);
+    expect(renderer.findNode('home')).toBe(home);
+    expect(fallback).not.toHaveBeenCalled();
+    expect(events.slice(-2)).toEqual(['release player', 'home true']);
+    contexts[0].pushScreen(page(1));
+    navigators[3].pop();
+    navigators[3].pop();
+    expect(events.slice(-4)).toEqual(['home false', 'details true', 'release details', 'home true']);
+    navigators[0].pop();
+    press(Key.Back);
+    expect(fallback).toHaveBeenCalledExactlyOnceWith(Key.Back, true);
+    release();
+    navigators[0].replace(page(1));
+    expect(events.slice(-1)).toEqual(['release home']);
+    expect(pool.getPoolCounts().SolidNavController).toEqual({ free: 1, total: 1 });
+  });
+
+  it('retains two declarative histories, ignoring stale actions from hidden pages and a suspended host', () => {
+    const [active, activate] = createSignal(true);
+    const events: string[] = [];
+    const selected: string[] = [];
+    const actions: Record<string, { nav: ReturnType<typeof useNavigation>; tabs: SolidTabActions }> = {};
+    const page = (id: string) => () => {
+      const nav = useNavigation();
+      const tabs = useTabs();
+      actions[id] = { nav, tabs };
+      const visible = contextValue<() => boolean>('page-visible')!;
+      createEffect(() => { events.push(id + ' ' + visible()); });
+      onCleanup(() => {
+        events.push('release ' + id);
+        if (id === 'a detail') tabs.selectTab('b');
+      });
+      useFocusable({ onKey: { OK: onPress(() => nav.push(page(id + ' detail'))), right: onPress(() => second.focus()) } });
+      const second = useFocusable({ onKey: { OK: onPress(() => selected.push(id)) } });
+      const group = new WebSGGroup();
+      group.id = id;
+      return group;
+    };
+    const bar = () => {
+      const tabs = useTabs();
+      useFocusable({ onKey: { right: onPress(() => tabs.selectTab('b')), left: onPress(() => tabs.selectTab('a')) } });
+      return new WebSGGroup();
+    };
+    const render = () => withContext('host-active', active, () => hsView(TabController, { skipFocusOnTabChange: true },
+      { tabBar: () => bar }, () => [
+        hsView(Tab, { id: 'a' }, { screen: () => page('a') }),
+        hsView(Tab, { id: 'b' }, { screen: () => () => hsView(NavController, { screen: page('b') }) }),
+      ]));
+    const { current, press, release, fallback, renderer } = mount(render);
+    const a = current();
+    expect(events).toEqual(['a true']);
+    press(Key.Down);
+    press(Key.Ok);
+    press(Key.Right);
+    press(Key.Up);
+    expect(events).toEqual(['a true', 'a false', 'a detail true']);
+    press(Key.Right);
+    press(Key.Right);
+    const b = current();
+    press(Key.Down);
+    press(Key.Ok);
+    actions['a detail'].tabs.selectTab('a');
+    actions['a detail'].nav.pop();
+    actions.b.nav.replace(page('wrong'));
+    expect(renderer.findNode('a detail')).toBeUndefined();
+    expect(renderer.findNode('b')).toBeUndefined();
+    expect(renderer.findNode('b detail')).toBeDefined();
+    expect(current()).toBe(b);
+    expect([a.numberOfViews, b.numberOfViews]).toEqual([2, 2]);
+    activate(false);
+    actions['b detail'].tabs.selectTab('a');
+    actions['b detail'].nav.pop();
+    expect(current()).toBe(b);
+    expect(b.numberOfViews).toBe(2);
+    activate(true);
+    press(Key.Up);
+    press(Key.Left);
+    press(Key.Down);
+    press(Key.Ok);
+    expect(selected).toEqual(['a detail']);
+    expect(events).toEqual(['a true', 'a false', 'a detail true', 'a detail false', 'b true', 'b false',
+      'b detail true', 'b detail false', 'a detail true']);
+    press(Key.Back);
+    press(Key.Back, false);
+    expect(fallback).not.toHaveBeenCalled();
+    expect(actions.a.tabs.selectedTab()).toBe('a');
+    expect([a.numberOfViews, b.numberOfViews]).toEqual([1, 2]);
+    release();
+    expect(events.filter(event => event.startsWith('release')).sort()).toEqual(['release a', 'release a detail', 'release b', 'release b detail']);
+    expect(pool.getPoolCounts().NavControllerView).toEqual({ free: 2, total: 2 });
+    expect(pool.getPoolCounts().SolidNavController).toBeUndefined();
+  });
+
+  it('diagnoses missing providers, invalid tab ids and missing screen factories', () => {
+    expect(useNavigation).toThrow(/useNavigation.*NavController/);
+    expect(useTabs).toThrow(/useTabs.*TabController/);
+    expect(() => Tab({})).toThrow(/Tab.*TabController/);
+    expect(() => mount(() => hsView(NavController, {}))).toThrow(/NavController.*screen/);
+    const child = () => hsView(Tab, { id: 'same', screen: () => undefined });
+    expect(() => mount(() => hsView(TabController, {}, undefined, () => [child(), child()]))).toThrow(/unique/);
+  });
+
+  it('bubbles Back from a tab root to its enclosing controller, then to the hosted screen', () => {
+    const item = () => {
+      const nav = useNavigation();
+      useFocusable({ onKey: { OK: onPress(() => nav.push(() => new WebSGGroup())) } });
+      return new WebSGGroup();
+    };
+    const library = () => hsView(TabController, {}, undefined, () => hsView(Tab, { id: 'stories', screen: item }));
+    const start = () => {
+      const nav = useNavigation();
+      useFocusable({ onKey: { OK: onPress(() => nav.push(library)) } });
+      return new WebSGGroup();
+    };
+    const { press, fallback } = mount(() => hsView(NavController, { screen: start }));
+    press(Key.Ok);
+    press(Key.Ok);
+    for (let depth = 2; depth > 0; depth--) {
+      press(Key.Back);
+      press(Key.Back, false);
+      expect(fallback).not.toHaveBeenCalled();
+    }
+    press(Key.Back);
+    expect(fallback).toHaveBeenCalledExactlyOnceWith(Key.Back, true);
+  });
 
   it('uses the actual selected NavController for Back and direct pops and keeps both focus paths', () => {
     let bar!: ReturnType<typeof useFocusable>;

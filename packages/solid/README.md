@@ -137,3 +137,40 @@ export function Meter(props: { count: number; seconds: number }) {
   return <label text={props.count + ' presses in ' + props.seconds + ' s'} />;
 }
 ```
+
+## Navigate between pages
+
+`NavController` takes a screen factory, for example
+`<NavController screen={Home} />`. For tabs, each `Tab` already owns a
+history. Declare a fixed list of unique IDs and use the hooks inside its
+pages. This example switches tabs with Left and Right and opens a story
+with OK.
+
+```tsx
+import { onPress, useFocusable } from '@roku-sdk/navigation';
+import { Tab, TabController, useNavigation, useTabs } from '@tantawowa/hosanna-solid';
+
+function Story(props: { title: string }) {
+  const nav = useNavigation();
+  const tabs = useTabs();
+  useFocusable({ onKey: {
+    left: onPress(() => tabs.selectTab('north')),
+    right: onPress(() => tabs.selectTab('city')),
+    OK: onPress(() => nav.push(() => <label text={props.title} />)),
+  } });
+  return <label text={tabs.selectedTab() + '   /   Open ' + props.title} />;
+}
+
+export function Library() {
+  return <TabController initialTab="north">
+    <Tab id="north" screen={() => <Story title="Aurora" />} />
+    <Tab id="city" screen={() => <Story title="Skyline" />} />
+  </TabController>;
+}
+```
+
+Pass a factory to `nav.push` to retain the current page or to `nav.replace`
+to dispose it. Back or `nav.pop()` restores the previous page and its focus.
+At the root, `pop()` does nothing and Back bubbles to the enclosing controller
+or host. For a separate bar, pass a component to `tabBar` and call `useTabs()`
+inside it. Set `skipFocusOnTabChange` to keep the bar focused until Down.
