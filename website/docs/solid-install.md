@@ -17,7 +17,7 @@ without passing callbacks from your app.
 2.6.4 includes a Solid host, but the published Tools 5.3.2 lacks extension
 generation. `@tantawowa/hosanna-solid` has no public npm release yet.
 Use the matching local packages below. The examples use Hosanna UI
-revision `f964d6d`, Tools built at that revision, HSC 1.61.0 and Roku
+revision `2bc220c`, Tools built at that revision, HSC 1.61.0 and Roku
 SDK 2.20.0.
 
 :::
@@ -262,6 +262,12 @@ include `source/compiled/index.js`. To return to BrightScript, run the
 - **The build succeeded but the screen is blank.** Check the package path,
   [renderer diagnostics](./roku-hermes.md#sideload-and-check-the-result)
   and the first runtime error. Compare the same input on BrightScript.
+- **A dialog disappears on a second visit in Hermes.** Older versions of
+  Hosanna UI can retain a clip when reusing a group from a collection.
+  [Install the matching packages](#install-the-extension) with the updated
+  UI. Run `npm run setup` and `npm run build:roku`, then
+  [stage Hermes in a fresh directory](#try-experimental-hermes). Reopen
+  Movies and check the dialog again.
 - **A dialog loses its title or buttons only in the production preview.**
   [Keep class names in Vite](./workflow-fast-refresh.md#preview-a-production-build)
   and rebuild the emulator. Reopen the dialog and check that **Back**
