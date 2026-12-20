@@ -250,11 +250,12 @@ export function CollectionView(props: Props): Child {
       source.applyUpdates();
       lifetime.updating = false;
       setSelected(restored(rows, chosen));
-      // Preserve the same item across reorder. When removed, let the native
-      // collection retain its valid position, falling back only if it is empty.
+      // IDs are local to a row. If the last grid item disappears while
+      // covered, clamp to its row before considering another row's focus.
       const view = lifetime.view;
       const native = before && view && positionAt(rows, view.focusedIndices[0], view.focusedIndices[1]);
-      const target = restored(rows, before) ?? native;
+      const target = restored(rows, before) ??
+        (before && positionAt(rows, before.row, Math.min(before.index, rows[before.row].items.length - 1))) ?? native;
       syncFocus(target || defaultPosition());
     }));
   });

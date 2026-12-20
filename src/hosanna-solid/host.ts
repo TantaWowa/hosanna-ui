@@ -50,6 +50,7 @@ export interface HostedSolidContext {
   visible?: () => boolean;
   suspended?: () => boolean;
   keyHandlers?: SolidKeyHandler[];
+  setDialogOpen?: (open: boolean) => void;
   requestFocus: (node: ISGNNode) => void;
   /** Render a real Hosanna control in this JSX branch, with its own input and recycling. */
   mountView?: (struct: ViewStruct<ViewState>, active: () => boolean, mounted?: (view: IHosannaView<ViewState>) => void) => ISGNGroup;
@@ -80,11 +81,24 @@ export function mountHostedSolid(host: ISGNNode, component: SolidScreenComponent
       onCleanup(() => notifications.unsubscribe(HOSANNA_ROKU_SUSPENSION_CHANGED, subscription));
     }
     const visible = context.visible;
-    const active = () => !suspended() && (!visible || visible());
+    const [dialogOpen, setOpen] = createSignal(false);
+    const input = { awaitingRelease: false };
+    const setDialogOpen = (open: boolean) => {
+      input.awaitingRelease = !open;
+      setOpen(open);
+    };
+    const active = () => !dialogOpen() && !suspended() && (!visible || visible());
     // A virtual focus boundary handles the key first. Only unhandled keys
     // continue to the screen and then to the surrounding Hosanna view.
     const onKey = context.screen.onKey;
     onKey((key, pressed) => {
+      if (dialogOpen()) return true;
+      // The native dialog can finish on the press. Its release belongs to
+      // that dialog, even when the page regained focus synchronously.
+      if (input.awaitingRelease) {
+        input.awaitingRelease = false;
+        if (!pressed && (key === 'back' || key === 'ok')) return true;
+      }
       if (!active()) return false;
       const dispatch = navigation.root;
       if (dispatch && dispatch(key === 'ok' ? 'OK' : key, pressed)) return true;
@@ -97,7 +111,7 @@ export function mountHostedSolid(host: ISGNNode, component: SolidScreenComponent
       const handler = fallback.handler;
       return handler ? handler(key, pressed) : false;
     });
-    return withContext('hosanna', { ...context, screen, keyHandlers, suspended }, () =>
+    return withContext('hosanna', { ...context, screen, keyHandlers, suspended, setDialogOpen }, () =>
       withContext('host-active', active, () =>
         withContext('hosted-navigation', navigation, () => component(screen))));
   }, [], []);

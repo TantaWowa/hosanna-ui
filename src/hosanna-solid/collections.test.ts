@@ -149,6 +149,23 @@ describe('Solid collection declarations', () => {
     dispose();
   });
 
+  it('keeps a reordered grid selection and falls back within that grid when its last item disappears', () => {
+    const { controller, choose, cover, close, replace, setShelf, dispose } = mount(undefined, movies.slice(0, 4));
+    const shared = movies[2];
+    setShelf([shared]);
+    controller.jumpTo('all', shared.id);
+    choose(1, 2);
+    cover.focus();
+    replace([movies[0], movies[1], movies[3], shared]);
+    expect(controller.focused()).toMatchObject({ rowId: 'all', index: 3, item: shared });
+    expect(controller.selected()).toEqual(controller.focused());
+    replace([movies[0], movies[1], movies[3]]);
+    close();
+    expect(controller.selected()).toBeUndefined();
+    expect(controller.focused()).toMatchObject({ rowId: 'all', index: 2, item: movies[3] });
+    dispose();
+  });
+
   it('applies a delayed refresh while covered without moving focus or selecting twice', () => {
     const { state, controller, jump, choose, focus, select, cover, active, close, dispose, replace } = mount();
     const changes = vi.fn();
