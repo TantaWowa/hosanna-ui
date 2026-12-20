@@ -55,7 +55,8 @@ export class SolidScreenView extends BaseView<SolidScreenState> {
     this.renderer.appendChild(group);
     const dispose = mountHostedSolid(group, component, {
       owner: this,
-      visible,
+      // Direct teardown can skip onDisappear. Cleanup still sees a hidden host.
+      visible: () => !mount.released && visible(),
       screen: {
         launchArgs: app.launchArgs,
         onKey: handler => { if (!mount.released) mount.onKey = handler; },

@@ -26,7 +26,9 @@ export function Application(props: Props): Child {
 function visibility(host: HostedSolidContext) {
   const visible = host.visible;
   const page = contextValue<() => boolean>('page-visible');
-  return createMemo(() => (!visible || visible()) && (!page || page()));
+  // A pop removes its page before the stack publishes a revision. Handles
+  // must read the live page guard even during that page's cleanup.
+  return () => (!visible || visible()) && (!page || page());
 }
 
 export function useScreen() {
@@ -74,12 +76,12 @@ export function Screen(props: Props): Child {
 }
 
 export function onAppear(callback: () => void): void {
-  const visible = visibility(requireHost('onAppear'));
+  const visible = createMemo(visibility(requireHost('onAppear')));
   createEffect(() => { if (visible()) untrack(callback); });
 }
 
 export function onDisappear(callback: () => void): void {
-  const visible = visibility(requireHost('onDisappear'));
+  const visible = createMemo(visibility(requireHost('onDisappear')));
   // Effect cleanup runs both on the falling edge and on direct disposal.
   createEffect(() => { if (visible()) onCleanup(callback); });
 }

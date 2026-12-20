@@ -65,7 +65,10 @@ describe('hosted app and screen hooks', () => {
         });
         events.push('mount');
         onAppear(() => { events.push('appear ' + count()); });
-        onDisappear(() => { events.push('disappear'); });
+        onDisappear(() => {
+          expect(screen.isVisible()).toBe(false);
+          events.push('disappear');
+        });
         onSuspend(() => { events.push('suspend'); });
         onResume(() => { events.push('resume'); });
         onCleanup(() => { events.push('dispose'); });

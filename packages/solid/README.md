@@ -84,6 +84,13 @@ release, or call `useTimer` there for work that should survive a cover.
 `onSuspend` and `onResume` follow Roku Instant Resume events, including on
 retained screens. Moving focus between controls leaves visibility unchanged.
 
+Inside a `Tab` or `NavController` page, the same hooks follow the top page
+of the selected history. Switching tabs or pushing a page ends the visible
+interval. Switching back or popping starts another interval on the retained
+page. Moving focus to the tab bar keeps the page visible. `page.dismiss()`
+closes the enclosing Hosanna screen. To return one page, get `nav` from
+`useNavigation()` during render and call `nav.pop()` in the handler.
+
 ## Author an extension
 
 Ship the source as the package's public TypeScript entry. List the named
