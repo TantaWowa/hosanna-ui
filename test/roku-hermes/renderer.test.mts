@@ -189,6 +189,32 @@ describe('direct SceneGraph rendering', () => {
     expect(tm.setNodePropInt).toHaveBeenCalledWith(anchor, font.ref, 'size', 20);
   });
 
+  it('loads the system font used for measurement once for both dialog labels', () => {
+    const tree = new DirectTree(anchor, send, {
+      ...metrics,
+      getOneLineHeight(ref) {
+        // The Ultra needs both a font URI and a Label that loads that reference.
+        const configured = tm.setNodePropString.mock.calls.some(([, node, field, value]) =>
+          node === ref && field === 'uri' && value === 'font:MediumSystemFont');
+        const loaded = tm.setNodePropNodeRef.mock.calls.some(([, , key, font]) => key === 'measureFont' && font === ref);
+        if (!configured || !loaded) throw new Error('Font is not yet loaded');
+        return 38;
+      },
+    });
+    const scratch = tree.scene.createChild('Label');
+    scratch.update({ font: 'font:MediumSystemFont' });
+    const font = Reflect.get(scratch, 'font');
+    font.size = 36;
+    const label = tree.scene.createChild('Label');
+    label.update({ font, width: 504, text: 'Hosanna dialog' });
+    expect(label.localBoundingRect().height).toBe(38);
+    label.update({ wrap: true, text: 'Close to return to Solid' });
+    expect(label.localBoundingRect().height).toBe(38);
+    tree.flush();
+    expect(tm.setNodePropNodeRef).toHaveBeenCalledTimes(1);
+    expect(tm.setNodePropString).toHaveBeenCalledWith(anchor, label.ref, 'systemFontSpec', 'font:MediumSystemFont,36');
+  });
+
   function deferredText(initialSize: number) {
     let line = initialSize;
     const height = vi.fn(() => {
