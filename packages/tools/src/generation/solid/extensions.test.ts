@@ -202,6 +202,27 @@ describe('installed Solid extensions', () => {
     expect(runtime('Counter')).not.toContain('@hs-src/hosanna-solid/resources');
   });
 
+  it('exposes controller declarations without project-specific Roku globals or skipLibCheck', { timeout: 20_000 }, () => {
+    const caller = join(project, 'consumer.ts');
+    writeFileSync(caller, `import type { NavigationScreen, NavigationActions, TabActions } from '@tantawowa/hosanna-solid';
+declare const page: NavigationScreen;
+declare const nav: NavigationActions;
+declare const tabs: TabActions;
+nav.push(page);
+nav.replace(() => page());
+nav.pop();
+tabs.selectTab(tabs.selectedTab());
+// @ts-expect-error A page factory has no required arguments.
+nav.push((id: number) => page());
+// @ts-expect-error Tab ids must be strings.
+tabs.selectTab(1);`);
+    const program = ts.createProgram([caller], {
+      strict: true, noEmit: true, types: [], skipLibCheck: false, target: ts.ScriptTarget.ES2020,
+      module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
+    });
+    expect(ts.getPreEmitDiagnostics(program).map(d => d.messageText)).toEqual([]);
+  });
+
   it('checks typed navigation factories and links tab declarations to the installed controllers', { timeout: 20_000 }, () => {
     configure([core]);
     const app = `import { NavController, Tab, TabController, useNavigation as navigate, useTabs } from '@tantawowa/hosanna-solid';

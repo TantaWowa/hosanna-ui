@@ -173,8 +173,7 @@ export function generateSolidProject(entry: string, outDir: string, mode: 'proje
   const root = resolveInput(path.resolve(entry));
   const screen = mode === 'screen';
   const extensions = screen && config ? loadSolidExtensions(config.project, config.solidExtensions) : new Map<string, SolidExtension>();
-  const extensionMembers = new Map<string, Set<number>>();
-  const declarations = screen ? screenDeclarations(root, extensions, extensionMembers) : undefined;
+  const checked = screen ? screenDeclarations(root, extensions) : undefined;
   let sourceDir = path.dirname(root);
   if (!screen) {
     while (path.basename(sourceDir) !== 'src' && path.dirname(sourceDir) !== sourceDir) sourceDir = path.dirname(sourceDir);
@@ -212,7 +211,7 @@ export function generateSolidProject(entry: string, outDir: string, mode: 'proje
       }
       return source;
     };
-    const members = extensionMembers.get(file);
+    const members = checked?.extensionMembers.get(file);
     const restore: ts.TransformerFactory<ts.SourceFile> = context => source => {
       function visit(node: ts.Node): ts.Node {
         if (ts.isPropertyAccessExpression(node) && members?.has(node.name.end)) {
@@ -334,8 +333,8 @@ export function generateSolidProject(entry: string, outDir: string, mode: 'proje
         guard + 'return hsAttach' + name + '(host); }');
     }
   }
-  if (declarations) {
-    for (const [name, contents] of declarations) generated.push({ name: 'types/solid/' + name, contents, signature: screenMarker });
+  if (checked) {
+    for (const [name, contents] of checked.declarations) generated.push({ name: 'types/solid/' + name, contents, signature: screenMarker });
   } else {
     start.push('function hsStopSolid(dispose: () => void): void { dispose(); }');
     generated.push({ name: 'entry.ts', contents: start.join('\n'), signature: '// hs:no-module\n' + marker });

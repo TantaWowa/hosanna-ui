@@ -53,6 +53,7 @@ describe('Hosted Solid tabs', () => {
       const tabs = () => hsChild(() => typeof options === 'function' ? options() : mountSolidTabs(options));
       return inRoot ? boundary('RootFocusBoundary', {}, tabs) : tabs();
     };
+    onTestFinished(() => { view.onUnmount(); });
     let controller: TabControllerView;
     try {
       view.onAppear();
@@ -60,7 +61,6 @@ describe('Hosted Solid tabs', () => {
     } finally {
       select.mockRestore();
     }
-    onTestFinished(() => { view.onUnmount(); });
     const press = (key: Key, down = true) => view.onInputEvent({ key, isKeyPress: down, isKeyRelease: !down } as HsInputEvent);
     const current = () => controller.currentView as NavControllerView;
     return { press, current, fallback, renderer: view.renderer, release: () => view.onUnmount() };
@@ -81,8 +81,10 @@ describe('Hosted Solid tabs', () => {
       createEffect(() => { events.push(name + ' ' + visible()); });
       onCleanup(() => events.push('release ' + name));
       useFocusable({ onKey: { OK: onPress(() => {
-        if (!index) nav.push(page(1));
-        else nav.replace(page(2));
+        if (!index) {
+          nav.push(page(1));
+          nav.push(page(1));
+        } else nav.replace(page(2));
       }) } });
       const group = new WebSGGroup();
       group.id = name;
@@ -128,7 +130,10 @@ describe('Hosted Solid tabs', () => {
       actions[id] = { nav, tabs };
       const visible = contextValue<() => boolean>('page-visible')!;
       createEffect(() => { events.push(id + ' ' + visible()); });
-      onCleanup(() => events.push('release ' + id));
+      onCleanup(() => {
+        events.push('release ' + id);
+        if (id === 'a detail') tabs.selectTab('b');
+      });
       useFocusable({ onKey: { OK: onPress(() => nav.push(page(id + ' detail'))), right: onPress(() => second.focus()) } });
       const second = useFocusable({ onKey: { OK: onPress(() => selected.push(id)) } });
       const group = new WebSGGroup();
@@ -182,6 +187,7 @@ describe('Hosted Solid tabs', () => {
     press(Key.Back);
     press(Key.Back, false);
     expect(fallback).not.toHaveBeenCalled();
+    expect(actions.a.tabs.selectedTab()).toBe('a');
     expect([a.numberOfViews, b.numberOfViews]).toEqual([1, 2]);
     release();
     expect(events.filter(event => event.startsWith('release')).sort()).toEqual(['release a', 'release a detail', 'release b', 'release b detail']);
@@ -196,6 +202,30 @@ describe('Hosted Solid tabs', () => {
     expect(() => mount(() => hsView(NavController, {}))).toThrow(/NavController.*screen/);
     const child = () => hsView(Tab, { id: 'same', screen: () => undefined });
     expect(() => mount(() => hsView(TabController, {}, undefined, () => [child(), child()]))).toThrow(/unique/);
+  });
+
+  it('bubbles Back from a tab root to its enclosing controller, then to the hosted screen', () => {
+    const item = () => {
+      const nav = useNavigation();
+      useFocusable({ onKey: { OK: onPress(() => nav.push(() => new WebSGGroup())) } });
+      return new WebSGGroup();
+    };
+    const library = () => hsView(TabController, {}, undefined, () => hsView(Tab, { id: 'stories', screen: item }));
+    const start = () => {
+      const nav = useNavigation();
+      useFocusable({ onKey: { OK: onPress(() => nav.push(library)) } });
+      return new WebSGGroup();
+    };
+    const { press, fallback } = mount(() => hsView(NavController, { screen: start }));
+    press(Key.Ok);
+    press(Key.Ok);
+    for (let depth = 2; depth > 0; depth--) {
+      press(Key.Back);
+      press(Key.Back, false);
+      expect(fallback).not.toHaveBeenCalled();
+    }
+    press(Key.Back);
+    expect(fallback).toHaveBeenCalledExactlyOnceWith(Key.Back, true);
   });
 
   it('uses the actual selected NavController for Back and direct pops and keeps both focus paths', () => {

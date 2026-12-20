@@ -115,8 +115,7 @@ const sceneGraphTypes = (extensions: SolidExtensions): ts.TransformerFactory<ts.
 };
 
 /** Use Roku's JSX and signal declarations only for typechecking, never as a runtime dependency. */
-export function screenDeclarations(entry: string, extensions: SolidExtensions = new Map(),
-  extensionMembers = new Map<string, Set<number>>()) {
+export function screenDeclarations(entry: string, extensions: SolidExtensions = new Map()) {
   if (!entry.endsWith('.tsx')) throw new Error('Expected a .tsx Solid screen entry');
   const rootDir = path.dirname(entry);
   const packages = [...extensions.values()].filter(extension => extension.source);
@@ -150,14 +149,15 @@ export function screenDeclarations(entry: string, extensions: SolidExtensions = 
   const program = ts.createProgram(roots, options, host);
   const checker = program.getTypeChecker();
   const bindings = [...extensions.values()].filter(item => !item.source);
+  const extensionMembers = new Map<string, Set<number>>();
   // Capture the declared receiver before type erasure. A hook result can
   // reach a call through a prop or alias, even in another module.
   function rememberMembers(node: ts.Node) {
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
       const method = checker.getResolvedSignature(node)?.declaration;
       if (method && ts.isMethodSignature(method) &&
-          bindings.some(item => method.getSourceFile().fileName.startsWith(item.directory + path.sep))) {
-        const file = node.getSourceFile().fileName;
+          bindings.some(item => path.normalize(method.getSourceFile().fileName).startsWith(item.directory + path.sep))) {
+        const file = path.normalize(node.getSourceFile().fileName);
         const offsets = extensionMembers.get(file) ?? new Set<number>();
         offsets.add(node.expression.name.end);
         extensionMembers.set(file, offsets);
@@ -192,5 +192,5 @@ export function screenDeclarations(entry: string, extensions: SolidExtensions = 
     if (declarations.has(name)) throw new Error('Duplicate Solid declaration ' + name);
     declarations.set(name, text);
   }, undefined, true, { afterDeclarations: [sceneGraphTypes(extensions)] });
-  return declarations;
+  return { declarations, extensionMembers };
 }
