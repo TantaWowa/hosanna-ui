@@ -189,6 +189,40 @@ describe('installed Solid extensions', () => {
     expect(program.getSemanticDiagnostics().map(d => d.code)).toEqual([2322]);
   });
 
+  it('binds typed collection rows, reactive cell props and selection to the installed SDK', { timeout: 20_000 }, () => {
+    configure([core]);
+    const app = `import { CollectionView, Shelf, Grid, useCollection, type CollectionCellProps } from '@tantawowa/hosanna-solid';
+import { createSignal } from '@roku-sdk/solid';
+type Place = { id: string; title: string };
+function Tile(props: CollectionCellProps<Place>) {
+  return <label width={props.width} text={props.focused() ? props.item.title : props.rowId} />;
+}
+export function Counter() {
+  const [items, replace] = createSignal<Place[]>([{ id: 'a', title: 'Coast' }]);
+  const list = useCollection<Place>();
+  return <group>
+    <label text={list.selected()?.item.title ?? list.focused()?.item.title ?? 'Empty'} />
+    <CollectionView id="library" controller={list} width={1600} height={800}
+      onItemSelected={entry => replace([{ id: entry.item.id, title: entry.item.title + '!' }])}>
+      <Shelf id="recent" items={items()} cell={Tile} cellSize={[360, 160]} />
+      <Grid id="all" items={items()} cell={Tile} cellSize={[360, 160]} columns={4} />
+    </CollectionView>
+  </group>;
+}`;
+    writeFileSync(entry, app);
+    generate();
+    const code = runtime('Counter');
+    expect(code).toContain('from "@hs-src/hosanna-solid/collections"');
+    expect(code).toContain('hsView(CollectionView');
+    expect(code).toContain('hsView(Shelf');
+    expect(code).toContain('hsView(Grid');
+    expect(code).toContain('hsRead<any>(props, "item").title');
+    expect(code).toContain('list["selected"]()');
+    expect(code).toContain('list["focused"]()');
+    writeFileSync(entry, app.replace('columns={4}', 'columns="four"'));
+    expect(generate).toThrow(/Counter\.tsx:.*TS2322.*number/);
+  });
+
   it('rejects a nested package that would check against a different copy than the runtime', () => {
     cpSync(pkg, join(project, 'solid/node_modules', meter), { recursive: true });
     expect(generate).toThrow(/Counter\.tsx:1:.*@example\/meter.*different copy/);

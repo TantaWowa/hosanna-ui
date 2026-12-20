@@ -1,3 +1,4 @@
+export * from './collections';
 export * from './controllers';
 export * from './tasks';
 

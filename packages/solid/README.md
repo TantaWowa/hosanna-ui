@@ -137,6 +137,53 @@ At the root, `pop()` does nothing and Back bubbles to the enclosing controller
 or host. For a separate bar, pass a component to `tabBar` and call `useTabs()`
 inside it. Set `skipFocusOnTabChange` to keep the bar focused until Down.
 
+## Browse shelves and grids
+
+Pass a cell component to each row. The native collection handles directional
+input, scrolling and recycling. Read the cell's item and focus inside JSX so
+the displayed content follows its current occupant.
+
+```tsx
+import { createSignal } from '@roku-sdk/solid';
+import {
+  CollectionView, Grid, Shelf, useCollection, type CollectionCellProps,
+} from '@tantawowa/hosanna-solid';
+
+interface Story { id: string; title: string; saved?: boolean }
+
+function Tile(props: CollectionCellProps<Story>) {
+  return <label width={props.width} height={props.height}
+    color={props.focused() ? '0xFEB657FF' : '0xFFFFFFFF'}
+    text={props.item.title + (props.item.saved ? '  Saved' : '')} />;
+}
+
+export function Library(props: { stories: Story[] }) {
+  const [stories, setStories] = createSignal(props.stories);
+  const library = useCollection<Story>();
+  return <group>
+    <label text={library.selected()?.item.title ?? 'Choose a story'} />
+    <CollectionView id="library" controller={library} translation={[0, 80]}
+      width={1600} height={800} rowSpacing={24}
+      onItemSelected={entry => setStories(stories().map(story =>
+        story.id === entry.item.id ? { ...story, saved: true } : story))}>
+      <Shelf id="recent" items={stories()} cell={Tile} cellSize={[380, 160]}
+        spacing={20} focus={{ animation: 'hybrid', entry: 'previous' }} />
+      <Grid id="all" items={stories()} cell={Tile} cellSize={[380, 160]}
+        spacing={20} columns={4} />
+    </CollectionView>
+  </group>;
+}
+```
+
+Keep the row declarations and layout fixed. Use stable string IDs. Row IDs
+must be unique ignoring case. Item IDs must be unique within each row. Supply a new
+array and a new object for each changed item. Empty rows hide until data
+arrives. Use `library.focused()` for the current position, `library.selected()`
+for the last OK press and `library.jumpTo('all', story.id)` to move by ID.
+Positions include the row ID, zero-based row and item indices, and the item.
+A grid's index counts through the full array. The default shelf focus shown
+above remembers its previous item when returning from another row.
+
 ## Load movies on a named Task
 
 Configure `"tasks": { "default": 1, "cinema": 1 }` in the app's
