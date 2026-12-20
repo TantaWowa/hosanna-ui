@@ -7,6 +7,7 @@ import type * as Preset from '@docusaurus/preset-classic';
 
 const siteUrl = process.env.HOSANNA_DOCS_URL ?? 'https://tantawowa.github.io';
 const siteBaseUrl = normalizeBaseUrl(process.env.HOSANNA_DOCS_BASE_URL ?? '/hosanna-ui/');
+const solidDocs = '(?:solid(?:-|$)|native-development-roku-solid$)';
 
 const config: Config = {
   title: 'Hosanna UI',
@@ -104,8 +105,14 @@ const config: Config = {
       items: [
         {
           label: 'Development',
-          type: 'doc',
-          docId: 'introduction',
+          to: '/docs/introduction',
+          activeBaseRegex: `/docs/(?!${solidDocs})`,
+          position: 'right',
+        },
+        {
+          label: 'SolidJS on Roku',
+          to: '/docs/solid',
+          activeBaseRegex: `/docs/${solidDocs}`,
           position: 'right',
         },
         {
