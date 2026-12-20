@@ -37,7 +37,7 @@ function loadTSConfig() {
 }
 
 // Generate command handler maps based on decorators in .ts files
-export function generateCommandHandlerMaps(rootProjectPath: string, generatedFolder: string, options?: { mode?: GenerationMode }) {
+export function collectCommandHandlerMaps(rootProjectPath: string) {
   _rootProjectPath = rootProjectPath;
   const parsedConfig = loadTSConfig(); // Moved here
   filePathToCategoryMap = {}; // Reset map on each call
@@ -88,8 +88,12 @@ export function generateCommandHandlerMaps(rootProjectPath: string, generatedFol
     }
   });
 
-  const { outputContent, enumsContent } = buildOutputs(imports, handlerMap, functionMap);
+  return buildOutputs(imports, handlerMap, functionMap);
+}
 
+export function generateCommandHandlerMaps(rootProjectPath: string, generatedFolder: string,
+  options?: { mode?: GenerationMode; commands?: ReturnType<typeof collectCommandHandlerMaps> }) {
+  const { outputContent, enumsContent } = options?.commands ?? collectCommandHandlerMaps(rootProjectPath);
   // Generate files in async folder (shared between runtime and types)
   const asyncFolder = path.join(generatedFolder, 'async');
 

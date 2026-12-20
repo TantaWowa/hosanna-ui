@@ -2,7 +2,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symli
 import { join } from 'node:path';
 import * as ts from 'typescript';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { generateAll } from '../generation-utils';
+import { ChangeType, generateAll, handleFileChange } from '../generation-utils';
 
 const core = '@tantawowa/hosanna-solid';
 const meter = '@example/meter';
@@ -82,6 +82,65 @@ describe('installed Solid extensions', () => {
     writeFileSync(entry, screen.replace('seconds={seconds()}', 'seconds="bad"'));
     expect(generate).toThrow(/Counter\.tsx:4:.*TS2322.*number/);
     expect(existsSync(output)).toBe(false);
+  });
+
+  it('checks the current generated Task enum and typed resource before writing a hosted screen', { timeout: 15_000 }, () => {
+    const handler = join(project, 'src/Movies.ts');
+    const movies = `@commandCategory('Movies') export class MoviesHandler {
+      @command('LoadMovies') load() {}
+    }`;
+    writeFileSync(handler, movies);
+    const component = `import { Movies as Tasks } from '@hs-generated-async/AsyncManagerCommands';
+      import { useTask, useCommand, createTaskResource as request } from '@tantawowa/hosanna-solid';
+      export function Counter() {
+        const Commands = { LoadMovies: useCommand<string, string[]>(Tasks.LoadMovies, 'movies') };
+        const [titles, controls] = request(() => 'recent', Commands.LoadMovies);
+        const [direct] = request<string, string[]>(() => 'top', Tasks.LoadMovies, 'movies');
+        const title: string | undefined = titles()?.[0];
+        const start = useTask('movies');
+        const refresh = () => {
+          const job = start<string[]>(Tasks.LoadMovies, 'all');
+          job.promise.then(() => controls.refetch());
+          job.cancel();
+        };
+        return <label text={titles.loading ? 'Wait' : titles.error ? 'Retry' : title ?? direct.latest?.[0]} />;
+      }`;
+    writeFileSync(entry, component);
+    generate();
+    const generated = runtime('Counter');
+    expect(generated).toContain('@hs-generated-async/AsyncManagerCommands');
+    expect(generated).toContain('Tasks.LoadMovies');
+    expect(generated).toContain('@hs-src/hosanna-solid/tasks');
+    expect(generated).toContain('hsResourceField(titles, "loading")');
+    expect(generated).toContain('hsResourceField(titles, "error")');
+    expect(generated).toContain('hsResourceField(direct, "latest")');
+    expect(generated).toContain('controls["refetch"]()');
+    expect(generated).toContain('job["cancel"]()');
+    writeFileSync(entry, component.replace('title: string', 'title: number'));
+    expect(generate).toThrow(/Counter\.tsx:.*TS2322[\s\S]*string/);
+    writeFileSync(entry, component.replace("() => 'recent'", '() => 123'));
+    expect(generate).toThrow(/Counter\.tsx:.*TS2769[\s\S]*Type 'number' is not assignable/);
+    writeFileSync(entry, component);
+    writeFileSync(handler, movies.replace('LoadMovies', 'Deleted'));
+    expect(generate).toThrow(/Counter\.tsx:.*LoadMovies/);
+    expect(runtime('Counter')).toBe(generated);
+    const watch = (file: string) => handleFileChange(file, ChangeType.Change, join(project, 'src'), { generatedFolder: output });
+    watch(handler);
+    writeFileSync(entry, component.replaceAll('LoadMovies', 'Deleted'));
+    watch(entry);
+    expect(runtime('Counter')).toContain('Tasks.Deleted');
+  });
+
+  it('keeps the Task registry and unrelated generated modules private', () => {
+    writeFileSync(entry, "import { Secret } from '@hs-generated-async/AsyncManager-generated-map';\n" + screen);
+    expect(generate).toThrow(/Unsupported Solid import @hs-generated-async/);
+    writeFileSync(entry, screen);
+    const extension = join(pkg, 'index.tsx');
+    writeFileSync(extension, "import { Movies } from '@hs-generated-async/AsyncManagerCommands';\n" + readFileSync(extension, 'utf8'));
+    expect(generate).toThrow(/Unsupported Solid import @hs-generated-async/);
+    configure();
+    writeFileSync(entry, "import { Movies } from '@hs-generated-async/AsyncManagerCommands';\n" + original);
+    expect(generate).toThrow(/Unsupported Solid import @hs-generated-async/);
   });
 
   it('drops the generated host struct when setup unlinks the last Solid entry', () => {
