@@ -61,11 +61,14 @@ including the hosted Solid dependencies.
 
 :::tip From Maestro to SolidJS
 
-TantaWowa’s George Cook recalls building the [world’s first working
-BrighterScript compiler](https://georgejecook.github.io/index.html) into the
-original Maestro framework. That was about a year before [RokuCommunity added
-classes, namespaces and imports](https://github.com/rokucommunity/brighterscript/blob/v0.8.0/CHANGELOG.md)
-in 2020. We love getting tomorrow’s Roku tools into your hands early.
+TantaWowa’s [George Cook](https://www.linkedin.com/in/georgejecook/) recalls
+building the [world’s first working BrighterScript compiler](https://app.unpkg.com/maestro-cli-roku@0.2.0/files/dist/lib/classSupport/ClassProcessor.js#L62)
+for the original [Maestro framework](https://github.com/georgejecook/maestro-roku/blob/aef3ef65bac5f0e12e71f13ab5ddac8994b304bf/scratch.md#brighterscript-support).
+You can see it in [Maestro’s July 2019 build](https://github.com/jfrux/maestro/blob/f4366dca8de4b0182897a5bcbd41b92fa305e397/gulpfile.ts#L115-L140).
+We published [`maestro-cli-roku` on npm](https://www.npmjs.com/package/maestro-cli-roku)
+that August, nearly a year before [RokuCommunity marked class support complete](https://github.com/rokucommunity/brighterscript/issues/1#issuecomment-653309675).
+
+We love getting tomorrow’s Roku tools into your hands early.
 We can’t wait to see what you build with SolidJS!
 
 :::
