@@ -7,7 +7,16 @@
   "files": ["*.d.ts"],
   "hosannaSolid": {
     "bindings": {
-      "useService": "@hs-src/hosanna-solid/host"
+      "useService": "@hs-src/hosanna-solid/host",
+      "Application": "@hs-src/hosanna-solid/lifecycle",
+      "Screen": "@hs-src/hosanna-solid/lifecycle",
+      "useApp": "@hs-src/hosanna-solid/lifecycle",
+      "useScreen": "@hs-src/hosanna-solid/lifecycle",
+      "useTimer": "@hs-src/hosanna-solid/lifecycle",
+      "onAppear": "@hs-src/hosanna-solid/lifecycle",
+      "onDisappear": "@hs-src/hosanna-solid/lifecycle",
+      "onSuspend": "@hs-src/hosanna-solid/lifecycle",
+      "onResume": "@hs-src/hosanna-solid/lifecycle"
     }
   }
 }

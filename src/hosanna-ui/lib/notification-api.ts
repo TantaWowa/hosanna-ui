@@ -4,6 +4,9 @@ import { recycleOwnedClosure } from '@hs-src/hosanna-bridge-core/closure-pool';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+/** Boolean payload. Roku Instant Resume is independent of screen visibility. */
+export const HOSANNA_ROKU_SUSPENSION_CHANGED = 'HosannaRokuSuspensionChanged';
+
 /**
  * Interface representing a notification with a name and associated data.
  */

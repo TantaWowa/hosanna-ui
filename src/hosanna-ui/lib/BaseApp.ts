@@ -61,7 +61,7 @@ import { configureFragmentPerfInstrumentation } from './FragmentPerfInstrumentat
 import type { IInputAdapterManager } from './input/input-api';
 import { InputAdapterManager } from './input/InputAdapterManager';
 import { IAppPerformanceManager } from '@hs-src/hosanna-bridge-targets/common/device/AppPerformanceManager';
-import { HsNotification } from './notification-api';
+import { HOSANNA_ROKU_SUSPENSION_CHANGED, HsNotification } from './notification-api';
 import {
   HOSANNA_ORIENTATION_DID_CHANGE_NOTIFICATION,
   HOSANNA_ORIENTATION_WILL_CHANGE_NOTIFICATION,
@@ -1694,6 +1694,21 @@ export class BaseApp extends BaseView<ViewState> implements IObserver {
     this.scene.mainCommand = {
       command: HsMainCommandType.ExitApp,
     };
+  }
+
+  isRokuSuspended = false;
+
+  /** Shared by the Scene's Instant Resume handlers and the Hermes renderer. */
+  onRokuSuspend(_args: object): void {
+    if (this.isRokuSuspended) return;
+    this.isRokuSuspended = true;
+    new HsNotification(HOSANNA_ROKU_SUSPENSION_CHANGED, true).dispatch();
+  }
+
+  onRokuResume(_args: object): void {
+    if (!this.isRokuSuspended) return;
+    this.isRokuSuspended = false;
+    new HsNotification(HOSANNA_ROKU_SUSPENSION_CHANGED, false).dispatch();
   }
 
   /**
