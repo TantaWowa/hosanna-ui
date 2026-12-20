@@ -60,9 +60,15 @@ npx hst build-config:resolve --env prod --platform roku --out assets/meta/build-
 
 Use `--app` to select an application profile and `--profile` to select a local build configuration. Inspect the resolved plan when changing either.
 
+For [hosted Solid](./solid.md), add `solid-entry` to `hosanna.json` to select
+the TSX module that `generate:all` checks and compiles. For a
+[standalone Solid project](./solid-standalone.md), use `generate:solid`.
+
 ## Local SDK development
 
-Declare a normal npm local dependency, then let HST repair the app links:
+To test unreleased features across the framework, Tools and ESLint, use
+[matching local packages](./workflow-local-toolchain.md). For a framework-only
+change, declare a local dependency and let HST repair the app links.
 
 ```bash
 npm install --save-dev /absolute/path/to/hosanna-ui

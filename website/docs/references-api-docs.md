@@ -11,11 +11,16 @@ The <a href="/hosanna-ui/api/modules.html" data-noBrokenLinkCheck>generated API 
 
 Use guides for workflows and the generated reference for exact exported types, fields, methods and inheritance.
 
+The [Solid API guide](./solid-api.md) covers supported Roku SDK imports,
+focus and navigation. See [Solid collections](./solid-collections.md) for
+TSX cells, row entry and FlexGrid.
+
 ## Main Modules
 
 - <a href="/hosanna-ui/api/modules/Views_common.html" data-noBrokenLinkCheck>Views and view contracts</a>
 - <a href="/hosanna-ui/api/modules/Views_Controls.html" data-noBrokenLinkCheck>Controls</a>
 - <a href="/hosanna-ui/api/modules/Views_Groups.html" data-noBrokenLinkCheck>Groups and layout</a>
+- <a href="/hosanna-ui/api/modules/Solid.html" data-noBrokenLinkCheck>Solid screens, tabs and collection APIs</a>
 - <a href="/hosanna-ui/api/modules/Views_List.html" data-noBrokenLinkCheck>Collections and rows</a>
 - <a href="/hosanna-ui/api/modules/Async.html" data-noBrokenLinkCheck>Async APIs</a>
 - <a href="/hosanna-ui/api/modules/Bridge_common.html" data-noBrokenLinkCheck>Roku bridge APIs</a>
