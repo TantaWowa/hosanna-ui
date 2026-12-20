@@ -72,10 +72,12 @@ export function loadSolidExtensions(project: string, names: string[] = []): Soli
         const expected = './' + path.relative(directory, entry).replaceAll('\\', '/');
         if (target !== expected) throw new Error(name + ' binding ' + key + ' must use its public source ' + expected);
       } else {
-        if (!/^@hs-src\/hosanna-solid\/[\w-]+$/.test(target)) throw new Error('Invalid Hosanna Solid module ' + target);
-        const file = path.join(project, 'src', target.slice('@hs-src/'.length) + '.ts');
+        // A public JSX name can be a BrightScript keyword (e.g. Tab).
+        if (!/^@hs-src\/hosanna-solid\/[\w-]+(?:#[a-zA-Z_]\w*)?$/.test(target)) throw new Error('Invalid Hosanna Solid module ' + target);
+        const [module, exported = key] = target.split('#');
+        const file = path.join(project, 'src', module.slice('@hs-src/'.length) + '.ts');
         if (!modules.has(file)) modules.set(file, runtimeExports(file));
-        if (!modules.get(file)!.has(key)) {
+        if (!modules.get(file)!.has(exported)) {
           throw new Error(name + ' binding ' + key + ' requires ' + target + '. Run hst sdk:install with a matching framework.');
         }
       }
