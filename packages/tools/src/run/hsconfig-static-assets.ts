@@ -49,6 +49,7 @@ interface StaticFileRule {
 interface NormalizedStaticConfig {
   rootDir: string;
   outDir: string;
+  bundleDir?: string;
   staticFiles: StaticFileEntry[];
 }
 
@@ -81,7 +82,10 @@ export function cleanHsconfigGeneratedOutputs(
 
   const projectRoot = path.resolve(options.cwd);
   const config = loadStaticConfig(projectRoot, hsconfig, options.defaultOutDir, options.outDir);
-  const partitioned = partitionSafeCleanupTargets(projectRoot, config.outDir, getGeneratedOutputTargets(config));
+  const partitioned = partitionSafeCleanupTargets(projectRoot, config.outDir, [
+    ...getGeneratedOutputTargets(config),
+    ...obsoleteSolidBundles(projectRoot, config),
+  ]);
   const safe = uniqueCleanupTargets(partitioned.safe);
   const skipped = [...new Set(partitioned.skipped.map(target => path.resolve(target)))];
   const cleaned: string[] = [];
@@ -112,6 +116,7 @@ function loadStaticConfig(
     cwd?: unknown;
     rootDir?: unknown;
     outDir?: unknown;
+    sourceGenerationOptions?: { sourceMode?: unknown; bundlePath?: unknown; bundleFileTemplate?: unknown };
     staticFiles?: unknown;
   };
   const configDir = path.dirname(configPath);
@@ -129,11 +134,47 @@ function loadStaticConfig(
   if (!outDir) {
     throw new Error(`hsconfig ${configPath} must set outDir or the caller must provide a defaultOutDir.`);
   }
+  const source = raw.sourceGenerationOptions;
   return {
     rootDir,
     outDir,
+    bundleDir: source?.sourceMode === 'bundle' && source.bundleFileTemplate === 'source_${index}.brs' &&
+      typeof source.bundlePath === 'string' ? path.resolve(outDir, source.bundlePath) : undefined,
     staticFiles: normalizeStaticFiles(raw.staticFiles),
   };
+}
+
+// Removing a Solid extension can shrink the bundle count. HSC writes numbered
+// files beside main.brs, outside the components directory it replaces.
+function obsoleteSolidBundles(root: string, { outDir, rootDir, bundleDir }: NormalizedStaticConfig): string[] {
+  if (!bundleDir || isPathInside(outDir, bundleDir) || isPathInside(bundleDir, outDir) || !isPathInside(root, bundleDir) ||
+    !fs.lstatSync(bundleDir, { throwIfNoEntry: false })?.isDirectory() ||
+    fs.realpathSync(bundleDir) !== path.resolve(fs.realpathSync(root), path.relative(root, bundleDir))) return [];
+  const files: string[] = [];
+  for (const entry of fs.readdirSync(bundleDir, { withFileTypes: true })) {
+    if (!entry.isFile() || !/^source_\d+\.brs$/.test(entry.name)) continue;
+    const file = path.join(bundleDir, entry.name);
+    const map = file + '.map';
+    if (fs.lstatSync(map, { throwIfNoEntry: false })?.isFile() && hasRemovedSolidInput(map, rootDir) &&
+      fs.readFileSync(file, 'utf8').trimStart().startsWith('function __hs_m_create_')) files.push(file, map);
+  }
+  return files;
+}
+
+function hasRemovedSolidInput(map: string, rootDir: string) {
+  const prefix = 'src-generated/runtime/solid/';
+  const text = fs.readFileSync(map, 'utf8');
+  if (!text.includes(prefix)) return false;
+  try {
+    const { version, sources } = JSON.parse(text);
+    const solid = path.resolve(rootDir, prefix);
+    return version === 3 && Array.isArray(sources) && sources.some(source =>
+      typeof source === 'string' && source.startsWith(prefix) && isPathInside(solid, path.resolve(rootDir, source)) &&
+      !fs.existsSync(path.resolve(rootDir, source)));
+  } catch {
+    // An unrecognized map cannot prove the bundle is ours.
+    return false;
+  }
 }
 
 function normalizeStaticFiles(value: unknown): StaticFileEntry[] {
