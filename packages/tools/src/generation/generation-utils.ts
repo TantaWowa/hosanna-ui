@@ -3,7 +3,7 @@ import * as path from 'path';
 import { watch } from 'chokidar';
 import { findAllTSFiles } from '../lib/hosanna-tools-utils.js';
 import { generateStructForFile, containsHosannaView, GenerationMode } from './struct-generator.js';
-import { generateCommandHandlerMaps, fileHasCommandCateogry, mapContainsHandlerForFile } from './command-handler-generator';
+import { collectCommandHandlerMaps, generateCommandHandlerMaps, fileHasCommandCateogry, mapContainsHandlerForFile } from './command-handler-generator';
 import { StateTypesCollector } from './state-types-generator';
 import { generateNodeLibraryMocks } from './node-library-generator';
 import { loadEffectiveRegistry } from '../updater/symlink-registry';
@@ -46,7 +46,10 @@ export function watchGeneration(rootFolder: string, options: { mode?: Generation
 
 export function generateAll(rootFolder: string, generatedFolder: string, options?: { mode?: GenerationMode, fileFilter?: string }) {
   const config = screenConfig(rootFolder);
-  if (config.solidEntry) generateSolidProject(config.solidEntry, generatedFolder, 'screen', config);
+  // Check the authored screen against this generation's enum, before writing
+  // any output. The first run cannot depend on an earlier generated file.
+  const commands = config.solidExtensions?.includes('@tantawowa/hosanna-solid') ? collectCommandHandlerMaps(rootFolder) : undefined;
+  if (config.solidEntry) generateSolidProject(config.solidEntry, generatedFolder, 'screen', { ...config, commandEnums: commands?.enumsContent });
   else removeObsoleteScreens(generatedFolder, [], rootFolder);
   if (!isQuiet()) console.info('Generating structs...');
   let structFiles = findAllTSFiles(rootFolder)
@@ -95,7 +98,7 @@ export function generateAll(rootFolder: string, generatedFolder: string, options
   }
 
   if (!isQuiet()) console.info('Generating command handlers...');
-  generateCommandHandlerMaps(rootFolder, generatedFolder, options);
+  generateCommandHandlerMaps(rootFolder, generatedFolder, commands ? { ...options, commands } : options);
   if (!isQuiet()) console.info('Generating node library mocks...');
   generateNodeLibraryMocks(rootFolder, generatedFolder);
   if (!isQuiet()) console.info('Generate command completed.');
@@ -216,7 +219,14 @@ export function handleFileChange(filePath: string, changeType: ChangeType, rootF
   if (entry && /\.tsx?$/.test(filePath) && path.resolve(filePath).startsWith(path.dirname(entry) + path.sep) &&
     !path.resolve(filePath).startsWith(path.resolve(generatedFolder) + path.sep)) {
     try {
-      generateSolidProject(entry, generatedFolder, 'screen', config);
+      // Handler edits regenerate the enum below. Editing a screen alone should
+      // not rebuild the app's command map and TypeScript program on every save.
+      let commandEnums: string | undefined;
+      if (config.solidExtensions?.includes('@tantawowa/hosanna-solid')) {
+        const file = path.join(generatedFolder, 'async/AsyncManagerCommands.ts');
+        commandEnums = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : collectCommandHandlerMaps(rootFolder).enumsContent;
+      }
+      generateSolidProject(entry, generatedFolder, 'screen', { ...config, commandEnums });
     } catch (error) {
       // Keep the last successful output while the author fixes an incomplete edit.
       console.error(error instanceof Error ? error.message : error);
@@ -238,7 +248,7 @@ export function handleFileChange(filePath: string, changeType: ChangeType, rootF
         console.info(`Detected deletion of ${filePath}. Deleting generated struct file...`);
         fs.unlinkSync(generatedFilePathNew);
       }
-      if (mapContainsHandlerForFile(filePath)) {
+      if (mapContainsHandlerForFile(filePath, generatedFolder)) {
         console.info(`Detected handler map deletion in ${filePath}. Regenerating command handlers...`);
         generateCommandHandlerMaps(rootFolder, generatedFolder, options);
       }
@@ -298,7 +308,7 @@ export function handleFileChange(filePath: string, changeType: ChangeType, rootF
           // If we can't create the directory (e.g., in tests with fake paths), skip reflection file generation
           // This is acceptable for unit tests that don't need actual file system operations
         }
-      } else if (fileHasCommandCateogry(filePath)) {
+      } else if (fileHasCommandCateogry(filePath) || mapContainsHandlerForFile(filePath, generatedFolder)) {
         console.info(`Detected command category change in ${filePath}. Generating command handlers...`);
         generateCommandHandlerMaps(rootFolder, generatedFolder, options);
       }

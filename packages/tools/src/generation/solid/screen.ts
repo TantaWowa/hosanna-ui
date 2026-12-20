@@ -2,7 +2,7 @@
 import * as path from 'node:path';
 import * as ts from 'typescript';
 import { unsupported } from './anchors.js';
-import { extensionInput, resolveExtensionEntry, type SolidExtension, type SolidExtensions } from './extensions.js';
+import { extensionInput, resolveExtensionEntry, taskCommands, type SolidExtension, type SolidExtensions } from './extensions.js';
 import { supportsScreenImport } from './view.js';
 
 const navigation = new Set([
@@ -23,7 +23,8 @@ function checkImport(node: ts.Node, extensions: SolidExtensions, owner?: SolidEx
     const spec = node.moduleSpecifier.text;
     const grid = gridImports.get(spec);
     const extension = extensions.get(spec);
-    if (!grid && !extension && spec !== '@roku-sdk/solid' && spec !== '@roku-sdk/navigation' && !/^\.\.?\//.test(spec)) {
+    const commands = !owner && spec === taskCommands && extensions.get('@tantawowa/hosanna-solid')?.bindings.has('useTask');
+    if (!commands && !grid && !extension && spec !== '@roku-sdk/solid' && spec !== '@roku-sdk/navigation' && !/^\.\.?\//.test(spec)) {
       unsupported(node, 'Unsupported Solid import ' + spec + '. Enable installed extensions in hosanna.json solid-extensions.');
     }
     if (extension && owner && !owner.requires.includes(spec)) {
@@ -115,7 +116,7 @@ const sceneGraphTypes = (extensions: SolidExtensions): ts.TransformerFactory<ts.
 };
 
 /** Use Roku's JSX and signal declarations only for typechecking, never as a runtime dependency. */
-export function screenDeclarations(entry: string, extensions: SolidExtensions = new Map()) {
+export function screenDeclarations(entry: string, extensions: SolidExtensions = new Map(), commandEnums?: string) {
   if (!entry.endsWith('.tsx')) throw new Error('Expected a .tsx Solid screen entry');
   const rootDir = path.dirname(entry);
   const packages = [...extensions.values()].filter(extension => extension.source);
@@ -132,6 +133,13 @@ export function screenDeclarations(entry: string, extensions: SolidExtensions = 
   const host = ts.createCompilerHost(options, true);
   host.getCurrentDirectory = () => rootDir;
   const roots = [entry, ...packages.map(extension => extension.entry)];
+  if (commandEnums !== undefined) {
+    const file = path.join(rootDir, '.hosanna-task-commands.d.ts');
+    const source = ts.createSourceFile(file, `declare module '${taskCommands}' {\n${commandEnums}\n}`, ts.ScriptTarget.ES2020, true);
+    const read = host.getSourceFile;
+    host.getSourceFile = (name, ...args) => name === file ? source : read(name, ...args);
+    roots.push(file);
+  }
   const sdk = ts.resolveModuleName('@roku-sdk/navigation', entry, options, host).resolvedModule;
   const xml = sdk && path.resolve(path.dirname(sdk.resolvedFileName), '../xml.d.ts');
   if (xml && host.fileExists(xml)) {

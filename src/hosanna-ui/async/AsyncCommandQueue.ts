@@ -1,5 +1,5 @@
 import { AsyncCommand, IAsyncCommand, IAsyncEvent, AsyncCommandState } from './AsyncApi';
-import { AsyncEventType } from './AsyncApi';
+import { type AsyncCommandEventCallback, AsyncEventType } from './AsyncApi';
 import { PlatformType } from '@hs-src/hosanna-bridge-core/api';
 import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
 import { IROSGNodeEvent, ISGNTask, TaskControl } from '@hs-src/hosanna-bridge-targets/common/sg-api';
@@ -117,23 +117,25 @@ export class AsyncCommandQueue {
    * @param command The AsyncCommand to cancel.
    */
   cancelCommand(command: AsyncCommand) {
-    if (this.cancelPendingCommand(command)) {
-      return;
-    }
-
-    const task = command['assignedTask'] as ISGNTask;
-    if (task) {
-      const cancelTaskCommand: IAsyncCommand<unknown> = {
-        id: command.id,
-        scope: HsInternalCommand.AsyncCancel,
-        handler: '',
-      };
-
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (task as any).command = cancelTaskCommand;
-      this.runningCommandsById.delete(command.id);
-      command.state = AsyncCommandState.Cancelled;
-      console.info(`[AsyncCommandQueue:${this.taskPoolId}] Command ${command.id} cancelled.`);
+    // Pending also covers the current frame's snapshot during a synchronous
+    // completion. Detach before a Task or promise callback can run again.
+    if (command.state !== AsyncCommandState.Pending && !this.runningCommandsById.has(command.id) &&
+        !this.pausedCommandsById.has(command.id)) return;
+    const task = command.assignedTask;
+    this.cancelPendingCommand(command);
+    this.runningCommandsById.delete(command.id);
+    this.pausedCommandsById.delete(command.id);
+    command.state = AsyncCommandState.Cancelled;
+    command.assignedTask = undefined;
+    command.callback = undefined;
+    try {
+      if (task) {
+        const cancel: IAsyncCommand<unknown> = { id: command.id, scope: HsInternalCommand.AsyncCancel, handler: '' };
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (task as any).command = cancel;
+      }
+    } finally {
+      if (command.promise) command.promise.reject(new Error(`Task command ${command.command} cancelled`));
     }
   }
 
@@ -172,7 +174,7 @@ export class AsyncCommandQueue {
       const commandsToProcess = [...this.commandQueue]; // Copy array before clearing
       this.commandQueue = [];
       for (const command of commandsToProcess) {
-        this.dispatchCommand(command);
+        if (command.state !== AsyncCommandState.Cancelled) this.dispatchCommand(command);
       }
     }
   }
@@ -273,6 +275,8 @@ export class AsyncCommandQueue {
    */
   private dispatchCommand(command: AsyncCommand) {
     if (this.tasks.length === 0) {
+      command.state = AsyncCommandState.Failed;
+      command.callback = undefined;
       console.error(`[AsyncCommandQueue:${this.taskPoolId}] No tasks available to dispatch command ${command.id} - rejecting promise`);
       // Reject the promise to prevent it from hanging forever
       if (command.promise) {
@@ -289,6 +293,7 @@ export class AsyncCommandQueue {
     const taskCommand = this.getTaskCommand(command, handlingTask);
 
     // Store the command in the running commands map
+    command.state = AsyncCommandState.Running;
     this.runningCommandsById.set(command.id, command);
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -336,27 +341,23 @@ export class AsyncCommandQueue {
     const command = this.runningCommandsById.get(commandId);
 
     if (command) {
-      // Call the command's callback function with event data
-      if (command.callback) {
-        command.callback(asyncEvent);
-      }
-
       const state = asyncEvent.state;
-      if (state === AsyncCommandState.Completed) {
-        command.promise!.resolve(asyncEvent.data);
-      } else if (state === AsyncCommandState.Failed || state === AsyncCommandState.Cancelled) {
-        command.promise!.reject(asyncEvent.data);
+      if (state !== AsyncCommandState.Completed && state !== AsyncCommandState.Failed &&
+          state !== AsyncCommandState.Cancelled && state !== AsyncCommandState.Terminated) {
+        if (command.callback) command.callback(asyncEvent);
+        return;
       }
 
-      // Remove completed commands from the running map
-      if (asyncEvent.state === AsyncCommandState.Completed || asyncEvent.state === AsyncCommandState.Terminated || command.state === AsyncCommandState.Cancelled) {
-        this.runningCommandsById.delete(commandId);
-
-        //TODO
-        //TODO
-        //TODO
-        //TODO
-        //At this point we can recycle the command and the promise
+      this.runningCommandsById.delete(commandId);
+      command.state = state;
+      command.assignedTask = undefined;
+      const callback: AsyncCommandEventCallback | undefined = command.callback;
+      command.callback = undefined;
+      try {
+        if (callback) callback(asyncEvent);
+      } finally {
+        if (state === AsyncCommandState.Completed) command.promise!.resolve(asyncEvent.data);
+        else command.promise!.reject(asyncEvent.data);
       }
     } else {
       console.warn(`[AsyncCommandQueue:${this.taskPoolId}] No command found with id: ${commandId} in running commands map`);
