@@ -16,7 +16,10 @@
       "Shelf": "@hs-src/hosanna-solid/collections",
       "Grid": "@hs-src/hosanna-solid/collections",
       "useCollection": "@hs-src/hosanna-solid/collections",
-      "useService": "@hs-src/hosanna-solid/host"
+      "useService": "@hs-src/hosanna-solid/host",
+      "useTask": "@hs-src/hosanna-solid/tasks",
+      "useCommand": "@hs-src/hosanna-solid/tasks",
+      "createTaskResource": "@hs-src/hosanna-solid/tasks"
     }
   }
 }

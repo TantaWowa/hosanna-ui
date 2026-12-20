@@ -183,3 +183,40 @@ for the last OK press and `library.jumpTo('all', story.id)` to move by ID.
 Positions include the row ID, zero-based row and item indices, and the item.
 A grid's index counts through the full array. The default shelf focus shown
 above remembers its previous item when returning from another row.
+
+## Load movies on a named Task
+
+Configure `"tasks": { "default": 1, "cinema": 1 }` in the app's
+`build-config/base.json`. For a Hosanna handler decorated with
+`@commandCategory('Catalog')` and `@command('LoadMovies')`, the hosted screen
+can import the generated enum directly.
+
+```tsx
+import { createSignal } from '@roku-sdk/solid';
+import { Catalog } from '@hs-generated-async/AsyncManagerCommands';
+import { createTaskResource, useCommand } from '@tantawowa/hosanna-solid';
+
+type Movie = { title: string };
+
+export function Movies() {
+  const [categoryId] = createSignal('Drama');
+  const Commands = { LoadMovies: useCommand<string, Movie[]>(Catalog.LoadMovies, 'cinema') };
+  const [movies] = createTaskResource(() => categoryId(), Commands.LoadMovies);
+  return <label text={movies.loading ? 'Loading...' : movies.error ? 'Try again' : movies()?.[0]?.title ?? 'No movies'} />;
+}
+```
+
+The enum supplies the command name. The type arguments describe the input
+and result expected from your handler. You can also pass the enum directly
+with `createTaskResource<string, Movie[]>(categoryId, Catalog.LoadMovies, 'cinema')`.
+Destructure `[movies, controls]` and call `controls.refetch()` to retry.
+Changing the source cancels the previous request. A source of `false` or
+`undefined` pauses loading.
+
+For a single request, call `const dispatch = useTask('cinema')` inside the
+component, then `const job = dispatch<Movie[]>(Catalog.LoadMovies, categoryId())`.
+Read `job.promise` and use `job.cancel()` to reject a pending request.
+Disposal cancels just this owner's work. Running handlers can use
+`command.cancellationToken.onCancel` to stop their operation. A blocking
+handler can finish before the Task processes cancellation. Late results are
+ignored. Missing pools and unknown commands produce request errors.
