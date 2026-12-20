@@ -9,13 +9,28 @@ import {
 } from '@hs-src/hosanna-bridge-core/assets/AssetBundleTypes';
 import type { IFontManager } from '@hs-src/hosanna-bridge-lib/FontManager';
 
+interface BundleFontState {
+  version?: string;
+  paths: Record<string, boolean>;
+}
+
 function isFontAssetPath(path: string): boolean {
   return /\.(?:ttf|otf)$/i.test(path);
+}
+
+function extractRejectionManifest(reason: unknown): AssetBundleManifest | undefined {
+  if (!reason || typeof reason !== 'object') return undefined;
+  const candidate = (reason as { manifest?: unknown }).manifest;
+  if (!candidate || typeof candidate !== 'object') return undefined;
+  const assets = (candidate as { assets?: unknown }).assets;
+  if (!assets || typeof assets !== 'object') return undefined;
+  return candidate as AssetBundleManifest;
 }
 
 export class AssetBundleManager {
   private operationQueuesByDir: Record<string, HsPromise<void>> = {};
   private manifestsByBundleId: Record<string, AssetBundleManifest> = {};
+  private fontsByDir: Record<string, BundleFontState> = {};
 
   ensureBundle(args: AssetBundleEnsureArgs, taskId?: string): HsPromise<AssetBundleManifest> {
     return this.queueOperation(args, () => this.dispatchEnsure(args, taskId));
@@ -25,60 +40,80 @@ export class AssetBundleManager {
     return AppUtils.resolveOptional<IFontManager>('fontManager');
   }
 
-  private markPendingFontsUnavailable(args: AssetBundleEnsureArgs): void {
-    const fontManager = this.resolveFontManager();
-    if (!fontManager?.setLocalFontAvailable) return;
-    const existing = this.manifestsByBundleId[args.bundleId];
-    const versionChanged = Boolean(args.version && existing && existing.version !== args.version);
-    if (versionChanged && existing) {
-      const existingKeys = Object.keys(existing.assets);
-      for (let index = 0; index < existingKeys.length; index++) {
-        const prev = existing.assets[existingKeys[index]];
-        if (prev?.path && isFontAssetPath(prev.path)) {
-          fontManager.setLocalFontAvailable(prev.path, false);
-        }
-      }
+  private getOrCreateDirFontState(bundleDir: string): BundleFontState {
+    let state = this.fontsByDir[bundleDir];
+    if (!state) {
+      state = { paths: {} };
+      this.fontsByDir[bundleDir] = state;
     }
+    return state;
+  }
+
+  private invalidateTrackedDirFonts(bundleDir: string, clearVersion: boolean): void {
+    const dirState = this.fontsByDir[bundleDir];
+    if (!dirState) return;
+    if (clearVersion) {
+      dirState.version = undefined;
+    }
+    const fontManager = this.resolveFontManager();
+    const paths = Object.keys(dirState.paths);
+    for (let index = 0; index < paths.length; index++) {
+      const path = paths[index];
+      dirState.paths[path] = false;
+      fontManager?.setLocalFontAvailable?.(path, false);
+    }
+  }
+
+  private markPendingFontsUnavailable(bundleDir: string, args: AssetBundleEnsureArgs): void {
+    const dirState = this.fontsByDir[bundleDir];
+    const versionChanged = Boolean(args.version && args.version.length > 0 && dirState && dirState.version !== args.version);
+    if (versionChanged) {
+      this.invalidateTrackedDirFonts(bundleDir, true);
+    }
+    const fontManager = this.resolveFontManager();
     const canKeepReady = !args.forceDownload && !versionChanged;
     for (let index = 0; index < args.assets.length; index++) {
       const asset = args.assets[index];
       const destPath = getAssetBundlePath(args.bundleId, asset.key, asset.url, asset.fileName, args.baseDir);
       if (!isFontAssetPath(destPath)) continue;
-      const cached = existing?.assets[asset.key];
-      if (canKeepReady && cached?.state === 'ready' && cached.path === destPath) continue;
-      fontManager.setLocalFontAvailable(destPath, false);
+      const state = this.getOrCreateDirFontState(bundleDir);
+      if (canKeepReady && state.paths[destPath] === true) continue;
+      state.paths[destPath] = false;
+      fontManager?.setLocalFontAvailable?.(destPath, false);
     }
   }
 
-  private syncManifestFontAvailability(manifest: AssetBundleManifest): void {
+  private syncManifestFontAvailability(
+    bundleDir: string,
+    manifest: AssetBundleManifest,
+    args: AssetBundleEnsureArgs,
+    succeeded: boolean,
+  ): void {
     const fontManager = this.resolveFontManager();
-    if (!fontManager?.setLocalFontAvailable) return;
     const keys = Object.keys(manifest.assets);
+    let state = this.fontsByDir[bundleDir];
     for (let index = 0; index < keys.length; index++) {
       const asset = manifest.assets[keys[index]];
-      if (asset?.path && isFontAssetPath(asset.path)) {
-        fontManager.setLocalFontAvailable(asset.path, asset.state === 'ready');
+      if (!asset?.path || !isFontAssetPath(asset.path)) continue;
+      if (!state) {
+        state = this.getOrCreateDirFontState(bundleDir);
       }
+      const ready = asset.state === 'ready';
+      state.paths[asset.path] = ready;
+      fontManager?.setLocalFontAvailable?.(asset.path, ready);
     }
-  }
-
-  private clearBundleFonts(bundleId: string): void {
-    const fontManager = this.resolveFontManager();
-    if (!fontManager?.setLocalFontAvailable) return;
-    const previous = this.manifestsByBundleId[bundleId];
-    if (!previous) return;
-    const keys = Object.keys(previous.assets);
-    for (let index = 0; index < keys.length; index++) {
-      const asset = previous.assets[keys[index]];
-      if (asset?.path && isFontAssetPath(asset.path)) {
-        fontManager.setLocalFontAvailable(asset.path, false);
+    if (state && args.version && args.version.length > 0) {
+      const versionCommitted = succeeded || (!args.compLib && manifest.failedKeys.length > 0);
+      if (versionCommitted) {
+        state.version = args.version;
       }
     }
   }
 
   private dispatchEnsure(args: AssetBundleEnsureArgs, taskId?: string): HsPromise<AssetBundleManifest> {
+    const bundleDir = getAssetBundleDir(args.bundleId, args.baseDir);
+    this.markPendingFontsUnavailable(bundleDir, args);
     if (args.compLib) delete this.manifestsByBundleId[args.bundleId];
-    this.markPendingFontsUnavailable(args);
     const asyncCommand = new AsyncCommand();
     if (taskId) {
       asyncCommand.taskId = taskId;
@@ -86,8 +121,14 @@ export class AssetBundleManager {
     asyncCommand.dispatch('AssetBundle.Ensure', args);
     return (asyncCommand.promise as HsPromise<AssetBundleManifest>).then((manifest) => {
       this.manifestsByBundleId[manifest.bundleId] = manifest;
-      this.syncManifestFontAvailability(manifest);
+      this.syncManifestFontAvailability(bundleDir, manifest, args, true);
       return manifest;
+    }, (reason) => {
+      const partialManifest = extractRejectionManifest(reason);
+      if (partialManifest) {
+        this.syncManifestFontAvailability(bundleDir, partialManifest, args, false);
+      }
+      return HsPromise.reject<AssetBundleManifest>(reason);
     });
   }
 
@@ -106,7 +147,8 @@ export class AssetBundleManager {
   }
 
   private dispatchClear(args: AssetBundleClearArgs, taskId?: string): HsPromise<AssetBundleManifest> {
-    this.clearBundleFonts(args.bundleId);
+    const bundleDir = getAssetBundleDir(args.bundleId, args.baseDir);
+    this.invalidateTrackedDirFonts(bundleDir, true);
     delete this.manifestsByBundleId[args.bundleId];
     const asyncCommand = new AsyncCommand();
     if (taskId) {
@@ -114,7 +156,7 @@ export class AssetBundleManager {
     }
     asyncCommand.dispatch('AssetBundle.Clear', args);
     return (asyncCommand.promise as HsPromise<AssetBundleManifest>).then((manifest) => {
-      this.clearBundleFonts(manifest.bundleId);
+      this.invalidateTrackedDirFonts(bundleDir, true);
       delete this.manifestsByBundleId[manifest.bundleId];
       return manifest;
     });
