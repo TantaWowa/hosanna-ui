@@ -1,3 +1,4 @@
+import { WebRoTimespan } from '../hosanna-bridge-targets/web/brs/WebRoTimespan';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppUtils } from '../hosanna-bridge-core/AppUtils';
 import { HsCancellationToken } from '../hosanna-bridge-core/api';
@@ -7,11 +8,12 @@ import { WebRoUrlTransfer } from '../hosanna-bridge-targets/web/brs/WebRoUrlTran
 import { WebRoUrlEvent } from '../hosanna-bridge-targets/web/brs/WebRoUrlEvent';
 import { HsFetch } from './HosannaFetch';
 
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('HsFetch promise-chain lifetime', () => {
   it.each(['response', 'timeout', 'cancel-before-response', 'cancel-before-timeout'] as const)(
     'releases request registration and timer after %s', async outcome => {
+      vi.useFakeTimers({ toFake: ['Date'] });
       const timer = { registerTickable: vi.fn(), unregisterTickable: vi.fn() };
       vi.spyOn(AppUtils, 'resolve').mockReturnValue(timer);
       const port = new WebRoMessagePort();
@@ -19,6 +21,7 @@ describe('HsFetch promise-chain lifetime', () => {
       const start = vi.spyOn(transfer, 'AsyncGetToString').mockReturnValue(true);
       const cancel = vi.spyOn(transfer, 'AsyncCancel').mockReturnValue(true);
       vi.stubGlobal('CreateObject', (name: string) => {
+        if (name === 'roTimespan') return new WebRoTimespan();
         if (name === 'roUrlTransfer') return transfer;
         if (name === 'roMessagePort') return port;
         throw new Error(`Unexpected component ${name}`);
@@ -35,6 +38,7 @@ describe('HsFetch promise-chain lifetime', () => {
       if (outcome.endsWith('response') || outcome === 'response') {
         port.pushMessage(new WebRoUrlEvent(transfer.GetIdentity(), '{"ok":true}', 200, 'OK', { 'Content-Type': 'application/json' }));
       }
+      vi.advanceTimersByTime(50);
       pending._tick(50);
       if (outcome === 'response') await expect(result).resolves.toMatchObject({ ok: true, status: 200 });
       else if (outcome === 'cancel-before-response') await expect(result).rejects.toThrow('canceled');
