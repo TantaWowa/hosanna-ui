@@ -44,7 +44,7 @@ export function useScreen() {
     active() && hsInvoke<boolean>(state.key, [key, pressed]);
   const onKey = (handler: SolidKeyHandler) => {
     if (state.disposed) return;
-    if (!state.key) handlers?.push(handle);
+    if (!state.key && handlers) handlers.push(handle);
     state.key = handler;
   };
   onCleanup(() => {
