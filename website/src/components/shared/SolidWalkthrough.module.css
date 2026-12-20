@@ -1,0 +1,60 @@
+.walkthrough {
+  margin: 1.25rem 0 2rem;
+}
+
+.walkthrough video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 48 / 31;
+  border-radius: 12px 12px 0 0;
+  background: #091826;
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  background: var(--hos-line);
+  border: 1px solid var(--hos-line);
+  border-radius: 0 0 12px 12px;
+  overflow: hidden;
+}
+
+.steps button {
+  flex: 1 0 6.5rem;
+  padding: 0.7rem 0.4rem;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--hos-ink);
+  background: var(--hos-panel);
+  cursor: pointer;
+  border: 0;
+  border-top: 3px solid transparent;
+}
+
+.steps button:hover,
+.steps button[aria-current] {
+  border-top-color: var(--hos-purple-300);
+  background: var(--hos-panel-raised);
+}
+
+.steps button:focus-visible {
+  outline: 2px solid var(--hos-purple-300);
+  outline-offset: -3px;
+}
+
+.steps span,
+.walkthrough figcaption {
+  color: var(--hos-text-muted);
+  font-size: 0.8rem;
+}
+
+.steps span {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+
+.walkthrough figcaption {
+  margin-top: 0.5rem;
+}

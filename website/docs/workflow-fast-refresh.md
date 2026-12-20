@@ -1,46 +1,56 @@
 ---
 sidebar_position: 1
 id: workflow-fast-refresh
-title: Fast Refresh
-description: Use fast refresh and device workflows while developing Hosanna apps.
+title: Browser reload and preview
+description: Check how the Roku emulator reloads generated screens, preview a built app and redeploy a native Roku package.
 ---
 
-# Fast Refresh and Native Hot Reload
+# Browser reload and preview
 
-## Browser Fast Refresh
-
-The Hosanna browser emulator is powered by Vite. When you run
-`npx hst run browser dev emulator`, HST starts or reuses Vite, generator watch, and
-debugger services. Generated struct files must remain current.
-
-## Device Fast Refresh
-
-Use the web simulator for fast iteration. Build and deploy the native application to Roku to verify device behavior.
-
-
-Without `--hot-reload`, native runs use the bundled JavaScript/assets path.
-This is the release-like mode and the default.
-
-Use the web simulator for fast iteration. Build and deploy the native application to Roku to verify device behavior.
-
-Roku does not load the TypeScript bundle from the native hot-reload server.
-After a successful compiler build, `--no-build` can redeploy already-generated
-output:
+Run the app starter's development server from the app directory.
 
 ```bash
-npx hst run roku dev device \
-  --no-build \
-  --source-root platforms/roku/src \
-  --device "Living Room Roku"
+npm run dev
 ```
 
-Use the web simulator for fast iteration. Build and deploy the native application to Roku to verify device behavior.
+HST starts or reuses Vite, generation and debugger services. The
+[local Tools build](./workflow-local-toolchain.md) watches both `src/` and
+the directory containing a configured [Solid entry](./solid.md#register-the-entry).
+Edit the authored TypeScript or TSX. The generator skips unchanged output.
+A change to an imported generated module can trigger a full browser reload,
+so expect in-memory state to reset.
 
-### Tips for Rapid Debugging on Device
+If an edit fails to appear, check the generator output for errors and
+confirm that the expected file in `src-generated/runtime/` changed. In a
+custom Vite config, keep that directory visible to the watcher. After
+changing `solid-entry`, stop the server, run `npm run setup` and restart it.
 
-- Use browser HMR for most shared view/config changes.
-- On Roku, use `npx hst run roku dev device --no-build --source-root platforms/roku/src` after a successful build when you only need to redeploy the generated package.
-- Treat edits to generated `.brs` as disposable diagnostics. Apply the real fix
-  in TypeScript and rebuild.
-- Validate native services, packaging, lifecycle, input, and rendering on the
-  actual target even when the browser result is correct.
+## Preview a production build
+
+In the app starter, run both commands to build and serve a local preview.
+
+```bash
+npm run build:browser
+npx vite preview --host 127.0.0.1
+```
+
+Open the URL printed by Vite. With local Tools, the app build emits the
+resolved [build config](./javascript-runtime-build-config.mdx) at
+`dist/assets/meta/build-config.json`. If you use a compiled browser theme,
+the build includes its assets. The preview server also handles the emulator
+filesystem requests. Rebuild after changing configuration or theme inputs.
+Keep previews private because the output can include resolved secret values.
+
+## Redeploy on Roku
+
+Changes to source, build config or assets require a new Roku build.
+To redeploy an existing package unchanged, use the app's generated
+directory with [a configured device](./environment-setup-building-for-roku.md#prepare-a-device).
+
+```bash
+npx hst run roku dev device --no-build \
+  --source-root platforms/roku/src --device "Living Room Roku"
+```
+
+The [Hermes workflow](./roku-hermes.md) stages a separate directory. Choose
+the directory for the renderer you intend to test.

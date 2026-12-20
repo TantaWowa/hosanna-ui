@@ -9,6 +9,10 @@ description: Measure Hosanna startup, navigation, scrolling, rendering, and memo
 
 Profile the application in the web simulator for fast diagnosis, then measure rendering, memory and playback on representative Roku hardware.
 
+[Compare Roku runtime performance](./roku-runtime-performance.md) for a
+worked example covering both BrightScript clocks and Hermes, including
+memory, input latency, frame pacing and separate Solid measurements.
+
 ## Define a Scenario First
 
 Record a repeatable path and the outcome that matters:

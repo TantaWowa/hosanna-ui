@@ -11,6 +11,10 @@ Use `NavController` for a stack of screens and `TabController` for independent
 top-level sections. Both DSL functions create `ViewStruct` descriptions; call
 imperative methods on their mounted view instances, not on the structs.
 
+For TSX, [hosted Solid navigation](./solid-api.md#screencontrollercontext)
+connects `ScreenControllerProvider` to a Hosanna stack.
+[`mountSolidTabs`](./solid-api.md#mountsolidtabs) preserves one history per tab.
+
 ## Present and dismiss from a view
 
 Most screens only need the `BaseView` convenience methods:
@@ -91,7 +95,8 @@ Navigation calls made during an active transition are ignored. Disable the
 trigger or otherwise prevent double dispatch when a user can press repeatedly.
 
 `onLastViewRemoved` is useful for an embedded flow that should notify its owner
-when its stack becomes empty.
+when its stack becomes empty. If a lifecycle callback starts a second pop,
+only the pop that empties the stack calls `onLastViewRemoved`.
 
 ## Tabs with independent stacks
 

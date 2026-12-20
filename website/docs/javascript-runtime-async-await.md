@@ -15,6 +15,9 @@ Keep it out of per-frame hot paths, do not pass promise objects between SceneGra
 
 :::
 
+This guide describes HSC 1.61.0. Check your compiler with `npx hsc --version`
+before using the newer syntax. Earlier versions support a smaller subset.
+
 ## Enable the compiler flag
 
 Enable the feature only in the Roku `hsconfig` that needs it:
@@ -43,9 +46,15 @@ still flag unsupported forms.
 }
 ```
 
+For [hosted Solid screens](./solid.md), HST reads the generated manifest
+and passes `enableAsyncAwait` to the Roku build when required. The flag
+applies to the compiler invocation. HST leaves the rest of the app's
+Promise callback timing unchanged. The [standalone packager](./solid-standalone.md)
+also enables `deferPromiseCallbacks` when it includes the async adapter.
+
 ## Start with a supported shape
 
-The Master Sample callback works unchanged when the app provides the functions it calls.
+This callback assumes the app supplies its own request and lifecycle functions.
 
 ```ts
 onMount(async () => {
@@ -76,7 +85,7 @@ async function load() {
 onMount(load);
 ```
 
-## Scheduling behavior## Scheduling behavior
+## Scheduling behavior
 
 For the documented subset, Hosanna preserves the essential observable async ordering:
 
@@ -111,7 +120,10 @@ Each render or Task interpreter owns a separate queue. Do not create a promise i
 | --- | --- |
 | Await statements | `await value;`, `const value = await source;`, `value = await source;`, `this.value = await source;`, and `return await source;` |
 | Call arguments | `use(await read())`, `combine(await first(), parse(await second()))` and calls in the statement forms above |
-| Control flow | `if` / `else if` / `else`, early returns, and `try/catch`, including awaits in catch bodies |
+| Values in expressions | Ordinary array elements such as `[1, await load()]` and branches in a variable initializer such as `const value = ready ? await read() : fallback;` |
+| Parameters | Flat object parameters such as `{ id, title: name = 'New' }` |
+| Control flow | `if` / `else if` / `else`, early returns and awaits inside `try` and `catch` with synchronous `finally` cleanup |
+| Iteration | Sequential awaits inside `for...of` and finite `async function*` producers consumed with `for await...of` |
 | Functions | Named module functions, instance methods and arrows with block or expression bodies. Each returns a promise even without an await |
 | Values | Hosanna `HsPromise` values, other supported async calls, rejected promises, and plain values |
 | Results | `then`, `catch`, and `finally` observers on the returned async-result promise |
@@ -119,20 +131,58 @@ Each render or Task interpreter owns a separate queue. Do not create a promise i
 
 The compiler also supports the existing Hosanna Promise statics, including `resolve`, `reject`, `all`, and `race`, within the normal supported API constraints.
 
+### Process pages one at a time
+
+HSC 1.61.0 can wait for each item of an array in order. An async generator
+can also yield pages as the consumer requests them. In this example,
+`loadPage` returns a promise. Breaking out of the consumer closes the iterator
+without fetching the remaining pages.
+
+```ts
+async function* pages(ids: number[]) {
+  for (const id of ids) {
+    const page = await loadPage(id);
+    yield page;
+  }
+}
+
+async function showPages(ids: number[]) {
+  for await (const page of pages(ids)) {
+    showPage(page);
+    if (page.done) break;
+  }
+}
+```
+
+A custom Roku TypeScript config needs the async iteration types. The current
+starter includes `es2018.asyncgenerator` in `compilerOptions.lib`.
+
+:::note Compiler and editor versions
+
+The ESLint 2.1.0 `no-await-expression` rule accepts async arrows and awaited
+call arguments with the opt-in enabled. It still flags some forms HSC 1.61.0
+accepts, including the loops above, conditional initializers, array elements,
+destructured parameters and `try` with `finally`. Check both tools in the
+app. Use the promise chain below if you need a form that passes both checks.
+:::
+
 ## Unsupported shapes and workarounds
 
 Unsupported forms fail compilation with a specific diagnostic rather than silently producing unsafe BrightScript.
 
 | Unsupported shape | Diagnostic | Rewrite |
 | --- | --- | --- |
-| Await in a loop or `for await` | `HS-1151` | Build a promise chain in a synchronous loop and await it afterward |
+| Await in `for`, `for...in`, `while` or `do...while` in an ordinary async function | `HS-1151` | Use `for...of` for an array |
+| `for await` over a synchronous collection | `HS-1151` | Supply an `AsyncIterable` or use ordinary `for...of` |
+| Synchronous generators or disabled async generators | `HS-1141` | Use an async generator with `enableAsyncAwait` |
+| Delegating with `yield*` | `HS-1155` | Yield each item explicitly |
 | Await in `switch` | `HS-1152` | Use `if/else` or await the selector before the switch |
-| Await in any part of a `try` with `finally` | `HS-1153` | `return load().finally(() => cleanup());` |
-| Await in a short-circuit expression, ternary or optional call | `HS-1150` | Put the await inside an `if` branch to preserve the guard |
+| Await inside the `finally` block | `HS-1153` | `return load().finally(() => cleanup());` |
+| Await in a short-circuit expression, conditional test, non-initializer ternary or optional call | `HS-1150` | Put the await inside an `if` branch to preserve the guard |
 | Await in an `if` test, arithmetic, a receiver, a spread call or another compound expression | `HS-1150` | `const value = await read(); return value + 1;` |
 | `async function () { … }` expression | `HS-1154` | Use an arrow or a named module function such as `load` above |
 | A reassigned local captured across an async arrow | `HS-1155` | Share a `const` object and update its properties |
-| Destructured parameters, declarations or catches and rest parameters in a suspending function | `HS-1155` | Accept one object or array and read its properties |
+| Nested, array or computed parameter bindings, destructured locals or catches and rest parameters in a suspending function | `HS-1155` | Accept one object or array and read its properties |
 | Shadowing, nested `var`, `__hs*` names or `roLongInteger` locals in async state | `HS-1155` | Rename locals, declare them at function scope or compute in a synchronous helper |
 | Static async methods or nested function declarations | `HS-1155` / `HS-1035` | Move the function to module scope |
 | More than 200 state-machine blocks | `HS-1156` | Split the function |
@@ -174,7 +224,7 @@ Also outside the release contract:
 
 Async-result promises queue `then`, `catch`, `finally`, and await reactions in registration order. Awaiting a legacy app-created `HsPromise` bridges its settlement into the async queue.
 
-For backward compatibility, calling `.then()` directly on a legacy `HsPromise` remains synchronous. That is an existing Hosanna behavior and differs from native JavaScript. Code that requires native Promise behavior everywhere is not a suitable pilot for this feature.
+Calling `.then()` directly on a legacy `HsPromise` remains synchronous unless `deferPromiseCallbacks` is enabled. That is an existing Hosanna behavior and differs from native JavaScript. Code that requires native Promise behavior everywhere is not a suitable pilot for this feature.
 
 ## Performance expectations
 
@@ -188,7 +238,7 @@ Before release:
 
 - scope `enableAsyncAwait` to the Roku project and keep it off elsewhere;
 - scope the ESLint override to reviewed pilot files;
-- keep each await in a supported statement or call argument;
+- check each await against the supported syntax for both tools;
 - avoid cross-interpreter promises and per-frame paths;
 - test fulfillment, rejection, and ordering on the target Roku models;
 - confirm the caller returns before each continuation runs;

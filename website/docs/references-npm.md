@@ -11,14 +11,17 @@ A Hosanna application uses npm for framework source, tools, the compiler and
 JavaScript dependencies. `package.json` declares the selected versions and
 `package-lock.json` records the resolved dependency graph.
 
+The examples below use released packages. For hosted Solid screens, the
+input-driven clock or Hermes, use [matching local builds](./workflow-local-toolchain.md).
+
 ## Distribution roles
 
 | Dependency | Distribution and role |
 | --- | --- |
 | [`@tantawowa/hosanna-ui`](https://www.npmjs.com/package/@tantawowa/hosanna-ui) 2.6.0 | Apache-2.0 framework source; `sdk:install` connects it to the application's source paths |
 | [`@tantawowa/hosanna-tools`](https://www.npmjs.com/package/@tantawowa/hosanna-tools) 5.3.2 | Project-local `hst` CLI and testing API |
-| [`@tantawowa/hosanna-eslint-plugin`](https://www.npmjs.com/package/@tantawowa/hosanna-eslint-plugin) 2.0.1 | Hosanna-specific lint rules |
-| [`@tantawowa/hosanna-supported-apis`](https://www.npmjs.com/package/@tantawowa/hosanna-supported-apis) 2.0.0 | Diagnostic and API metadata used by the toolchain |
+| [`@tantawowa/hosanna-eslint-plugin`](https://www.npmjs.com/package/@tantawowa/hosanna-eslint-plugin) 2.1.0 | Hosanna-specific lint rules |
+| [`@tantawowa/hosanna-supported-apis`](https://www.npmjs.com/package/@tantawowa/hosanna-supported-apis) 2.1.0 | Diagnostic and API metadata used by the toolchain |
 | [`@tantawowa/hsc`](https://www.npmjs.com/package/@tantawowa/hsc) 1.58.0 | Compiler launcher and matching platform executable, available without a license key |
 | Generated source | Project output under `src-generated/`; not a package to install manually |
 
@@ -57,7 +60,8 @@ and CPU. The compiler supports macOS and Linux with glibc, on x64 and arm64.
 select another framework version. Commit `package.json` and the lockfile together.
 
 Package version selection does not require `hosanna.json`. Legacy settings and overrides
-may still use that file; application presentation, build environments and run
+may still use that file. A [hosted Solid screen](./solid.md) uses it for
+`solid-entry`. Application presentation, build environments and run
 configuration have their own AppConfig, BuildConfig and HST files.
 
 ## Inspect or repair the active toolchain

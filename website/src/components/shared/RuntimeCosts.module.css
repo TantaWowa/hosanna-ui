@@ -1,0 +1,79 @@
+.chart {
+  margin: 1.5rem 0;
+  padding: 1.25rem;
+  border-radius: 12px;
+  background: var(--hos-panel);
+  border: 1px solid var(--hos-line);
+  font-size: 0.94rem;
+}
+
+.selector,
+.label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.selector {
+  flex-wrap: wrap;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--hos-line);
+}
+
+.selector strong {
+  margin-right: auto;
+}
+
+.selector button {
+  font: inherit;
+  font-weight: 600;
+  color: var(--hos-text);
+  background: var(--hos-panel-raised);
+  border: 1px solid var(--hos-line-strong);
+  padding: 0.35rem 0.85rem;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.selector button[aria-pressed='true'] {
+  background: var(--hos-purple-600);
+  color: white;
+}
+
+.selector button:focus-visible {
+  outline: 2px solid var(--hos-purple-300);
+  outline-offset: 2px;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1.5rem;
+  margin-block: 1.1rem;
+}
+
+.label {
+  margin: 0.75rem 0 0.3rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.track {
+  background: var(--hos-line);
+  border-radius: 4px;
+}
+
+.track div {
+  background: var(--hos-purple-300);
+  height: 0.5rem;
+  border-radius: inherit;
+}
+
+.metrics section:last-child .track div {
+  background: var(--hos-pink);
+}
+
+.chart figcaption {
+  color: var(--hos-text-muted);
+  font-size: 0.825rem;
+}

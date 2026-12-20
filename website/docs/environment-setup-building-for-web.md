@@ -21,6 +21,9 @@ The app and game starters' `dev` script runs `npx hst run browser dev emulator`.
 
 Existing applications may use another script name. The direct HST command works when the application supplies its browser host and configuration.
 
+See [Browser reload and preview](./workflow-fast-refresh.md) for automatic
+reload after generated screen edits and serving the built assets locally.
+
 ## Validate the simulator build
 
 ```bash

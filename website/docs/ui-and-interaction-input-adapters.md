@@ -33,6 +33,10 @@ All adapters dispatch one of the shared event types:
 
 Key phases are `start`, `repeat`, `finish`, and `cancel`. Key states are `None`, `Press`, `Release`, `LongPress`, `LongPressUpdate`, and `LongPressEnd`. A normal key tap often starts with `KeyState.None` on key down, then emits `Press` and `Release` on key up. Long press emits repeat-phase long-press events until release or cancellation.
 
+With the [input-driven Roku clock](./roku-runtimes.md#what-wakes-a-screen),
+the remote wakes the frame loop. The usual event phases still apply.
+For a hosted Solid screen, see [key routing and bubbling](./solid-api.md#focus-and-remote-input).
+
 ## Touch Coordinates
 
 Touch adapters normalize host coordinates before shared app code sees them:

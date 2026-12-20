@@ -11,7 +11,12 @@ Roku is Hosanna's deployment platform. The web simulator is the development envi
 | Environment | Purpose | Runtime |
 | --- | --- | --- |
 | Web simulator | Fast iteration, layout, state, focus and automated checks | Browser simulation of Roku behavior |
-| Roku device | Native validation and production deployment | BrightScript and SceneGraph |
+| Roku device | Native validation and production deployment | BrightScript and SceneGraph with the regular or input-driven clock |
+| Roku device with an experimental developer package | Browsing and focus tests | Hermes UI, SceneGraph and a BrightScript Task |
+
+[Compare Roku runtimes and frame clocks](../roku-runtimes.md) before changing
+the default. [SolidJS screens](../solid.md) compile to BrightScript on the
+regular Roku path.
 
 ## Development workflow
 

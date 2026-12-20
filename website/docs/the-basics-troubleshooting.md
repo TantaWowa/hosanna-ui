@@ -108,8 +108,8 @@ configuration before changing framework bootstrap code.
   `package-lock.json`. Use Tools 5.1.1 or newer for npm compiler resolution and
   doctor repair. Keep npm optional dependencies enabled.
 - For an older application, add `@tantawowa/hsc` using the compiler setup guide.
-  `hosanna.json` is optional legacy configuration, not a requirement for npm
-  applications.
+  The compiler install works without `hosanna.json`. Keep that file if you
+  use it to [register a Solid entry](./solid.md#register-the-entry).
 
 See [Compiler and Tool Setup](/hosanna-ui/docs/environment-setup-transpiler-license-and-tool-setup)
 and [Upgrading](/hosanna-ui/docs/workflow-upgrading-to-new-versions).

@@ -1,96 +1,32 @@
 ---
 id: native-development-roku-solid
-title: Roku Solid screens in Hosanna
-description: Run a standalone Roku Solid project or host a screen in BaseApp with independent tabs, FlexGrid and CollectionView row focus.
+title: Build a Solid app with tabs and shelves
+description: Add the Journey screen to BaseApp and test navigation, resource cleanup and focus restoration across tabs.
 ---
 
-# Roku Solid screens in Hosanna
+import SolidWalkthrough from '@site/src/components/shared/SolidWalkthrough';
 
-You can keep your Roku SDK imports and add Hosanna one screen at a time.
-Start with **standalone generation** if your existing app owns its Scene.
-Choose a **hosted screen** when you want BaseApp to manage launch arguments,
-navigation, input and cleanup. Both paths use HSC to emit BrightScript for
-SceneGraph 1.3. The browser emulates Roku for development.
+# Build a Solid app with tabs and shelves
 
-The hosted walkthrough opens a two-row Home collection, pushes Details, and
+This hosted walkthrough opens a two-row Home collection, pushes Details, and
 visits a Search grid. Back should return to the same card at the same scroll
 offset, even when data changes while Home is covered.
 
+## Watch the return to Home
+
+The clip starts on A15. OK opens Details, which waits for a result. Switch
+to Search and select S1. Returning to Home reveals **Result S1** on Details.
+Back restores A15 in the second visible column.
+
+<SolidWalkthrough clip="journey" title="Send a Search result to the hidden Details page, then return to card A15" />
+
 ## Install the candidate in a fresh starter
 
-This walkthrough uses **local candidate archives**. The measured run used
-Hosanna UI `2.6.3-next`, Tools `5.3.2` and the ESLint plugin `2.1.0` built
-from revision `dfce91c`. That revision includes both walkthrough files.
-To build everything below, use a clean Hosanna UI checkout containing the
-Solid Journey screen. Published packages with matching numbers can differ.
-The candidate linter recognizes the public `@hs-generated/solid/` import.
-Keep all three archives together with the app's lockfile. See
-[framework installation](./workflow-sdk-source-distribution.md) for npm SDK setup.
-
-The run used Node 24.17.0, npm 11.13.0, TypeScript 5.9.3 and `@tantawowa/hsc`
-1.61.0 under its bundled Hosanna Compiler Binary License. Run from the repository
-root in one shell.
-
-```bash
-repo="$PWD"
-proof="$(mktemp -d)"
-mkdir "$proof/packs" "$proof/scaffold"
-npm ci
-npm run monorepo:bootstrap
-node scripts/monorepo.mjs pack tools
-GITHUB_SHA="$(git rev-parse HEAD)" node scripts/monorepo.mjs build eslint-plugin
-node scripts/monorepo.mjs pack eslint-plugin
-cp artifacts/monorepo-packages/tools/*.tgz "$proof/packs/"
-cp artifacts/monorepo-packages/eslint-plugin/*.tgz "$proof/packs/"
-npm run package:source -- --out-dir "$proof/packs"
-```
-
-If you already have the three archives, start here with `proof` set to a fresh
-directory containing `packs/` and an empty `scaffold/`. For the hosted walkthrough
-put the supplied `Journey.tsx` and `JourneyScreen.ts` in `$proof/screens/`.
-You can skip the standalone section entirely.
-
-The verification install pins Sharp for comparing artwork pixels and Playwright
-for driving Edge. Omit those two test dependencies if you only run the app.
-
-```bash
-cd "$proof/scaffold"
-npm install --no-fund --no-audit ../packs/tantawowa-hosanna-tools-*.tgz
-./node_modules/.bin/hst template:create "$proof/consumer" --template app --no-install --no-git
-cd "$proof/consumer"
-npm install --no-fund --no-audit --save-dev --save-exact ../packs/*.tgz \
-  @roku-sdk/solid@2.20.0 @roku-sdk/components@2.20.0 \
-  @roku-sdk/navigation@2.20.0 @roku-sdk/rsg-ts@2.20.0 @roku-sdk/flex-grid@3.5.0 \
-  sharp@0.33.5 playwright@1.66.1
-```
-
-## Keep your standalone Scene
-
-For an existing project, use the installed CLI from the consumer directory.
-The following example uses the [RSG SDK v2.20.0](https://gitlab.com/rokudev/rsg-sdk/-/tree/v2.20.0/examples)
-baseline app. Set `sdk` to your local checkout of that tag.
-
-```bash
-npx hst generate:solid "$sdk/examples/baseline-app/src/index.ts" \
-  --project --outDir "$proof/packed-project"
-```
-
-Inspect `solid-project.json` for registered anchors, reachable modules and
-required adapters. Generation alone produces no launchable package. To build
-the unmodified baseline with a SceneGraph host and manifest, use the
-standalone build harness from the source checkout. This optional step requires
-`repo` set to that checkout's absolute path.
-
-```bash
-cd "$repo"
-SOLID_OUTPUT="$proof/standalone" node test/solid-catalog/build.mjs "$sdk" baseline-app flex-grid/helloworld
-cd "$proof/consumer"
-```
-
-The baseline ZIP displays **Baseline App / Roku RSG**. Use its full path
-`"$proof/standalone/baseline-app.zip"` as the `--app-package` argument
-in the device command below. Keep your app's own packaging and required
-assets when migrating an existing project.
+Follow the [local starter setup](./workflow-local-toolchain.md) including
+the hosted Solid packages. Keep the shell open and start in
+`$proof/consumer`. To try a smaller example first, see the
+[Solid counter](./solid.md#add-a-counter-to-baseapp). For an app that owns
+its own Scene, see [Run a standalone Roku Solid app](./solid-standalone.md).
 
 ## Add a hosted screen
 
@@ -99,13 +35,8 @@ only the two authored files from the rig. The SDK supplies the runtime.
 
 ```bash
 mkdir -p solid
-if test -d "$proof/screens"; then
-  cp "$proof/screens/Journey.tsx" solid/
-  cp "$proof/screens/JourneyScreen.ts" src/app/
-else
-  cp "$repo/rigs/solid/Journey.tsx" solid/
-  cp "$repo/rigs/src/hosanna-ui-examples/rigs/solid/JourneyScreen.ts" src/app/
-fi
+cp "$repo/rigs/solid/Journey.tsx" solid/
+cp "$repo/rigs/src/hosanna-ui-examples/rigs/solid/JourneyScreen.ts" src/app/
 printf '%s\n' '{"solid-entry": "solid/Journey.tsx"}' > hosanna.json
 ```
 
@@ -149,55 +80,26 @@ inside `hosanna-ui` and `hosanna-tools` respectively. Check
 `node_modules/@tantawowa/hosanna-ui/dist-manifest.json` for the source commit.
 Running `npm ci` again requires another `npm run setup`.
 
-## Choose the controls
+## How the screens fit together
 
-`Journey.tsx` keeps named imports from `@roku-sdk/solid`, `@roku-sdk/navigation`
-and `@roku-sdk/flex-grid`. Its host, `JourneyScreen.ts`, imports `Journey` from
-`@hs-generated/solid/Journey`. Keep app services and Hosanna calls in this
-TypeScript host.
+The TSX in `Journey.tsx` defines the tab bar, Home cells, Details request and
+Search grid. The TypeScript host imports `Journey` from
+`@hs-generated/solid/Journey` and connects those components to BaseApp.
 
-| Need | Use |
-| --- | --- |
-| Present a screen | `SolidScreen({ component })` from `@hs-src/hosanna-solid/SolidScreen`. The component receives `launchArgs`, `onKey` and `dismiss`. Return `true` to consume a key, `false` to pass it on. |
-| Independent histories | `mountSolidTabs` from `@hs-src/hosanna-solid/SolidTabs`. Give each `{ id, screen }` a unique nonempty ID. The optional `tabBar` receives `selectedTab()` and `selectTab(id)`. With `skipFocusOnTabChange: true`, switching leaves focus in the bar until Down. |
-| Details above Home | Read `ScreenControllerContext` with `useContext` inside the tab. `pushScreen` covers the current page, `popScreen` reveals it, `setScreen` replaces the top and `resetScreen` clears history. Back pops the active stack first. |
-| Native Home rows | Pass the data source and cell templates to `mountSolidCollection` from `@hs-src/hosanna-solid/SolidCollectionView`. Use `withSolidRowFocus` from the same module on each row's settings. |
-| Standard Search grid | Keep `defineFlexGrid` or `createFlexGrid`, a stable `focusId` and `getCellComponent`. Use `declineUnhandledNavigation` to let Up reach the bar at the top edge. Return `true` when `onItemSelected` handles OK. |
+- [`SolidScreen` and `mountSolidTabs`](./solid-api.md) keep a separate
+  history for Home and Search. Down enters the selected tab. Back pops
+  Details before closing the outer screen.
+- Home uses [`mountSolidCollection` and `withSolidRowFocus`](./solid-collections.md)
+  with hybrid movement and previous-item entry. Search uses
+  [FlexGrid](./solid-collections.md#hosted-flexgrid) with
+  `declineUnhandledNavigation` so Up can return to the tab bar.
+- Details uses [`createResource`](./solid-api.md#load-data-with-createresource).
+  Search can complete the request while Details is hidden. When Details
+  closes early, cleanup resolves the request with `undefined` so the suspended
+  load can finish. Dropping the resolver would leave the promise pending.
 
-For a native row, the host applies `withSolidRowFocus(settings, { animation: 'hybrid', entry: 'previous' })`.
-Hybrid also accepts `leadingEdge`. Floating accepts `previous` or `closest`.
-Omit the options to preserve existing settings. Set vertical movement separately
-on the collection with `verticalFocusAnimationType: VerticalFocusAnimationType.Hybrid`.
-
-Tabs supply the root focus boundary when needed. A screen without tabs can
-put `ScreenControllerProvider` inside `RootFocusBoundary` and use
-`useFocusable` and `useFocusActions` to manage focus. Give `createResource`
-an app-owned request. The screen keeps its state while hidden. Use `onCleanup`
-to finish or cancel external work when it closes. In this walkthrough
-`settle()` resolves an unanswered request with `undefined` so the suspended
-load can finish. Dropping the resolver alone leaves the promise pending.
-
-To remove Solid from the starter, remove the button, imports, screen files
-and `solid-entry`, then run `npm run setup` again.
-
-### Hosted grid limits
-
-The hosted grid uses one CollectionView for movement and recycling. Supply
-`rows` or `updateRows`, resize with `setNumRows` and navigate with `jumpTo`.
-An undefined row shows loading cells. An empty array hides a loaded row.
-A pending jump waits for data unless `allowJumpOnEmpty` is set. Moving focus
-cancels the pending jump.
-
-Keep the Roku packages at 2.20.0. Use FlexGrid 3.5.0 for the walkthrough and
-3.x SDK examples. The adapter also supports FlexGrid 2.20.0. Choose fixed
-or floating axes and geometry at mount. Hosted grids reject nested grids,
-key delegates, shared pools, buffer overrides, custom strategies or plugins,
-multiple highlights, `captureKeyPress`, debug viewports, per-column widths,
-non-top alignment, `hideOnSmoothScroll`, custom easing and live geometry changes.
-
-Held directions start at 500 ms. Other `smoothScrollConfig.holdDelay` values
-produce a development warning. `msPerStep` changes the fast scroll duration.
-Check animated highlight size changes on a physical Roku.
+To remove the example, remove the button, imports, screen files and
+`solid-entry`, restore the menu layout and run `npm run setup` again.
 
 ## Run the same app twice
 
@@ -238,6 +140,12 @@ and Space for Play.
    or launch the app again and enter Home to check A0 at offset zero.
 
 ## Observed on the candidate
+
+The measured run used local packages built from revision `dfce91c` with
+Hosanna UI `2.6.3-next`, Tools `5.3.2`, ESLint plugin `2.1.0`, Node 24.17.0,
+npm 11.13.0, TypeScript 5.9.3 and HSC 1.61.0 under its bundled Hosanna
+Compiler Binary License. Verification also used Sharp 0.33.5 for artwork
+and Playwright 1.66.1 for Edge.
 
 Both the emulator and a leased **Roku Ultra 4850X, OS 16.0.4 build 853**
 restored A15 at row 0, column 15 with offset **5,712** and local x **408**
