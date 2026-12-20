@@ -111,7 +111,7 @@ export class ImageView<T extends ImageState = ImageState, R extends ISGNPoster =
       this.renderer.loadHeight = this.height;
       this.renderer.loadWidth = this.width;
       applyEffectStyle(this.renderer, this.effectStyleKey ? this.appConfig : undefined, this.effectStyleKey);
-      this.renderer.uri = this.imageUri;
+      this.nodePool.bindPosterUri(this.renderer, this.imageUri);
       addImageRetryObserver(this.renderer, this.retryCount, this.retryDelayMs, this.retryTimeoutMs);
     }
   }

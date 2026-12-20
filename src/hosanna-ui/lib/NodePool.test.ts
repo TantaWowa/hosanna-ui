@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
 import { NodePool } from './NodePool';
 import { addImageRetryObserver } from './image-retry-utils';
-import { ISGNNode } from '@hs-src/hosanna-bridge-targets/common/sg-api';
+import { ISGNNode, ISGNPoster } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { addWebGlobals } from '@hs-src/hosanna-bridge-targets/web/sg/sg-global-functions-web';
 import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
 import type { IAppConfig, INodePoolPristineDefaults, IStyleDictionary } from '../views/lib/AppConfig';
@@ -90,6 +90,59 @@ describe('NodePool', () => {
         update: vi.fn(mockSgNodeUpdate),
         Keys: vi.fn().mockReturnValue([]),
       };
+    });
+  });
+
+  describe('retained Poster bindings', () => {
+    function slide(status = 'loading', initial = 'https://example.org/slide.jpg') {
+      const poster = nodePool.get<ISGNPoster>('Poster');
+      const writes: string[] = [];
+      let uri = initial;
+      poster.loadStatus = status;
+      poster.getParent = vi.fn();
+      Object.defineProperty(poster, 'uri', {
+        configurable: true,
+        get: () => uri,
+        set: (value: string) => { writes.push(value); uri = value; },
+      });
+      return { poster, writes };
+    }
+
+    it('restores only the pending remote slide once per system cycle', () => {
+      const ready = slide('ready');
+      const next = slide();
+      next.poster.opacity = 0;
+      const local = slide('loading', 'pkg:/logo.jpg');
+      const failed = slide('failed');
+      nodePool.suspendLoadingPosters();
+      nodePool.suspendLoadingPosters();
+      expect(next.writes).toEqual(['']);
+      nodePool.resumeLoadingPosters();
+      nodePool.resumeLoadingPosters();
+      expect(next.writes).toEqual(['', 'https://example.org/slide.jpg']);
+      expect(next.poster.opacity).toBe(0);
+      for (const item of [ready, local, failed]) expect(item.writes).toEqual([]);
+    });
+
+    it('forgets an interrupted binding even when a new item also has an empty URI', () => {
+      const next = slide();
+      const other = slide();
+      nodePool.suspendLoadingPosters();
+      nodePool.bindPosterUri(next.poster, '');
+      other.poster.uri = 'https://example.org/new.jpg';
+      nodePool.resumeLoadingPosters();
+      expect(next.poster.uri).toBe('');
+      expect(other.poster.uri).toBe('https://example.org/new.jpg');
+    });
+
+    it('discards a pending URI when a pooled node changes owners', () => {
+      const next = slide();
+      nodePool.suspendLoadingPosters();
+      nodePool.release(next.poster);
+      const reused = nodePool.get<ISGNPoster>('Poster');
+      expect(reused).toBe(next.poster);
+      nodePool.resumeLoadingPosters();
+      expect(reused.uri).toBe('');
     });
   });
 

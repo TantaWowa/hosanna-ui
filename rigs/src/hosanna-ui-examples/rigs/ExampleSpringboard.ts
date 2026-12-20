@@ -182,6 +182,7 @@ import { GridRepeaterScrollViewRig } from './repeater/GridRepeaterScrollViewRig'
 import { IsInFocusChainRig } from './focus/IsInFocusChainRig';
 import { ViewFragmentFunctionsRig } from './collection-view/ViewFragmentFunctionsRig';
 import { SpringboardScreenView, ISpringboardScreenViewData } from '@hs-src/hosanna-ui/views/screens/SpringboardScreen';
+import { PosterWakeRig } from './collection-view/PosterWakeRig';
 import { PinnedHeaderWakeRig } from './collection-view/PinnedHeaderWakeRig';
 import { CollectionViewStickyRowsRig } from './collection-view/CollectionViewStickyRowsRig';
 import { MonospacedDigitsLabelRig } from './views/MonospacedDigitsLabelRig';
@@ -475,6 +476,7 @@ export class ExampleSpringboardView extends SpringboardScreenView<ExampleSpringb
           { label: 'Test Grid Scrolling', view: TestGridScrollingRig },
           { label: 'Sticky Rows', view: CollectionViewStickyRowsRig },
           { label: 'Pinned Header Wake', view: PinnedHeaderWakeRig },
+          { label: 'Poster Wake', view: PosterWakeRig },
           { label: 'Sticky Rows Vertical Floating', view: CollectionViewStickyRowsVerticalFloatingRig },
           { label: 'Sticky Rows as First Row', view: CollectionViewStickyRowsHybridLongPressRig },
           { label: 'CollectionView DSL', view: CollectionViewDSLTabRig },
