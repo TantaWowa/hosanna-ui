@@ -12,8 +12,10 @@ Build native Roku apps in TypeScript with a consistent architecture for develope
 Develop in the browser emulator for fast feedback. Use the [MCP debugger](./tools-mcp-debugger-overview.md) to let your agent inspect state, drive input and diagnose issues.
 
 A Hosanna view extends `BaseView`, declares reactive fields with `@state` and returns view structs from `getViews()`.
-You can also [write a SolidJS screen in TSX](./solid.md) or
-[run a standalone Roku Solid app](./solid-standalone.md).
+
+**[SolidJS on Roku](./solid.md)** introduces Roku’s RSG 2.0 SDK public beta.
+Try Roku’s SolidJS APIs on BrightScript with TantaWowa’s experimental polyfill
+or add a TSX screen to your Hosanna UI app.
 
 See [Roku runtimes and frame clocks](./roku-runtimes.md) to choose between
 regular and input-driven frames or try the experimental Hermes renderer.
