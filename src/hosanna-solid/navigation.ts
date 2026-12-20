@@ -4,8 +4,24 @@ import { hsInvoke, hsRead, type Child, type Props, type Read } from '@hs-src/hos
 
 type Directions = [unknown, Props][];
 type ScreenFactory = Read<Child> | null;
+export interface TransitionTransform {
+  translation?: [number, number];
+  opacity?: number;
+}
+export type NavigationTransition =
+  | 'none' | 'slide' | 'fade' | 'crossfade'
+  | { type: 'slide' | 'fade' | 'crossfade'; duration?: number }
+  | { type: 'custom'; enter: TransitionTransform; exit?: TransitionTransform; duration?: number };
+
+export interface NavigationOptions {
+  transition: Read<NavigationTransition | undefined>;
+  enabled: Read<boolean>;
+}
+
 export interface Page {
   factory: Read<Child>;
+  transition?: NavigationTransition;
+  retire?: () => void;
   cover: Read[];
   uncover: Read[];
   dispose?: () => void;
@@ -20,12 +36,13 @@ export interface ScreenStack {
   pop: () => void;
   replace: (page: Page) => void;
   reset: (page: Page) => void;
+  present?: (page: Page) => Child;
   release: () => void;
 }
 
 /** Keep native controller types on the hosted side of the standalone runtime. */
 export interface HostedNavigation<T = never> {
-  createStack: (changed: StackChanged, borrowed?: T) => ScreenStack;
+  createStack: (changed: StackChanged, borrowed?: T, options?: NavigationOptions) => ScreenStack;
   root?: (key: string, pressed: boolean) => boolean;
 }
 
@@ -369,7 +386,8 @@ export function ScreenControllerProvider(props: Props) {
   return withContext(ScreenControllerContext.key, identity, () => hsRead<Child>(props, 'children'));
 }
 
-export function createScreenController<T = never>(fallback: Read<Child>, tabController?: T, selected?: Read<boolean>, topOnly = false) {
+export function createScreenController<T = never>(fallback: Read<Child>, tabController?: T, selected?: Read<boolean>, topOnly = false,
+  transitionProps?: Props) {
   const [revision, update] = createSignal(0);
   const parentVisible = contextValue<Read<boolean>>('page-visible');
   const focusPage = tabController ? useFocusActions().setFocus : undefined;
@@ -385,14 +403,30 @@ export function createScreenController<T = never>(fallback: Read<Child>, tabCont
   };
   // The provider owns exactly one stack. Standalone anchors have no BaseApp.
   const createStack = contextValue<HostedNavigation<T>>('hosted-navigation')?.createStack;
-  const { size, at, push, pop, replace, reset, release } = createStack ? createStack(changed, tabController) : standaloneStack(changed);
+  const active = contextValue<Read<boolean>>('host-active');
+  const options = transitionProps ? {
+    transition: () => hsRead<NavigationTransition>(transitionProps, 'transition'),
+    enabled: () => hsRead(transitionProps, 'motion') !== false && (!active || active()) &&
+      (!selected || selected()) && (!parentVisible || parentVisible()),
+  } : undefined;
+  const { size, at, push, pop, replace, reset, release, present } = createStack
+    ? createStack(changed, tabController, options) : standaloneStack(changed);
   // A stale callback must never operate on a controller returned to the pool.
   const lifetime = { active: true };
   // A null entry is a real stack slot, distinct from the empty-stack fallback.
-  const pageFor = (factory?: ScreenFactory): Page => ({ factory: factory ?? fallback, cover: [], uncover: [] });
-  const pushScreen = (factory: ScreenFactory) => { if (lifetime.active) push(pageFor(factory)); };
-  const popScreen = () => { if (lifetime.active && size() > (tabController ? 1 : 0)) pop(); };
-  const setScreen = (factory: ScreenFactory) => { if (lifetime.active) replace(pageFor(factory)); };
+  const pageFor = (factory?: ScreenFactory, transition?: NavigationTransition): Page =>
+    ({ factory: factory ?? fallback, cover: [], uncover: [], transition });
+  const pushScreen = (factory: ScreenFactory, transition?: NavigationTransition) => {
+    if (lifetime.active) push(pageFor(factory, transition));
+  };
+  const popScreen = (transition?: NavigationTransition) => {
+    if (!lifetime.active || size() <= (tabController ? 1 : 0)) return;
+    if (transition) at(size() - 1)!.transition = transition;
+    pop();
+  };
+  const setScreen = (factory: ScreenFactory, transition?: NavigationTransition) => {
+    if (lifetime.active) replace(pageFor(factory, transition));
+  };
   const resetScreen = (factory?: ScreenFactory) => { if (lifetime.active) reset(pageFor(factory)); };
   const register = (event: 'cover' | 'uncover', callback: Read) => {
     if (!lifetime.active || !size()) return;
@@ -422,7 +456,11 @@ export function createScreenController<T = never>(fallback: Read<Child>, tabCont
           revision();
           return lifetime.active && size() > 0 && solidValueEqual(at(size() - 1), page);
         };
-        const shown = createMemo(() => top() && (!selected || selected()) && (!parentVisible || parentVisible()));
+        // A popped page may still supply pixels for an exit animation. End its
+        // visible interval before revealing the page beneath it.
+        const [retired, retire] = createSignal(false);
+        page.retire = () => { retire(true); };
+        const shown = createMemo(() => !retired() && top() && (!selected || selected()) && (!parentVisible || parentVisible()));
         // Pop removes the entry before cleanup and before the revision signal
         // changes. Check the stack without subscribing to other pages' changes.
         const visible = () => shown() && untrack(top);
@@ -442,7 +480,12 @@ export function createScreenController<T = never>(fallback: Read<Child>, tabCont
     // The SDK provider supports transparent panels. Declarative controllers
     // detach covered pages, keeping their roots alive for a later pop.
     const elements: Child[] = [];
-    for (let i = topOnly ? size() - 1 : 0; i < size(); i++) elements.push(renderPage(at(i)!));
+    for (let i = topOnly ? size() - 1 : 0; i < size(); i++) {
+      const page = at(i)!;
+      const element = renderPage(page);
+      if (present) elements.push(present(page));
+      else elements.push(element);
+    }
     if (focusPage) untrack(() => focusPage(at(size() - 1)));
     return elements;
   };
