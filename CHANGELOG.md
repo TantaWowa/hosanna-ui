@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.6.4] - 2026-12-20
+
+### Added
+- Host SolidJS applications on Roku with CollectionView integration, typed screens, navigation histories, tabs, and cell rendering
+- Opt-in Hermes developer builds using BrightScript Tasks on Roku
+- Opt-in input-driven frame clock for Roku performance and input handling
+- Documentation covering Solid on Roku, frame clocks, Hermes runtime, poster lifecycles, and related guides
+
+### Changed
+- Improve Roku font management to track availability per bundle directory and avoid render-thread roFileSystem access
+- Enhance poster and image lifecycle handling on Roku to preserve bindings, recover pooled assets, and restore state on resume
+
+### Fixed
+- Restore interrupted poster bindings and cancel stale slide bindings on Roku suspend/resume
+- Fix automatic reload and production preview in the Roku browser emulator
+- Preserve Solid screen history, focus routing, and row focus during navigation and re-entry on Roku
+- Resolve long timer deadlines and input clock handoff issues in the opt-in Roku clock
+
 ## [2.6.3] - 2026-12-15
 
 ### Fixed
@@ -54,6 +72,7 @@ The proprietary, closed-source Roku compiler ships separately as `@tantawowa/hsc
 - Fix Roku Audio Guide speech event registration
 - Fix Roku freeze when inserting collection items at a numeric index
 - Keep Roku emulator tasks in the installed browser context after reload
+
 
 
 
