@@ -7,9 +7,10 @@ description: Core Hosanna concepts for views, state, rendering, and platform abs
 
 # Hosanna Fundamentals
 
-Hosanna screens and components are TypeScript classes whose state is reconciled
-into platform-rendered views. The essential contract is `@view` + `BaseView` +
-`@state` + `getViews()`.
+This guide covers class-based Hosanna views. Use `@view`, `BaseView`,
+`@state` and `getViews()` to describe the UI and update it when state changes.
+You can present a [SolidJS component](./solid.md) from one of these views
+and keep its reactive state in TSX.
 
 ## A Minimal View
 

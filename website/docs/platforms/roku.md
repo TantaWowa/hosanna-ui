@@ -6,7 +6,7 @@ description: Build, sideload, debug, and package Hosanna apps for Roku.
 
 # Roku
 
-Hosanna ships Roku apps by transpiling TypeScript into BrightScript and SceneGraph components. The Roku target is the most mature device path and is the best reference target for packaging, source maps, device logs, and release automation.
+Hosanna ships Roku apps by transpiling TypeScript into BrightScript and SceneGraph components. Use the browser emulator for iteration and Roku hardware for release checks.
 
 ## Development Flow
 
@@ -19,7 +19,7 @@ Hosanna ships Roku apps by transpiling TypeScript into BrightScript and SceneGra
 ## Runtime Notes
 
 - Input flows through Roku key events into `HsInputEvent`, `FocusManager.handleInputEvent(event)`, and focused view `onInputEvent(event)` handlers.
-- Roku render-loop mode is selected at compile time with `buildFlags.ROKU_RENDER_LOOP_EVENT`. `false` uses the Timer-driven frame loop; `true` uses the event-driven main loop.
+- The starter uses a repeating timer. [Roku runtimes and frame clocks](../roku-runtimes.md) covers the input-driven option, custom host flags and [Hermes developer packages](../roku-hermes.md).
 - Native Roku services can be wrapped with typed SceneGraph interfaces or isolated in `hs_native_roku` snippets.
 - Source maps allow breakpoint debugging from TypeScript into generated BrightScript.
 - The MCP debugger and Hosanna DevTools can inspect app state, focus, logs, screenshots, and runtime trees.

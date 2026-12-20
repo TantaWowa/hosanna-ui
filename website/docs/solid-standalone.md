@@ -1,0 +1,206 @@
+---
+id: solid-standalone
+title: Run a standalone Roku Solid app
+description: Build a Roku SDK Solid example or your own TSX project into a SceneGraph 1.3 channel and run it on a Roku.
+---
+
+# Run a standalone Roku Solid app
+
+Use this path when your app owns its Scene. You can try Roku's **Baseline App**
+without creating a Hosanna app or mounting a `SolidScreen`. Hosanna Tools
+(HST) translates TSX that imports `@roku-sdk/solid` and the Hosanna compiler
+(HSC) emits BrightScript. The channel runs on SceneGraph 1.3 without a
+JavaScript engine.
+
+The standalone packager is an **experimental build script in the Hosanna UI
+source checkout**. It supplies a launcher, a development manifest and the
+Solid adapters used by the app. This launcher runs independently of the
+Hosanna UI frame clock. If you want BaseApp to handle input and navigation,
+follow the [hosted screen walkthrough](./native-development-roku-solid.md).
+
+![The catalog builder follows imports, generates TypeScript and anchor XML, compiles BrightScript and packages the Scene, launcher and assets.](/img/diagrams/solid-standalone-package.svg "diagram:solid-standalone-package")
+
+## Build the baseline
+
+Use Node 24.17.0 or newer in the 24.x series. Run these commands in one shell
+from the root of a Hosanna UI checkout containing `test/solid-catalog/build.mjs`.
+The bootstrap builds the matching Tools and the root lockfile selects HSC.
+
+```bash
+npm ci
+npm run monorepo:bootstrap
+work="$(mktemp -d)"
+sdk="$work/rsg-sdk"
+git clone --depth 1 --branch v2.20.0 https://gitlab.com/rokudev/rsg-sdk.git "$sdk"
+SOLID_OUTPUT="$work/baseline" node test/solid-catalog/build.mjs "$sdk" baseline-app
+```
+
+The script reads the [Roku SDK examples](https://gitlab.com/rokudev/rsg-sdk/-/tree/v2.20.0/examples)
+and assets directly. You can skip installing the examples' dependencies.
+Check for `Packaged baseline-app.zip` in the output.
+
+| Output in `$work/baseline` | What to look for |
+| --- | --- |
+| `baseline-app.zip` | The channel to sideload. Its manifest specifies `rsg_version=1.3`. |
+| `baseline-app.json` | The build directory, Scene name, inputs, anchors and required adapters. |
+| `baseline-app-…/` | The working directory with generated TypeScript, `hsconfig.json` and the compiled `channel/` tree. |
+
+## Launch on Roku
+
+Use a [developer-enabled Roku](./native-development-roku.md). For projects
+that compare object identity, the adapter uses
+[`roUtils.IsSameObject`](https://developer.roku.com/dev/docs/routils),
+available from Roku OS 15.0. For a shared
+device, reserve it through Device Deck first, use the leased address for
+`ROKU_IP` and release the device even if deployment fails. Supply
+`ROKU_DEVPASSWORD` through your secret store. Sideloading replaces the
+current development channel.
+
+```bash
+node packages/tools/dist/cli.js roku:run --app-package "$work/baseline/baseline-app.zip"
+```
+
+Check for **Baseline App** above **Roku RSG** in the center of the screen.
+To test focus movement, build and deploy a second example.
+
+```bash
+SOLID_OUTPUT="$work/grid" node test/solid-catalog/build.mjs "$sdk" flex-grid/helloworld
+node packages/tools/dist/cli.js roku:run --app-package "$work/grid/flex-grid-helloworld.zip"
+```
+
+Press **Right** twice, **Down** twice, then **Left**. Each new row should
+start in column zero. Run `node test/solid-catalog/build.mjs "$sdk" --list`
+to see the other targets.
+
+## Try your project
+
+If you plan to move an existing anchor into BaseApp, see the
+[migration guide](./solid-migration.md#move-an-anchor-into-baseapp).
+
+The `--app` option takes a project directory. Try it first with the baseline,
+then set `app` to your own directory. Keep the SDK checkout for its native
+components and fallback artwork.
+
+```bash
+app="$sdk/examples/baseline-app"
+out="$(mktemp -d)"
+SOLID_OUTPUT="$out" node test/solid-catalog/build.mjs "$sdk" --app "$app"
+cat "$out/external-app.json"
+```
+
+Check how your app connects its entry, anchor and Scene.
+
+- Use exactly one entry, `src/index.ts` or `src/index.tsx`. Import your anchor
+  components through relative paths under `src/`. Use named imports from
+  supported `@roku-sdk/*` packages. HST rejects external runtime imports
+  such as `solid-js` and `solid-js/web`.
+- Define the anchor with a local descriptor and implementation. In
+  `src/components/baseline-app.tsx`, the default export is
+  `defineAnchorNode(BaselineAppDescriptor, BaselineApp)`. The descriptor's
+  `componentName` gives the component its name in SceneGraph XML.
+- Keep the descriptor literal. Project mode accepts `FieldType.String`,
+  `Number`, `Boolean`, `Array` and `Object`. Numbers become SceneGraph
+  integers. Use a literal string, number or boolean for a field default.
+- Supply one XML component extending `Scene`. Place the Scene and any native
+  XML and BrightScript components in `src/compiled-components/` or
+  `pkg/components/`. In the baseline, `BaseAppScene.xml` places a
+  `<BaselineApp>` child inside the Scene.
+
+The launcher forwards launch arguments and sends `AppLaunchComplete`.
+Append `--app-launch-beacon` to the build command if your app already sends
+that beacon. Put assets in `pkg/images/`, `pkg/fonts/` and `pkg/data/`. The
+packager skips your project's build hooks and creates its own manifest.
+Review the packaged assets and manifest before testing.
+
+```bash
+node packages/tools/dist/cli.js roku:run --app-package "$out/external-app.zip"
+```
+
+## Inspect generation without packaging
+
+Use `hst generate:solid` to examine how a project will compile or integrate
+the generated files into your own build. Give each invocation a dedicated
+output directory. The output still needs HSC, the required adapters, a Scene,
+a launcher, a manifest and assets to run on a device.
+
+```bash
+node packages/tools/dist/cli.js generate:solid "$sdk/examples/baseline-app/src/index.ts" \
+  --project --outDir "$work/generated"
+cat "$work/generated/solid-project.json"
+```
+
+With `--project`, HST follows static imports and emits `app/` modules,
+`entry.ts` and XML for each anchor. Use the report to diagnose failures.
+
+| Report field | Check |
+| --- | --- |
+| `inputs`, `anchors` | Confirm the entry reaches each TSX component. Keep anchor names unique even when ignoring case. |
+| `files`, `xml` | Check the generated TypeScript list and the XML imports your package needs. |
+| `requires` | Review adapter requirements and any `unsupported:` entries. An app may launch before it reaches a missing runtime service. |
+| `transpileOptions` | For `hosanna:async`, the packager enables `enableAsyncAwait` and `deferPromiseCallbacks` and includes the promise queue and timer bridge. |
+
+### Generate one self-contained anchor
+
+Omit `--project` for the smaller single-anchor generator. It accepts a static
+tree of `group`, `layoutGroup`, `rectangle` and `label` nodes, direct field
+reads, output calls and `createEffect`. It emits `anchor.ts` and `anchor.xml`.
+Use project mode for local imports, signals, conditional children or lists.
+
+```bash
+node packages/tools/dist/cli.js generate:solid \
+  "$sdk/examples/extends-example/src/components/ts-custom-button.tsx" \
+  --outDir "$work/anchor"
+```
+
+## Check standalone SDK support
+
+Project mode provides a subset of the Roku SDK. The first two rows use
+named imports from `@roku-sdk/rsg-ts/runtime`.
+
+| Feature | What the adapter provides |
+| --- | --- |
+| Launch and input | `useLaunchConfig().launchParams()` and `useInput().inputParams()` read the same arguments, updated by the launcher on new input. Voice input has no separate accessor. |
+| Read-only device queries | Use `getDeviceInfo()` for model, OS and locale, `getAppInfo()` for manifest data, `getAppMemoryMonitor()` for channel memory and `getHdmiStatus()` for connection and HDCP information. The memory and HDMI event hooks are unavailable. |
+| Playback | `Video` and `Audio` from `@roku-sdk/components` expose control methods such as `play()`, `pause()`, `resume()` and `stop()` through a ref. `seekTo` takes seconds. `onPosition` and `onDuration` report milliseconds. |
+| Async work | A one-shot SceneGraph Timer resumes pending promises. The fetch adapter reads `pkg:/` files and HTTPS GET responses as text on a Task. Keep other blocking work in a Task. |
+
+### Navigation, grids and libraries
+
+| Roku SDK module | Standalone behavior |
+| --- | --- |
+| `@roku-sdk/navigation` | `ScreenControllerProvider` keeps a local stack. [Screen commands](./solid-api.md#screencontrollercontext) retain Back history when replacing the top page. The standalone `useModal()` supplies `isOpen`, `focusId`, `open` and `close`. |
+| `@roku-sdk/flex-grid` | `createFlexGrid` and `defineFlexGrid` use the standalone grid. Its handle supports `jumpTo`, `updateRows`, `setNumRows`, `setRowHeights`, `resetRowPosition`, `focusedRow` and `focusedCol`. Held keys repeat discrete steps. [Hosted grids](./solid-collections.md#hosted-flexgrid) use different options. |
+| `@roku-sdk/slideshow` | Use `createSlideshow` for an eager strip. The `/virtual` and `/pooled` entry points provide `createVirtualSlideshow` and `createPooledSlideshow`. The pooled adapter selects the template from the first item. |
+| `@roku-sdk/runtime/component-library` and `@roku-sdk/rsg-ts` | Use `getComponentLibraryFactory` to load a library and observe its status, then `getDCLComponent` to render its component. Install the [component library](./native-development-roku-component-libraries.md) before the host. |
+
+### Check for unsupported imports
+
+For a concrete compatibility check, inspect the Runtime Showcase report.
+
+```bash
+SOLID_OUTPUT="$work/runtime" node test/solid-catalog/build.mjs "$sdk" runtime-showcase
+grep 'unsupported:' "$work/runtime/runtime-showcase.json"
+```
+
+This example builds even though the report lists `unsupported:getRegistry`
+and `unsupported:useLifecycle`, among others. Some getters throw when called
+and some hooks return no events. Test every route your app needs.
+
+If your Scene removes a project anchor early, call
+`node.callFunc("hsDisposeAnchor")` on that anchor to release its observers
+and stop its async bridge.
+
+### Custom SceneGraph hosts
+
+The project generator calls
+<a href="/hosanna-ui/api/functions/Solid.hsMount.html" data-noBrokenLinkCheck>hsMount</a>
+from `@hs-src/hosanna-solid/bindings` for each anchor. If you manage your
+own host, `hsMount(host, component, inputs, outputs)` creates a reactive
+root, observes input fields, exposes output callbacks and attaches the
+returned children. Each field descriptor has a `name`, a SceneGraph
+`type` and an optional `initial` value. Save the returned function and call
+it when removing the component to detach children and release observers.
+Generated anchors already do this in `hsDisposeAnchor`.
+
+See [Solid support](./solid.md) to compare integration paths and the
+[Solid API reference](./solid-api.md) for supported imports.

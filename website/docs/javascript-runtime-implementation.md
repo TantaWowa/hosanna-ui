@@ -7,9 +7,14 @@ description: Understand how Hosanna compiles TypeScript for Roku, supplies JavaS
 
 # JavaScript Runtime Implementation
 
-Roku does not execute JavaScript. For a Roku build, the Hosanna Compiler
+For the standard Roku runtime, the Hosanna Compiler
 transforms the application's TypeScript into BrightScript and supplies runtime
 helpers for JavaScript behavior that BrightScript does not provide directly.
+
+This page applies to HSC output, including [Solid screens](./solid.md).
+The [runtime guide](./roku-runtimes.md) explains frame scheduling and the
+experimental [Hermes developer build](./roku-hermes.md), which runs a
+JavaScript UI on a Roku device.
 
 The browser simulator executes JavaScript with implementations of the Roku
 contracts. Application code must satisfy TypeScript and Roku compiler/linter

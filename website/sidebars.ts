@@ -26,9 +26,20 @@ const sidebars: SidebarsConfig = {
     ],
     'Roku development': [
       'platforms/platforms-overview',
+      'roku-runtimes',
+      'roku-hermes',
       'platforms/platforms-roku-simulator-runtime',
       'platforms/platforms-roku',
       'platforms/platforms-web',
+    ],
+    'SolidJS on Roku': [
+      'solid',
+      'solid-standalone',
+      'solid-api',
+      'solid-collections',
+      'native-development-roku-solid',
+      'solid-migration',
+      'solid-contributing',
     ],
     Workflow: [
       'workflow-running-on-device',
@@ -37,6 +48,7 @@ const sidebars: SidebarsConfig = {
       'workflow-using-native-libraries',
       'workflow-upgrading-to-new-versions', //ruslan to write
       'workflow-sdk-source-distribution',
+      'workflow-local-toolchain',
     ],
     'UI and Interaction': [
       {
@@ -215,7 +227,7 @@ const sidebars: SidebarsConfig = {
         ],
       },
     ],
-    Performance: ['performance-overview', 'performance-optimizing-lists', 'performance-optimizing-memory'],
+    Performance: ['performance-overview', 'roku-runtime-performance', 'performance-optimizing-lists', 'performance-optimizing-memory'],
     'Hosanna Game': [
       'hosanna-game-hs2d',
       {
@@ -302,7 +314,7 @@ const sidebars: SidebarsConfig = {
         ],
       },
     ],
-    'Javascript Runtime': [
+    'JavaScript Runtime': [
       'javascript-runtime-implementation',
       'javascript-runtime-conditional-compilation',
       'javascript-runtime-async-function-pointers',
@@ -314,7 +326,6 @@ const sidebars: SidebarsConfig = {
     ],
     'Native Development': [
       'native-development-roku',
-      'native-development-roku-solid',
       'native-development-roku-component-libraries',
       'native-development-roku-code-libraries',
     ],

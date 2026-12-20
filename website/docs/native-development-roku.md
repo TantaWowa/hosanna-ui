@@ -9,7 +9,7 @@ description: Build, deploy, diagnose, and package a Hosanna Roku app.
 
 Use the Roku-shaped browser runtime for fast shared UI work, then validate on physical Roku hardware. The browser renderer cannot reproduce SceneGraph execution, device networking, memory pressure, packaging, or firmware behavior.
 
-If your app uses the Roku RSG SDK, see [Roku Solid screens in Hosanna](./native-development-roku-solid.md) for standalone generation, hosted screens, tabs and collection focus.
+If you use the Roku RSG SDK, [choose a Solid workflow](./solid.md) for a standalone Scene or a hosted screen.
 
 ## Prerequisites
 
@@ -131,7 +131,11 @@ sub Main(launchArgs as object)
 end sub
 ```
 
-`buildFlags.ROKU_RENDER_LOOP_EVENT` selects the timer-driven or event-driven generated loop at compile time. If the same TypeScript also runs in Vite, define the matching `__ROKU_RENDER_LOOP_EVENT__` value there so browser and Roku builds do not compile different assumptions accidentally.
+Leave `ROKU_RENDER_LOOP_MAIN_THREAD` and `ROKU_RENDER_LOOP_EVENT` set to
+`false` in the compiler project's `buildFlags` for the standard timer loop.
+The [input-driven clock](./roku-runtimes.md#enable-the-input-driven-clock)
+also uses that loop. The [Hermes developer package](./roku-hermes.md)
+stages a separate renderer from a regular timer-driven build.
 
 ## Logs and Source Maps
 

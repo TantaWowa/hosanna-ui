@@ -19,7 +19,9 @@ Preserve local framework edits before migration and stop using retired install s
 
 For an old compiler installation, add `@tantawowa/hsc` as an npm development
 dependency. Remove compiler-key secrets and activation commands from setup and
-CI. `hosanna.json` is optional legacy configuration; its fields do not select an npm application's compiler version.
+CI. The npm lockfile selects the compiler version. If the app uses
+[hosted Solid](./solid.md#register-the-entry), keep its `solid-entry` setting
+in `hosanna.json` for the generator.
 
 ## Upgrade npm packages
 

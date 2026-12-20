@@ -11,6 +11,10 @@ import SnippetViewer from '@site/src/components/shared/SnippetViewer';
 
 `CollectionView` is Hosanna's large-list surface. It virtualizes rows and cells, recycles view instances, and keeps focus state stable while data changes. Use it for rails, grids, tabbed rows, EPG-style rows, and any list that can grow or load dynamically.
 
+For a hosted TSX screen, [Solid cells, row focus and FlexGrid](../solid-collections.md)
+explains how to keep CollectionView in charge of focus and recycling while
+rendering cells with Solid components.
+
 ## Choosing Between Repeater, ScrollView, and CollectionView
 
 | Content | Use |
@@ -130,7 +134,7 @@ See [Safe Areas and Edge-to-Edge Screens](/hosanna-ui/docs/ui-and-interaction-sa
 
 ## Learn More
 
-- CollectionView API: <a href="/hosanna-ui/api/modules/hosanna_list.CollectionView.html" target="_blank" rel="noopener noreferrer">API</a>
+- <a href="/hosanna-ui/api/modules/Views_List.CollectionView.html" target="_blank" rel="noopener noreferrer">CollectionView API</a>
 - Styles and AppConfig: <a href="/hosanna-ui/docs/ui-and-interaction-style">guide</a>
 - Roku Simulator Display and Input: <a href="/hosanna-ui/docs/web-expression-dpi-touch-input">guide</a>
 - Safe Areas and Edge-to-Edge Screens: <a href="/hosanna-ui/docs/ui-and-interaction-safe-areas">guide</a>

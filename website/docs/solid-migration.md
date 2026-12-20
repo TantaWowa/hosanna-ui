@@ -1,0 +1,192 @@
+---
+id: solid-migration
+title: Migrate a Roku Solid app or screen
+description: Keep an existing Roku SDK Scene or move one TSX component into a Hosanna app while preserving the current navigation stack and Back behavior.
+---
+
+# Migrate a Roku Solid app or screen
+
+Start with one route you can repeat in the original app. Record the selected
+item, the screen it opens and where Back returns. Choose the migration path
+based on which app should own that route.
+
+| Starting point | First change | What stays in place |
+| --- | --- | --- |
+| A Roku SDK Solid app with its own Scene | [Try a standalone build](#keep-your-roku-scene) | The Scene, anchor descriptors, field bindings and TSX modules |
+| A Roku SDK component you want to use in BaseApp | [Extract a named component](#move-an-anchor-into-baseapp) | Its SceneGraph JSX and supported Solid primitives |
+| An existing Hosanna app | [Present one Solid screen](#add-one-screen-to-an-existing-hosanna-app) | The app's launch path, navigation stack, tabs and services |
+
+Both paths are experimental and compile to BrightScript for SceneGraph 1.3.
+When adding a screen to BaseApp, you can keep its
+[current Roku clock](./roku-runtimes.md).
+
+## Keep your Roku Scene
+
+Follow [Build the baseline](./solid-standalone.md#build-the-baseline) to prepare
+the matching tools and Roku SDK checkout. From the Hosanna UI root, set
+`app` to the directory containing your app's `src/` and `pkg/`. Keep the
+original build available for comparison.
+
+```bash
+app="/path/to/your-roku-app"
+out="$(mktemp -d)"
+SOLID_OUTPUT="$out" node test/solid-catalog/build.mjs "$sdk" --app "$app"
+cat "$out/external-app.json"
+```
+
+The packager expects one entry (`src/index.ts` or `src/index.tsx`) and one
+XML Scene. Check that the report lists each expected anchor and its inputs.
+Review any `unsupported:` entries under `requires` before exercising routes
+that need those services. If your app already sends `AppLaunchComplete`,
+append `--app-launch-beacon` to the build command.
+
+The script supplies its own launcher and development manifest and skips
+your project's build hooks. Compare the ZIP's assets, native components
+and manifest with your original package. Then
+[launch the standalone ZIP](./solid-standalone.md#launch-on-roku) using
+`"$out/external-app.zip"` and repeat your route. If the existing Scene
+meets your needs, you can stop here.
+
+## Move an anchor into BaseApp
+
+A standalone Scene might supply a synopsis through an XML field. In this
+example the anchor reads `inputs.synopsis` whenever the field changes.
+
+```tsx
+import { defineAnchorNode, FieldType, type AnchorNodeImplementation } from '@roku-sdk/rsg-ts';
+
+const descriptor = {
+  componentName: 'StoryInfo',
+  extends: 'Group',
+  inputFields: { synopsis: FieldType.String('') },
+  outputFields: {},
+};
+
+const StoryInfo: AnchorNodeImplementation<typeof descriptor> = inputs => (
+  <label width={1480} height={480} wrap={true} text={inputs.synopsis} />
+);
+
+export default defineAnchorNode(descriptor, StoryInfo);
+```
+
+For a hosted screen, leave the descriptor and registration in the original
+app. Put the reusable UI in `solid/StoryInfo.tsx` alongside the Hosanna
+app's `src/` folder. Export a named function with typed props. Here the
+host passes the selected story's description when it opens the screen.
+
+```tsx
+export function StoryInfo(props: { synopsis: string }) {
+  return (
+    <group>
+      <rectangle width={1920} height={1080} color="#091521" />
+      <label translation={[160, 180]} width={1480} height={480}
+        wrap={true} text={props.synopsis} />
+      <label translation={[160, 760]} text="Back to details" color="#83F2C9" />
+    </group>
+  );
+}
+```
+
+The string prop is a snapshot of the selection. If data can change while
+the screen is open, pass a signal accessor and read it in JSX. For a larger
+component, check these dependencies before moving more code.
+
+| Standalone dependency | Hosted equivalent |
+| --- | --- |
+| Anchor output field | A typed callback prop supplied by the host |
+| Scene launch fields or key observer | `launchArgs` and `onKey` from [SolidScreen](./solid-api.md#solidscreen) |
+| Direct `fetch` call | An app request passed to [createResource](./solid-api.md#load-data-with-createresource) |
+| Existing FlexGrid | Review [hosted grid limits](./solid-collections.md#layout-and-limits) before moving the grid. |
+| Default imports or SDK runtime services | Use named, extensionless local imports and [supported SDK imports](./solid-api.md#where-to-import-each-api). Keep app services in the host. |
+
+## Add one screen to an existing Hosanna app
+
+Use a development copy of the app. [Build matching packages](./workflow-local-toolchain.md#build-matching-packages)
+and keep the same shell open. If you need a new Hosanna app,
+[create a starter](./workflow-local-toolchain.md#create-a-starter) with the
+hosted Solid dependencies. For an existing app, run this from its root.
+
+```bash
+npm install --save-dev --save-exact "$proof"/packs/*.tgz \
+  @roku-sdk/solid@2.20.0 @roku-sdk/components@2.20.0 @roku-sdk/navigation@2.20.0 \
+  @roku-sdk/rsg-ts@2.20.0 @roku-sdk/flex-grid@3.5.0
+```
+
+Keep the archives at paths your development lockfile can resolve.
+
+Merge `"solid-entry": "solid/StoryInfo.tsx"` into `hosanna.json`. If you
+already have an entry, import and export `StoryInfo` by name from that file
+as described in [Register the entry](./solid.md#register-the-entry).
+Run `npm run setup` in the starter. In an app without that script, use
+`npx hst sdk:install` followed by `npx hst generate:all --rootFolder ./src`.
+
+The app starter already opens Details from Home and Browse. Add a **Story**
+button there so both paths can reach the new screen. In
+`src/app/DetailsScreen.ts`, add these imports. The starter already imports
+`Key`.
+
+```ts
+import { StoryInfo } from '@hs-generated/solid/StoryInfo';
+import { SolidScreen } from '@hs-src/hosanna-solid/SolidScreen';
+```
+
+Add this method to `DetailsScreenView`. `present` pushes the Solid screen
+onto the [existing navigation stack](./ui-and-interaction-navigating-between-screens.md).
+The callback closes only that screen. It consumes the Back press so the same
+event cannot also dismiss Details.
+
+```ts
+private openStory(): void {
+  let item = findCatalogItem(this.mediaId);
+  if (!item) item = catalog[0];
+  const synopsis = item.description;
+  this.present(SolidScreen({
+    id: 'storyInfo',
+    component: ({ onKey, dismiss }) => {
+      onKey((key, pressed) => {
+        if (!pressed || key !== Key.Back) return false;
+        dismiss({ animated: false });
+        return true;
+      });
+      return StoryInfo({ synopsis });
+    },
+  }), { animated: false });
+}
+```
+
+Append this button after `detailsBack` in the `detailsActions` group. In
+`assets/meta/app.config.json`, increase `starter.detailsActions.normal.width`
+from `700` to `940` to fit three 300-unit buttons and two 20-unit gaps.
+
+```ts
+Button({ id: 'readStory', text: 'Story', styleKey: 'starter.secondaryButton' })
+  .onClick(() => this.openStory()),
+```
+
+If the new screen later grows its own [Solid tabs](./solid-api.md#mountsolidtabs),
+let the selected tab handle Back first. Keep the outer `onKey` callback
+as the fallback at the tab root.
+
+## Check the return path
+
+Run the starter's checks and launch the Roku emulator from the app folder.
+
+```bash
+npm run typecheck
+npm run lint
+npm run build:roku
+npm run dev
+```
+
+1. Open a title from Home. From **Play preview**, press **Right** twice
+   and **OK**. Check that Story shows the selected title's description.
+2. Press **Back** once. Details should still be open. Press **Back** again
+   and check the original Home selection and scroll position.
+3. Repeat from Browse with a different title. Verify the description
+   changes and the existing preview still opens from Details.
+
+To undo this trial, remove the button, method and imports, restore the
+group width and remove the Story entry or its registration. Run setup
+again to clear obsolete generated files. Keep any other Solid screens
+registered. If this was the only trial feature, restore the original
+package files and lockfile, reinstall dependencies and rerun setup.

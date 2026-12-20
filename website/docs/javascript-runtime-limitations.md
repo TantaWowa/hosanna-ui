@@ -7,7 +7,7 @@ description: The source-backed JavaScript and TypeScript constraints that apply 
 
 # JavaScript Runtime Limits
 
-Hosanna compiles TypeScript to BrightScript for Roku. The Roku app and browser simulator share application code; the compiler lowers supported JavaScript features to BrightScript and reports code it cannot preserve safely. Browser or Node.js APIs need a Roku implementation before application code can depend on them.
+This guide covers the [BrightScript runtime](./roku-runtimes.md) with HSC 1.61.0. The Roku app and browser simulator share application code; the compiler lowers supported JavaScript features to BrightScript and reports code it cannot preserve safely. Browser or Node.js APIs need a Roku implementation before application code can depend on them.
 
 Treat compiler and Hosanna ESLint diagnostics as the contract. Do not assume that an old list of supported methods is authoritative, and do not suppress an `HS-*` diagnostic until you have checked the generated BrightScript and exercised the path on a device.
 
@@ -78,13 +78,18 @@ Using a familiar JavaScript method does not prove it is available on Roku. The c
 
 Avoid copying a method table into application code or suppressing an unsupported-method diagnostic based on older documentation.
 
+HSC 1.61.0 also supports `Object.fromEntries` with an array or Map of
+key-value pairs. Use non-symbol keys. For a custom TypeScript project,
+include `es2019.object` in `compilerOptions.lib`. Older lint metadata may
+still reject the call.
+
 ### Functions and Closures
 
 BrightScript function values do not have all JavaScript closure semantics.
 
-- A closure cannot mutate a captured local. Hoist mutable state into an object or class field.
-- A closure cannot capture a variable from the expression that initializes that same variable.
-- Nested function declarations, generator functions, and `yield` are unsupported.
+- HSC 1.61.0 supports live local bindings in synchronous closures and ordinary nested synchronous functions. Earlier linters may still flag these forms.
+- For a reassigned local captured across an async arrow, store the shared value on an object as shown below.
+- Synchronous generators are unsupported. The opt-in async compiler supports finite async generators and `for await...of`.
 - IIFEs are diagnosed; extract a named function or assign an arrow function before calling it.
 - Non-arrow closures cannot reliably use `this`.
 - Function references passed across a SceneGraph Task boundary must be exported module functions. See [Async Function Pointers](/hosanna-ui/docs/javascript-runtime-async-function-pointers#define-an-exported-handler).
@@ -120,7 +125,7 @@ BrightScript's `roRegex` does not support JavaScript's Unicode (`u`) or sticky (
 
 ### Async/Await
 
-Async/await is experimental and off by default. With `enableAsyncAwait`, Roku supports async module functions, instance methods and arrow callbacks. Ordinary call arguments can include awaits, as in `setContent(JSON.parse(await res.text()))`. Loops, switches, short-circuit and conditional expressions, and `try` statements with `finally` cannot suspend.
+Async/await is experimental and off by default. With `enableAsyncAwait`, Roku supports async module functions, instance methods and arrow callbacks. Ordinary call arguments can include awaits, as in `setContent(JSON.parse(await res.text()))`. HSC 1.61.0 supports sequential awaits in `for...of`, conditional initializers, array elements and synchronous cleanup around an await. A `finally` body, a `switch` or a short-circuit expression cannot suspend.
 
 Read [Experimental Async/Await on Roku](/hosanna-ui/docs/javascript-runtime-async-await) before enabling it. Legacy direct `HsPromise.then()` calls remain synchronous for compatibility, and promises must not cross SceneGraph interpreter boundaries.
 
