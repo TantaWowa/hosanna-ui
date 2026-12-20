@@ -169,7 +169,7 @@ the app directory before using them.
 
 | Command | Purpose |
 | --- | --- |
-| `generate:all` | Generate structs and command-handler maps. With local Tools and [`solid-entry`](./solid.md#register-the-entry), also generate typed hosted screens. |
+| `generate:all` | Generate structs and command-handler maps. With local Tools and [`solid-entry`](./solid.md#register-the-entry), also generate typed hosted screens. Enable [installed packages](./solid-install.md#register-a-screen) with `solid-extensions`. |
 | `generate:solid <entry> [--project] [--outDir <path>]` | Generate one standalone anchor or follow project imports with `--project`. The default output is `src-generated/solid`. [Package the result separately](./solid-standalone.md). |
 | `generate:structs [files...]` | Generate structs for selected files or the project |
 | `generate:clean` | Remove generated output managed by HST |

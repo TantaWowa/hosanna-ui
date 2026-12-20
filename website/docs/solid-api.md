@@ -13,8 +13,11 @@ effects and page content. These experimental APIs require the matching
 [standalone path](./solid-standalone.md).
 
 The <a href="/hosanna-ui/api/modules/Solid.html" data-noBrokenLinkCheck>generated Solid reference</a>
-lists the exact Hosanna signatures. The table below distinguishes the
-TypeScript host paths from the imports allowed inside TSX.
+covers the TypeScript host. For the optional TSX components and hooks,
+[install Hosanna SolidJS](./solid-install.md) and use the
+[screen](./solid-screen.md), [navigation](./solid-navigation.md),
+[focus](./solid-focus.md), [Task](./solid-tasks.md) and
+[collection](./solid-catalog.md) guides.
 
 ## Where to import each API
 
@@ -23,12 +26,16 @@ TypeScript host paths from the imports allowed inside TSX.
 | TypeScript host under `src/` | `SolidScreen` from `@hs-src/hosanna-solid/SolidScreen` and a named component from `@hs-generated/solid/<module>`. |
 | Host with tabs | `mountSolidTabs`, `SolidTabOptions` and `SolidTabActions` from `@hs-src/hosanna-solid/SolidTabs`. |
 | Host with native rows | `mountSolidCollection`, `withSolidRowFocus` and [cell and focus types](./solid-collections.md) from `@hs-src/hosanna-solid/SolidCollectionView`. |
-| TSX entry and local components | Named imports from `@roku-sdk/solid`, `@roku-sdk/navigation` and the supported [FlexGrid modules](./solid-collections.md). Pass app services and host functions through props. |
+| TSX entry and local components | Named imports from `@roku-sdk/solid`, `@roku-sdk/navigation` and the supported [FlexGrid modules](./solid-collections.md). Pass host functions through props. |
+| Hosted TSX with extensions | Named values and types from `@tantawowa/hosanna-solid` and other [installed and enabled packages](./solid-extensions.md). Call `useService<T>(name)` for a required app service. |
+| Hosted app TSX with the Task hooks enabled | Named command enums from `@hs-generated-async/AsyncManagerCommands`. [Define the handler](./solid-tasks.md) in the app first. |
 
-Keep local modules under the directory containing the `solid-entry` file.
+Keep local implementation modules under the directory containing the
+`solid-entry` file. To share a type with the Task handler, use an app-owned
+[declaration file](./solid-tasks.md#register-the-command).
 Use extensionless imports such as `import { Card } from './Card'` and named
 exports. Hosted generation rejects default exports, namespace imports,
-re-exports from another module, `require` and dynamic imports. The generator
+direct `export { Card } from './Card'` statements, `require` and dynamic imports. The generator
 checks TSX against the installed Roku declarations, then emits typed modules
 for the host. It reports unsupported imports and type errors in the authored
 source. Put text in `<label text="Title" />` instead of a bare JSX text node.
@@ -59,7 +66,10 @@ Keep its handle and call `clearTimeout` or `clearInterval` during cleanup.
 
 These named imports are available with `@roku-sdk/solid` 2.20.0 and the
 Hosanna adapter. Use `import type` for `Component`, `Accessor`, `Setter`,
-`Signal` and `JSX`. The adapter implements a subset of SolidJS 1.x.
+`Signal` and `JSX`. In authored TSX, import these types from
+`@roku-sdk/solid`. The extension package’s own `.d.ts` files import
+`JSX` from `@roku-sdk/solid/jsx-runtime`. The adapter implements a
+subset of SolidJS 1.x.
 
 | Imports | Behavior in Hosanna |
 | --- | --- |
@@ -96,8 +106,8 @@ work that must end when the effect reruns or its owner is disposed.
 
 ### Load data with createResource
 
-Pass a request function from the host. Hosted TSX cannot call global
-`fetch`. For a component with `contentId?: string` and
+Pass a request function from the host or use a [cancellable Task resource](./solid-tasks.md)
+with the extension. Hosted TSX cannot call global `fetch`. For a component with `contentId?: string` and
 `load: (id: string) => Promise<string>` props, read the result like this.
 
 ```tsx
@@ -124,8 +134,10 @@ shows a request completing on a hidden tab and a request cancelled on Back.
 
 ## Focus and remote input
 
-Import focus tools from `@roku-sdk/navigation`. Put one `RootFocusBoundary`
-around the controls unless `mountSolidTabs` supplies it. Nest `FocusBoundary`
+With Hosanna SolidJS, [useFocus](./solid-focus.md) works inside a
+controller page, tab bar or SDK boundary. For SDK focus tools, import
+from `@roku-sdk/navigation`. Put one `RootFocusBoundary` around the controls
+unless a controller or `mountSolidTabs` supplies it. Nest `FocusBoundary`
 for a group. Use stable objects for `focusId` and pass the same object to
 the parent's `initialFocus`. Set `navigation` to `"horizontal"` or
 `"vertical"`, or use `navigationMap` to connect specific neighbors.
@@ -138,15 +150,16 @@ the parent's `initialFocus`. Set `navigation` to `"horizontal"` or
   to check whether this branch currently receives input.
 
 The focused control gets the key first. Each enclosing boundary can handle
-movement or run `onUnhandledKey`. Unhandled input reaches the screen's
-`onKey` callback and then the surrounding Hosanna view.
+movement or run `onUnhandledKey`. With the extension, active
+`useScreen().onKey` handlers run next, newest first. Unhandled input
+reaches the `SolidScreen` fallback and then the surrounding Hosanna view.
 
 ![An unhandled key passes from the focused control through enclosing focus boundaries to SolidScreen and then to Hosanna.](/img/diagrams/solid-key-routing.svg "diagram:solid-key-routing")
 
 | Handler | OK key | How to pass a key on |
 | --- | --- | --- |
 | Roku navigation key map | `OK` | Return `bubble` from `@roku-sdk/navigation`. Any other return value, including `false`, consumes the event. `onPress(fn)` calls `fn` on press and consumes the release. |
-| `SolidScreen` fallback | `'ok'` | Return `false` for each press or release that Hosanna should handle. |
+| `useScreen().onKey` and `SolidScreen` fallback | `'ok'` | Return `false` for each press or release that Hosanna should handle. |
 
 ## ScreenControllerContext
 

@@ -41,6 +41,15 @@ const sidebars: SidebarsConfig = {
       'solid-migration',
       'solid-contributing',
     ],
+    'Hosanna SolidJS': [
+      'solid-install',
+      'solid-screen',
+      'solid-navigation',
+      'solid-focus',
+      'solid-tasks',
+      'solid-catalog',
+      'solid-extensions',
+    ],
     Workflow: [
       'workflow-running-on-device',
       'workflow-white-label-apps',

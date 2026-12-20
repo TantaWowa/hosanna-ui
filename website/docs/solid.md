@@ -37,17 +37,19 @@ Hosanna’s `CollectionView` handle scrolling, focus and cell recycling.
 You land on the same card, exactly where you left it.
 
 **Hosanna Solid extensions** are TantaWowa’s own additions to Roku’s APIs.
-We’re building `@tantawowa/hosanna-solid` so you can use proven Hosanna
-features, like access to your app’s services, directly from TSX.
-The hosted examples here use the BrightScript polyfill today. We’re working
-to make the same extensions available on Roku’s Hermes runtime, too.
+With the optional `@tantawowa/hosanna-solid` package, you can open a
+details page, borrow an app service or run a background Task directly
+from TSX. [Install Hosanna SolidJS](./solid-install.md) from source to
+run the same hosted screen on BrightScript and the experimental Hermes
+renderer. The counter below still works without extensions.
 
 ## Where to start
 
-The Hosanna examples are experimental and require a **source checkout**.
+The Hosanna examples use experimental **local builds**.
 For a standalone app, the first guide builds the tools in place. For a
 hosted screen, follow the [local starter setup](./workflow-local-toolchain.md)
-including the hosted Solid dependencies.
+including the hosted Solid dependencies, or start with
+[four matching archives](./solid-install.md#start-with-four-local-archives).
 
 | I want to… | Guide |
 | --- | --- |
@@ -192,9 +194,9 @@ For a device run, follow [Building for Roku](./environment-setup-building-for-ro
 - **Missing generated import.** Check the spelling and case of `solid-entry`,
   then run `npm run setup` after changing the entry or restoring dependencies
   with `npm ci`. Fix the first TSX error before checking the generated file.
-- **Unsupported import.** Keep Hosanna services in the TypeScript host. Pass
-  callbacks into TSX as props. Check the [supported APIs](./solid-api.md)
-  and [collection options](./solid-collections.md).
+- **Unsupported import.** Pass callbacks as props or enable a package and
+  [borrow a registered service](./solid-screen.md). Check the
+  [supported APIs](./solid-api.md) and [collection options](./solid-collections.md).
 - **Unexpected async diagnostic.** When a generated screen uses async syntax,
   HST reads its report and enables [scheduled await](./javascript-runtime-async-await.md)
   for the Roku compiler invocation. A direct `hsc` invocation needs the

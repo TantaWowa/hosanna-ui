@@ -20,8 +20,9 @@ schedule while keeping the same BrightScript runtime.
 | Test a JavaScript UI on a device | Roku Hermes and SceneGraph | A JavaScript clock that wakes for input and scheduled work | [Stage a separate Hermes developer package](./roku-hermes.md) from a regular build. |
 | Iterate on layout and focus locally | The Roku browser emulator | The browser's app loop | Run `npm run dev` in the starter. [Test on Roku](./environment-setup-building-for-roku.md) for timing and device behavior. |
 
-The input-driven clock and Hermes require [matching local packages](./workflow-local-toolchain.md).
-The released UI 2.6.3 and Tools 5.3.2 packages support the regular build.
+The released UI 2.6.4 and Tools 5.3.2 packages support the regular build.
+For the input-driven clock, hosted Solid generation or Hermes, follow the
+[matching local package setup](./workflow-local-toolchain.md).
 
 [Compare CPU, memory and frame pacing](./roku-runtime-performance.md) for the
 same scrolling scenario on all three device builds.
@@ -37,6 +38,12 @@ In a [standalone Solid project](./solid-standalone.md), your Scene owns the
 app. For async projects, the standalone host uses a one-shot SceneGraph
 timer to resume queued promise callbacks. It runs independently of the
 BaseApp frame clock. Both Solid workflows run without Hermes.
+
+[Hosanna SolidJS](./solid-install.md) adds optional hooks and components
+to hosted screens. Build the regular app first, then
+[stage the same screen for Hermes](./solid-install.md#try-experimental-hermes).
+Use the same extension names on both paths. The UI changes runtime and
+the original BrightScript Task still runs background commands.
 
 ## How the regular clock works
 

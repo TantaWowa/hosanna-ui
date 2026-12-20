@@ -20,7 +20,97 @@ function reviewed(spec) {
   });
 }
 
+const extensionRevision = 'f964d6d8c8af0dff52a283c65fce4846f965eede';
+
+function hosted(spec) {
+  return reviewed({
+    category: 'Hosanna SolidJS',
+    lastVerified: '2026-12-20',
+    sourceVersion: `hosanna-ui@${extensionRevision}; hosanna-ui/packages/tools@${extensionRevision}`,
+    ...spec,
+  });
+}
+
 export const solidAndClockDiagrams = [
+  hosted({
+    id: 'solid-hosted-builds',
+    title: 'One hosted screen, two Roku builds',
+    description: 'The same generated TSX and extension bindings feed a regular BrightScript app and a separate Hermes developer build. Both use the same native Task.',
+    renderer: 'lanes',
+    docs: ['docs/solid-install.md'],
+    sources: [
+      `${tools}/generation/solid/extensions.ts`, `${tools}/generation/solid/screen.ts`,
+      `${tools}/run/hermes/stage.ts`, `${solid}/SolidScreen.ts`, `${roku}/hermes/Task.mts`,
+    ],
+    lanes: [
+      {
+        id: 'regular', title: 'BrightScript', lines: ['Regular build', 'SceneGraph 1.3'], role: 'primary',
+        steps: [
+          {title: 'Generate', lines: ['Check TSX imports and', 'link enabled packages.']},
+          {title: 'Build', lines: ['HSC compiles the app', 'and its native Task.']},
+          {title: 'Run', lines: ['BrightScript drives', 'the UI and the Task.']},
+        ],
+      },
+      {
+        id: 'stage', title: 'Hermes', lines: ['Developer build', 'SceneGraph 2.0'], role: 'secondary',
+        steps: [
+          {title: 'Reuse the build', lines: ['Start from the regular', 'app and its Task.']},
+          {title: 'Stage a copy', lines: ['Bundle the UI and', 'replace the Scene.']},
+          {title: 'Run', lines: ['Hermes drives the UI.', 'The Task stays native.']},
+        ],
+      },
+    ],
+    notes: ['Install and register extensions once. Choose the package to sideload when you test on Roku.'],
+  }),
+  hosted({
+    id: 'solid-tab-history',
+    title: 'The active tab owns the Back press',
+    description: 'Coast retains Details while City opens. Switching back reveals Details. Back then pops just that page and restores the Coast poster.',
+    renderer: 'sequence',
+    docs: ['docs/solid-navigation.md'],
+    sources: [`${solid}/controllers.ts`, `${solid}/SolidTabs.ts`, `${solid}/navigation.ts`, `${solid}/host.ts`],
+    participants: [
+      {id: 'coast', title: 'Coast', subtitle: 'First history', role: 'info'},
+      {id: 'tabs', title: 'TabController', subtitle: 'Selected tab', role: 'primary'},
+      {id: 'city', title: 'City', subtitle: 'Second history', role: 'success'},
+    ],
+    messages: [
+      {from: 'tabs', to: 'coast', label: 'Open Coast on Low tide'},
+      {from: 'coast', to: 'coast', label: 'OK pushes Details'},
+      {from: 'tabs', to: 'city', label: 'Open City on Night train'},
+      {from: 'tabs', to: 'coast', label: 'Reveal Details'},
+      {from: 'coast', to: 'coast', label: 'Back pops Details'},
+      {from: 'coast', to: 'tabs', label: 'Back at the root bubbles out', kind: 'return'},
+    ],
+    notes: ['Moving focus to the tab bar keeps the page visible. Selecting another tab hides it and keeps its history.'],
+  }),
+  hosted({
+    id: 'solid-task-replacement',
+    title: 'A new category replaces the pending request',
+    description: 'Changing the source detaches the old listener, cancels the old request and dispatches the new one. Only the current request can update Movies.',
+    renderer: 'sequence',
+    docs: ['docs/solid-tasks.md'],
+    sources: [
+      `${solid}/tasks.ts`, `${solid}/resources.ts`,
+      '../hosanna-ui/src/hosanna-ui/async/AsyncCommandHandler.ts', '../hosanna-ui/src/hosanna-ui/async/AsyncApi.ts',
+    ],
+    participants: [
+      {id: 'screen', title: 'Movies', subtitle: 'TSX screen', role: 'primary'},
+      {id: 'resource', title: 'Resource', subtitle: 'Current request', role: 'info'},
+      {id: 'worker', title: 'cinema', subtitle: 'Task pool', role: 'success'},
+    ],
+    messages: [
+      {from: 'screen', to: 'resource', label: 'Choose Storm'},
+      {from: 'resource', to: 'worker', label: 'Load Storm', kind: 'async'},
+      {from: 'screen', to: 'resource', label: 'Choose Premieres'},
+      {from: 'resource', to: 'resource', label: 'Detach listener'},
+      {from: 'resource', to: 'worker', label: 'Cancel Storm', kind: 'async'},
+      {from: 'resource', to: 'worker', label: 'Load Premieres', kind: 'async'},
+      {from: 'worker', to: 'resource', label: 'Premieres fails', kind: 'return'},
+      {from: 'resource', to: 'screen', label: 'Offer retry', kind: 'return'},
+    ],
+    notes: ['A running Task may finish after cancellation. Its late result cannot replace the current category.'],
+  }),
   reviewed({
     id: 'solid-integration-paths',
     category: 'SolidJS',
