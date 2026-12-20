@@ -1,5 +1,5 @@
 import type { ISGNNode } from '@hs-src/hosanna-bridge-targets/common/sg-api';
-import { batch, contextValue, createEffect, createRoot, createSignal, onCleanup, solidValueEqual, untrack, withContext } from '@hs-src/hosanna-solid/solid';
+import { batch, contextValue, createEffect, createMemo, createRoot, createSignal, onCleanup, solidValueEqual, untrack, withContext } from '@hs-src/hosanna-solid/solid';
 import { hsInvoke, hsRead, type Child, type Props, type Read } from '@hs-src/hosanna-solid/properties';
 
 type Directions = [unknown, Props][];
@@ -422,9 +422,10 @@ export function createScreenController<T = never>(fallback: Read<Child>, tabCont
           revision();
           return lifetime.active && size() > 0 && solidValueEqual(at(size() - 1), page);
         };
+        const shown = createMemo(() => top() && (!selected || selected()) && (!parentVisible || parentVisible()));
         // Pop removes the entry before cleanup and before the revision signal
-        // changes. Commands in a cleanup must check the current stack directly.
-        const visible = () => top() && (!selected || selected()) && (!parentVisible || parentVisible());
+        // changes. Check the stack without subscribing to other pages' changes.
+        const visible = () => shown() && untrack(top);
         const content = () => withContext('page-visible', visible, render);
         if (!tabController) return content();
         // Each page keeps its own focus path while covered or on a hidden tab.
