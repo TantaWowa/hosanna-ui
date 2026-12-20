@@ -1,5 +1,5 @@
-import { AsyncCommand, type AsyncCommandEventCallback, IAsyncCommand, IAsyncEvent, AsyncCommandState } from './AsyncApi';
-import { AsyncEventType } from './AsyncApi';
+import { AsyncCommand, IAsyncCommand, IAsyncEvent, AsyncCommandState } from './AsyncApi';
+import { type AsyncCommandEventCallback, AsyncEventType } from './AsyncApi';
 import { PlatformType } from '@hs-src/hosanna-bridge-core/api';
 import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
 import { IROSGNodeEvent, ISGNTask, TaskControl } from '@hs-src/hosanna-bridge-targets/common/sg-api';
