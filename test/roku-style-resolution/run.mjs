@@ -6,10 +6,10 @@ import path from 'node:path';
 import { materializeContractRigRuntime } from '../rigs/runner/materialize-runtime.mjs';
 import { verifyBuildsInRuntime } from '../rigs/runner/verify-builds.mjs';
 
-const counts = { control: 10500, cards: 350, urls: 175, pins: 40 };
-// Relative to a fixed native copy loop in this process. Device milliseconds
+const counts = { control: 1800, cards: 350, urls: 175, pins: 40 };
+// Relative to a fixed recursive copy in this process. Device milliseconds
 // are not portable to the simulator or between shared CI runners.
-const limits = { cards: 0.67, urls: 0.40, pins: 1.00 };
+const limits = { cards: 1.12, urls: 0.68, pins: 1.65 };
 
 function verifyOutput({ control, cards, urls, pins }) {
   const input = control.result;
@@ -94,6 +94,9 @@ async function runBenchmark(runtimeRoot) {
     const samples = output.split(/\r?\n/).filter(line => line.startsWith('STYLE ')).map(line => JSON.parse(line.slice(6)));
     if (samples.length !== 10) console.error(output);
     const { report, failures } = evaluateSamples(samples);
+    for (const name of Object.keys(counts)) {
+      console.log(name + ' rounds (ms): ' + samples.map(sample => sample[name].ms).join(', '));
+    }
     console.log(report);
     if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, report);
     assert.equal(failures.length, 0, 'Style resolution exceeded its performance budget for ' + failures.join(', '));

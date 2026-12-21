@@ -10,8 +10,8 @@ function rounds() {
   }
   return Array.from({ length: 10 }, (_, round) => ({
     round,
-    control: { count: 10500, ms: 200, unchanged: true, result: card('start') },
-    cards: { count: 350, ms: 100, unchanged: true, result: card('left') },
+    control: { count: 1800, ms: 120, unchanged: true, result: card('start') },
+    cards: { count: 350, ms: 106, unchanged: true, result: card('left') },
     urls: { count: 175, ms: 60, unchanged: true, result: {
       hero: 'https://cdn/a-en.png', a: 'pkg:/b-en.avif', b: '//cdn/-en/a-en.jpg', c: '/js/ui-en.png',
       d: 'HTTP://a/a-en', e: 'user@locale.com', f: 'text@locale',
@@ -46,6 +46,7 @@ test('short, duplicated, invalid, or incorrect style samples cannot pass as fast
   for (const change of [
     row => { row.round = 1; },
     row => { row.control.ms = 0; },
+    row => { row.control.unchanged = false; },
     row => { row.cards.count--; },
     row => { row.urls.unchanged = false; },
     row => { row.cards.result.child.horizontalAlignment = 'start'; },
