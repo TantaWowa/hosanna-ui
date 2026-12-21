@@ -1,0 +1,7 @@
+{
+  "name": "@tantawowa/roku-style-resolution-test",
+  "private": true,
+  "dependencies": {
+    "brs-node": "2.7.3"
+  }
+}

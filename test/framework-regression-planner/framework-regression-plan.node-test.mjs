@@ -122,11 +122,34 @@ test('root npm compiler dependency changes select both production builds without
   }
 });
 
-test('disposable host dependency changes select both production builds without unrelated runtime suites', () => {
+test('disposable host compiler dependencies select both builds and the compiled style benchmark', () => {
   for (const file of ['test/rigs/package.json', 'test/rigs/package-lock.json']) {
     assert.deepEqual(suiteIds([file]), [
-      'private-rig-contracts', 'web-production-build', 'roku-production-build',
+      'private-rig-contracts', 'web-production-build', 'roku-production-build', 'roku-style-resolution',
     ], file);
+  }
+});
+
+test('style inputs select the production rig before the benchmark even on fast PRs', () => {
+  for (const file of [
+    'src/hosanna-ui/views/lib/AppConfig.ts',
+    'src/hosanna-ui/views/lib/utils.ts',
+    'src/hosanna-ui/lib/fragment-constraint-datamap-split.ts',
+    'rigs/platforms/hsconfig-roku.prod.json',
+    'test/roku-style-resolution/benchmark.brs',
+    'test/roku-style-resolution/run.mjs',
+    'test/roku-style-resolution/package-lock.json',
+  ]) {
+    const plan = createFrameworkRegressionPlan([file], { fast: true });
+    const outputs = createGitHubOutputs(plan);
+    assert.equal(outputs.roku_style_resolution, 'true', file);
+    assert.match(outputs.contract_suite_ids, /roku-production-build,roku-style-resolution/, file);
+    assert.deepEqual(createExecutionCommands(filterFrameworkRegressionPlan(plan, ['roku-style-resolution'])), [
+      ['node', 'test/roku-style-resolution/run.mjs'],
+    ]);
+  }
+  for (const file of ['src/hosanna-ui/views/lib/BaseView.ts', 'test/roku-style-resolution/README.md', 'rigs/platforms/web/main.ts']) {
+    assert.equal(createGitHubOutputs(createFrameworkRegressionPlan([file])).roku_style_resolution, 'false', file);
   }
 });
 
@@ -211,6 +234,7 @@ test('full mode selects every independent regression job', () => {
     'rig-unit-tests',
     'web-production-build',
     'roku-production-build',
+    'roku-style-resolution',
     'browser-semantic-journeys',
     'collection-view-runtime-contracts',
     'fragment-constraint-performance',

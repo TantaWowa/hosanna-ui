@@ -167,6 +167,25 @@ describe('deepEqual', () => {
 });
 
 describe('constraint inline utils', () => {
+  it('trims plain argument lists without discarding empty positions', () => {
+    expect(splitConstraintArgs('')).toEqual(['']);
+    expect(splitConstraintArgs(', a , ,b,')).toEqual(['', 'a', '', 'b', '']);
+    expect(splitConstraintArgs('left, cell.right, -4, 0.25')).toEqual(['left', 'cell.right', '-4', '0.25']);
+  });
+
+  it('keeps embedded commas in quoted strings and nested options', () => {
+    expect(splitConstraintArgs(`'a,b', "x,y", { inset: { x: 3, y: 4 }, min: 1 }`)).toEqual([
+      "'a,b'", '"x,y"', '{ inset: { x: 3, y: 4 }, min: 1 }',
+    ]);
+    expect(splitConstraintArgs("'a,b")).toEqual(["'a,b"]);
+  });
+
+  it('parses numeric arguments repeatedly and respects quoted values', () => {
+    expect(['0', '-3', '.5', '-.25', "'-3'", '"7"', '1e3', '10px', '1.', '', '4'].map(parseConstraintArg)).toEqual([
+      0, -3, 0.5, -0.25, '-3', '7', '1e3', '10px', '1.', '', 4,
+    ]);
+  });
+
   it('keeps final options objects together when splitting inline args', () => {
     expect(splitConstraintArgs('left, cell.right, 0, 40, { priority: 100, min: 120, max: 520 }')).toEqual([
       'left',

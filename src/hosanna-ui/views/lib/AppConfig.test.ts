@@ -214,6 +214,127 @@ describe('AppConfig Tests', () => {
     });
   });
 
+  describe('recursive style resolution on Roku', () => {
+    beforeEach(() => {
+      (globalThis as typeof globalThis & { __ROKU__?: boolean }).__ROKU__ = true;
+    });
+
+    it('limits helper calls across 350 uncached cards and reuses a cached result', () => {
+      const card = {
+        id: 'Card', width: 720, height: 640, focusable: true, title: 'Featured', horizontalAlignment: 'start',
+        palette: ['#222222', '#d0d0d0', '#ffeecc'],
+        child: {
+          title: 'More', width: 400, height: 80, enabled: true, font: 'Large',
+          horizontalAlignment: 'start', textColor: '#222222',
+        },
+      };
+      const count = 350;
+      const styles: IStyleDictionary = {};
+      for (let i = 0; i < count; i++) styles['card' + i] = card;
+      appConfig.setConfig(styles);
+
+      // Use operation counts so host speed and test runner load cannot mask a regression.
+      const helpers = appConfig as unknown as {
+        resolveLogicalStyleValue(value: string, key: string): string;
+        isExactComputedReference(value: string): boolean;
+        isConstraintBinding(value: unknown): boolean;
+        substituteLocaleInString(value: IStyle): IStyle;
+        replaceLocaleInUrl(value: string): string;
+      };
+      const logical = vi.spyOn(helpers, 'resolveLogicalStyleValue');
+      const computed = vi.spyOn(helpers, 'isExactComputedReference');
+      const constraint = vi.spyOn(helpers, 'isConstraintBinding');
+      const locale = vi.spyOn(helpers, 'substituteLocaleInString');
+      const url = vi.spyOn(helpers, 'replaceLocaleInUrl');
+      const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
+      try {
+        const results = [];
+        for (let i = 0; i < count; i++) results.push(appConfig.get<typeof card>('card' + i)!);
+        expect(results.every(c => c.horizontalAlignment === 'left' && c.child.horizontalAlignment === 'left')).toBe(true);
+        expect(appConfig.get('card' + (count - 1))).toBe(results[count - 1]);
+        expect(logical.mock.calls.length).toBeLessThanOrEqual(count * 2);
+        expect(computed).not.toHaveBeenCalled();
+        expect(constraint).not.toHaveBeenCalled();
+        expect(locale).not.toHaveBeenCalled();
+        expect(url).not.toHaveBeenCalled();
+
+        results[0].child.title = 'Changed';
+        results[0].palette[0] = 'Changed';
+        expect(results[1].child.title).toBe('More');
+        expect(card.child.title).toBe('More');
+        expect(results[1].palette[0]).toBe('#222222');
+        expect(card.palette[0]).toBe('#222222');
+        expect(card.child.horizontalAlignment).toBe('start');
+      } finally {
+        debug.mockRestore();
+        logical.mockRestore();
+        computed.mockRestore();
+        constraint.mockRestore();
+        locale.mockRestore();
+        url.mockRestore();
+      }
+    });
+
+    it('keeps explicit nulls and case-distinct keys when adjacent bindings consume their fields', () => {
+      const view = {
+        id: 'title', a: '${data.title}', b: 'computed.width', c: 'computed._nested-1',
+        text: 'computed.', Title: 'start', title: 'end', optional: null, translation: ['computed.dx', 8],
+      };
+      appConfig.setConfig({ cell: { $supportsDataMap: true, views: [view] } });
+      const cell = appConfig.get<JsonData>('cell')!;
+      expect(cell.views[0]).toStrictEqual({
+        id: 'title', text: 'computed.', Title: 'start', title: 'end', optional: null, translation: [0, 8],
+      });
+      expect(cell._dataMap.data.title).toEqual({ a: 'title' });
+      expect(cell._dataMap.view.title).toEqual({ b: 'computed.width', c: 'computed._nested-1', 'translation.0': 'computed.dx' });
+      expect(view.a).toBe('${data.title}');
+      expect(view.translation).toEqual(['computed.dx', 8]);
+    });
+
+    it('collects callback bindings on the copy without mutating the source', () => {
+      const card = { title: '$(titleChanged)', width: 300, color: '$(colorChanged)' };
+      appConfig.setConfig({ card });
+      expect(appConfig.get('card')).toEqual({
+        width: 300, observe: { title: 'titleChanged', color: 'colorChanged' },
+      });
+      expect(card).toEqual({ title: '$(titleChanged)', width: 300, color: '$(colorChanged)' });
+    });
+
+    it('preserves dictionary keys that shadow built-in object members', () => {
+      const special = JSON.parse('{"__proto__":"plain text","title":"Card"}');
+      const shadow = { hasOwnProperty: 'other', title: 'Label' };
+      appConfig.setConfig({ special, shadow });
+      expect(appConfig.get('special')).toStrictEqual(special);
+      expect(appConfig.get('shadow')).toStrictEqual(shadow);
+    });
+
+    it('resolves references, repeated URL tokens and constraints after a locale change', () => {
+      appConfig.setConfig({
+        translations: { en: {}, es: {} },
+        icon: 'pkg:/icons/card@locale.png',
+        base: { horizOrigin: 'end', image: '~icon' },
+        card: {
+          $extends: 'base', $supportsDataMap: true,
+          short: '/@locale', uri: 'HTTPS://cdn/@locale/card@locale.png', label: 'user@locale.com',
+          views: [{ id: 'title', translation: ['{{constraint.pin(left, poster.right, 24)}}', 20] }],
+        },
+      });
+      for (const locale of ['en', 'es', 'en']) {
+        appConfig.setLocale(locale);
+        const card = appConfig.get<JsonData>('card')!;
+        expect(card.horizOrigin).toBe('right');
+        expect(card.image).toBe('pkg:/icons/card-' + locale + '.png');
+        expect(card.short).toBe('/-' + locale);
+        expect(card.uri).toBe('HTTPS://cdn/-' + locale + '/card-' + locale + '.png');
+        expect(card.label).toBe('user@locale.com');
+        expect(card.views[0].translation).toEqual([0, 20]);
+        expect(card._dataMap.constraints).toEqual([
+          { viewId: 'title', property: 'x', fn: 'pin', args: ['poster', 'left', 'right', 24] },
+        ]);
+      }
+    });
+  });
+
   describe('Style Merging and Extension', () => {
     it('extends a style with $extends key', () => {
       const styles = {
