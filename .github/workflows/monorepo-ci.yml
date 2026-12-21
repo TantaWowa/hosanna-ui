@@ -76,8 +76,12 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           node scripts/package-source.mjs --out-dir artifacts/template-sdk
+          node scripts/monorepo.mjs pack eslint-plugin
+          node scripts/monorepo.mjs pack solid
           node packages/tools/scripts/check-templates.mjs \
             --tools "$(find artifacts/monorepo-packages/tools -maxdepth 1 -name '*.tgz' -print -quit)" \
+            --eslint-plugin "$(find artifacts/monorepo-packages/eslint-plugin -maxdepth 1 -name '*.tgz' -print -quit)" \
+            --solid "$(find artifacts/monorepo-packages/solid -maxdepth 1 -name '*.tgz' -print -quit)" \
             --framework "$(find artifacts/template-sdk -maxdepth 1 -name '*.tgz' -print -quit)"
       - name: Exercise release preview when release orchestration changes
         if: needs.plan.outputs.release_preview == 'true'

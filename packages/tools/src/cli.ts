@@ -1772,7 +1772,7 @@ yargs(hideBin(process.argv))
     yargs => yargs
       .option('input', { type: 'string', demandOption: true, describe: 'HSC directory containing manifest' })
       .option('output', { type: 'string', demandOption: true, describe: 'New directory for the separate package' })
-      .option('sdk', { type: 'string', demandOption: true, describe: 'Local Roku SDK project with rk installed' })
+      .option('sdk', { type: 'string', default: '.', describe: 'Project with rk installed (defaults to the app with Hosanna SolidJS)' })
       .option('entry', { type: 'string', demandOption: true, describe: 'Application module.ts#Export' })
       .option('factory', { type: 'boolean', default: false, describe: 'Call the export as an application factory' })
       .option('optimize-on-device', {

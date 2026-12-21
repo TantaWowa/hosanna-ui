@@ -51,7 +51,8 @@ describe('bundled app creation', () => {
     const tools = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../package.json'), 'utf8'));
     expect(app.name).toBe('studio-s-roku-app');
     expect(app.devDependencies['@tantawowa/hosanna-tools']).toBe(tools.version);
-    expect(app.devDependencies['@tantawowa/hosanna-ui']).toBe('2.6.0');
+    expect(app.devDependencies['@tantawowa/hosanna-ui']).toBe('2.6.5');
+    expect(app.devDependencies['@tantawowa/hosanna-eslint-plugin']).toBe('2.1.1');
     expect(fs.statSync(path.join(destination, 'src/app/HomeScreen.ts')).isFile()).toBe(true);
     expect(fs.existsSync(path.join(destination, 'app.code-workspace'))).toBe(true);
     expect(fs.existsSync(path.join(destination, '.gitignore'))).toBe(true);
@@ -105,7 +106,8 @@ describe('bundled app creation', () => {
     const manifest = appManifest(destination);
     const tools = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../package.json'), 'utf8'));
     expect(manifest.devDependencies['@tantawowa/hosanna-tools']).toBe(tools.version);
-    expect(manifest.devDependencies['@tantawowa/hosanna-ui']).toBe('2.6.0');
+    expect(manifest.devDependencies['@tantawowa/hosanna-ui']).toBe('2.6.5');
+    expect(manifest.devDependencies['@tantawowa/hosanna-eslint-plugin']).toBe('2.1.1');
     expect(fs.existsSync(path.join(destination, 'node_modules'))).toBe(false);
     expect(fs.existsSync(path.join(destination, 'app.code-workspace'))).toBe(true);
     expect(spawnSync).not.toHaveBeenCalled();

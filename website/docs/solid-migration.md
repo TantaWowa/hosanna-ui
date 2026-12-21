@@ -102,18 +102,23 @@ component, check these dependencies before moving more code.
 
 ## Add one screen to an existing Hosanna app
 
-Use a development copy of the app. [Build matching packages](./workflow-local-toolchain.md#build-matching-packages)
-and keep the same shell open. If you need a new Hosanna app,
-[create a starter](./workflow-local-toolchain.md#create-a-starter) with the
-hosted Solid dependencies. For an existing app, run this from its root.
+Work on a development copy. For a [new starter](./solid-install.md#install-the-extension),
+add only `@tantawowa/hosanna-solid`. For an older Hosanna app, upgrade the
+SDK, Tools, lint plugin and compiler with the extension in one command
+from the app root.
 
 ```bash
-npm install --save-dev --save-exact "$proof"/packs/*.tgz \
-  @roku-sdk/solid@2.20.0 @roku-sdk/components@2.20.0 @roku-sdk/navigation@2.20.0 \
-  @roku-sdk/rsg-ts@2.20.0 @roku-sdk/flex-grid@3.5.0
+npm install --save-dev --save-exact \
+  @tantawowa/hosanna-ui@2.6.5 @tantawowa/hosanna-tools@5.4.0 \
+  @tantawowa/hosanna-eslint-plugin@2.1.1 @tantawowa/hsc@1.61.0 \
+  @tantawowa/hosanna-solid@0.1.0
 ```
 
-Keep the archives at paths your development lockfile can resolve.
+If you tested local archives, this replaces the corresponding `file:`
+references. Check `package-lock.json` into version control. If the app
+already declares Roku SDK packages, align them with the versions used by
+Hosanna SolidJS (2.20.0 and FlexGrid 3.5.0). The starter also preserves
+[view names in production previews](./workflow-fast-refresh.md#preview-a-production-build).
 
 Merge `"solid-entry": "solid/StoryInfo.tsx"` into `hosanna.json`. If you
 already have an entry, import and export `StoryInfo` by name from that file

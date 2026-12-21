@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import AdmZip from 'adm-zip';
 
@@ -11,6 +12,8 @@ const { values } = parseArgs({
   options: {
     tools: { type: 'string' },
     framework: { type: 'string' },
+    'eslint-plugin': { type: 'string' },
+    solid: { type: 'string' },
     compiler: { type: 'string' },
     template: { type: 'string', multiple: true },
     keep: { type: 'boolean', default: false },
@@ -21,13 +24,15 @@ const { values } = parseArgs({
 if (values.help) {
   console.log(`Check the actual npm creator and its five bundled starters.
 
-node packages/tools/scripts/check-templates.mjs --tools <tools.tgz> --framework <framework.tgz> [--compiler <installed-hsc>] [--template <kind>] [--keep]
+node packages/tools/scripts/check-templates.mjs --tools <tools.tgz> --framework <framework.tgz> [--eslint-plugin <lint.tgz>] [--solid <solid.tgz>] [--compiler <installed-hsc>] [--template <kind>] [--keep]
 
 The check installs public npm dependencies and candidate tarballs into fresh
 temporary projects, including the public npm compiler for Roku starters. No
 device is used. Supplying --compiler also checks Roku builds and component packaging.
 Failed projects and command logs are retained; --keep retains successful runs.
 All five templates run by default. Repeat --template to check selected starters.
+With --solid, the app check also compiles a fresh Solid screen for both Roku runtimes
+using the starter's published SDK and compiler.
 The app check omits the creator's template selector to exercise its default.`);
   process.exit(0);
 }
@@ -41,6 +46,8 @@ function requiredFile(value, option) {
 
 const toolsTarball = requiredFile(values.tools, 'tools');
 const frameworkTarball = requiredFile(values.framework, 'framework');
+const lintTarball = values['eslint-plugin'] ? requiredFile(values['eslint-plugin'], 'eslint-plugin') : undefined;
+const solidTarball = values.solid ? requiredFile(values.solid, 'solid') : undefined;
 const compiler = values.compiler ? requiredFile(values.compiler, 'compiler') : undefined;
 const starterLicense = fs.readFileSync(new URL('../../../templates/LICENSE', import.meta.url), 'utf8');
 const starterLicensePath = 'assets/licenses/hosanna-starter/LICENSE.txt';
@@ -103,6 +110,50 @@ function assertInstalledSdk(project, template) {
   }
 }
 
+function checkSolidApp(driver, cli) {
+  // Use the SDK and HSC pinned by the shipped starter. Only the packages being
+  // released together replace registry versions in this fresh app.
+  const project = path.join(scratch, 'fresh projects', 'solid app');
+  run('create Solid app', process.execPath, [cli, 'template:create', project, '--no-install', '--no-git'], driver);
+  run('install Solid and candidate tools', npm, [
+    'install', '--save-dev', '--save-exact', toolsTarball, ...(lintTarball ? [lintTarball] : []), solidTarball,
+  ], project);
+  run('restore Solid app', npm, ['ci'], project);
+  fs.mkdirSync(path.join(project, 'solid'));
+  fs.writeFileSync(path.join(project, 'solid/Movies.tsx'), `import { createSignal } from '@roku-sdk/solid';
+import { useScreen } from '@tantawowa/hosanna-solid';
+
+export function Movies() {
+  const [tickets, setTickets] = createSignal(0);
+  useScreen().onKey((key, pressed) => {
+    if (!pressed || key !== 'ok') return false;
+    setTickets(tickets() + 1);
+    return true;
+  });
+  return <label text={'Ticket total ' + tickets()} />;
+}
+`);
+  fs.writeFileSync(path.join(project, 'hosanna.json'), JSON.stringify({
+    'solid-entry': 'solid/Movies.tsx', 'solid-extensions': ['@tantawowa/hosanna-solid'],
+  }));
+  const patch = new URL('../../../test/solid-consumer/starter.patch', import.meta.url);
+  run('connect the Movies button', 'git', ['apply', '--include=src/app/AppShell.ts',
+    '--include=assets/meta/app.config.json', fileURLToPath(patch)], project);
+  for (const script of ['setup', 'lint', 'typecheck', 'build:roku']) npmScript(project, 'solid', script);
+  const native = path.join(project, 'platforms/roku/src');
+  const renderer = path.join(scratch, 'hermes');
+  run('stage Hermes with app dependencies', process.execPath, [
+    path.join(project, 'node_modules/@tantawowa/hosanna-tools/dist/cli.js'),
+    'roku:hermes', '--input', native, '--output', renderer, '--entry', 'src/app/StarterApp.ts#StarterApp',
+  ], project);
+  assert.match(fs.readFileSync(path.join(native, 'manifest'), 'utf8'), /^rsg_version=1\.3$/m);
+  assert.match(fs.readFileSync(path.join(renderer, 'manifest'), 'utf8'), /^rsg_version=2\.0$/m);
+  assert.match(fs.readFileSync(path.join(renderer, 'source/compiled/index.js'), 'utf8'), /Ticket total/);
+  const source = path.join(native, 'source');
+  assert.ok(fs.readdirSync(source).some(file => file.endsWith('.brs') &&
+    fs.readFileSync(path.join(source, file), 'utf8').includes('Ticket total')));
+}
+
 console.log(`[templates] Temporary projects and logs: ${scratch}`);
 try {
   const driver = path.join(scratch, 'creator');
@@ -135,7 +186,7 @@ try {
     assert.ok(workspace.folders.some(folder => folder.path === '.'), 'The IDE workspace must open the generated project');
 
     run(`${template} install candidates`, npm,
-      ['install', '--save-dev', '--save-exact', '--no-audit', '--no-fund', toolsTarball, frameworkTarball], project);
+      ['install', '--save-dev', '--save-exact', '--no-audit', '--no-fund', toolsTarball, frameworkTarball, ...(lintTarball ? [lintTarball] : [])], project);
     npmScript(project, template, 'setup');
     if (template !== 'library') assertInstalledSdk(project, template);
     for (const script of ['lint', 'typecheck', 'test']) npmScript(project, template, script);
@@ -175,6 +226,7 @@ try {
       }
     }
   }
+  if (solidTarball && templates.includes('app')) checkSolidApp(driver, cli);
   succeeded = true;
   console.log(`[templates] Packed starters passed: ${templates.join(', ')}. Roku compilation ${compiler ? 'passed' : 'was not requested'}.`);
 } finally {

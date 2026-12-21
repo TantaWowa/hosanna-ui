@@ -6,13 +6,11 @@ description: Build matching framework, Tools and ESLint packages from one checko
 
 # Try unreleased Hosanna features
 
-Use a local build to try [hosted Solid screens](./solid.md),
-[the input-driven clock](./roku-runtimes.md) or [Roku Hermes](./roku-hermes.md).
-UI 2.6.4 on npm includes the Solid host. Published Tools 5.3.2 lacks
-hosted generation and Hermes staging. A local build can carry the same
-version number as a release. To add the optional
-[Hosanna SolidJS extensions](./solid-install.md), build these packages
-first and install the fourth archive from the same checkout.
+Use these steps to test changes in a Hosanna UI checkout before they ship.
+For a released [hosted Solid screen](./solid-install.md), [input-driven
+clock](./roku-runtimes.md) or [Hermes stage](./roku-hermes.md), use the npm
+packages. An archive from your checkout can carry the same version number
+as a release. Keep these local builds in a disposable project.
 
 To run an existing Roku SDK Solid app on its own, go straight to the
 [standalone build](./solid-standalone.md). For a released starter, follow
@@ -34,20 +32,26 @@ mkdir "$proof/packs" "$proof/scaffold"
   GITHUB_SHA="$(git rev-parse HEAD)" npm run monorepo:bootstrap
   node scripts/monorepo.mjs pack tools
   node scripts/monorepo.mjs pack eslint-plugin
+  node scripts/monorepo.mjs prepare solid
+  node scripts/monorepo.mjs check solid
+  node scripts/monorepo.mjs pack solid
+  cp artifacts/monorepo-packages/solid/*.tgz "$proof/packs/"
   cp artifacts/monorepo-packages/tools/*.tgz "$proof/packs/"
   cp artifacts/monorepo-packages/eslint-plugin/*.tgz "$proof/packs/"
-  npm run package:source -- --out-dir "$proof/packs"
+  npm run package:source -- --version 2.6.5 --out-dir "$proof/packs"
 )
 ```
 
 Stop if any command fails. Bootstrap builds the local Tools, lint rules
 and API metadata. `GITHUB_SHA` records the source revision in the linter. Running
 `npm ci` again at the repository root restores the published dependencies.
-Repeat bootstrap before building new packages.
+Repeat bootstrap before building new packages. The local SDK archive uses
+the 2.6.5 compatibility version so npm can resolve the Solid peer even
+when the checkout carries a prerelease version. Never publish this archive.
 
 ## Create a starter
 
-Use the local Tools archive to create an app, then install all three
+Use the local Tools archive to create an app, then install all four
 archives together. The starter declares the compiler in its own
 `package.json`.
 
@@ -59,14 +63,9 @@ cd "$proof/consumer"
 npm install --save-dev --save-exact ../packs/*.tgz
 ```
 
-For **hosted Solid**, also install the Roku SDK types and grid version
-used by the examples. The local ESLint plugin recognizes imports from
-`@hs-generated/solid/`.
-
-```bash
-npm install --save-dev --save-exact @roku-sdk/solid@2.20.0 @roku-sdk/components@2.20.0 \
-  @roku-sdk/navigation@2.20.0 @roku-sdk/rsg-ts@2.20.0 @roku-sdk/flex-grid@3.5.0
-```
+The Solid archive supplies the Roku SDK packages, including the tooling
+for Hermes. You can omit that archive from the install if you are working
+on an app without Solid or Hermes.
 
 ## Check the app
 
@@ -79,7 +78,7 @@ node -p "require('./node_modules/@tantawowa/hosanna-eslint-plugin/dist/build-inf
 git -C "$repo" rev-parse HEAD
 ```
 
-All three packages should point to the checkout’s commit. Tools reports
+The SDK, Tools and linter should point to the checkout’s commit. Tools reports
 a short hash. If the linter revision is missing, repeat the clean build
 above with `GITHUB_SHA` set during bootstrap. Keep `packs/` beside `consumer/` for
 clean reinstalls because the lockfile references the local archives.
@@ -87,7 +86,7 @@ Repeat `npm run setup` after an app-level `npm ci` or a change to
 `solid-entry`.
 
 To use `@tantawowa/hosanna-solid`, continue with
-[Install the extension](./solid-install.md#install-the-extension).
+[Register a screen](./solid-install.md#register-a-screen).
 For a host without extensions, continue from `$proof/consumer` with the [counter](./solid.md#add-a-counter-to-baseapp),
 [Journey example](./native-development-roku-solid.md#add-a-hosted-screen),
 [input-driven clock](./roku-runtimes.md#enable-the-input-driven-clock)

@@ -11,18 +11,20 @@ A Hosanna application uses npm for framework source, tools, the compiler and
 JavaScript dependencies. `package.json` declares the selected versions and
 `package-lock.json` records the resolved dependency graph.
 
-The examples below use released packages. For hosted Solid screens, the
-input-driven clock or Hermes, use [matching local builds](./workflow-local-toolchain.md).
+For [hosted Solid screens](./solid-install.md), add
+`@tantawowa/hosanna-solid@0.1.0` to the app starter. The same install
+provides the SDK packages for BrightScript generation and Hermes staging.
 
 ## Distribution roles
 
 | Dependency | Distribution and role |
 | --- | --- |
-| [`@tantawowa/hosanna-ui`](https://www.npmjs.com/package/@tantawowa/hosanna-ui) 2.6.0 | Apache-2.0 framework source; `sdk:install` connects it to the application's source paths |
-| [`@tantawowa/hosanna-tools`](https://www.npmjs.com/package/@tantawowa/hosanna-tools) 5.3.2 | Project-local `hst` CLI and testing API |
-| [`@tantawowa/hosanna-eslint-plugin`](https://www.npmjs.com/package/@tantawowa/hosanna-eslint-plugin) 2.1.0 | Hosanna-specific lint rules |
+| [`@tantawowa/hosanna-ui`](https://www.npmjs.com/package/@tantawowa/hosanna-ui) 2.6.5 | Apache-2.0 framework source; `sdk:install` connects it to the application's source paths |
+| [`@tantawowa/hosanna-tools`](https://www.npmjs.com/package/@tantawowa/hosanna-tools) 5.4.0 | Project-local `hst` CLI and testing API |
+| [`@tantawowa/hosanna-eslint-plugin`](https://www.npmjs.com/package/@tantawowa/hosanna-eslint-plugin) 2.1.1 | Hosanna-specific lint rules |
+| [`@tantawowa/hosanna-solid`](https://www.npmjs.com/package/@tantawowa/hosanna-solid) 0.1.0 | Public TSX declarations and bindings for hosted screens, Roku SDK 2.20.0, FlexGrid 3.5.0 and the `rk` tool |
 | [`@tantawowa/hosanna-supported-apis`](https://www.npmjs.com/package/@tantawowa/hosanna-supported-apis) 2.1.0 | Diagnostic and API metadata used by the toolchain |
-| [`@tantawowa/hsc`](https://www.npmjs.com/package/@tantawowa/hsc) 1.58.0 | Compiler launcher and matching platform executable, available without a license key |
+| [`@tantawowa/hsc`](https://www.npmjs.com/package/@tantawowa/hsc) 1.61.0 | Compiler launcher and matching platform executable, available without a license key |
 | Generated source | Project output under `src-generated/`; not a package to install manually |
 
 Imports such as `@hs-src/...` and `@hs-generated/...` are TypeScript path aliases
@@ -33,7 +35,7 @@ into installed or generated source. They are not npm package names.
 Install the framework, tools and compiler from the application root:
 
 ```bash
-npm install --save-dev --save-exact @tantawowa/hosanna-ui@2.6.0 @tantawowa/hosanna-tools@5.3.2 @tantawowa/hsc@1.58.0
+npm install --save-dev --save-exact @tantawowa/hosanna-ui@2.6.5 @tantawowa/hosanna-tools@5.4.0 @tantawowa/hosanna-eslint-plugin@2.1.1 @tantawowa/hsc@1.61.0
 npx hst sdk:install
 npx hst doctor
 ```

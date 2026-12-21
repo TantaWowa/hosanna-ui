@@ -1,5 +1,5 @@
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import * as ts from 'typescript';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ChangeType, generateAll, handleFileChange } from '../generation-utils';
@@ -36,7 +36,11 @@ describe('installed Solid extensions', () => {
     pkg = join(project, 'node_modules', meter);
     mkdirSync(join(project, 'src/hosanna-solid'), { recursive: true });
     mkdirSync(join(project, 'solid'));
-    cpSync(join(process.cwd(), '../solid'), join(project, 'node_modules', core), { recursive: true });
+    // Only copy the extension's public inputs. Its own SDK dependencies must not
+    // shadow the app's Roku types, even when all packages are installed locally.
+    cpSync(join(process.cwd(), '../solid'), join(project, 'node_modules', core), {
+      recursive: true, filter: file => basename(file) !== 'node_modules',
+    });
     const bindings = JSON.parse(readFileSync(join(project, 'node_modules', core, 'package.json'), 'utf8')).hosannaSolid.bindings;
     for (const module of new Set((Object.values(bindings) as string[]).map(target => target.split('#')[0]))) {
       const file = module.replace('@hs-src/', 'src/') + '.ts';

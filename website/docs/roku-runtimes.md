@@ -20,9 +20,10 @@ schedule while keeping the same BrightScript runtime.
 | Test a JavaScript UI on a device | Roku Hermes and SceneGraph | A JavaScript clock that wakes for input and scheduled work | [Stage a separate Hermes developer package](./roku-hermes.md) from a regular build. |
 | Iterate on layout and focus locally | The Roku browser emulator | The browser's app loop | Run `npm run dev` in the starter. [Test on Roku](./environment-setup-building-for-roku.md) for timing and device behavior. |
 
-The released UI 2.6.4 and Tools 5.3.2 packages support the regular build.
-For the input-driven clock, hosted Solid generation or Hermes, follow the
-[matching local package setup](./workflow-local-toolchain.md).
+[Hosanna UI 2.6.5 and Tools 5.4.0](./references-npm.md) support both
+BrightScript clocks and experimental Hermes staging. For a hosted Solid
+screen, [install Hosanna SolidJS once](./solid-install.md) and use the same
+TSX on both runtimes.
 
 [Compare CPU, memory and frame pacing](./roku-runtime-performance.md) for the
 same scrolling scenario on all three device builds.

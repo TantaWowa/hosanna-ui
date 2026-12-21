@@ -39,17 +39,15 @@ You land on the same card, exactly where you left it.
 **Hosanna Solid extensions** are TantaWowa’s own additions to Roku’s APIs.
 With the optional `@tantawowa/hosanna-solid` package, you can open a
 details page, borrow an app service or run a background Task directly
-from TSX. [Install Hosanna SolidJS](./solid-install.md) from source to
+from TSX. [Install Hosanna SolidJS](./solid-install.md) from npm to
 run the same hosted screen on BrightScript and the experimental Hermes
 renderer. The counter below still works without extensions.
 
 ## Where to start
 
-The Hosanna examples use experimental **local builds**.
-For a standalone app, the first guide builds the tools in place. For a
-hosted screen, follow the [local starter setup](./workflow-local-toolchain.md)
-including the hosted Solid dependencies, or start with
-[four matching archives](./solid-install.md#start-with-four-local-archives).
+For a hosted screen, [install Hosanna SolidJS from npm](./solid-install.md#install-the-extension).
+One install supports the regular BrightScript build and a separate Hermes
+developer build. The standalone example uses a build script from the source checkout.
 
 | I want to… | Guide |
 | --- | --- |
@@ -87,7 +85,8 @@ Roku nodes such as `<group>` and `<label>`.
 
 ## Add a counter to BaseApp
 
-Start with the [local app starter and hosted Solid dependencies](./workflow-local-toolchain.md).
+Start with the [npm starter and Solid dependencies](./solid-install.md#install-the-extension).
+For this example, leave `solid-extensions` unset.
 The counter uses the polyfill’s [SolidJS 1.x primitives](./solid-api.md#solidjs-primitives-in-hosted-tsx).
 
 Watch what happens to a signal when you dismiss its screen. Open Count,
