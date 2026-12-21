@@ -181,6 +181,12 @@ jobs:
         continue-on-error: true
         run: npm run regressions:run -- --full --shards=1 --only-suite=roku-production-build
 
+      - name: Roku recursive style performance
+        id: roku_style_resolution
+        if: steps.roku_production_build.outcome == 'success'
+        continue-on-error: true
+        run: npm run regressions:run -- --full --shards=1 --only-suite=roku-style-resolution
+
       - name: CollectionView runtime contracts
         id: collection_view_runtime_contracts
         continue-on-error: true
@@ -198,7 +204,7 @@ jobs:
         run: >-
           node scripts/verify-framework-regression-evidence.mjs
           --root="$HS_REGRESSION_EVIDENCE_ROOT"
-          --suites="private-rig-contracts,rig-unit-tests,web-production-build,roku-production-build,collection-view-runtime-contracts,fragment-constraint-performance"
+          --suites="private-rig-contracts,rig-unit-tests,web-production-build,roku-production-build,roku-style-resolution,collection-view-runtime-contracts,fragment-constraint-performance"
 
       - name: Upload regression evidence
         if: always()
@@ -225,6 +231,7 @@ jobs:
             Rig unit tests=${{ steps.rig_unit_tests.outcome }}
             Web production build=${{ steps.web_production_build.outcome }}
             Roku production build=${{ steps.roku_production_build.outcome }}
+            Roku recursive style performance=${{ steps.roku_style_resolution.outcome }}
             CollectionView runtime contracts=${{ steps.collection_view_runtime_contracts.outcome }}
             Fragment constraint performance=${{ steps.fragment_constraint_performance.outcome }}
             Regression evidence=${{ steps.regression_evidence.outcome }}

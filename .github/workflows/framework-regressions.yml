@@ -131,6 +131,11 @@ jobs:
         if: ${{ !cancelled() && steps.regressions.outputs.roku_production_build == 'true' }}
         run: npm run regressions:run -- --base="$REGRESSION_BASE_SHA" --head="$REGRESSION_HEAD_SHA" --shards=1 --only-suite=roku-production-build ${REGRESSION_FULL_ARG:+"$REGRESSION_FULL_ARG"}
 
+      - name: Roku recursive style performance
+        id: roku_style_resolution
+        if: ${{ !cancelled() && steps.regressions.outputs.roku_style_resolution == 'true' && steps.roku_production_build.outcome == 'success' }}
+        run: npm run regressions:run -- --base="$REGRESSION_BASE_SHA" --head="$REGRESSION_HEAD_SHA" --shards=1 --only-suite=roku-style-resolution ${REGRESSION_FULL_ARG:+"$REGRESSION_FULL_ARG"}
+
       - name: CollectionView runtime contracts
         id: collection_view_runtime_contracts
         if: ${{ !cancelled() && steps.regressions.outputs.collection_view_runtime_contracts == 'true' }}
@@ -165,6 +170,7 @@ jobs:
             Rig unit tests=${{ steps.rig_unit_tests.outcome }}
             Web production build=${{ steps.web_production_build.outcome }}
             Roku production build=${{ steps.roku_production_build.outcome }}
+            Roku recursive style performance=${{ steps.roku_style_resolution.outcome }}
             CollectionView runtime contracts=${{ steps.collection_view_runtime_contracts.outcome }}
             Fragment constraint performance=${{ steps.fragment_constraint_performance.outcome }}
         run: |

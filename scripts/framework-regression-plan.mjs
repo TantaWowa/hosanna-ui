@@ -19,6 +19,7 @@ const suiteDefinitions = [
   ['rig-unit-tests', 'Rig unit tests'],
   ['web-production-build', 'Web production build'],
   ['roku-production-build', 'Roku production build'],
+  ['roku-style-resolution', 'Roku recursive style performance'],
   ['browser-semantic-journeys', 'Browser semantic journeys'],
   ['collection-view-runtime-contracts', 'CollectionView runtime contracts'],
   ['fragment-constraint-performance', 'Fragment constraint performance contract'],
@@ -49,6 +50,20 @@ const fragmentPerformancePaths = [
   'src/hosanna-bridge-lib/decorators.ts',
   'src/hosanna-bridge-targets/web/sg/VirtualSGNode.ts',
 ];
+
+// The benchmark executes the rig's production BrightScript. Include changes
+// to the compiler installed in the disposable rig, even with no UI source diff.
+const styleResolutionInputs = new Set([
+  'src/hosanna-ui/views/lib/AppConfig.ts',
+  'src/hosanna-ui/views/lib/AppConfig.test.ts',
+  'src/hosanna-ui/views/lib/utils.ts',
+  'src/hosanna-ui/views/lib/utils.test.ts',
+  'src/hosanna-ui/lib/locale.ts',
+  'src/hosanna-ui/lib/fragment-constraint-datamap-split.ts',
+  'rigs/platforms/hsconfig-roku.prod.json',
+  'test/rigs/package.json',
+  'test/rigs/package-lock.json',
+]);
 
 const fullMatrixFiles = new Set([
   '.github/workflows/ci.yml',
@@ -284,6 +299,10 @@ export function createFrameworkRegressionPlan(changedFiles, { full = false, fast
     }
     if (matchesAny(file, collectionRuntimePaths)) selected.add('collection-view-runtime-contracts');
     if (matchesAny(file, fragmentPerformancePaths)) selected.add('fragment-constraint-performance');
+    if (styleResolutionInputs.has(file) || (file.startsWith('test/roku-style-resolution/') && !file.endsWith('.md'))) {
+      selected.add('roku-production-build');
+      selected.add('roku-style-resolution');
+    }
   }
 
   const nightlyJourneys = [];
@@ -347,6 +366,10 @@ export function createExecutionCommands(plan) {
       'npm', '--prefix', 'test/rigs', 'run', 'verify:runtime', '--',
       `--build=${buildTargets.join(',')}`,
     ]);
+  }
+
+  if (hasSuite('roku-style-resolution')) {
+    commands.push(['node', 'test/roku-style-resolution/run.mjs']);
   }
 
   const journeys = plan.suites.find(({ id }) => id === 'browser-semantic-journeys');
