@@ -51,7 +51,7 @@ and test it in a fresh consumer. To propose a built-in addition to
    invalid input, disposal and an app with the extension disabled.
 
 [Pack the local builds](./workflow-local-toolchain.md) and [test the same
-screen on both runtimes](./solid-install.md). Verify removal in a clean
+screen on both runtimes](./solid-install.md#register-a-screen). Verify removal in a clean
 app as well. If an example fails, provide its package names, enabled list,
 first setup diagnostic and whether it also fails after a clean install.
 
@@ -79,6 +79,9 @@ local toolchain and run the relevant tests.
 npm ci
 npm run monorepo:bootstrap
 npm run generate
+node scripts/monorepo.mjs prepare solid
+node scripts/monorepo.mjs check solid
+node scripts/monorepo.mjs pack solid
 
 npx vitest run src/hosanna-solid
 npx vitest run src/hosanna-bridge-core/TimerService.test.ts \
@@ -87,6 +90,11 @@ npx vitest run src/hosanna-bridge-core/TimerService.test.ts \
 npx vitest run test/roku-hermes/renderer.test.mts
 (cd packages/tools && npx vitest run src/generation/solid src/run/hermes)
 ```
+
+The Solid checks compare public declarations with the bindings in both
+the checkout and the installed SDK. When adding a new runtime export,
+release the compatible SDK first and update the extension's peer range
+and lockfile before publishing the extension.
 
 After changing Tools, repeat bootstrap and generation to refresh the
 installed copy. For a visible regression, put a small example using the

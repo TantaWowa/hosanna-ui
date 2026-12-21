@@ -7,7 +7,7 @@ on:
         description: Package to release
         required: true
         type: choice
-        options: [tools, eslint-plugin, supported-apis, vscode, browser]
+        options: [tools, eslint-plugin, supported-apis, solid, vscode, browser]
       bump:
         description: Stable version increment
         required: true
@@ -102,7 +102,7 @@ jobs:
       - name: Test release coordinator
         run: npm run test:monorepo && node --test scripts/npm-oidc-preflight.node-test.mjs
       - name: Check npm trusted publishing before creating a package tag
-        if: inputs.package == 'supported-apis' || inputs.package == 'eslint-plugin'
+        if: inputs.package == 'supported-apis' || inputs.package == 'eslint-plugin' || inputs.package == 'tools' || inputs.package == 'solid'
         env:
           PACKAGE: ${{ inputs.package }}
         run: node scripts/npm-oidc-preflight.mjs "$PACKAGE"

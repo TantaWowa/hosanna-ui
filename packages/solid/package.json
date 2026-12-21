@@ -1,10 +1,52 @@
 {
   "name": "@tantawowa/hosanna-solid",
-  "version": "0.1.0-next.0",
+  "version": "0.1.0",
   "description": "Typed Hosanna extensions for hosted Roku Solid screens",
   "license": "Apache-2.0",
   "types": "./index.d.ts",
-  "files": ["*.d.ts"],
+  "files": [
+    "*.d.ts"
+  ],
+  "homepage": "https://tantawowa.github.io/hosanna-ui/docs/solid-install",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TantaWowa/hosanna-ui.git",
+    "directory": "packages/solid"
+  },
+  "bugs": {
+    "url": "https://github.com/TantaWowa/hosanna-ui/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=24.17.0 <25"
+  },
+  "scripts": {
+    "build": "tsc --noEmit --strict --skipLibCheck --moduleResolution bundler --module esnext --target es2020 test/consumer.ts",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@roku-sdk/components": "2.20.0",
+    "@roku-sdk/flex-grid": "3.5.0",
+    "@roku-sdk/interfaces": "2.20.0",
+    "@roku-sdk/navigation": "2.20.0",
+    "@roku-sdk/rsg-ts": "2.20.0",
+    "@roku-sdk/solid": "2.20.0",
+    "@roku-sdk/tooling": "2.20.0"
+  },
+  "peerDependencies": {
+    "@tantawowa/hosanna-eslint-plugin": "^2.1.1",
+    "@tantawowa/hosanna-tools": "^5.4.0",
+    "@tantawowa/hosanna-ui": "^2.6.5",
+    "@tantawowa/hsc": "^1.61.0"
+  },
+  "devDependencies": {
+    "@tantawowa/hosanna-eslint-plugin": "file:../eslint-plugin",
+    "@tantawowa/hosanna-tools": "file:../tools",
+    "@tantawowa/hsc": "1.61.0",
+    "typescript": "5.9.3"
+  },
   "hosannaSolid": {
     "bindings": {
       "Application": "@hs-src/hosanna-solid/lifecycle",

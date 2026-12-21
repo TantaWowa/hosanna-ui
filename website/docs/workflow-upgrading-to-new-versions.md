@@ -26,11 +26,12 @@ in `hosanna.json` for the generator.
 ## Upgrade npm packages
 
 Choose the releases to adopt, then save exact versions in the application.
-For example, these commands select SDK 2.6.0, Tools 5.3.2, ESLint plugin 2.0.1
-and compiler 1.58.0:
+For a hosted Solid screen, [upgrade the extension and its peers together](./solid-migration.md#add-one-screen-to-an-existing-hosanna-app).
+For other apps, these commands select SDK 2.6.5, Tools 5.4.0, ESLint plugin 2.1.1
+and compiler 1.61.0:
 
 ```bash
-npm install --save-dev --save-exact @tantawowa/hosanna-ui@2.6.0 @tantawowa/hosanna-tools@5.3.2 @tantawowa/hosanna-eslint-plugin@2.0.1 @tantawowa/hsc@1.58.0
+npm install --save-dev --save-exact @tantawowa/hosanna-ui@2.6.5 @tantawowa/hosanna-tools@5.4.0 @tantawowa/hosanna-eslint-plugin@2.1.1 @tantawowa/hsc@1.61.0
 npx hst sdk:install
 npx hst doctor
 npm ls @tantawowa/hosanna-ui @tantawowa/hosanna-tools @tantawowa/hosanna-eslint-plugin @tantawowa/hsc
@@ -60,12 +61,12 @@ Changing the framework or Tools version does not change the compiler dependency.
 Select it explicitly through npm:
 
 ```bash
-npm install --save-dev --save-exact @tantawowa/hsc@1.58.0
+npm install --save-dev --save-exact @tantawowa/hsc@1.61.0
 npx hsc --version
 npx hst compiler:status
 ```
 
-With Tools 5.1.1 or newer, `npx hst compiler:install 1.58.0` also saves the selected
+With Tools 5.1.1 or newer, `npx hst compiler:install 1.61.0` also saves the selected
 compiler dependency and updates the lockfile. `npx hst compiler:install` without
 a version, or `npx hst doctor --fix`, repairs the selected installation rather
 than upgrading it.

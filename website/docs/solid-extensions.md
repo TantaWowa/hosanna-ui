@@ -11,8 +11,9 @@ app clock. Its `Meter` component displays elapsed seconds and an OK press
 count. The app imports both by name. You can install the same archive for
 the regular and experimental Roku builds.
 
-Start in [the installed starter](./solid-install.md). Keep `$proof` set to
-the parent of `consumer` and `packs`. This example stays local.
+Start in the root of [the installed app](./solid-install.md). Keep the
+example package and its archive next to the app so `npm ci` can restore
+the local dependency. In that shell, set `proof="$PWD/../meter-example"`.
 
 ## Declare public names
 
@@ -98,7 +99,7 @@ start work inside [onAppear](./solid-screen.md).
 
 ## Install both names in the app
 
-From `$proof/consumer`, pack the example and install it alongside the
+From the app root, pack the example and install it alongside the
 existing Hosanna SolidJS dependency.
 
 ```bash

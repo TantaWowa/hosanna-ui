@@ -3,7 +3,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const repository = 'TantaWowa/hosanna-ui';
-const imported = new Set(['supported-apis', 'eslint-plugin']);
+const imported = new Set(['supported-apis', 'eslint-plugin', 'tools', 'solid']);
 const audience = 'npm:registry.npmjs.org';
 const classifications = new Map([
   [400, 'bad-request'], [401, 'unauthorized'], [403, 'forbidden'],

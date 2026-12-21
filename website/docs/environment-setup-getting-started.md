@@ -20,7 +20,7 @@ If you already have an application checkout, use [Restore an existing app](#rest
 - Install Git, or pass `--no-git` when creating the app.
 - Use a TypeScript-capable editor, such as VS Code.
 
-The commands below use Hosanna Tools 5.3.2 from npm.
+The commands below use Hosanna Tools 5.4.0 from npm.
 
 ## Choose a starter
 
@@ -37,10 +37,10 @@ Hosanna Tools includes five starters. Each supplies `app.code-workspace`, npm sc
 Select one with `--template`, for example:
 
 ```bash
-npx --yes --package @tantawowa/hosanna-tools@5.3.2 hst template:create my-mvvm-app --template app-mvvm
-npx --yes --package @tantawowa/hosanna-tools@5.3.2 hst template:create my-game --template game
-npx --yes --package @tantawowa/hosanna-tools@5.3.2 hst template:create my-library --template library
-npx --yes --package @tantawowa/hosanna-tools@5.3.2 hst template:create my-components --template component-library
+npx --yes --package @tantawowa/hosanna-tools@5.4.0 hst template:create my-mvvm-app --template app-mvvm
+npx --yes --package @tantawowa/hosanna-tools@5.4.0 hst template:create my-game --template game
+npx --yes --package @tantawowa/hosanna-tools@5.4.0 hst template:create my-library --template library
+npx --yes --package @tantawowa/hosanna-tools@5.4.0 hst template:create my-components --template component-library
 ```
 
 The default is `app`. Choose `app-mvvm` if you want screen state and commands in view models, with views binding that state to controls. Both app starters have the same screens, artwork, playback controls and browser journey. Their browser, IDE and Roku commands are identical. The steps below create the default app; add `--template app-mvvm` to use the MVVM variant instead.
@@ -49,20 +49,25 @@ For `game`, use the same browser, IDE and Roku commands and follow the generated
 
 ## 1. Create the app
 
-Run this from the directory where you keep your projects. Choose a destination that does not already exist:
+Run this from the directory where you keep your projects. Choose a new
+destination. For a Solid screen, follow the [one-install setup](./solid-install.md#install-the-extension)
+instead, which adds the extension during the initial install.
 
 ```bash
-npx --yes --package @tantawowa/hosanna-tools@5.3.2 hst template:create my-app --no-install
+npx --yes --package @tantawowa/hosanna-tools@5.4.0 hst template:create my-app
 cd my-app
-npm install --save-dev --save-exact @tantawowa/hosanna-ui@2.6.0 @tantawowa/hsc@1.58.0
-npm run setup
 ```
 
-Tools 5.3.2 generates the app with SDK 2.0.4 and compiler 1.56.0. Here `--no-install` writes the app first so npm installs the selected versions once. Its `setup` script links the SDK and generates the TypeScript contracts.
+Tools installs Hosanna UI 2.6.5, the ESLint plugin 2.1.1 and HSC 1.61.0.
+The starter's `setup` script links the SDK and generates the TypeScript
+contracts. Use `--no-install` to edit dependencies before running `npm install`
+and `npm run setup` yourself.
 
-Keep `package.json` and `package-lock.json` in version control. They select the framework, tools and compiler versions; `npm ci` restores all three. The app starter does not need `hosanna.json`. The game starter retains an optional source-link override in that file; package versions still belong in npm. AppConfig, build-config and HST/compiler project files still configure the application. Keep dependencies, generated output, SDK source links and local credentials ignored.
-
-To keep the versions bundled with the creator, omit `--no-install` and let it install dependencies and run setup.
+Keep `package.json` and `package-lock.json` in version control. Restore the
+locked versions with `npm ci`, then run `npm run setup`. The app starter
+needs `hosanna.json` only for optional settings such as `solid-entry`.
+The game starter includes an optional source link override in that file.
+Keep dependencies, generated output, SDK links and local credentials ignored.
 
 ## 2. Open the app in your editor
 

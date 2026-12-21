@@ -56,7 +56,11 @@ Configure the [npm trusted publisher](https://docs.npmjs.com/trusted-publishers/
 
 The workflow grants `id-token: write` for npm authentication. Its Node version
 includes an npm CLI with trusted-publishing support. Imported npm
-packages use their own publisher bound to `monorepo-release.yml`.
+packages and `@tantawowa/hosanna-solid` use their own publishers bound to
+`monorepo-release.yml` and the same environment. For a coordinated Solid
+update, publish the compatible UI SDK first, followed by ESLint, Tools and
+Solid. Check the shipped app pins and repeat the [clean install and runtime
+journey](test/solid-consumer/README.md) before deploying the public guides.
 
 For a maintenance patch, dispatch **Release Maintenance Patch** with the exact
 tip of a `release/*` branch and the expected version. npm framework publication

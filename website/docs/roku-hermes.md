@@ -35,12 +35,16 @@ command needs a Hosanna app entry and a native Task. A
 [standalone Solid project](./solid-standalone.md) owns its own Scene and
 uses a separate build.
 
-## Prepare the two projects
+## Prepare the app {#prepare-the-two-projects}
 
-Use matching builds of Hosanna UI and Tools that include the Hermes
-renderer and `roku:hermes` command. The [local starter setup](./workflow-local-toolchain.md)
-shows how to build local archives and create the app starter. Apps
-without TSX can skip the Solid dependencies and screens.
+Use Hosanna UI 2.6.5 and Tools 5.4.0. If you followed the
+[SolidJS install guide](./solid-install.md), your app already has the
+Roku SDK tools. For an [app without Solid](./environment-setup-getting-started.md),
+install the tooling once in the app root.
+
+```bash
+npm install --save-dev --save-exact @roku-sdk/tooling@2.20.0
+```
 
 In the app, keep the [regular timer loop](./roku-runtimes.md#how-the-regular-clock-works)
 and leave `roku.inputDrivenClock` off. Use the app's own generation and
@@ -52,30 +56,16 @@ npx hst roku:hermes --help
 npm run build:roku
 ```
 
-Use a separate local Roku SDK project with `rk`, `esbuild` and the Roku
-interfaces installed. For a temporary project, run these commands in the
-same shell. The subshell keeps the SDK dependencies outside your app.
-
-```bash
-trial="$(mktemp -d)"
-mkdir "$trial/sdk"
-(
-  cd "$trial/sdk" &&
-  npm init -y &&
-  npm install --save-exact @roku-sdk/tooling@2.20.0
-)
-```
-
 ## Stage the JavaScript package
 
 The following example uses the default app starter. For another app, replace
 the input directory and entry with your own.
 
 ```bash
+trial="$(mktemp -d)"
 npx hst roku:hermes \
   --input platforms/roku/src \
   --output "$trial/renderer" \
-  --sdk "$trial/sdk" \
   --entry 'src/app/StarterApp.ts#StarterApp'
 ```
 
@@ -83,7 +73,7 @@ npx hst roku:hermes \
 | --- | --- |
 | `--input` | A freshly built native package directory containing `manifest`, one `HosannaApp` Scene, one `AsyncManagerTask` and a timer-driven Main loop that handles `UseSceneClock`. The directory must contain real files without symlinks. |
 | `--output` | A new directory with an existing parent outside your app, framework source and native package. Keep it private because it contains the packaged resources and build configuration. |
-| `--sdk` | The project root containing `node_modules/.bin/rk`. |
+| `--sdk` | Optional. Defaults to the current directory. To use a separate SDK project, pass its root containing `node_modules/.bin/rk`. |
 | `--entry` | The app module path and named export. By default the renderer calls `new Entry(scene, launchArgs)`. |
 | `--factory` | Use this flag for an exported function that takes the same arguments and returns the app instance. |
 | `--diagnostics` | Include frame counters, input logs and Task request and result markers. Leave it off for performance comparisons. |

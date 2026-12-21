@@ -155,7 +155,7 @@ export async function createTemplateApp(options: CreateTemplateAppOptions = {}):
     __APP_NAME__: appName,
     __APP_DISPLAY_NAME__: appName.split('-').map(word => word[0].toUpperCase() + word.slice(1)).join(' '),
     __TOOLS_VERSION__: toolsPackage.version,
-    __FRAMEWORK_VERSION__: '2.6.0',
+    __FRAMEWORK_VERSION__: '2.6.5',
   });
   console.info(`Created ${appName} at ${projectRoot}`);
 

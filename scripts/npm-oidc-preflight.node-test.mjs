@@ -121,7 +121,7 @@ test('does not forward fetch exceptions or arbitrary identity claims', async () 
 
 test('package preflight binds the allowed package to the monorepo workflow only', async () => {
   const environment = { ...env, GITHUB_WORKFLOW_REF: claims.workflow_ref.replace('/release.yml', '/monorepo-release.yml') };
-  for (const packageId of ['supported-apis', 'eslint-plugin']) {
+  for (const packageId of ['supported-apis', 'eslint-plugin', 'tools', 'solid']) {
     const f = fixture({ environment });
     const result = await runNpmOidcPreflight({ ...f.options, packageId });
     assert.equal(result.package, `@tantawowa/hosanna-${packageId}`);

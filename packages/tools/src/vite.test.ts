@@ -269,7 +269,14 @@ describe('Vite build config plugin helpers', () => {
         root: consumer,
         configFile: false,
         plugins: [hosannaBuildConfigPlugin()],
-        server: { watch: { ignored: ['**/ignored-app/**'], awaitWriteFinish: { stabilityThreshold: 10, pollInterval: 5 } } },
+        server: {
+          watch: {
+            // FSEvents can coalesce the creation and edit of this short-lived symlink fixture.
+            ...(process.platform === 'darwin' ? { usePolling: true, interval: 50 } : {}),
+            ignored: ['**/ignored-app/**'],
+            awaitWriteFinish: { stabilityThreshold: 10, pollInterval: 5 },
+          },
+        },
       });
       server.watcher.on('change', file => changed.push(file));
       server.watcher.on('error', error => errors.push(error));

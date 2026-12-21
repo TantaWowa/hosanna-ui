@@ -64,8 +64,24 @@ test('website selection includes API/generation inputs and preserves mixed frame
 test('toolchain changes select dependent lint/debugger checks and framework integration', () => {
   assert.deepEqual(selected(['packages/tools/src/cli.ts']), ['tools', 'vscode', 'browser']);
   assert.deepEqual(selected(['packages/eslint-plugin/src/index.ts']), ['eslint-plugin', 'tools', 'vscode', 'browser']);
-  assert.deepEqual(selected(['packages/supported-apis/src/index.ts']), packageConfigs.map(({ id }) => id));
+  assert.deepEqual(selected(['packages/supported-apis/src/index.ts']), ['supported-apis', 'eslint-plugin', 'tools', 'vscode', 'browser']);
   assert.equal(createPlan(['packages/tools/package-lock.json']).integration, true);
+});
+
+test('Solid checks cover the declarations, generator and SDK bindings without selecting unrelated extensions', () => {
+  assert.deepEqual(selected(['packages/solid/index.d.ts']), ['tools', 'solid']);
+  assert.deepEqual(selected(['packages/solid/README.md']), ['solid']);
+  assert.deepEqual(selected(['test/solid-consumer/starter.patch']), ['tools']);
+  const ci = fs.readFileSync(path.join(root, '.github/workflows/monorepo-ci.yml'), 'utf8');
+  assert.match(ci, /node scripts\/monorepo\.mjs pack solid/);
+  assert.match(ci, /--solid "\$\(find artifacts\/monorepo-packages\/solid /);
+  assert.deepEqual(selected(['src/hosanna-solid/controllers.ts']), ['solid']);
+  assert.deepEqual(selected(['src/hosanna-solid/controllers.test.ts']), []);
+  const action = fs.readFileSync(path.join(root, '.github/workflows/monorepo-release.yml'), 'utf8');
+  for (const { id } of packageConfigs.filter(entry => entry.kind === 'npm')) {
+    assert.ok(action.split('options: [')[1].split(']')[0].split(', ').includes(id));
+    assert.ok(action.includes(`inputs.package == '${id}'`));
+  }
 });
 
 test('package documentation and tests select their owner without consumer fan-out', () => {
