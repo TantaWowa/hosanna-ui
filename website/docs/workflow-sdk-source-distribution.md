@@ -30,7 +30,7 @@ npm ls @tantawowa/hosanna-ui @tantawowa/hosanna-tools @tantawowa/hsc
 Run these commands from the application root. The framework must be declared and installed in that application. To add the npm packages to an app without an existing SDK installation:
 
 ```bash
-npm install --save-dev --save-exact @tantawowa/hosanna-ui@2.6.0 @tantawowa/hosanna-tools@5.3.2 @tantawowa/hosanna-eslint-plugin@2.0.1 @tantawowa/hsc@1.58.0
+npm install --save-dev --save-exact @tantawowa/hosanna-ui@2.6.5 @tantawowa/hosanna-tools@5.4.0 @tantawowa/hosanna-eslint-plugin@2.1.1 @tantawowa/hsc@1.61.0
 npx hst sdk:install
 ```
 
@@ -45,7 +45,7 @@ Commit `package.json` and `package-lock.json`. Keep `node_modules/`, `hosanna-ui
 Start from a clean application checkout and save any local framework changes. Review application-specific scripts and any `file:` dependencies pointing into an old sibling checkout; those dependencies must resolve for the prerequisite npm install to succeed. Install the new packages without running old lifecycle scripts, then migrate:
 
 ```bash
-npm install --ignore-scripts --save-dev --save-exact @tantawowa/hosanna-ui@2.6.0 @tantawowa/hosanna-tools@5.3.2 @tantawowa/hosanna-eslint-plugin@2.0.1 @tantawowa/hsc@1.58.0
+npm install --ignore-scripts --save-dev --save-exact @tantawowa/hosanna-ui@2.6.5 @tantawowa/hosanna-tools@5.4.0 @tantawowa/hosanna-eslint-plugin@2.1.1 @tantawowa/hsc@1.61.0
 npx hst sdk:migrate --replace-existing
 ```
 
@@ -66,7 +66,7 @@ Tools 5 removes framework Git and Keygen downloads, fork synchronization, and th
 Install the approved version with npm, then repair the links. For example, to select the public source baseline:
 
 ```bash
-npm install --save-dev --save-exact @tantawowa/hosanna-ui@2.6.0
+npm install --save-dev --save-exact @tantawowa/hosanna-ui@2.6.5
 npx hst sdk:install
 ```
 

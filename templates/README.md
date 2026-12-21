@@ -18,20 +18,20 @@ and testing.
 | `library` | Reusable npm TypeScript library with a source entry for Hosanna apps |
 | `component-library` | Standalone Roku component library and consumer checks |
 
-Create a project with `npx --yes --package @tantawowa/hosanna-tools@5.3.2 hst template:create my-project --template app`. The
+Create a project with `npx --yes --package @tantawowa/hosanna-tools@5.4.0 hst template:create my-project --template app`. The
 default is `app`. Creation installs npm dependencies and runs the selected
 starter's `setup` script. Use `--no-install` to inspect the files first and
 `--no-git` to omit Git initialization. Existing directories are never overwritten.
 Read the generated README for browser, device, library and IDE commands. Tools
-5.3.2 on npm generates projects with older SDK and compiler pins. Check the
-generated project's `package.json` for the versions it uses. See the
+5.4.0 pins UI 2.6.5, the ESLint plugin 2.1.1 and HSC 1.61.0 in the app.
+For a hosted TSX screen, follow the [SolidJS setup](../website/docs/solid-install.md). See the
 [app setup guide](../website/docs/environment-setup-getting-started.md) for
 installation instructions.
 
 Choose `app-mvvm` to keep screen state and commands in `HsViewModel` subclasses. Views read model fields and forward user intent; Hosanna binds observable changes and forwards the view lifecycle. Both app starters use the same catalogue, media, presentation, controls and browser journey. The default remains `app`.
 
 ```sh
-npx --yes --package @tantawowa/hosanna-tools@5.3.2 hst template:create my-mvvm-app --template app-mvvm
+npx --yes --package @tantawowa/hosanna-tools@5.4.0 hst template:create my-mvvm-app --template app-mvvm
 ```
 
 Edit these sources, then build Hosanna Tools. Its build stages the five starters

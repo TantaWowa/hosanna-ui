@@ -74,6 +74,7 @@ const RULE_TO_CODES = {
   'no-comparison-brs-node-method': ['HS-1104'],
   'no-sgnode-equality-unsafe': ['HS-1114'],
   'no-any-unknown-equality-unsafe': ['HS-1118'],
+  'no-unsafe-any-operation': ['HS-1163'],
   'no-recursion-in-logical-expression': ['HS-1037'],
   'no-ternary-iife-slow-path': ['HS-1112'],
   'no-nullish-coalescing-iife-slow-path': ['HS-1113'],

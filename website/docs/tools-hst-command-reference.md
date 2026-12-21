@@ -163,13 +163,13 @@ npx hst app-config:resolve --input app.config.roku.json --out /tmp/app-config.js
 
 ## Code and Asset Generation
 
-The Solid options and `roku:hermes` below require
-[local Tools](./workflow-local-toolchain.md). Check `npx hst --help` in
-the app directory before using them.
+[Hosanna Tools 5.4.0](./references-npm.md) includes Solid generation and
+`roku:hermes`. Run `npx hst --help` from the app directory to check the
+installed commands.
 
 | Command | Purpose |
 | --- | --- |
-| `generate:all` | Generate structs and command-handler maps. With local Tools and [`solid-entry`](./solid.md#register-the-entry), also generate typed hosted screens. Enable [installed packages](./solid-install.md#register-a-screen) with `solid-extensions`. |
+| `generate:all` | Generate structs and command-handler maps. With [`solid-entry`](./solid.md#register-the-entry), also generate typed hosted screens. Enable [installed packages](./solid-install.md#register-a-screen) with `solid-extensions`. |
 | `generate:solid <entry> [--project] [--outDir <path>]` | Generate one standalone anchor or follow project imports with `--project`. The default output is `src-generated/solid`. [Package the result separately](./solid-standalone.md). |
 | `generate:structs [files...]` | Generate structs for selected files or the project |
 | `generate:clean` | Remove generated output managed by HST |
@@ -187,18 +187,18 @@ the app directory before using them.
 | `sdk:migrate --replace-existing` | Migrate old framework settings, scripts and SDK directories to the installed npm package |
 | `template:create [directory] --template <kind>` | Create `app`, `app-mvvm`, `game`, `library` or `component-library`, install dependencies and run the template's `setup` script. The default kind is `app`. |
 
-Hosanna Tools 5.3.2 includes all five project starters. The `app` and `app-mvvm` starters include navigation, content rails, details and local video playback. To select the SDK and compiler releases after creating an app, follow [Getting started](./environment-setup-getting-started.md).
+Hosanna Tools 5.4.0 includes all five project starters. The `app` and `app-mvvm` starters include navigation, content rails, details and local video playback. To select the SDK and compiler releases after creating an app, follow [Getting started](./environment-setup-getting-started.md).
 
 Create a new app without installing a global HST:
 
 ```bash
-npx --yes --package @tantawowa/hosanna-tools@5.3.2 hst template:create my-app --template app
+npx --yes --package @tantawowa/hosanna-tools@5.4.0 hst template:create my-app --template app
 ```
 
 For the same app with observable view models bound to its views:
 
 ```bash
-npx --yes --package @tantawowa/hosanna-tools@5.3.2 hst template:create my-mvvm-app --template app-mvvm
+npx --yes --package @tantawowa/hosanna-tools@5.4.0 hst template:create my-mvvm-app --template app-mvvm
 ```
 
 All five starters are included in the npm package. Choose a new destination; the
@@ -233,7 +233,7 @@ These commands remain for older Keygen installations. Public npm compiler releas
 | Command | Purpose |
 | --- | --- |
 | `roku:run` | Deploy an app zip or folder |
-| `roku:hermes --input <dir> --output <new-dir> --sdk <dir> --entry <module.ts#Export>` | Stage an experimental [Hermes developer package](./roku-hermes.md) from a native build. Options include `--factory`, `--diagnostics` and `--optimize-on-device`. |
+| `roku:hermes --input <dir> --output <new-dir> [--sdk <dir>] --entry <module.ts#Export>` | Stage an experimental [Hermes developer package](./roku-hermes.md) from a native build. The SDK defaults to the current project. Options include `--factory`, `--diagnostics` and `--optimize-on-device`. |
 | `roku:command <command>` | Send an app command through ECP |
 | `roku:package` | Package and sign a channel with `roku-deploy` |
 | `roku:map-stack` | Map BrightScript stack/compile locations through `.brs.map` files |

@@ -1,50 +1,80 @@
-# Hosted Roku Solid extensions
+# Hosanna SolidJS
 
-This experimental package contains the public declarations and bindings for
-hosted Solid screens. Use matching local builds of Hosanna UI and Tools.
-The installed framework owns the runtime and the existing Solid screen owns
-the reactive lifetime. The same generated modules run on BrightScript, the
-Roku browser emulator and the experimental Hermes build.
+Add navigation, tabs, transitions, focus, dialogs, shelves, grids and
+background Tasks to a Roku Solid screen hosted by Hosanna UI.
 
-From a Hosanna UI checkout, pack the declarations and the independent meter
-fixture into a directory outside the repository.
+## Install
 
-```sh
-packs="$(mktemp -d)"
-npm pack ./packages/solid --pack-destination "$packs"
-npm pack ./packages/tools/__tests__/solid-extension --pack-destination "$packs"
+Use Node 24.17 or later in the 24.x line and npm 11. For a fresh app,
+create the starter without installing its dependencies yet.
+
+```bash
+npx --yes --package @tantawowa/hosanna-tools@5.4.0 hst template:create my-app --template app --no-install
+cd my-app
+npm install --save-dev --save-exact @tantawowa/hosanna-solid@0.1.0
 ```
 
-In a hosted Solid app with Roku SDK declarations installed, run
-`npm install --save-dev "$packs"/*.tgz`. Add the packages once beside the
-existing entry in `hosanna.json`.
+In an existing 5.4.0 starter, run just the last command. This installs
+Roku's Solid, JSX, navigation and grid packages and the SDK tooling for
+Hermes. For an older app, [upgrade the host and extension together](https://tantawowa.github.io/hosanna-ui/docs/solid-migration#add-one-screen-to-an-existing-hosanna-app).
+Use Hosanna UI 2.6.5, Tools 5.4.0, the ESLint plugin 2.1.1 and HSC 1.61.0.
+
+## Connect a screen
+
+Add these settings to the app's `hosanna.json`.
 
 ```json
 {
-  "solid-entry": "solid/Counter.tsx",
-  "solid-extensions": ["@tantawowa/hosanna-solid", "@example/meter"]
+  "solid-entry": "solid/Movies.tsx",
+  "solid-extensions": ["@tantawowa/hosanna-solid"]
 }
 ```
 
-Import the package names directly from TSX. For example, pass the live count
-from a counter to this child.
+Create `solid/Movies.tsx` next to the starter's `src/` folder.
 
 ```tsx
-import { Meter, useElapsed } from '@example/meter';
+import { createSignal } from '@roku-sdk/solid';
+import { useScreen } from '@tantawowa/hosanna-solid';
 
-export function Status(props: { count: number }) {
-  const seconds = useElapsed();
-  return <Meter count={props.count} seconds={seconds()} />;
+export function Movies() {
+  const screen = useScreen();
+  const [tickets, setTickets] = createSignal(0);
+  screen.onKey((key, pressed) => {
+    if (!pressed) return false;
+    if (key === 'ok') setTickets(tickets() + 1);
+    else if (key === 'back') screen.dismiss({ animated: false });
+    else return false;
+    return true;
+  });
+  return <label text={'Tickets: ' + tickets()} />;
 }
 ```
 
-Run `npm run setup` in the app starter. This links the SDK and runs
-`hst generate:all`, which checks the authored TSX and writes the runtime
-modules and host types under `src-generated`. To remove the example, restore
-the previous screen and configuration, run
-`npm uninstall @example/meter @tantawowa/hosanna-solid` and rerun setup.
-Generation removes its obsolete files. Apps without extensions need no
-additional packages or configuration.
+Run `npm run setup`. In your host view, import `Movies` from
+`@hs-generated/solid/Movies` and `SolidScreen` from
+`@hs-src/hosanna-solid/SolidScreen`. Present the screen with
+`this.present(SolidScreen({ component: () => Movies() }), { animated: false })`.
+The [installation guide](https://tantawowa.github.io/hosanna-ui/docs/solid-install)
+shows exactly where to put the button and how to test OK and Back.
+
+The package supplies declarations and a binding map. Tools resolves the
+named imports during generation and the installed framework runs them.
+Use the same TSX on both targets. Run setup after a clean `npm ci` too.
+
+```bash
+npm run build:roku
+npx hst roku:hermes --input platforms/roku/src --output "$(mktemp -d)/renderer" \
+  --entry 'src/app/StarterApp.ts#StarterApp' --diagnostics
+```
+
+The first command builds the regular BrightScript package. The second
+optionally stages a separate [experimental Hermes developer build](https://tantawowa.github.io/hosanna-ui/docs/roku-hermes)
+from that package. Keep the regular timer loop for Hermes. The Task still
+runs in BrightScript. Use `--sdk` only to select a separate Roku SDK project.
+
+To disable the extension, remove its imports and registration, then run
+`npm uninstall @tantawowa/hosanna-solid` and `npm run setup`. Keep any Roku
+packages your remaining screens import as direct app dependencies.
 
 ## Follow a hosted screen
 

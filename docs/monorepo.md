@@ -12,6 +12,14 @@ emulation of Roku. Imports live in
 package identity, original repository and exact source commit. The import uses
 committed snapshots; original history remains in the source repositories.
 
+The first-party `packages/solid` npm package contains the public declarations
+and `hosannaSolid.bindings` for the hosted runtime in `src/hosanna-solid`.
+The `solid` check validates the exports against both the workspace and the
+installed UI SDK. Its tarball contains declaration files, package metadata,
+the README and Apache license. Tools CI installs this tarball alongside the
+candidate Tools and ESLint plugin in a fresh starter, restores the lockfile
+and compiles the same screen for BrightScript and Hermes.
+
 The five starter projects live in root `templates/` and are bundled into the
 Hosanna Tools npm package during its build. See [starter maintenance](../templates/README.md).
 Template changes select tools checks and fresh-project validation.
@@ -94,6 +102,7 @@ Run a local release preview without publishing:
 
 ```sh
 npm run release:package -- tools current --dry-run
+npm run release:package -- solid current --dry-run
 npm run release:package -- browser minor --dry-run
 ```
 
@@ -116,7 +125,7 @@ releases share one concurrency group.
 
 ### Recover an interrupted npm upload
 
-The supported APIs and ESLint jobs check their npm trusted publisher before
+The supported APIs, ESLint, Tools and Solid jobs check their npm trusted publisher before
 creating tags. If an upload still fails after tagging, keep the original tag,
 release branch, GitHub release and Actions artifact. Check npm first. When the
 exact version is already published, verify its integrity and finish only the

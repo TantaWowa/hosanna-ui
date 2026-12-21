@@ -33,6 +33,7 @@ const candidateDependencies = {
   'supported-apis': [],
   'eslint-plugin': ['supported-apis'],
   tools: ['eslint-plugin'],
+  solid: [],
   vscode: [],
   browser: [],
 };
@@ -74,7 +75,14 @@ export function packPackage(entry, outDir = path.join(root, 'artifacts/monorepo-
       throw new Error(`Unexpected package identity for ${entry.id}`);
     }
     const files = result[0].files.map((file) => file.path);
-    if (!files.some((file) => file.startsWith('dist/')) || files.some((file) => /(^|\/)(?:node_modules|\.git|\.env|\.secrets)(?:\/|$)/.test(file))) {
+    // Solid's JS implementations live in the installed UI SDK. Its public
+    // entry and the relative declaration modules are the complete payload.
+    const hasPayload = entry.id === 'solid'
+      ? manifest.types === './index.d.ts' && files.includes('index.d.ts') && files.includes('LICENSE') &&
+        fs.readdirSync(cwd).filter(file => file.endsWith('.d.ts')).every(file => files.includes(file)) &&
+        files.every(file => ['package.json', 'README.md', 'LICENSE'].includes(file) || /^[\w-]+\.d\.ts$/.test(file))
+      : files.some(file => file.startsWith('dist/'));
+    if (!hasPayload || files.some((file) => /(^|\/)(?:node_modules|\.git|\.env|\.secrets)(?:\/|$)/.test(file))) {
       throw new Error(`Unexpected package contents for ${entry.id}`);
     }
     return path.join(outDir, result[0].filename);
@@ -169,7 +177,8 @@ export function selectPackages(changedFiles) {
   const consumers = new Set();
   const integrationFiles = new Set(['monorepo.json', 'scripts/monorepo.mjs', ...packageReleaseScripts, '.github/workflows/monorepo-ci.yml', '.github/workflows/monorepo-release.yml', '.nvmrc']);
   for (const file of changedFiles) {
-    if (file.startsWith('templates/')) {
+    if (file.startsWith('src/hosanna-solid/') && !file.endsWith('.test.ts')) selected.add('solid');
+    if (file.startsWith('templates/') || file === 'test/solid-consumer/starter.patch') {
       selected.add('tools');
       continue;
     }
@@ -183,12 +192,14 @@ export function selectPackages(changedFiles) {
     for (const entry of packageConfigs) {
       if (file.startsWith(`${entry.path}/`)) {
         selected.add(entry.id);
-        if (affectsPackageConsumers(file.slice(entry.path.length + 1))) consumers.add(entry.id);
+        if (affectsPackageConsumers(file.slice(entry.path.length + 1)) || (entry.id === 'solid' && file.endsWith('.d.ts'))) consumers.add(entry.id);
       }
     }
   }
   if (consumers.has('supported-apis')) { selected.add('eslint-plugin'); consumers.add('eslint-plugin'); }
   if (consumers.has('eslint-plugin')) { selected.add('tools'); consumers.add('tools'); }
+  // Tools exercises the SDK bindings against the public declarations.
+  if (consumers.has('solid')) selected.add('tools');
   // Both extension protocols have a contract with the debugger in tools.
   if (consumers.has('tools')) { selected.add('browser'); selected.add('vscode'); }
   return packageConfigs.filter((entry) => selected.has(entry.id));

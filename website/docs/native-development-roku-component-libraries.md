@@ -16,7 +16,7 @@ Use this delivery model for SDK surfaces that naturally cross a SceneGraph bound
 ## Create a component library
 
 ```bash
-npx --yes --package @tantawowa/hosanna-tools@5.3.2 hst template:create my-components --template component-library
+npx --yes --package @tantawowa/hosanna-tools@5.4.0 hst template:create my-components --template component-library
 cd my-components
 code app.code-workspace
 npm test

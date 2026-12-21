@@ -5,6 +5,7 @@ describe('eslint-rule-to-hs-codes', () => {
   it.each([
     ['notification-handler-valid', 'HS-1078'],
     ['no-runtime-conditional-compilation', 'HS-1142'],
+    ['no-unsafe-any-operation', 'HS-1163'],
   ] as const)('maps %s to %s in compiler and suppression exports', (rule, code) => {
     expect(ESLINT_RULE_TO_HS_CODES[rule]).toEqual([code]);
     expect(ESLINT_RULE_TO_HS_CODES_LOWER[rule]).toEqual([code.toLowerCase()]);

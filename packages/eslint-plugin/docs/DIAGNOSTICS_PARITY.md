@@ -52,6 +52,7 @@ The transpiler uses deep emit and type state for these. ESLint rules would dupli
 | `statement-void-expression-erased` | HS-1125 | Statement-position `void` is erased in BrightScript output; value-position `void` remains on the existing compiler path |
 | `no-unsupported-update-non-number` | HS-1026 | |
 | `no-ambiguous-array-method-call` | HS-1069 | |
+| `no-unsafe-any-operation` | HS-1163 | Requires TypeScript parser services. The strict preset reports an error at the first unsafe operation in a chain. |
 | `no-suboptimal-array-access` | HS-1042, HS-1042_1, HS-1043, HS-1044 | HS-1044: `(x as any\|unknown)[dynamic]` |
 | `no-basic-type-binary-comparison` | HS-1019, HS-1054, HS-1058 | Recommended **warn**. ESLint often reports this rule on `unknown`/non-basic `===` while the transpiler may emit **HS-1054**/**HS-1058** for the same line; `eslint-disable` for this rule suppresses all three for parity. |
 | `no-ihs-identifiable-binary-comparison` | HS-1054, HS-1058 | **Warn**: both sides assignable to `IHsIdentifiable` (HS-1054 in transpiler). `eslint-disable` also suppresses HS-1058 (known-class `_hid` path) for a single disable story; ESLint may not report every HS-1058-only case. |
@@ -64,6 +65,13 @@ The transpiler uses deep emit and type state for these. ESLint rules would dupli
 Merge with `recommended` for editor/transpiler parity extras:
 
 - `no-date-usage` with `reportNewDateAsHs1099: true` (HS-1099 on `new Date()`).
+- `no-unsafe-any-operation` reports HS-1163 on unsafe uses of explicit, inferred,
+  generic and propagated `any`. For example, `raw.update()` is unsafe when
+  `raw` is `any`. A typed assignment such as `const user: User = raw` allows
+  `user.update()`. Reading `raw.user` to make that assignment still needs a
+  typed receiver. Check untrusted input with a type guard. To preserve an
+  intentionally dynamic operation, put `// hs:disable-next-line HS-1163` above it.
+  The compiler reports HS-1163 by default regardless of the ESLint preset.
 
 ### HS-1099 and editor noise
 

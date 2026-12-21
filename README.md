@@ -25,10 +25,14 @@ The framework is distributed through npm under Apache-2.0. Install the framework
 tools and compiler, then prepare the application's source links:
 
 ```sh
-npm install --save-dev --save-exact @tantawowa/hosanna-ui@2.6.0 @tantawowa/hosanna-tools@5.3.2 @tantawowa/hsc@1.58.0
+npm install --save-dev --save-exact @tantawowa/hosanna-ui@2.6.5 @tantawowa/hosanna-tools@5.4.0 @tantawowa/hosanna-eslint-plugin@2.1.1 @tantawowa/hsc@1.61.0
 npx hst sdk:install
 npx hsc --version
 ```
+
+In the app starter, [add Hosanna SolidJS](https://tantawowa.github.io/hosanna-ui/docs/solid-install)
+with `npm install --save-dev --save-exact @tantawowa/hosanna-solid@0.1.0`.
+One install supports the BrightScript host and experimental Roku Hermes.
 
 Commit `package.json` and `package-lock.json`. On a fresh checkout, run `npm ci`
 followed by `npx hst sdk:install`. These npm files own the framework, tools and

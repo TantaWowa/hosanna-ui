@@ -11,17 +11,6 @@ counts two tickets and closes. Reopen it and the count starts at zero.
 You’ll use `useScreen` from `@tantawowa/hosanna-solid` to handle both keys
 without passing callbacks from your app.
 
-:::info Before you install
-
-**Use local builds for this extension.** The npm release of Hosanna UI
-2.6.4 includes a Solid host, but the published Tools 5.3.2 lacks extension
-generation. `@tantawowa/hosanna-solid` has no public npm release yet.
-Use the matching local packages below. The examples use Hosanna UI
-revision `2bc220c`, Tools built at that revision, HSC 1.61.0 and Roku
-SDK 2.20.0.
-
-:::
-
 Use this guide when `BaseApp` owns your Scene. If your own XML Scene mounts
 Roku SDK anchors, follow the [standalone BrightScript guide](./solid-standalone.md).
 If you already have a hosted screen, you can keep its [callback API](./solid-api.md)
@@ -31,52 +20,29 @@ and enable extensions one screen at a time.
 
 ## Install the extension
 
-Start with Node 24.17.0 or later in the 24.x line. Choose one setup.
-Both lead to a starter with the same `solid/Movies.tsx` entry.
-
-### Build from source
-
-Follow the [local starter setup](./workflow-local-toolchain.md) through
-**Check the app**, including the hosted Solid dependencies. Keep that
-shell open in `$proof/consumer`. For an existing app,
-[install the matching UI, Tools, linter and Roku dependencies](./solid-migration.md#add-one-screen-to-an-existing-hosanna-app)
-first. If you opened a new shell, set `repo` to the absolute path of that
-source checkout and `proof` to the absolute path of the folder containing
-`packs/`. Run the commands from the app root.
+Use Node 24.17.0 or later in the 24.x line and npm 11. Create the app with
+`--no-install` so the next command installs Solid with the starter's dependencies.
 
 ```bash
-npm pack "$repo/packages/solid" --pack-destination "$proof/packs"
-npm install --save-dev --save-exact "$proof"/packs/tantawowa-hosanna-solid-*.tgz
+npx --yes --package @tantawowa/hosanna-tools@5.4.0 hst template:create my-app --no-install
+cd my-app
+npm install --save-dev --save-exact @tantawowa/hosanna-solid@0.1.0
 mkdir -p solid
 ```
 
-This fourth archive contains the public declarations and the names that
-connect them to Hosanna UI. Continue with [Register a screen](#register-a-screen).
+Already in a Tools 5.4.0 starter? Run just the last two commands. For an
+older app, [upgrade the host and extension together](./solid-migration.md#add-one-screen-to-an-existing-hosanna-app).
 
-### Start with four local archives
+**One install covers both runtimes.** The starter pins Hosanna UI 2.6.5,
+Tools 5.4.0, the ESLint plugin 2.1.1 and HSC 1.61.0. Hosanna SolidJS brings
+in the Roku SDK packages and the `rk` tool for Hermes. Keep the default
+npm install layout and commit the lockfile.
 
-Already have a matched set? You can create a starter without a framework
-checkout. Start in a directory containing `packs/` with just one archive
-each for Hosanna UI, Tools, the ESLint plugin and Hosanna SolidJS. The
-tested archives were UI `2.6.4-next`, Tools `5.3.2`, ESLint plugin
-`2.1.0` and Solid `0.1.0-next.0`, all from the same revision. Use an
-empty destination for `consumer/`.
-
-```bash
-proof="$PWD"
-mkdir -p "$proof/scaffold"
-cd "$proof/scaffold"
-npm install --no-fund --no-audit ../packs/tantawowa-hosanna-tools-*.tgz
-./node_modules/.bin/hst template:create "$proof/consumer" --template app --no-install --no-git
-cd "$proof/consumer"
-npm install --save-dev --save-exact ../packs/*.tgz \
-  @roku-sdk/solid@2.20.0 @roku-sdk/components@2.20.0 \
-  @roku-sdk/navigation@2.20.0 @roku-sdk/rsg-ts@2.20.0 @roku-sdk/flex-grid@3.5.0
-mkdir -p solid
-```
-
-Keep `packs/` beside `consumer/`. The lockfile points to the archives.
-If you move the app, preserve those relative paths.
+[`@tantawowa/hosanna-solid`](https://www.npmjs.com/package/@tantawowa/hosanna-solid)
+supplies the public types and tells Tools where to find each implementation
+in Hosanna UI. Enable it in `hosanna.json` in the next step. A hosted
+screen using only [callbacks](./solid.md#add-a-counter-to-baseapp) can
+use the same install and omit `solid-extensions`.
 
 ## Register a screen
 
@@ -185,22 +151,14 @@ timer loop. Leave `roku.inputDrivenClock` off. This is a separate developer
 build. Read the [renderer limits](./roku-hermes.md#current-limits) before
 testing a larger app.
 
-Run the following in the starter. The subshell installs the Roku SDK tooling
-outside the app. Stop on an installation error. Use a fresh output directory for each stage.
+Run this from the starter root. Tools uses the Roku SDK installed with
+Hosanna SolidJS. Choose a fresh output directory for each build.
 
 ```bash
 trial="$(mktemp -d)"
-mkdir "$trial/sdk"
-(
-  set -e
-  cd "$trial/sdk"
-  npm init -y
-  npm install --save-exact @roku-sdk/tooling@2.20.0
-)
 npx hst roku:hermes \
   --input platforms/roku/src \
   --output "$trial/renderer" \
-  --sdk "$trial/sdk" \
   --entry 'src/app/StarterApp.ts#StarterApp' \
   --diagnostics
 ```
@@ -231,7 +189,9 @@ include `source/compiled/index.js`. To return to BrightScript, run the
    extensions such as [the meter](./solid-extensions.md) first. An empty
    array (`"solid-extensions": []`) disables them all. Keep `solid-entry`
    if you still use TSX. Otherwise remove both settings.
-3. To remove the dependency as well, run `npm uninstall @tantawowa/hosanna-solid`.
+3. If you keep any TSX screens, first declare their Roku imports as direct
+   app dependencies. Keep `@roku-sdk/tooling@2.20.0` if you still stage Hermes.
+   To remove the extension package, run `npm uninstall @tantawowa/hosanna-solid`.
    Run `npm run setup` and `npm run build:roku`. Setup refreshes the generated
    modules and removes obsolete ones. Repeat setup after `npm ci`.
 4. If you use Hermes, stage the rebuilt package in a new directory.
@@ -250,9 +210,13 @@ include `source/compiled/index.js`. To return to BrightScript, run the
 
 ## Troubleshooting
 
-- **Install failed or the binding is missing.** Compare the [package revisions](./workflow-local-toolchain.md#check-the-app).
-  A matching version number alone can point to a different build. Install
-  all four archives from one revision and run `npm run setup` again.
+- **Install failed or the binding is missing.** Run `npm ls @tantawowa/hosanna-solid @tantawowa/hosanna-tools @tantawowa/hosanna-ui @tantawowa/hosanna-eslint-plugin @tantawowa/hsc`.
+  Check the [versions](./references-npm.md#distribution-roles), resolve any peer
+  conflicts and repeat `npm run setup`.
+- **Hermes cannot find `rk`.** Run `npm ls @roku-sdk/tooling` from the
+  app root. Restore dev dependencies with `npm ci --include=dev` and rerun
+  setup and the regular build. Use [`--sdk`](./roku-hermes.md#stage-the-javascript-package)
+  if you keep Roku tooling in a different project.
 - **Unsupported Solid import.** Check the exact package name in
   `solid-extensions`. Use a named import from the [supported entry points](./solid-api.md#where-to-import-each-api).
   Keep SDK host paths out of TSX.

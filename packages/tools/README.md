@@ -18,14 +18,14 @@ Install Tools in each application and run its locked copy through `npx hst` or
 npm scripts:
 
 ```bash
-npm install --save-dev --save-exact @tantawowa/hosanna-tools@5.3.2
+npm install --save-dev --save-exact @tantawowa/hosanna-tools@5.4.0
 npx hst --help
 ```
 
 A new application can be created with the bundled starter:
 
 ```bash
-npx --yes --package @tantawowa/hosanna-tools@5.3.2 hst template:create my-app --template app
+npx --yes --package @tantawowa/hosanna-tools@5.4.0 hst template:create my-app --template app
 ```
 
 The starter installs the framework, tools and compiler dependencies and runs
@@ -33,12 +33,21 @@ its setup script. The app starter does not require `hosanna.json`; the game
 starter retains an optional source-link override there. Package versions always
 belong in the npm manifest and lockfile.
 
+## Add a Solid screen
+
+In the app starter, run `npm install -D --save-exact @tantawowa/hosanna-solid@0.1.0`. Follow
+[Install Hosanna SolidJS](https://tantawowa.github.io/hosanna-ui/docs/solid-install)
+to register a TSX screen in `hosanna.json`. Run `npm run setup` to generate
+the host entry and `npm run build:roku` for BrightScript. The optional
+`hst roku:hermes` command uses that build and the installed Roku SDK tooling
+to stage a separate developer package.
+
 ## Install the framework
 
 The framework is an npm dependency. Install it with the tools in each app:
 
 ```bash
-npm install --save-dev --save-exact @tantawowa/hosanna-tools@5.3.2 @tantawowa/hosanna-ui@2.6.0 @tantawowa/hosanna-eslint-plugin@2.0.1 @tantawowa/hsc@1.58.0
+npm install --save-dev --save-exact @tantawowa/hosanna-tools@5.4.0 @tantawowa/hosanna-ui@2.6.5 @tantawowa/hosanna-eslint-plugin@2.1.1 @tantawowa/hsc@1.61.0
 npx hst sdk:install
 ```
 
@@ -63,7 +72,7 @@ with `--ignore-scripts` first so old install hooks cannot run removed commands,
 then run:
 
 ```bash
-npm install --ignore-scripts --save-dev --save-exact @tantawowa/hosanna-tools@5.3.2 @tantawowa/hosanna-ui@2.6.0 @tantawowa/hosanna-eslint-plugin@2.0.1 @tantawowa/hsc@1.58.0
+npm install --ignore-scripts --save-dev --save-exact @tantawowa/hosanna-tools@5.4.0 @tantawowa/hosanna-ui@2.6.5 @tantawowa/hosanna-eslint-plugin@2.1.1 @tantawowa/hsc@1.61.0
 npx hst sdk:migrate --replace-existing
 ```
 
@@ -134,17 +143,17 @@ source artifacts or private source overrides.
 
 In an existing Hosanna app, add `"solid-entry": "solid/Counter.tsx"` to
 `hosanna.json`. Keep the screen and its local modules under that folder.
-Install the Roku SDK 2.20.0 declarations as development dependencies.
+Use the same dependency as the [SolidJS setup](#add-a-solid-screen).
 
 ```sh
-npm install --save-dev --save-exact @roku-sdk/solid@2.20.0 @roku-sdk/components@2.20.0
+npm install --save-dev --save-exact @tantawowa/hosanna-solid@0.1.0
 npx hst sdk:install
 ```
 
 Define the props that the screen needs in `solid/Counter.tsx`. The TSX
 graph uses named imports from `@roku-sdk/solid` and extensionless relative
 imports for local components. To enable other installed packages, follow
-the [hosted extension example](../solid/README.md). Keep screen state inside
+the [hosted extension example](https://tantawowa.github.io/hosanna-ui/docs/solid-extensions). Keep screen state inside
 the component.
 
 ```tsx

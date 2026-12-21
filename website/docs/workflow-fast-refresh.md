@@ -13,8 +13,8 @@ Run the app starter's development server from the app directory.
 npm run dev
 ```
 
-HST starts or reuses Vite, generation and debugger services. The
-[local Tools build](./workflow-local-toolchain.md) watches both `src/` and
+HST starts or reuses Vite, generation and debugger services.
+[Tools 5.4.0](./references-npm.md) watches both `src/` and
 the directory containing a configured [Solid entry](./solid.md#register-the-entry).
 Edit the authored TypeScript or TSX. The generator skips unchanged output.
 A change to an imported generated module can trigger a full browser reload,
@@ -48,7 +48,7 @@ npm run build:browser
 npx vite preview --host 127.0.0.1
 ```
 
-Open the URL printed by Vite. With local Tools, the app build emits the
+Open the URL printed by Vite. With Tools 5.4.0, the app build emits the
 resolved [build config](./javascript-runtime-build-config.mdx) at
 `dist/assets/meta/build-config.json`. If you use a compiled browser theme,
 the build includes its assets. The preview server also handles the emulator

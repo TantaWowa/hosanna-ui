@@ -5,7 +5,7 @@ A Hosanna UI app for native Roku and its browser emulator, written with model-vi
 Select this variant when creating a new project:
 
 ```sh
-npx --yes --package @tantawowa/hosanna-tools@5.3.2 hst template:create my-mvvm-app --template app-mvvm
+npx --yes --package @tantawowa/hosanna-tools@5.4.0 hst template:create my-mvvm-app --template app-mvvm
 ```
 
 Omitting `--template` creates the default `app` starter. Both variants use the same development commands and browser journey.

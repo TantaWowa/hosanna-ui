@@ -26,6 +26,14 @@
       "sourceCommit": "bdb4091b28c31e613e9b919463a1088140f078f5"
     },
     {
+      "id": "solid",
+      "path": "packages/solid",
+      "name": "@tantawowa/hosanna-solid",
+      "kind": "npm",
+      "sourceRepository": "TantaWowa/hosanna-ui",
+      "sourceCommit": "93bd25328955e1b29461c0a2a940f9ee1fd04bdf"
+    },
+    {
       "id": "vscode",
       "path": "extensions/vscode",
       "name": "vsc-hosanna-ui",

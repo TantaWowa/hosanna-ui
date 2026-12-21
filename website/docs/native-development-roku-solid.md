@@ -20,23 +20,24 @@ Back restores A15 in the second visible column.
 
 <SolidWalkthrough clip="journey" title="Send a Search result to the hidden Details page, then return to card A15" />
 
-## Install the candidate in a fresh starter
+## Create a fresh starter
 
-Follow the [local starter setup](./workflow-local-toolchain.md) including
-the hosted Solid packages. Keep the shell open and start in
-`$proof/consumer`. To try a smaller example first, see the
+Follow [Install the extension](./solid-install.md#install-the-extension)
+and stay in the new app's root. This example uses the installed Roku SDK
+and leaves `solid-extensions` unset. To try a smaller example first, see the
 [Solid counter](./solid.md#add-a-counter-to-baseapp). For an app that owns
 its own Scene, see [Run a standalone Roku Solid app](./solid-standalone.md).
 
 ## Add a hosted screen
 
-The starter already has a Home and Browse menu. From `$proof/consumer`, copy
-only the two authored files from the rig. The SDK supplies the runtime.
+The starter already has a Home and Browse menu. Download the screen and
+its host from the versioned test app. The installed SDK supplies the runtime.
 
 ```bash
 mkdir -p solid
-cp "$repo/rigs/solid/Journey.tsx" solid/
-cp "$repo/rigs/src/hosanna-ui-examples/rigs/solid/JourneyScreen.ts" src/app/
+rigs="https://raw.githubusercontent.com/TantaWowa/hosanna-ui/v2.6.5/rigs"
+curl -fsSL "$rigs/solid/Journey.tsx" -o solid/Journey.tsx
+curl -fsSL "$rigs/src/hosanna-ui-examples/rigs/solid/JourneyScreen.ts" -o src/app/JourneyScreen.ts
 printf '%s\n' '{"solid-entry": "solid/Journey.tsx"}' > hosanna.json
 ```
 
