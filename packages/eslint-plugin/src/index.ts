@@ -106,6 +106,7 @@ import noTypeofBrsNodeMethod from './rules/no-typeof-brs-node-method';
 import noComparisonBrsNodeMethod from './rules/no-comparison-brs-node-method';
 import noSgnodeEqualityUnsafe from './rules/no-sgnode-equality-unsafe';
 import noAnyUnknownEqualityUnsafe from './rules/no-any-unknown-equality-unsafe';
+import noUnsafeAnyOperation from './rules/no-unsafe-any-operation';
 import noSgnNodeMutation from './rules/no-sgn-node-mutation';
 import noRecursionInLogicalExpression from './rules/no-recursion-in-logical-expression';
 import noTernaryIifeSlowPath from './rules/no-ternary-iife-slow-path';
@@ -271,6 +272,7 @@ const plugin = {
     'no-comparison-brs-node-method': w('no-comparison-brs-node-method', noComparisonBrsNodeMethod),
     'no-sgnode-equality-unsafe': w('no-sgnode-equality-unsafe', noSgnodeEqualityUnsafe),
     'no-any-unknown-equality-unsafe': w('no-any-unknown-equality-unsafe', noAnyUnknownEqualityUnsafe),
+    'no-unsafe-any-operation': w('no-unsafe-any-operation', noUnsafeAnyOperation),
     'no-sgn-node-mutation': w('no-sgn-node-mutation', noSgnNodeMutation),
     'no-recursion-in-logical-expression': w('no-recursion-in-logical-expression', noRecursionInLogicalExpression),
     'no-ternary-iife-slow-path': w('no-ternary-iife-slow-path', noTernaryIifeSlowPath),
@@ -445,10 +447,11 @@ const plugin = {
         '@hosanna-eslint/no-vague-computed-access': 'warn',
       },
     },
-    /** Merge with `recommended` for transpiler/editor parity (HS-1099 on `new Date()`). */
+    /** Merge with `recommended` for additional compiler diagnostics. */
     strict: {
       rules: {
         '@hosanna-eslint/no-date-usage': ['warn', { reportNewDateAsHs1099: true }],
+        '@hosanna-eslint/no-unsafe-any-operation': 'error',
       },
     },
   },
