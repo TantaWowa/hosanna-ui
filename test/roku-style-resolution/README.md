@@ -25,6 +25,12 @@ Read the ratios in the **Roku recursive style performance** step or the
 `roku-style-resolution/run.log` regression artifact. The log also records
 all ten timings per workload. Lower is faster.
 The fixed control helps separate runner load from extra work in the resolver.
-The limits in `run.mjs` apply to simulator ratios only. Use a reserved physical
-Roku for device times. When recalibrating, compare repeated runs under load
+The limits in `run.mjs` apply to simulator ratios only. Use the
+[Roku performance runner](../performance/README.md#time-recursive-style-resolution)
+on a reserved Ultra for device timings and comparison of resolved styles and
+errors. Both runners use the card and timing loop in `workload.brs`. The
+simulator also runs `device.brs` to check that each series emits four measured
+batches. Only timings from the reserved device count toward the device target.
+
+When recalibrating, compare repeated runs under load
 with an intentionally slower revision and check that it still fails.

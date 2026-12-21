@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFile, copyFile, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { assertStyleMeasurements } from '../performance/compare-results.mjs';
 import { materializeContractRigRuntime } from '../rigs/runner/materialize-runtime.mjs';
 import { verifyBuildsInRuntime } from '../rigs/runner/verify-builds.mjs';
 
@@ -87,10 +88,12 @@ async function runBenchmark(runtimeRoot) {
   // Install the simulator only for this suite. No device or local server is needed.
   await withSimulatorDirectory(async scratch => {
     execFileSync('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: scratch, stdio: 'inherit' });
-    const output = execFileSync(process.execPath, [
+    const simulate = entry => execFileSync(process.execPath, [
       path.join(scratch, 'node_modules/brs-node/bin/brs.cli.js'), '--no-sg',
-      path.join(import.meta.dirname, 'benchmark.brs'), ...files.sort().map(file => path.join(source, file)),
+      path.join(import.meta.dirname, 'workload.brs'), path.join(import.meta.dirname, entry),
+      ...files.sort().map(file => path.join(source, file)),
     ], { cwd: scratch, encoding: 'utf8', timeout: 120_000 });
+    const output = simulate('benchmark.brs');
     const samples = output.split(/\r?\n/).filter(line => line.startsWith('STYLE ')).map(line => JSON.parse(line.slice(6)));
     if (samples.length !== 10) console.error(output);
     const { report, failures } = evaluateSamples(samples);
@@ -100,6 +103,13 @@ async function runBenchmark(runtimeRoot) {
     console.log(report);
     if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, report);
     assert.equal(failures.length, 0, 'Style resolution exceeded its performance budget for ' + failures.join(', '));
+
+    const prefix = 'HS_PERF_RESULT ';
+    const line = simulate('device.brs').split(/\r?\n/).find(value => value.startsWith(prefix));
+    assert.ok(line, 'The Roku style benchmark did not emit a result');
+    const launch = JSON.parse(line.slice(prefix.length));
+    assert.equal(launch.scenario, 'app-config-styles');
+    assertStyleMeasurements(launch, 1);
   });
 }
 

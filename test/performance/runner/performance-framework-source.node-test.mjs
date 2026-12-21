@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { compareResults, formatComparison } from '../compare-results.mjs';
 import {
   assertUsablePerformanceResult,
   captureUsablePerformanceResult,
@@ -17,7 +19,7 @@ import {
   PERFORMANCE_SCENARIOS,
 } from './performance-framework-source.mjs';
 
-test('declares all supported horizontal and vertical focus animation scenarios', () => {
+test('declares all supported performance scenarios', () => {
   assert.deepEqual(PERFORMANCE_SCENARIOS, [
     'cv-horizontal-scroll-fixed',
     'cv-horizontal-scroll-floating',
@@ -33,6 +35,7 @@ test('declares all supported horizontal and vertical focus animation scenarios',
     'cv-horizontal-disabled-recycling',
     'cv-vertical-mixed-recycling',
     'cv-grid-mixed-recycling',
+    'app-config-styles',
   ]);
 });
 
@@ -56,7 +59,7 @@ test('marks focus-percentage scenarios as opt-in', () => {
   );
 });
 
-test('new listener and recycling benchmarks leave the default nine-scenario suite unchanged', async () => {
+test('opt-in benchmarks leave the default nine-scenario suite unchanged', async () => {
   const defaultScenarios = PERFORMANCE_SCENARIO_DEFINITIONS
     .filter(definition => !definition.optIn && !definition.requiresFocusPercent);
   assert.equal(defaultScenarios.length, 9);
@@ -64,6 +67,18 @@ test('new listener and recycling benchmarks leave the default nine-scenario suit
   const runner = await readFile(new URL('./run-vertical-suite.mjs', import.meta.url), 'utf8');
   assert.match(runner, /!selectedGroup && !selectedScenario/);
   assert.match(runner, /definition\.optIn \|\| definition\.requiresFocusPercent/);
+});
+
+test('the style benchmark is opt-in and only available on Roku', () => {
+  const scenario = PERFORMANCE_SCENARIO_DEFINITIONS.find(definition => definition.id === 'app-config-styles');
+  assert.equal(scenario.optIn, true);
+  assert.equal(scenario.platform, 'roku');
+  const runner = path.join(import.meta.dirname, 'run-vertical-suite.mjs');
+  for (const selector of ['--scenario=app-config-styles', '--group=styles']) {
+    const result = spawnSync(process.execPath, [runner, 'web', selector], { encoding: 'utf8', timeout: 10_000 });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /unavailable on web/);
+  }
 });
 
 test('both runners install the filtered app copy and preserve its selected entrypoint', async () => {
@@ -363,6 +378,41 @@ test('Web performance capture retries one failed launch', async () => {
 
   assert.equal(result, validResult);
   assert.equal(attempts, 2);
+});
+
+test('compares twelve uncached and cached style batches and rejects changed callbacks or errors', () => {
+  const launch = {
+    scenario: 'app-config-styles', platform: 'roku', samples: [111, 112, 114, 115],
+    uncachedLookupSamples: [142, 143, 143, 144], cachedLookupSamples: [2, 3, 3, 4],
+    resolutionsPerBatch: 350, warmupRuns: 2, requestedMeasuredRuns: 4, validMeasuredRuns: 4, invalidMeasuredRuns: 0,
+    scenarioEvidenceSamples: [{
+      card: { width: 720 }, resolved: { title: 'Title' }, observed: { observe: { text: 'caption' } },
+      callback: { observe: { text: '~locale.heading' } }, errors: ['id', 'options', 'map'],
+    }],
+  };
+  const baseline = combinePerformanceLaunches([launch, structuredClone(launch), structuredClone(launch)]);
+  const candidate = structuredClone(baseline);
+  candidate.samples = Array(12).fill(65);
+  const comparison = compareResults(baseline, candidate);
+  assert.equal(comparison.baselineSummary.medianMs, 113);
+  assert.equal(comparison.candidateSummary.medianMs, 65);
+  assert.equal(comparison.metrics.uncachedLookupSamples.baselineSummary.medianMs, 143);
+  assert.equal(comparison.metrics.cachedLookupSamples.candidateSamples.length, 12);
+  assert.match(formatComparison(comparison), /Cached lookups\s*\|\s*3 ms/);
+  assert.throws(() => compareResults(baseline, { ...candidate, resolutionsPerBatch: 300 }), /350/);
+  assert.throws(() => compareResults(baseline, { ...candidate, warmupRuns: 0 }), /warmups/);
+  assert.throws(() => compareResults(baseline, combinePerformanceLaunches([launch, launch])), /12/);
+  assert.throws(() => compareResults(baseline, { ...candidate, samples: Array(12).fill(0) }), /Invalid style timings/);
+  assert.throws(() => compareResults(baseline, { ...candidate, samples: candidate.samples.slice(1) }), /Missing uncached/);
+  assert.throws(() => compareResults(baseline, { ...candidate, cachedLookupSamples: [] }), /Missing cached/);
+  assert.throws(() => compareResults(baseline, { ...candidate, uncachedLookupSamples: [] }), /Missing uncached/);
+  assert.throws(() => compareResults(baseline, { ...candidate, scenarioEvidenceSamples: [] }), /Missing style launch/);
+  const evidence = candidate.scenarioEvidenceSamples[2];
+  evidence.callback.observe.text = 'Title';
+  assert.throws(() => compareResults(baseline, candidate), /outputs or errors changed/);
+  evidence.callback.observe.text = '~locale.heading';
+  for (const entry of candidate.scenarioEvidenceSamples) entry.errors[0] = 'different';
+  assert.throws(() => compareResults(baseline, candidate), /outputs or errors changed/);
 });
 
 test('combines independent launch samples', () => {
