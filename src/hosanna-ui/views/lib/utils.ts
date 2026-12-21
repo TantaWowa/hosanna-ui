@@ -180,7 +180,18 @@ export interface ParsedConstraintOptions {
 
 export type ParsedConstraintArg = string | number | ParsedConstraintOptions;
 
+const CONSTRAINT_NUMBER = /^-?(?:\d+|\d*\.\d+)$/;
+
 export function splitConstraintArgs(argsString: string): string[] {
+  // Only quoted values and option objects can contain embedded commas.
+  if (argsString.length > 0 && !argsString.includes('{') && !argsString.includes('"') && !argsString.includes("'")) {
+    const parts = argsString.split(',');
+    for (let i = 0; i < parts.length; i++) {
+      parts[i] = parts[i].trim();
+    }
+    return parts;
+  }
+
   const args: string[] = [];
   let current = '';
   let quote = '';
@@ -206,18 +217,14 @@ export function splitConstraintArgs(argsString: string): string[] {
     }
   }
 
-  if (quote !== '') {
-    args.push(current.trim());
-    return args;
-  }
-
   args.push(current.trim());
   return args;
 }
 
 export function parseConstraintArg(arg: string): ParsedConstraintArg {
   const trimmedArg = arg.trim();
-  if (trimmedArg.startsWith('{') && trimmedArg.endsWith('}')) {
+  const first = trimmedArg.charAt(0);
+  if (first === '{' && trimmedArg.endsWith('}')) {
     const options: ParsedConstraintOptions = {};
     const body = trimmedArg.slice(1, -1).trim();
     if (body === '') {
@@ -237,11 +244,10 @@ export function parseConstraintArg(arg: string): ParsedConstraintArg {
     }
     return options;
   }
-  if ((trimmedArg.startsWith("'") && trimmedArg.endsWith("'")) ||
-    (trimmedArg.startsWith('"') && trimmedArg.endsWith('"'))) {
+  if ((first === "'" || first === '"') && trimmedArg.endsWith(first)) {
     return trimmedArg.slice(1, -1);
   }
-  if (/^-?(?:\d+|\d*\.\d+)$/.test(trimmedArg)) {
+  if (CONSTRAINT_NUMBER.test(trimmedArg)) {
     return safeParseFloat(trimmedArg);
   }
   return trimmedArg;
