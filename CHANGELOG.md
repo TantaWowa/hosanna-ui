@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.6.5] - 2026-12-21
+
+### Added
+- Add full SolidJS support for hosted Roku apps, including typed CollectionView shelves and grids, focus restoration across navigation and dialogs, declarative NavController and TabController histories, cancellable Task resources, screen lifecycle hooks with scoped timers, and page transitions.
+- Add typed extension installation for SolidJS Roku apps and generate typed Solid TSX screens in opted-in projects.
+- Add documentation and installation guides for SolidJS on Roku, including API reference, collections, focus, navigation, tasks, and both standalone and BaseApp workflows.
+- Add opt-in Hermes developer builds with BrightScript Tasks and an input-driven Scene clock for Roku.
+- Add typed row focus and re-entry policies for Solid collections.
+
+### Changed
+- Preserve view names and dialog content in production minified previews.
+- Improve Hermes dialog layout, clipping reset, and font measurement on re-entry.
+- Restore interrupted poster bindings and recover pooled Posters on Roku resume.
+- Update API reference and runtime guides with Solid exports and frame clock details.
+
+### Fixed
+- Resolve focus loss, tab history, and Back navigation issues in hosted Solid screens.
+- Fix empty overlays and missing controls in production previews and older Hermes builds.
+- Correct PortPromise timeouts, render-thread roFileSystem access in FontManager, and stale Image bindings.
+- Prevent collection clipping from hiding reused dialog groups and preserve selection across replacements.
+
 ## [2.6.4] - 2026-12-20
 
 ### Added
@@ -72,6 +93,7 @@ The proprietary, closed-source Roku compiler ships separately as `@tantawowa/hsc
 - Fix Roku Audio Guide speech event registration
 - Fix Roku freeze when inserting collection items at a numeric index
 - Keep Roku emulator tasks in the installed browser context after reload
+
 
 
 
