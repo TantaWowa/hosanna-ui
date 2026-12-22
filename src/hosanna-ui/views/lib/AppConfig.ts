@@ -607,6 +607,12 @@ export interface IAppConfig {
  * - Circular reference detection to prevent infinite loops
  */
 export class AppConfig implements IAppConfig {
+  // Reuse compiled patterns across style values. Only replace() uses a global pattern.
+  private static readonly CONSTRAINT_BINDING = /^\s*\{\{\s*constraint\.[\s\S]+\}\}\s*$/;
+  private static readonly COMPUTED_REFERENCE = /^computed\.[A-Za-z_][A-Za-z0-9_.-]*$/;
+  private static readonly LOCALIZABLE_URL = /^(pkg:|https?:\/\/|\/\/|\/)/i;
+  private static readonly LOCALE_TOKEN = /@locale/g;
+
   private static readonly VALID_CONSTRAINT_EDGES: Record<string, boolean> = {
     [ConstraintEdge.Left]: true,
     [ConstraintEdge.Right]: true,
@@ -859,8 +865,10 @@ export class AppConfig implements IAppConfig {
    * @param style - The style object to resolve.
    * @returns The resolved style.
    */
-  private resolveNestedStyles(style: IStyle, seenStyles?: Record<string, boolean>, ownerId?: string): IStyle {
-    if (typeof style === 'object' && style !== null) {
+  private resolveNestedStyles(style: IStyleDictionary | unknown[], seenStyles?: Record<string, boolean>, ownerId?: string): IStyle {
+    // Native Roku lists can support array operations without having an object type tag.
+    if (style === null) return style;
+    if (typeof style === 'object') {
       if (!__ROKU__) {
         if (typeof (style as JsonData).subtype === 'function') return style;
       }
@@ -869,16 +877,42 @@ export class AppConfig implements IAppConfig {
         const resolvedArray = [];
         for (let i = 0; i < style.length; i++) {
           resolvedArray.push(
-            this.resolveNestedStyleValue((style as IStyle[])[i], undefined, '', activeSeenStyles, ownerId)
+            this.resolveNestedStyleValue(style[i], undefined, '', activeSeenStyles, ownerId)
           );
         }
         return resolvedArray;
       } else {
+        if (__ROKU__) {
+          // Object.assign lowers to native Append on a fresh Roku dictionary.
+          // Walk the copy in place so a callback can add an observe field during iteration.
+          // Keep inheritance, data maps and special keys on the full path below.
+          if (
+            !('$extends' in style) &&
+            !('$supportsDataMap' in style) &&
+            !('_dataMap' in style) &&
+            !('observe' in style) &&
+            !Object.keys(style).includes('__proto__')
+          ) {
+            const result: IStyleDictionary = {};
+            Object.assign(result, style);
+            for (const field in result) {
+              const item = result[field];
+              const resolved = this.resolveNestedStyleValue(item, result, field, activeSeenStyles, ownerId);
+              if (resolved !== null) {
+                result[field] = resolved;
+              } else if (item !== null) {
+                delete result[field];
+              }
+            }
+            return result;
+          }
+        }
+
         const resolvedStyle: IStyleDictionary = { ...style };
 
         // Handle $extends: copy base style properties
-        if ((style as IStyleDictionary).$extends) {
-          const baseKey = (style as JsonData).$extends as string;
+        if (style.$extends) {
+          const baseKey = style.$extends as string;
           if (activeSeenStyles[baseKey] !== undefined) {
             console.warn('Circular reference detected on key: ', baseKey);
             return style;
@@ -909,14 +943,14 @@ export class AppConfig implements IAppConfig {
           }
         }
 
-        const supportsDataMap = Boolean((style as JsonData).$supportsDataMap);
+        const supportsDataMap = Boolean(style.$supportsDataMap);
         const previousActiveDataMap = this.activeDataMap;
 
         try {
           // Initialize _dataMap if $supportsDataMap is true
           if (supportsDataMap) {
             this.mapCounter++;
-            const existingDataMap = (style as JsonData)._dataMap as IViewFragmentDataMap | undefined;
+            const existingDataMap = style._dataMap as IViewFragmentDataMap | undefined;
             resolvedStyle._dataMap = this.copyFragmentBindings(existingDataMap);
             if (existingDataMap?.constraints) {
               const normalizedConstraints: IConstraintRule[] = [];
@@ -938,18 +972,17 @@ export class AppConfig implements IAppConfig {
               if (Object.keys(resolvedStyle).includes(key)) {
                 const oldValue = resolvedStyle[key];
                 const newValue = this.resolveNestedStyleValue(
-                  (resolvedStyle as JsonData)[key],
+                  oldValue,
                   resolvedStyle,
                   key,
                   activeSeenStyles,
                   ownerId
                 );
-                if (newValue === null && oldValue !== null) {
-                  // If the new value is null, remove the key from the resolved style in order to avoid "type mismatch" warning on device
-                  delete resolvedStyle[key];
-                } else {
-                  // If the new value is not null, update the resolved style
+                if (newValue !== null) {
                   resolvedStyle[key] = newValue;
+                } else if (oldValue !== null) {
+                  // Bindings consume their field. Explicit nulls already belong to the copy.
+                  delete resolvedStyle[key];
                 }
               }
             }
@@ -1044,36 +1077,32 @@ export class AppConfig implements IAppConfig {
  * to handle complex style dependencies and reactivity.
  */
   private resolveNestedStyleValue(
-    value: IStyle,
-    style?: IStyle,
-    key: string = '',
+    value: unknown,
+    style: IStyleDictionary | undefined,
+    key: string,
     seenStyles?: Record<string, boolean>,
     ownerId?: string
-  ): IStyle {
+  ): unknown {
     console.debug('Looking at style value: ', value, ' key: ', key);
-    // console.debug('>> RSN 1')
     if (typeof value === 'string') {
-      const logicalStyleValue = this.resolveLogicalStyleValue(value, key);
-      if (logicalStyleValue !== value) {
-        return logicalStyleValue;
-      }
-      if (this.isExactComputedReference(value)) {
-        if (ownerId && key && this.activeDataMap) {
-          if (!this.activeDataMap.view[ownerId]) {
-            this.activeDataMap.view[ownerId] = {};
-          }
-          this.activeDataMap.view[ownerId][key] = value;
-          return null;
+      // Separate guards avoid a truthiness helper on every string with HSC 1.61.
+      if (value === LogicalHorizontalAlignment.Start) return this.resolveLogicalStyleValue(value, key);
+      if (value === LogicalHorizontalAlignment.End) return this.resolveLogicalStyleValue(value, key);
+      const firstCharacter = value.charAt(0);
+      if (firstCharacter === 'c') {
+        if (!ownerId || !key || !this.activeDataMap || !this.isExactComputedReference(value)) {
+          return value;
         }
-        return value;
-      }
-      // console.debug('>> RSN 2 string:', value)
-      const firstCharacter = (value as string).charAt(0);
-      if (firstCharacter === '~') {
+        if (!this.activeDataMap.view[ownerId]) {
+          this.activeDataMap.view[ownerId] = {};
+        }
+        this.activeDataMap.view[ownerId][key] = value;
+        return null;
+      } else if (firstCharacter === '~') {
         const activeSeenStyles = seenStyles ?? {};
         console.debug('potential nested style reference: ', value);
 
-        const nestedKey = (value as string).slice(1) as string;
+        const nestedKey = value.slice(1);
         if (activeSeenStyles[nestedKey] === true) {
           console.warn('Circular reference detected on key: ', nestedKey);
           return value; // Return the original value to prevent further processing
@@ -1095,22 +1124,15 @@ export class AppConfig implements IAppConfig {
           : localizedValue;
       } else if (firstCharacter === '$') {
         console.debug('potential datamap reference: ', value);
-
-
         if (value.startsWith('${')) {
           console.debug('found data map binding', value);
-          // console.debug('my datamap target is ', (this.activeDataMap as any).index);
           if (!ownerId) {
             console.error(
               'Cannot resolve dynamic style without ownerId - did you declare a view with no id?'
             );
             return value;
           }
-          if (
-            typeof style === 'object' &&
-            style !== null &&
-            !Array.isArray(style)
-          ) {
+          if (style) {
             if (!this.activeDataMap) {
               console.error(
                 'Cannot resolve dynamic style without activeDataMap, with owner',
@@ -1157,32 +1179,38 @@ export class AppConfig implements IAppConfig {
           }
         } else if (value.startsWith('$(')) {
           console.warn('Callback bindings are not supported yet');
-          if (
-            typeof style === 'object' &&
-            style !== null &&
-            !Array.isArray(style)
-          ) {
-            if (!(style as IStyleDictionary).observe) {
-              (style as IStyleDictionary).observe = {};
+          if (style) {
+            if (!style.observe) {
+              style.observe = {};
             }
             const parsedValue = value.slice(2, -1);
-            ((style as JsonData).observe as JsonData)[key] = parsedValue;
+            (style.observe as IStyleDictionary)[key] = parsedValue;
             return null;
           }
         }
         return value;
-      } else if (firstCharacter === '{' && this.isConstraintBinding(value)) {
-        return this.resolveConstraintBinding(value, key, ownerId);
+      } else if (firstCharacter === '{') {
+        if (this.isConstraintBinding(value)) {
+          return this.resolveConstraintBinding(value, key, ownerId);
+        }
+      } else if (value.length > '@locale'.length) {
+        // A localizable URL needs a prefix as well as the token.
+        if (value.includes('@locale')) {
+          return this.replaceLocaleInUrl(value);
+        }
       }
     } else if (Array.isArray(value)) {
       if (key === 'translation') {
         return this.resolveTranslationStyleValue(value, seenStyles, ownerId);
       }
       return this.resolveNestedStyles(value, seenStyles, ownerId);
-    } else if (typeof value === 'object' && value !== null) {
-      return this.resolveNestedStyles(value, seenStyles, (value as JsonData).id);
+    } else if (typeof value === 'object') {
+      if (value !== null) {
+        const nested = value as IStyleDictionary;
+        return this.resolveNestedStyles(nested, seenStyles, nested.id as string | undefined);
+      }
     }
-    return this.substituteLocaleInString(value);
+    return value;
   }
 
   private resolveTranslationStyleValue(
@@ -1191,10 +1219,10 @@ export class AppConfig implements IAppConfig {
     ownerId?: string
   ): IStyle {
     let hasConstraint = false;
-    const resolvedArray: IStyle[] = [];
+    const resolvedArray: unknown[] = [];
 
     for (let i = 0; i < value.length; i++) {
-      const item = value[i] as IStyle;
+      const item = value[i];
       const axisKey = i === 0 ? 'translation.0' : i === 1 ? 'translation.1' : `translation.${i}`;
       const resolved = this.resolveNestedStyleValue(item, undefined, axisKey, seenStyles, ownerId);
       if (resolved === null && (this.isConstraintBinding(item) || (typeof item === 'string' && this.isExactComputedReference(item)))) {
@@ -1217,7 +1245,7 @@ export class AppConfig implements IAppConfig {
   }
 
   private isConstraintBinding(value: unknown): value is string {
-    return typeof value === 'string' && value.indexOf('constraint.') !== -1 && /^\s*\{\{\s*constraint\.[\s\S]+\}\}\s*$/.test(value);
+    return typeof value === 'string' && value.indexOf('constraint.') !== -1 && AppConfig.CONSTRAINT_BINDING.test(value);
   }
 
   private resolveConstraintBinding(value: string, fieldKey: string, ownerId?: string): IStyle {
@@ -1595,19 +1623,19 @@ export class AppConfig implements IAppConfig {
   }
 
   private resolveLogicalStyleValue(value: string, key: string): string {
-    if (
-      key !== 'horizontalAlignment'
-      && key !== 'horizAlign'
-      && key !== 'horizAlignment'
-      && key !== 'horizOrigin'
-    ) {
-      return value;
-    }
-    if (value === LogicalHorizontalAlignment.Start) {
-      return this.currentReadingDirection === ReadingDirection.RightToLeft ? 'right' : 'left';
-    }
-    if (value === LogicalHorizontalAlignment.End) {
-      return this.currentReadingDirection === ReadingDirection.RightToLeft ? 'left' : 'right';
+    switch (key) {
+      case 'horizontalAlignment':
+      case 'horizAlign':
+      case 'horizAlignment':
+      case 'horizOrigin':
+        if (value === LogicalHorizontalAlignment.Start) {
+          if (this.currentReadingDirection === ReadingDirection.RightToLeft) return 'right';
+          return 'left';
+        }
+        if (value === LogicalHorizontalAlignment.End) {
+          if (this.currentReadingDirection === ReadingDirection.RightToLeft) return 'left';
+          return 'right';
+        }
     }
     return value;
   }
@@ -1636,7 +1664,7 @@ export class AppConfig implements IAppConfig {
     if (!value.startsWith('computed.')) {
       return false;
     }
-    return /^computed\.[A-Za-z_][A-Za-z0-9_.-]*$/.test(value);
+    return AppConfig.COMPUTED_REFERENCE.test(value);
   }
 
   /**
@@ -1644,13 +1672,16 @@ export class AppConfig implements IAppConfig {
    * Scoped to pkg:/http(s):/ URLs only so arbitrary copy (e.g. emails containing "@locale") is not rewritten.
    */
   private substituteLocaleInString(value: IStyle): IStyle {
-    if (typeof value !== 'string' || !(value as string).includes('@locale')) {
+    if (typeof value !== 'string' || !value.includes('@locale')) {
       return value;
     }
-    const s = value as string;
+    return this.replaceLocaleInUrl(value);
+  }
+
+  private replaceLocaleInUrl(value: string): string {
     // Web often uses root-relative asset paths; Roku uses pkg:; allow protocol-relative URLs.
-    if (/^(pkg:|https?:\/\/|\/\/|\/)/i.test(s)) {
-      return s.replace(/@locale/g, `-${this.currentLanguage}`);
+    if (AppConfig.LOCALIZABLE_URL.test(value)) {
+      return value.replace(AppConfig.LOCALE_TOKEN, `-${this.currentLanguage}`);
     }
     return value;
   }

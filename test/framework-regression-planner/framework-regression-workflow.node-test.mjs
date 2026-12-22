@@ -277,6 +277,7 @@ test('the reusable workflow has one runner job with separate visible regression 
   for (const task of [
     'web-production-build',
     'roku-production-build',
+    'roku-style-resolution',
     'collection-view-runtime-contracts',
     'fragment-constraint-performance',
   ]) {
@@ -290,6 +291,22 @@ test('the reusable workflow has one runner job with separate visible regression 
   assert.match(source, /materialize-runtime\.mjs --keep --github-env/);
   assert.doesNotMatch(source, /--only-suite=browser-semantic-journeys/);
   assert.doesNotMatch(source, /name: Clean shared journey runtime/);
+});
+
+test('PR and nightly time the successful production build and report style failures', async () => {
+  for (const name of ['framework-regressions.yml', 'nightly.yml']) {
+    const source = await workflow(name);
+    const benchmark = step(source, 'Roku recursive style performance');
+    assert.match(benchmark, /steps\.roku_production_build\.outcome == 'success'/);
+    assert.match(benchmark, /--only-suite=roku-style-resolution/);
+    assert.match(source, /Roku recursive style performance=\$\{\{ steps\.roku_style_resolution\.outcome \}\}/);
+    if (name === 'nightly.yml') {
+      assert.match(benchmark, /--full/);
+      assert.match(step(source, 'Verify regression evidence'), /roku-style-resolution/);
+    } else {
+      assert.doesNotMatch(benchmark, /continue-on-error/);
+    }
+  }
 });
 
 test('the reusable workflow validates change refs and preserves full execution depth', async () => {
