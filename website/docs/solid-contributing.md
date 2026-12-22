@@ -6,9 +6,17 @@ description: Report a missing Roku SDK feature, isolate a clock or renderer issu
 
 # Contribute to Solid and Roku runtime support
 
-You can help by sharing a small failing example, improving a guide or
-adding a tested implementation. Start with the first step that behaves
-differently from what you expect.
+Solid support spans the TSX generator, the screen that hosts it and
+the Roku runtime. To report a problem, find the smallest example that
+shows where the behavior changes. You can do that in a starter app
+before setting up a framework checkout.
+
+- For a missing API or a bug, [report a gap](#report-a-gap) with the
+  first failing step and the expected result.
+- To share a hook across apps, [write an extension](./solid-extensions.md).
+  For a built-in API, [change the package and its implementation](#add-a-hook-or-component).
+- For a fix to the generator, renderer or clock, [find the owning code](#find-the-code-to-change)
+  and [test the change](#test-a-change) in a Hosanna UI checkout.
 
 ## Report a gap
 
@@ -51,7 +59,7 @@ and test it in a fresh consumer. To propose a built-in addition to
    invalid input, disposal and an app with the extension disabled.
 
 [Pack the local builds](./workflow-local-toolchain.md) and [test the same
-screen on both runtimes](./solid-first-screen.md). Verify removal in a clean
+screen on both runtimes](./roku-runtimes.md#switch-runtimes). Verify removal in a clean
 app as well. If an example fails, provide its package names, enabled list,
 first setup diagnostic and whether it also fails after a clean install.
 

@@ -7,13 +7,22 @@ description: Remove platform and environment branches at Roku compile time with 
 
 # Conditional Compilation
 
-Conditional compilation removes flag-only branches before BrightScript is
-emitted. Use it when code must not exist in a particular Roku build—not as a
-replacement for ordinary runtime conditions.
+**Conditional compilation** lets the Hosanna Compiler (HSC) remove code
+from a BrightScript build. Use it to omit a development-only diagnostic
+or isolate an operation that only BrightScript supports. For a setting
+that the running app reads, use [Build Config](./javascript-runtime-build-config.mdx).
+
+To [switch a hosted app between BrightScript and Hermes](./roku-runtimes.md#switch-runtimes),
+choose the package at launch. Keep runtime choices out of your screens.
+In Tools 5.4.0 the Hermes bundler sets both `__ROKU__` and `__WEB__` to
+`false` for app code. Neither flag identifies the device’s JavaScript
+engine.
 
 ## Define flags
 
-Add Boolean values to `hsconfig.json`:
+In the starter, merge Boolean values into `buildFlags` in
+`platforms/hsconfig-roku.json`. Preserve the existing flags. For a
+custom app, use the project passed to HSC by your Roku build.
 
 ```json
 {
@@ -25,7 +34,7 @@ Add Boolean values to `hsconfig.json`:
 }
 ```
 
-The source identifier wraps the key in double underscores:
+Wrap each key in double underscores to refer to it in TypeScript.
 
 ```typescript
 declare const __DEV__: boolean;
@@ -33,8 +42,10 @@ declare const __TELEMETRY__: boolean;
 declare const __EXPERIMENTAL_PLAYER__: boolean;
 ```
 
-Hosanna UI's global declarations already include its standard flags. Declare an
-application-specific flag in the application's global type declarations.
+Hosanna UI already declares its standard flags such as `__DEV__`. Add
+only your own flags to the app’s global type declarations. Run
+`npm run build:roku` in the starter and check the generated BrightScript
+with each flag enabled and disabled.
 
 ## Defaulted flags
 
@@ -46,7 +57,7 @@ application-specific flag in the application's global type declarations.
 - Other `__NAME__` identifiers must have a Boolean value in `buildFlags`; an
   unresolved flag cannot safely reach BrightScript.
 
-The supported execution paths are the web simulator and native Roku. Keep their implementations behind the existing runtime contracts.
+These defaults describe HSC output. Keep device-specific operations in the [Roku bridge](./the-basics-platformspecific-code.md).
 
 ## Supported expressions
 

@@ -7,20 +7,28 @@ description: Use the roLongInteger brand when Roku values require BrightScript 6
 
 # 64-bit Integers
 
-BrightScript distinguishes ordinary 32-bit integer variables from 64-bit long
-integers. A long variable or literal uses the `&` type designator. Hosanna
-exposes the branded TypeScript type:
+Use a **64-bit integer** for a timestamp, counter or identifier that
+can exceed the BrightScript 32-bit maximum of `2,147,483,647`. For
+example, a timestamp in milliseconds already exceeds that range.
+
+In a [BrightScript build](./roku-runtimes.md#choose-a-runtime), the
+`roLongInteger` type tells HSC to preserve the value with BrightScript’s
+`&` type designator. Import the type in the TypeScript module that
+defines the value.
 
 ```typescript
 import type { roLongInteger } from '@hs-src/hosanna-bridge-core/brs-api';
 ```
 
-Use it for timestamps, counters, identifiers, and platform APIs whose valid
-integer range can exceed `2,147,483,647`.
-
 ## Annotate values and contracts
 
+Start with the function that produces the value, then keep the type on
+the fields and parameters that receive it. `HsDate.now()` already returns
+a `roLongInteger`. You can mark an explicit large literal with the same type.
+
 ```typescript
+import { HsDate } from '@hs-src/hosanna-bridge-core/hs-date';
+
 const startedAt = HsDate.now();
 const explicit = 1775193886818 as roLongInteger;
 

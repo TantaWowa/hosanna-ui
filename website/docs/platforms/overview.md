@@ -6,7 +6,9 @@ description: Develop in the web simulator and ship native Roku applications.
 
 # Roku and the web simulator
 
-Roku is Hosanna's deployment platform. The web simulator is the development environment for that Roku application.
+Use the **browser emulator** to work on a Roku app on your computer.
+Move to a **Roku device** to check the remote, media playback and
+performance. Both use the same screens and app configuration.
 
 | Environment | Purpose | Runtime |
 | --- | --- | --- |
@@ -14,20 +16,22 @@ Roku is Hosanna's deployment platform. The web simulator is the development envi
 | Roku device | Native validation and production deployment | BrightScript and SceneGraph with the regular or input-driven clock |
 | Roku device with an experimental developer package | Browsing and focus tests | Hermes UI, SceneGraph and a BrightScript Task |
 
-[Compare Roku runtimes and frame clocks](../roku-runtimes.md) before changing
-the default. [SolidJS screens](../solid.md) compile to BrightScript on the
-regular Roku path.
+[Hosted SolidJS screens](../solid-first-screen.md) can use both Roku
+runtimes. Start with Hosanna on BrightScript. To try JavaScript on the
+same device, [switch to a Hermes developer build](../roku-runtimes.md#switch-runtimes).
 
 ## Development workflow
 
-```bash
-npx hst run browser dev emulator
-npx hst build roku dev device
-npx hst run roku dev device --device "<roku name or ip>"
-```
+1. [Create an app](../environment-setup-getting-started.md). In the
+   starter folder, run `npm run setup` and `npm run dev`.
+2. Open the URL from the terminal. In the [emulator](./web.md), use the
+   arrow keys to move focus, **Enter** to select and **Backspace** to
+   return. Stop the server with **Ctrl+C**.
+3. Run `npm run build:roku` and [sideload the app](./roku.md#development-flow).
+   Check startup, remote input, protected playback, memory and performance
+   on the target hardware.
 
-Use Roku display profiles in the simulator and exercise remote navigation with the keyboard. Validate device-dependent behavior, protected playback, startup, memory and performance on Roku hardware before release.
-
-The browser and Roku implementations share the application's TypeScript, configuration and generated contracts. See the [runtime model](./roku-simulator-runtime.md), [Roku guide](./roku.md), and [web simulator guide](./web.md).
+See the [runtime model](./roku-simulator-runtime.md) for how the browser
+emulates the device.
 
 ![Platform support matrix](/img/diagrams/platform-support-matrix.svg "diagram:platform-support-matrix")

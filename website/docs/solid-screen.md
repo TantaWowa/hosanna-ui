@@ -6,9 +6,13 @@ description: Read launch arguments, use app services, handle Back and give timer
 
 # Screens and lifecycle
 
-A viewer opens Movies, visits Details and comes back. A visit timer should
-start over. Their selection should survive. Choose where to register work
-based on when you want it to stop.
+A **screen** is the part of a hosted app that Hosanna presents and
+dismisses. Its **lifecycle** tells you when it becomes visible, when
+another page covers it and when Hosanna finally removes it.
+
+A covered page can stay mounted. For example, you might pause a timer
+when a details page opens but keep the selected movie until the viewer
+leaves the whole screen. Choose the shortest lifetime that fits the work.
 
 | Lifetime | Start work | Release it |
 | --- | --- | --- |
@@ -18,16 +22,24 @@ based on when you want it to stop.
 
 ## Count visits in the starter
 
-First [add the Movies screen and menu button](./solid-first-screen.md).
-In `src/app/StarterApp.ts` add this line in `onLaunch()` before
-`navigation.push(AppShell(...))`. The starter already imports `AppUtils`.
+Start with [the first screen tutorial](./solid-first-screen.md), which
+adds a **Movies** button and a counter to the starter.
+You’ll replace the counter with a timer and a count of closed screens.
+The timer belongs to one visit. An app service holds the count so a
+new screen can read it after the previous one closes.
+
+In `src/app/StarterApp.ts`, register the service once in `onLaunch()`
+before `navigation.push(AppShell(...))`. The starter already imports
+`AppUtils`.
 
 ```ts
 AppUtils.register('movieHistory', { closed: 0 });
 ```
 
-Replace `solid/Movies.tsx` with the following. Leave the menu button,
-`solid-entry` and `solid-extensions` in place.
+Replace `solid/Movies.tsx` and keep the menu and `hosanna.json` settings.
+`useApp` reads launch information, `useScreen` handles **Back** and
+`useService` retrieves the shared count. The timer starts on appearance.
+Only final cleanup increments the count.
 
 ```tsx
 import { createSignal, onCleanup } from '@roku-sdk/solid';

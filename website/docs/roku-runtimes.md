@@ -1,50 +1,120 @@
 ---
 id: roku-runtimes
 title: Roku runtimes and frame clocks
-description: Choose the standard BrightScript clock, enable input-driven frames or try the experimental Hermes renderer on Roku.
+description: Choose Hosanna on BrightScript or experimental Hermes, switch between builds of the same Roku app and choose when the UI updates.
 ---
 
 # Roku runtimes and frame clocks
 
-Start with a regular Roku build. The Hosanna Compiler (HSC) turns your
-TypeScript into BrightScript. The **frame clock** decides when Hosanna
-processes input, runs timers and updates the view tree. You can change that
-schedule while keeping the same BrightScript runtime.
+Start with **Hosanna on BrightScript** for a Roku app. To test the same
+UI in JavaScript on a developer device, try **Hermes**. For a hosted app,
+you can [switch back and forth](#switch-runtimes) without editing a screen.
+
+The **runtime** determines how Roku executes your UI code. The **frame
+clock** decides when the app processes input, runs timers and updates
+the screen.
+
+## Hosanna or Hermes? {#choose-a-runtime}
+
+In a **hosted app**, Hosanna starts the app and routes input to the
+active screen. Both builds keep that host, so you can reuse the same
+screens, navigation, focus handling and background commands.
+
+| Choose | How it works | When to use it |
+| --- | --- | --- |
+| **Hosanna on BrightScript** | The Hosanna Compiler (HSC) translates the app to BrightScript for SceneGraph 1.3. | Build and ship a Roku app. You can also try the [input-driven clock](#enable-the-input-driven-clock) to reduce work on idle screens. |
+| **Hosanna on Hermes** | Roku’s Hermes engine runs the UI as JavaScript on SceneGraph 2.0. The original BrightScript Task still runs background commands. | Test the same UI on a developer-enabled Roku running OS 16 or later. The [experimental renderer](./roku-hermes.md#current-limits) supports a subset of Roku APIs and is for sideloading only during the beta. |
+
+For day-to-day work, `npm run dev` opens the [Roku emulator](./platforms/roku-simulator-runtime.md)
+in a browser. Use a device to compare the two Roku runtimes.
+
+## Switch between Hosanna and Hermes {#switch-runtimes}
+
+**Choose the package when you launch the app.** Keep your TSX, imports
+and installed extensions. Build both packages once, then **sideload**
+the one you want to test. Sideloading replaces the development channel
+on the Roku and restarts the app. In-memory state such as the current
+focus starts over.
+
+### Build both packages once
+
+Start in the [app starter](./solid-install.md#new-hosanna-app) with
+Hosanna UI 2.6.5 and Tools 5.4.0. The SolidJS install includes the
+tooling for both builds. For an app without Solid, follow the
+[Hermes prerequisites](./roku-hermes.md#prepare-the-two-projects).
+
+Keep the starter’s regular timer loop and leave `roku.inputDrivenClock`
+off. Run these commands in the app folder. They build the standard
+package and create a separate Hermes copy. Keep this terminal open so
+both folder names stay available.
+
+```bash
+npm run setup
+npm run build:roku
+hosanna="platforms/roku/src"
+trial="$(mktemp -d)"
+hermes="$trial/renderer"
+npx hst roku:hermes --input "$hosanna" --output "$hermes" \
+  --entry 'src/app/StarterApp.ts#StarterApp'
+```
+
+For another app, [supply its entry and build directory](./roku-hermes.md#stage-the-javascript-package).
+The original package stays in place. After changing the app or its build
+settings, repeat this block to create a matching pair in a fresh directory.
+
+### Choose which one to run
+
+[Prepare the device](./environment-setup-building-for-roku.md#prepare-a-device).
+Export `ROKU_IP` and `ROKU_DEVPASSWORD` in the same terminal. Keep the
+password private. On shared hardware, reserve the device first, use the
+leased address and release it when finished, including on failure.
+
+Start with **Hosanna on BrightScript**.
+
+```bash
+npx hst roku:run --source-root "$hosanna"
+```
+
+To run **Hermes**, change only the folder passed to `--source-root`.
+
+```bash
+npx hst roku:run --source-root "$hermes"
+```
+
+To switch back, run the command with `"$hosanna"` again. You can reuse
+both commands until the app changes.
+
+To verify Hermes, append `--log-output` and look for `HS_JS_READY` in
+the [device console](./roku-hermes.md#sideload-and-check-the-result).
+Check the same screen, key presses and Task results on both builds.
+Stop log streaming with **Ctrl+C** before switching again.
+
+## Choose a frame clock
+
+The starter uses the **regular clock** by default. If a screen spends
+most of its time waiting for input, try the **input-driven clock** on
+BrightScript. Both run the same UI code. Hermes schedules frames in
+JavaScript after launch, so the BrightScript clock setting doesn’t select
+Hermes.
 
 ![The regular timer ticks continuously, the input-driven clock gives Main the input burst, and the Hermes UI schedules work in JavaScript.](/img/diagrams/roku-frame-scheduling.svg "diagram:roku-frame-scheduling")
 
-| Goal | Where the UI runs | What drives frames | How to select it |
-| --- | --- | --- | --- |
-| Build a Roku app with the default clock | BrightScript and SceneGraph | A repeating timer on Roku's Main thread | Run `npm run build:roku` in the app starter. |
-| Let a static screen sleep between updates | BrightScript and SceneGraph | Main during input, the Scene for other work | [Enable the input-driven clock](#enable-the-input-driven-clock) and rebuild. |
-| Test a JavaScript UI on a device | Roku Hermes and SceneGraph | A JavaScript clock that wakes for input and scheduled work | [Stage a separate Hermes developer package](./roku-hermes.md) from a regular build. |
-| Iterate on layout and focus locally | The Roku browser emulator | The browser's app loop | Run `npm run dev` in the starter. [Test on Roku](./environment-setup-building-for-roku.md) for timing and device behavior. |
-
-[Hosanna UI 2.6.5 and Tools 5.4.0](./references-npm.md) support both
-BrightScript clocks and experimental Hermes staging. For a hosted Solid
-screen, [install Hosanna SolidJS once](./solid-install.md) and use the same
-TSX on both runtimes.
-
-[Compare CPU, memory and frame pacing](./roku-runtime-performance.md) for the
-same scrolling scenario on all three device builds.
+[Compare CPU, memory and frame pacing](./roku-runtime-performance.md) for
+the same scrolling scenario on all three device builds.
 
 ## Where Solid fits
 
-You can use [Solid on Roku](./solid.md) with HSC. A hosted `SolidScreen`
-shares the app's input and timer services. Generated calls to `setTimeout`
-and `setInterval` use Hosanna's `TimerService` and clean up with their
-reactive owner.
-
-In a [standalone Solid project](./solid-standalone.md), your Scene owns the
-app. For async projects, the standalone host uses a one-shot SceneGraph
-timer to resume queued promise callbacks. It runs independently of the
-BaseApp frame clock. Both Solid workflows run without Hermes.
-
+A [hosted Solid screen](./solid-first-screen.md) shares the app's input
+and timer services. Generated calls to `setTimeout` and `setInterval` use
+Hosanna's `TimerService` and clean up with their reactive owner.
 [Hosanna SolidJS](./solid-install.md) adds optional hooks and components
-to hosted screens. Build the regular app first, then
-[stage the same screen for Hermes](./solid-first-screen.md#try-experimental-hermes).
-Use the same extension names on both paths. The UI changes runtime and
-the original BrightScript Task still runs background commands.
+to that screen. Both packages above use the same extension names.
+
+In a [standalone Solid project](./solid-standalone.md), your Scene owns
+the app. For async projects, a one-shot SceneGraph timer resumes queued
+promise callbacks independently of the `BaseApp` frame clock. The switch
+above requires a Hosanna app entry and its native Task. A standalone
+project has its own build process.
 
 ## How the regular clock works
 
@@ -62,12 +132,11 @@ ineligible for Hermes staging.
 
 ## Enable the input-driven clock
 
-Check for `src/hosanna-bridge-targets/roku/RokuInputClock.ts` in your
-installed SDK. If it is missing, use the [local starter setup](./workflow-local-toolchain.md).
-You can skip the Solid dependencies and screens.
-
-Merge the following into `build-config/dev.roku.json`.
-Preserve your other [build settings](./javascript-runtime-build-config.mdx).
+Use the [app starter](./environment-setup-getting-started.md) with
+[Hosanna UI 2.6.5 and Tools 5.4.0](./references-npm.md#distribution-roles).
+This option works with or without Solid. Merge the setting into
+`build-config/dev.roku.json` and preserve your other
+[build settings](./javascript-runtime-build-config.mdx).
 
 ```json
 {

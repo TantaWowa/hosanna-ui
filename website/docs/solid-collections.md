@@ -6,9 +6,14 @@ description: Render TSX cells in a Hosanna CollectionView, choose shelf entry be
 
 # Solid cells, row focus and FlexGrid
 
-Inside a [SolidScreen](./solid-api.md), all three APIs use a Hosanna
-[CollectionView](./collections/collectionview-overview.md) for scrolling,
-focus movement and recycling. Choose the API based on where you keep the data.
+A **cell** displays one item, such as a poster and its title. A
+[CollectionView](./collections/collectionview-overview.md) scrolls the
+rows, moves focus and recycles cells as they leave the visible area.
+Use it for a large catalog so you only need to maintain a small set of
+views.
+
+In a [hosted screen](./solid-api.md), choose the API that matches where
+you keep your data.
 
 | If you already have… | Use |
 | --- | --- |
@@ -21,18 +26,29 @@ grid implementation. The options below apply to hosted screens.
 
 ## mountSolidCollection
 
-Call `mountSolidCollection<T>(state, templates)` during a hosted render.
-It takes a `CollectionViewState` and a record of `SolidCellTemplate<T>`
-functions and returns a SceneGraph group. Give each item a stable string
-`id`. The collection's `id` identifies it in the surrounding focus boundary.
+Use this helper when a Hosanna data source already defines your rows
+and you want to draw their cells in Solid. The host supplies the data
+and layout. The TSX component supplies a template for each kind of cell.
 
-For example, define the cell and the callback it needs in `solid/Shelf.tsx`.
-The host supplies the data source and row layout.
+Start with a [fresh starter and the Solid dependencies](./solid-install.md#new-hosanna-app).
+Create `src/app/Place.d.ts` so both the component and the host can use
+the same type. Generated TSX modules omit type declarations from the
+Roku build.
+
+```ts
+export interface Place {
+  id: string;
+  title: string;
+}
+```
+
+Create a `solid` folder next to `src` and add `Shelf.tsx` inside it.
+The card changes color when it receives focus.
 
 ```tsx
 import type { Component, JSX } from '@roku-sdk/solid';
+import type { Place } from '../src/app/Place';
 
-export type Place = { id: string; title: string };
 type CardProps = {
   item: Place;
   width: number;
@@ -52,12 +68,21 @@ type Props = { mount: (card: Component<CardProps>) => JSX.Element };
 export const Shelf: Component<Props> = props => <group>{props.mount(Card)}</group>;
 ```
 
-In the TypeScript host, use the same key for the row's `cellSettingsKey` and
-the entry in the template record. Present `ShelfScreen(items)` from a
-Hosanna view with a nonempty list of places.
+In `hosanna.json`, set `solid-entry` to `solid/Shelf.tsx` and run
+`npm run setup`. If you have an entry already, [export Shelf from
+it](./solid.md#register-the-entry).
+
+Create `src/app/ShelfScreen.ts`. Call `mountSolidCollection` during
+the hosted render. It takes a `CollectionViewState`
+and a record of `SolidCellTemplate<T>` functions and returns a SceneGraph
+group. Use the same key for `cellSettingsKey` and the cell template.
+Here `cells.starter.card` already exists in the starter’s
+`assets/meta/app.config.json`. In your own app, use a key from your
+configuration. The collection’s `id` identifies it in its focus boundary.
 
 ```ts
-import { Shelf, type Place } from '@hs-generated/solid/Shelf';
+import { Shelf } from '@hs-generated/solid/Shelf';
+import type { Place } from '@hs-src/app/Place';
 import {
   ICollectionViewFocusIndicatorAppearance, VerticalFocusAnimationType,
 } from '@hs-src/hosanna-list/CollectionViewAPI';
@@ -71,7 +96,7 @@ export function ShelfScreen(items: Place[]) {
       const dataSource = new CollectionViewDataSource([{
         id: 'places', data: {}, items,
         settings: withSolidRowFocus({
-          rowType: 'HorizontalRow', cellSettingsKey: 'place', height: 180,
+          rowType: 'HorizontalRow', cellSettingsKey: 'cells.starter.card', height: 180,
           cellSize: [320, 180], spacing: 24, viewportWidth: 1680,
           contentOffset: [0, 0], screenPosition: [0, 0], floatingFocusAreaWidth: 1680,
         }, { animation: 'hybrid', entry: 'previous' }),
@@ -82,12 +107,28 @@ export function ShelfScreen(items: Place[]) {
           viewportWidth: 1680, viewportHeight: 180, clippingRect: [0, 0, 1680, 180],
           verticalFocusAnimationType: VerticalFocusAnimationType.Hybrid,
           focusIndicatorAppearance: ICollectionViewFocusIndicatorAppearance.None,
-        }, { place: card }),
+        }, { 'cells.starter.card': card }),
       });
     },
   });
 }
 ```
+
+In `src/app/AppShell.ts`, import `ShelfScreen` from
+`@hs-src/app/ShelfScreen`. Add a **Shelf** button after **Browse** in
+`mainMenu` and [make room for three buttons](./solid-first-screen.md#add-the-movies-button).
+Pass a nonempty list of places to the screen.
+
+```ts
+Button({ id: 'menuShelf', text: 'Shelf', styleKey: 'starter.menuButton' })
+  .onClick(() => this.present(ShelfScreen([
+    { id: 'one', title: 'Coast' },
+    { id: 'two', title: 'City' },
+  ]), { animated: false })),
+```
+
+Run `npm run setup` and `npm run dev`. Open **Shelf** from the starter
+menu. Press **Right** to move the focus color from **Coast** to **City**.
 
 ### Cell props and reuse
 
@@ -135,8 +176,13 @@ on the collection.
 
 ## Hosted FlexGrid
 
-In TSX, use `defineFlexGrid<T>()` to create a grid component. The following
-example runs inside a tab page or a `RootFocusBoundary`. Keep the `focusId`
+Use the hosted FlexGrid adapter when your TSX already describes rows
+with Roku’s FlexGrid API. The adapter uses Hosanna’s CollectionView to
+scroll and reuse the cells.
+
+In TSX, call `defineFlexGrid<T>()` to create a grid component. Place the
+example inside a [tab page](./solid-api.md#mountsolidtabs) or a
+`RootFocusBoundary`. Keep the `focusId`
 stable for the life of the grid. The grid calls the host's `open` callback
 only when a result is available.
 

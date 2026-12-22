@@ -8,15 +8,23 @@ import SolidWalkthrough from '@site/src/components/shared/SolidWalkthrough';
 
 # Build a Solid app with tabs and shelves
 
-This hosted walkthrough opens a two-row Home collection, pushes Details, and
-visits a Search grid. Back should return to the same card at the same scroll
-offset, even when data changes while Home is covered.
+**Journey** is an example of a hosted Solid screen with two tabs. Use
+this pattern when a viewer should be able to search for something and
+return to the exact card they left, even if data changed while they
+were away.
+
+You’ll add the screen to a [fresh Hosanna starter](#create-a-fresh-starter).
+Its TypeScript host supplies the collection and tab histories through
+callbacks. Solid draws the cards and the details page. To declare tabs
+directly in TSX using the extension, see [Navigation, tabs and transitions](./solid-navigation.md).
 
 ## Watch the return to Home
 
-The clip starts on A15. OK opens Details, which waits for a result. Switch
-to Search and select S1. Returning to Home reveals **Result S1** on Details.
-Back restores A15 in the second visible column.
+This video previews the finished screen. **A15** is a card on the Home
+shelf and **S1** is a result in the Search grid. The viewer opens A15,
+switches to Search and selects S1. The hidden details page receives
+**Result S1**. When the viewer returns and presses **Back**, A15 is still
+in the second visible column.
 
 <SolidWalkthrough clip="journey" title="Send a Search result to the hidden Details page, then return to card A15" />
 
@@ -30,8 +38,10 @@ its own Scene, see [Run a standalone Roku Solid app](./solid-standalone.md).
 
 ## Add a hosted screen
 
-The starter already has a Home and Browse menu. Download the screen and
-its host from the versioned test app. The installed SDK supplies the runtime.
+The starter has **Home** and **Browse**. To add **Journey**, download
+the component and its host from the matching release. The final command
+creates `hosanna.json` in a fresh app. If you already have that file,
+skip the final command and merge `solid-entry` into it.
 
 ```bash
 mkdir -p solid
@@ -41,8 +51,8 @@ curl -fsSL "$rigs/src/hosanna-ui-examples/rigs/solid/JourneyScreen.ts" -o src/ap
 printf '%s\n' '{"solid-entry": "solid/Journey.tsx"}' > hosanna.json
 ```
 
-For an existing app, merge `solid-entry` into `hosanna.json`. Keep TSX and
-its local modules together. In `src/app/AppShell.ts`, add these imports.
+In `src/app/AppShell.ts`, import the new screen and the starter’s catalog.
+The catalog supplies the images for the example.
 
 ```ts
 import { JourneyScreen } from '@hs-src/app/JourneyScreen';
@@ -59,27 +69,16 @@ Button({ id: 'menuJourney', text: 'Journey', styleKey: 'starter.menuButton' })
 
 In `assets/meta/app.config.json`, set `starter.menu.normal.translation`
 to `[1142, 58]` and `starter.menu.normal.width` to `682` to fit three buttons.
-Generate the typed screen and check both a first install and a clean reinstall.
+Run setup to generate the typed screen. Then check the app and build the
+Roku package. Repeat setup after a clean install with `npm ci`.
 
 ```bash
 npm run setup
 npm run typecheck
 npm run lint
 npm test
-npm ci --no-fund --no-audit
-npm run setup
-npm run typecheck
-npx hsc --version
-node -e "for (const p of ['src/hosanna-solid','node_modules/.bin/hst']) console.log(require('node:fs').realpathSync(p))"
-npm run build:browser
 npm run build:roku
 ```
-
-`npm run setup` runs `hst sdk:install` and `hst generate:all --rootFolder ./src`.
-Both printed paths should resolve under this consumer's `node_modules/@tantawowa`,
-inside `hosanna-ui` and `hosanna-tools` respectively. Check
-`node_modules/@tantawowa/hosanna-ui/dist-manifest.json` for the source commit.
-Running `npm ci` again requires another `npm run setup`.
 
 ## How the screens fit together
 
@@ -102,13 +101,15 @@ Search grid. The TypeScript host imports `Journey` from
 To remove the example, remove the button, imports, screen files and
 `solid-entry`, restore the menu layout and run `npm run setup` again.
 
-## Run the same app twice
+## Test in the emulator and on Roku {#run-the-same-app-twice}
 
-From the consumer, start the emulator. Open the printed URL in a browser.
-Add `&deviceChrome=off` to see just the app. Stop the dev server with Ctrl+C.
+From the app root, start the emulator and open the URL printed in the
+terminal. Once generation finishes, [try the route below](#check-both-tabs).
+If the emulator reloads during initial generation, start the route again
+from **Home**. Stop the server with **Ctrl+C** when you finish.
 
 ```bash
-npm run dev -- --device rokufhd --no-open --non-interactive
+npm run dev
 ```
 
 For [device setup](./native-development-roku.md), use a developer-enabled
@@ -117,8 +118,13 @@ Set `ROKU_IP` from the active reservation and supply `ROKU_DEVPASSWORD`
 through your secret store. Deploy the directory produced by `npm run build:roku`.
 
 ```bash
-npx hst roku:run --app-package platforms/roku/src --deploy-timeout-ms 120000
+npx hst roku:run --ip "$ROKU_IP" --source-root platforms/roku/src --deploy-timeout-ms 60000
 ```
+
+To repeat the device test on Hermes, [build the second package](./roku-runtimes.md#switch-runtimes).
+You can keep the same Journey screen, button and catalog.
+
+### Check both tabs
 
 Use the remote or the emulator's arrow keys, Enter for OK, Backspace for Back
 and Space for Play.
@@ -140,9 +146,10 @@ and Space for Play.
    Press **Back** from the shelf to release both tab stacks. Reopen Journey
    or launch the app again and enter Home to check A0 at offset zero.
 
-## Observed on the candidate
+## What the original device test measured {#observed-on-the-candidate}
 
-The measured run used local packages built from revision `dfce91c` with
+These measurements predate the npm release used above. The test used
+local packages built from revision `dfce91c` with
 Hosanna UI `2.6.3-next`, Tools `5.3.2`, ESLint plugin `2.1.0`, Node 24.17.0,
 npm 11.13.0, TypeScript 5.9.3 and HSC 1.61.0 under its bundled Hosanna
 Compiler Binary License. Verification also used Sharp 0.33.5 for artwork

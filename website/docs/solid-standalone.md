@@ -6,21 +6,28 @@ description: Build a Roku SDK Solid example or your own TSX project into a Scene
 
 # Run a standalone Roku Solid app
 
-Use this path when your app owns its Scene. You can try Roku's **Baseline App**
-without creating a Hosanna app or mounting a `SolidScreen`. Hosanna Tools
-(HST) translates TSX that imports `@roku-sdk/solid` and the Hosanna compiler
-(HSC) emits BrightScript. The channel runs on SceneGraph 1.3 without a
-JavaScript engine.
+A **standalone** Solid app owns its Roku Scene, the root component that
+launches the app and handles remote input. An **anchor** is the
+SceneGraph component where a Solid tree appears. Use this path to try
+Roku’s **Baseline App** or keep the Scene and anchors of an existing
+Roku SDK project.
 
-The standalone packager is an **experimental build script in the Hosanna UI
-source checkout**. It supplies a launcher, a development manifest and the
-Solid adapters used by the app. This launcher runs independently of the
-Hosanna UI frame clock. If you want BaseApp to handle input and navigation,
-follow the [hosted screen walkthrough](./native-development-roku-solid.md).
+The experimental packager runs from a **Hosanna UI source checkout**.
+It supplies a launcher, development manifest and Solid adapters. Hosanna
+Tools (HST) translates supported TSX, then the Hosanna Compiler (HSC)
+emits BrightScript for SceneGraph 1.3. The launcher runs independently
+of Hosanna’s frame clock.
+
+For a screen that uses Hosanna navigation and services, start with
+[the npm install](./solid-install.md) instead. That hosted setup also
+lets you [switch between BrightScript and Hermes](./roku-runtimes.md#switch-runtimes).
 
 ![The catalog builder follows imports, generates TypeScript and anchor XML, compiles BrightScript and packages the Scene, launcher and assets.](/img/diagrams/solid-standalone-package.svg "diagram:solid-standalone-package")
 
 ## Build the baseline
+
+Build Roku’s Baseline App first to check the tools and SDK version with
+a known project. Once it builds, you can [try your own project](#try-your-project).
 
 Use Node 24.17.0 or newer in the 24.x series. Run these commands in one shell
 from the root of a Hosanna UI checkout containing `test/solid-catalog/build.mjs`.

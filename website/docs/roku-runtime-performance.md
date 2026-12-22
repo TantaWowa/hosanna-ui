@@ -8,10 +8,17 @@ import RuntimeCosts from '@site/src/components/shared/RuntimeCosts';
 
 # Compare Roku runtime performance
 
-If a static screen consumes CPU, try the [input-driven clock](./roku-runtimes.md#enable-the-input-driven-clock)
-first. You can isolate the effect of scheduling by changing one setting.
-When testing [Hermes](./roku-hermes.md), check memory and the consistency
-of motion alongside CPU.
+A runtime comparison helps you decide whether changing the way your Roku
+app runs is worth the cost. Check **idle CPU** while the screen is still,
+**frame pacing** while it scrolls and **peak memory** across the whole run.
+A lower CPU reading alone won’t tell you whether scrolling feels smooth.
+
+Start with the [regular BrightScript build](./roku-runtimes.md#choose-a-runtime).
+If an idle screen uses too much CPU, change just the
+[frame clock](./roku-runtimes.md#enable-the-input-driven-clock) and repeat
+the test. To compare JavaScript with BrightScript,
+[stage Hermes from the original build](./roku-runtimes.md#switch-runtimes)
+and use the same device, data and input sequence.
 
 ## How the three builds compared
 

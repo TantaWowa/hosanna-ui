@@ -6,11 +6,19 @@ description: Connect typed Roku Solid components to BaseApp, choose supported re
 
 # Hosted Solid APIs
 
-Use `SolidScreen` to present a TSX component from a Hosanna view. BaseApp
-owns the screen, timers and remote input. The component owns its signals,
-effects and page content. These experimental APIs require the matching
-[Solid setup](./solid.md). An app with its own Scene uses the
-[standalone path](./solid-standalone.md).
+A **hosted Solid screen** lets a Hosanna app present a TSX component.
+`BaseApp` supplies remote input, navigation and timers. Your component
+decides what to display and holds its own state. This page describes the
+experimental APIs on each side of that boundary.
+
+- To try the host APIs, [build a counter with callbacks](./solid.md#add-a-counter-to-baseapp).
+  Use this approach when the app already manages navigation and services.
+- To use those services directly from TSX, [add a screen with hooks](./solid-first-screen.md).
+- If your own Scene launches the app, use the [standalone SDK guide](./solid-standalone.md)
+  instead.
+
+Both hosted approaches use the same imports when you
+[switch Roku runtimes](./roku-runtimes.md#switch-runtimes).
 
 The <a href="/hosanna-ui/api/modules/Solid.html" data-noBrokenLinkCheck>generated Solid reference</a>
 covers the TypeScript host. For the optional TSX components and hooks,
@@ -20,6 +28,11 @@ covers the TypeScript host. For the optional TSX components and hooks,
 [collection](./solid-catalog.md) guides.
 
 ## Where to import each API
+
+Write the component in a `.tsx` file. Register it with
+[`solid-entry`](./solid.md#register-the-entry) and run `npm run setup`
+in the starter. The **host** is the TypeScript code that imports the
+generated component and presents it. Keep host imports in `src/`.
 
 | File | Imports |
 | --- | --- |
@@ -106,9 +119,11 @@ work that must end when the effect reruns or its owner is disposed.
 
 ### Load data with createResource
 
-Pass a request function from the host or use a [cancellable Task resource](./solid-tasks.md)
-with the extension. Hosted TSX cannot call global `fetch`. For a component with `contentId?: string` and
-`load: (id: string) => Promise<string>` props, read the result like this.
+Use `createResource` to reload a value when an input changes, such as a
+title selected by ID. The component below needs a `contentId` and a
+`load` function that returns the title. Have the host supply the function
+through props. Hosted TSX cannot call global `fetch`. For work that
+should run in the background, use a [cancellable Task resource](./solid-tasks.md).
 
 ```tsx
 import { createResource, type Component } from '@roku-sdk/solid';
@@ -185,7 +200,11 @@ the pushed page and restore the previous focus ID before calling
 
 ## mountSolidTabs
 
-`mountSolidTabs(options)` creates one history per tab inside a `SolidScreen`.
+Use `mountSolidTabs(options)` when the TypeScript host supplies tab
+navigation to a TSX component. To declare tabs entirely in TSX with
+Hosanna SolidJS, use [TabController](./solid-navigation.md).
+
+The host creates one history per tab inside a `SolidScreen`.
 It joins an existing focus boundary or supplies a root. A tab mounts on its
 first selection. Changing tabs preserves the page stack and focus path.
 A hidden tab can receive data, but focus requests from that page are ignored.
@@ -198,30 +217,12 @@ A hidden tab can receive data, but focus requests from that page are ignored.
 | `skipFocusOnTabChange` | By default, selection enters the page. Set to `true` to keep focus in the bar until Down. |
 | `onTabSelected` | Receive the selected ID on initial selection and each change. |
 
-For example, pass the mount function to a generated component. In this host,
-Back closes the outer screen only when the selected history is at its root.
+### Add two tabs to a starter
 
-```ts
-import { Library } from '@hs-generated/solid/Library';
-import { SolidScreen } from '@hs-src/hosanna-solid/SolidScreen';
-import { mountSolidTabs } from '@hs-src/hosanna-solid/SolidTabs';
-
-export function LibraryScreen() {
-  return SolidScreen({
-    component: ({ onKey, dismiss }) => {
-      onKey((key, pressed) => {
-        if (!pressed || key !== 'back') return false;
-        dismiss({ animated: false });
-        return true;
-      });
-      return Library({ mount: mountSolidTabs });
-    },
-  });
-}
-```
-
-In `solid/Library.tsx`, declare the props used by the screen. The bar handles
-Left and Right. Down enters the selected page, where OK pushes a second page.
+Use a [fresh starter with the Solid dependencies](./solid-install.md#new-hosanna-app).
+Create a `solid` folder next to `src` and add `Library.tsx` inside it.
+The component asks the host for a function that mounts two tabs. Its bar handles **Left** and
+**Right**. **Down** enters the selected page.
 
 ```tsx
 import { onPress, ScreenControllerContext, useFocusable } from '@roku-sdk/navigation';
@@ -265,6 +266,40 @@ export const Library: Component<Props> = props => (
   </group>
 );
 ```
+
+In `hosanna.json`, set `solid-entry` to `solid/Library.tsx` and run
+`npm run setup` to generate the import. If you already have an entry,
+[export Library from it](./solid.md#register-the-entry).
+
+Create `src/app/LibraryScreen.ts`. The host supplies `mountSolidTabs` to
+the component. **Back** closes the outer screen once the selected tab is
+at the root of its history.
+
+```ts
+import { Library } from '@hs-generated/solid/Library';
+import { SolidScreen } from '@hs-src/hosanna-solid/SolidScreen';
+import { mountSolidTabs } from '@hs-src/hosanna-solid/SolidTabs';
+
+export function LibraryScreen() {
+  return SolidScreen({
+    component: ({ onKey, dismiss }) => {
+      onKey((key, pressed) => {
+        if (!pressed || key !== 'back') return false;
+        dismiss({ animated: false });
+        return true;
+      });
+      return Library({ mount: mountSolidTabs });
+    },
+  });
+}
+```
+
+In `src/app/AppShell.ts`, import `LibraryScreen` from
+`@hs-src/app/LibraryScreen`. Follow the [menu button example](./solid-first-screen.md#add-the-movies-button)
+to add a third button and make space for it. Label it **Library** and
+call `this.present(LibraryScreen(), { animated: false })` in its click
+handler. Run `npm run setup` and `npm run dev`, then open **Library**.
+
 
 Try **Down → OK → Up → Right → Down**. Search starts at its root. Press
 **Up → Left → Down** to return to Details on Home. Back now removes Details.

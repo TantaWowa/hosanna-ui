@@ -6,16 +6,28 @@ description: Display a Task result in a recycled CollectionView and keep the sel
 
 # Shelves and grids
 
-A movie is called **Low tide 47** when you open it. While Details is
-visible a Task delivers the name **High tide 47**. Close the dialog and
-go back. You should find the updated title on the same focused card,
-at the same position in the grid.
+Use a **shelf** for a single horizontal row of items and a **grid** to
+browse a longer list across several rows. Hosanna’s `CollectionView`
+scrolls both and reuses cells as items leave the screen. A stable item ID
+lets it keep focus on the same movie even when the title or position changes.
+
+Choose this approach when your Solid component already has arrays of
+items. For an existing Hosanna data source or a Roku SDK FlexGrid, see
+[the other collection APIs](./solid-collections.md).
 
 ## Build the catalog
 
-First [register the movie command](./solid-tasks.md#register-the-command).
-Keep `MovieCommands.ts`, `Movie.d.ts` and the `cinema` pool. Replace
-`solid/Movies.tsx` with the code below. Keep the [Movies button](./solid-first-screen.md#add-the-movies-button).
+1. [Add the Movies screen and menu button](./solid-first-screen.md) in the
+   starter.
+2. [Register the movie command](./solid-tasks.md#register-the-command).
+   You need `Movie.d.ts`, `MovieCommands.ts` and the `cinema` pool. You
+   can skip the Task guide’s screen example.
+3. Replace `solid/Movies.tsx` with the component below. Keep the menu
+   button and `hosanna.json` settings.
+
+The shelf and grid share a movie list. The example opens a details page
+and refreshes the list in the background so you can check that the
+updated movie stays focused when you return.
 
 ```tsx
 import type { Movie } from '../src/app/Movie';

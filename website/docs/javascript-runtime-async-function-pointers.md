@@ -7,19 +7,24 @@ description: Serialize exported function references safely across Roku task and 
 
 # Async Function Pointers
 
-Ordinary JavaScript function objects cannot be serialized across Roku
-SceneGraph node or task boundaries. `AsyncFunctionPointer<T>` tells the Hosanna
-Compiler to encode an exported module function as a resolvable string pointer.
+An **async function pointer** lets a Roku Task find a function by name.
+SceneGraph cannot send a JavaScript function object to a different
+interpreter. When an API accepts `AsyncFunctionPointer<T>`, the Hosanna
+Compiler can encode a reference to an exported function as a string.
+The receiving interpreter resolves it before calling the function.
 
-Use this type only where an API explicitly carries behavior across an
-asynchronous boundary. `HsFetchOptions.postProcessFunction` is the common
-example. Programmatic AppConfig fragment callback arrays are another supported
-slot: they can contain exported async-function pointers directly, registered
-callback names, or both.
+Use this when an API explicitly accepts a pointer, for example to process
+an HTTP response on the worker. AppConfig fragment callback arrays can
+also contain exported pointers alongside registered callback names. For
+ordinary data loading from Solid, start with [background Tasks](./solid-tasks.md).
 
 ![Compile-time, Roku-boundary, and Web-compatibility lanes for validating, serializing, resolving, and invoking AsyncFunctionPointer values](/img/diagrams/async-function-pointer-boundary.svg "diagram:async-function-pointer-boundary")
 
 ## Define an exported handler
+
+Create a named, top-level function in an app TypeScript module. Give it
+the signature the receiver expects. Here `HsFetchOptions.postProcessFunction`
+receives an `IHsFetchResponse`.
 
 ```typescript
 import type { IHsFetchResponse } from '@hs-src/hosanna-bridge-core/api';
@@ -29,7 +34,10 @@ export function processResponse(response: IHsFetchResponse): void {
 }
 ```
 
-Then pass the reference to the typed slot:
+In a host that dispatches HTTP commands, import `Http` from
+`@hs-generated-async/AsyncManagerCommands` and the exported handler.
+Pass the function reference in the options. Replace the example URL
+with your endpoint.
 
 ```typescript
 this.dispatch(Http.Get, {

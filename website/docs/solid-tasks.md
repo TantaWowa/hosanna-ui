@@ -6,18 +6,31 @@ description: Register a movie command, bind it to a Task pool and handle replace
 
 # Background Tasks
 
-Use a Task to load data away from the UI. The app registers the handler.
-The TSX asks for a category and reads the result. The same command runs
-on a native BrightScript Task with either the BrightScript or Hermes UI.
+A **Task** is a Roku worker that can load data while the UI continues to
+respond to the remote. Your app registers a **command** for the worker to
+handle. A Solid component sends the command and reads the result. The
+worker runs in BrightScript on [both runtimes](./roku-runtimes.md#choose-a-runtime).
+
+Use `useCommand` for a single request. If the result depends on a changing
+selection, `createTaskResource` runs the command again when the selection
+changes. It stops a late reply from replacing the new result.
+
+The example loads a category of movies. It uses local data and a short
+delay so you can try switching categories, retrying and cancelling without
+setting up a server.
 
 ![Choosing a new category detaches the old resource listener, cancels its request and only applies the latest result.](/img/diagrams/solid-task-replacement.svg "diagram:solid-task-replacement")
 
 ## Register the command
 
-First [add the Movies screen](./solid-first-screen.md). In
-`build-config/base.json` merge this named pool into `tasks`. Keep the
-default pool and other settings. A pool size of one makes the retry
-example use the same worker.
+Start with [the first screen tutorial](./solid-first-screen.md), which
+adds a **Movies** screen to the starter. You’ll configure a worker,
+define its result type and register a handler before connecting the screen.
+
+A **pool** is a named group of workers. In `build-config/base.json`,
+add `cinema` to `tasks`. Keep the default pool and your other settings.
+Using one worker for `cinema` makes the retry example return to the same
+handler.
 
 ```json
 {
@@ -91,6 +104,10 @@ export class MovieCommands extends AbstractAsyncHandler {
 ```
 
 ## Read a resource in TSX
+
+A resource tracks the current value, loading state and error. This one
+uses the selected category as its input and sends `LoadMovies` to the
+`cinema` pool.
 
 Replace `solid/Movies.tsx` with this screen. The starter’s `npm run setup`
 generates `Catalog.LoadMovies` from the decorators and checks the TSX

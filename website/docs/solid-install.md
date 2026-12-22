@@ -86,7 +86,11 @@ You can also [write your own extension](./solid-extensions.md) or
 
 ## Choose a Roku runtime
 
-### BrightScript {#build-for-brightscript}
+For a hosted app, [switch between Hosanna and Hermes](./roku-runtimes.md#switch-runtimes)
+by choosing which build to launch. Both builds use the same installation
+and screens. Switching restarts the app.
+
+### Hosanna on BrightScript {#build-for-brightscript}
 
 The [standard Roku build](./solid-first-screen.md#build-for-brightscript)
 runs on SceneGraph 1.3. It uses a regular timer by default. The optional
@@ -98,7 +102,7 @@ lets the app sleep between updates.
 For a hosted app on a developer-enabled Roku running OS 16 or later,
 [build a separate Hermes package](./solid-first-screen.md#try-experimental-hermes).
 It runs the UI in JavaScript and keeps background tasks in BrightScript.
-Use the regular timer for this build.
+Start from a regular timer build. Hermes schedules its own frames after launch.
 
 ![BrightScript runs the standard build. Hermes uses a separate developer build with the same Solid screen and native Task.](/img/diagrams/solid-hosted-builds.svg "diagram:solid-hosted-builds")
 

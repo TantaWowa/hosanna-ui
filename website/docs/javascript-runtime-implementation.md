@@ -7,58 +7,60 @@ description: Understand how Hosanna compiles TypeScript for Roku, supplies JavaS
 
 # JavaScript Runtime Implementation
 
-For the standard Roku runtime, the Hosanna Compiler
-transforms the application's TypeScript into BrightScript and supplies runtime
-helpers for JavaScript behavior that BrightScript does not provide directly.
+In a standard Hosanna build, the **Hosanna Compiler (HSC)** translates
+TypeScript to BrightScript. It includes helper functions for JavaScript
+features that BrightScript handles differently. These helpers run as
+BrightScript, including for [hosted Solid screens](./solid-first-screen.md).
 
-This page applies to HSC output, including [Solid screens](./solid.md).
-The [runtime guide](./roku-runtimes.md) explains frame scheduling and the
-experimental [Hermes developer build](./roku-hermes.md), which runs a
-JavaScript UI on a Roku device.
-
-The browser simulator executes JavaScript with implementations of the Roku
-contracts. Application code must satisfy TypeScript and Roku compiler/linter
-rules even when it already works in the simulator.
+Use this guide to trace compiled output, understand a diagnostic or
+investigate behavior that differs between the Roku emulator and a device.
+If you want a JavaScript engine to run the UI on the device, see
+[Hosanna or Hermes?](./roku-runtimes.md#choose-a-runtime).
 
 ## Compilation model
 
-A normal Roku build:
+Start in a [Hosanna app starter](./environment-setup-getting-started.md).
+Setup links the installed SDK and generates the app modules. The Roku
+build then compiles the project using `platforms/hsconfig-roku.json`.
 
 ```bash
-npx hst build roku dev device
+npm run setup
+npm run build:roku
 ```
 
 ![Hosanna compiler pipeline from TypeScript project inputs through typed diagnostics and transforms to BrightScript, SceneGraph XML, runtime helpers, and source maps](/img/diagrams/typescript-roku-build-pipeline.svg "diagram:typescript-roku-build-pipeline")
 
-At a high level, the compiler:
+HSC processes the app in several steps.
 
-1. loads `hsconfig.json` and TypeScript project information;
-2. resolves types needed for transforms such as views, structs, modules,
-   closures, async functions, and long integers;
-3. reports unsupported or ambiguous constructs;
-4. lowers supported JavaScript operations to BrightScript or Hosanna runtime
-   helpers;
-5. bundles or splits generated BrightScript according to source-generation
-   settings; and
-6. writes source maps so generated locations can be traced back to TypeScript.
+1. Read the Roku compiler configuration and TypeScript project.
+2. Resolve types for views, structs, modules, closures, async functions
+   and long integers.
+3. Report unsupported or ambiguous constructs.
+4. Translate supported operations to BrightScript or calls to runtime
+   helpers.
+5. Bundle or split the generated BrightScript according to the project
+   settings.
+6. Write source maps that trace generated locations back to TypeScript.
 
-Generated BrightScript is a diagnostic artifact, not an authoring surface.
-Change the TypeScript or compiler configuration and rebuild rather than editing
-generated output.
+Inspect the output under `platforms/roku/src` to diagnose a problem.
+Make fixes in the TypeScript source or compiler configuration and rebuild
+so the next build keeps them.
 
-See the focused guides for:
+Use the guide for the behavior you’re checking.
 
-- [Conditional Compilation](./javascript-runtime-conditional-compilation.md);
-- [Async Function Pointers](./javascript-runtime-async-function-pointers.md);
-- [64-bit Integers](./javascript-runtime-long-integers.md);
-- [Async/Await](./javascript-runtime-async-await.md); and
-- [Runtime Limitations](./javascript-runtime-limitations.md).
+| If you need to… | Read |
+| --- | --- |
+| Include code in selected builds | [Conditional compilation](./javascript-runtime-conditional-compilation.md) |
+| Pass a handler to a worker | [Async function pointers](./javascript-runtime-async-function-pointers.md) |
+| Keep large timestamps and counters intact | [64-bit integers](./javascript-runtime-long-integers.md) |
+| Wait for a promise and resume | [Async/await](./javascript-runtime-async-await.md) |
+| Check a JavaScript feature before using it | [Runtime limits](./javascript-runtime-limitations.md) |
 
 ## Compiler diagnostics
 
-`hsc` prints diagnostics during the Roku build. Treat them as portability or
-correctness findings, not background noise: a construct can be valid TypeScript
-and still have different or expensive BrightScript semantics.
+Read HSC’s first diagnostic when a build fails. Even valid TypeScript
+can behave differently in BrightScript or require expensive work on a
+device. The diagnostic points to the code that needs attention.
 
 Use the VS Code source-map navigation or
 [Roku Stack Source Maps](./tools-roku-stack-source-maps.md) to inspect the
@@ -66,8 +68,8 @@ generated location when a transform is unclear.
 
 ### Project-level filtering
 
-Filter a known diagnostic code in `hsconfig.json` only after reviewing every
-current occurrence:
+Use a project filter only after reviewing every occurrence. For example,
+this setting in the Roku compiler project hides two diagnostic codes.
 
 ```json
 {
@@ -83,14 +85,14 @@ targeted line suppression is usually safer.
 
 ### Targeted suppression
 
-Suppress all compiler diagnostics on the next node:
+Place this directive directly above a statement to suppress every compiler diagnostic for that statement.
 
 ```typescript
 // hs:disable-next-line
 operationWithReviewedGeneratedOutput();
 ```
 
-Or suppress named codes:
+To keep other diagnostics visible, name only the codes you have reviewed.
 
 ```typescript
 // hs:disable-next-line HS-1038, HS-1058
@@ -170,15 +172,16 @@ test across targets, and should not contain general application logic.
 
 ![Roku source-map flow from authored TypeScript and generated BrightScript maps through stack parsing to annotated original locations](/img/diagrams/roku-stack-source-map-flow.svg "diagram:roku-stack-source-map-flow")
 
-When a Roku-only issue appears:
+Use these steps to trace an issue that appears only on a Roku device.
 
-1. reproduce it with the same `hst` platform, environment, and target used by
-   the failing build;
-2. read the first compiler diagnostic, not only the final failure;
-3. map the generated `.brs` location back to TypeScript;
-4. inspect the helper or transformed construct around that location;
-5. reduce the code to the smallest unsupported pattern; and
-6. add a Roku or Roku-specific test before suppressing a diagnostic.
+1. Reproduce the problem with the same `hst` platform, environment and
+   target as the failing build.
+2. Read the first compiler diagnostic.
+3. Map the generated `.brs` location back to TypeScript.
+4. Inspect the helper or transformed construct around that location.
+5. Reduce the code to the smallest unsupported pattern.
+6. Add a focused regression test and verify it on Roku before suppressing
+   a diagnostic.
 
 For common semantic differences—dates, regular expressions, number parsing,
 closures, and unsupported library methods—start with

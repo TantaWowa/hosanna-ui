@@ -6,10 +6,15 @@ description: Stage a separate JavaScript UI from a BrightScript device build, si
 
 # Test a Hosanna app on Roku Hermes
 
-Use `hst roku:hermes` to try your app's browsing and focus behavior in
-Roku's JavaScript engine. It builds a **separate developer package**.
-Your regular [HSC build](./roku-runtimes.md) stays intact and remains the
-release path.
+**Hermes** is Roku’s JavaScript engine. Hosanna can run your UI on Hermes
+while the app’s existing BrightScript Task handles background work.
+Use this path to compare browsing, focus and input with the same app on
+BrightScript. The standard BrightScript package remains your release build.
+
+To try both builds in the app starter, follow
+[Switch between Hosanna and Hermes](./roku-runtimes.md#switch-runtimes).
+This guide covers custom app entries, package requirements and how to
+check the renderer on a device.
 
 This renderer is experimental. Use a developer-enabled device running Roku
 OS 16.0 or later. During the [RSG 2.0 SDK beta](https://developer.roku.com/dev/docs/rsg-sdk-standing-docs-getting-started-first-app),
@@ -30,7 +35,7 @@ considers unsupported for custom renderers and may change. See
 [Hosted Solid screens](./solid.md) can run on both builds. Keep your
 `SolidScreen` host and TSX imports. To use hooks or components from an
 extension, [install Hosanna SolidJS](./solid-install.md) once and
-[stage that app](./solid-first-screen.md#try-experimental-hermes). The Hermes
+[stage that app](./roku-runtimes.md#switch-runtimes). The Hermes
 command needs a Hosanna app entry and a native Task. A
 [standalone Solid project](./solid-standalone.md) owns its own Scene and
 uses a separate build.
@@ -58,8 +63,10 @@ npm run build:roku
 
 ## Stage the JavaScript package
 
-The following example uses the default app starter. For another app, replace
-the input directory and entry with your own.
+Staging creates a new developer package from your regular Roku build.
+It leaves the original directory intact. In the same terminal, tell Tools
+where to find the native package and which class starts your app. The
+paths below are for the starter.
 
 ```bash
 trial="$(mktemp -d)"
@@ -96,8 +103,7 @@ your usual secret store. On shared hardware, reserve the Roku first, use
 the leased address and release the device when finished, including on failure.
 
 ```bash
-npx hst run roku dev device --device "$ROKU_IP" \
-  --no-build --source-root "$trial/renderer"
+npx hst roku:run --ip "$ROKU_IP" --source-root "$trial/renderer" --deploy-timeout-ms 60000
 ```
 
 - Look for `HS_JS_READY` in the console. This confirms renderer registration.
@@ -110,12 +116,10 @@ npx hst run roku dev device --device "$ROKU_IP" \
   Match `HS_JS_SEND` and `HS_JS_RECV` by request ID. Use `HS_JS_INPUT` and
   `HS_JS_FRAME` to inspect input and frame activity. Keep device logs private.
 
-To return to BrightScript, stop the log stream and deploy the original
-package from the same app.
+To return to BrightScript, deploy the original package from the same app.
 
 ```bash
-npx hst run roku dev device --device "$ROKU_IP" \
-  --no-build --source-root platforms/roku/src
+npx hst roku:run --ip "$ROKU_IP" --source-root platforms/roku/src --deploy-timeout-ms 60000
 ```
 
 ## Verify optimization
