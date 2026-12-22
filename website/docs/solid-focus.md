@@ -6,15 +6,24 @@ description: Move between controls, remember a previous target and return focus 
 
 # Focus and dialogs
 
-Press **Right** to move from Play to Help. Open Help with **OK**.
-**Back** closes the dialog and returns focus to Help. **Left** goes
-back to Play, where you saved the previous position.
+**Focus** determines which control receives the next remote key. A
+**focus boundary** groups controls that can move focus between each
+other. When a dialog opens it takes the keys temporarily. Closing it
+should return the viewer to the control that opened it.
+
+Use the focus hooks to give controls names, move between them and remember
+where to return. Use `useDialog` for a prompt or a choice that leaves the
+current page in place.
 
 ## Give each button a stable ID
 
-First [add the Movies screen](./solid-first-screen.md), then replace `solid/Movies.tsx` in the starter.
-Run `npm run setup` and `npm run dev`, then open Movies. The focused label
-is green.
+Follow [the first screen tutorial](./solid-first-screen.md) to add a
+**Movies** button and a counter to the starter. Stop the emulator and
+replace the counter in `solid/Movies.tsx` with the example below.
+
+Here a `NavController` page provides the boundary. `useFocus` registers
+**Play** and **Help**. Moving to **Help** saves the old focus so the
+page can restore it later. Each button opens a different dialog.
 
 ```tsx
 import { createSignal } from '@roku-sdk/solid';
@@ -68,10 +77,24 @@ export function Movies() {
 }
 ```
 
-The `NavController` page provides the focus boundary. A tab page, a tab
-bar or a Roku SDK focus boundary works too. A `Screen` wrapper alone handles
-lifecycle and keys. Use the [SDK’s useFocusable](./solid-api.md#focus-and-remote-input)
-when you need its node ref or focus footprint.
+### Check both dialogs
+
+Run `npm run setup` and `npm run dev`. Open **Movies**. The focused label
+is green. In the emulator, **Enter** sends **OK** and **Backspace** sends
+**Back**.
+
+1. Press **Right** to move from **Play** to **Help**, then **OK** to open
+   the help dialog.
+2. Press **Back** once. The dialog closes, **Movies** stays open and
+   **Help** has focus again.
+3. Press **Left** to restore focus to **Play**. Press **OK** to open its
+   dialog and **OK** again to confirm. Look for **Play selected**.
+4. Press **Back** to close the screen.
+
+A tab page, tab bar or Roku SDK focus boundary can also contain these
+controls. A `Screen` wrapper alone handles lifecycle and keys. Use the
+[SDK’s useFocusable](./solid-api.md#focus-and-remote-input) when you
+need its node ref or focus footprint.
 
 ## Move between siblings
 
@@ -119,6 +142,3 @@ to one **OK** button.
 - `close()` returns `true` only when this handle closes its own presentation.
   `onClose` receives a zero-based button index, or `undefined` after Back
   or programmatic close. A hidden or disposed owner receives no callback.
-- Test both paths. Dismiss Help with **Back** and check that its release
-  leaves Movies open. Press **Left → OK → OK** and check for **Play selected**.
-  A new **Back** now closes Movies.

@@ -7,20 +7,34 @@ description: Enable and safely use Hosanna's experimental scheduled async/await 
 
 # Experimental Async/Await on Roku
 
-:::caution Experimental and opt-in
+`async` and `await` let you write a sequence of operations that pause
+for a promise and resume when it settles. Use them when one step needs
+the result of a previous one. For long-running work off the UI thread,
+use a [background Task](./solid-tasks.md). Awaiting a promise does not
+move the work to a different thread.
 
-Async/await support is **off by default** and intended for controlled Roku pilots. It supports a deliberately limited subset of TypeScript and Hosanna promises; it is not a complete browser or Node.js Promise/event-loop implementation.
+For a [hosted Solid screen](./solid-first-screen.md), run the usual
+`npm run setup` and `npm run build:roku`. Hosanna Tools checks the
+generated manifest and enables the compiler feature when the screen
+needs it. That applies to the whole compiler invocation. Other app
+promises keep their existing callback timing. The
+[standalone packager](./solid-standalone.md) enables `deferPromiseCallbacks`
+when it includes the async adapter.
 
-Keep it out of per-frame hot paths, do not pass promise objects between SceneGraph interpreters, and do not enable it across an application until its actual workloads have been exercised on target Roku models.
+:::caution Experimental in BrightScript builds
+
+This guide covers the limited subset in HSC 1.61.0. Check your compiler
+with `npx hsc --version`. For handwritten TypeScript the feature is off
+by default. Try one flow on your target devices before using it more
+widely. Keep promises in the interpreter that creates them and keep
+async work out of the frame loop.
 
 :::
 
-This guide describes HSC 1.61.0. Check your compiler with `npx hsc --version`
-before using the newer syntax. Earlier versions support a smaller subset.
-
 ## Enable the compiler flag
 
-Enable the feature only in the Roku `hsconfig` that needs it:
+For a pilot in your own TypeScript, merge the following option into
+the Roku compiler project. The starter uses `platforms/hsconfig-roku.json`.
 
 ```json
 {
@@ -46,15 +60,12 @@ still flag unsupported forms.
 }
 ```
 
-For [hosted Solid screens](./solid.md), HST reads the generated manifest
-and passes `enableAsyncAwait` to the Roku build when required. The flag
-applies to the compiler invocation. HST leaves the rest of the app's
-Promise callback timing unchanged. The [standalone packager](./solid-standalone.md)
-also enables `deferPromiseCallbacks` when it includes the async adapter.
-
 ## Start with a supported shape
 
-This callback assumes the app supplies its own request and lifecycle functions.
+The following example waits for a response, reads its text and then
+updates the UI. The app supplies `onMount`, `fetch`, `url` and `setContent`.
+Here `fetch` is an app function. In hosted TSX, pass a request function
+from the host or [use a Task resource](./solid-tasks.md#read-a-resource-in-tsx).
 
 ```ts
 onMount(async () => {
@@ -63,8 +74,7 @@ onMount(async () => {
 });
 ```
 
-The application supplies `onMount`, `fetch` and `setContent`. The compiler
-only schedules the callback. Expression bodies such as
+The compiler schedules the callback. Expression bodies such as
 `const decode = async (res: Reply) => JSON.parse(await res.text());`
 return the call result through a promise. Each invocation keeps its own
 parameters and locals, even when the caller reuses the callback.

@@ -6,13 +6,26 @@ description: Understand native Roku execution and its browser development simula
 
 # Roku and simulator runtime model
 
-The application has one deployment target: Roku. The web simulator provides a browser implementation of the Roku-facing contracts used during development.
+The **browser emulator** simulates a Roku app on your computer. Use it
+to iterate on layout, navigation and focus before sideloading. Roku is
+the deployment target. Check remote timing, memory and device features
+on hardware.
+
+In a [starter app](../environment-setup-getting-started.md), run
+`npm run setup` and `npm run dev`. Open the URL printed in the terminal.
+To run on a device, [choose Hosanna on BrightScript or experimental
+Hermes](../roku-runtimes.md#choose-a-runtime).
 
 ## Runtime identity
 
-`PlatformType.Roku` identifies the native application and `PlatformType.Web` identifies the browser simulator. Keep application state, screens and services in TypeScript; isolate execution-specific code in the existing Roku and simulator implementation modules.
+`PlatformType.Roku` identifies Roku and `PlatformType.Web` identifies
+the browser emulator. Keep screen and service code shared. Put
+platform-specific operations in the existing bridge modules.
 
-`__ROKU__` and `__WEB__` are compile-time flags. Use them only in conditions containing build flags, so the compiler can remove the other execution path.
+`__ROKU__` and `__WEB__` are [compile-time flags](../javascript-runtime-conditional-compilation.md).
+In the Hermes bundle, both are false for app code. To
+[switch a hosted app’s runtime](../roku-runtimes.md#switch-runtimes),
+choose the build you launch.
 
 ## Display and input
 

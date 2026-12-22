@@ -8,7 +8,14 @@ import Admonition from '@theme/Admonition';
 
 # Device & Resolution
 
-Hosanna exposes Roku device information and normalized layout measurements for the device and browser simulator. Use this facade for resolution, quality, design width, and host screen metrics instead of direct browser or native checks inside views.
+Hosanna’s device service describes the Roku model, screen and layout
+space. Use it to size a row, position a control or choose artwork for
+the current resolution. The browser emulator supplies the same kinds of
+measurements for its selected Roku profile.
+
+For a view, start with [deviceLayout](#device-layout-info) to get the
+usable width and padding. For artwork, use `resolutionInfo`. Test the
+layout in the emulator, then check it on the target Roku.
 
 For runtime ownership, see [Roku and Simulator Runtime Model](/hosanna-ui/docs/platforms/platforms-roku-simulator-runtime). For browser launch parameters, see <a href="/hosanna-ui/docs/web-expression-dpi-touch-input">Roku Simulator Display and Input</a>.
 
@@ -109,6 +116,11 @@ The supported execution paths are the web simulator and native Roku. Keep their 
 See [Safe Areas and Edge-to-Edge Screens](/hosanna-ui/docs/ui-and-interaction-safe-areas) for contained, background-bleed, hero-bleed, and full-viewport collection patterns.
 
 ## IResolutionInfo
+
+`resolutionInfo` describes the resolution Hosanna uses for UI assets.
+Use its suffix to select matching artwork and its dimensions to check
+the active design surface. Read it from the device service after
+configuration.
 
 ```ts
 export interface IResolutionInfo {

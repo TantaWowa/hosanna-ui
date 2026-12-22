@@ -6,19 +6,36 @@ description: Package a typed hook and component, register them beside Hosanna So
 
 # Write a SolidJS extension
 
-Build a package called `@example/meter`. Its `useElapsed` hook borrows the
-app clock. Its `Meter` component displays elapsed seconds and an OK press
-count. The app imports both by name. You can install the same archive for
-the regular and experimental Roku builds.
+A **SolidJS extension** is an npm package that exposes named hooks or
+components to hosted TSX. Use one to share an app service or a UI control
+across projects. For a helper used by just one screen, a local TSX file
+is enough.
 
-First [add the Movies screen](./solid-first-screen.md). Keep the example
-package and its archive next to the app so `npm ci` can restore the local
-dependency. From the app root, set `proof="$PWD/../meter-example"`.
+The app installs the package and lists it in `solid-extensions`. Hosanna
+Tools reads the package manifest during setup and generates the bindings
+for those names. The same installation works when you
+[switch between BrightScript and Hermes](./roku-runtimes.md#switch-runtimes).
+
+## Prepare a local package
+
+First [add a Movies screen to the starter](./solid-first-screen.md). You’ll create
+`@example/meter` locally. Its `useElapsed` hook reads the app clock and
+its `Meter` component displays elapsed seconds and a count of OK presses.
+You can try it without publishing to npm.
+
+From the app root, create a folder for the package and another for its
+archive. Keep both beside the app so `npm ci` can restore the local
+dependency. Use the same terminal for the commands in this guide.
+
+```bash
+proof="$PWD/../meter-example"
+mkdir -p "$proof/meter" "$proof/custom"
+```
 
 ## Declare public names
 
-Run `mkdir -p "$proof/meter" "$proof/custom"`. Create
-`$proof/meter/package.json` with these contents.
+Create `$proof/meter/package.json`. The `hosannaSolid` section tells
+Tools which names the app can import and which other extensions they need.
 
 ```json
 {
@@ -149,6 +166,10 @@ changes the name in this file only.
 
 ## Check the package boundary
 
+Run a clean install in the app to check that the archive contains
+everything the screen imports. Regenerate the screen, check the types,
+build for Roku and start the emulator.
+
 ```bash
 npm ci
 npm run setup
@@ -160,8 +181,9 @@ npm run dev
 
 Open Movies. The elapsed time increases each second. Press **OK** three
 times to move the bar. Press **Back** and reopen. Both counts start again.
-Stop the emulator, [stage the same build for Hermes](./solid-first-screen.md#try-experimental-hermes)
-and repeat on Roku.
+Stop the emulator. [Switch between Hosanna and Hermes](./roku-runtimes.md#switch-runtimes)
+on the Roku and repeat the check. Keep the archive, manifest and both
+imports unchanged.
 
 For a type check, try `seconds="three"` in the app. Setup should flag the
 prop in `Movies.tsx`. Restore `seconds={seconds()}`. If Tools reports a

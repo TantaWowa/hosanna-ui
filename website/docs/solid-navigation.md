@@ -6,17 +6,31 @@ description: Give each tab its own history, pass typed props to a details page a
 
 # Navigation, tabs and transitions
 
-Open **Low tide** on the coast tab, switch to the city tab and return.
-You’ll land on the same details page. **Back** first returns to the
-poster, then closes Movies.
+A **navigation stack** remembers the pages a viewer opened so **Back**
+can return to the previous one. Use `NavController` for a single path,
+such as a poster followed by its details. Use `TabController` when each
+tab needs its own history and focus position.
+
+A **transition** controls how one page enters or leaves the stack.
+You can start with the built-in slide and change the animation later
+without changing how **Back** works.
+
+The example below gives a movie browser two tabs, **Coast** and **City**.
+The diagram shows why a viewer can switch tabs without losing a details page.
 
 ![Coast keeps a details page while City opens its own first page. Returning to Coast and pressing Back reveals the original poster.](/img/diagrams/solid-tab-history.svg "diagram:solid-tab-history")
 
 ## Keep a history per tab
 
-After you [add the Movies screen](./solid-first-screen.md), replace `solid/Movies.tsx`.
-The same button opens Movies. Each `screen` is a factory. Close over
-typed props so the controller can create the page when it needs it.
+Start with [the first screen tutorial](./solid-first-screen.md), which
+adds a **Movies** button and a counter to the starter. Stop the emulator
+and replace `solid/Movies.tsx` with the two-tab browser below. Keep the
+button and `hosanna.json` settings.
+
+Each `Tab` gets a `screen` function that creates its first page. The bar
+uses `useTabs` to select a tab. Each poster uses `useNavigation` to open
+details on that tab’s stack. The outer screen handles **Back** when the
+stack has only one page left.
 
 ```tsx
 import { onPress } from '@roku-sdk/navigation';
@@ -83,7 +97,11 @@ export function Movies() {
 }
 ```
 
-Run `npm run setup` and `npm run dev`. Open Movies, then try this route.
+### Check that each tab remembers its page
+
+Run `npm run setup` and `npm run dev`. Open **Movies** from the starter
+menu. **Coast** is the first tab. In the emulator, use **Enter** for
+**OK** and **Backspace** for **Back**.
 
 1. Press **Down → OK** to open Low tide.
 2. Press **Up → Right → Down**. City shows **Open Night train**.

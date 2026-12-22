@@ -6,20 +6,26 @@ description: Use the browser development simulator for Roku applications.
 
 # Web simulator
 
-The web simulator runs your Roku application during development. Use it for fast feedback on TypeScript, AppConfig, layout, focus, navigation and state.
+The browser emulator runs your Roku app on your computer. Use it to try
+changes to layout, focus, navigation and app state before you sideload a
+device build.
+
+From a [starter app](../environment-setup-getting-started.md), set up the
+SDK and start the development server.
 
 ```bash
-npx hst run browser dev emulator
+npm run setup
+npm run dev
 ```
 
-Choose a Roku display profile and use the keyboard to simulate remote input. Hosanna DevTools can inspect framework views, focus, logs and state.
+Open the URL printed in the terminal. A new starter opens on **Home**.
+Use the arrow keys to move, **Enter** for **OK** and **Backspace** for
+**Back**. Hosanna DevTools can inspect views, focus, logs and state.
+Stop the server with **Ctrl+C**.
 
-Production applications are built for Roku:
-
-```bash
-npx hst build roku prod device
-```
-
-Finish release validation on Roku hardware. Simulator results do not establish device performance or protected-playback support.
+[Build for Roku](../environment-setup-building-for-roku.md) to check
+performance and protected playback. If you are comparing a hosted app
+on [BrightScript and Hermes](../roku-runtimes.md#switch-runtimes), run
+both packages on the same device.
 
 See [Developing in the web simulator](../environment-setup-building-for-web.md) and [Roku](./roku.md).

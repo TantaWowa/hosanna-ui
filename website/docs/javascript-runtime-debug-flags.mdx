@@ -1,15 +1,23 @@
 ---
 id: javascript-runtime-debug-flags
-title: Compatibility Notes
-description: Deprecated compatibility notes for older runtime settings.
+title: Migrating debug flags
+description: Move older debug settings to Build Config and verify their values in the starter.
 ---
 
-import Admonition from '@theme/Admonition';
+# Migrating debug flags
 
-# Compatibility Notes
+Older apps used debug flags to turn development features on and off.
+[Build Config](./javascript-runtime-build-config.mdx) now supplies those
+values for each environment. Migrate one setting at a time so you can
+check the result on the emulator and the device.
 
-<Admonition type="warning" title="Deprecated">
-Debug flags have been replaced by [Build Config](./javascript-runtime-build-config). New code should use `build-config/*.json`, `assets/meta/build-config.json`, `@injectBuildConfig`, and `AppUtils.getBuildConfig`. `@injectFlag` and `AppUtils.getDebugFlag` remain as deprecated compatibility wrappers during migration.
-</Admonition>
+1. Put the setting in `build-config/base.json` or the appropriate
+   [environment file](./javascript-runtime-build-config.mdx#source-files).
+2. Replace `@injectFlag` with `@injectBuildConfig` for injected fields.
+   Replace `AppUtils.getDebugFlag` with `AppUtils.getBuildConfig` for
+   direct reads. The old APIs remain available during migration.
+3. Restart `npm run dev` or run `npm run build:roku`. Verify the resolved
+   setting in the generated `assets/meta/build-config.json`.
 
-This page is kept only so older links do not break. Use [Build Config](./javascript-runtime-build-config) for current runtime settings guidance.
+For code that must be removed at compile time, see
+[Conditional Compilation](./javascript-runtime-conditional-compilation.md).

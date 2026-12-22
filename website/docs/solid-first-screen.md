@@ -6,10 +6,14 @@ description: Add a SolidJS screen to the Hosanna starter, handle remote input an
 
 # Add your first Solid screen
 
-In this tutorial you’ll add a **Movies** button alongside **Home** and
-**Browse**. It opens a SolidJS screen that counts presses of the **OK**
-button. Later guides reuse this screen for navigation, focus and a movie
-catalog.
+A **hosted screen** is a SolidJS component that Hosanna opens and closes
+like any other screen in your app. Use one to add a new view in TSX while
+keeping the app’s existing navigation and remote input.
+
+Here you’ll add a **Movies** button alongside **Home** and **Browse**.
+It opens a small counter. The counter lets you check that the screen
+receives **OK** and **Back** and releases its state when it closes.
+Later guides replace it with navigation, focus and a movie catalog.
 
 Use the [default app starter with Hosanna SolidJS installed](./solid-install.md#new-hosanna-app).
 Stop the emulator before changing the app. If you already have a Solid
@@ -126,6 +130,10 @@ on the Roku remote. Keep this build if you want to try Hermes.
 
 ## Try experimental Hermes
 
+The same hosted screen can run as JavaScript on Roku. To compare both
+builds or switch back, see [Switch between Hosanna and Hermes](./roku-runtimes.md#switch-runtimes).
+The commands below also turn on diagnostics for this screen.
+
 Use a developer-enabled Roku on OS 16.0 or later and the starter’s regular
 timer loop. Leave `roku.inputDrivenClock` off. This is a separate developer
 build. Read the [renderer limits](./roku-hermes.md#current-limits) before
@@ -176,6 +184,11 @@ include `source/compiled/index.js`. To return to BrightScript, run the
 4. If you use Hermes, stage the rebuilt package in a new directory.
 
 ## Find the next guide
+
+The examples below are independent. Each uses the **Movies** button you
+added here. When a guide asks you to replace `solid/Movies.tsx`, start
+from this tutorial’s version and keep your menu and extension settings.
+The catalog guide also uses the Task guide’s movie command.
 
 | What do you want to do? | Guide |
 | --- | --- |

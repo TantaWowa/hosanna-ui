@@ -8,17 +8,25 @@ import Admonition from '@theme/Admonition';
 
 # Build Config
 
-Build config resolves environment, platform, developer, and runtime settings into one generated file. The Roku device and its browser emulator read the same canonical runtime path:
+**Build config** supplies the settings an app needs when it runs, such
+as service URLs, Task pools and the frame clock. Hosanna Tools combines
+your settings for the selected environment, platform and developer
+profile into `pkg:/assets/meta/build-config.json`.
 
-```text
-pkg:/assets/meta/build-config.json
-```
+In the starter, put shared defaults in `build-config/base.json`. Change
+`build-config/dev.roku.json` for a development device or
+`build-config/dev.web.json` for the browser emulator. Run
+`npm run build:roku` or restart `npm run dev` to apply the change.
+Edit the source settings, since Tools regenerates the combined file.
 
-Roku is the only application platform. Its browser emulator provides the development execution path. Keep their implementations behind the existing runtime contracts.
+To try a different schedule on BrightScript, set the
+[input-driven clock](./roku-runtimes.md#enable-the-input-driven-clock).
+To run the UI in JavaScript on a device,
+[stage a Hermes build](./roku-runtimes.md#switch-runtimes).
 
 ## Concepts
 
-Hosanna separates these configuration layers:
+Choose the file that owns the setting you want to change.
 
 | Concept | Purpose |
 | --- | --- |
@@ -27,7 +35,7 @@ Hosanna separates these configuration layers:
 | Build config | Environment, platform, developer, and runtime settings needed by the app or toolchain: remote debug, MCP, service URLs, config base URL, mock HTTP, device overrides, tasks, Perfetto, live playlist flags, and similar values. |
 | Secrets | Secret overlays merged into generated build config at build or dev-server time. Source secret files are never bundled directly as `secrets.json`. |
 
-Do not use one layer to solve another layer's job:
+These inputs control different parts of a build.
 
 | Layer | Selected by | Owns |
 | --- | --- | --- |

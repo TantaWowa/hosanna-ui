@@ -6,15 +6,23 @@ description: Build, sideload, debug, and package Hosanna apps for Roku.
 
 # Roku
 
-Hosanna ships Roku apps by transpiling TypeScript into BrightScript and SceneGraph components. Use the browser emulator for iteration and Roku hardware for release checks.
+A standard Hosanna app runs as BrightScript and SceneGraph components
+on Roku. Use a physical device to check actual remote behavior, startup,
+memory and playback. For a quick layout check on your computer, use the
+[browser emulator](./web.md).
 
 ## Development Flow
 
-1. Develop shared UI in Browser for fast iteration.
-2. List Roku targets with `npx hst target:list --platform roku`.
-3. Build with `npx hst build roku dev device`.
-4. Deploy and stream logs with `npx hst run roku dev device --device "<roku name or ip>"`.
-5. Validate focus, remote input, media playback, deep links, and app startup on device.
+1. In the [app starter](../environment-setup-getting-started.md), run
+   `npm run setup` and `npm run build:roku`.
+2. [Prepare a developer-enabled Roku](../environment-setup-building-for-roku.md#prepare-a-device).
+   Reserve shared hardware first, use the address from the lease and
+   release it when finished, including on failure.
+3. [Sideload the app](../environment-setup-building-for-roku.md#build-and-deploy).
+   Test focus, remote keys, media playback, deep links and startup.
+4. To compare the JavaScript UI on the same device,
+   [switch between BrightScript and Hermes](../roku-runtimes.md#switch-runtimes).
+   Keep the regular build for release.
 
 ## Runtime Notes
 

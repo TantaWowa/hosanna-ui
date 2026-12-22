@@ -7,20 +7,30 @@ description: The source-backed JavaScript and TypeScript constraints that apply 
 
 # JavaScript Runtime Limits
 
-This guide covers the [BrightScript runtime](./roku-runtimes.md) with HSC 1.61.0. The Roku app and browser simulator share application code; the compiler lowers supported JavaScript features to BrightScript and reports code it cannot preserve safely. Browser or Node.js APIs need a Roku implementation before application code can depend on them.
+The browser emulator runs JavaScript. A standard Roku build translates
+your TypeScript to BrightScript. Code can work in the emulator and still
+depend on a browser API or a numeric behavior that Roku cannot reproduce.
 
-Treat compiler and Hosanna ESLint diagnostics as the contract. Do not assume that an old list of supported methods is authoritative, and do not suppress an `HS-*` diagnostic until you have checked the generated BrightScript and exercised the path on a device.
+This guide covers HSC 1.61.0. Use it to check whether code can run on
+[Hosanna’s BrightScript runtime](./roku-runtimes.md#choose-a-runtime).
+For the JavaScript UI build, also check the [Hermes renderer limits](./roku-hermes.md#current-limits).
+Hermes staging starts from a working BrightScript package.
 
 ## Verify With Project Tooling
 
-Run both checks in an application:
+From a [starter app](./environment-setup-getting-started.md), run setup
+after installing dependencies. Check the source with ESLint, then build
+the Roku package to catch compiler errors.
 
 ```bash
+npm run setup
 npm run lint
-npx hst build roku dev device
+npm run build:roku
 ```
 
-The application may wrap those commands with package scripts. See [Linter and Diagnostics](/hosanna-ui/docs/tools-linter-and-diagnostics) for filtering and suppression guidance.
+Start with the first [diagnostic](./tools-linter-and-diagnostics.md).
+Before suppressing an `HS-*` diagnostic, inspect the generated BrightScript
+and exercise the affected path on a device.
 
 ## High-Impact Differences
 

@@ -83,15 +83,24 @@ Roku nodes such as `<group>` and `<label>`.
 
 ![Standalone apps mount generated anchors in their own Scene. Hosted apps import generated TSX components into a SolidScreen inside BaseApp.](/img/diagrams/solid-integration-paths.svg "diagram:solid-integration-paths")
 
+Once Hosanna owns the Scene, you can [switch between Hosanna on
+BrightScript and Hermes](./roku-runtimes.md#switch-runtimes) by launching
+a different build of the same app. Your components keep their imports.
+
 ## Add a counter to BaseApp
 
-Start with the [npm starter and Solid dependencies](./solid-install.md#install-the-extension).
-For this example, leave `solid-extensions` unset.
-The counter uses the polyfill’s [SolidJS 1.x primitives](./solid-api.md#solidjs-primitives-in-hosted-tsx).
+Use callbacks when you want the app to decide how a Solid component gets
+remote input and closes its screen. Here the app supplies those callbacks
+and a **signal** holds the count for as long as the screen is open.
 
-Watch what happens to a signal when you dismiss its screen. Open Count,
-press OK twice, then press Back. Opening Count again starts at zero.
-Choose any step below the video to replay it.
+Start with the [npm starter and Solid dependencies](./solid-install.md#install-the-extension).
+Leave `solid-extensions` unset for this example. It uses the polyfill’s
+[SolidJS 1.x primitives](./solid-api.md#solidjs-primitives-in-hosted-tsx).
+To get input directly from a hook instead, follow
+[Add your first Solid screen](./solid-first-screen.md).
+
+The video previews the finished example. The counter starts at zero each
+time the app creates the screen. Choose a step below the video to replay it.
 
 <SolidWalkthrough clip="counter" title="Count two OK presses, dismiss the screen and reopen it at zero" />
 
@@ -140,6 +149,8 @@ needed. Keep other settings intact.
 }
 ```
 
+Run the starter’s setup command to generate the module that the host will import.
+
 ```bash
 npm run setup
 ```
@@ -175,6 +186,8 @@ Button({ id: 'menuCounter', text: 'Count', styleKey: 'starter.menuButton' })
   .onClick(() => this.present(SolidScreen({ component: Counter }), { animated: false })),
 ```
 
+Check the app, build the Roku package and launch the emulator from the starter root.
+
 ```bash
 npm run typecheck
 npm run lint
@@ -184,8 +197,8 @@ npm run dev
 
 Open the emulator URL. From the Home rail press **Up**, **Right**, then
 **Enter** to open Count. Press **Enter** twice and check for **OK presses: 2**.
-Press **Backspace** to close the screen. From Home, repeat **Up**, **Right**,
-**Enter** to check that the new screen starts at zero.
+Press **Backspace** to close the screen. Open **Count** again and check
+that the new screen starts at zero.
 For a device run, follow [Building for Roku](./environment-setup-building-for-roku.md).
 
 ## Troubleshooting

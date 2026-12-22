@@ -6,9 +6,18 @@ description: Keep an existing Roku SDK Scene or move one TSX component into a Ho
 
 # Migrate a Roku Solid app or screen
 
-Start with one route you can repeat in the original app. Record the selected
-item, the screen it opens and where Back returns. Choose the migration path
-based on which app should own that route.
+Migrating a screen means changing who launches it, supplies its data or
+handles its input. You can move one screen into Hosanna while the rest
+of the app keeps its current navigation.
+
+**Just trying Hermes?** For an existing Hosanna-hosted screen,
+[switch the build you launch](./roku-runtimes.md#switch-runtimes).
+You can keep the same TSX and extensions. Check the
+[renderer limits](./roku-hermes.md#current-limits) for custom features.
+
+For a screen migration, choose one route you can repeat in the original
+app. Record the selected item, the page it opens and where **Back**
+returns. Then choose who should own that route.
 
 | Starting point | First change | What stays in place |
 | --- | --- | --- |
@@ -16,10 +25,9 @@ based on which app should own that route.
 | A Roku SDK component you want to use in BaseApp | [Extract a named component](#move-an-anchor-into-baseapp) | Its SceneGraph JSX and supported Solid primitives |
 | An existing Hosanna app | [Present one Solid screen](#add-one-screen-to-an-existing-hosanna-app) | The app's launch path, navigation stack, tabs and services |
 
-Both paths compile to BrightScript for SceneGraph 1.3. For a hosted
-screen, keep the [current Roku clock](./roku-runtimes.md) on the regular
-build. The [experimental Hermes build](./solid-first-screen.md#try-experimental-hermes)
-needs a hosted app and the regular timer loop.
+Start with a regular BrightScript build for SceneGraph 1.3 so you can
+check one change at a time. Standalone builds use their own Scene.
+Hosted builds put Hosanna’s `BaseApp` in charge of launch and input.
 
 ## Keep your Roku Scene
 
@@ -50,8 +58,13 @@ meets your needs, you can stop here.
 
 ## Move an anchor into BaseApp
 
-A standalone Scene might supply a synopsis through an XML field. In this
-example the anchor reads `inputs.synopsis` whenever the field changes.
+An **anchor** connects a Solid tree to a SceneGraph component. To reuse
+that UI inside a Hosanna screen, replace the anchor’s input fields with
+component props. The host supplies the values when it presents the screen.
+
+Here’s an example of the original standalone code. It reads a story
+description from the Scene’s `synopsis` field. If you’re starting from a
+Hosanna app, skip this block and create the hosted component below.
 
 ```tsx
 import { defineAnchorNode, FieldType, type AnchorNodeImplementation } from '@roku-sdk/rsg-ts';
@@ -102,10 +115,14 @@ component, check these dependencies before moving more code.
 
 ## Add one screen to an existing Hosanna app
 
-Work on a development copy. For a [new starter](./solid-install.md#install-the-extension),
-add only `@tantawowa/hosanna-solid`. For an older Hosanna app, upgrade the
-SDK, Tools, lint plugin and compiler with the extension in one command
-from the app root.
+Try adding a **Story** button to the starter’s existing Details screen.
+It opens the selected title’s description in Solid. Both **Home** and
+**Browse** can use the new screen without changing their navigation.
+
+Work on a development copy. For a [new starter](./solid-install.md#new-hosanna-app),
+install `@tantawowa/hosanna-solid` once and skip the upgrade command.
+For an older app, upgrade the SDK, Tools, lint plugin and compiler with
+the extension in one command from the app root.
 
 ```bash
 npm install --save-dev --save-exact \
@@ -120,16 +137,18 @@ already declares Roku SDK packages, align them with the versions used by
 Hosanna SolidJS (2.20.0 and FlexGrid 3.5.0). The starter also preserves
 [view names in production previews](./workflow-fast-refresh.md#preview-a-production-build).
 
+Create [the hosted StoryInfo component](#move-an-anchor-into-baseapp)
+in `solid/StoryInfo.tsx` if you haven’t already. Use the named function
+that accepts a `synopsis` prop.
+
 Merge `"solid-entry": "solid/StoryInfo.tsx"` into `hosanna.json`. If you
 already have an entry, import and export `StoryInfo` by name from that file
 as described in [Register the entry](./solid.md#register-the-entry).
 Run `npm run setup` in the starter. In an app without that script, use
 `npx hst sdk:install` followed by `npx hst generate:all --rootFolder ./src`.
 
-The app starter already opens Details from Home and Browse. Add a **Story**
-button there so both paths can reach the new screen. In
-`src/app/DetailsScreen.ts`, add these imports. The starter already imports
-`Key`.
+In `src/app/DetailsScreen.ts`, add the following imports. The starter
+already imports `Key`.
 
 ```ts
 import { StoryInfo } from '@hs-generated/solid/StoryInfo';
@@ -195,6 +214,9 @@ and offset against the original route. To roll back, restore the old
 callbacks before [removing the package](./solid-first-screen.md#disable-or-remove-an-extension).
 
 ## Check the return path
+
+These checks use the **Story** button added above. If you’re migrating
+another screen, repeat the route you recorded at the start.
 
 Run the starter's checks and launch the Roku emulator from the app folder.
 
