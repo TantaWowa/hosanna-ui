@@ -36,8 +36,13 @@ const forwardedArgs = process.argv.slice(3).filter((argument, index, args) => {
 });
 const runnerPath = path.join(path.dirname(fileURLToPath(import.meta.url)), `run-${platform}.mjs`);
 const requestedScenarios = PERFORMANCE_SCENARIO_DEFINITIONS.filter(definition =>
-  (!selectedGroup || definition.group === selectedGroup) && (!selectedScenario || definition.id === selectedScenario),
+  (!definition.platform || definition.platform === platform)
+    && (!selectedGroup || definition.group === selectedGroup)
+    && (!selectedScenario || definition.id === selectedScenario),
 );
+if (requestedScenarios.length === 0) {
+  throw new Error(`The selected benchmark is unavailable on ${platform}.`);
+}
 const focusPercentRequested = requestedScenarios.some(definition => definition.requiresFocusPercent);
 if (focusPercentRequested && (selectedGroup || selectedScenario) && !optionValue('--baseline-ref') && !process.env.PERF_BASE_SHA) {
   throw new Error('Focus-percentage scenarios require an explicit feature-capable --baseline-ref (or PERF_BASE_SHA).');

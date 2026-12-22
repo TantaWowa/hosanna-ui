@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
@@ -30,6 +31,26 @@ export function summarize(samples) {
     minMs: sorted[0],
     maxMs: sorted[sorted.length - 1],
   };
+}
+
+export function assertStyleMeasurements(result, launches, expected = result.scenarioEvidenceSamples?.[0]) {
+  const batches = launches * 4;
+  assert.equal(result.resolutionsPerBatch, 350, 'Expected 350 resolutions per batch');
+  assert.equal(result.warmupRuns, 2, 'Expected two style warmups');
+  assert.equal(result.samples?.length, batches, `Missing uncached style timings (expected ${batches} batches)`);
+  assert.equal(result.uncachedLookupSamples?.length, batches, 'Missing uncached lookup timings');
+  assert.equal(result.cachedLookupSamples?.length, batches, 'Missing cached lookup timings');
+  for (const series of [result.samples, result.uncachedLookupSamples, result.cachedLookupSamples]) {
+    assert.ok(series.every(ms => Number.isInteger(ms) && ms > 0), 'Invalid style timings');
+  }
+  assert.equal(result.launchCycles ?? 1, launches, 'Unexpected style launch count');
+  assert.equal(result.scenarioEvidenceSamples?.length, launches, 'Missing style launch evidence');
+  assert.ok(expected?.card && expected.resolved && expected.callback && expected.observed, 'Missing style resolution evidence');
+  assert.ok(expected.errors?.length === 3 && expected.errors.every(message => typeof message === 'string' && message.length > 0),
+    'Missing constraint errors');
+  for (const evidence of result.scenarioEvidenceSamples) {
+    assert.deepStrictEqual(evidence, expected, 'Style resolution outputs or errors changed');
+  }
 }
 
 export function compareResults(baseline, candidate) {
@@ -63,7 +84,12 @@ export function compareResults(baseline, candidate) {
   const medianChangePercent = baselineSummary.medianMs === 0
     ? 0
     : ((candidateSummary.medianMs - baselineSummary.medianMs) / baselineSummary.medianMs) * 100;
-  const metricNames = [
+  const styles = baseline.scenario === 'app-config-styles';
+  if (styles) {
+    assertStyleMeasurements(baseline, 3);
+    assertStyleMeasurements(candidate, 3, baseline.scenarioEvidenceSamples[0]);
+  }
+  const metricNames = styles ? ['uncachedLookupSamples', 'cachedLookupSamples'] : [
     'tickCountSamples',
     'tickTotalDurationSamples',
     'tickMaxDurationSamples',
@@ -237,6 +263,8 @@ export function formatComparison(comparison, options = {}) {
     '',
   ];
   const definitions = {
+    uncachedLookupSamples: ['Uncached lookups', ' ms', '350 AppConfig.get calls with the cache disabled.'],
+    cachedLookupSamples: ['Cached lookups', ' ms', '350 lookups with the resolved card already cached.'],
     tickCountSamples: ['Measured ticks', '', 'All CollectionView ticks until completion polling, including idle ticks.'],
     activeTickCountSamples: ['Active ticks', '', 'Ticks animating at entry or exit; includes the final settling tick.'],
     idleTickCountSamples: ['Idle ticks', '', 'Ticks not animating at entry or exit, including the completion-polling tail.'],
@@ -288,7 +316,7 @@ export function formatComparison(comparison, options = {}) {
     candidate: `${formatNumber(comparison.candidateSummary.medianMs)} ms`,
     difference: formatDifference(comparison.baselineSummary.medianMs, comparison.candidateSummary.medianMs),
     differencePercent: calculateDifferencePercent(comparison.baselineSummary.medianMs, comparison.candidateSummary.medianMs),
-    meaning: 'Full scroll completion time; lower is better.',
+    meaning: comparison.scenario === 'app-config-styles' ? '350 uncached recursive card resolutions.' : 'Full scroll completion time; lower is better.',
   }];
   for (const [name, metric] of Object.entries(comparison.metrics)) {
     if (

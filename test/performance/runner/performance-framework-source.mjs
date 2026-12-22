@@ -92,6 +92,10 @@ export const PERFORMANCE_SCENARIO_DEFINITIONS = [
     id: 'cv-grid-mixed-recycling', group: 'mixed-grid', requiresFocusPercent: true,
     description: 'Two out-and-back journeys through a 400-item five-column grid with interleaved ordinary, item, row and combined listeners and actual pooled reuse.',
   },
+  {
+    id: 'app-config-styles', group: 'styles', optIn: true, platform: 'roku',
+    description: 'Roku only. Time recursive resolution of an 18-value card and compare uncached and cached lookups.',
+  },
 ];
 
 export const PERFORMANCE_SCENARIOS = PERFORMANCE_SCENARIO_DEFINITIONS.map(definition => definition.id);
@@ -206,7 +210,10 @@ export function combinePerformanceLaunches(results) {
     if (results.some(result => !Array.isArray(result[field]) || result[field].length !== result.samples.length)) throw new Error(`Incomplete timing partition: ${field}`);
     combined[field] = results.flatMap(result => result[field]);
   }
-  for (const field of PERFORMANCE_SAMPLE_FIELDS) {
+  const sampleFields = combined.scenario === 'app-config-styles'
+    ? ['samples', 'uncachedLookupSamples', 'cachedLookupSamples']
+    : PERFORMANCE_SAMPLE_FIELDS;
+  for (const field of sampleFields) {
     combined[field] = results.flatMap(result => result[field]);
   }
   if (results.some(result => result.scenarioEvidenceSamples !== undefined)) {

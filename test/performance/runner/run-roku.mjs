@@ -24,6 +24,7 @@ const appTemplateRoot = path.join(frameworkRoot, 'test/performance/app');
 const scenarioId = performanceScenario();
 const scenarioDefinition = PERFORMANCE_SCENARIO_DEFINITIONS.find(definition => definition.id === scenarioId);
 const requiresFocusPercent = scenarioDefinition?.requiresFocusPercent === true;
+const measureStyles = scenarioId === 'app-config-styles';
 const freshBaselinePath = path.join(frameworkRoot, `test-results/performance/${scenarioId}-roku-baseline.json`);
 const candidatePath = path.join(frameworkRoot, `test-results/performance/${scenarioId}-roku-candidate.json`);
 const comparatorPath = path.join(frameworkRoot, 'test/performance/compare-results.mjs');
@@ -69,7 +70,9 @@ async function prepareRuntimeCopy(frameworkSourceRoot, label) {
   await symlink(path.join(frameworkRoot, 'node_modules'), path.join(runtimeRoot, 'node_modules'), 'dir');
   await installFrameworkSource(runtimeRoot, frameworkSourceRoot, path.join(runtimeRoot, 'app-src'));
   const runToken = randomUUID();
-  const scenarioPath = path.join(runtimeRoot, 'src/performance/scenarios/CollectionViewHorizontalScrollScenario.ts');
+  const scenarioPath = measureStyles
+    ? await prepareStyleBenchmark(runtimeRoot)
+    : path.join(runtimeRoot, 'src/performance/scenarios/CollectionViewHorizontalScrollScenario.ts');
   const scenarioSource = await readFile(scenarioPath, 'utf8');
   if (!scenarioSource.includes('__HS_PERF_RUN_TOKEN__')) {
     throw new Error('Could not stamp the Roku benchmark run token');
@@ -86,6 +89,20 @@ async function prepareRuntimeCopy(frameworkSourceRoot, label) {
     throw new Error(generate.stderr.trim() || generate.stdout.trim() || 'Could not generate Roku runtime sources');
   }
   return { runtimeRoot, runToken };
+}
+
+async function prepareStyleBenchmark(runtimeRoot) {
+  const styles = path.join(frameworkRoot, 'test/roku-style-resolution');
+  const main = path.join(runtimeRoot, 'src/hosanna-bridge-targets/roku/main.brs');
+  const sources = await Promise.all(['workload.brs', 'device.brs'].map(file => readFile(path.join(styles, file), 'utf8')));
+  await writeFile(main, sources.join('\n'));
+  const configPath = path.join(runtimeRoot, 'platforms/hsconfig-roku.prod.json');
+  const config = JSON.parse(await readFile(configPath, 'utf8'));
+  for (const file of ['hs_bridge_core.brs', 'hs_bridge_data.brs', 'hs_bridge_reflection.brs']) {
+    config.staticFiles.push({ src: `platforms/roku/src/components/${file}`, dest: `../source/${file}` });
+  }
+  await writeFile(configPath, JSON.stringify(config));
+  return main;
 }
 
 function startAssetServer(runtimeRoot) {
@@ -204,14 +221,14 @@ async function captureSource(frameworkSourceRoot, label, revision, ip) {
   await writeFile(path.join(runtimeRoot, '.hs-devices.json'), `${JSON.stringify({
     devices: [{ type: 'roku', id: ip, ip, name: `Performance Roku ${ip}` }],
   }, undefined, 2)}\n`);
-  const assetServer = await startAssetServer(runtimeRoot);
+  const assetServer = measureStyles ? undefined : await startAssetServer(runtimeRoot);
   try {
     const captured = await capture(runtimeRoot, ip, runToken);
     const result = { ...captured, revision };
     assertUsablePerformanceResult(result);
     return result;
   } finally {
-    await new Promise(resolve => assetServer.close(resolve));
+    if (assetServer) await new Promise(resolve => assetServer.close(resolve));
     await rm(runtimeRoot, { recursive: true, force: true });
   }
 }

@@ -1,9 +1,7 @@
-# CollectionView performance benchmarks
+# CollectionView and AppConfig performance benchmarks
 
-This directory owns the complete first performance proof. `app/` is a minimal,
-test-only Hosanna application; `runner/` materializes it with either the exact
-baseline framework source or the current working-tree source. It has no
-dependency on `hosanna-ui-samples`.
+The runner builds the test application in `app/` with the selected baseline
+and the current framework source. It has no dependency on `hosanna-ui-samples`.
 
 For a shorter copy-and-run guide with example results, see
 [USAGE_EXAMPLES.md](USAGE_EXAMPLES.md).
@@ -28,7 +26,7 @@ selected explicitly. Its shared scrolling fixture has no dependency on
 the feature-only listener probe. The full `recycling` group still requires a
 feature-capable baseline because it also contains the vertical listener case.
 
-Each app launch performs three warm-up runs followed by five measured Web runs
+Each scrolling scenario performs three warm-up runs followed by five measured Web runs
 or ten measured Roku runs. Each revision is launched twice on Web, producing 10
 Web samples per scenario. Roku keeps three launches and produces 30 samples per
 scenario. The app emits one machine-readable result after each launch:
@@ -66,6 +64,7 @@ Normal framework logging is excluded from measured captures:
 | `cv-horizontal-disabled-recycling` | Two out-and-back horizontal journeys with callbacks disabled, requiring pooled cells to reappear bound to different items. |
 | `cv-grid-mixed-recycling` | Two out-and-back journeys through a 400-item, five-column grid with interleaved ordinary, item-only, row-only and combined listeners. |
 | `cv-vertical-mixed-recycling` | Two out-and-back vertical journeys through ordinary rows with an unrelated listener, including public data-source row replacement and verified row/cell reuse. |
+| `app-config-styles` | Resolve a nested 18-value card through AppConfig and measure cached lookups separately. |
 
 The vertical fixture includes a CustomView hero, sticky selector row, and
 header-backed grid, horizontal, and list rows. Confirm the registered list at
@@ -83,8 +82,8 @@ From the `hosanna-ui` root, run:
 npm run perf:web
 ```
 
-This runs every registered scenario. Build and launch progress is streamed as
-the suite runs; all comparison tables are printed together at the end.
+This runs the nine default scrolling scenarios. The runner streams build and
+launch progress and prints all comparison tables together at the end.
 
 Run all three vertical long-press focus-animation scenarios with:
 
@@ -168,8 +167,8 @@ npm run perf:web -- --scenario=cv-horizontal-scroll-fixed --headed
 The listener counters use explicit assignments. Both targets use a 5-second
 default timeout; the mixed-grid journey uses 20 seconds. Recycling fixture rows
 include their known `index`, so this fixture does not validate omitted-index
-insertion. The benchmark host pins `@tantawowa/hsc` 1.54.1 in its package.json.
-Both compared revisions use that same compiler and benchmark host.
+insertion. Both revisions use the same benchmark host and the
+`@tantawowa/hsc` version in [its package manifest](app/package.json).
 
 Roku uses the same comparison workflow against two production builds on the
 same Device Deck-reserved device. The device must be in developer mode, reachable by IP,
@@ -179,7 +178,32 @@ and the terminal must provide the Roku developer password:
 ROKU_DEVPASSWORD='<developer-password>' npm run perf:roku -- --device=192.0.2.50
 ```
 
-This also runs every registered scenario.
+This runs the nine default scrolling scenarios.
+
+### Time recursive style resolution
+
+Reserve an Ultra through Device Deck. Wake it and confirm that
+`query/device-info` reports `PowerOn` before comparing revisions. Use the leased
+IP for the entire run and release the device afterward.
+
+```bash
+npm run perf:roku -- --scenario=app-config-styles --device="$ROKU_IP" --baseline-ref=origin/main
+```
+
+Use `--baseline-ref=04ffaa6` to reproduce the comparison before the resolver
+optimization. Each of three launches per revision measures four batches after
+two warmups for each series. Compare the 12-sample medians separately.
+
+- The main timer calls `AppConfig.resolveNestedStyles` 350 times with the
+  [simulator benchmark's](../roku-style-resolution/README.md) 18-value card.
+- Uncached lookups call `AppConfig.get('card')` 350 times with `maxEntries: 0`.
+- Cached lookups repeat the 350 calls after priming a one-entry cache.
+
+The runner checks resolved styles and constraint errors across all launches
+outside the timed loops. Find the raw samples and outputs in
+`test-results/performance/app-config-styles-roku-{baseline,candidate}.json`.
+
+### Run scrolling scenarios
 
 The runner uses the toolchain's `--replace` mode for each isolated launch so a
 stale Roku log-stream session cannot block or contaminate the next capture.
