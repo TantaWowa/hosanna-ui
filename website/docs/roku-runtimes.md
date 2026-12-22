@@ -42,7 +42,7 @@ BaseApp frame clock. Both Solid workflows run without Hermes.
 
 [Hosanna SolidJS](./solid-install.md) adds optional hooks and components
 to hosted screens. Build the regular app first, then
-[stage the same screen for Hermes](./solid-install.md#try-experimental-hermes).
+[stage the same screen for Hermes](./solid-first-screen.md#try-experimental-hermes).
 Use the same extension names on both paths. The UI changes runtime and
 the original BrightScript Task still runs background commands.
 

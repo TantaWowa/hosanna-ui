@@ -43,6 +43,7 @@ const sidebars: SidebarsConfig = {
     ],
     'Hosanna SolidJS': [
       'solid-install',
+      'solid-first-screen',
       'solid-screen',
       'solid-navigation',
       'solid-focus',

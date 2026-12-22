@@ -51,7 +51,7 @@ and test it in a fresh consumer. To propose a built-in addition to
    invalid input, disposal and an app with the extension disabled.
 
 [Pack the local builds](./workflow-local-toolchain.md) and [test the same
-screen on both runtimes](./solid-install.md#register-a-screen). Verify removal in a clean
+screen on both runtimes](./solid-first-screen.md). Verify removal in a clean
 app as well. If an example fails, provide its package names, enabled list,
 first setup diagnostic and whether it also fails after a clean install.
 

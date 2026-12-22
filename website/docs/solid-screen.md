@@ -18,7 +18,7 @@ based on when you want it to stop.
 
 ## Count visits in the starter
 
-Start with [Movies in the app starter](./solid-install.md#register-a-screen).
+First [add the Movies screen and menu button](./solid-first-screen.md).
 In `src/app/StarterApp.ts` add this line in `onLaunch()` before
 `navigation.push(AppShell(...))`. The starter already imports `AppUtils`.
 

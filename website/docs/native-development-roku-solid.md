@@ -22,7 +22,7 @@ Back restores A15 in the second visible column.
 
 ## Create a fresh starter
 
-Follow [Install the extension](./solid-install.md#install-the-extension)
+Follow [the new app instructions](./solid-install.md#new-hosanna-app)
 and stay in the new app's root. This example uses the installed Roku SDK
 and leaves `solid-extensions` unset. To try a smaller example first, see the
 [Solid counter](./solid.md#add-a-counter-to-baseapp). For an app that owns

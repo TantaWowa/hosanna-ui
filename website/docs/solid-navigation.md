@@ -14,7 +14,7 @@ poster, then closes Movies.
 
 ## Keep a history per tab
 
-In the [installed starter](./solid-install.md), replace `solid/Movies.tsx`.
+After you [add the Movies screen](./solid-first-screen.md), replace `solid/Movies.tsx`.
 The same button opens Movies. Each `screen` is a factory. Close over
 typed props so the controller can create the page when it needs it.
 

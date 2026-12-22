@@ -86,7 +86,7 @@ Repeat `npm run setup` after an app-level `npm ci` or a change to
 `solid-entry`.
 
 To use `@tantawowa/hosanna-solid`, continue with
-[Register a screen](./solid-install.md#register-a-screen).
+[Register a screen](./solid-first-screen.md#register-a-screen).
 For a host without extensions, continue from `$proof/consumer` with the [counter](./solid.md#add-a-counter-to-baseapp),
 [Journey example](./native-development-roku-solid.md#add-a-hosted-screen),
 [input-driven clock](./roku-runtimes.md#enable-the-input-driven-clock)
