@@ -15,7 +15,7 @@ at the same position in the grid.
 
 First [register the movie command](./solid-tasks.md#register-the-command).
 Keep `MovieCommands.ts`, `Movie.d.ts` and the `cinema` pool. Replace
-`solid/Movies.tsx` with the code below. Keep the [Movies button](./solid-install.md#register-a-screen).
+`solid/Movies.tsx` with the code below. Keep the [Movies button](./solid-first-screen.md#add-the-movies-button).
 
 ```tsx
 import type { Movie } from '../src/app/Movie';
@@ -110,7 +110,7 @@ export function Movies() {
    **Back** closes only the dialog. Wait for **High tide 47** in Details.
 4. Press **Back** again. Check that the same card is focused, its label
    and the selection above the grid have changed, and the grid hasn’t
-   jumped to the top. Repeat on the [two Roku builds](./solid-install.md#build-for-brightscript).
+   jumped to the top. Repeat on the [two Roku builds](./solid-first-screen.md#build-for-brightscript).
 
 The gallery owns the resource and the collection. Pushing Details retains
 that page. A replacement or a new gallery would discard its controller.

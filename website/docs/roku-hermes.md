@@ -30,7 +30,7 @@ considers unsupported for custom renderers and may change. See
 [Hosted Solid screens](./solid.md) can run on both builds. Keep your
 `SolidScreen` host and TSX imports. To use hooks or components from an
 extension, [install Hosanna SolidJS](./solid-install.md) once and
-[stage that app](./solid-install.md#try-experimental-hermes). The Hermes
+[stage that app](./solid-first-screen.md#try-experimental-hermes). The Hermes
 command needs a Hosanna app entry and a native Task. A
 [standalone Solid project](./solid-standalone.md) owns its own Scene and
 uses a separate build.

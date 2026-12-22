@@ -14,7 +14,7 @@ on a native BrightScript Task with either the BrightScript or Hermes UI.
 
 ## Register the command
 
-Start with [Movies](./solid-install.md#register-a-screen). In
+First [add the Movies screen](./solid-first-screen.md). In
 `build-config/base.json` merge this named pool into `tasks`. Keep the
 default pool and other settings. A pool size of one makes the retry
 example use the same worker.
@@ -136,7 +136,7 @@ Run `npm run setup`, then `npm run dev`. Open Movies on a fresh launch.
    the original Storm deadline passes. Press **Down** for **Archive empty**.
 3. Press **Right** then **Back** immediately. Reopen Movies and verify
    that Coast loads on the same pool. For the device builds, repeat
-   [the two build steps](./solid-install.md#build-for-brightscript).
+   [the two build steps](./solid-first-screen.md#build-for-brightscript).
 
 ## Choose how to dispatch
 

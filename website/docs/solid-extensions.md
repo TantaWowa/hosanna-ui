@@ -11,9 +11,9 @@ app clock. Its `Meter` component displays elapsed seconds and an OK press
 count. The app imports both by name. You can install the same archive for
 the regular and experimental Roku builds.
 
-Start in the root of [the installed app](./solid-install.md). Keep the
-example package and its archive next to the app so `npm ci` can restore
-the local dependency. In that shell, set `proof="$PWD/../meter-example"`.
+First [add the Movies screen](./solid-first-screen.md). Keep the example
+package and its archive next to the app so `npm ci` can restore the local
+dependency. From the app root, set `proof="$PWD/../meter-example"`.
 
 ## Declare public names
 
@@ -160,7 +160,7 @@ npm run dev
 
 Open Movies. The elapsed time increases each second. Press **OK** three
 times to move the bar. Press **Back** and reopen. Both counts start again.
-Stop the emulator, [stage the same build for Hermes](./solid-install.md#try-experimental-hermes)
+Stop the emulator, [stage the same build for Hermes](./solid-first-screen.md#try-experimental-hermes)
 and repeat on Roku.
 
 For a type check, try `seconds="three"` in the app. Setup should flag the
@@ -172,7 +172,7 @@ conflict between manifests.
 
 ## Remove the meter
 
-Restore [the original Movies screen](./solid-install.md#register-a-screen),
+Restore [the original Movies screen](./solid-first-screen.md#register-a-screen),
 then remove `@example/meter` from `solid-extensions`. Keep
 `@tantawowa/hosanna-solid` enabled while any remaining screen imports it.
 
@@ -183,5 +183,5 @@ npm run build:roku
 ```
 
 The old extension modules disappear from the generated screen output.
-To remove the base package too, [disable the remaining extensions](./solid-install.md#disable-or-remove-an-extension).
+To remove the base package too, [disable the remaining extensions](./solid-first-screen.md#disable-or-remove-an-extension).
 To add a built-in API to Hosanna itself, see [contributing](./solid-contributing.md).

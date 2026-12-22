@@ -18,7 +18,7 @@ based on which app should own that route.
 
 Both paths compile to BrightScript for SceneGraph 1.3. For a hosted
 screen, keep the [current Roku clock](./roku-runtimes.md) on the regular
-build. The [experimental Hermes build](./solid-install.md#try-experimental-hermes)
+build. The [experimental Hermes build](./solid-first-screen.md#try-experimental-hermes)
 needs a hosted app and the regular timer loop.
 
 ## Keep your Roku Scene
@@ -192,7 +192,7 @@ Change one interaction at a time and run `npm run setup` after each change.
 Try rapid Back during motion, return from a dialog, switch tabs during a
 load and dismiss while the Task is pending. Check the selected ID, focus
 and offset against the original route. To roll back, restore the old
-callbacks before [removing the package](./solid-install.md#disable-or-remove-an-extension).
+callbacks before [removing the package](./solid-first-screen.md#disable-or-remove-an-extension).
 
 ## Check the return path
 

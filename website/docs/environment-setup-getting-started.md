@@ -50,7 +50,7 @@ For `game`, use the same browser, IDE and Roku commands and follow the generated
 ## 1. Create the app
 
 Run this from the directory where you keep your projects. Choose a new
-destination. For a Solid screen, follow the [one-install setup](./solid-install.md#install-the-extension)
+destination. For a Solid screen, follow the [SolidJS starter instructions](./solid-install.md#new-hosanna-app)
 instead, which adds the extension during the initial install.
 
 ```bash

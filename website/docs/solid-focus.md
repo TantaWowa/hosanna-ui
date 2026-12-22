@@ -12,7 +12,7 @@ back to Play, where you saved the previous position.
 
 ## Give each button a stable ID
 
-Replace `solid/Movies.tsx` in the [installed starter](./solid-install.md).
+First [add the Movies screen](./solid-first-screen.md), then replace `solid/Movies.tsx` in the starter.
 Run `npm run setup` and `npm run dev`, then open Movies. The focused label
 is green.
 
