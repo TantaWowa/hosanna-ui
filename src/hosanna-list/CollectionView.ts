@@ -687,13 +687,8 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
   /** Updates the focused cell X position based on the current focused indices. */
   updateFocusedCellXPosition(): void {
     const focusInfo = this.getFocusInfo(this.focusedIndices[0], this.focusedIndices[1]);
-    if (focusInfo && focusInfo.targetTranslation) {
-      // Calculate the center X position of the focused cell
-      // Use the row's cellSize since CollectionView doesn't have direct access to cellSize
-      const row = this.getFocusedRow() as BaseCollectionViewRow<BaseCollectionViewLayout>;
-      if (row && row.cellSize) {
-        this.focusedCellXPosition = focusInfo.targetTranslation[0] + (row.cellSize[0] / 2);
-      }
+    if (focusInfo) {
+      this.focusedCellXPosition = focusInfo.targetTranslation[0] + focusInfo.size[0] / 2;
     }
   }
   /** Start indices for animations: [rowIndex, itemIndex]. */
@@ -2564,7 +2559,14 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
 
     this.currentTimeToNextRow += delta;
 
-    let percentToNextRow = clamp(this.currentTimeToNextRow / this.timeToNextRow, 0, 1);
+    let percentToNextRow = 0;
+    if (this.timeToNextRow > 0) {
+      percentToNextRow = clamp(this.currentTimeToNextRow / this.timeToNextRow, 0, 1);
+    } else if (this.isAnimating) {
+      // Complete an instant move without treating initial focus placement as a completed scroll.
+      percentToNextRow = 1;
+      this.timeToTargetRow = 0;
+    }
     if (this.scrollSpeedIndex === 0) {
       percentToNextRow = 1 - (1 - percentToNextRow) ** 2.5;
     }
@@ -2664,6 +2666,7 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
   private getTimeToNextRow(): number {
     const baseTime = this.scrollSpeedIndex > 0 ? this.fastScrollDuration : this.baseAnimationDuration;
 
+    if (baseTime <= 0) return 0;
     if (this.timeLeftFromPreviousAnimation > 0) {
       const percentDone = 1 - (this.timeLeftFromPreviousAnimation / baseTime);
       const remainingPercent = clamp(1 - percentDone, 0.1, 1);
@@ -4710,8 +4713,10 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
     while (targetRowIndex >= 0 && targetRowIndex < this.rows.length) {
       const row = this.rows[targetRowIndex] as BaseCollectionViewRow<BaseCollectionViewLayout>;
       if (row && !row.isHidden && row.getHeight() > 0) {
-        // for GridRow and ListRow this will always be corrected depending on isLongPress and direction
-        // so we will go to first or last item in the column
+        // A row's entry strategy can pick another column even when there is no vertical step left.
+        if (targetRowIndex === this.focusedIndices[0] && row.layout.getNextItemIndexWhenMovingVerticallyWithinRow(direction) === -1) {
+          return [targetRowIndex, this.focusedIndices[1]];
+        }
         const itemIndex = row.getBoundaryItemIndexWhenMovingVertically(direction);
         return [targetRowIndex, itemIndex];
       }
