@@ -23,11 +23,19 @@ when it includes the async adapter.
 
 :::caution Experimental in BrightScript builds
 
-This guide covers the limited subset in HSC 1.61.0. Check your compiler
-with `npx hsc --version`. For handwritten TypeScript the feature is off
-by default. Try one flow on your target devices before using it more
-widely. Keep promises in the interpreter that creates them and keep
-async work out of the frame loop.
+Use HSC 2.2.0 or a compiler build with the same changes for awaited
+cleanup, guards, `while` and counted `for` bodies, and destructuring
+awaited results. HSC 1.61.0 rejects these examples. Check
+`npx hsc --version` in your app.
+
+The ESLint plugin and Hosanna UI ship separately. Plugin 2.1.1 still
+flags supported loops and cleanup. Use
+[matching local packages](./workflow-local-toolchain.md) to try the
+updated rule and framework before release.
+
+For handwritten TypeScript, async/await is off by default. Try one flow
+on your target devices first. Keep promises in the interpreter that creates
+them and keep async work out of the frame loop.
 
 :::
 
@@ -44,8 +52,14 @@ the Roku compiler project. The starter uses `platforms/hsconfig-roku.json`.
 }
 ```
 
-With the flag omitted or `false`, `await` reports `HS-1032`. To keep it
-disabled, write `read().then(value => use(value))`.
+With the flag omitted or `false`, each `await` reports `HS-1032`. An async
+function, method or arrow without an await of its own reports `HS-1032` at
+`async`. An await in a nested callback belongs to that callback. Older
+compilers could silently return a plain value and break callers using `.then()`.
+
+To keep the flag off, remove `async` and return a promise explicitly.
+For example, use `function label() { return Promise.resolve('New'); }`
+or chain an operation with `read().then(value => use(value))`.
 
 ESLint has its own opt-in. Add this override after the Hosanna preset for
 the files compiled with the flag. Keep the rule enabled so the editor can
@@ -130,10 +144,10 @@ Each render or Task interpreter owns a separate queue. Do not create a promise i
 | --- | --- |
 | Await statements | `await value;`, `const value = await source;`, `value = await source;`, `this.value = await source;`, and `return await source;` |
 | Call arguments | `use(await read())`, `combine(await first(), parse(await second()))` and calls in the statement forms above |
-| Values in expressions | Ordinary array elements such as `[1, await load()]` and branches in a variable initializer such as `const value = ready ? await read() : fallback;` |
-| Parameters | Flat object parameters such as `{ id, title: name = 'New' }` |
-| Control flow | `if` / `else if` / `else`, early returns and awaits inside `try` and `catch` with synchronous `finally` cleanup |
-| Iteration | Sequential awaits inside `for...of` and finite `async function*` producers consumed with `for await...of` |
+| Values in expressions | Ordinary array elements, conditional expressions and short-circuit guards |
+| Bindings | Flat object parameters and flat object or array locals initialized directly by `await` |
+| Control flow | `if` and `else if` tests and branches, early returns and awaits in `try`, `catch` and `finally` |
+| Iteration | Sequential awaits in ordinary `while`, counted `for` and `for...of` bodies, plus finite `async function*` producers consumed with `for await...of` |
 | Functions | Named module functions, instance methods and arrows with block or expression bodies. Each returns a promise even without an await |
 | Values | Hosanna `HsPromise` values, other supported async calls, rejected promises, and plain values |
 | Results | `then`, `catch`, and `finally` observers on the returned async-result promise |
@@ -141,9 +155,80 @@ Each render or Task interpreter owns a separate queue. Do not create a promise i
 
 The compiler also supports the existing Hosanna Promise statics, including `resolve`, `reject`, `all`, and `race`, within the normal supported API constraints.
 
+### Wait for cleanup
+
+Use `return await` when cleanup depends on the operation finishing.
+
+```ts
+async function readAndClose() {
+  try {
+    return await read();
+  } finally {
+    await close();
+  }
+}
+```
+
+Here `close()` runs once, even if `read()` throws or rejects. The function
+stays pending through cleanup. Successful cleanup preserves the original
+result or error. A throw, rejected await or explicit return in `finally`
+replaces that outcome. Nested finalizers run from the inside out.
+
+With `return read()`, cleanup starts as soon as `read()` returns its
+promise. The operation can still be pending when `close()` runs.
+
+### Choose which operation to run
+
+```ts
+async function getTitle(cached: string | undefined) {
+  if (await isReady()) return cached ?? await readTitle();
+  return (await canRetry()) ? await retry() : 'Waiting';
+}
+```
+
+Only the selected branch runs. A rejected test skips both branches and
+reaches the enclosing `catch` or rejects the async result. You can await
+either side of `&&`, `||` or `??`. For example, `cached || await readTitle()`
+fetches a title for an empty string. The `??` version keeps `''`, `0` and
+`false`. Guards can nest in assignments, returns, call arguments and array
+elements.
+
+### Bind fields and array elements
+
+```ts
+async function showResults() {
+  const { data: ids, label = 'New' } = await loadIds();
+  const [first, second] = await Promise.all([readItem(ids[0]), readItem(ids[1])]);
+  show(label, first, second);
+}
+```
+
+Use one `const` or `let` declaration per awaited result. Object keys can
+be identifiers, strings or numbers. Rename a field with `data: ids`, or
+skip an array element with `[first, , third]`. A synchronous default runs
+only for a missing or `undefined` value and can use an earlier binding.
+A rejected await skips the bindings and defaults.
+
+### Poll sequentially
+
+```ts
+async function poll(limit: number) {
+  for (let attempt = 0; attempt < limit; attempt++) {
+    if (await isReady()) return true;
+  }
+  return false;
+}
+```
+
+Keep the initializer, test and update synchronous. Use a `let` counter or
+assign to an existing local. Each iteration waits for the previous one.
+After `continue`, a counted loop runs the update once and
+a `while` loop goes straight to its test. A `break`, `return` or uncaught
+error skips the update. Any cleanup on the way out finishes first.
+
 ### Process pages one at a time
 
-HSC 1.61.0 can wait for each item of an array in order. An async generator
+Use `for...of` to process an array in order. An async generator
 can also yield pages as the consumer requests them. In this example,
 `loadPage` returns a promise. Breaking out of the consumer closes the iterator
 without fetching the remaining pages.
@@ -167,48 +252,35 @@ async function showPages(ids: number[]) {
 A custom Roku TypeScript config needs the async iteration types. The current
 starter includes `es2018.asyncgenerator` in `compilerOptions.lib`.
 
-:::note Compiler and editor versions
-
-The ESLint 2.1.0 `no-await-expression` rule accepts async arrows and awaited
-call arguments with the opt-in enabled. It still flags some forms HSC 1.61.0
-accepts, including the loops above, conditional initializers, array elements,
-destructured parameters and `try` with `finally`. Check both tools in the
-app. Use the promise chain below if you need a form that passes both checks.
-:::
+With TypeScript type information, ESLint checks the source of `for await`.
+When linting without types, the rule catches an array literal and leaves
+other source types to HSC.
 
 ## Unsupported shapes and workarounds
 
-Unsupported forms fail compilation with a specific diagnostic rather than silently producing unsafe BrightScript.
+Check the compiler build as well as ESLint. HSC validates generator support
+and counts the blocks in the generated state machine.
 
 | Unsupported shape | Diagnostic | Rewrite |
 | --- | --- | --- |
-| Await in `for`, `for...in`, `while` or `do...while` in an ordinary async function | `HS-1151` | Use `for...of` for an array |
+| Await in an ordinary `while` test or counted `for` initializer, test or update | `HS-1151` | Await before the loop or in the body and stop with `break` |
+| Await in `for...in` or in `do...while` outside an async generator | `HS-1151` | Use `while` or `for...of` |
+| A counted `for` that suspends in an async generator | `HS-1151` | Use `while` with a synchronous test |
+| Await in a `while` or `do...while` test in an async generator | `HS-1150` | Move the await into the body |
 | `for await` over a synchronous collection | `HS-1151` | Supply an `AsyncIterable` or use ordinary `for...of` |
 | Synchronous generators or disabled async generators | `HS-1141` | Use an async generator with `enableAsyncAwait` |
 | Delegating with `yield*` | `HS-1155` | Yield each item explicitly |
 | Await in `switch` | `HS-1152` | Use `if/else` or await the selector before the switch |
-| Await inside the `finally` block | `HS-1153` | `return load().finally(() => cleanup());` |
-| Await in a short-circuit expression, conditional test, non-initializer ternary or optional call | `HS-1150` | Put the await inside an `if` branch to preserve the guard |
-| Await in an `if` test, arithmetic, a receiver, a spread call or another compound expression | `HS-1150` | `const value = await read(); return value + 1;` |
+| Await in an optional call | `HS-1150` | `if (callback) { callback(await read()); }` |
+| Await in arithmetic, a comparison, a unary operation, a receiver, a spread call or array, or a statement with multiple declarators | `HS-1150` | Use a temporary in the selected branch, e.g. `const value = await read(); return value + 1;` |
+| Await in a binding default | `HS-1150` | `let { value } = await read(); if (value === undefined) value = await fallback();` |
 | `async function () { … }` expression | `HS-1154` | Use an arrow or a named module function such as `load` above |
 | A reassigned local captured across an async arrow | `HS-1155` | Share a `const` object and update its properties |
-| Nested, array or computed parameter bindings, destructured locals or catches and rest parameters in a suspending function | `HS-1155` | Accept one object or array and read its properties |
+| Nested patterns, rest, computed keys or destructured locals without a direct awaited initializer in a suspending function | `HS-1155` | Await into a temporary and read individual properties or elements |
+| Array patterns in parameters, rest parameters, destructured catches or destructured loop bindings in a suspending function | `HS-1155` | Use a simple identifier and read properties or elements in the body |
 | Shadowing, nested `var`, `__hs*` names or `roLongInteger` locals in async state | `HS-1155` | Rename locals, declare them at function scope or compute in a synchronous helper |
 | Static async methods or nested function declarations | `HS-1155` / `HS-1035` | Move the function to module scope |
 | More than 200 state-machine blocks | `HS-1156` | Split the function |
-
-For `ready && use(await read())`, write `if (ready) { use(await read()); }`.
-This keeps `read()` behind the guard. For sequential work over a list of
-numbers, build the chain inside an async function. Here `loadItem(item)`
-returns a promise of a number.
-
-```ts
-let chain = Promise.resolve(0);
-for (const item of items) {
-  chain = chain.then(() => loadItem(item));
-}
-await chain;
-```
 
 Closures capture local values. A callback that must see later changes can
 read a shared property each time it resumes.
@@ -234,7 +306,21 @@ Also outside the release contract:
 
 Async-result promises queue `then`, `catch`, `finally`, and await reactions in registration order. Awaiting a legacy app-created `HsPromise` bridges its settlement into the async queue.
 
-When `Promise.race` starts, the first ready input in array order wins, whether it is an async result, a legacy promise or a plain value. A ready rejection wins on the same terms. For example, if `async function load() { return 1; }`, then `await Promise.race([load(), Promise.resolve(2)])` yields `1` in both callback modes. Reversing the inputs yields `2`. If every input is pending, the first to settle wins. Hosanna rejects an empty race.
+The following behaviors require a Hosanna UI build that includes the
+`HsPromise.finally` and `Promise.race` fixes. Hosanna UI 2.6.5 predates
+both. Updating HSC alone leaves that framework unchanged.
+
+- `HsPromise.finally` waits for a promise returned by its callback, as in
+  `source.finally(() => close())`.
+  A successful cleanup preserves the original value or rejection. A thrown
+  error or rejected cleanup replaces it. Return the promise from the callback
+  so the chain can wait for it.
+- `Promise.race` takes the first ready input in array order, including a
+  rejection, a plain value or a legacy promise. For example, with
+  `async function load() { return 1; }`, the expression
+  `await Promise.race([load(), Promise.resolve(2)])` yields `1` in both
+  callback modes. Reversing the inputs yields `2`. If every input is
+  pending, the first to settle wins. Hosanna rejects an empty race.
 
 Calling `.then()` directly on a legacy `HsPromise` remains synchronous unless `deferPromiseCallbacks` is enabled. That is an existing Hosanna behavior and differs from native JavaScript. Code that requires native Promise behavior everywhere is not a suitable pilot for this feature.
 
@@ -257,4 +343,6 @@ Before release:
 - measure frame time, memory, throughput, and long-running behavior for the real workload;
 - keep a Promise-chain implementation or flag rollback available.
 
-To roll back, set `enableAsyncAwait` to `false` or remove it and replace remaining awaits with the existing `HsPromise` chaining style. The shared scheduler remains in use if `deferPromiseCallbacks` is enabled separately.
+To roll back, remove `async`, replace awaits with `HsPromise` chains and return
+promises explicitly. Remove the compiler and ESLint opt-ins together. The shared
+scheduler remains in use if `deferPromiseCallbacks` is enabled separately.

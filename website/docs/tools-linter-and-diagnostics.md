@@ -96,7 +96,7 @@ The compiler maps Hosanna ESLint rule names to HS codes. For example:
 
 | ESLint rule | Compiler code |
 | --- | --- |
-| `no-await-expression` | `HS-1032`, `HS-1150` through `HS-1156` |
+| `no-await-expression` | `HS-1032`, `HS-1150` through `HS-1152`, `HS-1154` through `HS-1156` |
 | `no-unsupported-string-methods` | `HS-1048`, `HS-1109` |
 | `no-conditional-compilation-else` | `HS-1091` |
 | `no-mixed-conditional-compilation` | `HS-1011` |
@@ -106,12 +106,14 @@ The compiler maps Hosanna ESLint rule names to HS codes. For example:
 | `no-callfunc-too-many-arguments` | `HS-1120` |
 | `no-member-assignment-on-callable-reference` | `HS-1121` |
 
-The compiler and ESLint each default to reporting `HS-1032` for `await`. For files compiled with `transpileOptions.enableAsyncAwait: true`, configure `'@hosanna-eslint/no-await-expression': ['error', { enableAsyncAwait: true }]`. This accepts supported async arrows and awaited call arguments while retaining diagnostics for unsupported forms. See [Experimental Async/Await on Roku](/hosanna-ui/docs/javascript-runtime-async-await#enable-the-compiler-flag).
-
-The ESLint plugin 2.1.0 checks a narrower subset than HSC 1.61.0.
-For example, it still reports `HS-1151` for a sequential await in a
-`for...of` loop. See [compiler and editor differences](./javascript-runtime-async-await.md#process-pages-one-at-a-time)
-before rewriting a loop.
+By default, `no-await-expression` reports `HS-1032` at each `await` or at
+`async` when the function has no awaits of its own. For files compiled with
+`transpileOptions.enableAsyncAwait: true`, configure
+`'@hosanna-eslint/no-await-expression': ['error', { enableAsyncAwait: true }]`.
+The updated rule accepts awaited guards, cleanup, loop bodies and flat
+bindings. Older plugins can flag valid code. Check the
+[compiler and plugin requirements](./javascript-runtime-async-await.md)
+before rewriting it.
 
 For a [hosted Solid screen](./solid.md), the local plugin accepts named
 imports under `@hs-generated/solid/`. Continue to use the authored

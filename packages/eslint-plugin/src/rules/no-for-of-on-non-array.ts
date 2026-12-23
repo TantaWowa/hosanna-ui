@@ -25,7 +25,7 @@ const rule: Rule.RuleModule = {
 
     return {
       ForOfStatement: function (node) {
-        if (!hasTypeInfo) return;
+        if (node.await || !hasTypeInfo) return;
 
         try {
           const iterableType = parserServices!.getTypeAtLocation!(node.right as Rule.Node);

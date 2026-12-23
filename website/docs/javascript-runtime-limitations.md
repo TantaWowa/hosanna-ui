@@ -135,9 +135,17 @@ BrightScript's `roRegex` does not support JavaScript's Unicode (`u`) or sticky (
 
 ### Async/Await
 
-Async/await is experimental and off by default. With `enableAsyncAwait`, Roku supports async module functions, instance methods and arrow callbacks. Ordinary call arguments can include awaits, as in `setContent(JSON.parse(await res.text()))`. HSC 1.61.0 supports sequential awaits in `for...of`, conditional initializers, array elements and synchronous cleanup around an await. A `finally` body, a `switch` or a short-circuit expression cannot suspend.
+Async/await is experimental and off by default. Enable `enableAsyncAwait`
+in both HSC and ESLint for async module functions, instance methods and
+arrows. With the flag off, `HS-1032` also covers an `async` declaration
+with no awaits of its own.
 
-Read [Experimental Async/Await on Roku](/hosanna-ui/docs/javascript-runtime-async-await) before enabling it. Legacy direct `HsPromise.then()` calls remain synchronous for compatibility, and promises must not cross SceneGraph interpreter boundaries.
+Awaited guards and `finally` cleanup, sequential `while` and counted `for`
+bodies, and flat bindings from awaited results require HSC 2.2.0 or a
+compiler build with the same changes. Keep loop headers synchronous and
+move awaits out of `switch` statements.
+
+Read [Experimental Async/Await on Roku](/hosanna-ui/docs/javascript-runtime-async-await) before enabling it. Legacy direct `HsPromise.then()` calls remain synchronous unless you enable `deferPromiseCallbacks`. Keep promises within one SceneGraph interpreter.
 
 ## Portability Checklist
 

@@ -246,19 +246,22 @@ import config from '../config/config';
 #### `no-await-expression` [LOW]
 **Error level:** `error`
 
-By default, `await` reports `HS-1032`. For files compiled with
+With async disabled, the rule reports `HS-1032` at each `await` or at
+`async` when the function has no awaits of its own. To keep async off,
+remove `async` and return a promise explicitly. For files compiled with
 `transpileOptions.enableAsyncAwait: true`, set the matching ESLint rule option.
 
 ```js
 '@hosanna-eslint/no-await-expression': ['error', { enableAsyncAwait: true }]
 ```
 
-The enabled rule accepts named async module functions, instance methods and
-arrows, including `async res => JSON.parse(await res.text())`. It checks
-unsupported syntax such as awaits in loops, conditional expressions and
-`try/finally`, and reports reassigned captures that would go stale. Use
-`if/else` for conditional work, a temporary for a compound expression or a
-`const` object for shared mutable state. See the
+The enabled rule accepts awaited conditions, short-circuit guards, cleanup
+in `finally`, sequential loop bodies and flat bindings such as
+`const { data: items } = await read();`. These forms require HSC 2.2.0 or
+a compiler build with the same changes. Keep `while` tests and counted `for`
+headers synchronous. Use a temporary for arithmetic and an explicit `if`
+for optional calls. With type information, the rule also checks that
+`for await` receives an async iterable. See the
 [async/await reference](../../website/docs/javascript-runtime-async-await.md).
 
 #### `promise-static-polyfilled` [LOW]
