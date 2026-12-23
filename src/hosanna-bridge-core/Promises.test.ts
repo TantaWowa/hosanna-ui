@@ -376,6 +376,64 @@ describe('HsPromise', () => {
   });
 
   describe('HsPromise.race()', () => {
+    it('uses input order for ready async results, legacy promises and plain values', async () => {
+      const load = async () => 1;
+      const legacy = HsPromise.resolve(2);
+      for (const other of [legacy, 2]) {
+        const first = vi.fn();
+        const second = vi.fn();
+        HsPromise.race([load(), other]).then(first);
+        HsPromise.race([other, load()]).then(second);
+        await Promise.resolve();
+        expect(first).toHaveBeenCalledExactlyOnceWith(1);
+        expect(second).toHaveBeenCalledExactlyOnceWith(2);
+      }
+    });
+
+    it('picks the first plain value over a still pending async result', async () => {
+      const pending = new Promise<number>(() => undefined);
+      const data = { __hsAsyncPromise: true };
+      const result = await HsPromise.race([pending, data, 2]);
+      expect(result).toBe(data);
+    });
+
+    it('treats a sparse entry as a plain undefined value in its original position', async () => {
+      const inputs = new Array<Promise<number> | undefined>(2);
+      inputs[0] = Promise.resolve(1);
+      expect(await HsPromise.race(inputs)).toBe(1);
+    });
+
+    it('forwards the first ready rejection and observes losing rejections', async () => {
+      const error = new Error('load failed');
+      const legacy = HsPromise.resolve(2);
+      const rejected = HsPromise.race([Promise.reject(error), legacy]);
+      const fulfilled = HsPromise.race([legacy, Promise.reject(error)]);
+      await expect(Promise.resolve(rejected)).rejects.toBe(error);
+      expect(await fulfilled).toBe(2);
+    });
+
+    it.each([true, false])('preserves later settlement order with async first = %s', async (asyncFirst) => {
+      let finish!: (value: number) => void;
+      const pending = new Promise<number>((resolve) => { finish = resolve; });
+      const legacy = new HsPromise<number>();
+      const onValue = vi.fn();
+      const onError = vi.fn();
+      HsPromise.race([pending, legacy]).then(onValue, onError);
+      expect(onValue).not.toHaveBeenCalled();
+      if (asyncFirst) finish(1);
+      legacy.reject('failed');
+      if (!asyncFirst) finish(1);
+      await Promise.resolve();
+      expect(onValue.mock.calls).toEqual(asyncFirst ? [[1]] : []);
+      expect(onError.mock.calls).toEqual(asyncFirst ? [] : [['failed']]);
+    });
+
+    it('keeps legacy-only race callbacks synchronous', () => {
+      const onValue = vi.fn();
+      HsPromise.race([new HsPromise<number>(), 3]).then(onValue);
+      expect(onValue).toHaveBeenCalledExactlyOnceWith(3);
+    });
+
     it('should resolve with first resolved promise', async () => {
       const p1 = new HsPromise<number>((resolve) => setTimeout(() => resolve(1), 100));
       const p2 = new HsPromise<number>((resolve) => setTimeout(() => resolve(2), 50));
