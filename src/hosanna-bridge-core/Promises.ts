@@ -27,6 +27,25 @@ enum PromiseState {
 
 let promiseId = 0;
 
+function runFinallyCallback(callback: () => unknown): HsPromise<unknown> | undefined {
+  let cleanup: unknown;
+  try {
+    cleanup = callback();
+  } finally {
+    recycleOwnedClosureIfOwned(callback);
+  }
+  if (cleanup instanceof HsPromise) {
+    return cleanup;
+  }
+  if (!__ROKU__) {
+    if (cleanup instanceof Promise) {
+      const nativePromise = cleanup;
+      return new HsPromise((resolve, reject) => nativePromise.then(resolve, reject));
+    }
+  }
+  return undefined;
+}
+
 /**
  * `HsPromise` is a custom implementation of a promise-like object.
  * It provides methods for handling asynchronous operations, including `then`, `catch`, and `finally`.
@@ -227,25 +246,19 @@ export class HsPromise<T> {
   /**
    * Attaches a callback that is executed when the promise is settled, regardless of its outcome.
    * @param callback - A callback to execute when the promise is settled.
-   * @returns A new `HsPromise` that resolves or rejects based on the original promise.
+   * @returns A promise that preserves the original outcome after cleanup, or rejects if cleanup fails.
    */
-  finally(callback: () => void) {
-    return this.then(
+  finally(callback: () => unknown): HsPromise<T> {
+    return this.then<T>(
       (value) => {
-        try {
-          callback();
-        } finally {
-          recycleOwnedClosureIfOwned(callback);
-        }
+        const cleanup = runFinallyCallback(callback);
+        if (cleanup) return cleanup.then(() => value);
         return value;
       },
-      (reason) => {
-        try {
-          callback();
-        } finally {
-          recycleOwnedClosureIfOwned(callback);
-        }
-        throw reason;
+      () => {
+        const cleanup = runFinallyCallback(callback);
+        if (cleanup) return cleanup.then(() => this);
+        return this;
       }
     );
   }

@@ -97,6 +97,39 @@ describe('HsPromise', () => {
     expect(result).toBe(53); // Final check to confirm the result is as expected
   });
 
+  describe.each(['resolve', 'reject'] as const)('finally after %s', (settle) => {
+    const original = { id: 1 };
+    const failure = new Error('cleanup failed');
+
+    it('ignores plain return values and successful cleanup results', () => {
+      const source = HsPromise[settle](original);
+      const onValue = vi.fn();
+      const onError = vi.fn();
+      source.finally(() => 7).then(onValue, onError);
+      source.finally(() => HsPromise.resolve(7)).then(onValue, onError);
+      expect(settle === 'resolve' ? onValue.mock.calls : onError.mock.calls).toEqual([[original], [original]]);
+      expect(settle === 'resolve' ? onError : onValue).not.toHaveBeenCalled();
+    });
+
+    it('replaces the original outcome with a thrown or rejected cleanup error', async () => {
+      const source = HsPromise[settle](original);
+      await expect(Promise.resolve(source.finally(() => { throw failure; }))).rejects.toBe(failure);
+      await expect(Promise.resolve(source.finally(() => HsPromise.reject(failure)))).rejects.toBe(failure);
+    });
+
+    it('waits for native async cleanup in the emulator', async () => {
+      const source = HsPromise[settle](original);
+      const preserved = Promise.resolve(source.finally(async () => 7));
+      if (settle === 'resolve') await expect(preserved).resolves.toBe(original);
+      else await expect(preserved).rejects.toBe(original);
+      const chain = source.finally(async () => {
+        await Promise.resolve();
+        throw failure;
+      });
+      await expect(Promise.resolve(chain)).rejects.toBe(failure);
+    });
+  });
+
   describe('runSequentially', () => {
     it('should run tasks sequentially and resolve when all tasks are complete', async () => {
       const task1 = jest.fn(
