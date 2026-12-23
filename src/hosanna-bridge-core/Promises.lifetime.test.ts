@@ -130,4 +130,36 @@ describe('HsPromise settlement lifetime', () => {
     expect(success.callbackCounts).toEqual([0, 0]);
     expect(failure.callbackCounts).toEqual([0, 0]);
   });
+
+  it.each([
+    ['resolve', 'resolve'],
+    ['resolve', 'reject'],
+    ['reject', 'resolve'],
+    ['reject', 'reject'],
+  ] as const)('waits for finally cleanup after %s until cleanup calls %s', (settle, finish) => {
+    const source = new InspectedPromise<number>();
+    const cleanup = new InspectedPromise<number>();
+    const callback = vi.fn(() => cleanup);
+    const onValue = vi.fn();
+    const onError = vi.fn();
+    const sibling = vi.fn();
+    source.finally(callback).then(onValue, onError);
+    source.then(sibling, sibling);
+    expect(callback).not.toHaveBeenCalled();
+
+    source[settle](42);
+    source.reject('ignored');
+    expect(callback).toHaveBeenCalledExactlyOnceWith();
+    expect(sibling).toHaveBeenCalledExactlyOnceWith(42);
+    expect(onValue).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+    expect(source.callbackCounts).toEqual([0, 0]);
+
+    cleanup[finish](17);
+    cleanup.reject('ignored');
+    const success = settle === 'resolve' && finish === 'resolve';
+    expect(success ? onValue : onError).toHaveBeenCalledExactlyOnceWith(finish === 'reject' ? 17 : 42);
+    expect(success ? onError : onValue).not.toHaveBeenCalled();
+    expect(cleanup.callbackCounts).toEqual([0, 0]);
+  });
 });
