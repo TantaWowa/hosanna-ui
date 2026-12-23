@@ -12,6 +12,7 @@ const RULE_TO_HS_CODES: Record<string, string[]> = Object.fromEntries(
 );
 // Keep code-specific suppressions working with the pinned 2.1.0 metadata.
 RULE_TO_HS_CODES['no-unsafe-any-operation'] ??= ['hs-1163'];
+RULE_TO_HS_CODES['no-await-expression'] = RULE_TO_HS_CODES['no-await-expression'].filter(code => code !== 'hs-1153');
 
 // Reverse mapping: HS code → set of ESLint rule names (for resolving tokens)
 const HS_CODE_TO_RULES: Record<string, string[]> = {};
