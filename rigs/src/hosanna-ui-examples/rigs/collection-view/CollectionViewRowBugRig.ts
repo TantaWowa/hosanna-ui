@@ -220,7 +220,7 @@ export class CollectionViewRowBugRigView extends BaseExampleScreenView<ViewState
     }
   }
 
-  private async runAutomatedStickyRowTest() {
+  private runAutomatedStickyRowTest() {
     // const delay = (ms: number) => new Promise(res => setTimeout(res, ms));
     console.info('[StickyRowRig] === Automated Sticky Row Test START ===');
 

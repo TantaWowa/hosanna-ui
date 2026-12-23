@@ -173,7 +173,7 @@ export class CryptoRigView extends BaseExampleScreenView<CryptoRigState> {
     ];
   }
 
-  private async executeCryptoOp(): Promise<void> {
+  private executeCryptoOp(): void {
     try {
       switch (this.selectedOp) {
         case CryptoOp.Base64Encode: {
