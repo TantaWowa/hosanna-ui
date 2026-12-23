@@ -207,6 +207,7 @@ import { GlobalAAScopeRig } from '@hs-src/hosanna-ui-examples/rigs/async/GlobalA
 import { VideoTaskRig } from './async/VideoTaskRig';
 import { CollectionViewRowCallbacksRig } from './collection-view/CollectionViewRowCallbacksRig';
 import { VariableCellWidthRig } from './collection-view/VariableCellWidthRig';
+import { VariableWidthBoundaryRig } from './collection-view/VariableWidthBoundaryRig';
 import { CollectionViewLeftFadeEffectRig } from './collection-view/CollectionViewLeftFadeEffectRig';
 import { OnCompletedCallbackRig } from './animation/OnCompletedCallbackRig';
 import { RiveControlsRig } from './animation/RiveControlsRig';
@@ -488,6 +489,7 @@ export class ExampleSpringboardView extends SpringboardScreenView<ExampleSpringb
           { label: 'Row Callbacks', view: CollectionViewRowCallbacksRig },
           { label: 'Left Fade Effect', view: CollectionViewLeftFadeEffectRig },
           { label: 'Variable Cell Width', view: VariableCellWidthRig },
+          { label: 'Variable Width Boundary', view: VariableWidthBoundaryRig },
           { label: 'Style Config Rig', view: CollectionViewStyleConfigRig },
           { label: 'Row isFocusable', view: CollectionViewRowIsFocusableRig },
         ],

@@ -13,7 +13,7 @@ vi.mock('../../async/AsyncApi.ts', () => ({
 import { describe, it, beforeAll, beforeEach, afterEach, expect, vi } from 'vitest';
 import { CollectionViewView } from './CollectionView';
 import { CollectionViewDataSource } from './CollectionViewDataSource';
-import { CollectionEventType, CollectionViewDirection, CollectionViewReadingDirection, CollectionViewRowFocusStrategy, ICollectionViewDataSourceRow, IDataSourceChange, CollectionViewRowDataMode, CollectionViewDataSourceLoadingStrategy, CollectionViewDataSourceType, RenderEventReason, DataSourceChangeType, RowCallbackType, VerticalFocusAnimationType, CollectionViewSafeAreaBehavior } from './CollectionViewAPI';
+import { CollectionEventType, CollectionViewDirection, CollectionViewReadingDirection, CollectionViewRowFocusStrategy, ICollectionViewDataSourceRow, IDataSourceChange, CollectionViewRowDataMode, CollectionViewDataSourceLoadingStrategy, CollectionViewDataSourceType, RenderEventReason, DataSourceChangeType, RowCallbackType, RowFocusAnimationStrategy, VerticalFocusAnimationType, CollectionViewSafeAreaBehavior } from './CollectionViewAPI';
 import { VerticalFixedFocusAnimationStrategy } from './focusStrategies/VerticalFixedFocusAnimationStrategy';
 import { VerticalFloatingFocusAnimationStrategy } from './focusStrategies/VerticalFloatingFocusAnimationStrategy';
 import { VerticalHybridFocusAnimationStrategy } from './focusStrategies/VerticalHybridFocusAnimationStrategy';
@@ -4399,6 +4399,82 @@ describe('CollectionView Animation & Timing', () => {
         cv.interactions.isInteracting = false;
       });
 
+      function mountBoundaryRow(strategy: CollectionViewRowFocusStrategy) {
+        const row = new HorizontalRow();
+        row.mount(cv, {
+          id: 'boundary',
+          index: 0,
+          data: {},
+          items: [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
+          settings: {
+            cellSize: [640, 90],
+            headerSettings: { headerAppearance: 'none' },
+            height: 120,
+            isVariableWidth: true,
+            focusStrategy: strategy,
+            focusSettings: { horizAnimSettings: RowFocusAnimationStrategy.Floating },
+            viewportWidth: 640,
+            floatingFocusAreaWidth: 640,
+          },
+        });
+        row.layout.setCellWidthsAndPositions([112, 121, 160], [0, 132, 273]);
+        cv['rows'] = [row];
+        cv['numberOfItems'] = 1;
+        cv['isContentSet'] = true;
+        cv.updateFocusedCellXPosition();
+        return row;
+      }
+
+      it('uses the measured cell center for closest-item navigation in a variable-width row', () => {
+        const row = mountBoundaryRow(CollectionViewRowFocusStrategy.FocusOnClosestItem);
+        expect(cv.getFocusedCellXPosition()).toBe(56);
+        expect(row.getRowTargetItemIndexForVerticalSingleMove(1)).toBe(0);
+      });
+
+      it.each([Key.Up, Key.Down])('keeps a held %s at a horizontal boundary even when another cell is selected', key => {
+        const row = mountBoundaryRow(CollectionViewRowFocusStrategy.FocusOnSelectedItem);
+        row.selectedIndex = 2;
+        cv.onInputEvent({ key, keyState: KeyState.LongPress, preventDefault: false } as any);
+        expect(cv.isAnimating).toBe(false);
+        cv._tick(16);
+        expect(cv.focusedIndices).toEqual([0, 0]);
+        cv.onInputEvent({ key, keyState: KeyState.LongPressEnd, preventDefault: false } as any);
+        expect(cv.interactions.isInteracting).toBe(false);
+      });
+
+      it('allows held Down to advance between virtual rows within one grid', () => {
+        const row = cv['rows'][0];
+        cv['rows'] = [row];
+        cv['numberOfItems'] = 1;
+        row.layout.getVirtualRowIndex = index => Math.floor(index / 3);
+        row.layout.getNextItemIndexWhenMovingVerticallyWithinRow = () => 3;
+        row.getBoundaryItemIndexWhenMovingVertically = () => 6;
+
+        cv.onInputEvent({ key: Key.Down, keyState: KeyState.LongPress, preventDefault: false } as any);
+
+        expect(cv.isAnimating).toBe(true);
+        expect(cv.getNextItemIndices()).toEqual([0, 3]);
+      });
+
+      it('settles a zero-duration vertical move on the first tick with finite progress', () => {
+        cv.baseAnimationDuration = 0;
+        cv['isContentSet'] = true;
+        cv.onInputEvent({ key: Key.Down, keyState: KeyState.Press, preventDefault: false } as any);
+        cv._tick(0);
+
+        expect(cv.collectionViewFocusManager.renderWhileMovingBetweenItems).toHaveBeenCalledWith(1);
+        expect(cv.focusedIndices).toEqual([1, 0]);
+        expect(cv.isAnimating).toBe(false);
+        expect(cv.interactions.isInteracting).toBe(false);
+      });
+
+      it('does not start a vertical animation on held Up at the first variable-width cell', () => {
+        mountBoundaryRow(CollectionViewRowFocusStrategy.FocusOnClosestItem);
+        cv.onInputEvent({ key: Key.Up, keyState: KeyState.LongPress, preventDefault: false } as any);
+        expect(cv.isAnimating).toBe(false);
+        expect(cv.getNextItemIndices()).toEqual([0, 0]);
+      });
+
       it('sets isLongPress from keyState (Press false, LongPress true)', () => {
         const pressEvent = { key: Key.Down, keyState: KeyState.Press, preventDefault: false } as any;
         cv.onInputEvent(pressEvent);
@@ -5621,8 +5697,6 @@ describe('CollectionView Animation & Timing', () => {
 
         // After jumpToRow, it should be updated
         cv.jumpToRow(0, 0);
-        // The X position should be calculated based on focusInfo.targetTranslation and cellSize
-        // With our mock: targetTranslation[0] = 100, cellSize[0] = 100, so center = 100 + 50 = 150
         expect(cv.getFocusedCellXPosition()).toBe(150);
       });
 
@@ -5630,8 +5704,6 @@ describe('CollectionView Animation & Timing', () => {
         cv.focusedIndices = [0, 0];
         cv.updateFocusedCellXPosition();
 
-        // Should calculate based on focusInfo.targetTranslation[0] + cellSize[0]/2
-        // Mock: targetTranslation[0] = 100, cellSize[0] = 100, so center = 150
         expect(cv.getFocusedCellXPosition()).toBe(150);
       });
 
