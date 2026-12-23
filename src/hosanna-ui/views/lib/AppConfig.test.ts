@@ -67,6 +67,67 @@ describe('AppConfig Tests', () => {
     (globalThis as typeof globalThis & { __ROKU__?: boolean }).__ROKU__ = undefined;
   });
 
+  describe('resolved style LRU', () => {
+    it('keeps recently read styles through eviction, branch invalidation and shrinking', () => {
+      appConfig.setConfig({ a: { width: 1 }, b: { width: 2 }, c: { width: 3 }, d: { width: 4 } });
+      appConfig.setBounds({ maxEntries: 3 });
+      const a = appConfig.get('a');
+      const b = appConfig.get('b');
+      const c = appConfig.get('c');
+      expect(appConfig.get('b')).toBe(b);
+      expect(appConfig.get('b')).toBe(b);
+      appConfig.get('d');
+      expect(appConfig.get('c')).toBe(c);
+      appConfig.invalidateCacheForBranch('d');
+      appConfig.setBounds({ maxEntries: 1 });
+      expect(appConfig.get('c')).toBe(c);
+      expect(appConfig.get('a')).not.toBe(a);
+      appConfig.setBounds({ maxEntries: 0 });
+      expect(appConfig.clear()).toBe(0);
+      expect(appConfig.get('a')).not.toBe(appConfig.get('a'));
+      appConfig.setBounds({ maxEntries: 1 });
+      appConfig.get('b');
+      expect(appConfig.clear()).toBe(1);
+    });
+
+    it('preserves the order of survivors when trimming and removing either end', () => {
+      appConfig.setConfig({ a: 1, b: 2, c: 3, d: 4, e: 5 });
+      for (const key of ['a', 'b', 'c', 'd', 'e']) {
+        appConfig.get(key);
+      }
+      appConfig.invalidateCacheForBranch('a');
+      appConfig.invalidateCacheForBranch('e');
+      expect(appConfig.trim()).toBe(2);
+      appConfig.invalidateCacheForBranch('d');
+      expect(appConfig.clear()).toBe(0);
+      appConfig.get('a');
+      expect(appConfig.trim(0)).toBe(1);
+    });
+
+    it('restores cached styles, generations and LRU order after a failed locale reset', () => {
+      appConfig.setConfig({ a: { width: 1 }, b: { width: 2 }, translations: { en: {}, es: {} } });
+      const a = appConfig.get('a');
+      appConfig.get('b');
+      appConfig.get('a');
+      const generation = appConfig.getResolvedStyleGeneration('a');
+      const revision = appConfig.getStyleLayoutRevision();
+      const reset = appConfig.resetCache.bind(appConfig);
+      const mock = vi.spyOn(appConfig, 'resetCache').mockImplementationOnce(() => {
+        reset();
+        throw new Error('Simulated reset failure');
+      });
+      appConfig.setLocale('es');
+      mock.mockRestore();
+      expect(appConfig.getLocale()).toBe('en');
+      expect(appConfig.getStyleLayoutRevision()).toBe(revision);
+      expect(appConfig.getResolvedStyleGeneration('a')).toBe(generation);
+      expect(appConfig.trim(1)).toBe(1);
+      expect(appConfig.get('a')).toBe(a);
+      appConfig.setLocale('es');
+      expect(appConfig.clear()).toBe(0);
+    });
+  });
+
   describe('Initialization and Basic Functionality', () => {
     it('tracks config loaded state', () => {
       expect(appConfig.isLoaded()).toBe(false);

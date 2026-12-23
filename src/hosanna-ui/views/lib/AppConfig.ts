@@ -587,6 +587,11 @@ export interface IAppConfig {
 }
 
 
+interface CachedStyleLink {
+  previous?: string;
+  next?: string;
+}
+
 /**
  * The `AppConfig` class implements the IAppConfig interface and provides the core functionality for managing
  * application configuration data loaded from `app.config.json` files. These configuration files contain
@@ -626,7 +631,11 @@ export class AppConfig implements IAppConfig {
 
   private styles: IStyleDictionary = {};
   private cachedStyles: { [key: string]: IStyle } = {};
-  private cachedStyleKeys: string[] = [];
+  // Keep links as keys to avoid cyclic object references on Roku.
+  private cachedStyleLinks: Record<string, CachedStyleLink> = {};
+  private oldestStyleKey?: string;
+  private newestStyleKey?: string;
+  private cachedStyleCount = 0;
   private maxCachedStyles = 256;
   private resolvedStyleGenerationByKey: Record<string, number> = {};
   private resolvedStyleGenerationCounter = 0;
@@ -678,11 +687,7 @@ export class AppConfig implements IAppConfig {
       this.styles.locale = currentTranslations;
     }
     this.configLoaded = true;
-    this.cachedStyles = {}; // Clear cache on new config load
-    this.cachedStyleKeys = [];
-    this.resolvedStyleGenerationByKey = {};
-    this.activeDataMap = null;
-    this.bumpStyleLayoutRevision();
+    this.resetCache();
   }
 
   public isLoaded(): boolean {
@@ -706,11 +711,7 @@ export class AppConfig implements IAppConfig {
     } else {
       this.styles[key] = config;
     }
-    this.cachedStyles = {};
-    this.cachedStyleKeys = [];
-    this.resolvedStyleGenerationByKey = {};
-    this.activeDataMap = null;
-    this.bumpStyleLayoutRevision();
+    this.resetCache();
   }
 
   public updateBranch(
@@ -748,10 +749,10 @@ export class AppConfig implements IAppConfig {
       ) {
         delete this.cachedStyles[cachedKey];
         delete this.resolvedStyleGenerationByKey[cachedKey];
-        const keyIndex = this.cachedStyleKeys.indexOf(cachedKey);
-        if (keyIndex !== -1) {
-          this.cachedStyleKeys.splice(keyIndex, 1);
-        }
+        const link = this.cachedStyleLinks[cachedKey];
+        this.detachCachedStyle(link);
+        delete this.cachedStyleLinks[cachedKey];
+        this.cachedStyleCount--;
       }
     }
     const generationKeys = Object.keys(this.resolvedStyleGenerationByKey);
@@ -1787,6 +1788,12 @@ export class AppConfig implements IAppConfig {
     const previousLocale = this.currentLanguage;
     const previousReadingDirection = this.currentReadingDirection;
     const previousCachedStyles = this.cachedStyles;
+    const previousLinks = this.cachedStyleLinks;
+    const previousOldest = this.oldestStyleKey;
+    const previousNewest = this.newestStyleKey;
+    const previousCount = this.cachedStyleCount;
+    const previousGenerations = this.resolvedStyleGenerationByKey;
+    const previousDataMap = this.activeDataMap;
     const previousRevision = this.styleLayoutRevision;
     const previousSection = this.styles[sectionKey];
     const hadPreviousSection = previousSection !== undefined;
@@ -1802,6 +1809,12 @@ export class AppConfig implements IAppConfig {
         delete this.styles[sectionKey];
       }
       this.cachedStyles = previousCachedStyles;
+      this.cachedStyleLinks = previousLinks;
+      this.oldestStyleKey = previousOldest;
+      this.newestStyleKey = previousNewest;
+      this.cachedStyleCount = previousCount;
+      this.resolvedStyleGenerationByKey = previousGenerations;
+      this.activeDataMap = previousDataMap;
       this.styleLayoutRevision = previousRevision;
       this.currentLanguage = previousLocale;
       this.currentReadingDirection = previousReadingDirection;
@@ -1840,7 +1853,7 @@ export class AppConfig implements IAppConfig {
       const floored = Math.floor(bounds.maxEntries);
       this.maxCachedStyles = floored < 0 ? 0 : floored;
     }
-    if (this.cachedStyleKeys.length > this.maxCachedStyles) {
+    if (this.cachedStyleCount > this.maxCachedStyles) {
       this.trim(this.maxCachedStyles);
     }
   }
@@ -1855,7 +1868,7 @@ export class AppConfig implements IAppConfig {
    * when underlying style definitions have not changed.
    */
   public trim(maxEntries?: number): number {
-    const currentCount = this.cachedStyleKeys.length;
+    const currentCount = this.cachedStyleCount;
     if (currentCount === 0) {
       return 0;
     }
@@ -1867,12 +1880,31 @@ export class AppConfig implements IAppConfig {
     if (currentCount <= target) {
       return 0;
     }
-    const evictCount = currentCount - target;
-    for (let i = 0; i < evictCount; i++) {
-      const evictedKey = this.cachedStyleKeys[i];
-      delete this.cachedStyles[evictedKey];
+    if (target === 0) {
+      return this.clear();
     }
-    this.cachedStyleKeys.splice(0, evictCount);
+
+    // Drop the whole prefix before repairing the one surviving boundary.
+    const evictCount = currentCount - target;
+    const links = this.cachedStyleLinks;
+    const styles = this.cachedStyles;
+    let key = this.oldestStyleKey!;
+    for (let i = 0; i < evictCount; i++) {
+      const nextKey = links[key].next!;
+      // Both dictionaries use string keys. Avoid two hs_toString allocations per eviction.
+      hs_native_roku(`
+        styles.delete(key)
+        links.delete(key)
+      `);
+      // hs:exclude-from-platform roku
+      delete styles[key];
+      // hs:exclude-from-platform roku
+      delete links[key];
+      key = nextKey;
+    }
+    links[key].previous = undefined;
+    this.oldestStyleKey = key;
+    this.cachedStyleCount = target;
     return evictCount;
   }
 
@@ -1881,18 +1913,46 @@ export class AppConfig implements IAppConfig {
    * `resolvedStyleGenerationByKey` (use `resetCache()` when style definitions actually change).
    */
   public clear(): number {
-    const evicted = this.cachedStyleKeys.length;
+    const evicted = this.cachedStyleCount;
     this.cachedStyles = {};
-    this.cachedStyleKeys = [];
+    this.cachedStyleLinks = {};
+    this.oldestStyleKey = undefined;
+    this.newestStyleKey = undefined;
+    this.cachedStyleCount = 0;
     return evicted;
   }
 
-  private touchCachedStyleKey(key: string): void {
-    const existingIndex = this.cachedStyleKeys.indexOf(key);
-    if (existingIndex !== -1) {
-      this.cachedStyleKeys.splice(existingIndex, 1);
-      this.cachedStyleKeys.push(key);
+  private detachCachedStyle(link: CachedStyleLink): void {
+    if (link.previous !== undefined) {
+      this.cachedStyleLinks[link.previous].next = link.next;
+    } else {
+      this.oldestStyleKey = link.next;
     }
+    if (link.next !== undefined) {
+      this.cachedStyleLinks[link.next].previous = link.previous;
+    } else {
+      this.newestStyleKey = link.previous;
+    }
+  }
+
+  private appendCachedStyle(key: string, link: CachedStyleLink): void {
+    link.previous = this.newestStyleKey;
+    link.next = undefined;
+    if (this.newestStyleKey !== undefined) {
+      this.cachedStyleLinks[this.newestStyleKey].next = key;
+    } else {
+      this.oldestStyleKey = key;
+    }
+    this.newestStyleKey = key;
+  }
+
+  private touchCachedStyleKey(key: string): void {
+    if (key === this.newestStyleKey) {
+      return;
+    }
+    const link = this.cachedStyleLinks[key];
+    this.detachCachedStyle(link);
+    this.appendCachedStyle(key, link);
   }
 
   private setCachedStyleEntry(key: string, style: IStyle): void {
@@ -1900,19 +1960,21 @@ export class AppConfig implements IAppConfig {
       return;
     }
     this.cachedStyles[key] = style;
-    const existingIndex = this.cachedStyleKeys.indexOf(key);
-    if (existingIndex !== -1) {
-      this.cachedStyleKeys.splice(existingIndex, 1);
+    if (this.cachedStyleLinks[key] !== undefined) {
+      this.touchCachedStyleKey(key);
+      return;
     }
-    this.cachedStyleKeys.push(key);
-    if (this.cachedStyleKeys.length > this.maxCachedStyles) {
+    const link: CachedStyleLink = {};
+    this.cachedStyleLinks[key] = link;
+    this.appendCachedStyle(key, link);
+    this.cachedStyleCount++;
+    if (this.cachedStyleCount > this.maxCachedStyles) {
       this.trim(this.maxCachedStyles);
     }
   }
 
   public resetCache(): void {
-    this.cachedStyles = {};
-    this.cachedStyleKeys = [];
+    this.clear();
     this.resolvedStyleGenerationByKey = {};
     this.activeDataMap = null;
     this.bumpStyleLayoutRevision();
