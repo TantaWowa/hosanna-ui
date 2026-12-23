@@ -267,12 +267,16 @@ export class SharedVideoPlayerState extends HsObservable {
     this.skipcontent(index);
   }
 
-  async openCastPicker(): Promise<void> {
-    if (!this.showCastPicker) {
-      console.info('[SharedVideoPlayerState] Cast picker is not available');
-      return;
+  openCastPicker(): Promise<void> {
+    try {
+      if (!this.showCastPicker) {
+        console.info('[SharedVideoPlayerState] Cast picker is not available');
+        return Promise.resolve();
+      }
+      return Promise.resolve(this.showCastPicker());
+    } catch (error) {
+      return Promise.reject(error);
     }
-    return this.showCastPicker();
   }
 
   /** Internal control to clear pending seek, if needed */

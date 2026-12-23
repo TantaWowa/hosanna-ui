@@ -75,8 +75,11 @@ describe('AsyncManager', () => {
     asyncManager = createAsyncManager();
   });
 
-  it('should initialize environment and register dependencies', () => {
-    expect(1).toBe(1);
+  it('loads the generated command maps during construction', () => {
+    const manager = new AsyncManager(mockTaskNode);
+    const info = hs_GetAsyncManagerGeneratedInfo();
+    expect(manager['commandHandlerClazzByScope']).toBe(info.handlerMap);
+    expect(manager['functionMap']).toBe(info.functionMap);
   });
 
   describe('Initialization and environment setup', () => {
