@@ -431,6 +431,35 @@ describe('SharedVideoPlayerState playback controls', () => {
     vi.useRealTimers();
   });
 
+  it('resolves when the cast picker is unavailable', async () => {
+    await expect(state.openCastPicker()).resolves.toBeUndefined();
+  });
+
+  it('opens the cast picker immediately and waits for it to finish', async () => {
+    let finish!: () => void;
+    state.showCastPicker = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
+    const completed = vi.fn();
+    const result = state.openCastPicker().then(completed);
+    expect(state.showCastPicker).toHaveBeenCalledOnce();
+    await Promise.resolve();
+    expect(completed).not.toHaveBeenCalled();
+    finish();
+    await result;
+    expect(completed).toHaveBeenCalledWith(undefined);
+  });
+
+  it('passes through a cast picker rejection', async () => {
+    const error = new Error('Cast picker failed');
+    state.showCastPicker = () => Promise.reject(error);
+    await expect(state.openCastPicker()).rejects.toBe(error);
+  });
+
+  it('rejects when the cast picker throws synchronously', async () => {
+    const error = new Error('Cast picker failed');
+    state.showCastPicker = () => { throw error; };
+    await expect(state.openCastPicker()).rejects.toBe(error);
+  });
+
   it('delivers repeated seeks to the same target after playback advances', () => {
     const seeks: Array<number | undefined> = [];
     const owner = { id: 'repeated-seek-observer', _hid: 'repeated-seek-observer' };

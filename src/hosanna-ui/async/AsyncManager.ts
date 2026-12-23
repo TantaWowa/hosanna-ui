@@ -120,7 +120,7 @@ export class AsyncManager implements IAsyncManager {
   /**
    * Loads the handler map and function map for command dispatching.
    */
-  private async loadHandlerMap() {
+  private loadHandlerMap() {
     console.info('Loading handler map...');
     __hosanna_integrateGeneratedInfo();
     const info = hs_GetAsyncManagerGeneratedInfo();
