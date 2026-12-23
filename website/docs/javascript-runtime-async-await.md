@@ -234,6 +234,8 @@ Also outside the release contract:
 
 Async-result promises queue `then`, `catch`, `finally`, and await reactions in registration order. Awaiting a legacy app-created `HsPromise` bridges its settlement into the async queue.
 
+When `Promise.race` starts, the first ready input in array order wins, whether it is an async result, a legacy promise or a plain value. A ready rejection wins on the same terms. For example, if `async function load() { return 1; }`, then `await Promise.race([load(), Promise.resolve(2)])` yields `1` in both callback modes. Reversing the inputs yields `2`. If every input is pending, the first to settle wins. Hosanna rejects an empty race.
+
 Calling `.then()` directly on a legacy `HsPromise` remains synchronous unless `deferPromiseCallbacks` is enabled. That is an existing Hosanna behavior and differs from native JavaScript. Code that requires native Promise behavior everywhere is not a suitable pilot for this feature.
 
 ## Performance expectations

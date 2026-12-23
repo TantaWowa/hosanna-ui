@@ -27,6 +27,25 @@ enum PromiseState {
 
 let promiseId = 0;
 
+function isQueuedPromise(value: unknown): value is Promise<unknown> {
+  if (!__ROKU__) {
+    return value instanceof Promise;
+  }
+  return value instanceof HsPromise && (value as { __hsAsyncPromise?: boolean }).__hsAsyncPromise === true;
+}
+
+function mixedRaceQueue(values: readonly unknown[]): Promise<void> | undefined {
+  const firstIsQueued = isQueuedPromise(values[0]);
+  for (let i = 1; i < values.length; i++) {
+    if (isQueuedPromise(values[i]) === firstIsQueued) continue;
+    if (__ROKU__) {
+      hs_native_roku('if hs_isFunction(hs_async_resolved) then return hs_async_resolved(invalid)');
+    }
+    return Promise.resolve();
+  }
+  return undefined;
+}
+
 function runFinallyCallback(callback: () => unknown): HsPromise<unknown> | undefined {
   let cleanup: unknown;
   try {
@@ -337,12 +356,21 @@ export class HsPromise<T> {
         return reject(new Error('Cannot race empty array of promises'));
       }
 
+      const queue = mixedRaceQueue(values);
+      const onValue = (value: unknown) => resolve(value as Awaited<T[number]>);
       for (const value of values) {
-        const promise = HsPromise.resolve(value);
-        promise.then(
-          (val) => resolve(val as Awaited<T[number]>),
-          reject
-        );
+        if (isQueuedPromise(value)) {
+          value.then(onValue, reject);
+        } else if (!queue) {
+          HsPromise.resolve(value).then(onValue, reject);
+        } else if (value instanceof HsPromise) {
+          value.then(
+            (val) => { queue.then(() => onValue(val)); },
+            (reason) => { queue.then(() => reject(reason)); }
+          );
+        } else {
+          queue.then(() => onValue(value));
+        }
       }
     });
   }
