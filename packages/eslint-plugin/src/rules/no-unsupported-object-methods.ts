@@ -1,7 +1,8 @@
 import { Rule } from 'eslint';
 import { SUPPORTED_OBJECT_STATIC_METHODS } from '@tantawowa/hosanna-supported-apis';
+import { isGlobalReference } from '../utils/is-global-reference';
 
-const SUPPORTED_OBJECT_STATIC = new Set<string>(SUPPORTED_OBJECT_STATIC_METHODS);
+const SUPPORTED_OBJECT_STATIC = new Set<string>(SUPPORTED_OBJECT_STATIC_METHODS).add('is');
 
 const rule: Rule.RuleModule = {
   meta: {
@@ -25,7 +26,8 @@ const rule: Rule.RuleModule = {
           node.callee.object.type === 'Identifier' &&
           node.callee.object.name === 'Object' &&
           node.callee.property.type === 'Identifier' &&
-          !SUPPORTED_OBJECT_STATIC.has(node.callee.property.name)
+          !SUPPORTED_OBJECT_STATIC.has(node.callee.property.name) &&
+          isGlobalReference(context, node.callee.object)
         ) {
           context.report({
             node: node.callee.property,

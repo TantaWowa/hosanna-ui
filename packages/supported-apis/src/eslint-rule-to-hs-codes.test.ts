@@ -6,6 +6,7 @@ describe('eslint-rule-to-hs-codes', () => {
     ['notification-handler-valid', 'HS-1078'],
     ['no-runtime-conditional-compilation', 'HS-1142'],
     ['no-unsafe-any-operation', 'HS-1163'],
+    ['no-epsilon-usage', 'HS-1065'],
   ] as const)('maps %s to %s in compiler and suppression exports', (rule, code) => {
     expect(ESLINT_RULE_TO_HS_CODES[rule]).toEqual([code]);
     expect(ESLINT_RULE_TO_HS_CODES_LOWER[rule]).toEqual([code.toLowerCase()]);
@@ -25,6 +26,7 @@ describe('eslint-rule-to-hs-codes', () => {
     expect(m['no-await-expression']).toEqual(['HS-1032', 'HS-1150', 'HS-1151', 'HS-1152', 'HS-1154', 'HS-1155', 'HS-1156']);
     expect(Array.isArray(m['no-unsupported-string-methods'])).toBe(true);
     expect(m['no-unsupported-string-methods']).toEqual(['HS-1048', 'HS-1109']);
+    expect(m['no-unsupported-object-methods']).toEqual(['HS-1050', 'HS-1051']);
   });
 
   it('maps conditional compilation rule to HS-1091', () => {
