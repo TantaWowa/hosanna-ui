@@ -317,7 +317,7 @@
 ### Changed
 - Refactored closure variable modification rule.
 - `no-large-numeric-literals`: suggest fixes instead of reporting.
-- `no-epsilon-usage`: use `0.0001` for BrightScript compatibility.
+- `no-epsilon-usage` introduced an approximation that changed the JavaScript value. The autofix has since been removed.
 - Refactored `no-computed-properties-in-objects`, `no-non-null-on-call-expression`, `no-nested-functions`.
 - `no-reserved-words`: exclude `component`.
 

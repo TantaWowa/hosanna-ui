@@ -78,13 +78,14 @@ export const SUPPORTED_STRING_INSTANCE_METHODS = [
   'trimStart',
 ] as const;
 
-/** HS-1051 — Object static methods (brsObjectFunctionMap). */
+/** HS-1051 — supported direct Object static calls. */
 export const SUPPORTED_OBJECT_STATIC_METHODS = [
   'assign',
   'defineProperties',
   'defineProperty',
   'entries',
   'getOwnPropertyNames',
+  'is',
   'keys',
   'values',
 ] as const;

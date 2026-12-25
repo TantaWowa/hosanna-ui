@@ -890,11 +890,9 @@ Disallows Date constructor and static methods since Date objects are not support
 **Auto-fix:** Suggests `HsDate` replacement.
 
 #### `no-epsilon-usage` [LOW]
-**Error level:** `error`
+**Error level:** `warn` | **HS-1065**
 
-Disallows `Number.EPSILON` usage.
-
-**Auto-fix:** Replaces with `0.0000001`.
+HSC emits `Number.EPSILON` as the exact BrightScript Double `2^-52`. Float calculations can round away this increment. ESLint warns on use and leaves the expression unchanged under `--fix`.
 
 #### `no-number-isnan` [LOW]
 **Error level:** `error`
@@ -1083,15 +1081,15 @@ JSON.stringify(obj, null);
 #### `no-unsupported-object-methods` [LOW]
 **Error level:** `error` | **HS-1050/1051**
 
-Unsupported Object static methods. Supported: `keys`, `values`, `entries`, `assign`, `defineProperty`, `defineProperties`, `getOwnPropertyNames`.
+The rule allows direct calls to `Object.is`, `keys`, `values`, `entries`, `assign`, `defineProperty`, `defineProperties` and `getOwnPropertyNames`. HSC checks whether Roku can preserve an individual comparison and reports **HS-1166** when it cannot. For example, narrow values that could each be either `null` or `undefined` before comparing them.
 
 ```typescript
 // ❌ Bad
 Object.create(null);
 Object.freeze(obj);
-Object.is(a, b);
 
 // ✅ Good
+Object.is(obj, obj);
 Object.keys(obj);
 Object.assign({}, obj);
 ```
