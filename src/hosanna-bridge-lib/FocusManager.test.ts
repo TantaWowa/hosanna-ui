@@ -631,6 +631,54 @@ describe('FocusManager', () => {
     ]);
   });
 
+  it('notifies the current owner even when the parent stops propagation and changes the owner', () => {
+    const nextOwner = createView('new-owner');
+    const calls: string[] = [];
+    vi.spyOn(root, 'notifyOnFocusedChildChange').mockImplementation(function (this: BaseView<ViewState>, event) {
+      calls.push(this.id);
+      expect(event.isOwner).toBe(false);
+      expect(event.focusTarget).toBe(a);
+      event.preventDefault = true;
+      a.viewOwner = nextOwner;
+    });
+    vi.spyOn(nextOwner, 'notifyOnFocusedChildChange').mockImplementation(function (this: BaseView<ViewState>, event) {
+      calls.push(this.id);
+      expect(event.view).toBe(a);
+      expect(event.isOwner).toBe(true);
+    });
+
+    fm.setFocus(a);
+
+    expect(calls).toEqual(['root', 'new-owner']);
+    expect(root._isInFocusChain).toBe(true);
+  });
+
+  it('reports a malformed owner callback after notifying the parent once', () => {
+    const owner = createView('owner');
+    Object.defineProperty(owner, 'notifyOnFocusedChildChange', { value: true });
+    a.viewOwner = owner;
+    const parent = vi.spyOn(root, 'notifyOnFocusedChildChange');
+
+    expect(() => fm.setFocus(a)).toThrow(TypeError);
+    expect(parent).toHaveBeenCalledOnce();
+    expect(fm.focusedView).toBe(a);
+  });
+
+  it('skips the descendant check when forced and rejects a locked target without that method', () => {
+    const target = {
+      id: 'minimal',
+      canReceiveFocus: true,
+      isFocused: false,
+      onBlur: vi.fn(),
+      onFocus: vi.fn(),
+    };
+    fm._setFocusLocked(root);
+    expect(() => fm.setFocus(target)).toThrow(TypeError);
+    expect(target.onFocus).not.toHaveBeenCalled();
+    fm.setFocus(target, true);
+    expect(target.onFocus).toHaveBeenCalledOnce();
+  });
+
   it('observes reparenting performed by a blur callback during the same transition', () => {
     const left = createView('left', root);
     const right = createView('right', root);
