@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
 import { redactLogError, redactLogString, redactLogValue } from '@hs-src/hosanna-bridge-core/log-redaction';
 import { RemoteDebugClient } from './debugger/RemoteDebugClient';
@@ -53,6 +52,12 @@ function safeLocalLog(level: 'info' | 'warn', message: string): void {
   }
 }
 
+interface RemoteLoggingConfig {
+  enabled?: boolean;
+  httpUrl?: string;
+  authToken?: string;
+}
+
 /**
  * Remote logging utility for Hosanna UI applications.
  * Provides a remote logger class for efficient WebSocket-based logging.
@@ -84,7 +89,7 @@ function safeLocalLog(level: 'info' | 'warn', message: string): void {
  */
 export class RemoteLogger {
   private remoteDebugClient: RemoteDebugClient | null = null;
-  private remoteConfig: any = null;
+  private remoteConfig?: RemoteLoggingConfig;
   private isInitialized = false;
   /** NDJSON lines waiting for WebSocket `on_open` (connect is async after `connectRemoteDebugClient`). */
   private pendingLogEntries: string[] = [];
@@ -110,7 +115,7 @@ export class RemoteLogger {
       this.remoteDebugClient.addOnConnectionOpenListener(() => this.flushPendingLogs());
 
       // Initialize HTTP client for remote server
-      this.remoteConfig = developerUtils?.getFlag<any>('remoteLogging');
+      this.remoteConfig = developerUtils?.getFlag<RemoteLoggingConfig>('remoteLogging');
       if (this.remoteConfig?.enabled && this.remoteConfig.httpUrl) {
         safeLocalLog(
           'info',
@@ -192,7 +197,7 @@ export class RemoteLogger {
             '[RemoteLogger] Remote server logging successful: ' + formatUnknownForLocalLog(response)
           );
         })
-        .catch((reason: any): void => {
+        .catch((reason: unknown): void => {
           safeLocalLog(
             'warn',
             '[RemoteLogger] Remote server logging failed: ' + formatUnknownForLocalLog(reason)
@@ -208,7 +213,7 @@ export class RemoteLogger {
     const safeMessage = typeof message === 'string'
       ? redactLogString(message)
       : redactLogValue(message);
-    const entry = {
+    const entry: Record<string, unknown> = {
       ts: new HsDate().toISOString(),
       level: 'info', // Default
       deviceId: this.getDeviceId(),
@@ -218,10 +223,13 @@ export class RemoteLogger {
     };
 
     if (typeof safeMessage === 'object' && safeMessage !== null) {
-      const msgObj = safeMessage as any;
-      if (msgObj.level) entry.level = msgObj.level;
-      if (msgObj.message) entry.msg = msgObj.message;
-      if (msgObj.data) entry.data = { ...entry.data, ...msgObj.data };
+      if ('level' in safeMessage && safeMessage.level) entry.level = safeMessage.level;
+      if ('message' in safeMessage && safeMessage.message) entry.msg = safeMessage.message;
+      if ('data' in safeMessage && safeMessage.data) {
+        const data = { ...safeMessage };
+        Object.assign(data, safeMessage.data);
+        entry.data = data;
+      }
     }
 
     return JSON.stringify(entry);
@@ -233,7 +241,7 @@ export class RemoteLogger {
   private getDeviceId(): string {
     try {
       // Use device registry if available
-      const deviceRegistry = AppUtils.resolve<any>('deviceRegistry');
+      const deviceRegistry = AppUtils.resolve<{ getDeviceId?(): string }>('deviceRegistry');
       return deviceRegistry?.getDeviceId?.() || 'roku-device';
     } catch {
       return 'roku-device';

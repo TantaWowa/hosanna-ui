@@ -154,11 +154,13 @@ export function serializeFragmentHosannaViewTree(
   };
 }
 
+type FragmentTree = JsonData & { children?: JsonData[] };
+
 export function serializeFragmentSGTree(
   node: unknown,
   dataMapViewsById: Record<string, unknown> | undefined,
   depth: number = 0
-): JsonData | undefined {
+): FragmentTree | undefined {
   // if (depth === 0) console.debug('[remote-debug-fragment] serializeFragmentSGTree');
   if (depth > 5 || !node) return undefined;
   if (!isSGNode(node)) return undefined;
@@ -228,7 +230,7 @@ export function serializeFragmentView(
   view: unknown,
   dataMapViewsById: Record<string, unknown> | undefined,
   depth: number = 0
-): JsonData | undefined {
+): FragmentTree | undefined {
   // if (depth === 0) console.debug('[remote-debug-fragment] serializeFragmentView');
   if (depth > 5 || !view) return undefined;
 
@@ -338,7 +340,7 @@ export function serializeFragmentForDebug(
   rowIndex?: number,
   cellIndex?: number,
   rowTitle?: string
-): JsonData {
+) {
   const frag = fragment as {
     dataMap?: { data?: Record<string, Record<string, string>> };
     dataMapViewsById?: Record<string, unknown>;
@@ -433,7 +435,7 @@ export function serializeFragmentForDebug(
     }
   }
 
-  const fragmentData: JsonData = {
+  const fragmentData = {
     id: frag?.id,
     styleKey: frag?.styleKey,
     viewStatus: frag?.viewStatus,
@@ -453,8 +455,10 @@ export function serializeFragmentForDebug(
   return fragmentData;
 }
 
-function getFragmentsForFocusedRow(cv: CollectionViewView): { fragments: JsonData[]; debug: JsonData } {
-  const fragments: JsonData[] = [];
+type DebugFragment = ReturnType<typeof serializeFragmentForDebug>;
+
+function getFragmentsForFocusedRow(cv: CollectionViewView): { fragments: DebugFragment[]; debug: JsonData } {
+  const fragments: DebugFragment[] = [];
   const debug: JsonData = {};
   try {
     const focusedRowIndex = cv.focusedIndices?.[0] ?? 0;
@@ -470,12 +474,8 @@ function getFragmentsForFocusedRow(cv: CollectionViewView): { fragments: JsonDat
     debug.rowHid = getDebuggerHid(row);
     debug.rowConstructor = row.constructor?.name ?? '';
 
-    const content = row.content;
-    const rowTitle =
-      content?.data?.title ??
-      content?.data?.label ??
-      content?.data?.name ??
-      '';
+    const data: { title?: string; label?: string; name?: string } | undefined = row.content?.data;
+    const rowTitle = data?.title ?? data?.label ?? data?.name ?? '';
 
     debug.rowTitle = rowTitle;
 
@@ -516,9 +516,9 @@ function getFragmentsForFocusedRow(cv: CollectionViewView): { fragments: JsonDat
 // Public API
 // ===============================
 
-export function getFragmentData(view: BaseView<ViewState>): JsonData {
+export function getFragmentData(view: BaseView<ViewState>) {
   // console.debug('[remote-debug-fragment] getFragmentData');
-  let fragments: JsonData[] = [];
+  let fragments: DebugFragment[] = [];
   let focusedRowIndex: number | undefined;
   let debug: JsonData = {};
 
@@ -565,9 +565,7 @@ export function getFragmentDataForView(
   if (AppUtils.getPlatform() !== PlatformType.Web) return null;
   const { fragments } = getFragmentData(rootView);
   for (const f of fragments) {
-    const owner = f.owner as { _hid?: string } | undefined;
-    const fragView = f.view as { _hid?: string } | undefined;
-    if (getDebuggerHid(owner) === viewHid || getDebuggerHid(fragView) === viewHid) {
+    if (getDebuggerHid(f.owner) === viewHid || getDebuggerHid(f.view) === viewHid) {
       return {
         dataMap: f.dataMap,
         ...(f.dataMapValues != null && Object.keys(f.dataMapValues).length > 0 ? { dataMapValues: f.dataMapValues } : {}),

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
 import {
   FocusDevRelayClientBase,
@@ -94,8 +93,11 @@ import {
 import { BaseView } from '@hs-src/hosanna-ui/views/lib/BaseView';
 import { ViewState } from '@hs-src/hosanna-ui/views/lib/view-api';
 import { AppConfig } from '@hs-src/hosanna-ui/views/lib/AppConfig';
+import { safeParseInt } from '@hs-src/hosanna-ui/views/lib/utils';
 import { getDevicePreset } from '@hs-src/hosanna-ui/lib/device-presets';
 import { DebugFileSystemUtil } from './DebugFileSystemUtil';
+import { getNodeBoundView } from './remote-debug-sg';
+import { isDebugRecord } from './remote-debug-utils';
 import { FileManager } from '@hs-src/hosanna-ui/lib/files/FileManager';
 import type { IInputAdapterManager, IUIInputAdapter } from '@hs-src/hosanna-ui/lib/input/input-api';
 
@@ -112,6 +114,20 @@ interface DebugNativeTouchInputEvent {
 
 interface DebugTouchInputAdapter extends IUIInputAdapter {
   handleNativeTouchEvent(event: DebugNativeTouchInputEvent): void;
+}
+
+interface PortAssignmentResponse {
+  ok: boolean;
+  status: number;
+  statusText?: string;
+  _jsonData?: unknown;
+  json?: unknown;
+}
+
+function hasDebugCommand(data: Record<string, unknown>): data is Record<string, unknown> & IRemoteDebugCommand {
+  if (typeof data.command !== 'string' || !data.command) return false;
+  if (data.id != null && typeof data.id !== 'string') return false;
+  return data.message == null || typeof data.message === 'string' || typeof data.message === 'object';
 }
 
 const MAX_RECONNECT_ATTEMPTS = 5;
@@ -540,7 +556,8 @@ export class RemoteDebugClient extends FocusDevRelayClientBase {
     // Fallback 1: SG node → boundView lookup (prefer _hid for fragment nodes)
     if (!view && this.scene) {
       const sgNode = findSGNodeByIdOrHid(this.scene, rawId, rawId);
-      const boundHid = (sgNode as any)?.boundView?._hid ?? (sgNode as any)?.boundView?._hid;
+      let boundHid: string | undefined;
+      if (sgNode) boundHid = getNodeBoundView(sgNode)?._hid;
       if (boundHid) {
         resolvedHid = boundHid;
         view = getSubViewByHid(resolvedHid, appView);
@@ -601,9 +618,10 @@ export class RemoteDebugClient extends FocusDevRelayClientBase {
     // On Web, try to read from globalThis (Roku doesn't support globalThis)
     if (platform === PlatformType.Web) {
       try {
-        let envAppName: string | undefined;
+        let envAppName: unknown;
         if (typeof globalThis !== 'undefined') {
-          envAppName = (globalThis as any).__VITE_HOSANNA_APP_NAME_FOR_TEST || (globalThis as any).__VITE_HOSANNA_APP_NAME;
+          const env: typeof globalThis & { __VITE_HOSANNA_APP_NAME_FOR_TEST?: unknown; __VITE_HOSANNA_APP_NAME?: unknown } = globalThis;
+          envAppName = env.__VITE_HOSANNA_APP_NAME_FOR_TEST || env.__VITE_HOSANNA_APP_NAME;
           if (__REMOTE_LOGGING__) {
             console.debug('[RemoteDebugger] globalThis.__VITE_HOSANNA_APP_NAME:', envAppName);
           }
@@ -626,7 +644,7 @@ export class RemoteDebugClient extends FocusDevRelayClientBase {
     }
 
     // Try to use app's _hid or constructor name for better identification (safe on all platforms)
-    const hid = app && (app as any)._hid;
+    const hid = app?._hid;
     if (hid && hid !== 'app') {
       this.appName = String(hid);
       // Use app name directly as appId (no timestamp needed for unique names)
@@ -635,8 +653,7 @@ export class RemoteDebugClient extends FocusDevRelayClientBase {
       return;
     }
     try {
-      const ctor = app && (app as any).constructor;
-      const name = ctor && (ctor as any).name;
+      const name = app?.constructor?.name;
       if (name && typeof name === 'string') {
         this.appName = String(name).replace(/App$/, '').toLowerCase();
         // Use app name directly as appId (constructor names are unique)
@@ -820,7 +837,7 @@ export class RemoteDebugClient extends FocusDevRelayClientBase {
 
     }
     fetch(managementUrl)
-      .then((response: any) => {
+      .then((response: PortAssignmentResponse) => {
         // Status 0 means network error (connection refused, timeout, etc.)
         if (response.status === 0) {
           throw new Error(`Failed to connect to management server at ${ip}:${managementPort}. Is the debugger running?`);
@@ -834,22 +851,24 @@ export class RemoteDebugClient extends FocusDevRelayClientBase {
         //   _jsonData: the already-parsed JSON object (survives serialization)
         //   _textData: the raw text string (survives serialization)
         // On web, response.json() works normally as a function.
-        if (response._jsonData !== undefined && response._jsonData !== undefined) {
+        if (response._jsonData !== undefined) {
           return response._jsonData;
         }
-        if (typeof response.json === 'function') {
-          return response.json();
+        const json = response.json;
+        if (typeof json === 'function') {
+          return json.call(response);
         }
         // Last resort: json might be a plain property (not a function)
-        if (response.json !== undefined && response.json !== undefined) {
-          return response.json;
+        if (json !== undefined) {
+          return json;
         }
         throw new Error('No JSON data in response');
       })
-      .then((data: any) => {
-        const assignedPort = data.port;
-
-        if (!assignedPort) {
+      .then((data: unknown) => {
+        let assignedPort: unknown;
+        if (isDebugRecord(data)) assignedPort = data.port;
+        if (typeof assignedPort === 'string') assignedPort = safeParseInt(assignedPort, 10);
+        if (typeof assignedPort !== 'number' || !assignedPort) {
           throw new Error('No port assigned by management server');
         }
 
@@ -861,8 +880,10 @@ export class RemoteDebugClient extends FocusDevRelayClientBase {
         this.assignedPort = assignedPort;
         this.connectToPort(ip, assignedPort);
       })
-      .catch((error: any) => {
-        const errMsg = error && error.message ? error.message : String(error);
+      .catch((error: unknown) => {
+        let errMsg: unknown;
+        if (isDebugRecord(error)) errMsg = error.message;
+        if (!errMsg) errMsg = String(error);
         if (__REMOTE_LOGGING__) {
           console.warn('[RemoteDebugger] Failed to request port assignment: ' + errMsg + '. Falling back to configured port.');
         }
@@ -1408,22 +1429,22 @@ export class RemoteDebugClient extends FocusDevRelayClientBase {
             if (view) {
               const path = parsedData.path ?? '';
               const viewIsSGNode = isSGNode(view);
-              const hasCallFunc = 'callFunc' in view;
 
               // Build full root data from view first (for dataMap/dataMapValues drill-down)
               let baseData: JsonData | undefined;
               if (viewIsSGNode) {
-                baseData = { ...getSGNodeData(view as any), isFragmentChild: true };
-              } else if (hasCallFunc) {
+                baseData = { ...getSGNodeData(view), isFragmentChild: true };
+              } else if ('callFunc' in view && typeof view.callFunc === 'function') {
                 // Roku SG nodes might need callFunc to get fields
                 try {
-                  const fields = (view as any).callFunc('getFields', []);
+                  const fields: unknown = view.callFunc('getFields', []);
 
-                  if (fields && Array.isArray(fields)) {
+                  if (Array.isArray(fields)) {
                     const fieldsData: JsonData = { isFragmentChild: true };
-                    for (const field of fields as string[]) {
+                    for (const field of fields) {
+                      if (typeof field !== 'string') continue;
                       try {
-                        fieldsData[field] = (view as any).callFunc('getField', [field]);
+                        fieldsData[field] = view.callFunc('getField', [field]);
                       } catch (_fieldErr) {
                         fieldsData[field] = '<error>';
                       }
@@ -1453,19 +1474,20 @@ export class RemoteDebugClient extends FocusDevRelayClientBase {
                 const isLikelySGNode =
                   isLikelyPoster || isLikelyLabel || (hasWidth && hasHeight && viewKeys.length > 5);
 
-                if (isLikelySGNode) {
+                const source: unknown = view;
+                const hasFields = isDebugRecord(source);
+                if (isLikelySGNode && hasFields) {
                   // Extract all enumerable properties from the view object
                   const fieldsData: JsonData = { isFragmentChild: true };
                   for (const key of viewKeys) {
                     try {
-                      // hs:disable-next-line HS-1044
-                      const val = (view as any)[key];
+                      const val = source[key];
                       // Don't include functions, and handle complex objects safely
                       if (typeof val === 'function') {
                         continue;
                       }
                       // For primitive types and simple objects, include directly
-                      if (val === undefined || val === undefined || typeof val === 'string' || typeof val === 'boolean' || Array.isArray(val)) {
+                      if (val === undefined || typeof val === 'string' || typeof val === 'boolean' || Array.isArray(val)) {
                         fieldsData[key] = val;
                       } else if (typeof val === 'number') {
                         fieldsData[key] = val;
@@ -1647,8 +1669,8 @@ export class RemoteDebugClient extends FocusDevRelayClientBase {
             );
           }
         };
-        if (AppUtils.getPlatform() === PlatformType.Web && typeof (globalThis as any).requestIdleCallback === 'function') {
-          (globalThis as any).requestIdleCallback(runGetFragment, { timeout: 100 });
+        if (AppUtils.getPlatform() === PlatformType.Web && typeof requestIdleCallback === 'function') {
+          globalThis.requestIdleCallback(runGetFragment, { timeout: 100 });
         } else {
           setTimeout(runGetFragment, 0);
         }
@@ -1734,8 +1756,8 @@ export class RemoteDebugClient extends FocusDevRelayClientBase {
             sendResponse(RemoteDebugCommand.SetError, { error: serializeCaughtError(e) });
           }
         };
-        if (AppUtils.getPlatform() === PlatformType.Web && typeof (globalThis as any).requestIdleCallback === 'function') {
-          (globalThis as any).requestIdleCallback(runGetInstancePool, { timeout: 100 });
+        if (AppUtils.getPlatform() === PlatformType.Web && typeof requestIdleCallback === 'function') {
+          globalThis.requestIdleCallback(runGetInstancePool, { timeout: 100 });
         } else {
           setTimeout(runGetInstancePool, 0);
         }
@@ -2610,7 +2632,7 @@ export class RemoteDebugClient extends FocusDevRelayClientBase {
         const { payload: parsedData, valid } = parseAndValidateRequest(command, RemoteDebugCommand.SetSceneOverflow);
         if (valid && parsedData) {
           try {
-            const scene = GetGlobalAA().scene;
+            const scene: { div: HTMLElement } | undefined = GetGlobalAA().scene;
             if (scene) {
               scene.div.style.overflow = parsedData.value ? 'visible' : 'hidden';
             }
@@ -2623,7 +2645,7 @@ export class RemoteDebugClient extends FocusDevRelayClientBase {
       }
       //default - delegate hosannaCommand-style strings (printHSTree, printSGTree, etc.) to BaseApp
       default: {
-        const cmdStr = String((command as any).command ?? '');
+        const cmdStr = String(command.command ?? '');
         const hosannaCommands = [
           'showFocusedHSNode',
           'showFocusedSGNode',
@@ -2658,7 +2680,7 @@ export class RemoteDebugClient extends FocusDevRelayClientBase {
    */
   protected send(data: JsonData) {
     if (__REMOTE_LOGGING__) {
-      console.debug('[RemoteDebug] send() called with command:', (data as any)?.command, 'id:', (data as any)?.id);
+      console.debug('[RemoteDebug] send() called with command:', data?.command, 'id:', data?.id);
     }
     try {
       if (!this.wsClient) {
@@ -2710,7 +2732,7 @@ export class RemoteDebugClient extends FocusDevRelayClientBase {
     }
     const wirePayload = this.buildDebugResponseWirePayload(command, data);
     if (__REMOTE_LOGGING__) {
-      console.debug('[RemoteDebug] wirePayload built, id:', (wirePayload as any)?.id, 'calling send()');
+      console.debug('[RemoteDebug] wirePayload built, id:', wirePayload?.id, 'calling send()');
     }
     this.send(wirePayload);
     if (__REMOTE_LOGGING__) {
@@ -2855,7 +2877,7 @@ export class RemoteDebugClient extends FocusDevRelayClientBase {
    * Called when a message is received on the WebSocket.
    */
   private onWsMessage(event: IROSGNodeEvent<JsonData>) {
-    let eventData: JsonData | undefined;
+    let eventData: unknown;
     try {
       eventData = event.getData();
     } catch (getDataErr) {
@@ -2869,7 +2891,7 @@ export class RemoteDebugClient extends FocusDevRelayClientBase {
       console.debug('[RemoteDebug] onWsMessage received eventData:', JSON.stringify(eventData));
     }
 
-    if (!eventData) {
+    if (!isDebugRecord(eventData)) {
       if (__REMOTE_LOGGING__) {
         console.warn('[RemoteDebug] Received empty WebSocket message');
       }
@@ -2879,10 +2901,10 @@ export class RemoteDebugClient extends FocusDevRelayClientBase {
     // Try to extract the command data. Two formats are supported:
     // 1. MCP/direct format: { id, command, message?, appId } - command at top level
     // 2. Legacy format: { message: "<JSON string>" } - command wrapped in message field
-    let data: JsonData | undefined;
+    let data: Record<string, unknown> | undefined;
 
     // Check for MCP/direct format first (command at top level)
-    const topLevelCommand = (eventData as any).command;
+    const topLevelCommand = eventData.command;
     if (__REMOTE_LOGGING__) {
       console.debug('[RemoteDebug] topLevelCommand:', topLevelCommand);
     }
@@ -2894,11 +2916,11 @@ export class RemoteDebugClient extends FocusDevRelayClientBase {
       data = eventData;
     } else {
       // Try legacy format: message field contains JSON string
-      let message: string | undefined;
+      let message: unknown;
       try {
-        message = (eventData as any).message;
+        message = eventData.message;
         if (__REMOTE_LOGGING__) {
-          console.debug('[RemoteDebug] Legacy format message field:', typeof message, message ? message.substring(0, 100) : 'null');
+          console.debug('[RemoteDebug] Legacy format message field:', typeof message, typeof message === 'string' ? message.substring(0, 100) : 'null');
         }
       } catch (msgErr) {
         if (__REMOTE_LOGGING__) {
@@ -2910,9 +2932,10 @@ export class RemoteDebugClient extends FocusDevRelayClientBase {
       if (message && typeof message === 'string') {
         try {
           // Try to parse as JSON - works for both JS strings and Roku roString
-          data = JSON.parse(message);
+          const parsed: unknown = JSON.parse(message);
+          if (isDebugRecord(parsed)) data = parsed;
           if (__REMOTE_LOGGING__) {
-            console.debug('[RemoteDebug] Parsed legacy message, command:', (data as any)?.command);
+            console.debug('[RemoteDebug] Parsed legacy message, command:', data?.command);
           }
         } catch (parseErr) {
           if (__REMOTE_LOGGING__) {
@@ -2932,20 +2955,20 @@ export class RemoteDebugClient extends FocusDevRelayClientBase {
 
     try {
       // Handle server responses
-      const dataType = (data as any).type;
+      const dataType = data.type;
       if (dataType === 'status') {
         if (__REMOTE_LOGGING__) {
-          console.debug('[RemoteDebug] Server status:', (data as any).message);
+          console.debug('[RemoteDebug] Server status:', data.message);
         }
         return;
       }
       // Handle debug commands
-      const dataCommand = (data as any).command;
+      const dataCommand = data.command;
       if (__REMOTE_LOGGING__) {
-        console.debug('[RemoteDebug] Processing command:', dataCommand, 'id:', (data as any).id);
+        console.debug('[RemoteDebug] Processing command:', dataCommand, 'id:', data.id);
       }
-      if (dataCommand) {
-        this.app.processRemoteDebugCommand(data as unknown as IRemoteDebugCommand);
+      if (hasDebugCommand(data)) {
+        this.app.processRemoteDebugCommand(data);
         if (__REMOTE_LOGGING__) {
           console.debug('[RemoteDebug] Command processed successfully');
         }

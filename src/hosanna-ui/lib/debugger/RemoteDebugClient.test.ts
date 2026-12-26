@@ -311,6 +311,23 @@ describe('RemoteDebugClient', () => {
   });
 
   describe('assign-port timeoutMs query param', () => {
+    it.each([
+      { format: 'Roku parsed response', body: { _jsonData: { port: 60152 } }, expectedPort: 60152 },
+      { format: 'Roku plain JSON property', body: { json: { port: '60153' } }, expectedPort: 60153 },
+      { format: 'browser response', body: { json: async () => ({ port: 60154 }) }, expectedPort: 60154 },
+      { format: 'missing port', body: { _jsonData: {} }, expectedPort: 60151 },
+      { format: 'missing JSON', body: {}, expectedPort: 60151 },
+    ])('opens the expected WebSocket for $format', async ({ body, expectedPort }) => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, ...body }));
+      try {
+        client.configure(mockApp, 60151, 60152);
+        client.connect('127.0.0.1');
+        await vi.waitFor(() => expect(mockWebSocketClient.open).toBe(`ws://127.0.0.1:${expectedPort}`));
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
     it('uses the configured management port for assignment', async () => {
       const fetchMock = vi.fn().mockResolvedValue({
         ok: true,
@@ -1528,6 +1545,27 @@ describe('RemoteDebugClient', () => {
 
       expect((client as any).isConnected).toBe(false);
       expect(client.getIsKeyEventNotificationsEnabled()).toBe(false);
+    });
+
+    it('ignores incomplete envelopes and keeps the next command and its payload intact', () => {
+      const observe = vi.fn<(name: string, listener: (event: { getData(): unknown }) => void) => void>();
+      mockWebSocketClient.observeFieldScoped = observe;
+      client.connect('127.0.0.1', 59151);
+      const receive = observe.mock.calls.find(([name]) => name === 'on_message')?.[1];
+      if (!receive) throw new Error('Missing WebSocket message listener');
+
+      for (const value of [undefined, {}, { message: {} }, { message: '{}' }, { message: '[]' }, { command: '' }]) {
+        receive({ getData: () => value });
+      }
+      expect(mockApp.processRemoteDebugCommand).not.toHaveBeenCalled();
+
+      const direct = { id: 'request-1', command: RemoteDebugCommand.GetFocusedView, message: { highlight: false } };
+      const legacy = { id: 'request-2', command: RemoteDebugCommand.GetHsViews };
+      receive({ getData: () => direct });
+      receive({ getData: () => ({ message: JSON.stringify(legacy) }) });
+      expect(mockApp.processRemoteDebugCommand).toHaveBeenCalledTimes(2);
+      expect(mockApp.processRemoteDebugCommand).toHaveBeenNthCalledWith(1, direct);
+      expect(mockApp.processRemoteDebugCommand).toHaveBeenNthCalledWith(2, legacy);
     });
 
     it('should handle WebSocket message', () => {

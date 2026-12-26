@@ -6,7 +6,7 @@ import { IRemoteDebugAppLike, getDebugContext, getAppStructure } from './remote-
 import { resolveHosannaTestLaunchMetadata } from '../RuntimeLaunchParams';
 import { buildFocusGraph } from './remote-debug-focus-graph';
 import { findViewByHidInCollectionView, FindViewByHidResult } from './remote-debug-cv';
-import { getErrorsList, getDebuggerHid } from './remote-debug-utils';
+import { getErrorsList, getDebuggerHid, isDebugRecord } from './remote-debug-utils';
 import { RemoteDebugClient } from './RemoteDebugClient';
 import type { RemoteDebugResponsePayloadMap } from './remote-debug-payloads';
 import {
@@ -34,7 +34,8 @@ import {
 /** Wrapped handler method (web-only MCP tracing). */
 type TracedHandlerFn = (...args: unknown[]) => unknown;
 /** Bound getSubView from a view instance. */
-type BoundGetSubView = (id: string, deep?: boolean) => IHosannaView<ViewState> | undefined;
+type BoundGetSubView = <T extends IHosannaView<ViewState>>(id: string, deep?: boolean) => T | undefined;
+type BoundSetField = <K extends keyof ViewState>(field: K, value: ViewState[K]) => void;
 
 function resolveSafeReloadUrl(value: unknown): string | undefined {
   if (typeof value !== 'string' || value.trim().length === 0) return undefined;
@@ -801,17 +802,7 @@ export class MCPRemoteDebugClient extends RemoteDebugClient {
   /** Timestamp when tracing started (for duration calculation) */
   private renderTraceStart = 0;
 
-  /**
-   * Stores original setField methods for wrapped views.
-   * Key: view._hid, Value: original bound setField function
-   * Used to restore views when tracing is disabled.
-   *
-   * Note: We use `any` here because BaseView.setField has a generic signature
-   * `setField<K extends keyof T>(field: K, value: T[K])` where T varies per view.
-   * Since we're storing/restoring without modification, the exact type doesn't matter.
-   */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private originalSetStateMethods = new Map<string, (field: string, value: any) => void>();
+  private originalSetStateMethods = new Map<string, BoundSetField>();
   private tracedViews = new Map<string, BaseView<ViewState>>();
 
   /**
@@ -959,8 +950,7 @@ export class MCPRemoteDebugClient extends RemoteDebugClient {
     }
 
     // Store original method (bound to view)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const originalSetField = (view.setField as any).bind(view) as (field: string, value: unknown) => void;
+    const originalSetField = view.setField.bind(view);
     this.originalSetStateMethods.set(hid, originalSetField);
     this.tracedViews.set(hid, view);
 
@@ -969,12 +959,13 @@ export class MCPRemoteDebugClient extends RemoteDebugClient {
     const viewType = view.constructor?.name ?? 'unknown';
 
     // Replace with instrumented version
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (view as any).setField = (field: string, value: unknown) => {
-      // Get old value from current state
-      const tracedView = this.tracedViews.get(hid);
-      const currentState = (tracedView as unknown as { state?: Record<string, unknown> } | undefined)?.state ?? {};
-      const oldValue = currentState[field];
+    view.setField = (field, value) => {
+      const tracked: unknown = this.tracedViews.get(hid);
+      let oldValue: unknown;
+      if (isDebugRecord(tracked)) {
+        const state = tracked.state;
+        if (isDebugRecord(state)) oldValue = state[field];
+      }
 
       // Only log if value actually changed
       if (this.traceValuesDiffer(oldValue, value)) {
@@ -1012,8 +1003,7 @@ export class MCPRemoteDebugClient extends RemoteDebugClient {
       const view = this.tracedViews.get(hid) ?? (rootView ? this.findViewByHid(rootView, hid) : undefined);
       if (view) {
         // Restore original method
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (view as any).setField = originalSetField;
+        view.setField = originalSetField;
       }
     }
 
@@ -1291,8 +1281,8 @@ export class MCPRemoteDebugClient extends RemoteDebugClient {
         const view = this.findViewByHid(rootView, hid);
         if (view) {
           // Delete instance property to restore prototype access
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          delete (view as any).viewPhase;
+          const override: Partial<Pick<BaseView<ViewState>, 'viewPhase'>> = view;
+          delete override.viewPhase;
         }
       }
     }
@@ -2024,8 +2014,7 @@ export class MCPRemoteDebugClient extends RemoteDebugClient {
         } finally {
           // Restore getSubView if wrapped
           if (originalGetSubView) {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            (view as any).getSubView = originalGetSubView;
+            view.getSubView = originalGetSubView;
           }
           // Restore previous trace event context
           this.currentTraceEvent = previousTraceEvent;
@@ -2053,18 +2042,16 @@ export class MCPRemoteDebugClient extends RemoteDebugClient {
     viewHid: string,
     traceEvent: IHandlerTraceEvent
   ): BoundGetSubView {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const originalGetSubView = (view as any).getSubView.bind(view);
+    const originalGetSubView = view.getSubView.bind(view);
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (view as any).getSubView = (id: string, deep?: boolean): any => {
-      const result = originalGetSubView(id, deep);
+    view.getSubView = <T extends IHosannaView<ViewState>>(id: string, deep?: boolean) => {
+      const result = originalGetSubView<T>(id, deep);
 
       const call: IGetSubViewCall = {
         id,
         deepSearch: !!deep,
         found: !!result,
-        resultHid: result ? (result as IHosannaView<ViewState>)._hid : undefined,
+        resultHid: result?._hid,
       };
       traceEvent.getSubViewCalls.push(call);
 

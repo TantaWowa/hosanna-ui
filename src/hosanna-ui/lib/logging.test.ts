@@ -104,6 +104,26 @@ describe('remote logging', () => {
   });
 
   describe('remote.log', () => {
+    it('keeps redacted structured data and defaults when HTTP settings or message fields are absent', () => {
+      const dispatch = vi.fn<(payload: { command: string; message: string }) => void>();
+      mockRemoteDebugClient.dispatchRemoteDebugCommand = dispatch;
+      mockDeveloperUtils.getFlag.mockImplementation((key: string) => key === 'remoteLogging' ? { enabled: true } : true);
+      _remoteLogger.initialize();
+      remote.log({ data: { value: 0, active: false, password: 'hidden' }, source: 'rig' });
+      remote.log({ level: 'warn', message: 'retry', data: { attempt: 2 } });
+
+      expect(_remoteLogger.dispatch).not.toHaveBeenCalled();
+      expect(dispatch).toHaveBeenCalledTimes(2);
+      expect(dispatch.mock.calls[0][0].command).toBe('SendLogs');
+      const nested = { value: 0, active: false, password: '[REDACTED]' };
+      expect(JSON.parse(dispatch.mock.calls[0][0].message)).toMatchObject({
+        deviceId: 'test-device', level: 'info', msg: '', data: { data: nested, source: 'rig', ...nested },
+      });
+      expect(JSON.parse(dispatch.mock.calls[1][0].message)).toMatchObject({
+        level: 'warn', msg: 'retry', data: { level: 'warn', message: 'retry', attempt: 2, data: { attempt: 2 } },
+      });
+    });
+
     it('should send string messages to WebSocket and remote server', async () => {
       mockDeveloperUtils.getFlag.mockImplementation((key: string) => {
         if (key === 'remoteDebug.enableRemoteLogging') return true;
