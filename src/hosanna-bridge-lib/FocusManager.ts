@@ -1,6 +1,5 @@
 import { ISGNRectangle, SGHorizontalAlignment, SGVerticalAlignment } from '@hs-src/hosanna-bridge-targets/common/sg-api';
-import type { IIdentifiable } from '@hs-src/hosanna-bridge-core/brs-api';
-import type { ISGNGroup, ISGNLabel, ISGNNode } from '@hs-src/hosanna-bridge-targets/common/sg-api';
+import type { ISGNGroup, ISGNLabel, ISGNNode, ISGNScene } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import type { INotification, INotificationCenter } from '@hs-src/hosanna-ui/lib/notification-api';
 import { DebugErrorFieldOwner } from '@hs-src/hosanna-bridge-targets/common/debug/debug-utils-api';
 import { createOperationResult, OperationReason, SystemNotificationType } from '@hs-src/hosanna-ui/hosanna-api';
@@ -16,6 +15,14 @@ import { HsInputEventType, KeyState } from '@hs-src/hosanna-ui/lib/input/input-a
 import type { HsInputEvent } from '@hs-src/hosanna-ui/lib/input/input-api';
 import { HosannaAppUtils } from '@hs-src/hosanna-ui/lib/HosannaAppUtils';
 import type { BaseView } from '@hs-src/hosanna-ui/views/lib/BaseView';
+
+function missingFocusMethod(name: string): Error {
+  const message = 'Missing focus method ' + name;
+  if (!__ROKU__) {
+    return new TypeError(message);
+  }
+  return new Error(message);
+}
 
 /**
  * `FocusManager` is responsible for managing focus within the application.
@@ -182,10 +189,8 @@ export class FocusManager implements IFocusManager {
             // console.debug('F>>> 6');
             //TODO we need to jump out of this view altogether
             //how to do that?
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            event.previousView = (nextView as any).viewOwner as IFocusable;
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            nextView = (event.previousView as any)?.parent as IFocusable;
+            event.previousView = nextView.viewOwner;
+            nextView = event.previousView?.parent;
             // nextView?.onInputEvent?.(this.inputEvent);
             // if (this.inputEvent.preventDefault) {
             //   return;
@@ -225,8 +230,7 @@ export class FocusManager implements IFocusManager {
         // nextParent!.onFocusedChildChange((nextView as any).id);
       } else if (nextView) {
 
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        event.previousView = nextView as any;
+        event.previousView = nextView;
         nextView = nextView.parent;
 
       }
@@ -438,11 +442,15 @@ export class FocusManager implements IFocusManager {
       return createOperationResult(false, OperationReason.UndefinedView, `Cannot set focus to undefined`);
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    if ((this.isFocusLocked && !forced) && !(newFocus as any).isDescendantOf(this.focusLockedView)) {
-      this.inputEvent.keyState = KeyState.None;
-      this.registerError('Focus is locked', newFocus);
-      return createOperationResult(false, OperationReason.LockedFocus, `Focus is locked on ${this.focusLockedView?.id}`);
+    if (this.isFocusLocked && !forced) {
+      if (!newFocus.isDescendantOf) {
+        throw missingFocusMethod('isDescendantOf');
+      }
+      if (!newFocus.isDescendantOf(this.focusLockedView)) {
+        this.inputEvent.keyState = KeyState.None;
+        this.registerError('Focus is locked', newFocus);
+        return createOperationResult(false, OperationReason.LockedFocus, `Focus is locked on ${this.focusLockedView?.id}`);
+      }
     }
 
     this.lastFocusedView = this.focusedView;
@@ -459,11 +467,9 @@ export class FocusManager implements IFocusManager {
         (this.focusedView as IHosannaView<ViewState>)
           .containsChild(newFocus as IHosannaView<ViewState>)
       ) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (this.focusedView as any)._isInFocusChain = true;
+        this.focusedView._isInFocusChain = true;
       } else {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (this.focusedView as any)._isInFocusChain = false;
+        this.focusedView._isInFocusChain = false;
         this.focusedView.onBlur();
       }
       if (this.focusedView.canReceiveFocus && this.isLockedOnNativeRenderer) {
@@ -471,8 +477,7 @@ export class FocusManager implements IFocusManager {
       }
       // Notify parent if focus moves out of the hierarchy
       let parent: IFocusable | undefined = this.focusedView?.parent;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const focusedViewIsInFocusChain = (this.focusedView as any)._isInFocusChain;
+      const focusedViewIsInFocusChain = this.focusedView._isInFocusChain;
       let sharesDirectParent = false;
       if (parent) {
         // The view cast is required for hsc to emit getField("id") on Roku.
@@ -490,8 +495,7 @@ export class FocusManager implements IFocusManager {
           // console.info(`Checking parent ${parent.constructor.name} ${(parent as IHosannaView<ViewState>).id} contains child`);
           if (!this.containsFocusTarget(parent, newFocus)) {
             // console.info('it does contain child!')
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            (parent as any)._isInFocusChain = false;
+            parent._isInFocusChain = false;
             parent.onBlur();
           } else {
             // console.info('it does not contain child, breaking');
@@ -503,8 +507,7 @@ export class FocusManager implements IFocusManager {
     }
     this.focusedView = newFocus;
     this.focusedView.isFocused = true;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (this.focusedView as any)._isInFocusChain = true;
+    this.focusedView._isInFocusChain = true;
     this.focusedView.onFocus();
     this.textToSpeechManager.sayAudioItem((this.focusedView as IHosannaView<ViewState>).getAudioGuideItem?.());
     this.notifyParentsFocusedChildChange(this.focusedView);
@@ -524,8 +527,10 @@ export class FocusManager implements IFocusManager {
       [DebugErrorFieldOwner.Hosanna]: 'focusId',
       [DebugErrorFieldOwner.SG]: 'focusable',
     };
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (view as any).registerControlWithKnownError(message, errorField);
+    if (!view.registerControlWithKnownError) {
+      throw missingFocusMethod('registerControlWithKnownError');
+    }
+    view.registerControlWithKnownError(message, errorField);
   }
 
 
@@ -533,34 +538,37 @@ export class FocusManager implements IFocusManager {
    * Notifies parent views of a focused child change event.
    * @param child - The child view that triggered the event.
    */
-  private notifyParentsFocusedChildChange(child: IFocusable & IIdentifiable) {
-    //work up from child, checking for eventHAndler for this.eventHandlers['onFocusedChildChange']), and notify each until parent is this
-    const ownner = (child as IHosannaView<ViewState>).viewOwner;
-    if (!ownner) {
+  private notifyParentsFocusedChildChange(child: IFocusable) {
+    const childView = child as IHosannaView<ViewState>;
+    if (!childView.viewOwner) {
       return;
     }
     const event: FocusChildChangeEvent = {
       type: 'focusedChildChange',
-      view: child as IHosannaView<ViewState>,
-      focusTarget: child as IHosannaView<ViewState>,
+      view: childView,
+      focusTarget: childView,
       isOwner: false,
       focusSource: this.focusSource,
     }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let parent = child.parent as any;
-    while (parent) { // TODO - how far up should we go??... && parent !== ownner) {//} && parent.notifyOnFocusedChildChange) {
+    let parent = childView.parent;
+    while (parent) {
       parent._isInFocusChain = true;
+      if (!parent.notifyOnFocusedChildChange) {
+        throw missingFocusMethod('notifyOnFocusedChildChange');
+      }
       parent.notifyOnFocusedChildChange(event);
       if (event.preventDefault === true) {
         break;
       }
       event.view = parent;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      parent = parent?.parent as any;
+      parent = parent?.parent;
     }
     event.isOwner = true;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (child as any).viewOwner.notifyOnFocusedChildChange(event);
+    const owner = childView.viewOwner;
+    if (!owner.notifyOnFocusedChildChange) {
+      throw missingFocusMethod('notifyOnFocusedChildChange');
+    }
+    owner.notifyOnFocusedChildChange(event);
   }
 
   /**
@@ -598,8 +606,8 @@ export class FocusManager implements IFocusManager {
       return;
     }
 
-    const scene = GetGlobalAA().scene;
-    this.focusDebugGroup = scene.createChild('Group') as ISGNGroup;
+    const scene: ISGNScene = GetGlobalAA().scene;
+    this.focusDebugGroup = scene.createChild<ISGNGroup>('Group');
     this.focusDebugGroup.visible = false;
     this.focusDebugRect = this.focusDebugGroup.createChild('Rectangle') as ISGNRectangle;
     this.focusDebugRect.update({
@@ -642,7 +650,8 @@ export class FocusManager implements IFocusManager {
         this.nativeFocusedRenderer?.setFocus(false);
         this.nativeFocusedRenderer = undefined;
       }
-      GetGlobalAA().scene.setFocus(true);
+      const scene: ISGNScene = GetGlobalAA().scene;
+      scene.setFocus(true);
     }
   }
 

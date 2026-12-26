@@ -3,6 +3,7 @@ import { ISGROMessagePort, ISGROURLEvent } from '@hs-src/hosanna-bridge-core/brs
 import {
   AssetBundleAsset,
   AssetBundleEnsureArgs,
+  AssetBundleExtractionResult,
   AssetBundleFileSystem,
   AssetBundleManifest,
   AssetBundleManifestAsset,
@@ -329,7 +330,7 @@ export class AssetBundleTaskManager {
               this.reportManifestProgress('downloading', manifest, args.assets.length, active);
             }
           );
-        extraction.then(result => finish(
+        extraction.then((result: Partial<AssetBundleExtractionResult>) => finish(
           result.success ? undefined : result.error ?? 'ComponentLibrary extraction failed',
           result.verifiedFiles,
           result.workerCount

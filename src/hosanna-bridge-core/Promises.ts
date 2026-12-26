@@ -427,7 +427,7 @@ export class HsPromise<T> {
         return reject(new Error('Cannot call any() on empty array of promises'));
       }
 
-      const errors: any[] = [];
+      const errors: unknown[] = [];
       const rejectedTaskCounter = { rejectedTasks: 0 };
       const totalCount = values.length;
 
@@ -442,8 +442,8 @@ export class HsPromise<T> {
             rejectedTaskCounter.rejectedTasks += 1;
             if (rejectedTaskCounter.rejectedTasks === totalCount) {
               // All promises rejected - create AggregateError-like error
-              const aggregateError = new Error('All promises were rejected');
-              (aggregateError as any).errors = errors;
+              const aggregateError: Error & { errors?: unknown[] } = new Error('All promises were rejected');
+              aggregateError.errors = errors;
               reject(aggregateError);
             }
           }
