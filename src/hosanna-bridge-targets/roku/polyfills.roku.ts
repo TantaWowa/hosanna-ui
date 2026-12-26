@@ -1,6 +1,6 @@
 // hs:no-module
-/* eslint-disable @typescript-eslint/no-explicit-any */
-import { AsyncCommand, JsonData } from '../../hosanna-ui/async/AsyncApi';
+import type { ISGROURLEvent } from '../../hosanna-bridge-core/brs-api';
+import { AsyncCommand } from '../../hosanna-ui/async/AsyncApi';
 import { HsPromise } from '../../hosanna-bridge-core/Promises';
 import { AppUtils } from '../../hosanna-bridge-core/AppUtils';
 import { redactLogError, redactLogHeaders, redactLogString, redactLogUrl } from '../../hosanna-bridge-core/log-redaction';
@@ -49,19 +49,75 @@ function rewriteLocalhostUrlForRoku(urlString: string): string {
       console.info(`[RokuBridge] fetch() rewriting localhost URL to ${redactLogUrl(rewritten).substring(0, 80)}...`);
       return rewritten;
     }
-  } catch (e: any) {
+  } catch (e) {
     console.info(`[RokuBridge] fetch() could not resolve remoteDebug.host: ${redactLogError(e)}`);
   }
   return urlString;
+}
+
+interface RokuFetchHeaders extends Record<string, unknown> {
+  get?(name: string): unknown;
+  has?(name: string): boolean;
+  entries?(): [string, unknown][];
+}
+
+interface RokuFetchResponse {
+  ok: unknown;
+  status: number;
+  statusText: string;
+  headers: RokuFetchHeaders;
+  _jsonData?: unknown;
+  _textData?: unknown;
+  json(): unknown;
+  text(): string;
+}
+
+interface RokuFetchError {
+  number?: unknown;
+  message?: string;
+  responseCode?: number;
+  event?: Partial<ISGROURLEvent>;
+}
+
+function isRokuFetchRecord(value: unknown): value is Record<string, unknown> {
+  return value != null && typeof value === 'object';
+}
+
+function attachRokuFetchHeaderMethods(headers: RokuFetchHeaders): RokuFetchHeaders {
+  headers.get = (name: string) => {
+    const lowerName = name.toLowerCase();
+    for (const key in headers) {
+      if (String(key).toLowerCase() === lowerName) {
+        return headers[key];
+      }
+    }
+    return null;
+  };
+  headers.has = (name: string) => {
+    const lowerName = name.toLowerCase();
+    for (const key in headers) {
+      if (String(key).toLowerCase() === lowerName) {
+        return true;
+      }
+    }
+    return false;
+  };
+  headers.entries = () => {
+    const entries: [string, unknown][] = [];
+    for (const key in headers) {
+      entries.push([key, headers[key]]);
+    }
+    return entries;
+  };
+  return headers;
 }
 
 /**
  * Fetch implementation using dispatch(Http.Get/Post/etc) -> background task -> HsFetch -> roUrlTransfer.
  * This goes through the proper Roku SceneGraph-style architecture.
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-function fetch(url: string | Request, init?: RequestInit): HsPromise<Response> {
-  let urlString = typeof url === 'string' ? url : (url as Request).url;
+export function fetch(url: string | Request, init?: RequestInit): HsPromise<RokuFetchResponse> {
+  let urlString = typeof url === 'string' ? url : url.url;
   urlString = rewriteLocalhostUrlForRoku(urlString);
   const method = (init?.method || 'GET').toUpperCase();
   const headers = init?.headers as Record<string, string> || {};
@@ -106,14 +162,15 @@ function fetch(url: string | Request, init?: RequestInit): HsPromise<Response> {
 
 
   // Return the promise after transforming the response
-  return asyncCommand.promise!.then((response: any) => {
-    console.info(`[RokuBridge] fetch() completed: status=${response?.status}`);
+  return asyncCommand.promise!.then<RokuFetchResponse>((value) => {
+    const response: Record<string, unknown> = isRokuFetchRecord(value) ? value : {};
+    console.info(`[RokuBridge] fetch() completed: status=${response.status}`);
 
 
     // Safe, simple logging - avoid logging complex objects
     try {
-      const hasJson = response?.json !== undefined;
-      const hasText = response?.text !== undefined;
+      const hasJson = response.json !== undefined;
+      const hasText = response.text !== undefined;
       console.info(`[RokuBridge] hasJson=${hasJson}, hasText=${hasText}`);
 
       if (hasText) {
@@ -124,7 +181,7 @@ function fetch(url: string | Request, init?: RequestInit): HsPromise<Response> {
         }
       }
 
-      if (response?.headers) {
+      if (isRokuFetchRecord(response.headers)) {
         const ct = response.headers['content-type'] || response.headers['Content-Type'] || 'none';
         console.info(`[RokuBridge] Content-Type=${ct}`);
       }
@@ -132,7 +189,7 @@ function fetch(url: string | Request, init?: RequestInit): HsPromise<Response> {
       if (hasJson) {
         console.info(`[RokuBridge] json exists, type=${typeof response.json}`);
       }
-    } catch (logErr: any) {
+    } catch (logErr) {
       console.error(`[RokuBridge] Log error: ${redactLogError(logErr)}`);
 
     }
@@ -140,9 +197,9 @@ function fetch(url: string | Request, init?: RequestInit): HsPromise<Response> {
     // Create a Response-like object from HsFetchResponse
     // Avoid using Map/Object.entries on Roku - use plain object for headers
     // Guard against undefined/invalid response object on Roku
-    if (response == null) {
+    if (value == null) {
       console.warn('[RokuBridge] fetch() received null/undefined response');
-      const emptyResponse: any = {
+      return {
         ok: false,
         status: 0,
         statusText: 'No response',
@@ -152,56 +209,22 @@ function fetch(url: string | Request, init?: RequestInit): HsPromise<Response> {
         json: () => { throw new Error('No response data'); },
         text: () => '',
       };
-      return emptyResponse as unknown as Response;
     }
 
-    let headersObj: Record<string, string> = {};
+    let headersObj: Record<string, unknown> = {};
     try {
-      const headers: JsonData = (response != null && response.headers) ? response.headers : {};
-      for (const key in headers) {
-        if (Object.keys(headers).includes(key)) {
-          headersObj[key] = headers[key];
-        } else {
-          headersObj[key] = headers[key];
-        }
+      const sourceHeaders = isRokuFetchRecord(response.headers) ? response.headers : {};
+      for (const key in sourceHeaders) {
+        headersObj[key] = sourceHeaders[key];
       }
-    } catch (headerErr: any) {
+    } catch (headerErr) {
       console.error(`[RokuBridge] Header copy error: ${redactLogError(headerErr)}`);
-      headersObj = (response != null && response.headers) ? response.headers : {};
+      headersObj = isRokuFetchRecord(response.headers) ? response.headers : {};
     }
-
-    // Attach Map-like methods to headersObj for consistent interface across success/error paths
-    // This allows callers to use both headers['content-type'] and headers.get('content-type')
-    (headersObj as any).get = (name: string) => {
-      const lowerName = name.toLowerCase();
-      for (const key in headersObj) {
-        if (String(key).toLowerCase() === lowerName) {
-          return headersObj[key];
-        }
-      }
-      return null;
-    };
-    (headersObj as any).has = (name: string) => {
-      const lowerName = name.toLowerCase();
-      for (const key in headersObj) {
-        if (String(key).toLowerCase() === lowerName) {
-          return true;
-        }
-      }
-      return false;
-    };
-    (headersObj as any).entries = () => {
-      const entries: any[] = [];
-      for (const key in headersObj) {
-        entries.push([key, headersObj[key]]);
-      }
-      return entries;
-    };
 
     // Store parsed JSON and text in closure variables to avoid property/method name conflicts
-    // Use explicit null checks instead of optional chaining for Roku compatibility
-    const parsedJson = (response != null && response.json !== undefined) ? response.json : undefined;
-    const responseTextValue = (response != null && response.text !== undefined) ? response.text : undefined;
+    const parsedJson = response.json;
+    const responseTextValue = response.text;
 
     // Create json method as arrow function assigned to variable (Roku-compatible)
     // NOTE: On Roku, Promise doesn't exist - return values directly.
@@ -224,7 +247,7 @@ function fetch(url: string | Request, init?: RequestInit): HsPromise<Response> {
           const parsed = JSON.parse(textStr);
           console.info(`[RokuBridge] json() parse SUCCESS`);
           return parsed;
-        } catch (parseError: any) {
+        } catch (parseError) {
           const errMsg = redactLogError(parseError);
           console.info(`[RokuBridge] json() parse FAILED: ${errMsg}`);
           console.info(`[RokuBridge] json() failed text=${redactLogString(textStr)}`);
@@ -255,23 +278,23 @@ function fetch(url: string | Request, init?: RequestInit): HsPromise<Response> {
     // Callers should use _jsonData/_textData directly on Roku.
 
     // Safely extract response properties to avoid Roku "not DIM'd" errors
-    const safeStatus = (response != null && typeof response.status === 'number') ? response.status : 0;
-    const safeOk = (response != null && response.ok !== undefined) ? response.ok : (safeStatus >= 200 && safeStatus < 300);
-    const safeStatusText = (response != null && response.statusText) ? String(response.statusText) : '';
+    const safeStatus = typeof response.status === 'number' ? response.status : 0;
+    const safeOk = response.ok !== undefined ? response.ok : (safeStatus >= 200 && safeStatus < 300);
+    const safeStatusText = response.statusText ? String(response.statusText) : '';
 
-    const responseObj: any = {
+    return {
       ok: safeOk,
       status: safeStatus,
       statusText: safeStatusText,
-      headers: headersObj,
+      headers: attachRokuFetchHeaderMethods(headersObj),
       _jsonData: parsedJson,
       _textData: responseTextValue,
       json: jsonMethod,
       text: textMethod,
     };
-    return responseObj as unknown as Response;
-  }).catch((error: any) => {
-    const safeErrorMessage = redactLogError(error);
+  }).catch((reason: RokuFetchError | string | undefined) => {
+    const error = typeof reason === 'object' && reason != null ? reason : undefined;
+    const safeErrorMessage = redactLogError(reason);
     console.error(`[RokuBridge] fetch() ERROR :`, safeErrorMessage);
 
 
@@ -288,11 +311,11 @@ function fetch(url: string | Request, init?: RequestInit): HsPromise<Response> {
           if (responseText.length > 0) {
             console.info(`[RokuBridge] error responseText=${redactLogString(responseText).substring(0, 150)}`);
           }
-        } catch (e) {
+        } catch (_readError) {
           console.info(`[RokuBridge] Could not read error event text`);
         }
       }
-    } catch (logErr: any) {
+    } catch (logErr) {
       console.info(`[RokuBridge] Error logging failed: ${redactLogError(logErr)}`);
     }
 
@@ -306,43 +329,11 @@ function fetch(url: string | Request, init?: RequestInit): HsPromise<Response> {
       const responseHeaders = event.GetResponseHeaders ? event.GetResponseHeaders() : {};
 
       // Normalize headers to lowercase keys (matching HsFetch behavior)
-      const normalizedHeaders: Record<string, string> = {};
-      const respHeaders: JsonData = responseHeaders || {};
+      const normalizedHeaders: Record<string, unknown> = {};
+      const respHeaders: Record<string, string> = responseHeaders || {};
       for (const key in respHeaders) {
-        if (Object.keys(respHeaders).includes(key)) {
-          normalizedHeaders[String(key).toLowerCase()] = String(respHeaders[key]);
-        } else {
-          normalizedHeaders[String(key).toLowerCase()] = String(respHeaders[key]);
-        }
+        normalizedHeaders[String(key).toLowerCase()] = String(respHeaders[key]);
       }
-
-      // Attach Map-like methods to normalizedHeaders for consistent interface
-      // This allows callers to use both headers['content-type'] and headers.get('content-type')
-      (normalizedHeaders as any).get = (name: string) => {
-        const lowerName = name.toLowerCase();
-        for (const key in normalizedHeaders) {
-          if (String(key).toLowerCase() === lowerName) {
-            return normalizedHeaders[key];
-          }
-        }
-        return null;
-      };
-      (normalizedHeaders as any).has = (name: string) => {
-        const lowerName = name.toLowerCase();
-        for (const key in normalizedHeaders) {
-          if (String(key).toLowerCase() === lowerName) {
-            return true;
-          }
-        }
-        return false;
-      };
-      (normalizedHeaders as any).entries = () => {
-        const entries: any[] = [];
-        for (const key in normalizedHeaders) {
-          entries.push([key, normalizedHeaders[key]]);
-        }
-        return entries;
-      };
 
       // Create a Response-like object even for error status codes
       // This matches standard fetch() behavior where errors still return Response objects
@@ -351,7 +342,7 @@ function fetch(url: string | Request, init?: RequestInit): HsPromise<Response> {
         ok: false,
         status: responseCode,
         statusText: statusText,
-        headers: normalizedHeaders, // Use normalizedHeaders with attached methods (consistent with success path)
+        headers: attachRokuFetchHeaderMethods(normalizedHeaders),
         text: () => responseText,
         json: () => {
           if (responseText) {
@@ -363,17 +354,17 @@ function fetch(url: string | Request, init?: RequestInit): HsPromise<Response> {
           }
           throw new Error('No JSON data available');
         },
-      } as unknown as Response;
+      };
     }
 
     // For other errors (network failures, timeouts, etc.), create a generic error response
     // Standard fetch() would throw these, but we'll return an error Response for consistency
     // NOTE: On Roku, Promise doesn't exist - return values directly or throw errors.
-    const emptyHeaders: Record<string, string> = {};
+    const emptyHeaders: RokuFetchHeaders = {};
     // Attach Map-like methods for consistent interface
-    (emptyHeaders as any).get = () => null;
-    (emptyHeaders as any).has = () => false;
-    (emptyHeaders as any).entries = () => [];
+    emptyHeaders.get = () => null;
+    emptyHeaders.has = () => false;
+    emptyHeaders.entries = () => [];
     return {
       ok: false,
       status: 0,
@@ -381,9 +372,9 @@ function fetch(url: string | Request, init?: RequestInit): HsPromise<Response> {
       headers: emptyHeaders, // Use plain object with attached methods (consistent with success path)
       text: () => '',
       json: () => {
-        throw error || new Error('No JSON data available');
+        throw reason || new Error('No JSON data available');
       },
-    } as unknown as Response;
+    };
   });
 
 }

@@ -178,11 +178,12 @@ export class BaseHosannaDevice implements IHosannaDevice {
   }
 
   private canDecodeVideo(videoFormat: { Codec: string; Profile: string; Level?: string }): boolean {
-    return this.deviceInfo.CanDecodeVideo(videoFormat).result === true;
+    const support: boolean | { result?: unknown } = this.deviceInfo.CanDecodeVideo(videoFormat);
+    return typeof support !== 'boolean' && support.result === true;
   }
 
   private getDRMSupportInfo(): IDRMSupportInfo {
-    const drmInfo = this.deviceInfo.GetDrmInfoEx();
+    const drmInfo: IDRMSupportInfo = this.deviceInfo.GetDrmInfoEx();
     return {
       playready: drmInfo.playready,
       widevine: drmInfo.widevine,
