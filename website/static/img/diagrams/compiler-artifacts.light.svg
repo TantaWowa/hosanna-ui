@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 519" role="img" aria-labelledby="compiler-artifacts-title compiler-artifacts-desc">
+  <title id="compiler-artifacts-title">What a component loads from the package</title>
+  <desc id="compiler-artifacts-desc">For this bundled project the component references the generated bundle plus core, reflection and data scripts. The matching map serves debugging tools.</desc>
+  <metadata>{&quot;id&quot;:&quot;compiler-artifacts&quot;,&quot;output&quot;:&quot;compiler-artifacts&quot;,&quot;renderer&quot;:&quot;hierarchy&quot;,&quot;docs&quot;:[&quot;docs/tools-compiler-internals.md&quot;],&quot;sources&quot;:[&quot;docs/tools-compiler-internals.md&quot;,&quot;../hosanna-ui/templates/app/platforms/hsconfig-roku.json&quot;],&quot;reviewedBy&quot;:&quot;Compiler source, generated output and test record review&quot;,&quot;lastVerified&quot;:&quot;2026-12-26&quot;,&quot;sourceVersion&quot;:&quot;hosanna-ui@c2e9a347a821333c8a324449c4179829bb378dd8&quot;}</metadata>
+  <defs>
+    <marker id="compiler-artifacts-arrow-neutral" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9d76bc"/></marker>
+<marker id="compiler-artifacts-arrow-primary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#7d24d3"/></marker>
+<marker id="compiler-artifacts-arrow-secondary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#b52690"/></marker>
+<marker id="compiler-artifacts-arrow-info" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2367a5"/></marker>
+<marker id="compiler-artifacts-arrow-success" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#27724b"/></marker>
+<marker id="compiler-artifacts-arrow-warning" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8a5b00"/></marker>
+<marker id="compiler-artifacts-arrow-danger" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#a13245"/></marker>
+    <filter id="compiler-artifacts-shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#3622471f"/>
+    </filter>
+    <style>
+      text{font-family:Sora,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#21162c}
+      .diagram-title{font-size:30px;font-weight:700}
+      .diagram-title-compact{font-size:24px;font-weight:700}
+      .diagram-kicker{font-size:13px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;fill:#7d24d3}
+      .card-title{font-size:20px;font-weight:700}
+      .card-title-small{font-size:17px;font-weight:700}
+      .body{font-size:16px;font-weight:400;fill:#665c70}
+      .body-small{font-size:14px;font-weight:400;fill:#665c70}
+      .eyebrow{font-size:12px;font-weight:700;letter-spacing:1px;fill:#695d74}
+      .edge-label{font-size:13px;font-weight:600;fill:#665c70}
+      .lane-title{font-size:17px;font-weight:700}
+      .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;font-weight:500;fill:#21162c}
+    </style>
+  </defs>
+  <rect width="1200" height="519" rx="22" fill="#f8f6fb"/>
+  <rect x="1" y="1" width="1198" height="517" rx="21" fill="none" stroke="#d8c8e6" stroke-width="2"/>
+  <text class="diagram-kicker" x="48" y="42">HOSANNA UI · Hosanna Compiler</text>
+  <text class="diagram-title" x="48" y="79">What a component loads from the package</text>
+
+    <path d="M600 230 V263 H952 V292" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#compiler-artifacts-arrow-neutral)"/>
+
+
+    <path d="M600 230 V263 H600 V292" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#compiler-artifacts-arrow-neutral)"/>
+
+
+    <path d="M600 230 V263 H248 V292" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#compiler-artifacts-arrow-neutral)"/>
+
+
+    <g>
+      <rect x="435" y="112" width="330" height="114" rx="16" fill="#eee3f8" stroke="#7d24d3" stroke-width="2"/>
+      <rect x="435" y="112" width="7" height="114" rx="3.5" fill="#7d24d3"/>
+      <text class="card-title-small" x="457" y="141" text-anchor="start">SceneGraph XML</text>
+
+      <text class="body-small" x="457" y="169" text-anchor="start">Component script imports</text>
+    </g>
+
+    <g>
+      <rect x="83" y="300" width="330" height="114" rx="16" fill="#e1f2e8" stroke="#27724b" stroke-width="2"/>
+      <rect x="83" y="300" width="7" height="114" rx="3.5" fill="#27724b"/>
+      <text class="card-title-small" x="105" y="329" text-anchor="start">Application bundle</text>
+
+      <text class="body-small" x="105" y="357" text-anchor="start">Module getters</text>
+<text class="body-small" x="105" y="377" text-anchor="start">Translated functions</text>
+    </g>
+
+    <g>
+      <rect x="435" y="300" width="330" height="114" rx="16" fill="#e2f0fb" stroke="#2367a5" stroke-width="2"/>
+      <rect x="435" y="300" width="7" height="114" rx="3.5" fill="#2367a5"/>
+      <text class="card-title-small" x="457" y="329" text-anchor="start">Core runtime</text>
+
+      <text class="body-small" x="457" y="357" text-anchor="start">hs_bridge_core.brs</text>
+<text class="body-small" x="457" y="377" text-anchor="start">Shared operations</text>
+    </g>
+
+    <g>
+      <rect x="787" y="300" width="330" height="114" rx="16" fill="#f8e5f3" stroke="#b52690" stroke-width="2"/>
+      <rect x="787" y="300" width="7" height="114" rx="3.5" fill="#b52690"/>
+      <text class="card-title-small" x="809" y="329" text-anchor="start">Generated support</text>
+
+      <text class="body-small" x="809" y="357" text-anchor="start">Reflection and data scripts</text>
+<text class="body-small" x="809" y="377" text-anchor="start">for this project</text>
+    </g>
+
+      <g>
+        <rect x="48" y="442" width="1104" height="53" rx="14" fill="#e2f0fb" stroke="#2367a5" stroke-width="1.5"/>
+        <circle cx="68" cy="465" r="5" fill="#2367a5"/>
+        <text class="body-small" x="84" y="470" text-anchor="start">SceneGraph loads the scripts. Debugging tools read the .brs.map beside the matching .brs.</text>
+      </g>
+</svg>

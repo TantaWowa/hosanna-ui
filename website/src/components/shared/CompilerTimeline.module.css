@@ -1,0 +1,115 @@
+.chart {
+  --job-color: #a4c6f2;
+  --test-color: #1456a3;
+  --gate-color: #09794d;
+  margin: 1.5rem 0;
+  padding: clamp(0.8rem, 3vw, 1.5rem);
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 1rem;
+  background: var(--ifm-background-surface-color);
+  font-variant-numeric: tabular-nums;
+}
+
+:global([data-theme='dark']) .chart {
+  --job-color: #445e83;
+  --test-color: #8fc9ff;
+  --gate-color: #6ae9a9;
+}
+
+.selector, .label, .scale, .key, .key span, .heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.65rem;
+}
+
+.selector button {
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  min-height: 2.5rem;
+  padding: 0.3rem 0.65rem;
+  background: transparent;
+  border: 1px solid var(--ifm-color-emphasis-400);
+  border-radius: 0.55rem;
+  cursor: pointer;
+  color: inherit;
+}
+
+.selector button[aria-pressed='true'] {
+  background: var(--ifm-color-emphasis-900);
+  color: var(--ifm-color-emphasis-0);
+}
+
+.selector button:focus-visible {
+  outline: 3px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+}
+
+.heading, .label, .scale {
+  justify-content: space-between;
+}
+
+.heading {
+  margin: 1rem 0;
+}
+
+.heading strong {
+  font-size: 1.25rem;
+}
+
+.label, .key, .heading span {
+  font-size: 0.85rem;
+}
+
+.scale {
+  color: var(--ifm-color-emphasis-700);
+  font-size: 0.75rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--ifm-color-emphasis-300);
+}
+
+.row {
+  margin: 0.7rem 0;
+}
+
+.track {
+  position: relative;
+  background: var(--ifm-color-emphasis-100);
+  height: 1rem;
+  margin-top: 0.25rem;
+  border-radius: 0.25rem;
+}
+
+.track span {
+  position: absolute;
+  inset-block: 0;
+  border-radius: 0.2rem;
+}
+
+.job {
+  background: var(--job-color);
+}
+
+.test {
+  background: var(--test-color);
+}
+
+.gate {
+  background: var(--gate-color);
+}
+
+.key {
+  margin-top: 1.2rem;
+  gap: 0.5rem 1rem;
+}
+
+.key span {
+  gap: 0.35rem;
+}
+
+.key i {
+  height: 0.75rem;
+  width: 0.75rem;
+  border-radius: 0.15rem;
+}

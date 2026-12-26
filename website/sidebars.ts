@@ -346,7 +346,14 @@ const sidebars: SidebarsConfig = {
         label: 'Hosanna Compiler',
         collapsible: true,
         link: { type: 'doc', id: 'tools-transpiler' },
-        items: ['tools-compiler-internals', 'tools-compiler-testing'],
+        items: [
+          'tools-compiler-internals',
+          'tools-compiler-output',
+          'tools-compiler-language',
+          'tools-compiler-incremental',
+          'tools-compiler-testing',
+          'tools-compiler-test-speed',
+        ],
       },
       {
         type: 'category',
