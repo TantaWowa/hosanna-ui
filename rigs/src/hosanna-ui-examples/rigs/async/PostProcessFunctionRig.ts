@@ -123,9 +123,9 @@ export class PostProcessFunctionRigView extends BaseExampleScreenView<PostProces
         if (response.ok && response.json) {
           this.resultWithPromise = response.json as JsonData;
           // Extract first post title as example
-          const posts = Array.isArray(response.json) ? response.json : [response.json];
-          if (posts.length > 0 && posts[0].title) {
-            console.info('[PostProcessFunctionRig] Processed post title:', posts[0].title);
+          const first: unknown = Array.isArray(response.json) ? response.json[0] : response.json;
+          if (first && typeof first === 'object' && !Array.isArray(first) && 'title' in first && first.title) {
+            console.info('[PostProcessFunctionRig] Processed post title:', first.title);
           }
         }
       })

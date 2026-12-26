@@ -56,7 +56,7 @@ export class SolidCounterRigView extends BaseExampleScreenView<SolidCounterRigSt
         ...screen,
         report: event => this.record(event),
         // The Task outlives the Solid screen. Only its original host may count the result.
-        load: count => new Promise<string>((resolveTitle: (title: string) => void, reject: (reason?: unknown) => void) => {
+        load: (count: number) => new Promise<string>((resolveTitle: (title: string) => void, reject: (reason?: unknown) => void) => {
           const generation = this.generation;
           const command = count > 1 ? TaskIdRigCommands.Wait3Seconds : TaskIdRigCommands.GetTaskId;
           this.dispatch<{ taskId: string }>(command).then(result => {

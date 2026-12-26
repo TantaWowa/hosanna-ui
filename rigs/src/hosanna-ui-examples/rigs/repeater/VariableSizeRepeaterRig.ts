@@ -139,7 +139,7 @@ export class VariableSizeRepeaterRigView extends BaseExampleScreenView<VariableS
           }
           return item.size;
         })
-        .getView((item: JsonData, index: number) =>
+        .getView((item: Partial<ISimpleItem>, index: number) =>
           Group([
             Rectangle({
               color: '#ff0000',

@@ -18,7 +18,7 @@ import { BaseExampleScreenView } from '../BaseExampleScreen';
 
 @view('DynamicallyAddedComplexDynamicViewRig')
 export class DynamicallyAddedComplexDynamicViewRigView extends BaseExampleScreenView<DynamicallyAddedComplexDynamicViewRigState> {
-  @state items: string[] = [];
+  @state items: { t: string; i: number }[] = [];
   @state isShowingGroup = false;
 
   protected override getViews(): ViewStruct<ViewState>[] {
@@ -31,11 +31,9 @@ export class DynamicallyAddedComplexDynamicViewRigView extends BaseExampleScreen
       (this.isShowingGroup ?
         VGroup([HGroup([
           Button({ text: 'Show 5 items' })
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            .onClick(() => this.items = this.createItem(5) as any),
+            .onClick(() => this.items = this.createItem(5)),
           Button({ text: 'Show 10 items' })
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            .onClick(() => this.items = this.createItem(10) as any)
+            .onClick(() => this.items = this.createItem(10))
         ]),
         this.createGrid()
         ])
@@ -50,13 +48,12 @@ export class DynamicallyAddedComplexDynamicViewRigView extends BaseExampleScreen
 
   private createGrid() {
     return GridGroup(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      this.items.map((item: any) => Button({ text: item.t }))
+      this.items.map(item => Button({ text: item.t }))
     )
   }
 
   private createItem(count: number) {
-    const items = [];
+    const items: { t: string; i: number }[] = [];
     for (let i = 0; i < count; i++) {
       this.viewId++;
       items.push({ t: `I ${i + 1} ${this.viewId}`, i: this.viewId });

@@ -172,13 +172,14 @@ function registerViewFragmentCallbacks() {
     console.info(`Fragment ${fragment.id} data changed with data:`, data);
   });
   viewFragmentProvider.registerViewFragmentCallback<ISpecificViewFragmentCallbackHandler>(ViewFragmentCallbackType.OnSpecificViewDataChange, 'getProgressWidth', (content, child, field, args) => {
-    const fullWidth = args[0] as unknown as number;
+    const fullWidth = args[0];
     const progress = content.progress;
+    if (typeof fullWidth !== 'number' || typeof progress !== 'number') return undefined;
     console.info(`Data SPECIFICALLY changed with data:`, child.id, field, args, fullWidth * progress);
     return fullWidth * progress;
   });
   viewFragmentProvider.registerViewFragmentCallback<ISpecificViewFragmentCallbackHandler>(ViewFragmentCallbackType.OnSpecificViewDataChange, 'getProgressHeight', (content, child, field, args) => {
-    const height = args[0] as unknown as number;
+    const height = args[0];
     console.info(`Data SPECIFICALLY changed with data:`, child.id, field, args, height);
     return height;
   });
