@@ -49,6 +49,49 @@ describe('opt-in Solid screen generation', () => {
     expect(readFileSync(component, 'utf8')).toContain('Changed');
   });
 
+  it('keeps checked prop, callback and signal values after erasing SDK types', () => {
+    writeFileSync(entry, `import { createContext, createResource, createSignal, useContext, type Component } from '@roku-sdk/solid';
+      interface Item { title: string }
+      interface Props {
+        item: Item;
+        load: (count: number) => Promise<string>;
+        listen: (run: (item: Item, index: number) => string) => void;
+      }
+      const source = createContext<{ name: string; format: (name: string) => string }>();
+      export const Counter: Component<Props> = props => {
+        const context = useContext(source)!;
+        const name = context.format(context.name);
+        const [count] = createSignal(1);
+        const [title] = createResource(() => props.load(count()));
+        props.listen((item, index) => item.title + (index + count()));
+        return <label text={name + props.item.title + title()} />;
+      };`);
+    generate();
+    const runtime = readFileSync(join(out, 'runtime/solid/Counter.ts'), 'utf8');
+    expect(runtime).toContain('hsInvoke<number>(count, [])');
+    expect(runtime).toMatch(/hsRead<\{\s*title: string;\s*\}>\(props, "item"\).title/);
+    expect(runtime).toMatch(/item: \{\s*title: string;\s*\}, index: number/);
+    expect(runtime).toMatch(/useContext<\{\s*name: string;\s*format: \(name: string\) => string;\s*\}>\(source\)/);
+    expect(runtime).not.toMatch(/@roku-sdk|\bawait\b|\bas any\b/);
+    const report = JSON.parse(readFileSync(join(out, 'solid/solid-project.json'), 'utf8'));
+    expect(report.transpileOptions).toEqual({});
+  });
+
+  it('preserves nullable, quoted and deliberately dynamic fields in the checked screen', () => {
+    writeFileSync(entry, `interface Row { 'short-title': string; count: number | null; data: any }
+      export function Counter(props: { row: Row; label?: string }) {
+        const title = props.row['short-title'] + props.row.count + props.row.data.name;
+        return <label text={props.label ?? title} />;
+      }`);
+    generate();
+    const runtime = readFileSync(join(out, 'runtime/solid/Counter.ts'), 'utf8');
+    expect(runtime).toContain('"short-title": string;');
+    expect(runtime).toContain('count: number | null;');
+    expect(runtime).toContain('data: any;');
+    expect(runtime).toContain('hsRead<string | undefined>(props, "label")');
+    expect(runtime).not.toContain('data: unknown');
+  });
+
   it('allows typed resources and app timers without an anchor, global scope or standalone queue', () => {
     writeFileSync(entry, `let mounts = 0;
       export const Counter: Component<{ load: () => Promise<string> }> = props => {

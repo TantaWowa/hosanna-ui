@@ -68,7 +68,7 @@ describe('installed Solid extensions', () => {
     const implementation = runtime(module);
     expect(implementation).toContain('from "@hs-src/hosanna-solid/host"');
     expect(implementation).toContain('onCleanup(');
-    expect(implementation).toContain('hsRead<any>(props, "seconds")');
+    expect(implementation).toContain('hsRead<number>(props, "seconds")');
     expect(implementation).not.toContain('@roku-sdk/');
     const manifest = readFileSync(join(output, 'solid/solid-project.json'), 'utf8');
     expect(manifest).toContain(module + '.tsx');
@@ -288,7 +288,8 @@ export function Counter() {
     expect(code).toContain('hsView(CollectionView');
     expect(code).toContain('hsView(Shelf');
     expect(code).toContain('hsView(Grid');
-    expect(code).toContain('hsRead<any>(props, "item").title');
+    expect(code).toMatch(/hsRead<\{\s*id: string;\s*title: string;\s*\}>\(props, "item"\).title/);
+    expect(code).toMatch(/entry: \{\s*item: \{\s*id: string;\s*title: string;/);
     expect(code).toContain('list["selected"]()');
     expect(code).toContain('list["focused"]()');
     writeFileSync(entry, app.replace('columns={4}', 'columns="four"'));
@@ -431,7 +432,7 @@ export function Counter() {
     expect(code).toContain('hsView(Tab,');
     expect(code).toContain('hsView(NavController');
     expect(code).toContain('hsInvoke<any>(navigate, [])');
-    expect(code).toContain('hsInvoke<any>(open, [');
+    expect(code).toContain('hsInvoke<void>(open, [');
     expect(code).toContain('hsInvoke<any>(useTabs, [])');
     expect(code).toContain('nav["push"](');
     expect(code).toContain('nav["pop"]()');

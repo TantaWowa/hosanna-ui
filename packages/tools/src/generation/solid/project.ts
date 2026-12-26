@@ -181,6 +181,7 @@ export function generateSolidProject(entry: string, outDir: string, mode: 'proje
   }
   const canonicalDir = fs.realpathSync(sourceDir);
   const inputs = new Map<string, ts.SourceFile>();
+  const sourceMaps = new Map<string, string>();
   const anchors: Anchor[] = [];
   const owners = new Map<string, SolidExtension>();
   function inputName(file: string) {
@@ -238,13 +239,14 @@ export function generateSolidProject(entry: string, outDir: string, mode: 'proje
       fileName: file.replace(/\.json$/, '.ts'), reportDiagnostics: true,
       transformers: { before: [preserveValues, remember], after: [restore] }, compilerOptions: {
         jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ESNext,
-        removeComments: true, useDefineForClassFields: false,
+        removeComments: true, useDefineForClassFields: false, sourceMap: screen,
       },
     });
     if (result.diagnostics?.length) throw new Error(file + ': ' + ts.flattenDiagnosticMessageText(result.diagnostics[0].messageText, '\n'));
     const source = ts.createSourceFile(file, result.outputText,
       ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     inputs.set(file, source);
+    if (result.sourceMapText) sourceMaps.set(file, result.sourceMapText);
     if (!screen) anchors.push(...anchorsOf(source, moduleId(file)));
     for (const stmt of source.statements) {
       if (!ts.isImportDeclaration(stmt) && !ts.isExportDeclaration(stmt)) continue;
@@ -324,7 +326,7 @@ export function generateSolidProject(entry: string, outDir: string, mode: 'proje
       const target = extensions.get(spec)?.entry ?? resolveInput(path.resolve(path.dirname(file), spec));
       return { name: 'hsExport_' + moduleId(target).replace(/\W/g, '_'),
         path: './' + path.relative(path.dirname(module), moduleId(target)).replaceAll('\\', '/') };
-    }, protectBoot, file === root, methods, screen, extensions);
+    }, protectBoot, file === root, methods, screen, extensions, checked?.values(source, sourceMaps.get(file)));
     generated.push({ name: (screen ? 'runtime/solid/' : 'app/') + module + '.ts', contents: body, signature: screen ? screenMarker : marker });
     for (const anchor of local) {
       const name = anchor.name;
