@@ -555,6 +555,21 @@ describe('remote-debug-api', () => {
     });
   });
 
+  it('marks a field dirty even when the view manager lacks layout invalidation', () => {
+    const view = {
+      state: { visible: false },
+      viewManager: { invalidateViewState: vi.fn() },
+      makeDirty: vi.fn(),
+      setState: vi.fn(),
+      render: vi.fn(),
+    };
+
+    expect(safe_set_path('state', 'visible', true, view)?.isOk).toBe(true);
+    expect(view.viewManager.invalidateViewState).toHaveBeenCalledWith(view);
+    expect(view.makeDirty).toHaveBeenCalledWith('visible');
+    expect(view.setState).toHaveBeenCalledWith({ visible: true });
+  });
+
   // =========================================================================
   // triggerViewUpdates – Layout field handling (translation, width, height)
   // When updating layout-sensitive fields like translation, width, or height,

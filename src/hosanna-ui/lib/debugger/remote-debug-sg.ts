@@ -1,6 +1,6 @@
 
 import { ISGNNode, ISGNScene } from '@hs-src/hosanna-bridge-targets/common/sg-api';
-import type { IIdentifiable, roLongInteger } from '@hs-src/hosanna-bridge-core/brs-api';
+import type { IHsIdentifiable, IIdentifiable, roLongInteger } from '@hs-src/hosanna-bridge-core/brs-api';
 import type { ISGNGroup } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { JsonData } from '../../async/AsyncApi';
 import { BaseView } from '../../views/lib/BaseView';
@@ -33,21 +33,17 @@ interface IBoundViewStub {
   constructor?: { name?: string };
 }
 
-interface IIdentifiableLike {
-  id?: string;
-  _hid?: string;
-}
+type DebugNode = ISGNNode & IHsIdentifiable;
 
 // ===============================
 // Node accessors
 // ===============================
 
-export function getNodeId(node: ISGNNode | undefined): string {
+export function getNodeId(node: DebugNode | undefined): string {
   // console.debug('[remote-debug-sg] getNodeId', { hasNode: node != undefined });
   if (node == undefined) return '';
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const hid = (node as any)._hid;
+    const hid = node._hid;
     if (hid != undefined && hid !== '') return hid;
     const id = node.id;
     return id != undefined ? String(id) : '';
@@ -149,7 +145,7 @@ function convertHexToIntColor(value: unknown): unknown {
 // SG tree serialization
 // ===============================
 
-function serializeSGNodeTree(node: ISGNNode): JsonData {
+function serializeSGNodeTree(node: DebugNode): JsonData {
   let parentId = '';
   let sgNodeHid = '';
   let sgNodeId = '';
@@ -157,11 +153,10 @@ function serializeSGNodeTree(node: ISGNNode): JsonData {
   let isComposite = false;
 
   try {
-    const parent = node.getParent();
+    const parent: DebugNode | undefined = node.getParent();
     parentId = parent != undefined ? getNodeId(parent) : '';
     // Get SG node's _hid (debugger ID like "dbg_123")
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    sgNodeHid = String((node as any)._hid || '');
+    sgNodeHid = String(node._hid || '');
     // Get SG node's id (Hosanna view's hid, set by BaseView: renderer.id = this._hid)
     sgNodeId = String(node.id || '');
     nodeLabel = node.subtype();
@@ -202,11 +197,10 @@ function serializeSGNodeTree(node: ISGNNode): JsonData {
   const seenChildRefs = new Set<ISGNNode>();
   const seenSiblingHids = new Set<string>();
 
-  const tryAppendSerializedChild = (child: ISGNNode | undefined): void => {
+  const tryAppendSerializedChild = (child: DebugNode | undefined): void => {
     if (!child) return;
     if (seenChildRefs.has(child)) return;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const hid = String((child as any)._hid || child.id || '');
+    const hid = String(child._hid || child.id || '');
     if (hid !== '' && seenSiblingHids.has(hid)) return;
     seenChildRefs.add(child);
     if (hid !== '') seenSiblingHids.add(hid);
@@ -249,13 +243,12 @@ function serializeSGNodeTree(node: ISGNNode): JsonData {
   return nodeData;
 }
 
-function serializeSGNode(node: ISGNNode, isShort: boolean = false): JsonData {
-  const parent = node.getParent();
+function serializeSGNode(node: DebugNode, isShort: boolean = false): JsonData {
+  const parent: DebugNode | undefined = node.getParent();
   const parentId = getNodeId(parent);
-  const parentHid = parent != undefined ? (getNodeId(parent) || (parent as IIdentifiableLike)._hid || parent.id || '') : '';
+  const parentHid = parent != undefined ? (getNodeId(parent) || parent._hid || parent.id || '') : '';
   const nodeId = getNodeId(node) || node.id || 'no-id';
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const nodeHid = String((node as any)._hid ?? nodeId);
+  const nodeHid = String(node._hid ?? nodeId);
 
   const nodeData: JsonData = {
     id: nodeId,
@@ -271,8 +264,8 @@ function serializeSGNode(node: ISGNNode, isShort: boolean = false): JsonData {
       ? (rawChildren.filter((child) => !!child) as ISGNNode[])
       : [];
     const seenHids = new Set<string>();
-    const uniqueChildren = children.filter((child: ISGNNode) => {
-      const hid = getNodeId(child) || (child as IIdentifiableLike)._hid || child.id || '';
+    const uniqueChildren = children.filter((child: DebugNode) => {
+      const hid = getNodeId(child) || child._hid || child.id || '';
       if (!hid) return true;
       if (seenHids.has(hid)) return false;
       seenHids.add(hid);
@@ -350,7 +343,7 @@ function serializeSGNode(node: ISGNNode, isShort: boolean = false): JsonData {
 
   if (node.getChildCount()) {
     for (let i = 0; i < node.getChildCount(); i++) {
-      const child = node.getChild(i);
+      const child: DebugNode | undefined = node.getChild(i);
       (result.children as JsonData[]).push({ id: child?.id });
     }
   }
@@ -567,18 +560,17 @@ export function highlightSGElementById(node?: ISGNGroup): void {
 // getSGNodeData / getCorrectSGNodeData
 // ===============================
 
-export function getSGNodeData(node: ISGNNode): JsonData {
-  const parent = node.getParent();
+export function getSGNodeData(node: DebugNode): JsonData {
+  const parent: DebugNode | undefined = node.getParent();
   const parentId = getNodeId(parent);
-  const parentHid = parent != undefined ? (getNodeId(parent) || (parent as IIdentifiableLike)._hid || parent.id || '') : '';
+  const parentHid = parent != undefined ? (getNodeId(parent) || parent._hid || parent.id || '') : '';
 
   const nodeSubtype = node.subtype();
 
   const bv = getNodeBoundView(node);
   const nodeData: JsonData = {
     id: getNodeId(node) || node.id,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    _hid: (node as any)._hid ?? getNodeId(node),
+    _hid: node._hid ?? getNodeId(node),
     parentId,
     parentHid: parentHid || parentId,
     children: [] as JsonData[],
@@ -608,12 +600,11 @@ export function getSGNodeData(node: ISGNNode): JsonData {
   const children: JsonData[] = [];
   if (node.getChildCount && node.getChildCount()) {
     for (let i = 0; i < node.getChildCount(); i++) {
-      const child = node.getChild(i);
+      const child: DebugNode | undefined = node.getChild(i);
       if (child) {
         children.push({
           id: getNodeId(child) || child.id,
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          _hid: (child as any)._hid ?? getNodeId(child),
+          _hid: child._hid ?? getNodeId(child),
         } as JsonData);
       }
     }

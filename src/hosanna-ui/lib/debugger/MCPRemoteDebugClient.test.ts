@@ -136,6 +136,35 @@ describe('MCPRemoteDebugClient', () => {
     client.configure(mockApp);
   });
 
+  it('traces only changed fields and restores the original receiver when disabled', () => {
+    const root = mockApp.rootView;
+    if (!root) throw new Error('Missing root view');
+    const state = { visible: true };
+    const setField = vi.fn();
+    Object.assign(root, { state, setField });
+    const sent = vi.fn();
+    class TraceClient extends MCPRemoteDebugClient {
+      protected override send = sent;
+    }
+    const tracing = new TraceClient();
+    tracing.configure(mockApp);
+    tracing.processRemoteDebugCommand({
+      command: RemoteDebugCommand.SetRenderTracing,
+      message: { enabled: true, watch_hids: ['root-view'] },
+    });
+    root.setField('visible', true);
+    root.setField('visible', false);
+    tracing.processRemoteDebugCommand({ command: RemoteDebugCommand.GetRenderTrace });
+    expect(JSON.parse(sent.mock.lastCall?.[0].message).mutations).toEqual([
+      expect.objectContaining({ viewHid: 'root-view', property: 'visible', oldValue: true, newValue: false }),
+    ]);
+    tracing.processRemoteDebugCommand({ command: RemoteDebugCommand.SetRenderTracing, message: { enabled: false } });
+    root.setField('visible', false);
+    tracing.processRemoteDebugCommand({ command: RemoteDebugCommand.GetRenderTrace });
+    expect(JSON.parse(sent.mock.lastCall?.[0].message).mutations).toHaveLength(1);
+    expect(setField.mock.contexts).toEqual([root, root, root]);
+  });
+
   it('includes command id on outbound debug responses when command has id', () => {
     (client as any).isConnected = true;
     (client as any).wsClient = mockWebSocketClient;

@@ -4,7 +4,7 @@ import { mockPlatformModules } from './test-utils';
 mockPlatformModules();
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { printCVTree, type IAppDebugContext, type IPrintTreeOptions } from './app-debug-utils';
+import { printCVTree, showFocusedHSNode, showFocusedSGNode, type IAppDebugContext, type IPrintTreeOptions } from './app-debug-utils';
 import { CollectionViewView } from '@hs-src/hosanna-list/CollectionView';
 import { BaseView } from '../views/lib/BaseView';
 import { ViewState } from '../views/lib/view-api';
@@ -23,7 +23,7 @@ vi.mock('./debugger/remote-debug-utils', () => ({
 
 declare function GetGlobalAA(): { __hs_container?: { app?: IAppDebugContext; viewManager?: { rootView?: BaseView<ViewState> } } } | undefined;
 
-describe('printCVTree', () => {
+describe('app debug utilities', () => {
   let consoleInfoSpy: ReturnType<typeof vi.spyOn>;
   let consoleWarnSpy: ReturnType<typeof vi.spyOn>;
   let mockApp: IAppDebugContext;
@@ -57,6 +57,30 @@ describe('printCVTree', () => {
     } as unknown as CollectionViewView;
 
     mockGetDebuggerHid.mockImplementation((v: any) => v?._hid ?? v?.id);
+  });
+
+  it('logs view dimensions and uses its renderer before the scene focus fallback', () => {
+    const renderer = {
+      id: 'poster', subtype: () => 'Poster', translation: [8, 12], width: 100, height: 60,
+      opacity: 0.5, visible: true, boundView: { _hid: 'poster-view' },
+    };
+    Object.assign(mockApp.scene, { focusedChild: { id: 'fallback', subtype: () => 'Group' } });
+    Object.assign(mockRootView, { renderer, calculatedWidth: 100, calculatedHeight: 60, visible: true, opacity: 0.5 });
+    mockApp.focusManager.focusedView = mockRootView;
+
+    expect(JSON.parse(showFocusedHSNode(mockApp).split('\n')[1])).toMatchObject({
+      _hid: 'root-hid', calculatedWidth: 100, calculatedHeight: 60, visible: true, opacity: 0.5,
+    });
+    expect(JSON.parse(showFocusedSGNode(mockApp).split('\n')[1])).toEqual({
+      id: 'poster', subtype: 'Poster', width: 100, height: 60, visible: true, opacity: 0.5,
+      translation: [8, 12], boundViewHid: 'poster-view',
+    });
+
+    mockApp.focusManager.focusedView = undefined;
+    expect(showFocusedHSNode(mockApp)).toContain('No focused Hosanna view');
+    expect(JSON.parse(showFocusedSGNode(mockApp).split('\n')[1])).toEqual({
+      id: 'fallback', subtype: 'Group', width: 0, height: 0, visible: false, opacity: 1, translation: [0, 0],
+    });
   });
 
   describe('when root CollectionView is provided', () => {
