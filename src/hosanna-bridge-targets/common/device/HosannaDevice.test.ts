@@ -729,6 +729,21 @@ describe('BaseHosannaDevice', () => {
       expect(canDecodeVideo({ Codec: 'vp9', Profile: 'profile 0' })).toBe(false);
     });
 
+    it('requires an explicit true result and preserves both native and emulated DRM values', () => {
+      const playready = { version: '4.0', multikey: true };
+      mockDeviceInfo.CanDecodeVideo.mockReturnValueOnce(true).mockReturnValueOnce({ result: 1 });
+      mockDeviceInfo.GetDrmInfoEx.mockReturnValue({ playready, widevine: false, other: true });
+
+      device.configure();
+
+      expect(sharedHosannaDevicePlaybackInfo.fourKSupportInfo).toMatchObject({
+        canDecode4KHEVC: false,
+        canDecode4KVP9: false,
+      });
+      expect(sharedHosannaDevicePlaybackInfo.drmSupportInfo).toEqual({ playready, widevine: false });
+      expect(sharedHosannaDevicePlaybackInfo.drmSupportInfo.playready).toBe(playready);
+    });
+
     it('getFourKSupportInfo aggregates fields from helpers', () => {
       mockDeviceInfo.GetSupportedGraphicsResolutions.mockReturnValue([{ width: 1920, height: 1080 }, { width: 3840, height: 2160 }]);
       mockDeviceInfo.GetVideoMode.mockReturnValue('2160p60');
