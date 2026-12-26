@@ -34,7 +34,8 @@ import {
 /** Wrapped handler method (web-only MCP tracing). */
 type TracedHandlerFn = (...args: unknown[]) => unknown;
 /** Bound getSubView from a view instance. */
-type BoundGetSubView = BaseView<ViewState>['getSubView'];
+type BoundGetSubView = <T extends IHosannaView<ViewState>>(id: string, deep?: boolean) => T | undefined;
+type BoundSetField = <K extends keyof ViewState>(field: K, value: ViewState[K]) => void;
 
 function resolveSafeReloadUrl(value: unknown): string | undefined {
   if (typeof value !== 'string' || value.trim().length === 0) return undefined;
@@ -801,7 +802,7 @@ export class MCPRemoteDebugClient extends RemoteDebugClient {
   /** Timestamp when tracing started (for duration calculation) */
   private renderTraceStart = 0;
 
-  private originalSetStateMethods = new Map<string, BaseView<ViewState>['setField']>();
+  private originalSetStateMethods = new Map<string, BoundSetField>();
   private tracedViews = new Map<string, BaseView<ViewState>>();
 
   /**
