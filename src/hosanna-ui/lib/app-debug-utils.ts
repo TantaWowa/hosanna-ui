@@ -1,5 +1,4 @@
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * App Debug Utilities
  *
@@ -9,15 +8,15 @@
 
 import { BaseView } from '../views/lib/BaseView';
 import { ViewState } from '../views/lib/view-api';
-import { ISGNGroup, ISGNScene } from '@hs-src/hosanna-bridge-targets/common/sg-api';
-import type { IFocusManager } from '@hs-src/hosanna-bridge-lib/IFocusManager';
+import { ISGNGroup, ISGNNode, ISGNScene } from '@hs-src/hosanna-bridge-targets/common/sg-api';
+import type { IFocusable, IFocusManager } from '@hs-src/hosanna-bridge-lib/IFocusManager';
 import { IViewManager } from './IViewManager';
 import { INodePool } from './NodePool';
 import { IInstancePool } from '../hosanna-api';
 import { printViewHierarchy, printSGNodeHierarchy } from './debugger/view-hierarchy-debug';
 import { getSubViewByHid } from './debugger/remote-debug-hs';
 import { findViewByHidInCollectionView, findCollectionViewInstances } from './debugger/remote-debug-cv';
-import { findSGNodeByIdOrHid } from './debugger/remote-debug-sg';
+import { findSGNodeByIdOrHid, getNodeBoundView } from './debugger/remote-debug-sg';
 import { DialogManagerView } from '../views/dialogs/DialogManager';
 import { CollectionViewView } from '@hs-src/hosanna-list/CollectionView';
 import { BaseCollectionViewRow } from '@hs-src/hosanna-list/BaseCollectionViewRow';
@@ -48,27 +47,31 @@ export interface IAppDebugContext {
   isLoopRunning?: boolean;
 }
 
+type FocusedView = IFocusable & Partial<Pick<BaseView<ViewState>,
+  'visible' | 'opacity' | 'calculatedWidth' | 'calculatedHeight' | 'renderer'
+>>;
+type FocusedNode = ISGNNode & Partial<ISGNGroup> & { _hid?: string; width?: number; height?: number };
+
 /**
  * Shows info about the currently focused Hosanna view.
  * Logs id, _hid, constructor name, and basic properties.
  */
 export function showFocusedHSNode(app: IAppDebugContext): string {
-  const view = app.focusManager.focusedView as BaseView<ViewState> | undefined;
+  const view: FocusedView | undefined = app.focusManager.focusedView;
   if (!view) {
     const msg = '[App Debug] No focused Hosanna view.';
     console.info(msg);
     return msg;
   }
-  const viewAny = view as any;
   // Coerce to primitives for Roku - JSON.stringify throws "Syntax Error" on native types (roInt, etc.)
   const info = {
     id: String(view.id ?? ''),
     _hid: String(view._hid ?? ''),
     type: String(view.constructor?.name || 'UnknownView'),
     visible: Boolean(view.visible),
-    opacity: Number(viewAny.opacity) || 1,
-    calculatedWidth: Number(viewAny.calculatedWidth) || 0,
-    calculatedHeight: Number(viewAny.calculatedHeight) || 0,
+    opacity: Number(view.opacity) || 1,
+    calculatedWidth: Number(view.calculatedWidth) || 0,
+    calculatedHeight: Number(view.calculatedHeight) || 0,
     canReceiveFocus: Boolean(view.canReceiveFocus),
     isFocused: Boolean(view.isFocused),
   };
@@ -84,15 +87,8 @@ export function showFocusedHSNode(app: IAppDebugContext): string {
  * On Roku, scene.focusedChild may also indicate the native-focused SG node.
  */
 export function showFocusedSGNode(app: IAppDebugContext): string {
-  const view = app.focusManager.focusedView as BaseView<ViewState> | undefined;
-  let node: ISGNGroup | undefined = view ? (view as any).renderer : undefined;
-
-  if (!node) {
-    const sceneAny = app.scene as any;
-    if (sceneAny?.focusedChild != null) {
-      node = sceneAny.focusedChild as ISGNGroup;
-    }
-  }
+  const view: FocusedView | undefined = app.focusManager.focusedView;
+  const node: FocusedNode | undefined = view?.renderer ?? app.scene?.focusedChild;
 
   if (!node) {
     const msg = '[App Debug] No focused SG node (focused view has no renderer and scene has no focusedChild).';
@@ -102,16 +98,16 @@ export function showFocusedSGNode(app: IAppDebugContext): string {
 
   const subtypeVal = node.subtype();
   const trans = node.translation;
-  const bv = node.boundView as { _hid?: string } | undefined;
+  const bv = getNodeBoundView(node);
   const info = {
-    id: String(node.id ?? (node as any)._hid ?? 'no-id'),
+    id: String(node.id ?? node._hid ?? 'no-id'),
     subtype: String(subtypeVal),
     visible: Boolean(node.visible),
     opacity: Number(node.opacity) || 1,
-    width: Number((node as any).width) || 0,
-    height: Number((node as any).height) || 0,
+    width: Number(node.width) || 0,
+    height: Number(node.height) || 0,
     translation: Array.isArray(trans) ? [Number(trans[0]) || 0, Number(trans[1]) || 0] : [0, 0],
-    boundViewHid: bv != null && bv._hid != null ? String(bv._hid) : bv != null && bv._hid != null ? String(bv._hid) : undefined,
+    boundViewHid: bv?._hid != null ? String(bv._hid) : undefined,
   };
   const output = `[App Debug] Focused SG Node:\n${JSON.stringify(info)}`;
   console.info(output);
@@ -124,8 +120,7 @@ export function showFocusedSGNode(app: IAppDebugContext): string {
  */
 export function restoreLostFocus(app: IAppDebugContext): BaseView<ViewState> {
   const targetView = app.restoreLostFocus();
-  const viewAny = targetView as any;
-  const id = viewAny != null ? (viewAny.id ?? viewAny._hid ?? 'unknown') : 'unknown';
+  const id = targetView?.id ?? targetView?._hid ?? 'unknown';
   console.info('[App Debug] Restored focus to:', id);
   return targetView;
 }

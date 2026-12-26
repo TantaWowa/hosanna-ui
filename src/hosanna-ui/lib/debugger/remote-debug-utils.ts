@@ -102,9 +102,10 @@ export function areSameNode(a: unknown, b: unknown): boolean {
     // hs:disable-next-line HS-1118
     return a === b;
   }
-  if (isSGNode(a)) {
+  const node = a;
+  if (isSGNode(node)) {
     try {
-      return (a as ISGNNode).isSameNode(b);
+      return node.isSameNode(b);
     } catch {
       // eslint-disable-next-line @hosanna-eslint/no-basic-type-binary-comparison
       return a === b;
@@ -195,7 +196,7 @@ export function hideSelectedElementHighlight(): void {
  * Detects SG nodes without using typeof on node methods.
  * Uses try/catch: if calling subtype() succeeds and returns a value, it's an SG node.
  */
-export function isSGNode(node: unknown): boolean {
+export function isSGNode(node: unknown): node is ISGNNode {
   if (!node) return false;
 
   // On Roku, typeof returns 'node' for SceneGraph nodes — not a valid JS typeof result,
@@ -446,7 +447,7 @@ function getDimensionsFromDescendants(node: ISGNNode): { width?: number; height?
   return undefined;
 }
 
-export function getSGBounds(node: ISGNGroup): I2DRectangle {
+export function getSGBounds(node: ISGNGroup & { width?: number; height?: number }): I2DRectangle {
   if (!node) {
     return { x: 0, y: 0, width: 0, height: 0 };
   }
@@ -469,18 +470,13 @@ export function getSGBounds(node: ISGNGroup): I2DRectangle {
   let height = 50;
 
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    if ((node as any).width || (node as any).height) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      width = Number((node as any).width) || 50;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      height = Number((node as any).height) || 50;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } else if ((node as any).boundView) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const w = (node as any).boundView?.calculatedWidth;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const h = (node as any).boundView?.calculatedHeight;
+    if (node.width || node.height) {
+      width = Number(node.width) || 50;
+      height = Number(node.height) || 50;
+    } else if (node.boundView && typeof node.boundView === 'object') {
+      const view = node.boundView;
+      const w = 'calculatedWidth' in view ? view.calculatedWidth : undefined;
+      const h = 'calculatedHeight' in view ? view.calculatedHeight : undefined;
       if (w != undefined) width = Number(w) || 50;
       if (h != undefined) height = Number(h) || 50;
     } else {
@@ -620,6 +616,23 @@ const RENDERER_FIELDS_SET: Record<string, boolean> = {
   text: true,
 };
 
+export function isDebugRecord(value: unknown): value is Record<string, unknown> {
+  return value != null && typeof value === 'object';
+}
+
+interface DebugViewUpdates {
+  viewManager: Record<string, unknown>;
+  makeDirty(field: string): void;
+  state: ViewState;
+}
+
+function hasViewUpdates(value: unknown): value is DebugViewUpdates {
+  if (!isDebugRecord(value)) return false;
+  if (!isDebugRecord(value.viewManager)) return false;
+  if (typeof value.makeDirty !== 'function') return false;
+  return isDebugRecord(value.state);
+}
+
 export function triggerViewUpdates(rootObj: BaseView<ViewState>, field: string, value: unknown, path?: string): void {
   if (!rootObj) return;
 
@@ -637,19 +650,19 @@ export function triggerViewUpdates(rootObj: BaseView<ViewState>, field: string, 
     }
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const vm = (rootObj as any).viewManager as IViewManager | undefined;
-  if (vm) {
+  const view: object = rootObj;
+  if (hasViewUpdates(view)) {
+    const vm = view.viewManager;
     try {
-      vm.invalidateViewState(rootObj);
-      vm.invalidateViewLayout(rootObj);
+      if (typeof vm.invalidateViewState === 'function') {
+        vm.invalidateViewState(rootObj);
+        if (typeof vm.invalidateViewLayout === 'function') vm.invalidateViewLayout(rootObj);
+      }
     } catch {
       /* ignore */
     }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (rootObj as any).makeDirty(renderField);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    rootObj.setState((rootObj as any).state as ViewState);
+    view.makeDirty(renderField);
+    rootObj.setState(view.state);
   }
 
   const isLayoutField = renderField === 'translation' || renderField === 'width' || renderField === 'height';
