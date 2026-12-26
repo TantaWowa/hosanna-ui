@@ -52,6 +52,11 @@ describe('RemoteDebugClient', () => {
     };
     prepareUITestEnv({
       __hs_container: {
+        instancePool: {
+          getPoolCounts: () => ({}),
+          getInUseSnapshotForDebug: () => [],
+          getDanglingRowsForDebug: () => [],
+        },
         viewManager: {
           invalidateLayout: vi.fn(),
           measureAndLayout: vi.fn(),
@@ -190,6 +195,42 @@ describe('RemoteDebugClient', () => {
     delete (globalThis as unknown as Record<string, unknown>).__HS_WEB_LAUNCH_SEARCH;
     delete (GetGlobalAA() as any).__hs_container.platformCapabilities;
     global.GetPlatform = vi.fn(() => 'Web') as any;
+  });
+
+  describe.each([RemoteDebugCommand.GetFragment, RemoteDebugCommand.GetInstancePool])('%s scheduling', (command) => {
+    class RecordingClient extends RemoteDebugClient {
+      override send = vi.fn();
+    }
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it.each([
+      { path: 'browser idle callback', roku: false, hasIdle: true, useIdle: true },
+      { path: 'browser fallback', roku: false, hasIdle: false, useIdle: false },
+      { path: 'Roku build with browser globals present', roku: true, hasIdle: true, useIdle: false },
+    ])('defers one response via the $path', ({ roku, hasIdle, useIdle }) => {
+      const recorder = new RecordingClient();
+      recorder.configure(mockApp);
+      const idle = vi.fn<(callback: () => void, options: IdleRequestOptions) => void>();
+      const timer = vi.fn<(callback: () => void, delay: number) => void>();
+      vi.stubGlobal('__ROKU__', roku);
+      vi.stubGlobal('GetPlatform', () => 'Web');
+      vi.stubGlobal('requestIdleCallback', hasIdle ? idle : undefined);
+      vi.stubGlobal('setTimeout', timer);
+
+      recorder.processRemoteDebugCommand({ command, id: 'request-1' });
+
+      const scheduled = useIdle ? idle : timer;
+      expect(scheduled).toHaveBeenCalledExactlyOnceWith(expect.any(Function), useIdle ? { timeout: 100 } : 0);
+      expect(useIdle ? timer : idle).not.toHaveBeenCalled();
+      if (useIdle) expect(idle.mock.contexts[0]).toBe(globalThis);
+      expect(recorder.send).not.toHaveBeenCalled();
+      scheduled.mock.calls[0][0]();
+      const response = command === RemoteDebugCommand.GetFragment ? { command, id: 'request-1' } : { command };
+      expect(recorder.send).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(response));
+    });
   });
 
   describe('SendTouchSequence', () => {
