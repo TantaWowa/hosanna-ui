@@ -409,13 +409,14 @@ export class TextToSpeechManager {
     // Create a safe copy of currentItem to avoid circular references
     let currentItem: IAudioGuideItem | null = null;
 
-    if (data?.currentItem) {
+    const payload: { currentItem?: JsonData } | undefined = data;
+    if (payload?.currentItem) {
       // Create safe copy without problematic properties
       currentItem = {
-        text: data.currentItem.text,
-        priority: data.currentItem.priority,
-        dontRepeat: data.currentItem.dontRepeat,
-        flushPrevious: data.currentItem.flushPrevious,
+        text: payload.currentItem.text,
+        priority: payload.currentItem.priority,
+        dontRepeat: payload.currentItem.dontRepeat,
+        flushPrevious: payload.currentItem.flushPrevious,
       };
     } else if (this.currentItem) {
       // Create a safe copy of the internal currentItem

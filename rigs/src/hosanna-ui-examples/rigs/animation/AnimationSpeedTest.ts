@@ -228,7 +228,7 @@ export class AnimationSpeedTestView extends BaseExampleScreenView<AnimationSpeed
     if (this.animator && this.animatedRenderer) {
       const animatedRendererTranslation = this.animatedRenderer.translation;
       const delta = 16.666667 // what we have in _tick
-      const times = [];
+      const times: number[] = [];
       for (let i = 0; i < this.animDuration / delta; i++) {
         times.push(i * delta);
       }

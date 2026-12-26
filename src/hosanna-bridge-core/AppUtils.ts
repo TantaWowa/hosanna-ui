@@ -4,7 +4,7 @@ import type { BaseApp } from '@hs-src/hosanna-ui/lib/BaseApp';
 import type { IHosannaView, ViewState } from '@hs-src/hosanna-ui/views/lib/view-api';
 import type { SystemMessageManager } from '@hs-src/hosanna-bridge-lib/SystemMessageManager';
 import { SystemMessageLevel } from '@hs-src/hosanna-bridge-lib/ISystemMessageManager';
-import { IoCContainer } from './IocContainer';
+import type { IoCGlobals } from './IocContainer';
 import { TimerService } from './TimerService';
 import { PlatformType } from './api';
 import { platformGlobal } from './decorators';
@@ -44,7 +44,7 @@ export class AppUtils {
    * Global platform-specific object, decorated with `@platformGlobal`.
    */
   @platformGlobal
-  private __hs_global!: any;
+  private __hs_global!: IoCGlobals;
 
   /**
    * Detects the current running platform.
@@ -82,19 +82,22 @@ export class AppUtils {
       throw new Error(`[AppUtils.resolve] __hs_container is undefined. IoC container may not have been initialized yet. Attempted to resolve: ${key}`);
     }
 
-    const instance = (AppUtils.instance.__hs_global.__hs_container as Record<string, unknown>)[key] as T;
+    const instance = AppUtils.instance.__hs_global.__hs_container[key] as T;
     if (isRequired && !instance) {
       // Try getting it from lazy IoC
-      const ioc = AppUtils.instance.__hs_global.__hs_ioc as IoCContainer | undefined;
+      const ioc = AppUtils.instance.__hs_global.__hs_ioc;
       if (ioc) {
         try {
           const instance = ioc.resolve<T>(key);
           if (instance) {
             return instance;
           }
-        } catch (iocError: any) {
+        } catch (iocError: unknown) {
+          const message = iocError && (typeof iocError === 'object' || typeof iocError === 'function') && 'message' in iocError
+            ? iocError.message
+            : undefined;
           // Log IoC resolution error but continue to throw the main error
-          console.error(`[AppUtils.resolve] IoC.resolve(${key}) failed:`, iocError?.message || String(iocError));
+          console.error(`[AppUtils.resolve] IoC.resolve(${key}) failed:`, message || String(iocError));
         }
       }
       throw new Error(`Service ${key} not found in the container.
@@ -115,10 +118,10 @@ export class AppUtils {
     const platformGlobal = AppUtils.instance.__hs_global;
     if (!platformGlobal?.__hs_container) return undefined;
 
-    const instance = (platformGlobal.__hs_container as Record<string, unknown>)[key] as T | undefined;
+    const instance = platformGlobal.__hs_container[key] as T | undefined;
     if (instance) return instance;
 
-    const ioc = platformGlobal.__hs_ioc as IoCContainer | undefined;
+    const ioc = platformGlobal.__hs_ioc;
     return typeof ioc?.resolveOptional === 'function'
       ? ioc.resolveOptional<T>(key)
       : undefined;
@@ -140,7 +143,7 @@ export class AppUtils {
       throw new Error(`[AppUtils.register] __hs_container is undefined. IoC container may not have been initialized yet. Attempted to register: ${key}`);
     }
 
-    (AppUtils.instance.__hs_global.__hs_container as Record<string, unknown>)[key] = service;
+    AppUtils.instance.__hs_global.__hs_container[key] = service;
   }
 
   /**

@@ -122,7 +122,7 @@ export class HsGridViewRigView extends BaseExampleScreenView<HsGridViewRigState>
    *******************************************************************/
 
   private createItems() {
-    const items = [];
+    const items: { title: string; imageUri: string }[] = [];
     for (let i = 0; i < 100; i++) {
       items.push({
         title: `Item ${i}`,
@@ -150,8 +150,7 @@ export class HsGridViewRigView extends BaseExampleScreenView<HsGridViewRigState>
     }
     console.info('keyEvent', keyEvent);
     this.childIndex += keyEvent.key === Key.Down ? 3 : -3;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const children = (this.children[0] as any)?.children[0]?.children[0]?.children as IHosannaView<ViewState>[];
+    const children = this.children[0]?.children[0]?.children[0]?.children;
     if (this.childIndex < 0) {
       this.childIndex = 0;
     } else if (this.childIndex >= this.items.length) {

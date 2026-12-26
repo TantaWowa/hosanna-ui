@@ -12,7 +12,7 @@ import { VGroup } from '@hs-src/hosanna-ui/views/groups/VGroup';
 import { KeyboardDialogButtonRole, KeyboardDialogEvent, KeyboardDialogUtil } from '@hs-src/hosanna-ui/lib/keyboard-utils';
 import { Group } from '@hs-src/hosanna-ui/views/groups/Group';
 import { Label } from '@hs-src/hosanna-ui/views/primitives/Label';
-import { ISGNStandardDialog, SGHorizontalAlignment } from '@hs-src/hosanna-bridge-targets/common/sg-api';
+import { ISGNScene, ISGNStandardDialog, SGHorizontalAlignment } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { BaseExampleScreenView } from '../BaseExampleScreen';
 
 export interface StandardKeyboardDialogViewState extends ViewState {
@@ -26,7 +26,7 @@ export class StandardKeyboardDialogViewView extends BaseExampleScreenView<Standa
 
   keyboardDialogUtil = new KeyboardDialogUtil();
 
-  private scene = GetGlobalAA().scene;
+  private scene: ISGNScene = GetGlobalAA().scene;
   private dialog: ISGNStandardDialog | null = null;
 
   protected override getViews(): ViewStruct<ViewState>[] {

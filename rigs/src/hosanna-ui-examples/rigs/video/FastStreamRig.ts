@@ -435,7 +435,7 @@ export class FastStreamRigView extends BaseExampleScreenView<FastStreamRigState>
         return;
       }
       this.log('rig.startSession.failed', { reason: String(reason) });
-      this.status = 'Failed: ' + reason;
+      this.status = 'Failed: ' + String(reason);
     });
   }
 
@@ -527,7 +527,7 @@ export class FastStreamRigView extends BaseExampleScreenView<FastStreamRigState>
           this.clearPendingSwitch();
         }
         this.log('rig.moveIndex.failed', { requestId, reason: String(reason) });
-        this.status = 'Move failed: ' + reason;
+        this.status = 'Move failed: ' + String(reason);
       });
   }
 
@@ -732,7 +732,7 @@ export class FastStreamRigView extends BaseExampleScreenView<FastStreamRigState>
               sentClipTime: clipTime,
               reason: String(reason),
             });
-            this.status = 'Time update failed: ' + reason;
+            this.status = 'Time update failed: ' + String(reason);
           });
       }
     }, 1000);
@@ -930,7 +930,7 @@ export class FastStreamRigView extends BaseExampleScreenView<FastStreamRigState>
           reason: String(reason),
         });
         this.isAutoRecentering = false;
-        this.status = 'Follow failed: ' + reason;
+        this.status = 'Follow failed: ' + String(reason);
       });
   }
 
@@ -1279,7 +1279,7 @@ export class FastStreamRigView extends BaseExampleScreenView<FastStreamRigState>
           requestId,
           reason: String(reason),
         });
-        this.status = 'Reload failed: ' + reason;
+        this.status = 'Reload failed: ' + String(reason);
       });
   }
 
@@ -1431,9 +1431,10 @@ export class FastStreamRigView extends BaseExampleScreenView<FastStreamRigState>
   private formatNativeRanges(status: Record<string, unknown>): string {
     const ranges = Array.isArray(status.ranges) ? status.ranges : [];
     if (ranges.length === 0) return 'none';
-    return ranges.slice(0, 3).map((range) => {
-      const start = typeof range.start === 'number' ? range.start : undefined;
-      const endTime = typeof range.end === 'number' ? range.end : undefined;
+    return ranges.slice(0, 3).map((range: unknown) => {
+      const entry = range && typeof range === 'object' && !Array.isArray(range) ? range : {};
+      const start = 'start' in entry && typeof entry.start === 'number' ? entry.start : undefined;
+      const endTime = 'end' in entry && typeof entry.end === 'number' ? entry.end : undefined;
       return `${this.formatSeconds(start)}-${this.formatSeconds(endTime)}`;
     }).join(', ');
   }

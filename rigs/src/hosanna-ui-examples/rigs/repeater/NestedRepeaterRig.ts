@@ -21,8 +21,10 @@ import { Repeater } from '@hs-src/hosanna-ui/views/groups/Repeater';
 import { VGroup } from '@hs-src/hosanna-ui/views/groups/VGroup';
 import { Label } from '@hs-src/hosanna-ui/views/primitives/Label';
 import { Rectangle } from '@hs-src/hosanna-ui/views/primitives/Rectangle';
-import { IChannelCateogry, IChannelItem, IEPG, createEPG } from './example-repeater-utils';
+import { IChannelCateogry, IChannelItem, ISimpleItem, IEPG, createEPG } from './example-repeater-utils';
 import { Button } from '@hs-src/hosanna-ui/views/controls/Button';
+
+type RepeaterFocusEvent = FocusChildChangeEvent & { isEventClaimed?: boolean };
 
 @view('NestedRepeaterRig')
 export class NestedRepeaterRigView extends BaseExampleScreenView<NestedRepeaterRigState> {
@@ -136,9 +138,8 @@ export class NestedRepeaterRigView extends BaseExampleScreenView<NestedRepeaterR
               // .canReceiveFocus(true)
               .id(`${category.id}-${item.id}`)
               .customData(item),
-          ).onFocusedChildChange((event: FocusChildChangeEvent) => {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            if (!(event as any).isEventClaimed) {
+          ).onFocusedChildChange((event: RepeaterFocusEvent) => {
+            if (!event.isEventClaimed) {
               const view = event.focusTarget;
               const repeater = this.getSubView<RepeaterView>(`channelRepeater-${category.id}`, true);
               repeater?.updateLayout([view.calculatedX, view.calculatedY]);
@@ -183,7 +184,7 @@ export class NestedRepeaterRigView extends BaseExampleScreenView<NestedRepeaterR
             }
             return item.size;
           })
-          .getView((program: JsonData, index: number) =>
+          .getView((program: Partial<ISimpleItem>, index: number) =>
             Group([
               Rectangle({
                 color: '#ff0000',
@@ -199,13 +200,12 @@ export class NestedRepeaterRigView extends BaseExampleScreenView<NestedRepeaterR
               .id(`${channel.id}-${program.id}`)
               .customData(program)
           )
-          .onFocusedChildChange((event: FocusChildChangeEvent) => {
+          .onFocusedChildChange((event: RepeaterFocusEvent) => {
             const view = event.focusTarget;
             const repeater = this.getSubView<RepeaterView>(`channelProgramRepeater-${channel.id}`, true);
 
             repeater?.updateLayout([view.calculatedX, view.calculatedY]);
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            (event as any).isEventClaimed = true; // Mark the event as claimed to prevent further propagation
+            event.isEventClaimed = true;
           })
       ])
         .translation([330, 0])

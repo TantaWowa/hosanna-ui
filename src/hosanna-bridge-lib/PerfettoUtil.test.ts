@@ -472,6 +472,18 @@ describe('PerfettoUtil', () => {
       expect(mockTracer.instantEvent).toHaveBeenCalled();
     });
 
+    it.each([
+      [undefined, 0],
+      [{}, 0],
+      [{ major: '15' }, 0],
+      [{ major: '15', minor: 'invalid' }, 0],
+      [{ major: '16' }, 1],
+    ])('handles incomplete OS version %j', (version, count) => {
+      mockHosannaDevice.deviceInfo.GetOSVersion = vi.fn().mockReturnValue(version);
+      perfettoUtil.instantEvent('test');
+      expect(mockTracer.instantEvent).toHaveBeenCalledTimes(count);
+    });
+
     it('should handle missing deviceInfo gracefully', () => {
       mockHosannaDevice.deviceInfo = undefined;
       const consoleWarnSpy = vi.spyOn(console, 'warn').mockImplementation(() => { });

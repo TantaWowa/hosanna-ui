@@ -22,7 +22,7 @@ import { Repeater } from '@hs-src/hosanna-ui/views/groups/Repeater';
 import { VGroup } from '@hs-src/hosanna-ui/views/groups/VGroup';
 import { Label } from '@hs-src/hosanna-ui/views/primitives/Label';
 import { Rectangle } from '@hs-src/hosanna-ui/views/primitives/Rectangle';
-import { IEPG, createEPG, IChannelCateogry, IChannelItem, createTimeHeaderDataItems } from './example-repeater-utils';
+import { IEPG, createEPG, IChannelCateogry, IChannelItem, ISimpleItem, createTimeHeaderDataItems } from './example-repeater-utils';
 
 @view('EPG2Rig')
 export class EPG2RigView extends BaseExampleScreenView<EPG2RigState> {
@@ -342,7 +342,7 @@ export class EPG2RigView extends BaseExampleScreenView<EPG2RigState> {
           }
           return item.size;
         })
-        .getView((program: JsonData, index: number) =>
+        .getView((program: Partial<ISimpleItem>, index: number) =>
           Group([
             Rectangle({
               color: '#ff0000',
@@ -359,13 +359,12 @@ export class EPG2RigView extends BaseExampleScreenView<EPG2RigState> {
             .canReceiveFocus(true)
             .customData(program)
         )
-        .onFocusedChildChange((event: FocusChildChangeEvent) => {
+        .onFocusedChildChange((event: FocusChildChangeEvent & { isEventClaimed?: boolean }) => {
           const view = event.focusTarget;
           const repeater = this.getSubView<RepeaterView>(`channelProgramRepeater-${channel.id}`, true);
 
           repeater?.updateLayout([view.calculatedX, view.calculatedY]);
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          (event as any).isEventClaimed = true; // Mark the event as claimed to prevent further propagation
+          event.isEventClaimed = true;
 
         })
     ])

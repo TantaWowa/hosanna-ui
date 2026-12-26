@@ -1,43 +1,42 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 // hs:no-module
-import { ILaunchArgs, ISystemEvent } from '@hs-src/hosanna-ui/hosanna-api';
-import { ExampleApp } from '../ExampleApp';
+import type { ISGROTimespan } from '@hs-src/hosanna-bridge-core/brs-api';
 import { HsDate } from '@hs-src/hosanna-bridge-core/hs-date';
+import type { IROSGNodeEvent } from '@hs-src/hosanna-bridge-targets/common/sg-api';
+import type { IHosannaScene, ILaunchArgs, ISystemEvent } from '@hs-src/hosanna-ui/hosanna-api';
+import type { IHosannaCurrentDesignResolution } from '@hs-src/hosanna-ui/lib/HosannaDeviceUpdateManager';
+import { ExampleApp } from '../ExampleApp';
+
+interface RigClock {
+  tick(delta: number): void;
+}
 
 function hosanna_app_init(launchArgs: ILaunchArgs) {
   hs_native_log('Hosanna app started');
   hs_native_roku('hs_core_init()');
-
-  // @ts-expect-error - top is a global object in Roku, and this is on m
-  this.fpsTimer = createObject("roTimeSpan")
+  const scene = GetGlobalAA();
+  scene.fpsTimer = CreateObject<ISGROTimespan>('roTimeSpan');
   HsDate.sharedDate = new HsDate();
 
-  // @ts-expect-error - top is a global object in Roku, and this is on m
-  this.app = new ExampleApp(this.top, launchArgs);
-   // @ts-expect-error - top is a global object in Roku, and this is on m
-  this.top.observeField("currentDesignResolution", hs_onCurrentDesignResolutionChanged)
-
+  const top: IHosannaScene = scene.top;
+  scene.app = new ExampleApp(top, launchArgs);
+  top.observeField('currentDesignResolution', hs_onCurrentDesignResolutionChanged);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function hs_app_tick(event: any = undefined) {
-  // this.app.tick(this.fpsTimer.totalmilliseconds());
-  // @ts-expect-error - top is a global object in Roku
-  this.app.tick(16); //hardcoded 60fps for now
-  //// @ts-expect-error - top is a global object in Roku, and this is on m
-  // this.fpsTimer.Mark();
+function hs_app_tick(event: unknown = undefined) {
+  const app: RigClock = GetGlobalAA().app;
+  app.tick(16);
 }
 
 function hs_onSystemEvent(event: ISystemEvent) {
-  console.info("Received input event", event);
-  // @ts-expect-error - top is a global object in Roku, and this is on m
-  return this.app.onSystemEvent(event as ISystemEvent);
+  console.info('Received input event', event);
+  const app: ExampleApp = GetGlobalAA().app;
+  return app.onSystemEvent(event);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function hs_onCurrentDesignResolutionChanged(event: any) {
-  // @ts-expect-error - top is a global object in Roku, and this is on m
-  return this.app.onCurrentDesignResolutionChanged(event.getData());
+function hs_onCurrentDesignResolutionChanged(event: IROSGNodeEvent<IHosannaCurrentDesignResolution>) {
+  const app: ExampleApp = GetGlobalAA().app;
+  return app.onCurrentDesignResolutionChanged(event.getData());
 }
 
 /*******************************************************************
