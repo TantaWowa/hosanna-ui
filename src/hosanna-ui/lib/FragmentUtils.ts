@@ -111,6 +111,11 @@ function collectBindingIdsFromMapSection(section: IViewFragmentDataMap['data'] |
   }
 }
 
+function offsetCoordinate(value: string | number, offset: number): string | number {
+  if (typeof value === 'string') return `${value}${offset}`;
+  return value + offset;
+}
+
 function setDataMapField(fragment: IViewFragment, childId: string, field: string, value: unknown, layoutInputs?: unknown[]): void {
   if (layoutInputs && (field === 'width' || field === 'height' || field === 'translation' || field === 'visible' || field === 'shapeStyleKey')) {
     layoutInputs.push([childId, field, value]);
@@ -150,7 +155,10 @@ function setDataMapField(fragment: IViewFragment, childId: string, field: string
       return;
     }
     if (field === 'translation' && Array.isArray(value)) {
-      child.setField(field, [value[0] + shape.translationOffset[0], value[1] + shape.translationOffset[1]]);
+      child.setField(field, [
+        offsetCoordinate(value[0], shape.translationOffset[0]),
+        offsetCoordinate(value[1], shape.translationOffset[1]),
+      ]);
       return;
     }
   }

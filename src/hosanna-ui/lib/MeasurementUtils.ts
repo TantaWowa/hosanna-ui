@@ -126,7 +126,8 @@ export class MeasurementUtils {
     this.labelCacheKeys = [];
     this.simpleLabelCache = {};
     this.simpleLabelCacheKeys = [];
-    this.holder = GetGlobalAA().scene.createChild('Group');
+    const scene: ISGNGroup = GetGlobalAA().scene;
+    this.holder = scene.createChild('Group');
     this.holder.id = '__measurementUtils';
     this.holder.translation = [-10000, -10000];
     //Note - if the holder is invisible then the labels will not measure their text

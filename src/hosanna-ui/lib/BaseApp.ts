@@ -7,6 +7,7 @@ import { TimerService } from '@hs-src/hosanna-bridge-core/TimerService';
 import {
   IROSGNodeEvent,
   ISGNGroup,
+  ISGNNode,
   ISGNRectangle,
   ISGNStandardMessageDialog,
 } from '@hs-src/hosanna-bridge-targets/common/sg-api';
@@ -529,10 +530,11 @@ export class BaseApp extends BaseView<ViewState> implements IObserver {
         // this.startLoop();
       })
       .catch((error) => {
+        const details: { message?: unknown; stack?: unknown } | null | undefined = error;
         console.error('App launch sequence error:', error);
         console.error('App launch sequence error type:', typeof error);
-        console.error('App launch sequence error message:', error?.message || '(no message)');
-        console.error('App launch sequence error stack:', error?.stack || '(no stack)');
+        console.error('App launch sequence error message:', details?.message || '(no message)');
+        console.error('App launch sequence error stack:', details?.stack || '(no stack)');
         // Note: JSON.stringify with a replacer arg (e.g. Object.getOwnPropertyNames(error))
         // is unsupported on Roku; the transpiler rejects it (JsonStringifyReplacerNotSupported).
         console.error(error);
@@ -763,9 +765,7 @@ export class BaseApp extends BaseView<ViewState> implements IObserver {
     console.info('[BaseApp]   appHolderGroup children count:', this.appHolderGroup.getChildCount());
     console.info('═══════════════════════════════════════════════════════');
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    this.scene.appendChild((this.nodePool as any).holder);
-    // this.appHolderGroup.appendChild((this.nodePool as any).holder);
+    this.scene.appendChild(this.nodePool.holder!);
 
     this.focusManager.addDebugView();
     let debugOverlayHost: ISGNGroup = this.scene;
@@ -827,7 +827,7 @@ export class BaseApp extends BaseView<ViewState> implements IObserver {
     const childIds: string[] = [];
     const count = this.appHolderGroup.getChildCount();
     for (let i = 0; i < count; i++) {
-      const child = this.appHolderGroup.getChild(i);
+      const child: ISGNNode | undefined = this.appHolderGroup.getChild(i);
       childIds.push(child?.id || `<child-${i}>`);
     }
     console.info(`[BaseApp] appHolderGroup child order (${reason}): ${childIds.join(' > ')}`);
@@ -879,7 +879,7 @@ export class BaseApp extends BaseView<ViewState> implements IObserver {
   restoreLostFocus(): BaseView<ViewState> {
     console.warn('App needs to restore focus, due to lost focus!');
 
-    const scene = GetGlobalAA()?.scene ?? this.scene;
+    const scene: IHosannaScene = GetGlobalAA()?.scene ?? this.scene;
     if (scene) {
       scene.setFocus(true);
     }
@@ -1955,7 +1955,7 @@ export class BaseApp extends BaseView<ViewState> implements IObserver {
         const configurationLoader = AppUtils.resolve<IConfigurationLoader>('configurationLoader');
         const configurationValidator = AppUtils.resolve<IConfigurationValidator>('configurationValidator');
 
-        configurationLoader.loadAppConfig(this.launchArgs).then((config) => {
+        configurationLoader.loadAppConfig(this.launchArgs).then((config: JsonData & { appSettings?: { configVariant?: unknown } }) => {
           console.info(`✅ [BaseApp] App config applied with appSettings.configVariant=${String(config.appSettings?.configVariant ?? '<missing>')}`);
           const resolvedSource = (config as Record<string, unknown>)[APP_CONFIG_SOURCE_PATH_KEY];
           if (typeof resolvedSource === 'string') {
@@ -2164,7 +2164,7 @@ export class BaseApp extends BaseView<ViewState> implements IObserver {
     dialog.message = [message];
     dialog.buttons = ["OK"];
     const globalAA = GetGlobalAA();
-    const scene = globalAA?.scene;
+    const scene: { dialog: ISGNStandardMessageDialog | null; setFocus(focus: boolean): void } = globalAA?.scene;
     scene.dialog = dialog;
 
     const cleanupDialogObservers = () => {

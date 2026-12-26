@@ -43,9 +43,9 @@ class TestTask {
     }
   }
 
-  complete(command: IAsyncCommand<unknown>, data?: unknown) {
+  complete(command: IAsyncCommand<unknown>, data?: unknown, state = AsyncCommandState.Completed) {
     this.onEvent?.({
-      getData: () => ({ id: command.id, state: AsyncCommandState.Completed, data }),
+      getData: () => ({ id: command.id, state, data }),
     } as IROSGNodeEvent<IAsyncEvent<unknown>>);
   }
 }
@@ -191,6 +191,35 @@ describe('AsyncCommandHandler frame scheduling', () => {
     expect(tasks[0].commands.map(item => item.id)).toEqual([first.id]);
     expect(second.state).toBe(AsyncCommandState.Cancelled);
     await expect(Promise.resolve(second.promise)).rejects.toThrow(/cancelled/i);
+  });
+
+  it('keeps progress on the command and detaches the terminal callback before settling', async () => {
+    const command = makeCommand();
+    const states: AsyncCommandState[] = [];
+    const callback = vi.fn((event: IAsyncEvent<unknown>) => {
+      states.push(event.state);
+      if (event.state === AsyncCommandState.Completed) {
+        expect(command.callback).toBeUndefined();
+        expect(command.assignedTask).toBeUndefined();
+        throw new Error('observer failed');
+      }
+    });
+    command.callback = callback;
+    handler.handleCommand(command);
+    handler._tick(16);
+    const task = tasks[0];
+    const sent = task.commands[0];
+    task.complete(sent, 0, AsyncCommandState.Updated);
+    expect(command.callback).toBe(callback);
+    expect(command.assignedTask).toBe(task);
+    expect(() => task.complete(sent, false)).toThrow('observer failed');
+    await expect(Promise.resolve(command.promise)).resolves.toBe(false);
+    expect(states).toEqual([AsyncCommandState.Updated, AsyncCommandState.Completed]);
+    expect(callback.mock.contexts).toEqual([command, undefined]);
+    expect(callback.mock.calls).toEqual([
+      [{ id: command.id, state: AsyncCommandState.Updated, data: 0 }],
+      [{ id: command.id, state: AsyncCommandState.Completed, data: false }],
+    ]);
   });
 
   it('detaches before terminal callbacks can cancel, reenter or deliver the same event twice', async () => {

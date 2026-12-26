@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import { AsyncCommandState, IAsyncCommand, IAsyncEvent, JsonData } from './AsyncApi';
+import { AsyncCommandState, IAsyncCommand, IAsyncEvent } from './AsyncApi';
 import { inject } from '@hs-src/hosanna-bridge-core/decorators';
 import { HsFetch } from '@hs-src/hosanna-bridge-http/HosannaFetch';
 import { IDeveloperUtils } from '../views/lib/DeveloperUtils';
@@ -45,6 +45,21 @@ export function command(commandName: string) {
   return function (target: any, propertyKey: string) { };
 }
 
+function dispatchCommandMethod<Key extends string>(owner: object, key: Key, command: IAsyncCommand<unknown>): boolean {
+  const target: Partial<Record<Key, unknown>> = owner;
+  const method = target[key];
+  if (!method) return false;
+  if (typeof method !== 'function') {
+    const message = `Invalid Task command ${command.scope}.${command.handler}`;
+    if (!__ROKU__) {
+      throw new TypeError(message);
+    }
+    throw new Error(message);
+  }
+  (target as Record<Key, (command: IAsyncCommand<unknown>) => void>)[key](command);
+  return true;
+}
+
 /**
  * AbstractAsyncHandler provides a base implementation for handling async commands.
  *
@@ -82,15 +97,12 @@ export class AbstractAsyncHandler {
    */
   handleCommand(command: IAsyncCommand<unknown>) {
     const handlerName = this.handlerMap[command.handler];
-    if (!handlerName || !(this as JsonData)[handlerName]) {
+    if (!handlerName || !dispatchCommandMethod(this, handlerName, command)) {
       this.complete({
         id: command.id, state: AsyncCommandState.Failed,
         data: `Unknown Task command ${command.scope}.${command.handler}`,
       });
-      return;
     }
-
-    (this as JsonData)[handlerName](command);
   }
 
   /**

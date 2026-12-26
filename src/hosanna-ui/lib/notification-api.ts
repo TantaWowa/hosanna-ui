@@ -55,25 +55,26 @@ function setBoundHandlerOnTarget(
  * @returns A method decorator.
  */
 export function onNotification(notificationName: string) {
-  return function (target: any, propertyKey: string, descriptor: PropertyDescriptor) {
+  return function (target: object & INotificationClient, propertyKey: string, descriptor: PropertyDescriptor) {
+    const handler: onNotification<unknown> = descriptor.value;
     // Check the number of arguments of the decorated function
-    if (descriptor.value.length !== 1) {
+    if (handler.length !== 1) {
       throw new Error(
         `@onNotification('${notificationName}') can only be applied to methods with exactly one argument. ` +
-        `Method '${propertyKey}' has ${descriptor.value.length}.`
+        `Method '${propertyKey}' has ${handler.length}.`
       );
     }
     if (!target.notificationHandlers) {
       target.notificationHandlers = [];
     }
-    const handlers = target.notificationHandlers as { name: string; handler: onNotification<any> }[];
+    const handlers = target.notificationHandlers;
     if (handlers.some(h => h.name === notificationName)) {
       throw new Error(
         `@onNotification('${notificationName}') is duplicate: only one handler per notification name per class ` +
         `(class ${target.constructor?.name ?? 'unknown'}).`
       );
     }
-    handlers.push({ name: notificationName, handler: descriptor.value });
+    handlers.push({ name: notificationName, handler });
   };
 }
 

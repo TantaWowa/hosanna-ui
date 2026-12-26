@@ -72,7 +72,7 @@ export function compileFragmentFocusStyle(style: IFragmentStyle, nodes: Record<s
       for (const field of fields) {
         if (__ROKU__) {
           // The shape status resolver owns Poster offsets and the matching load dimensions.
-          if ((field === 'width' || field === 'translation') && (style as unknown as JsonData).hsShapeGeometryById?.[id]) continue;
+          if ((field === 'width' || field === 'translation') && style.hsShapeGeometryById?.[id]) continue;
         }
         const from = normal?.[field];
         const target = focused?.[field];

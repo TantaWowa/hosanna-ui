@@ -32,7 +32,6 @@ export class AsyncEventDispatcher {
   dispatch(event: IAsyncEvent<any>) {
     // Replace with actual dispatch logic over task boundary or other target
     console.info(`Dispatching event: ${event.id} with state ${event.state}`);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (this.manager.taskNode as any).event = event;
+    this.manager.taskNode.event = event;
   }
 }

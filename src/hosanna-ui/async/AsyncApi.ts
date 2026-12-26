@@ -45,6 +45,11 @@ export enum AsyncEventType {
  */
 export type AsyncCommandEventCallback = (event: IAsyncEvent<any>) => void;
 
+export interface IAsyncTask extends ISGNTask {
+  command?: IAsyncCommand<unknown>;
+  event?: IAsyncEvent<unknown>;
+}
+
 let asyncCommandId = 0;
 
 /**
@@ -78,7 +83,7 @@ export class AsyncCommand implements IReusable {
   args?: any;
 
   /** Callback for command completion or progress. */
-  callback: any;
+  callback?: AsyncCommandEventCallback;
 
   /** Current state of the command. */
   state = AsyncCommandState.Initializing;
@@ -93,7 +98,7 @@ export class AsyncCommand implements IReusable {
   _asyncToken: any;
 
   /** Task assigned to this command, if any. */
-  assignedTask?: ISGNTask;
+  assignedTask?: IAsyncTask;
 
   /** Promise associated with the command's async operation. */
   promise?: HsPromise<unknown>;
