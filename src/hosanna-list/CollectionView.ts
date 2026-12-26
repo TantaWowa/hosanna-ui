@@ -82,6 +82,9 @@ export type CollectionViewPointerNavigationSource = 'mouseWheel' | 'trackpad';
 export type CollectionViewScrollExtentStrategy = 'hard-stop' | 'overscroll';
 export type CollectionViewPointerFocusIndicatorMode = 'committedFocus' | 'hover' | 'press' | 'hidden';
 
+type TabSelectionManager = ICollectionViewDSLManager & { selectedRowsByTabGroup?: Map<string, string> };
+type CollectionParent = IHosannaView<ViewState> & { getChildIndex?(child: IHosannaView<ViewState>): number };
+
 const COLLECTION_VIEW_RENDERER_HOLDER_ID = '__hosannaCollectionViewRendererHolder';
 
 export interface CollectionViewPointerPoint {
@@ -1014,8 +1017,7 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
     // If this is a fresh initialization (wasContentSet = false), clear selectedRowsByTabGroup
     // to reset to defaults. Otherwise, preserve user's tab selection during the session.
     if (!wasContentSet && this.collectionViewDSLManager) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const dslManager = this.collectionViewDSLManager as any;
+      const dslManager: TabSelectionManager = this.collectionViewDSLManager;
       if (dslManager.selectedRowsByTabGroup && dslManager.selectedRowsByTabGroup instanceof Map) {
         dslManager.selectedRowsByTabGroup.clear();
       }
@@ -4118,8 +4120,7 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
     // First check DSL manager's selectedRowsByTabGroup (most authoritative source)
     let selectedTabId: string | undefined;
     if (this.collectionViewDSLManager) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const dslManager = this.collectionViewDSLManager as any;
+      const dslManager: TabSelectionManager = this.collectionViewDSLManager;
       if (dslManager.selectedRowsByTabGroup && dslManager.selectedRowsByTabGroup instanceof Map) {
         selectedTabId = dslManager.selectedRowsByTabGroup.get(tabGroupName);
       }
@@ -4263,9 +4264,12 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
     this.viewPhase = ViewPhase.Mounted;
     this.renderer = this.createRenderer();
     if (this.renderer) {
-      const parent = this.parent;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const childIndex = parent ? (parent as any).getChildIndex(this) : -1;
+      const parent: CollectionParent | undefined = this.parent;
+      let childIndex: number = -1;
+      if (parent) {
+        if (!parent.getChildIndex) throw new Error('Collection parent does not implement getChildIndex');
+        childIndex = parent.getChildIndex(this);
+      }
       this.addRendererToParentViewRenderer(parent, childIndex);
     }
 

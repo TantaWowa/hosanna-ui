@@ -1,6 +1,6 @@
 import { inject } from '@hs-src/hosanna-bridge-core/decorators';
 import { INodePool } from '@hs-src/hosanna-ui/lib/NodePool';
-import { BaseCollectionViewLayout } from './BaseCollectionViewLayout';
+import { BaseCollectionViewLayout, type CollectionRenderRow } from './BaseCollectionViewLayout';
 import { CollectionViewItemBounds, ILoadingItem, RenderEvent } from './CollectionViewAPI';
 import { scrollJankDuration, scrollJankLog, scrollJankNow } from '@hs-src/hosanna-ui/lib/ScrollJankLogger';
 
@@ -371,12 +371,12 @@ export class HorizontalRowLayout extends BaseCollectionViewLayout {
     }
 
     let y = event.position || 0;
-    const row = this.row;
+    const row: CollectionRenderRow = this.row;
     row.lastRenderedY = y;
     this.renderHeader(y);
     y += row.headerHeight;
     console.debug("rendering row ", row.content.data?.label, row.index, ' at y ', y);
-    let virtualX;
+    let virtualX: number;
     if (event.virtualX !== undefined) {
       virtualX = event.virtualX;
       this.virtualPosition = virtualX;

@@ -65,10 +65,8 @@ export class SimpleLabelView<T extends SimpleLabelState = SimpleLabelState, R ex
       this.activeFontKey = changes.fontKey;
     }
     if (this.activeFont) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const c = changes as any;
-      c.fontUri = this.activeFont.uri;
-      c.fontSize = this.activeFont.size;
+      changes.fontUri = this.activeFont.uri;
+      changes.fontSize = this.activeFont.size;
     }
     if (__ROKU__) {
       if (typeof changes.text === 'string' && needsRokuRtlTransform(changes.text)) {

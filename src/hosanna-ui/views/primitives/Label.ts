@@ -125,13 +125,12 @@ export class LabelView<T extends LabelState = LabelState, R extends ISGNLabel = 
    * @param changes The state changes to apply.
    */
   override render(changes: Partial<T>): void {
+    const fields: Partial<T> & Partial<Pick<ISGNLabel, 'horizAlign' | 'vertAlign'>> = changes;
     if (changes.horizontalAlignment) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (changes as any).horizAlign = changes.horizontalAlignment;
+      fields.horizAlign = changes.horizontalAlignment;
     }
     if (changes.verticalAlignment) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (changes as any).vertAlign = changes.verticalAlignment;
+      fields.vertAlign = changes.verticalAlignment;
     }
     if (changes.fontStyleKey && changes.fontStyleKey !== this.activeFontKey) {
       this.activeFontKey = this.getStyle(changes.fontStyleKey);
@@ -144,9 +143,7 @@ export class LabelView<T extends LabelState = LabelState, R extends ISGNLabel = 
       this.activeFontKey = changes.fontKey;
     }
     if (this.activeFont) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (changes as any).font = this.
-        activeFont;
+      changes.font = this.activeFont;
     }
     if (__ROKU__) {
       const sourceText = typeof changes.text === 'string'

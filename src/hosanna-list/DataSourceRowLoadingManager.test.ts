@@ -397,6 +397,27 @@ describe('DataSourceRowLoadingManager', () => {
       expect(mockDataSource.addLoadedItemsToRow).toHaveBeenCalledWith(rowId, expect.any(Array), true);
     });
 
+    it.each([
+      { body: [{ title: 'Direct' }], title: 'Direct' },
+      { body: { items: [{ title: 'First' }], data: [{ title: 'Second' }] }, title: 'First' },
+      { body: { items: 'invalid', data: [{ title: 'Fallback' }] }, title: 'Fallback' },
+      { body: { other: [] }, title: undefined },
+      { body: 'invalid', title: undefined },
+    ])('loads supported row envelopes and clears unexpected content for $body', async ({ body, title }) => {
+      const row: ICollectionViewDataSourceRow = {
+        id: 'remote', data: {}, items: [], remoteItemsUrl: 'https://example.com/items', state: RowState.Pending,
+      };
+      mockDispatch.mockReturnValue(HsPromise.resolve<IHsFetchResponse>({
+        ok: true, status: 200, statusText: 'OK', headers: {}, ipAddress: '127.0.0.1', text: JSON.stringify(body),
+      }));
+
+      manager.requestRowLoad(mockDataSource, row, mockView, 0);
+      await vi.waitFor(() => expect(row.state).toBe(RowState.Ready));
+
+      const expected = title ? [expect.objectContaining({ title, id: expect.any(String) })] : [];
+      expect(mockDataSource.addLoadedItemsToRow).toHaveBeenCalledWith(row.id, expected, true);
+    });
+
     it('should initialize dataSourceState for legacy rows (no dataSourceConfig) and set Loaded on success', async () => {
       const rowId = 'legacy-row';
       const row: ICollectionViewDataSourceRow = {

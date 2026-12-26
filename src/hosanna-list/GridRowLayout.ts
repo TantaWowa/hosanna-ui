@@ -1,5 +1,6 @@
 import { inject } from '@hs-src/hosanna-bridge-core/decorators';
 import { INodePool } from '@hs-src/hosanna-ui/lib/NodePool';
+import type { BaseCell } from './BaseCell';
 import { BaseCollectionViewLayout } from './BaseCollectionViewLayout';
 import { CollectionViewItemBounds, RenderEvent } from './CollectionViewAPI';
 import { scrollJankDuration, scrollJankLog, scrollJankNow } from '@hs-src/hosanna-ui/lib/ScrollJankLogger';
@@ -183,7 +184,7 @@ export class GridRowLayout extends BaseCollectionViewLayout {
 
     this.renderedCells = renderedCells;
 
-    const cellsToRemove = [];
+    const cellsToRemove: BaseCell[] = [];
     for (const key in cellsToRemoveById) {
       const cell = cellsToRemoveById[key];
       delete this.cellsByIndex[key];

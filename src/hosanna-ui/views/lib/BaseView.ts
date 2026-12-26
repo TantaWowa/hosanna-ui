@@ -66,6 +66,18 @@ import type {
 } from '../../lib/input/DragController';
 import type { ToastHandle, ToastOptions } from '../toasts/ToastManager';
 
+type RendererLayout = Pick<ViewState, 'translation' | 'width' | 'height'>;
+type NavigationView = INavController | (IHosannaView<ViewState> & { isNavController?: false });
+
+function findNavController(view: NavigationView | undefined): INavController | undefined {
+  while (view) {
+    if (view.isNavController === true) {
+      return view;
+    }
+    view = view.parent;
+  }
+  return undefined;
+}
 
 /**
  *
@@ -1136,8 +1148,7 @@ export class BaseView<T extends ViewState, R extends ISGNGroup = ISGNGroup> impl
     this.calculatedX = x;
     this.calculatedY = y;
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const renderer = this.renderer as any;
+    const renderer: RendererLayout | undefined = this.renderer;
     if (renderer) {
       if (renderer.translation) {
         if (!this.activeAnimation?.ownsField(this as unknown as BaseView<ViewState>, 'translation')) renderer.translation = [x, y];
@@ -1318,15 +1329,15 @@ export class BaseView<T extends ViewState, R extends ISGNGroup = ISGNGroup> impl
                 return field;
               }
             }
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          } catch (error: any) {
-            console.error(`Error in getChangedField: fieldType ${fieldType} value=${newValue} error=${error.message}`);
+          } catch (error) {
+            const message = typeof error === 'object' && error !== null && 'message' in error ? error.message : undefined;
+            console.error(`Error in getChangedField: fieldType ${fieldType} value=${newValue} error=${message}`);
           }
         }
       }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } catch (error: any) {
-      console.error(`Error in getChangedField: ${error.message}`);
+    } catch (error) {
+      const message = typeof error === 'object' && error !== null && 'message' in error ? error.message : undefined;
+      console.error(`Error in getChangedField: ${message}`);
       console.error(error);
       return undefined; // Graceful fallback
     }
@@ -1397,8 +1408,7 @@ export class BaseView<T extends ViewState, R extends ISGNGroup = ISGNGroup> impl
         continue;
       }
       const nextView = nextViewsById[child.id];
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      if (!nextView || (nextView && (nextView as any).__viewClassName !== child.constructor.name)) {
+      if (!nextView || nextView.__viewClassName !== child.constructor.name) {
         subViewsToRemove.push(child);
         removedSubViewIds[child.id] = true;
       }
@@ -2346,12 +2356,11 @@ export class BaseView<T extends ViewState, R extends ISGNGroup = ISGNGroup> impl
 
   protected reserveRenderer(subType: string): INativeRenderer {
     if (!this.nodePool) {
+      const globals: { __hs_container?: { nodePool?: unknown } } | undefined = AppUtils.instance['__hs_global'];
       const errorMsg = `[BaseView.reserveRenderer] nodePool is undefined! This usually means the IoC container hasn't been initialized yet. ` +
         `Make sure hackBaseAppDependencies() is called before creating BaseApp instances. ` +
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        `Current __hs_container: ${(AppUtils.instance as any).__hs_global?.__hs_container ? 'exists' : 'undefined'}, ` +
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        `nodePool in container: ${(AppUtils.instance as any).__hs_global?.__hs_container?.nodePool ? 'exists' : 'undefined'}`;
+        `Current __hs_container: ${globals?.__hs_container ? 'exists' : 'undefined'}, ` +
+        `nodePool in container: ${globals?.__hs_container?.nodePool ? 'exists' : 'undefined'}`;
       console.error(errorMsg);
       throw new Error(errorMsg);
     }
@@ -3201,8 +3210,7 @@ export class BaseView<T extends ViewState, R extends ISGNGroup = ISGNGroup> impl
     }
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  protected storePartialRendererHibernatedState(renderer: any): void {
+  protected storePartialRendererHibernatedState(renderer: RendererLayout | undefined): void {
     if (renderer) {
       this.partialRendererHibernatedState.translation = renderer.translation;
       if (renderer.width !== undefined) {
@@ -3397,15 +3405,7 @@ export class BaseView<T extends ViewState, R extends ISGNGroup = ISGNGroup> impl
   }
 
   getNavController(): INavController | undefined {
-    let currentView: IHosannaView<ViewState> | undefined = this as unknown as IHosannaView<ViewState>;
-    while (currentView) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      if ((currentView as any).isNavController === true) {
-        return currentView as unknown as INavController;
-      }
-      currentView = currentView.parent as IHosannaView<ViewState>;
-    }
-    return undefined;
+    return findNavController(this);
   }
 
   dispatchAction<T = BaseActionType>(options: IActionOptions<T>): HsAction<T> {
@@ -3501,8 +3501,7 @@ export class BaseView<T extends ViewState, R extends ISGNGroup = ISGNGroup> impl
       }
       view.id = struct.state.id;
       if (!struct.state.styleKey) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        struct.state.styleKey = (view as any).defaultStyleKey;
+        struct.state.styleKey = view.defaultStyleKey;
       }
       internalView.applyInitialState(struct.state);
       internalView.eventHandlers = struct.eventHandlers;
@@ -3516,13 +3515,12 @@ export class BaseView<T extends ViewState, R extends ISGNGroup = ISGNGroup> impl
       }
 
       //FIXME - this is not the right way to look this up
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const childStaticType = (mountTarget as any)?.pendingState?.staticType;
+      const target: (IHosannaView<ViewState> & { pendingState?: ViewState }) | undefined = mountTarget;
+      const childStaticType = target?.pendingState?.staticType;
       if (childStaticType !== undefined) {
         // console.debug('>>> ', childStaticType);
         struct.state.staticType = childStaticType;
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (view as any).staticType = childStaticType;
+        view.staticType = childStaticType;
       }
       //FIXME should not need === true in code
       if (struct.state.isInitialFocus === true) {

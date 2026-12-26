@@ -172,7 +172,7 @@ export class GridRow extends BaseCollectionViewRow<GridRowLayout> {
    */
   override getBoundaryItemIndexWhenMovingVertically(direction: number): number {
 
-    let focusableColIndex;
+    let focusableColIndex: number;
     switch (this.focusStrategy) {
       case CollectionViewRowFocusStrategy.FocusOnSelectedItem:
         focusableColIndex = (this.selectedIndex > -1 ? this.selectedIndex : this.focusedIndex) % this.numCols;
@@ -229,7 +229,7 @@ export class GridRow extends BaseCollectionViewRow<GridRowLayout> {
    * @returns The next item index based on the focus strategy.
    */
   override getItemIndexWhenEnteringRowVertically(direction: number): number {
-    let focusableColIndex;
+    let focusableColIndex: number;
     switch (this.focusStrategy) {
       case CollectionViewRowFocusStrategy.FocusOnSelectedItem:
         focusableColIndex = (this.selectedIndex > -1 ? this.selectedIndex : this.focusedIndex) % this.numCols;

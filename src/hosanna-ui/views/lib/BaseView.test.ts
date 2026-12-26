@@ -116,6 +116,39 @@ describe('BaseView', () => {
     parent = createParent();
   });
 
+  it('retains zero dimensions and leaves unsupported renderer fields absent on hibernation', () => {
+    view['storePartialRendererHibernatedState']({ translation: [17, 21], width: 0 });
+    expect(view.partialRendererHibernatedState).toEqual({ translation: [17, 21], width: 0 });
+  });
+
+  it('reports a missing renderer pool even when the container is unavailable', () => {
+    const globals = GetGlobalAA();
+    const container = globals.__hs_container;
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      Object.defineProperty(view, 'nodePool', { value: undefined });
+      globals.__hs_container = undefined;
+      expect(() => view['reserveRenderer']('Group')).toThrow('Current __hs_container: undefined, nodePool in container: undefined');
+      globals.__hs_container = { nodePool: new NodePool() };
+      expect(() => view['reserveRenderer']('Group')).toThrow('Current __hs_container: exists, nodePool in container: exists');
+    } finally {
+      globals.__hs_container = container;
+      log.mockRestore();
+    }
+  });
+
+  it.each([new Error('read failed'), { message: 'read failed' }, 'failed'])('handles a throwing state getter (%s)', error => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const state = { get field() { throw error; } };
+      expect(view.getChangedField(state)).toBeUndefined();
+      expect(log).toHaveBeenCalledWith(typeof error === 'string' ? 'Error in getChangedField: undefined' : 'Error in getChangedField: read failed');
+      expect(log).toHaveBeenCalledWith(error);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it('preserves an existing empty-string translation', () => {
     (view as any).appConfig = { translate: vi.fn().mockReturnValue('') };
 

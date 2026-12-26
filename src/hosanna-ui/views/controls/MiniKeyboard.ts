@@ -4,7 +4,7 @@ import { MiniKeyboardViewStruct, MiniKeyboard } from '@hs-generated/hosanna-ui/v
 import type { MiniKeyboardState } from '@hs-generated/hosanna-ui/views/controls/MiniKeyboard-generated-struct';
 export { MiniKeyboardViewStruct, MiniKeyboard };
 
-import { IROSGNodeEvent, ISGNDynamicMiniKeyboard } from '@hs-src/hosanna-bridge-targets/common/sg-api';
+import { IROSGNodeEvent, ISGNTextEditBox, ISGNDynamicMiniKeyboard } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { state, view } from '../../lib/decorators';
 import { BaseView } from '../lib/BaseView';
 import { ViewEvent, ViewEventHandler } from '../lib/view-api';
@@ -49,12 +49,14 @@ export class MiniKeyboardView<T extends MiniKeyboardState = MiniKeyboardState, R
    */
   protected override createRenderer(): R {
     const renderer = this.reserveRenderer('DynamicMiniKeyboard') as R;
-    renderer.textEditBox.observeFieldScoped('test', this.onTextEditBoxChange.bind(this));
+    const textEditBox: ISGNTextEditBox = renderer.textEditBox;
+    textEditBox.observeFieldScoped('test', this.onTextEditBoxChange.bind(this));
     return renderer;
   }
 
   protected override onReleaseRenderer(renderer: R): void {
-    renderer.textEditBox.unobserveFieldScoped('test');
+    const textEditBox: ISGNTextEditBox = renderer.textEditBox;
+    textEditBox.unobserveFieldScoped('test');
   }
 
   /**
