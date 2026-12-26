@@ -136,8 +136,7 @@ export class SkeletonRigView extends BaseExampleScreenView<SkeletonRigState> {
   private loadData() {
     //! Simulate a data loading delay
     this.isSkeleton = true;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const scope = {} as any;
+    const scope: { timerId?: ReturnType<typeof setTimeout> } = {};
     scope.timerId = setTimeout(() => {
       this.isSkeleton = false;
       clearTimeout(scope.timerId);

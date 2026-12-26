@@ -55,10 +55,9 @@ export class TaskRigView extends BaseExampleScreenView<TaskRigState> {
                 this.loadingState = 'loaded';
                 this.result = JSON.stringify(response);
               })
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              .catch((reason: any): void => {
+              .catch((reason: unknown): void => {
                 console.error('[TaskRig] Promise rejected with reason:', reason);
-                this.loadingState = 'error ' + reason;
+                this.loadingState = 'error ' + String(reason);
               });
           }),
         Label({

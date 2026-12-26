@@ -18,7 +18,6 @@ import { Label } from '@hs-src/hosanna-ui/views/primitives/Label';
 import { TextInput } from '@hs-src/hosanna-ui/views/controls/TextInput';
 import { TextEditBox } from '@hs-src/hosanna-ui/views/controls/TextEditBox';
 import { IAppConfig } from '@hs-src/hosanna-ui/views/lib/AppConfig';
-import { IStyleDictionary } from '@hs-src/hosanna-ui/views/lib/AppConfig';
 import { IComboBoxItem } from '@hs-src/hosanna-ui/hosanna-api';
 import { ComboBox } from '@hs-src/hosanna-ui/views/controls/ComboBox/ComboBox';
 
@@ -170,10 +169,9 @@ export class CollectionViewStyleConfigRigView extends BaseExampleScreenView<Coll
 
   private initializeStyleKeys(): void {
     try {
-      // Accessing private styles property for rig/debugging purposes
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const styles = (this.appConfig as any).styles as IStyleDictionary;
-      if (styles) {
+      if (!('styles' in this.appConfig)) return;
+      const styles = this.appConfig.styles;
+      if (styles && typeof styles === 'object') {
         this.availableRowStyleKeys = Object.keys(styles).filter(key => key.startsWith('rows.'));
         this.availableCellStyleKeys = Object.keys(styles).filter(key => key.startsWith('cells.'));
         console.info(`Found ${this.availableRowStyleKeys.length} row styles and ${this.availableCellStyleKeys.length} cell styles`);
@@ -368,19 +366,15 @@ export class CollectionViewStyleConfigRigView extends BaseExampleScreenView<Coll
     let itemsJson = this.editingRowItemsJson;
     let overridesJson = this.editingRowSettingsOverridesJson;
 
-    if (itemsEditBox) {
-      // Accessing text property from TextEditBox view for rig/debugging purposes
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const viewText = (itemsEditBox as any).text;
-      if (viewText != null) {
+    if (itemsEditBox && 'text' in itemsEditBox) {
+      const viewText = itemsEditBox.text;
+      if (typeof viewText === 'string') {
         itemsJson = viewText;
       }
     }
-    if (overridesEditBox) {
-      // Accessing text property from TextEditBox view for rig/debugging purposes
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const viewText = (overridesEditBox as any).text;
-      if (viewText != null) {
+    if (overridesEditBox && 'text' in overridesEditBox) {
+      const viewText = overridesEditBox.text;
+      if (typeof viewText === 'string') {
         overridesJson = viewText;
       }
     }

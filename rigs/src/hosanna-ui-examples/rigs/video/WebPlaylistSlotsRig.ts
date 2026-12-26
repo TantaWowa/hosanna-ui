@@ -283,7 +283,7 @@ export class WebPlaylistSlotsRigView extends BaseVideoRigView {
     const title = item?.title ?? `Item ${index + 1}`;
     const url = item?.url ?? '';
     this.statusLabel.text = `Playlist  index=${index}  state=${state}  position=${position}s  duration=${duration}s  title=${title}`;
-    const buffering = Object.keys(this.observedBufferingStatus).length > 0 ? this.observedBufferingStatus : this.videoComponent.bufferingStatus ?? {};
+    const buffering: { bufferedAhead?: unknown; prebufferDone?: unknown } = Object.keys(this.observedBufferingStatus).length > 0 ? this.observedBufferingStatus : this.videoComponent.bufferingStatus ?? {};
     this.bufferLabel.text = `url=${url}  bufferedAhead=${String(buffering.bufferedAhead ?? 'n/a')}  prebufferDone=${String(buffering.prebufferDone ?? 'n/a')}`;
     this.streamLabel.text = `bufferedSegment=${this.formatDiagnostic(this.observedDownloadedSegment)}  playedSegment=${this.formatDiagnostic(this.observedStreamingSegment)}`;
     this.errorLabel.text = `errorInfo=${this.formatDiagnostic(this.observedErrorInfo)}`;

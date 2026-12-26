@@ -21,6 +21,8 @@ import { Direction } from '@hs-src/hosanna-ui/hosanna-api';
 import { Key } from '@hs-src/hosanna-bridge-core/api';
 import { state, view } from '@hs-src/hosanna-ui/lib/decorators';
 
+type RigRow = ICollectionViewDataSourceRow<{ title: string }>;
+
 /**
  * HsRowsViewRigView - Test rig for nested Repeater components with horizontal rows
  *
@@ -91,10 +93,10 @@ export class HsRowsViewRigViewView extends BaseExampleScreenView<HsRowsViewRigVi
               itemSpacing: 21,
               direction: Direction.Vertical,
               constantViewSize: [1920, this.rowHeight],
-              getView: (row: JsonData, rowIndex: number) => {
+              getView: (row: Partial<RigRow>, rowIndex: number) => {
                 return VGroup([
                   Label({
-                    text: row?.data.title,
+                    text: row?.data?.title,
                     height: this.rowTitleHeight,
                   }),
 
@@ -188,7 +190,7 @@ export class HsRowsViewRigViewView extends BaseExampleScreenView<HsRowsViewRigVi
    *******************************************************************/
 
   private createRows() {
-    const rows: ICollectionViewDataSourceRow<JsonData>[] = [];
+    const rows: RigRow[] = [];
     const numPerRow = 300;
     for (let i = 0; i < 100; i++) {
       this.rowIndexes.push({ startIndex: 0, endIndex: 5 });

@@ -152,11 +152,10 @@ export class HttpRigView extends BaseExampleScreenView<HttpRigState> {
                 this.loadingState = 'loaded';
                 this.result = JSON.stringify(response);
               })
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              .catch((reason: any): void => {
+              .catch((reason: unknown): void => {
                 //FIXME
                 //error is not propagated in the promise chain
-                this.loadingState = 'error ' + reason;
+                this.loadingState = 'error ' + String(reason);
               });
           }),
 

@@ -67,7 +67,8 @@ export class FragmentLayoutCacheRigView extends BaseExampleScreenView<FragmentLa
     );
     this.viewFragmentProvider.registerViewFragmentCallback<ViewFragmentCallbackHandler>(
       ViewFragmentCallbackType.OnDataChange, 'layoutCacheBadgeMount', (_host, fragment, data) => {
-        this.fragments[data.slot] = fragment;
+        const slot = data.slot;
+        if (typeof slot === 'string') this.fragments[slot] = fragment;
         setTimeout(() => this.updateReport(), 0);
       },
     );
