@@ -1669,11 +1669,13 @@ export class RemoteDebugClient extends FocusDevRelayClientBase {
             );
           }
         };
-        if (AppUtils.getPlatform() === PlatformType.Web && typeof requestIdleCallback === 'function') {
-          globalThis.requestIdleCallback(runGetFragment, { timeout: 100 });
-        } else {
-          setTimeout(runGetFragment, 0);
+        if (!__ROKU__) {
+          if (AppUtils.getPlatform() === PlatformType.Web && typeof requestIdleCallback === 'function') {
+            globalThis.requestIdleCallback(runGetFragment, { timeout: 100 });
+            break;
+          }
         }
+        setTimeout(runGetFragment, 0);
         break;
       }
       case RemoteDebugCommand.GetFragmentChildMappedProperties: {
@@ -1756,11 +1758,13 @@ export class RemoteDebugClient extends FocusDevRelayClientBase {
             sendResponse(RemoteDebugCommand.SetError, { error: serializeCaughtError(e) });
           }
         };
-        if (AppUtils.getPlatform() === PlatformType.Web && typeof requestIdleCallback === 'function') {
-          globalThis.requestIdleCallback(runGetInstancePool, { timeout: 100 });
-        } else {
-          setTimeout(runGetInstancePool, 0);
+        if (!__ROKU__) {
+          if (AppUtils.getPlatform() === PlatformType.Web && typeof requestIdleCallback === 'function') {
+            globalThis.requestIdleCallback(runGetInstancePool, { timeout: 100 });
+            break;
+          }
         }
+        setTimeout(runGetInstancePool, 0);
         break;
       }
       case RemoteDebugCommand.GetDeviceInfo: {
