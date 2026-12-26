@@ -1,28 +1,129 @@
 ---
 id: tools-compiler-testing
 title: Compiler test coverage
-description: Inspect the results of 3,732 passing regression tests and 9,646 compiler invocations across 8,142 projects. Reproduce an execution test and an edit sequence.
+description: See what more than two years of Roku app development, 3,732 passing regression tests and cases from TypeScript, Babel, SWC and Test262 tell us about compiler reliability.
 ---
 
 import DiagramZoom from '@site/src/components/shared/DiagramZoom';
 
 # Compiler test coverage
 
-**3,732 tests passed in 5 minutes 2 seconds.** The December 26, 2026
-regression workflow also recorded **53 skipped and 0 failed**. A separate
-comparison compiled **8,142 projects** against reviewed expectations.
-All **9,646 compiler invocations** matched. The engine reported **zero
-runtime check failures**.
+**Will the BrightScript that runs on Roku do what your TypeScript says?**
+We've spent **more than two years** answering that question across
+multiple projects, developing the compiler alongside Hosanna apps since
+November 2024.
 
-These are two different measurements. The first counts Vitest examples,
-including focused checks of individual compiler decisions. The second
-counts projects passed through the built command-line compiler. A single
-project can require several invocations. Keep those counts separate.
+We build real Roku apps to catch integration problems. We run thousands
+of small programs to check exact answers. We also draw on **430 cases
+from TypeScript, Babel, SWC and Test262**. One of those cases caught a
+[translation that returned 64 instead of 512](#a-bug-a-successful-build-would-miss).
+
+In one [five-minute CI run](./tools-compiler-test-speed.md), **3,732
+regression tests passed**. In a separate [comparison of 8,142 test
+projects](#where-the-8142-projects-come-from), the compiler produced
+**zero unexpected differences and zero runtime check failures**.
+
+## What real apps tell us
+
+In a Roku app, an import has to reach the right bundle, a SceneGraph
+component has to load it, and a crash in that bundle has to lead back
+to the right line of TypeScript. A small test can exercise each step.
+Building the whole app checks how those steps fit together.
+
+For the December 2026 compiler comparison, we built **two Roku
+applications in seven configurations** with both the earlier compiler
+and the candidate. All seven built with the same visible diagnostics.
+We then checked what changed inside the packages.
+
+| What we checked | What we found |
+| --- | --- |
+| 835 production output files | Seven BrightScript files and their seven source maps changed. We traced the differences to nine numeric tokens and 33 shifted columns in generated code. The XML and original source locations stayed the same. |
+| 158 paired builds using original app inputs, deliberate changes and edit sequences | Both compilers accepted the same 100 inputs and rejected the same 58. |
+| 144 rebuilds after edits and four initial builds | Every result matched its clean build. This checks that reusing compiler work preserves the output. |
+
+We also use a separate Roku test project to exercise the compiler at
+scale. In one instrumented run, TypeScript checked **1,041 files** on
+the clean build and **one file** after a local edit. We use that project
+to check how the compiler handles errors in a large codebase, too.
+
+You can [compare an edit with a clean build](./tools-compiler-incremental.md#compare-an-edit-with-a-forced-rebuild)
+on your own app. A match tells you the compiler produced consistent
+output. Two builds can also agree on the same mistake. That's why we
+check the answers independently.
+
+## A bug a successful build would miss
+
+Take this expression from [Test262, the ECMAScript conformance suite](https://github.com/tc39/test262/blob/3bdf15a6e251c469fea90cc613486b84272785a7/test/language/expressions/exponentiation/exp-operator.js).
+
+```typescript
+2 ** 3 ** 2
+```
+
+JavaScript groups powers from the right. It calculates `3 ** 2` first,
+then `2 ** 9`. The expected answer in Test262 is **512**.
+
+| Translation | What the engine calculated | Result |
+| --- | --- | ---: |
+| Earlier BrightScript, `2 ^ 3 ^ 2` | Square the result of `2 ^ 3` | **64** |
+| Corrected BrightScript, `2 ^ (3 ^ 2#)` | Raise 2 to the ninth power | **512** |
+
+Both versions compiled and ran. Executing the generated BrightScript
+and comparing its answer with Test262 exposed the error. The parentheses
+preserve grouping. The `#` suffix marks a BrightScript Double.
+
+Our regression test now checks the original expression, both explicit
+groupings, longer chains, negative powers and compound assignment. It
+still expects **64** when the developer writes `(2 ** 3) ** 2`.
+
+Try it in a [built compiler checkout](./tools-compiler-internals.md#find-the-matching-source).
+
+```bash
+TZ=UTC NODE_OPTIONS=--max-old-space-size=16000 npx --no-install vitest --run \
+  src/tests/operators/operator.test.ts \
+  --minWorkers=1 --maxWorkers=2 --silent --reporter=verbose \
+  -t 'preserves exponent grouping and numeric unary signs'
+```
+
+## How we check a compiler change
+
+In December we ran two compiler versions side by side on the same
+**8,142 test projects**. These are small, purpose-built inputs, separate
+from the two applications above. **8,005 matched exactly**. We reviewed
+the remaining **137 differences** against the intended behavior.
+
+For **90 cases**, the earlier compiler produced the wrong runtime answer
+and the candidate produced the right one. Ten of those cases checked
+the value returned by `Array.push`. An app that adds an episode to a
+queue can depend on both the updated queue and the count it displays.
+
+```typescript
+const queue = [1, 2];
+const size = queue.push(7);
+```
+
+The array must contain three entries **and** `size` must be `3`.
+Checking only that the new item appeared would let the wrong return
+value through. Other reviewed changes included four cases where a
+missing side-effect import now stops the build with HS-1165.
+
+We recorded the reasons for the changes and ran all 8,142 projects again
+against the reviewed results. The runtime checks still had to pass
+independently. We also compared the candidate's two runs across **32,472
+generated files, 9,723 diagnostic records and 4,980 runtime traces**.
+Only temporary paths and internal cache metadata varied. The
+[comparison rules](#how-a-comparison-earns-a-pass) explain how we check
+each build.
+
+## Results from December 26, 2026
+
+The regression workflow counts Vitest tests. The separate project
+comparison counts calls to the built compiler. Some test projects
+require several builds to check how the compiler recovers from errors.
 
 | December 26 run | Scope | Result |
 | --- | --- | --- |
-| Full regression at 17:45 UTC | Three CI shards, 320 passing test files and 5 skipped files | 3,732 passed, 53 skipped, 0 failed |
-| Project comparison | 7,712 local projects and 430 adapted upstream cases | 0 differences from reviewed expectations |
+| Full regression at 17:45 UTC | Three CI shards, 320 passing test files and 5 skipped files | 3,732 passed, 53 skipped, 0 failed in 5 minutes 2 seconds |
+| Project comparison | 7,712 local projects and 430 adapted upstream cases | All 9,646 compiler invocations matched reviewed expectations |
 | Execution within the comparison | 4,902 answer checks and 78 initialization-only runs | 4,980 successful executions |
 | Rejection within the comparison | Invalid or unsupported projects | 4,666 expected failures with no generated files |
 | Incremental checks within the comparison | 256 edit and recovery sequences | 752 results matched clean builds |
@@ -121,23 +222,26 @@ node scripts/differential/run.mjs --show --case bindings-object-alias
 
 ### Adapted upstream cases
 
-The upstream manifest selects **414 files** at pinned revisions. The
-adapters produce **430 cases** because a file can contain several
-expressions. The adapter verifies the selected inputs and uses Hosanna's
-project settings. These cases exercise specific language behavior. They
-do not establish conformance with the complete upstream suites.
+The people who build other compilers and language test suites have
+already isolated many subtle cases. We use their inputs to challenge
+our own assumptions about parsing, error recovery and runtime behavior.
+The links below point to the exact revisions we used.
 
 | Source | Cases | Selected behavior |
 | --- | ---: | --- |
-| TypeScript | 160 | 96 parse failures and 64 declaration cases |
-| Babel | 120 | 56 parse failures and 64 declaration cases |
-| SWC | 30 | 24 private-member fixtures and 6 field or spread probes |
-| Test262 | 120 | 96 parse failures and 24 scalar expressions extracted from 8 files |
+| [TypeScript](https://github.com/microsoft/TypeScript/tree/c63de15a992d37f0d6cec03ac7631872838602cb/tests/cases/conformance) | 160 | 96 parse failures and 64 declaration cases |
+| [Babel](https://github.com/babel/babel/tree/37d5595fca9f188f0534458180611f2e776acd31/packages/babel-parser/test/fixtures/typescript) | 120 | 56 parse failures and 64 declaration cases |
+| [SWC](https://github.com/swc-project/swc/tree/65fc676f591025c3cdd388a7fb2f152235473344/crates/swc_ecma_transforms_compat/tests) | 30 | 24 private-member fixtures and 6 field or spread probes |
+| [Test262](https://github.com/tc39/test262/tree/3bdf15a6e251c469fea90cc613486b84272785a7/test/language) | 120 | 96 parse failures and 24 scalar expressions extracted from 8 files |
 
-A parse-negative input should stop at the compiler. For the selected
-Test262 expressions the adapter reads the expected literal and the engine
-runs the translated probe. This distinguishes diagnostics, initialization
-and actual answer checks in the totals.
+The compiler repository records **414 source files** in
+`scripts/differential/upstream.json`. The runner verifies each file's
+checksum and turns the selected inputs into **430 cases**. A file can
+supply several expressions. For the [power example](#a-bug-a-successful-build-would-miss),
+the adapter reads both the expression and the expected answer from
+Test262. For malformed input, it checks that compilation fails before
+execution. We run these selections with Hosanna's project settings.
+The results cover this subset of each suite.
 
 ## How a comparison earns a pass
 
@@ -227,6 +331,13 @@ links to the comparison instructions, including how to reduce a failing
 case and compare two builds directly.
 
 ## What still needs a Roku
+
+Hardware tests tell us where the device itself changes the answer.
+In a September 2026 check on a Roku Ultra 4850X, we loaded JSON with
+two keys that differed only in case. One held `17` and the other `29`.
+Both dotted reads returned `29`. Bracket reads returned `17` and `29`
+for the respective keys. That's why the compiler uses brackets for
+[string-indexed records](./tools-compiler-language.md#keep-names-and-data-keys-distinct).
 
 Host execution can catch a wrong return value without a TV. It cannot
 establish frame timing, remote input, playback, memory pressure or the
