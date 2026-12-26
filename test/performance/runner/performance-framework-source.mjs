@@ -249,10 +249,11 @@ export async function installFrameworkSource(runtimeRoot, frameworkSourceRoot, a
 async function replaceInstrumentedSource(filePath, replacements, requiredMarker) {
   let source = await readFile(filePath, 'utf8');
   for (const [before, after] of replacements) {
-    if (!source.includes(before)) {
-      throw new Error(`Could not instrument ${path.basename(filePath)}: missing ${JSON.stringify(before)}`);
+    const updated = source.replace(before, after);
+    if (updated === source) {
+      throw new Error(`Could not instrument ${path.basename(filePath)}: missing ${JSON.stringify(String(before))}`);
     }
-    source = source.replace(before, after);
+    source = updated;
   }
   if (!source.includes(requiredMarker)) {
     throw new Error(`Could not instrument ${path.basename(filePath)}: missing result marker`);
@@ -460,14 +461,12 @@ import {
     'countCreateObject();',
   );
 
+  const asyncImport = "from './AsyncApi';";
   await replaceInstrumentedSource(
     path.join(frameworkSourceRoot, 'hosanna-ui/async/AsyncCommandQueue.ts'),
     [
-      [
-        "import { AsyncCommand, IAsyncCommand, IAsyncEvent, AsyncCommandState } from './AsyncApi';",
-        "import { AsyncCommand, IAsyncCommand, IAsyncEvent, AsyncCommandState } from './AsyncApi';\nimport { countAsyncTaskDispatch } from '@hs-src/performance/BenchmarkMetrics';",
-      ],
-      ['    (handlingTask as any).command = taskCommand;\n', '    countAsyncTaskDispatch();\n    (handlingTask as any).command = taskCommand;\n'],
+      [asyncImport, `${asyncImport}\nimport { countAsyncTaskDispatch } ${metricsImport}`],
+      [/^    (?:handlingTask|\(handlingTask as any\))\.command = taskCommand;$/m, '    countAsyncTaskDispatch();\n$&'],
     ],
     'countAsyncTaskDispatch();',
   );
@@ -475,10 +474,7 @@ import {
   await replaceInstrumentedSource(
     path.join(frameworkSourceRoot, 'hosanna-ui/async/AsyncManager.ts'),
     [
-      [
-        "import { IAsyncCommand, IAsyncEvent } from './AsyncApi';",
-        "import { IAsyncCommand, IAsyncEvent } from './AsyncApi';\nimport { countAsyncManagerCommandObserverCallback } from '@hs-src/performance/BenchmarkMetrics';",
-      ],
+      [asyncImport, `${asyncImport}\nimport { countAsyncManagerCommandObserverCallback } ${metricsImport}`],
       ['  onCommandChange(event: IROSGNodeEvent<IAsyncCommand<any>>) {\n', '  onCommandChange(event: IROSGNodeEvent<IAsyncCommand<any>>) {\n    countAsyncManagerCommandObserverCallback();\n'],
     ],
     'countAsyncManagerCommandObserverCallback();',
