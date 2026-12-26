@@ -12,6 +12,7 @@ import { ISGROMessagePort } from '@hs-src/hosanna-bridge-core/brs-api';
 import { ISGNTask } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { prepareUITestEnv } from '../lib/test-utils';
 import { AsyncManager } from './AsyncManager';
+import { AbstractAsyncHandler } from './AbstractAsyncHandler';
 import { HsFetch } from '@hs-src/hosanna-bridge-http/HosannaFetch';
 import { AsyncCommandState, IAsyncCommand, IAsyncEvent } from './AsyncApi';
 import { WebAsyncManagerTask } from '../targets/web/app/WebAsyncManagerTask';
@@ -168,6 +169,39 @@ describe('AsyncManager', () => {
       expect(handled[0].args?.context.getField('video').getField('context')).toBe(context);
     });
 
+    it('calls the mapped instance method once with its receiver and reports lookup failures', () => {
+      ioc.hsFetch = {};
+      ioc.developerUtils = {};
+      class Commands extends AbstractAsyncHandler {
+        calls = 0;
+        run(command: IAsyncCommand<unknown>) {
+          this.calls++;
+          this.complete({ id: command.id, state: AsyncCommandState.Completed, data: command.args });
+        }
+      }
+
+      asyncManager['commandHandlerClazzByScope'] = { Test: Commands };
+      asyncManager['functionMap'] = { Test: { Run: 'run', Bad: 'manager' } };
+      const args = { value: false };
+      const command = { id: 'first', scope: 'Test', handler: 'Run', args };
+      asyncManager['processCommand'](command);
+      expect(asyncManager.taskNode.event).toEqual({ id: 'first', state: AsyncCommandState.Completed, data: args });
+      expect(asyncManager.taskNode.event?.data).toBe(args);
+
+      asyncManager['processCommand']({ ...command, id: 'second', handler: 'Missing' });
+      expect(asyncManager.taskNode.event).toEqual({
+        id: 'second', state: AsyncCommandState.Failed, data: 'Unknown Task command Test.Missing',
+      });
+      asyncManager['processCommand']({ ...command, id: 'third', handler: 'Bad' });
+      expect(asyncManager.taskNode.event).toEqual({
+        id: 'third', state: AsyncCommandState.Failed, data: 'Failed Task command Test.Bad',
+      });
+      const instance = asyncManager['commandHandlersByScope'].Test;
+      expect(instance).toMatchObject({ calls: 1 });
+      expect(() => instance.handleCommand({ ...command, handler: 'Bad' })).toThrow(TypeError);
+      expect(asyncManager['commandRegistry'].size).toBe(0);
+    });
+
     it('should register and execute a command if handler is found', () => {
       const mockHandler = { handleCommand: jest.fn() };
       const mockCommand: IAsyncCommand<unknown> = {
@@ -205,13 +239,13 @@ describe('AsyncManager', () => {
       // Mock handler class with a Jest mock function for handleCommand
       class MockHandler {
 
-        constructor(manager: AsyncManager, functionMap: string) { }
+        constructor(readonly manager: AsyncManager, readonly functionMap: Record<string, string>) { }
         handleCommand = jest.fn();
       }
 
       // Assign the mock class to commandHandlerClazzByScope
       asyncManager['commandHandlerClazzByScope']['TestScope'] = MockHandler;
-      asyncManager['functionMap'] = { TestScope: 'handle' };
+      asyncManager['functionMap'] = { TestScope: { handle: 'handleCommand' } };
 
       const spyRegisterCommand = jest.spyOn(asyncManager as any, 'registerCommand');
 
@@ -225,6 +259,7 @@ describe('AsyncManager', () => {
       expect(spyRegisterCommand).toHaveBeenCalledWith(mockCommand);
 
       // Verify handleCommand was called on the handler instance
+      expect(handlerInstance).toMatchObject({ manager: asyncManager, functionMap: { handle: 'handleCommand' } });
       expect(handlerInstance.handleCommand).toHaveBeenCalledWith(mockCommand);
     });
   });

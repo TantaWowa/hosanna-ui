@@ -1,6 +1,9 @@
 // hs:no-module
 import { AsyncManager, configureHosannaForAsyncTask } from '../async/AsyncManager';
+import type { IAsyncTask } from '../async/AsyncApi';
 // hs:codebehind
+
+declare function GetGlobalAA(): { top: IAsyncTask; asyncManager?: AsyncManager };
 
 /**
  * This task can only be run on a real device.
@@ -12,10 +15,8 @@ function HosannaTask_execute() {
     hs_native_log('Executing hosanna task');
     hs_native_log('Setting up hosanna task services');
   }
-  // @ts-ignore - platform/config-dependent: reference to this here
-  configureHosannaForAsyncTask(this.top);
-  // @ts-ignore - platform/config-dependent: reference to this here
-  this.asyncManager = new AsyncManager(this.top);
-  // @ts-ignore - platform/config-dependent: reference to this here
-  this.asyncManager.run();
+  const task = GetGlobalAA();
+  configureHosannaForAsyncTask(task.top);
+  task.asyncManager = new AsyncManager(task.top);
+  task.asyncManager.run();
 }

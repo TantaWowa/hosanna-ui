@@ -203,6 +203,7 @@ export interface IFragmentFocusAnimation {
 }
 
 export interface IFragmentStyle {
+  hsShapeGeometryById?: Record<string, unknown>;
   isResolutionApplied?: boolean;
   $supportsDataMap?: boolean;
   id?: string;

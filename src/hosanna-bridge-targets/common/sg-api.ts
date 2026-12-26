@@ -2134,7 +2134,7 @@ export interface ISGNStandardKeyboardDialog extends ISGNStandardDialog {
   /** Input text */
   text?: string;
   /** Text edit box component */
-  textEditBox?: any;
+  textEditBox?: ISGNTextEditBox;
   /** Dialog title */
   title?: string;
 }

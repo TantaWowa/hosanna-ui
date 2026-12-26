@@ -1,5 +1,5 @@
 // import { inject } from '../../hosanna-bridge-core/decorators';
-import { IROSGNodeEvent, ISGNStandardKeyboardDialog } from '@hs-src/hosanna-bridge-targets/common/sg-api';
+import { IROSGNodeEvent, ISGNScene, ISGNStandardKeyboardDialog } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 
 /**
  * Callback type for keyboard dialog events.
@@ -54,7 +54,7 @@ export class KeyboardDialogUtil {
   /** The callback to invoke when the dialog is closed or a button is selected. */
   private callback?: KeyboardDialogCallback;
   /** Reference to the global scene object. */
-  private scene = GetGlobalAA().scene;
+  private scene: { dialog?: ISGNScene['dialog'] | null } = GetGlobalAA().scene;
 
   //+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
   /**

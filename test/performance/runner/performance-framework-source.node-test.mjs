@@ -454,7 +454,11 @@ for (const virtualNodeTarget of ['web', 'common-native', undefined]) {
   });
 }
 
-async function verifyFrameworkInstallation(virtualNodeTarget) {
+test('instruments the current async queue and manager at the same points as archived sources', async () => {
+  await verifyFrameworkInstallation('web', true);
+});
+
+async function verifyFrameworkInstallation(virtualNodeTarget, useCurrentAsync = false) {
   const temporaryRoot = await mkdtemp(path.join(os.tmpdir(), 'hosanna-perf-isolation-test-'));
   const runtimeRoot = path.join(temporaryRoot, 'runtime');
   const selectedSourceRoot = path.join(temporaryRoot, 'selected-source');
@@ -609,7 +613,13 @@ class WebSGScene {
   }
 }
 `);
-    await writeFile(path.join(selectedSourceRoot, 'hosanna-ui/async/AsyncCommandQueue.ts'), `import { AsyncCommand, IAsyncCommand, IAsyncEvent, AsyncCommandState } from './AsyncApi';
+    if (useCurrentAsync) {
+      for (const name of ['AsyncCommandQueue.ts', 'AsyncManager.ts']) {
+        const source = await readFile(new URL(`../../../src/hosanna-ui/async/${name}`, import.meta.url), 'utf8');
+        await writeFile(path.join(selectedSourceRoot, 'hosanna-ui/async', name), source);
+      }
+    } else {
+      await writeFile(path.join(selectedSourceRoot, 'hosanna-ui/async/AsyncCommandQueue.ts'), `import { AsyncCommand, IAsyncCommand, IAsyncEvent, AsyncCommandState } from './AsyncApi';
 class AsyncCommandQueue {
   private dispatchCommand(command: AsyncCommand) {
     const handlingTask = this.getNextFreeTask();
@@ -618,13 +628,14 @@ class AsyncCommandQueue {
   }
 }
 `);
-    await writeFile(path.join(selectedSourceRoot, 'hosanna-ui/async/AsyncManager.ts'), `import { IAsyncCommand, IAsyncEvent } from './AsyncApi';
+      await writeFile(path.join(selectedSourceRoot, 'hosanna-ui/async/AsyncManager.ts'), `import { IAsyncCommand, IAsyncEvent } from './AsyncApi';
 class AsyncManager {
   onCommandChange(event: IROSGNodeEvent<IAsyncCommand<any>>) {
     this.processCommand(event.getData());
   }
 }
 `);
+    }
     await writeFile(path.join(selectedSourceRoot, 'hosanna-list/CollectionView.ts'), `import { IIdentifiable } from '@hs-src/hosanna-bridge-core/brs-api';
 class CollectionView {
   _tick(delta: number): void {
@@ -659,8 +670,12 @@ class CollectionView {
     assert.match(await readFile(path.join(installedRoot, 'hosanna-bridge-targets/web/sg/sg-global-functions-web.ts'), 'utf8'), /countCreateObject/);
     assert.match(await readFile(path.join(installedRoot, 'hosanna-bridge-targets/web/sg/WebSGNode.ts'), 'utf8'), /countSceneGraphCallFunc/);
     assert.match(await readFile(path.join(installedRoot, 'hosanna-bridge-targets/web/sg/WebSGScene.ts'), 'utf8'), /countSceneGraphCallFunc/);
-    assert.match(await readFile(path.join(installedRoot, 'hosanna-ui/async/AsyncCommandQueue.ts'), 'utf8'), /countAsyncTaskDispatch/);
-    assert.match(await readFile(path.join(installedRoot, 'hosanna-ui/async/AsyncManager.ts'), 'utf8'), /countAsyncManagerCommandObserverCallback/);
+    const queue = await readFile(path.join(installedRoot, 'hosanna-ui/async/AsyncCommandQueue.ts'), 'utf8');
+    const manager = await readFile(path.join(installedRoot, 'hosanna-ui/async/AsyncManager.ts'), 'utf8');
+    assert.equal(queue.match(/countAsyncTaskDispatch\(\);/g)?.length, 1);
+    assert.equal(manager.match(/countAsyncManagerCommandObserverCallback\(\);/g)?.length, 1);
+    assert.match(queue, /countAsyncTaskDispatch\(\);\n    (?:handlingTask|\(handlingTask as any\))\.command = taskCommand;/);
+    assert.match(manager, /onCommandChange\(event: [^\n]+\) \{\n    countAsyncManagerCommandObserverCallback\(\);/);
     assert.ok(installedRoot.startsWith(`${runtimeRoot}${path.sep}`));
     assert.doesNotMatch(await readFile(path.join(selectedSourceRoot, virtualNodeRelativePath), 'utf8'), /countSceneGraphNodeUpdate/);
   } finally {

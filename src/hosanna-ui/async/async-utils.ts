@@ -1,5 +1,12 @@
 import { ISystemEvent } from '../hosanna-api';
 
+interface SystemEventScene {
+  callFunc(name: string, event: ISystemEvent): unknown;
+  setField(name: string, event: ISystemEvent): boolean;
+}
+
+declare function GetGlobalAA(): { top: { getScene(): SystemEventScene } };
+
 /**
  * Sends a system message event to the main thread via hs_onSystemEvent.
  * This is used when addMessage is called from a task thread.

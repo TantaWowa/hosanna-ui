@@ -188,7 +188,7 @@ export class ViewManager implements IViewManager {
    * @param errorObj - The error object containing debug information.
    * @param view - The view associated with the error. If not provided, uses the current view.
    */
-  registerControlWithError(errorObj: IDebugErrorObject, view = null) {
+  registerControlWithError(errorObj: IDebugErrorObject, view: BaseView<ViewState, ISGNGroup> | null = null) {
     // TODO: need to add flag to debug-flags.dev.json to disable this for production
     //TODO - roku might print this error later on.
     // hs_native_roku('return invalid'); // roku does not use intervals like this - the loop is run by main thread
@@ -214,8 +214,7 @@ export class ViewManager implements IViewManager {
    * Unregisters a control (view) from error tracking.
    * @param view - The view to unregister.
    */
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  unregisterControlWithError(view: any) {
+  unregisterControlWithError(view: Pick<BaseView<ViewState>, '_hid' | 'clearErrors'> | null | undefined) {
     if (view) {
       this.viewsWithErrors = this.viewsWithErrors.filter((v) => v._hid !== view._hid);
       view.clearErrors();

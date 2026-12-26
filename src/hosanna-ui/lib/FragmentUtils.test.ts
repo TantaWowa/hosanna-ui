@@ -4,6 +4,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { getPath, applyDataMap, getDataMapBindingViewIds, getValueByPath } from './FragmentUtils';
 import { IViewFragment, ISpecificViewFragmentCallbackHandler } from '../views/lib/AppConfig';
 import { ViewStatus } from '../hosanna-api';
+import { WebSGGroup } from '@hs-src/hosanna-bridge-targets/web/sg/WebSGGroup';
 
 describe('getPath', () => {
   it('should return the default value if path is empty', () => {
@@ -295,6 +296,25 @@ describe('applyDataMap', () => {
 
     expect(getterReads).toBe(1);
     expect(setField).toHaveBeenCalledWith('text', 'Hello once');
+  });
+
+  it('keeps bound geometry logical while offsetting shape coordinates in order', () => {
+    const node = new WebSGGroup();
+    const setField = vi.spyOn(node, 'setField').mockReturnValue(true);
+    const fragment: IViewFragment = {
+      id: 'cell', styleKey: 'cells.badge', view: node, viewStatus: ViewStatus.Normal,
+      dataMap: { view: {}, data: { badge: { translation: 'position' } }, fn: {} },
+      viewsById: { badge: node },
+      dataMapViewsById: { badge: node },
+      rokuShapesById: { badge: { uri: 'pkg:/badge.9.png', translationOffset: [-4, 3], sizeOffset: [8, 2] } },
+      rokuShapeDataGeometryById: { badge: {} },
+    };
+    applyDataMap(fragment, { position: [32, 0] });
+    expect(fragment.rokuShapeDataGeometryById?.badge.translation).toEqual([32, 0]);
+    expect(setField).toHaveBeenCalledExactlyOnceWith('translation', [28, 3]);
+
+    applyDataMap(fragment, { position: ['32', '0'] });
+    expect(setField).toHaveBeenLastCalledWith('translation', ['32-4', '03']);
   });
 
   it('applies shapeStyleKey data-map updates as ordinary field updates', () => {

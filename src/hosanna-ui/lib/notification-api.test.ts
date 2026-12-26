@@ -128,6 +128,14 @@ describe('toggleNotificationSubscription', () => {
     expect(calls).toEqual([1]);
   });
 
+  it('rejects handlers with the wrong arity before registering them', () => {
+    const target: INotificationClient = {};
+    const decorate = onNotification('One');
+    expect(() => decorate(target, 'empty', { value: () => undefined })).toThrow("Method 'empty' has 0.");
+    expect(() => decorate(target, 'pair', { value: (a: string, b: string) => a + b })).toThrow("Method 'pair' has 2.");
+    expect(target.notificationHandlers).toBeUndefined();
+  });
+
   it('throws when two methods use the same notification name on one class', () => {
     expect(() => {
       class Bad {

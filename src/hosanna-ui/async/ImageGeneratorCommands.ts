@@ -1,4 +1,4 @@
-import { ISGROBitmap, ISGROFileSystem, ISGROTimespan } from '@hs-src/hosanna-bridge-core/brs-api';
+import { ISGROBitmap, ISGROByteArray, ISGROFileSystem, ISGROTimespan } from '@hs-src/hosanna-bridge-core/brs-api';
 import { AbstractAsyncHandler, command, commandCategory } from './AbstractAsyncHandler';
 import { AsyncCommandState, IAsyncCommand } from './AsyncApi';
 import {
@@ -195,7 +195,7 @@ export class ImageGeneratorCommands extends AbstractAsyncHandler {
       }
     }
 
-    const png = bitmap.GetPng(0, 0, width, height);
+    const png: ISGROByteArray = bitmap.GetPng(0, 0, width, height);
     png.WriteFile(request.uri);
   }
 
@@ -246,7 +246,7 @@ export class ImageGeneratorCommands extends AbstractAsyncHandler {
       request.spec.strokeColor ? colorStringToRgba(request.spec.strokeColor) : 0,
     );
 
-    const png = bitmap.GetPng(0, 0, imageWidth, imageHeight);
+    const png: ISGROByteArray = bitmap.GetPng(0, 0, imageWidth, imageHeight);
     png.WriteFile(request.uri);
   }
 

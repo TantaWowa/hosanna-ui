@@ -157,6 +157,20 @@ describe('BaseApp launch completion', () => {
     expect(schedule).not.toHaveBeenCalled();
     expect(fixture.calls).toEqual([]);
     expect(console.error).toHaveBeenCalledWith('App launch sequence error:', failure);
+    expect(console.error).toHaveBeenCalledWith('App launch sequence error message:', failure.message);
+    expect(console.error).toHaveBeenCalledWith('App launch sequence error stack:', failure.stack);
+  });
+
+  it('keeps non-Error rejections and logs fallback launch details', () => {
+    const sequence = new HsPromise<void>();
+    const fixture = makeApp(sequence);
+    fixture.app.begin();
+    sequence.reject('offline');
+    fixture.tick();
+    expect(fixture.calls).toEqual([]);
+    expect(console.error).toHaveBeenCalledWith('App launch sequence error:', 'offline');
+    expect(console.error).toHaveBeenCalledWith('App launch sequence error message:', '(no message)');
+    expect(console.error).toHaveBeenCalledWith('App launch sequence error stack:', '(no stack)');
   });
 
   it.each(['connectRemoteDebugClient', 'onLaunch', 'afterPlatformLaunch'])(

@@ -1,4 +1,4 @@
-import { AsyncCommand, IAsyncCommand, IAsyncEvent, AsyncCommandState } from './AsyncApi';
+import { AsyncCommand, IAsyncCommand, IAsyncEvent, IAsyncTask, AsyncCommandState } from './AsyncApi';
 import { type AsyncCommandEventCallback, AsyncEventType } from './AsyncApi';
 import { PlatformType } from '@hs-src/hosanna-bridge-core/api';
 import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
@@ -20,7 +20,7 @@ export class AsyncCommandQueue {
   taskPoolId: string;
 
   /** Pool of ISGNTask worker tasks for this queue. */
-  private tasks: ISGNTask[] = [];
+  private tasks: IAsyncTask[] = [];
 
   /** Tasks whose command observers are installed and ready to receive work. */
   private readyTaskIds: Map<string, boolean> = new Map();
@@ -59,12 +59,12 @@ export class AsyncCommandQueue {
     console.info(`[AsyncCommandQueue:${this.taskPoolId}] Platform detected: ${platform}`);
 
     for (let i = 0; i < count; i++) {
-      let task!: ISGNTask;
+      let task!: IAsyncTask;
 
       if (platform === PlatformType.Web || platform === PlatformType.Roku) {
         console.info(`[AsyncCommandQueue:${this.taskPoolId}] Creating AsyncManagerTask for platform: ${platform}`);
         try {
-          task = CreateObject<ISGNTask>('roSGNode', 'AsyncManagerTask');
+          task = CreateObject<IAsyncTask>('roSGNode', 'AsyncManagerTask');
           console.info(`[AsyncCommandQueue:${this.taskPoolId}] ✅ Successfully created AsyncManagerTask instance:`, task);
         } catch (error) {
           console.error(`[AsyncCommandQueue:${this.taskPoolId}] ❌ Failed to create AsyncManagerTask:`, error);
@@ -131,8 +131,7 @@ export class AsyncCommandQueue {
     try {
       if (task) {
         const cancel: IAsyncCommand<unknown> = { id: command.id, scope: HsInternalCommand.AsyncCancel, handler: '' };
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (task as any).command = cancel;
+        task.command = cancel;
       }
     } finally {
       if (command.promise) command.promise.reject(new Error(`Task command ${command.command} cancelled`));
@@ -249,8 +248,7 @@ export class AsyncCommandQueue {
         args,
       };
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (task as any).command = command;
+      task.command = command;
     }
   }
 
@@ -296,8 +294,7 @@ export class AsyncCommandQueue {
     command.state = AsyncCommandState.Running;
     this.runningCommandsById.set(command.id, command);
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (handlingTask as any).command = taskCommand;
+    handlingTask.command = taskCommand;
   }
 
   /**
@@ -318,7 +315,7 @@ export class AsyncCommandQueue {
    * Gets the next available task using round-robin scheduling.
    * @returns The next ISGNTask.
    */
-  private getNextFreeTask(): ISGNTask {
+  private getNextFreeTask(): IAsyncTask {
     this.taskRoundRobinIndex = (this.taskRoundRobinIndex + 1) % this.tasks.length;
     return this.tasks[this.taskRoundRobinIndex];
   }
@@ -344,7 +341,9 @@ export class AsyncCommandQueue {
       const state = asyncEvent.state;
       if (state !== AsyncCommandState.Completed && state !== AsyncCommandState.Failed &&
           state !== AsyncCommandState.Cancelled && state !== AsyncCommandState.Terminated) {
-        if (command.callback) command.callback(asyncEvent);
+        // Indexed dispatch preserves the receiver of native BrightScript methods as well as bound closures.
+        const callbackKey = 'callback';
+        if (command[callbackKey]) command[callbackKey](asyncEvent);
         return;
       }
 

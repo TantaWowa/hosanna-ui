@@ -126,7 +126,7 @@ export function createSizedBenchmarkNode(
 }
 
 /** Width/height 0 forces measurement path (for layout-cache row scenario). */
-export function createProbedBenchmarkNode(id: string, parent: unknown, rect: { width: number; height: number }): any {
+export function createProbedBenchmarkNode(id: string, parent: unknown, rect: { width: number; height: number }): ProbedBenchmarkNode {
   return new ProbedBenchmarkNode(id, parent, rect);
 }
 

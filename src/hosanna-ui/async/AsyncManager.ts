@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { IAsyncCommand, IAsyncEvent } from './AsyncApi';
+import { IAsyncCommand, IAsyncEvent, IAsyncTask } from './AsyncApi';
 import { AsyncCommandState, AsyncEventType } from './AsyncApi';
 import { AsyncEventDispatcher } from './AsyncEventDispatcher';
 import { AsyncEventQueue } from './AsyncEventQueue';
@@ -29,6 +29,15 @@ import {
 } from '../lib/HosannaDeviceUpdateManager';
 
 const WEB_TASK_LOOP_FREQUENCY_MS = 100;
+
+interface TaskCommandHandler {
+  handleCommand(command: IAsyncCommand<unknown>): void;
+}
+
+interface GeneratedCommandInfo {
+  handlerMap: Record<string, new (manager: AsyncManager, handlers: Record<string, string>) => TaskCommandHandler>;
+  functionMap: Record<string, Record<string, string>>;
+}
 
 /**
  * Configures the Hosanna application for an asynchronous task.
@@ -88,13 +97,13 @@ export class AsyncManager implements IAsyncManager {
   private port!: ISGROMessagePort;
 
   /** Map of command handler classes by scope. */
-  private commandHandlerClazzByScope: Record<string, any> = {};
+  private commandHandlerClazzByScope: GeneratedCommandInfo['handlerMap'] = {};
 
   /** Map of function names by scope. */
-  private functionMap: Record<string, string> = {};
+  private functionMap: GeneratedCommandInfo['functionMap'] = {};
 
   /** Instantiated command handlers by scope. */
-  private commandHandlersByScope: Record<string, any> = {};
+  private commandHandlersByScope: Record<string, TaskCommandHandler> = {};
 
   /** Web task/message-port polling frequency in milliseconds. */
   private loopFrequency = WEB_TASK_LOOP_FREQUENCY_MS;
@@ -103,7 +112,7 @@ export class AsyncManager implements IAsyncManager {
   private commandRegistry = new Map<string, IAsyncCommand<unknown>>();
 
   /** The task node associated with this manager. */
-  taskNode: ISGNTask;
+  taskNode: IAsyncTask;
 
   /** The task ID extracted from taskNode.id (e.g., "analytics-1", "default-0"). */
   taskId: string;
@@ -123,9 +132,9 @@ export class AsyncManager implements IAsyncManager {
   private loadHandlerMap() {
     console.info('Loading handler map...');
     __hosanna_integrateGeneratedInfo();
-    const info = hs_GetAsyncManagerGeneratedInfo();
+    const info: GeneratedCommandInfo = hs_GetAsyncManagerGeneratedInfo();
     this.commandHandlerClazzByScope = info.handlerMap;
-    this.functionMap = info.functionMap as Record<string, string>;
+    this.functionMap = info.functionMap;
     console.info('Handler map loaded.');
   }
 
@@ -283,10 +292,10 @@ export class AsyncManager implements IAsyncManager {
    * This handles the race condition where a command is dispatched before the observer is ready.
    */
   private processExistingCommandIfPresent() {
-    const existingCommand = (this.taskNode as any).command;
+    const existingCommand = this.taskNode.command;
     if (existingCommand !== undefined && existingCommand !== null) {
       try {
-        this.processCommand(existingCommand as IAsyncCommand<unknown>);
+        this.processCommand(existingCommand);
       } catch (e) {
         console.error(`[AsyncManager] Error processing existing command:`, e);
       }

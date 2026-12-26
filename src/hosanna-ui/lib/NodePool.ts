@@ -47,6 +47,7 @@ const EXCLUDED_RESET_FIELDS: Record<string, boolean> = {
  * Interface for a node pool that manages reusable SceneGraph nodes.
  */
 export interface INodePool {
+  readonly holder?: ISGNGroup;
   /**
    * Returns counts of total, available, and created nodes by component type.
    */
@@ -121,7 +122,7 @@ export class NodePool implements INodePool {
   /**
    * The hidden holder group for storing pooled nodes off-screen.
    */
-  private holder = CreateObject<ISGNGroup>('roSGNode', 'Group');
+  readonly holder = CreateObject<ISGNGroup>('roSGNode', 'Group');
   /**
    * Nodes currently checked out (not in free list), keyed by subtype then stable key.
    */
