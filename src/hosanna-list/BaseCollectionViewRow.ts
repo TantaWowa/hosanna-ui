@@ -2,7 +2,7 @@ import { ISGNGroup } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { IReusable, ViewStatus } from '@hs-src/hosanna-ui/hosanna-api';
 import { getUniqueViewId, IHosannaView } from '@hs-src/hosanna-ui/views/lib/view-api';
 import type { ViewState } from '@hs-src/hosanna-ui/views/lib/view-api';
-import { BaseCollectionViewLayout } from './BaseCollectionViewLayout';
+import { BaseCollectionViewLayout, type CollectionRenderRow } from './BaseCollectionViewLayout';
 import { ApplyChangesRenderEvent, CollectionEventType, CollectionViewDataSourceLoadingStrategy, CollectionViewDataSourceType, DataSourceItemState, CollectionViewDirection, CollectionViewReadingDirection, CollectionViewRowFocusStrategy, IBaseCollectionViewRow, ICollectionView, ICollectionViewCell, ICollectionViewDataSourceRow, ICollectionViewFocusManager, ICollectionViewFocusSettings, ICollectionViewFooterSettings, ICollectionViewHeaderSettings, IFocusInfo, IRowConfigurationData, RenderEvent, RenderEventReason, RowCallbackType, RowState, createFocusInfoForRowItem, RowFocusAnimationStrategy } from './CollectionViewAPI';
 import { clamp } from './ListUtil';
 import { HorizontalFixedFocusAnimationStrategy } from './focusStrategies/HorizontalFixedFocusAnimationStrategy';
@@ -608,7 +608,8 @@ export class BaseCollectionViewRow<T extends BaseCollectionViewLayout> implement
    * Called when the row exits the screen. Cleans up layout and marks as not visible.
    */
   onExitScreen() {
-    console.debug('onExitScreen', this.index, this.content.data?.title, 'state:', 'CI', this.focusedIndex);
+    const content: CollectionRenderRow['content'] = this.content;
+    console.debug('onExitScreen', this.index, content.data?.title, 'state:', 'CI', this.focusedIndex);
     this.isOnScreen = false;
     this.layout.onExitScreen();
   }

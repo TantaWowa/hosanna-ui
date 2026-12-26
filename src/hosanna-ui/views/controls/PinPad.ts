@@ -4,7 +4,7 @@ import { PinPadViewStruct, PinPad } from '@hs-generated/hosanna-ui/views/control
 import type { PinPadState } from '@hs-generated/hosanna-ui/views/controls/PinPad-generated-struct';
 export { PinPadViewStruct, PinPad };
 
-import { IROSGNodeEvent, ISGNDynamicPinPad } from '@hs-src/hosanna-bridge-targets/common/sg-api';
+import { IROSGNodeEvent, ISGNVoiceTextEditBox, ISGNDynamicPinPad } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { state, view } from '../../lib/decorators';
 import { BaseView } from '../lib/BaseView';
 import { ViewEvent, ViewEventHandler } from '../lib/view-api';
@@ -49,15 +49,17 @@ export class PinPadView<T extends PinPadState = PinPadState, R extends ISGNDynam
    */
   protected override createRenderer(): R {
     const renderer = this.reserveRenderer('DynamicPinPad') as R;
-    renderer.textEditBox.voiceEnabled = true;
-    renderer.textEditBox.maxTextLength = 5;
-    renderer.textEditBox.secureMode = false;
-    renderer.textEditBox.observeFieldScoped('test', this.onTextEditBoxChange.bind(this));
+    const textEditBox: ISGNVoiceTextEditBox = renderer.textEditBox;
+    textEditBox.voiceEnabled = true;
+    textEditBox.maxTextLength = 5;
+    textEditBox.secureMode = false;
+    textEditBox.observeFieldScoped('test', this.onTextEditBoxChange.bind(this));
     return renderer;
   }
 
   protected override onReleaseRenderer(renderer: R): void {
-    renderer.textEditBox.unobserveFieldScoped('test');
+    const textEditBox: ISGNVoiceTextEditBox = renderer.textEditBox;
+    textEditBox.unobserveFieldScoped('test');
   }
 
   /**

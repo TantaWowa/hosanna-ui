@@ -8583,6 +8583,32 @@ describe('CollectionView web renderer ownership regression', () => {
     }
   });
 
+  it('restores the parent index on wake and only uses -1 when detached', () => {
+    const { cv } = makeMountedCollectionView();
+    const attach = vi.spyOn(cv, 'addRendererToParentViewRenderer').mockImplementation(() => {});
+    const parent = {
+      index: 3,
+      getChildIndex(child: CollectionViewView) {
+        expect(child).toBe(cv);
+        return this.index;
+      },
+    };
+    cv.hibernateView();
+    cv.parent = parent;
+    cv.wakeView();
+    expect(attach).toHaveBeenCalledWith(parent, 3);
+
+    cv.parent = undefined;
+    cv.hibernateView();
+    cv.wakeView();
+    expect(attach).toHaveBeenLastCalledWith(undefined, -1);
+
+    cv.hibernateView();
+    cv.parent = {};
+    expect(() => cv.wakeView()).toThrow(/getChildIndex/);
+    expect(attach).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps populated scrolling, sticky, overlay, and focus trees owned through repeated hibernate/wake cycles', () => {
     const harness = makeMountedCollectionView();
     let parkedSceneChildCount = -1;

@@ -255,8 +255,8 @@ export class BaseAggregateViewView<T extends BaseAggregateViewState> extends Bas
       if (this.currentView === event.previousView) {
         return super.findNextFocusable(event);
       }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return (this.currentView as any).findNextFocusable(event);
+      if (!this.currentView.findNextFocusable) throw new Error('Current view does not implement findNextFocusable');
+      return this.currentView.findNextFocusable(event);
     }
     return super.findNextFocusable(event);
   }

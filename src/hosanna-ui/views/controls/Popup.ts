@@ -9,6 +9,8 @@ import { IHosannaView, ViewState, ViewStruct } from '../lib/view-api';
 import { BaseView } from '../lib/BaseView';
 import { ISGNGroup } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 
+declare function GetGlobalAA(): { popupHolder: ISGNGroup };
+
 /**
  * PopupView is a composite view for displaying popup overlays.
  *

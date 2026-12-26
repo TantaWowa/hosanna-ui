@@ -276,6 +276,21 @@ describe('GroupView', () => {
       expect(result).toBe(children[1]); // Should find child at y=100 (above origin at y=150)
     });
 
+    it('requires the origin ancestry check only for a visible focusable child', () => {
+      const group = new GroupView();
+      const originView = new GroupView();
+      const child = new GroupView();
+      Object.defineProperty(originView, 'isDescendantOf', { value: undefined });
+      vi.spyOn(originView, 'getBoundsInApp').mockReturnValue({ x: 0, y: 0, width: 10, height: 10 });
+      const event = { direction: Direction.Right, originView };
+      child.canReceiveFocus = true;
+      child.visible = false;
+      group.children = [child];
+      expect(group.getClosestChild(event)).toBeUndefined();
+      child.visible = true;
+      expect(() => group.getClosestChild(event)).toThrow(/isDescendantOf/);
+    });
+
     it('finds closest child in direction', () => {
       const group = new GroupView();
       const children = makeChildren(3);

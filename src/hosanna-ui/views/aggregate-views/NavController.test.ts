@@ -12,6 +12,7 @@ import jest from 'jest-mock';
 import { ViewManager } from '../../lib/ViewManager';
 
 import { prepareUITestEnv } from '../../lib/test-utils';
+import { BaseView } from '../lib/BaseView';
 import { IHosannaView, ViewState } from '../lib/view-api';
 import { ViewPhase } from '../../lib/renderer-api';
 import { SimpleTransition } from './SimpleTransition';
@@ -102,6 +103,17 @@ describe('NavController', () => {
   beforeEach(() => {
     mockView = createMockView();
     navController = new NavControllerView() as unknown as NavControllerView & { inflateViewFromViewStruct: jest.Mock };
+  });
+
+  it('finds the closest navigation controller including the current view', () => {
+    const child = new BaseView<ViewState>();
+    const parent = new BaseView<ViewState>();
+    child.parent = parent;
+    expect(child.getNavController()).toBeUndefined();
+    parent.parent = navController;
+    navController.parent = new NavControllerView();
+    expect(child.getNavController()).toBe(navController);
+    expect(navController.getNavController()).toBe(navController);
   });
 
   describe('push', () => {

@@ -104,7 +104,7 @@ export function substituteParams(template: string, dataSource: CollectionViewDat
   let result = template;
 
   // Collect all matches first
-  const matches = [];
+  const matches: RegExpExecArray[] = [];
   let match = regex.exec(template);
   while (match !== null) {
     matches.push(match);

@@ -135,15 +135,17 @@ export class GroupView extends BaseView<GroupState, ISGNRectangle> {
     // eslint-disable-next-line @hosanna-eslint/no-infinity-usage
     let minDistance = Infinity;
 
+    const origin: IFocusable & Partial<Pick<BaseView<ViewState>, 'isDescendantOf'>> = event.originView;
     const fromViewBounds = this.getViewBounds(event.originView as IHosannaView<ViewState>);
     fromViewBounds.width = 0;
     fromViewBounds.height = 0;
 
     for (let index = 0; index < this.children.length; index++) {
       const view = this.children[index];
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      if (view.canReceiveFocus && view.visible && !(event.originView as any).isDescendantOf(view)) {
-        const viewBounds = this.getViewBounds(view as unknown as IHosannaView<ViewState>);
+      if (view.canReceiveFocus && view.visible) {
+        if (!origin.isDescendantOf) throw new Error('Focus origin does not implement isDescendantOf');
+        if (origin.isDescendantOf(view)) continue;
+        const viewBounds = this.getViewBounds(view);
         const isInDirection = this.isInDirection(fromViewBounds, viewBounds, event.direction);
         if (isInDirection) {
           const distance = this.calculateDistance(fromViewBounds, viewBounds);

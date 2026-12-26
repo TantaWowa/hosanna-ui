@@ -1071,6 +1071,20 @@ describe('BaseCollectionViewLayout', () => {
       expect(layout.headerLabel!.text).toBe('Label A');
     });
 
+    it('clears a reused header when the next row omits its label or data', () => {
+      mockRow.content = { id: 'row', items: [], data: { label: 'Previous' } };
+      layout.assignRow(mockRow);
+      const header = layout.headerLabel;
+      expect(header?.text).toBe('Previous');
+
+      for (const data of [{ title: 'Other' }, undefined]) {
+        mockRow.content.data = data;
+        layout.configureHeader();
+        expect(layout.headerLabel).toBe(header);
+        expect(header?.text).toBeUndefined();
+      }
+    });
+
     it('preserves labelOffset for legacy title labels when positionOffset is also configured', () => {
       mockRow.content = {
         data: { label: 'Inset title' },

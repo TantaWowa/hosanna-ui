@@ -185,7 +185,7 @@ export class ComboBoxView<T extends ComboBoxState = ComboBoxState, R extends ISG
    */
   private getDropdownTranslation(): number[] {
     const dropdownContainer = this.getSubView<GroupView>('container');
-    let dropdownContainerTranslation;
+    let dropdownContainerTranslation: [number, number];
     if (dropdownContainer) {
       const dropdownContainerBounds = dropdownContainer.getBoundsInApp();
       if (dropdownContainerBounds) {

@@ -9,6 +9,7 @@ import { prepareUITestEnv } from '../../lib/test-utils';
 import type { IFocusManager } from '@hs-src/hosanna-bridge-lib/IFocusManager';
 import { ISGNGroup } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { ViewState, ViewStruct } from '../lib/view-api';
+import { Direction } from '@hs-src/hosanna-bridge-core/api';
 import { ViewPhase } from '../../lib/renderer-api';
 import { TransitionState } from './TransitionState';
 // import { BaseAggregateViewState } from './BaseAggregateView';
@@ -55,6 +56,18 @@ describe('BaseAggregateView', () => {
       },
     });
     view = new BaseView();
+  });
+
+  it('delegates focus to the current view as receiver and rejects a missing implementation', () => {
+    aggregateView.currentView = view;
+    const event = { direction: Direction.Down, originView: aggregateView };
+    const find = vi.spyOn(view, 'findNextFocusable').mockReturnValue(view);
+    expect(aggregateView.findNextFocusable(event)).toBe(view);
+    expect(find).toHaveBeenCalledWith(event);
+    expect(find.mock.contexts[0]).toBe(view);
+
+    Object.defineProperty(view, 'findNextFocusable', { value: undefined });
+    expect(() => aggregateView.findNextFocusable(event)).toThrow(/findNextFocusable/);
   });
 
   describe('inflateViewFromViewStruct', () => {

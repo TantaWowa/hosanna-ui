@@ -6,6 +6,10 @@ import { HttpMethod } from '../../async/http-commands-api';
 import { getPath } from '../../lib/FragmentUtils';
 import { IAppConfig } from './AppConfig';
 
+type MockHttpResponse = Partial<Pick<IHsFetchResponse, 'ok' | 'status' | 'statusText' | 'json' | 'headers'>> & {
+  enabled?: boolean;
+};
+
 export interface IRemoteAppConfigTargetOptions {
   expression?: string | null;
   platform?: string | null;
@@ -115,19 +119,17 @@ export class BuildConfig implements IBuildConfig {
 
   parseMockHttpMethods() {
     this.mockHttpResponses = {};
-    const mockResponses = this.getConfig<Record<string, unknown>>('hsFetch.mockResponses', {});
+    const mockResponses = this.getConfig<Record<string, MockHttpResponse | undefined>>('hsFetch.mockResponses', {});
     if (!mockResponses) return;
 
     let enabledCount = 0;
-    for (const [key, value] of Object.entries(mockResponses)) {
+    for (const [key, entry] of Object.entries(mockResponses)) {
       const separatorIndex = key.indexOf(',');
       if (separatorIndex <= 0) continue;
 
       const method = key.slice(0, separatorIndex).trim();
       const pattern = key.slice(separatorIndex + 1).trim();
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const entry = value as any;
       if (entry?.enabled === true) {
         try {
           const regex = new RegExp(pattern);
