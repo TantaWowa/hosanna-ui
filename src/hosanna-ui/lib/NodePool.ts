@@ -1,3 +1,4 @@
+import type { IHsIdentifiable } from '@hs-src/hosanna-bridge-core/brs-api';
 import { interruptedPosterUri, restorePosterUri } from './PosterRecovery';
 import { ISGNGroup, ISGNNode, ISGNPoster } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { removeImageRetryObserver } from './image-retry-utils';
@@ -15,6 +16,8 @@ import {
 import { INodePoolDebugInfo, NODE_POOL_HOLDER_ID } from './instance-pool-debug-types';
 import { ensureSGNodeHid } from './sg-node-hid';
 import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
+
+type DebugNode = ISGNNode & IHsIdentifiable & Partial<Pick<ISGNGroup, 'visible' | 'translation'>>;
 
 export const DEFAULT_NODE_POOL_MAX_IDLE_PER_TYPE = 128;
 export const DEFAULT_NODE_POOL_MAX_TOTAL_IDLE = 512;
@@ -865,17 +868,15 @@ export class NodePool implements INodePool {
     return undefined;
   }
 
-  private buildNodeDebugInfo(node: ISGNNode, poolKey: string): INodePoolDebugInfo {
+  private buildNodeDebugInfo(node: DebugNode, poolKey: string): INodePoolDebugInfo {
     const subtype = node.subtype();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const n = node as any;
-    const hid = typeof n._hid === 'string' && n._hid !== '' ? n._hid : undefined;
+    const hid = typeof node._hid === 'string' && node._hid !== '' ? node._hid : undefined;
     const id = node.id != null && String(node.id) !== '' ? String(node.id) : poolKey;
     const parent = node.getParent?.();
     const parentId = parent != null && parent.id != null ? String(parent.id) : undefined;
     const parentSubtype = NodePool.subtypeStringForDebug(parent);
-    const visible = typeof n.visible === 'boolean' ? n.visible : undefined;
-    const translation = Array.isArray(n.translation) ? (n.translation as number[]) : undefined;
+    const visible = typeof node.visible === 'boolean' ? node.visible : undefined;
+    const translation = Array.isArray(node.translation) ? node.translation : undefined;
 
     const parentIsHolder = parentId === NODE_POOL_HOLDER_ID;
     let isDangling = false;

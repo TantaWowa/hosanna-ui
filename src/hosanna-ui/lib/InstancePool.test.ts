@@ -88,6 +88,35 @@ describe('InstancePool', () => {
   });
 
   describe('in-use tracking and debug snapshots', () => {
+    it('reads parent metadata and keeps the renderer receiver when a view is reused', () => {
+      class PooledView extends MockReusable {
+        id = 0;
+        _hid = 'child';
+        parent = { _hid: 'parent', id: 7, __viewClassName: 'Panel' };
+        renderer = { owner: { id: 'group' }, getParent() { return this.owner; } };
+        viewPhase = VIEW_PHASE_MOUNTED;
+      }
+      const view = instancePool.get('PooledView', PooledView);
+      instancePool.release(view);
+      expect(instancePool.get('PooledView', PooledView)).toBe(view);
+      expect(instancePool.getInUseSnapshotForDebug().PooledView).toMatchObject([{
+        key: 'child', id: '0', parentHid: 'parent', parentViewId: '7',
+        parentClassName: 'Panel', rendererParentId: 'group', isDangling: false,
+      }]);
+    });
+
+    it('handles a renderer with a non-callable getParent field', () => {
+      class PartialView extends MockReusable {
+        parent = {};
+        renderer = { getParent: false };
+        viewPhase = VIEW_PHASE_MOUNTED;
+      }
+      instancePool.get('PartialView', PartialView);
+      expect(instancePool.getDanglingRowsForDebug()).toMatchObject([{
+        className: 'PartialView', hasRenderer: true, rendererParentId: undefined,
+      }]);
+    });
+
     it('registers inUseByClassName on get and removes on release', () => {
       const a = instancePool.get('MockReusable', MockReusable);
       const map = instancePool['inUseByClassName'] as Record<string, Record<string, IReusable>>;
