@@ -331,7 +331,7 @@ export class PerfettoUtil {
         return false;
       }
 
-      const osVersion = this.hosannaDevice.deviceInfo.GetOSVersion();
+      const osVersion: { major?: string | number; minor?: string | number } | undefined = this.hosannaDevice.deviceInfo.GetOSVersion();
       if (!osVersion || typeof osVersion !== 'object') {
         console.warn('[PerfettoUtil] Cannot determine OS version. Perfetto requires Roku OS 15.1+');
         return false;
@@ -342,9 +342,9 @@ export class PerfettoUtil {
 
       // Perfetto requires Roku OS 15.1 or higher
       // Check: major > 15 OR (major = 15 AND minor >= 1)
-      if (major > 15) {
+      if (major !== undefined && major > 15) {
         return true;
-      } else if (major === 15 && minor >= 1) {
+      } else if (major === 15 && minor !== undefined && minor >= 1) {
         return true;
       } else {
         console.warn(`[PerfettoUtil] Perfetto requires Roku OS 15.1+. Current version: ${major}.${minor}`);

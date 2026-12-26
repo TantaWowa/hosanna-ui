@@ -137,9 +137,10 @@ export class FontManager implements IFontManager {
     }
     console.debug('Initializing web font monitoring');
     if (typeof window !== 'undefined' && 'document' in window) {
+      type FontMonitor = Required<Pick<IFontManager, 'onFontLoad' | 'getFontStatus'>>;
       // eslint-disable-next-line @typescript-eslint/ban-ts-comment
       // @ts-ignore - WebFontService only exists for web platform, Roku tsconfig excludes it
-      import('@hs-src/hosanna-bridge-targets/web/lib/WebFontService').then(({ onFontLoad, getFontStatus }) => {
+      import('@hs-src/hosanna-bridge-targets/web/lib/WebFontService').then(({ onFontLoad, getFontStatus }: FontMonitor) => {
         // Store reference to WebFontService.getFontStatus for delegation
         this.webGetFontStatus = getFontStatus;
 

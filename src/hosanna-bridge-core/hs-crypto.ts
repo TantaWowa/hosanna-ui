@@ -116,7 +116,7 @@ export function unpackJWT(jwt: string): JsonData {
  */
 export function hsEncrypt(format: string, keyHex: string, ivHex: string, plainText: string, padding: boolean = true): string | null {
   try {
-    const cipher: any = CreateObject<ISGROEVPCipher>("roEVPCipher");
+    const cipher = CreateObject<ISGROEVPCipher>("roEVPCipher");
     const setupResult = cipher.Setup(true, format, keyHex, ivHex, padding ? 1 : 0);
     if (setupResult !== 0) {
       console.error('hsEncrypt: Failed to setup cipher');
@@ -124,7 +124,7 @@ export function hsEncrypt(format: string, keyHex: string, ivHex: string, plainTe
     }
     const ba = CreateObject<ISGROByteArray>("roByteArray");
     const input = ba.FromAsciiString(plainText);
-    const result = cipher.Process(input);
+    const result: ISGROByteArray | undefined | null = cipher.Process(input);
     return result?.ToBase64String() ?? null;
   } catch (e) {
     console.error('hsEncrypt: Error during encryption', e);
@@ -144,15 +144,15 @@ export function hsEncrypt(format: string, keyHex: string, ivHex: string, plainTe
  */
 export function hsDecrypt(format: string, keyHex: string, ivHex: string, base64CipherText: string, padding: boolean = true): string | null {
   try {
-    const cipher: any = CreateObject<ISGROEVPCipher>("roEVPCipher");
+    const cipher = CreateObject<ISGROEVPCipher>("roEVPCipher");
     const setupResult = cipher.Setup(false, format, keyHex, ivHex, padding ? 1 : 0);
     if (setupResult !== 0) {
       console.error('hsDecrypt: Failed to setup cipher');
       return null;
     }
-    const ba: any = CreateObject<ISGROByteArray>("roByteArray");
+    const ba = CreateObject<ISGROByteArray>("roByteArray");
     const encryptedBytes = ba.FromBase64String(base64CipherText);
-    const result = cipher.Process(encryptedBytes);
+    const result: ISGROByteArray | undefined | null = cipher.Process(encryptedBytes);
     return result?.ToAsciiString() ?? null;
   } catch (e) {
     console.error('hsDecrypt: Error during decryption', e);

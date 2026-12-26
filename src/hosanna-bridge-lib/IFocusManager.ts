@@ -2,8 +2,9 @@
 
 import type { IIdentifiable } from '@hs-src/hosanna-bridge-core/brs-api';
 import type { ISGNNode } from '@hs-src/hosanna-bridge-targets/common/sg-api';
+import type { IDebugErrorFieldMap } from '@hs-src/hosanna-bridge-targets/common/debug/debug-utils-api';
 import type { IOperationResult } from '@hs-src/hosanna-ui/hosanna-api';
-import type { FocusChangeSource, IHosannaView, NextViewFocus, ViewState } from '@hs-src/hosanna-ui/views/lib/view-api';
+import type { FocusChangeSource, FocusChildChangeEvent, IHosannaView, NextViewFocus, ViewState } from '@hs-src/hosanna-ui/views/lib/view-api';
 import type { HsInputEvent } from '@hs-src/hosanna-ui/lib/input/input-api';
 import { Direction } from '@hs-src/hosanna-bridge-core/api';
 
@@ -140,6 +141,11 @@ export interface IFocusable extends IIdentifiable {
    * The parent focusable element, if any.
    */
   parent?: IFocusable;
+  viewOwner?: IFocusable;
+  _isInFocusChain?: boolean;
+  isDescendantOf?(view: IFocusable | undefined): boolean;
+  registerControlWithKnownError?(message: string, errorField: IDebugErrorFieldMap): void;
+  notifyOnFocusedChildChange?(event: FocusChildChangeEvent): void;
 
   /**
    * Called when a child element's focus state changes.

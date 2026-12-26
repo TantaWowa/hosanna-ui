@@ -42,6 +42,11 @@ export interface IOCServiceMapItem {
  */
 export type IOCServiceMap = IOCServiceMapItem[];
 
+export interface IoCGlobals {
+  __hs_container?: Record<string, unknown>;
+  __hs_ioc?: IoCContainer;
+}
+
 /**
  * `IoCContainer` is responsible for managing service registration and resolution.
  * It supports dependency injection and lazy initialization of services.
@@ -56,7 +61,7 @@ export class IoCContainer {
    * A global platform-specific object, decorated with `@platformGlobal`.
    */
   @platformGlobal
-  private __hs_global!: any;
+  private __hs_global!: IoCGlobals;
 
   /**
    * A record of service map items, keyed by their unique identifiers.

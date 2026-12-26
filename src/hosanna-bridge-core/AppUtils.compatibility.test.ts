@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppUtils } from '@hs-src/hosanna-bridge-lib/AppUtils';
 import { SystemMessageLevel } from '@hs-src/hosanna-bridge-lib/ISystemMessageManager';
 import type { IAudioGuideItem } from '@hs-src/hosanna-ui/hosanna-api';
+import { AsyncCommand } from '@hs-src/hosanna-ui/async/AsyncApi';
+import { IoCContainer } from './IocContainer';
 import type { BaseApp } from '@hs-src/hosanna-ui/lib/BaseApp';
 
 describe('legacy AppUtils compatibility', () => {
@@ -26,6 +28,7 @@ describe('legacy AppUtils compatibility', () => {
 
     expect(AppUtils.getApp()).toBe(app);
     expect(AppUtils.getAsyncCommand()).toEqual({ id: 'command' });
+    expect(get).toHaveBeenCalledExactlyOnceWith('asyncCommand', AsyncCommand);
 
     AppUtils.sayAudioGuideItem(item);
     expect(sayAudioItem).toHaveBeenCalledWith(item);
@@ -46,6 +49,37 @@ describe('AppUtils optional dependency resolution', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it('shares registrations and lazy construction with the installed IoC container', () => {
+    const globals = {};
+    vi.stubGlobal('GetGlobalAA', () => globals);
+    const service = { id: 'lazy' };
+    const create = vi.fn(() => service);
+    const ioc = new IoCContainer([{ key: 'extension', func: create }]);
+
+    expect(AppUtils.resolve('extension')).toBe(service);
+    expect(AppUtils.resolveOptional('extension')).toBe(service);
+    expect(create).toHaveBeenCalledOnce();
+    AppUtils.register('extension', false);
+    expect(AppUtils.resolve('extension', false)).toBe(false);
+    AppUtils.register('extension', service);
+    expect(ioc.resolve('extension')).toBe(service);
+  });
+
+  it.each([
+    [new Error('failed'), 'failed'],
+    [{ message: 'unavailable' }, 'unavailable'],
+    ['missing', 'missing'],
+    [undefined, 'undefined'],
+    [null, 'null'],
+  ])('reports a lazy lookup failure and still throws the service error for %j', (reason, expected) => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const ioc = { resolve() { throw reason; } };
+    vi.stubGlobal('GetGlobalAA', () => ({ __hs_container: {}, __hs_ioc: ioc }));
+
+    expect(() => AppUtils.resolve('extension')).toThrow('Service extension not found in the container');
+    expect(error).toHaveBeenCalledExactlyOnceWith('[AppUtils.resolve] IoC.resolve(extension) failed:', expected);
   });
 
   it('returns a registered service before consulting lazy IoC', () => {
