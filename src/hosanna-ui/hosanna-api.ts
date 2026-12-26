@@ -1,4 +1,4 @@
-import { IHsIdentifiable, IIdentifiable } from '@hs-src/hosanna-bridge-core/brs-api';
+import { IIdentifiable, IReusable } from '@hs-src/hosanna-bridge-core/brs-api';
 import { markClosurePoolOwned, recycleOwnedClosureIfOwned } from '@hs-src/hosanna-bridge-core/closure-pool';
 import { ISGNScene } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { JsonData } from './async/AsyncApi';
@@ -80,11 +80,7 @@ export interface IHosannaScene extends ISGNScene {
   mainCommand?: IHosannaMainCommand; //this is how the main scene communicates with main.brs
 }
 
-export interface IReusable extends IHsIdentifiable {
-  _cacheKey?: string;
-  onWillRelease?(): void; // Called before the object is released to the pool
-  onWillReuse?(): void; // Called before the object is reused from the pool
-}
+export type { IReusable } from '@hs-src/hosanna-bridge-core/brs-api';
 
 export interface IInstancePoolBounds {
   maxIdlePerClass?: number;

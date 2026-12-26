@@ -2,13 +2,45 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppUtils } from '@hs-src/hosanna-bridge-lib/AppUtils';
 import { SystemMessageLevel } from '@hs-src/hosanna-bridge-lib/ISystemMessageManager';
 import type { IAudioGuideItem } from '@hs-src/hosanna-ui/hosanna-api';
-import { AsyncCommand } from '@hs-src/hosanna-ui/async/AsyncApi';
+import { AsyncCommand, AsyncCommandState } from '@hs-src/hosanna-ui/async/AsyncApi';
+import { HosannaAppUtils } from '@hs-src/hosanna-ui/lib/HosannaAppUtils';
+import { InstancePool } from '@hs-src/hosanna-ui/lib/InstancePool';
+import { AppUtils as CoreAppUtils } from './AppUtils';
 import { IoCContainer } from './IocContainer';
 import type { BaseApp } from '@hs-src/hosanna-ui/lib/BaseApp';
 
 describe('legacy AppUtils compatibility', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('shares the command constructor and pool across legacy and current helpers', () => {
+    const pool = new InstancePool();
+    const handleCommand = vi.fn();
+    const callback = vi.fn();
+    vi.spyOn(CoreAppUtils, 'resolve').mockImplementation((key: string) => {
+      if (key === 'instancePool') return pool;
+      if (key === 'asyncCommandHandler') return { handleCommand };
+      throw new Error(`Unexpected key: ${key}`);
+    });
+
+    expect(AppUtils).toBe(CoreAppUtils);
+    const command = AppUtils.getAsyncCommand();
+    expect(command).toBeInstanceOf(AsyncCommand);
+    command.dispatch('test.load', { page: 1 }, callback);
+    expect(handleCommand).toHaveBeenCalledExactlyOnceWith(command);
+    expect(command.callback).toBe(callback);
+    expect(command.getTaskCommand()).toEqual({
+      id: command.id, scope: 'test', handler: 'load', args: { page: 1 }, taskId: 'default',
+    });
+
+    pool.release(command);
+    expect(command.state).toBe(AsyncCommandState.Terminated);
+    const reused = HosannaAppUtils.getAsyncCommand();
+    expect(reused).toBe(command);
+    expect(reused.callback).toBeUndefined();
+    expect(reused.state).toBe(AsyncCommandState.Initializing);
+    expect(pool.getPoolCounts()).toEqual({ asyncCommand: { free: 0, total: 1 } });
   });
 
   it('keeps UI-dependent helpers available through the legacy import', () => {

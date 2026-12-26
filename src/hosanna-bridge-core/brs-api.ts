@@ -34,6 +34,12 @@ export interface IHsIdentifiable {
   _hid?: string; //hosanna adds this to every class instance that is instantiated by it.
 }
 
+export interface IReusable extends IHsIdentifiable {
+  _cacheKey?: string;
+  onWillRelease?(): void; // Called before the object is released to the pool
+  onWillReuse?(): void; // Called before the object is reused from the pool
+}
+
 /**
  * Interface extending IHsIdentifiable with additional identification properties.
  */

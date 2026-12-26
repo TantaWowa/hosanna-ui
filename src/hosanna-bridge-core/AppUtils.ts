@@ -1,15 +1,26 @@
-import { AsyncCommand } from '@hs-src/hosanna-ui/async/AsyncApi';
-import type { IAudioGuideItem, IInstancePool, ITextToSpeechManager } from '@hs-src/hosanna-ui/hosanna-api';
-import type { BaseApp } from '@hs-src/hosanna-ui/lib/BaseApp';
-import type { IHosannaView, ViewState } from '@hs-src/hosanna-ui/views/lib/view-api';
-import type { SystemMessageManager } from '@hs-src/hosanna-bridge-lib/SystemMessageManager';
-import { SystemMessageLevel } from '@hs-src/hosanna-bridge-lib/ISystemMessageManager';
+import { AsyncCommand } from './AsyncApi';
+import { type ISystemMessageManager, SystemMessageLevel } from '@hs-src/hosanna-bridge-lib/ISystemMessageManager';
 import type { IoCGlobals } from './IocContainer';
 import { TimerService } from './TimerService';
 import { PlatformType } from './api';
 import { platformGlobal } from './decorators';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+
+interface CoreAppTypes {
+  rootView: object;
+  origin: object;
+  audioGuideItem: { text: string; priority?: number; flushPrevious?: boolean };
+}
+
+export interface AppUtilsTypes extends CoreAppTypes {
+  instancePool: {
+    get(key: string, command: typeof AsyncCommand): AsyncCommand;
+  };
+  textToSpeechManager: {
+    sayAudioItem(item: AppUtilsTypes['audioGuideItem']): void;
+  };
+}
 
 interface ICoreBuildConfig {
   getConfig<T = unknown>(key: string, defaultValue?: unknown): T;
@@ -183,7 +194,7 @@ export class AppUtils {
    * use HosannaAppUtils for UI-dependent helpers.
    */
   static getAsyncCommand() {
-    return AppUtils.resolve<IInstancePool>('instancePool').get(
+    return AppUtils.resolve<AppUtilsTypes['instancePool']>('instancePool').get(
       'asyncCommand',
       AsyncCommand
     );
@@ -193,14 +204,14 @@ export class AppUtils {
    * @deprecated Retained for backwards compatibility. New framework code should
    * use HosannaAppUtils for UI-dependent helpers.
    */
-  static getApp(): BaseApp {
-    return AppUtils.resolve<BaseApp>('rootView');
+  static getApp(): AppUtilsTypes['rootView'] {
+    return AppUtils.resolve<AppUtilsTypes['rootView']>('rootView');
   }
 
   /** @deprecated Use HosannaAppUtils.sayAudioGuideItem. */
-  static sayAudioGuideItem(item: IAudioGuideItem | undefined): void {
+  static sayAudioGuideItem(item: AppUtilsTypes['audioGuideItem'] | undefined): void {
     if (item) {
-      const tts = AppUtils.resolve<ITextToSpeechManager>('textToSpeechManager');
+      const tts = AppUtils.resolve<AppUtilsTypes['textToSpeechManager']>('textToSpeechManager');
       tts.sayAudioItem(item);
     }
   }
@@ -209,12 +220,12 @@ export class AppUtils {
   static sayText(
     text: string,
     priority?: number,
-    _origin?: IHosannaView<ViewState>,
+    _origin?: AppUtilsTypes['origin'],
     flushPrevious?: boolean
   ): void {
     if (priority === undefined) priority = 10;
     if (flushPrevious === undefined) flushPrevious = false;
-    const tts = AppUtils.resolve<ITextToSpeechManager>('textToSpeechManager');
+    const tts = AppUtils.resolve<AppUtilsTypes['textToSpeechManager']>('textToSpeechManager');
     tts.sayAudioItem({
       text,
       priority,
@@ -224,7 +235,7 @@ export class AppUtils {
 
   /** @deprecated Use HosannaAppUtils.sendSystemMessage. */
   static sendSystemMessage(level: SystemMessageLevel, text: string): void {
-    const systemMessageManager = AppUtils.resolve<SystemMessageManager>('systemMessageManager');
+    const systemMessageManager = AppUtils.resolve<ISystemMessageManager>('systemMessageManager');
     systemMessageManager.addMessage(level, text);
   }
 
