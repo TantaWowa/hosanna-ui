@@ -2,20 +2,35 @@
 sidebar_position: 1
 id: tools-transpiler
 title: Hosanna Compiler
-description: Hosanna Compiler concepts, commands, diagnostics, supported APIs, and output.
+description: Build TypeScript for Roku with hsc, configure diagnostics and explore the compiler source and tests.
 ---
 
 # Hosanna Compiler
 
-The Hosanna Compiler (`hsc`) converts TypeScript to BrightScript. Applications declare `@tantawowa/hsc` in `package.json`; npm installs the launcher and matching native compiler. Run it through `npx hsc`, an npm script, or an HST Roku build. See [Compiler setup](./environment-setup-transpiler-license-and-tool-setup.md).
+The Hosanna Compiler (`hsc`) translates TypeScript into BrightScript for Roku.
+Hosanna Tools runs it during a Roku build. You can also run it directly to
+inspect the generated code or investigate a diagnostic.
+
+- [Set up the compiler](./environment-setup-transpiler-license-and-tool-setup.md) in an application.
+- [How the compiler works](./tools-compiler-internals.md) traces one TypeScript expression through the compiler source to the BrightScript that runs on Roku.
+- [Compiler test coverage](./tools-compiler-testing.md) shows what the regression suite checks and how to reproduce a result.
+- [Browse the open-source compiler on GitHub](https://github.com/TantaWowa/hosanna-compiler) to build from source or contribute a fix.
+
+The compiler and launcher use MPL-2.0. The runtime helpers and code
+fragments included in generated apps use 0BSD. Earlier releases keep
+their original terms. Check the [licensing FAQ](./the-basics-pricing-and-licensing.md)
+for your version.
 
 ## Role
 
-`hsc` reads an `hsconfig.json` project file, resolves the TypeScript program, applies Hosanna build flags and transpile options, emits BrightScript/SceneGraph output, and reports Hosanna diagnostics. For Roku builds, it is the step that turns shared TypeScript into packaged BrightScript-compatible source.
+`hsc` reads the project configuration, checks the TypeScript and applies
+[build flags](./javascript-runtime-conditional-compilation.md). It writes
+BrightScript, runtime helpers and, when configured, SceneGraph XML and
+source maps. Hosanna Tools uses these files to [package the Roku app](./deployment-packaging.md).
 
 ![TypeScript-to-Roku compilation pipeline including typed analysis, diagnostics, lowering, BrightScript and XML output, bridge helpers, and source maps](/img/diagrams/typescript-roku-build-pipeline.svg "diagram:typescript-roku-build-pipeline")
 
-Default usage:
+Run the command that matches your project's configuration file.
 
 ```bash
 npx hsc --project platforms/hsconfig-roku.json
@@ -26,7 +41,8 @@ If `--project` is omitted, `hsc` uses `hsconfig.json` in the current working dir
 
 ## Current CLI Options
 
-Use `npx hsc --version` to inspect the installed build selected by your application. Compiler 1.58.0 is available from public npm without a license key. `npx hsc --help` exposes these options:
+Use `npx hsc --version` to identify the build selected by your application
+and `npx hsc --help` to check its options.
 
 | Option | Purpose |
 | --- | --- |
