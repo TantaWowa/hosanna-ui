@@ -397,6 +397,36 @@ describe('AppConfig Tests', () => {
   });
 
   describe('Style Merging and Extension', () => {
+    it('replaces a cached object with explicit null and clears it for undefined', () => {
+      appConfig.setConfig({ row: { height: 10 } });
+      expect(appConfig.get('row')).toEqual({ height: 10 });
+      const revision = appConfig.getStyleLayoutRevision();
+
+      appConfig.set('row', null);
+      expect(appConfig.get('row', 'missing')).toBeNull();
+      expect(appConfig.getStyleLayoutRevision()).toBe(revision + 1);
+
+      appConfig.set('row', undefined);
+      expect(appConfig.get('row', 'missing')).toBe('missing');
+      expect(appConfig.getStyleLayoutRevision()).toBe(revision + 2);
+    });
+
+    it('stores null for absent keys, existing arrays and explicit replacements', () => {
+      appConfig.setConfig({ row: { height: 10 }, offsets: [1, 2] });
+      appConfig.set('offsets', null);
+      expect(appConfig.get('offsets', 'fallback')).toBeNull();
+      appConfig.set('missing', null);
+      appConfig.set('row', null, false);
+      expect(appConfig.get('missing', 'fallback')).toBeNull();
+      expect(appConfig.get('row', 'fallback')).toBeNull();
+    });
+
+    it('preserves sibling fields while replacing nested nulls and arrays', () => {
+      appConfig.setConfig({ row: { size: { width: 10, height: 20 }, colors: ['red'] } });
+      appConfig.set('row', { size: { height: null }, colors: ['blue'] });
+      expect(appConfig.get('row')).toEqual({ size: { width: 10, height: null }, colors: ['blue'] });
+    });
+
     it('extends a style with $extends key', () => {
       const styles = {
         baseStyle: { color: 'blue', font: 'Arial' },

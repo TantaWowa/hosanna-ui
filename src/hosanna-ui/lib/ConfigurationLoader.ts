@@ -1,6 +1,6 @@
 import { HsPromise } from '@hs-src/hosanna-bridge-core/Promises';
 import { JsonData } from '../async/AsyncApi';
-import { ISGNStandardMessageDialog } from '@hs-src/hosanna-bridge-targets/common/sg-api';
+import { ISGNScene, ISGNStandardMessageDialog } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
 import { Expression, IHosannaDevice, PlatformType, parseExpression } from '@hs-src/hosanna-bridge-core/api';
 import { ILaunchArgs } from '../hosanna-api';
@@ -9,6 +9,8 @@ import { getBuildConfigRuntimePath } from './BuildConfigRuntimePath';
 // Global constants defined by Vite build process (web only)
 declare const IS_PRODUCTION: boolean;
 declare const IS_QA: boolean;
+
+type ConfigurationScene = Pick<ISGNScene, 'setFocus'> & { dialog?: ISGNScene['dialog'] | null };
 
 class MissingAppConfigCandidateError extends Error {
   constructor(readonly filePath: string, cause: unknown) {
@@ -441,7 +443,7 @@ Troubleshooting:
     dialog.title = title;
     dialog.message = [message];
     dialog.buttons = options?.buttons && options.buttons.length > 0 ? options.buttons : ["OK"];
-    const globalAA = GetGlobalAA();
+    const globalAA: { scene?: ConfigurationScene } = GetGlobalAA();
     const scene = globalAA?.scene;
     if (scene) {
       scene.dialog = dialog;
