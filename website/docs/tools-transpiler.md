@@ -11,10 +11,26 @@ The Hosanna Compiler (`hsc`) translates TypeScript into BrightScript for Roku.
 Hosanna Tools runs it during a Roku build. You can also run it directly to
 inspect the generated code or investigate a diagnostic.
 
-- [Set up the compiler](./environment-setup-transpiler-license-and-tool-setup.md) in an application.
-- [How the compiler works](./tools-compiler-internals.md) traces one TypeScript expression through the compiler source to the BrightScript that runs on Roku.
-- [Compiler test coverage](./tools-compiler-testing.md) shows what the regression suite checks and how to reproduce a result.
-- [Browse the open-source compiler on GitHub](https://github.com/TantaWowa/hosanna-compiler) to build from source or contribute a fix.
+**3,732 regression tests passed in 5 minutes 2 seconds** in the December 26,
+2026 CI run. A separate comparison checked **8,142 projects across 9,646
+compiler invocations**. [Explore the results](./tools-compiler-testing.md)
+to see what ran, which tests were skipped and how to repeat a check.
+
+## Compiler handbook
+
+If you're building your first app, [set up the compiler](./environment-setup-transpiler-license-and-tool-setup.md)
+and [run the Roku build](#role). If you're working on the compiler,
+[find the matching source](./tools-compiler-internals.md#find-the-matching-source)
+in the [GitHub repository](https://github.com/TantaWowa/hosanna-compiler).
+
+| Start here | What you'll learn |
+| --- | --- |
+| [How the compiler works](./tools-compiler-internals.md) | Follow the project from type checking through name resolution to the scripts a Roku component loads. |
+| [Read the generated BrightScript](./tools-compiler-output.md) | Build a two-module example, decode its source map and see how closures and array operations translate. |
+| [Language limits and workarounds](./tools-compiler-language.md) | Choose a safe representation for values, compare records and move work off the scene thread. |
+| [Incremental builds](./tools-compiler-incremental.md) | Predict what an edit invalidates and compare a cached result with a clean build. |
+| [Compiler test coverage](./tools-compiler-testing.md) | Check the evidence for correct results, diagnostic ranges, emitted files and error recovery. |
+| [How the tests stay fast](./tools-compiler-test-speed.md) | Explore two real CI timelines and see where the runner can reuse work safely. |
 
 The compiler and launcher use MPL-2.0. The runtime helpers and code
 fragments included in generated apps use 0BSD. Earlier releases keep

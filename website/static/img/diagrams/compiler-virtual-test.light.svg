@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 580" role="img" aria-labelledby="compiler-virtual-test-title compiler-virtual-test-desc">
+  <title id="compiler-virtual-test-title">Inside a BrightScript execution test</title>
+  <desc id="compiler-virtual-test-desc">A Vitest worker supplies virtual input files to the compiler, stages the generated scripts, runs the engine locally and checks the result and exit reason. Sequence notation uses solid lines with filled arrowheads for synchronous calls, solid lines with open arrowheads for asynchronous messages, and dashed lines with open arrowheads for returns. Message transcript: Synchronous call from Vitest to Compiler: TypeScript and test files. Return message from Compiler to Vitest: Diagnostics and output. Synchronous call from Vitest to Test runner: Generated scripts and runtime. Synchronous call from Test runner to brs-engine: Execute the payload. Return message from brs-engine to Test runner: Messages and exit. Return message from Test runner to Vitest: Check the result and report any failure.</desc>
+  <metadata>{&quot;id&quot;:&quot;compiler-virtual-test&quot;,&quot;output&quot;:&quot;compiler-virtual-test&quot;,&quot;renderer&quot;:&quot;sequence&quot;,&quot;docs&quot;:[&quot;docs/tools-compiler-test-speed.md&quot;],&quot;sources&quot;:[&quot;docs/tools-compiler-test-speed.md&quot;,&quot;../hosanna-ui/website/docs/tools-compiler-testing.md&quot;],&quot;reviewedBy&quot;:&quot;Compiler source, generated output and test record review&quot;,&quot;lastVerified&quot;:&quot;2026-12-26&quot;,&quot;sourceVersion&quot;:&quot;hosanna-ui@c2e9a347a821333c8a324449c4179829bb378dd8&quot;}</metadata>
+  <defs>
+    <marker id="compiler-virtual-test-arrow-neutral" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#9d76bc"/></marker>
+<marker id="compiler-virtual-test-arrow-primary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#7d24d3"/></marker>
+<marker id="compiler-virtual-test-arrow-secondary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#b52690"/></marker>
+<marker id="compiler-virtual-test-arrow-info" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2367a5"/></marker>
+<marker id="compiler-virtual-test-arrow-success" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#27724b"/></marker>
+<marker id="compiler-virtual-test-arrow-warning" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8a5b00"/></marker>
+<marker id="compiler-virtual-test-arrow-danger" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#a13245"/></marker>
+    <filter id="compiler-virtual-test-shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#3622471f"/>
+    </filter>
+    <style>
+      text{font-family:Sora,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#21162c}
+      .diagram-title{font-size:30px;font-weight:700}
+      .diagram-title-compact{font-size:24px;font-weight:700}
+      .diagram-kicker{font-size:13px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;fill:#7d24d3}
+      .card-title{font-size:20px;font-weight:700}
+      .card-title-small{font-size:17px;font-weight:700}
+      .body{font-size:16px;font-weight:400;fill:#665c70}
+      .body-small{font-size:14px;font-weight:400;fill:#665c70}
+      .eyebrow{font-size:12px;font-weight:700;letter-spacing:1px;fill:#695d74}
+      .edge-label{font-size:13px;font-weight:600;fill:#665c70}
+      .lane-title{font-size:17px;font-weight:700}
+      .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;font-weight:500;fill:#21162c}
+    </style>
+  </defs>
+  <rect width="1200" height="580" rx="22" fill="#f8f6fb"/>
+  <rect x="1" y="1" width="1198" height="578" rx="21" fill="none" stroke="#d8c8e6" stroke-width="2"/>
+  <text class="diagram-kicker" x="48" y="42">HOSANNA UI · Hosanna Compiler</text>
+  <text class="diagram-title" x="48" y="79">Inside a BrightScript execution test</text>
+
+      <rect x="48" y="112" width="190" height="64" rx="14" fill="#eee3f8" stroke="#7d24d3" stroke-width="2"/>
+      <text class="card-title-small" x="143" y="141" text-anchor="middle">Vitest</text>
+      <text class="body-small" x="143" y="162" text-anchor="middle">One scenario</text>
+
+
+      <rect x="352.66666666666663" y="112" width="190" height="64" rx="14" fill="#f8e5f3" stroke="#b52690" stroke-width="2"/>
+      <text class="card-title-small" x="447.66666666666663" y="141" text-anchor="middle">Compiler</text>
+      <text class="body-small" x="447.66666666666663" y="162" text-anchor="middle">Virtual project</text>
+
+
+      <rect x="657.3333333333333" y="112" width="190" height="64" rx="14" fill="#e2f0fb" stroke="#2367a5" stroke-width="2"/>
+      <text class="card-title-small" x="752.3333333333333" y="141" text-anchor="middle">Test runner</text>
+      <text class="body-small" x="752.3333333333333" y="162" text-anchor="middle">Payload</text>
+
+
+      <rect x="962" y="112" width="190" height="64" rx="14" fill="#e1f2e8" stroke="#27724b" stroke-width="2"/>
+      <text class="card-title-small" x="1057" y="141" text-anchor="middle">brs-engine</text>
+      <text class="body-small" x="1057" y="162" text-anchor="middle">Same process</text>
+
+<line x1="143" y1="176" x2="143" y2="540" stroke="#9d76bc" stroke-width="2" stroke-dasharray="6 7"/>
+<line x1="447.66666666666663" y1="176" x2="447.66666666666663" y2="540" stroke="#9d76bc" stroke-width="2" stroke-dasharray="6 7"/>
+<line x1="752.3333333333333" y1="176" x2="752.3333333333333" y2="540" stroke="#9d76bc" stroke-width="2" stroke-dasharray="6 7"/>
+<line x1="1057" y1="176" x2="1057" y2="540" stroke="#9d76bc" stroke-width="2" stroke-dasharray="6 7"/>
+
+    <g class="sequence-message sequence-message-sync" data-message-kind="sync">
+      <path d="M150 216 H439.66666666666663" fill="none" stroke="#7d24d3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#compiler-virtual-test-arrow-primary)"/>
+
+      <text class="edge-label" x="295.3333333333333" y="207" text-anchor="middle">TypeScript and test files</text>
+    </g>
+
+    <g class="sequence-message sequence-message-return" data-message-kind="return">
+      <path d="M440.66666666666663 266 H151" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 7" />
+      <path class="sequence-arrowhead sequence-arrowhead-open" d="M161 260.5 L151 266 L161 271.5" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <text class="edge-label" x="295.3333333333333" y="257" text-anchor="middle">Diagnostics and output</text>
+    </g>
+
+    <g class="sequence-message sequence-message-sync" data-message-kind="sync">
+      <path d="M150 316 H744.3333333333333" fill="none" stroke="#7d24d3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#compiler-virtual-test-arrow-primary)"/>
+
+      <text class="edge-label" x="447.66666666666663" y="307" text-anchor="middle">Generated scripts and runtime</text>
+    </g>
+
+    <g class="sequence-message sequence-message-sync" data-message-kind="sync">
+      <path d="M759.3333333333333 366 H1049" fill="none" stroke="#7d24d3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#compiler-virtual-test-arrow-primary)"/>
+
+      <text class="edge-label" x="904.6666666666666" y="357" text-anchor="middle">Execute the payload</text>
+    </g>
+
+    <g class="sequence-message sequence-message-return" data-message-kind="return">
+      <path d="M1050 416 H760.3333333333333" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 7" />
+      <path class="sequence-arrowhead sequence-arrowhead-open" d="M770.3333333333333 410.5 L760.3333333333333 416 L770.3333333333333 421.5" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <text class="edge-label" x="904.6666666666666" y="407" text-anchor="middle">Messages and exit</text>
+    </g>
+
+    <g class="sequence-message sequence-message-return" data-message-kind="return">
+      <path d="M745.3333333333333 466 H151" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 7" />
+      <path class="sequence-arrowhead sequence-arrowhead-open" d="M161 460.5 L151 466 L161 471.5" fill="none" stroke="#9d76bc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <text class="edge-label" x="447.66666666666663" y="457" text-anchor="middle">Check the result and report any failure</text>
+    </g>
+
+</svg>
