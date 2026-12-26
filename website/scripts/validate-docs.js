@@ -185,7 +185,12 @@ function validateGeneratedApiVersion() {
 }
 
 function validatePublishedRepositoryPrivacy() {
-  const allowedPublicLinks = new Set(['https://github.com/TantaWowa/hosanna-ui/blob/main/TRADEMARKS.md']);
+  const allowedPublicLinks = new Set([
+    'https://github.com/TantaWowa/hosanna-ui/blob/main/TRADEMARKS.md',
+    'https://github.com/TantaWowa/hosanna-compiler',
+    'https://github.com/TantaWowa/hosanna-compiler/blob/main/docs/developing/developer-tips.md',
+    'https://github.com/TantaWowa/hosanna-compiler/blob/main/docs/developing/testing.md',
+  ]);
   const repositoryPattern = /(?:https:\/\/)?github\.com\/tantawowa\/([a-z0-9._-]+)(?:\/[^\s"'<>()[\]]*)?/gi;
   const privateSiblingPathPattern = /\.\.\/hosanna-(?:ui(?!-)|tools|transpiler|lint)(?:\/|\\)/i;
   const generatedSourceLocationPattern = /<p>Defined in\s/i;

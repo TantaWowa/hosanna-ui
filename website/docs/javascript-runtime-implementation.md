@@ -50,6 +50,7 @@ Use the guide for the behavior you’re checking.
 
 | If you need to… | Read |
 | --- | --- |
+| Trace a runtime helper back to the TypeScript that produced it | [How the compiler works](./tools-compiler-internals.md) |
 | Include code in selected builds | [Conditional compilation](./javascript-runtime-conditional-compilation.md) |
 | Pass a handler to a worker | [Async function pointers](./javascript-runtime-async-function-pointers.md) |
 | Keep large timestamps and counters intact | [64-bit integers](./javascript-runtime-long-integers.md) |
