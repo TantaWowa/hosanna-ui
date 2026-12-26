@@ -13,7 +13,7 @@ export interface CounterProps {
 
 export const Counter: Component<CounterProps> = props => {
   const [count, setCount] = createSignal(0);
-  const [title] = createResource(() => count() || false, async value => await props.load(value));
+  const [title] = createResource(() => count() || false, value => props.load(value));
   const [ready, setReady] = createSignal(false);
   props.report('mount');
   onCleanup(() => props.report('cleanup'));

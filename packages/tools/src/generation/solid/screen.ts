@@ -1,4 +1,5 @@
 // hs:exclude-from-platform roku
+import { SourceMap } from 'node:module';
 import * as path from 'node:path';
 import * as ts from 'typescript';
 import { unsupported } from './anchors.js';
@@ -115,6 +116,99 @@ const sceneGraphTypes = (extensions: SolidExtensions): ts.TransformerFactory<ts.
   };
 };
 
+function valueOffset(node: ts.Node) {
+  if (ts.isParameter(node) || ts.isPropertyAccessExpression(node)) return node.name.getStart();
+  return ts.isNonNullExpression(node.parent) ? node.parent.end : node.end;
+}
+
+function screenValues(program: ts.Program, source: ts.SourceFile, mappings: string) {
+  const original = program.getSourceFile(source.fileName);
+  if (!original) return;
+  const checker = program.getTypeChecker();
+  const map = new SourceMap(JSON.parse(mappings));
+  const nodes = new Map<number, ts.Node>();
+  const fields = new Set<ts.Symbol>();
+  const spreads = new Set<ts.Symbol>();
+  function collect(node: ts.Node) {
+    if (ts.isParameter(node) || ts.isPropertyAccessExpression(node) || ts.isCallExpression(node)) {
+      nodes.set(valueOffset(node), node);
+    }
+    if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression)) {
+      const member = checker.getSymbolAtLocation(ts.isPropertyAccessExpression(node) ? node.name : node.argumentExpression);
+      if (member) fields.add(member);
+    }
+    if (ts.isJsxSpreadAttribute(node) && ts.isIdentifier(node.expression)) {
+      const spread = checker.getSymbolAtLocation(node.expression);
+      if (spread) spreads.add(spread);
+    }
+    ts.forEachChild(node, collect);
+  }
+  collect(original);
+
+  function referencesErasedType(node: ts.Node): boolean {
+    return ts.isImportTypeNode(node) || ts.isTypeQueryNode(node) || ts.isTypeReferenceNode(node) ||
+      !!ts.forEachChild(node, referencesErasedType);
+  }
+
+  const f = ts.factory;
+  const nullable = ts.TypeFlags.Null | ts.TypeFlags.Undefined;
+  const simple = ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never | ts.TypeFlags.Void | nullable;
+  function valueType(type: ts.Type, location: ts.Node, seen = new Set<ts.Type>()): ts.TypeNode | undefined {
+    if (seen.has(type) || type.flags & ts.TypeFlags.TypeParameter) return;
+    if (type.flags & simple) return checker.typeToTypeNode(type, location, undefined);
+    const value = checker.getNonNullableType(type);
+    if (type.isUnion() && type !== value) {
+      const result = valueType(value, location, seen);
+      const absent = type.types.filter(t => t.flags & nullable).map(t => checker.typeToTypeNode(t, location, undefined)!);
+      return result && f.createUnionTypeNode([result, ...absent]);
+    }
+    if (checker.isTypeAssignableTo(value, checker.getNumberType())) return f.createKeywordTypeNode(ts.SyntaxKind.NumberKeyword);
+    if (checker.isTypeAssignableTo(value, checker.getStringType())) return f.createKeywordTypeNode(ts.SyntaxKind.StringKeyword);
+    if (checker.isTypeAssignableTo(value, checker.getBooleanType())) return f.createKeywordTypeNode(ts.SyntaxKind.BooleanKeyword);
+    if (!(value.flags & ts.TypeFlags.Object)) return;
+    if (value.getCallSignatures().length) {
+      const fn = checker.typeToTypeNode(value, location, ts.NodeBuilderFlags.InTypeAlias);
+      return fn && !referencesErasedType(fn) ? fn : undefined;
+    }
+    const visited = new Set(seen).add(value);
+    if (checker.isArrayType(value) || checker.isTupleType(value)) {
+      const element = value.getNumberIndexType();
+      const item = element && valueType(element, location, visited);
+      return f.createArrayTypeNode(item ?? f.createKeywordTypeNode(ts.SyntaxKind.UnknownKeyword));
+    }
+    if (value.symbol?.name === 'Promise') {
+      const result = checker.getAwaitedType(value);
+      const awaited = result && valueType(result, location, visited);
+      return f.createTypeReferenceNode('Promise', [awaited ?? f.createKeywordTypeNode(ts.SyntaxKind.UnknownKeyword)]);
+    }
+    const properties = value.getProperties().filter(member => fields.has(member)).map(member => {
+      const field = valueType(checker.getTypeOfSymbolAtLocation(member, location), location, visited);
+      const name = /^[$A-Z_][$0-9A-Z_]*$/i.test(member.name) ? member.name : f.createStringLiteral(member.name);
+      return f.createPropertySignature(undefined, name,
+        member.flags & ts.SymbolFlags.Optional ? f.createToken(ts.SyntaxKind.QuestionToken) : undefined,
+        field ?? f.createKeywordTypeNode(ts.SyntaxKind.UnknownKeyword));
+    });
+    if (properties.length) return f.createTypeLiteralNode(properties);
+  }
+
+  return (node: ts.Node, props = false) => {
+    const pos = source.getLineAndCharacterOfPosition(valueOffset(node));
+    const entry = map.findEntry(pos.line, pos.character);
+    if (!('originalLine' in entry) || entry.generatedLine !== pos.line || entry.generatedColumn !== pos.character) return;
+    const target = nodes.get(original.getPositionOfLineAndCharacter(entry.originalLine, entry.originalColumn));
+    if (!target || target.kind !== node.kind) return;
+    const checked = ts.isNonNullExpression(target.parent) ? target.parent : target;
+    const type = checker.getTypeAtLocation(checked);
+    if (props && ts.isParameter(target)) {
+      if (!spreads.has(checker.getSymbolAtLocation(target.name)!) || type.flags & ts.TypeFlags.Any) return;
+      return f.createTypeReferenceNode('Record', [
+        f.createKeywordTypeNode(ts.SyntaxKind.StringKeyword), f.createKeywordTypeNode(ts.SyntaxKind.UnknownKeyword),
+      ]);
+    }
+    return valueType(type, checked);
+  };
+}
+
 /** Use Roku's JSX and signal declarations only for typechecking, never as a runtime dependency. */
 export function screenDeclarations(entry: string, extensions: SolidExtensions = new Map(), commandEnums?: string) {
   if (!entry.endsWith('.tsx')) throw new Error('Expected a .tsx Solid screen entry');
@@ -200,5 +294,6 @@ export function screenDeclarations(entry: string, extensions: SolidExtensions = 
     if (declarations.has(name)) throw new Error('Duplicate Solid declaration ' + name);
     declarations.set(name, text);
   }, undefined, true, { afterDeclarations: [sceneGraphTypes(extensions)] });
-  return { declarations, extensionMembers };
+  return { declarations, extensionMembers, values: (source: ts.SourceFile, mappings?: string) =>
+    mappings ? screenValues(program, source, mappings) : undefined };
 }

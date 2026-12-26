@@ -40,7 +40,7 @@ function plain(n: ts.Expression): boolean {
 
 export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anchors: Anchor[], needs: Set<string>,
   exported: string, localPath: (spec: string) => { name: string; path: string }, protectBoot = false, entry = false,
-  methods = new Set<string>(), screen = false, installed: SolidExtensions = new Map()) {
+  methods = new Set<string>(), screen = false, installed: SolidExtensions = new Map(), valueType?: (node: ts.Node, props?: boolean) => ts.TypeNode | undefined) {
   const selfReferences = new Set<ts.Symbol>();
   const asyncCaptures = new Map<ts.Symbol, ts.Block | undefined>();
   const liveBindings = new Set<ts.Symbol>();
@@ -62,11 +62,12 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
     items.add(name);
     imports.set(module, items);
   }
-  function helper(name: string, args: ts.Expression[]) {
+  function helper(name: string, args: ts.Expression[], target?: ts.Node) {
     helpers.add(name);
     // Only the erased SDK call sites are dynamic. Keep the adapter itself typed.
     if (name === 'hsRead' || name === 'hsInvoke' || name === 'hsWebApi' || name === 'hsIterable') {
-      return f.createCallExpression(id(name), [f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword)], args);
+      const result = target && valueType?.(target);
+      return f.createCallExpression(id(name), [result ?? f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword)], args);
     }
     if (name === 'hsWebGlobals' || name === 'hsUnavailable' || name === 'hsBuffer' || name === 'hsLogger') {
       return f.createAsExpression(call(name, args), f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword));
@@ -309,6 +310,14 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
       return !ts.isFunctionLike(n) && !ts.isContinueStatement(n) && !ts.forEachChild(n, child => !simpleLoop(child));
     }
     function visit(node: ts.Node): ts.VisitResult<ts.Node> {
+      if (valueType && ts.isParameter(node) && ts.isIdentifier(node.name) && !node.type && !node.dotDotDotToken) {
+        const type = valueType(node, isProps(node.name));
+        if (type) {
+          const parameter = ts.visitEachChild(node, visit, context);
+          return f.updateParameterDeclaration(parameter, parameter.modifiers, parameter.dotDotDotToken,
+            parameter.name, parameter.questionToken, type, parameter.initializer);
+        }
+      }
       if (ts.isBlock(node) && asyncForward.has(node)) {
         const declarations = asyncForward.get(node)!.map(symbol =>
           f.createVariableDeclaration(reserved.get(symbol) ?? symbol.name, undefined, undefined,
@@ -667,6 +676,10 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
         }
         if (ts.isIdentifier(sourceFn) && sdk.has(sourceFn.text)) {
           const sdkName = sdk.get(sourceFn.text)!;
+          if (sdkName === 'useContext' && valueType) {
+            const type = valueType(node);
+            if (type) return f.createCallExpression(sourceFn, [type], node.arguments.map(expr));
+          }
           if (sdkName === 'useContext' || sdkName === 'useInput' || hardware.has(sdkName)) {
             return f.createAsExpression(call(sourceFn.text, node.arguments.map(expr)), f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword));
           }
@@ -729,7 +742,7 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
         }
         if (ts.isPropertyAccessExpression(sourceFn) && !['console', 'logger'].includes(sourceFn.expression.getText()) &&
             /^(focus|signal|abort|addEventListener|removeEventListener|throwIfAborted|resetScreen|x|dataIndex|open|isOpen|close|focusedId|isActive|hasFootprint|hasReturnFootprint|setFocus|isFocused|onFocus|onSelect|render|children|updateRows|resetRowPosition|setRowHeight|setRowHeights|setRowGeometry|forwardKeyEvent|setNumRows|dispose|layoutCount|poolOps|txCounts|warmupComplete|focusedRow|focusedCol|focusedItem|focused|jumpTo|goTo|getTotal|row|col|getManifestValue|getRandomUUID|isConnected|isHdcpActive|getHdcpVersion|getTVPowerStatus|getMemoryLimitPercent|getChannelMemoryLimit|getChannelAvailableMemory|getTSHeapInfo|completeResume|completeSuspend|resumeParams|suspendParams|inputParams|voiceInputParams|updateVoiceInputStatus|run|load|createLibrary|setLoadStatusHandler|onEdgeReached|openBrand|openDetails|column|numCols|activeTab|contentReady|focusedRegion|isCovered|gridFocusChromeVisible|computeScrollY|computeFocusY|getRowY|pushScreen|popScreen|setScreen|getScreen|registerScreen|onScreenCovered|onScreenUncovered|getOneLineHeight|getOneLineWidth|getAscent|getDescent|getMaxAdvance|info|error)$/.test(sourceFn.name.text)) {
-          return helper('hsInvoke', [expr(sourceFn), f.createArrayLiteralExpression(node.arguments.map(expr))]);
+          return helper('hsInvoke', [expr(sourceFn), f.createArrayLiteralExpression(node.arguments.map(expr))], node);
         }
         if (ts.isIdentifier(sourceFn) && ['createSignal', 'createMemo'].includes(sourceFn.text) && sdk.has(sourceFn.text)) {
           return f.createCallExpression(sourceFn, [f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword)], node.arguments.map(expr));
@@ -762,7 +775,7 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
           selfReferences.has(symbolOf(sourceFn)!) || storage(sourceFn)) ||
           ts.isPropertyAccessExpression(sourceFn) && ts.isIdentifier(sourceFn.expression) &&
           isProps(sourceFn.expression)) {
-          return helper('hsInvoke', [expr(sourceFn), f.createArrayLiteralExpression(node.arguments.map(expr))]);
+          return helper('hsInvoke', [expr(sourceFn), f.createArrayLiteralExpression(node.arguments.map(expr))], node);
         }
       }
       if (ts.isPropertyAccessExpression(node) && node.name.text === 'length' &&
@@ -785,7 +798,7 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
           }
         }
         if (object === 'Symbol' && node.name.text === 'iterator') return str('@@iterator');
-        if (isProps(node.expression)) return helper('hsRead', [node.expression, str(node.name.text)]);
+        if (isProps(node.expression)) return helper('hsRead', [node.expression, str(node.name.text)], node);
         if (sdk.get(object) === 'RemoteKey') {
           const name = node.name.text;
           return str(name === 'Select' ? 'OK' : name.charAt(0).toLowerCase() + name.slice(1));

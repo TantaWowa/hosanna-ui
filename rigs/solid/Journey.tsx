@@ -47,7 +47,7 @@ const Bar: Component<Actions & { report: Proof['report'] }> = props => {
 
 const Details: Component<{ item: Card; load: Proof['load']; settle: Proof['settle']; report: Proof['report'] }> = props => {
   const { isFocused } = useFocusable();
-  const [note] = createResource(async () => await props.load());
+  const [note] = createResource(() => props.load());
   createEffect(() => { if (isFocused()) props.report('details ' + props.item.id); });
   createEffect(() => { if (note()) props.report('loaded ' + note()); });
   onCleanup(() => {
