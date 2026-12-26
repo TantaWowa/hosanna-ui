@@ -94,13 +94,13 @@ export class DataSourceRowLoadingManager {
         const responseBody = response.json || (response.text ? JSON.parse(response.text) : undefined);
         if (responseBody) {
           try {
-            const parsed = responseBody;
+            const parsed: unknown = responseBody;
             // Handle different response formats
             if (Array.isArray(parsed)) {
               items = parsed;
-            } else if (parsed.items && Array.isArray(parsed.items)) {
+            } else if (typeof parsed === 'object' && parsed !== null && 'items' in parsed && parsed.items && Array.isArray(parsed.items)) {
               items = parsed.items;
-            } else if (parsed.data && Array.isArray(parsed.data)) {
+            } else if (typeof parsed === 'object' && parsed !== null && 'data' in parsed && parsed.data && Array.isArray(parsed.data)) {
               items = parsed.data;
             } else {
               console.warn(`Unexpected response format for row ${row.id}`, parsed);
@@ -115,7 +115,7 @@ export class DataSourceRowLoadingManager {
         this.onRequestRowLoadSuccessPreCallback(items, dataSource, row, view);
 
         // Notify data source that content is ready
-        dataSource.onContentReady({ ...row, items: items as IIdentifiable[] }, items as IIdentifiable[], rowIndex, true);
+        dataSource.onContentReady({ ...row, items }, items, rowIndex, true);
         // Update row items via data source even for empty items - remove loading items if any
         dataSource.addLoadedItemsToRow(row.id, items, true);
 

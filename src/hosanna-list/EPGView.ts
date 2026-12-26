@@ -70,7 +70,7 @@ export class EPGViewView extends CollectionViewView implements IEPGView {
     renderer.appendChild(this.channelOverlay);
     renderer.clippingRect = [0, 0, this.viewportWidth, this.viewportHeight];
 
-    const contentContainer = renderer.getChild(0);
+    const contentContainer: ISGNGroup = renderer.getChild(0);
     contentContainer.id = `epg_content_container_${getUniqueViewId()}`;
     contentContainer.clippingRect = [this.channelOverlayWidth, 0, this.viewportWidth - this.channelOverlayWidth, this.viewportHeight];
     contentContainer.translation = [0, this.headerHeight + 10];

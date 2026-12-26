@@ -1,4 +1,4 @@
-import { CollectionViewItemBounds, CollectionViewReadingDirection, CollectionViewSupplementaryKind, RenderEvent, IBaseCollectionViewRow, ICollectionViewCell, ICollectionViewSupplementaryPresentationState, ILoadingItem } from './CollectionViewAPI';
+import { CollectionViewItemBounds, CollectionViewReadingDirection, CollectionViewSupplementaryKind, RenderEvent, IBaseCollectionViewRow, ICollectionViewDataSourceRow, ICollectionViewCell, ICollectionViewSupplementaryPresentationState, ILoadingItem } from './CollectionViewAPI';
 import { inject } from '@hs-src/hosanna-bridge-core/decorators';
 import { BaseCell } from './BaseCell';
 import { IInstancePool, ViewStatus } from '@hs-src/hosanna-ui/hosanna-api';
@@ -16,6 +16,10 @@ import { scrollJankDuration, scrollJankLog, scrollJankNow } from '@hs-src/hosann
 import { CollectionViewSupplementarySettings, CollectionViewSupplementaryView } from './CollectionViewSupplementaryView';
 import { shapeRokuRtlText } from '@hs-src/hosanna-ui/lib/text/RokuRtlTextShaper';
 import { ReadingDirection } from '@hs-src/hosanna-ui/lib/locale';
+
+export type CollectionRenderRow = Omit<IBaseCollectionViewRow, 'content'> & {
+  content: ICollectionViewDataSourceRow<{ label?: string; title?: unknown }>;
+};
 
 type ResolvedHorizontalReadingDirectionRow = IBaseCollectionViewRow & Required<Pick<IBaseCollectionViewRow,
   | 'readingDirection'
@@ -316,7 +320,8 @@ export class BaseCollectionViewLayout {
         horizAlign: 'left',
         visible: this.row.isOnScreen,
       });
-      let headerText = this.row.content.data?.label;
+      const data: { label?: string } | undefined = this.row.content.data;
+      let headerText = data?.label;
       if (__ROKU__) {
         if (typeof headerText === 'string') {
           headerText = shapeRokuRtlText(
@@ -327,9 +332,9 @@ export class BaseCollectionViewLayout {
           );
         }
       }
-      this.headerLabel.text = headerText;
+      const headerLabel: Partial<ISGNLabel> & { _hid?: string } = this.headerLabel;
+      headerLabel.text = headerText;
       this.lastHeaderVisibilityKind = 'label';
-      const headerLabel = this.headerLabel as ISGNLabel & { _hid?: string };
       this.lastHeaderVisibilityTargetId = headerLabel._hid ?? headerLabel.id ?? '';
       this.lastHeaderVisibility = this.row.isOnScreen;
       this.headerContentRevision = this.supplementaryContentRevision;
@@ -745,13 +750,13 @@ export class BaseCollectionViewLayout {
     }
 
     let y = event.position || 0;
-    const row = this.row;
+    const row: CollectionRenderRow = this.row;
     row.lastRenderedY = y;
     // this.renderDebugBackground(y, '#ff00001a');
     this.renderHeader(y);
     y += row.headerHeight;
     console.debug("rendering row ", row.content.data?.label, row.index, ' at y ', y);
-    let virtualX;
+    let virtualX: number;
     if (event.virtualX !== undefined) {
       virtualX = event.virtualX;
       this.virtualPosition = virtualX;
@@ -1421,7 +1426,8 @@ export class BaseCollectionViewLayout {
       this.debugLabel.font = 'font:LargeBoldSystemFont';
     }
     const cv = (this.row as BaseCollectionViewRow<BaseCollectionViewLayout>).parent!;
-    this.debugLabel.text = `${this.row.content.data?.label}
+    const data: { label?: string } | undefined = this.row.content.data;
+    this.debugLabel.text = `${data?.label}
     CVI: ${cv.focusedIndices[0]},${cv.focusedIndices[1]}
     RFI:${this.row.focusedIndex}
     `;

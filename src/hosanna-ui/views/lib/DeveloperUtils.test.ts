@@ -26,6 +26,24 @@ describe('BuildConfig', () => {
     expect(buildConfig.getConfig('missing.path', 'default')).toBe('default');
   });
 
+  it('keeps false, zero and empty HTTP mock fields while defaulting omitted fields', () => {
+    const config = new BuildConfig();
+    config.loadConfig({ hsFetch: { mockResponses: {
+      'GET,/empty': { enabled: true, ok: false, status: 0, statusText: '' },
+      'GET,/defaults': { enabled: true },
+      'GET,/explicit-null': { enabled: true, ok: null },
+      'GET,/legacy': { enabled: true, ok: 'false' },
+      'GET,/disabled': { enabled: false },
+      'GET,/missing': undefined,
+    } } });
+    expect(config.getMockResponseForHttpRequest(HttpMethod.GET, '/empty')).toMatchObject({ ok: false, status: 0, statusText: '' });
+    expect(config.getMockResponseForHttpRequest(HttpMethod.GET, '/defaults')).toMatchObject({ ok: true, status: 200, statusText: 'OK', headers: {} });
+    expect(config.getMockResponseForHttpRequest(HttpMethod.GET, '/explicit-null')?.ok).toBe(true);
+    expect(config.getMockResponseForHttpRequest(HttpMethod.GET, '/legacy')?.ok).toBe('false');
+    expect(config.getMockResponseForHttpRequest(HttpMethod.GET, '/disabled')).toBeUndefined();
+    expect(config.getMockResponseForHttpRequest(HttpMethod.GET, '/missing')).toBeUndefined();
+  });
+
   it('keeps deprecated flag methods as wrappers', () => {
     const buildConfig = new BuildConfig();
     vi.spyOn(buildConfig as any, 'notifyConfigurationChange').mockImplementation(() => { });

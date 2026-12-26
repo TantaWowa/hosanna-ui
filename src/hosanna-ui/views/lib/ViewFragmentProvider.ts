@@ -800,8 +800,8 @@ export class ViewFragmentProvider implements IViewFragmentProvider {
     // eslint-disable-next-line @hosanna-eslint/no-recursion-in-logical-expression
     view.id = styleJson.id ?? this.generateUniqueId();
     const viewsById = mapChildrenById(view);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const dataMap = (styleJson as any)._dataMap as IViewFragmentDataMap;
+    const resolvedStyle: IFragmentStyle & { _dataMap?: IViewFragmentDataMap } = styleJson;
+    const dataMap = resolvedStyle._dataMap;
     const resolvedStyleGeneration =
       this.appConfig.getResolvedStyleGeneration(styleKey);
     const cachedBindingIds = this.dataMapBindingIdsByStyleKey[styleKey];
@@ -1296,8 +1296,7 @@ export class ViewFragmentProvider implements IViewFragmentProvider {
       const parentId = parent != null && parent.id != null ? String(parent.id) : undefined;
       const parentSubtype = sgSubtypeStringForDebug(parent);
       const parentIsHolder = parentId === holderId;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const v = view as any;
+      const v: ISGNGroup & { _hid?: unknown } = view;
       const _hid = typeof v?._hid === 'string' && v._hid !== '' ? v._hid : undefined;
       const sgId =
         view != null && view.id != null && String(view.id) !== '' ? String(view.id) : String(frag.id);
@@ -1438,7 +1437,7 @@ export class ViewFragmentProvider implements IViewFragmentProvider {
   }
 
   private applyInitialEffects(parent: ISGNGroup, children: JsonData[], effectStyleKeysById: Record<string, string>): void {
-    const nodes = parent.getChildren(-1, 0);
+    const nodes: ISGNNode[] = parent.getChildren(-1, 0);
     for (let index = 0; index < children.length; index++) {
       const fields = children[index];
       const node = nodes[index];

@@ -14,7 +14,7 @@ import {
   IFocusInfo,
   createFocusInfo,
 } from './CollectionViewAPI';
-import { BaseCollectionViewLayout } from './BaseCollectionViewLayout';
+import { BaseCollectionViewLayout, type CollectionRenderRow } from './BaseCollectionViewLayout';
 import { BaseCollectionViewRow } from './BaseCollectionViewRow';
 import type { BaseView } from '@hs-src/hosanna-ui/views/lib/BaseView';
 import type { IHosannaView, ViewState } from '@hs-src/hosanna-ui/views/lib/view-api';
@@ -487,7 +487,7 @@ export class CollectionViewFocusManager implements ICollectionViewFocusManager, 
   speakAudioGuideItemForCurrentFocus(force: boolean = false) {
     if (this.textToSpeechManager.getEnabled()) {
       console.debug('CollectionViewFocusManager: Speaking focus information');
-      const focusedRow = this.collectionView.getFocusedRow();
+      const focusedRow: CollectionRenderRow | undefined = this.collectionView.getFocusedRow();
       if (!focusedRow) {
         return;
       }

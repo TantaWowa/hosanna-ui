@@ -1,3 +1,4 @@
+import type { ISGNScene } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
 
 export enum BeaconType {
@@ -16,7 +17,7 @@ export function fireSignalBeacon(beaconType: BeaconType): void {
 
   if (platform === 'roku') {
     console.info(`ASKED TO FIRE BEACON : '${beaconType}'`);
-    const scene = GetGlobalAA().scene;
+    const scene: ISGNScene = GetGlobalAA().scene;
     switch (beaconType) {
       case BeaconType.AppLaunchComplete:
 
