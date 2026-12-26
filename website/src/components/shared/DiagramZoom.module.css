@@ -1,0 +1,49 @@
+.diagram {
+  margin: 1.5rem 0 2rem;
+}
+
+.diagram p,
+.diagram img {
+  margin: 0;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.8rem;
+  color: var(--ifm-color-emphasis-700);
+  font-size: 0.875rem;
+  margin-bottom: 0.4rem;
+}
+
+.controls button {
+  font: inherit;
+  font-weight: 600;
+  color: var(--ifm-color-primary);
+  border: 1px solid var(--ifm-color-emphasis-300);
+  padding: 0.5rem 0.8rem;
+  background: var(--ifm-background-surface-color);
+  border-radius: 0.5rem;
+  cursor: zoom-in;
+}
+
+.controls button[aria-expanded='true'] {
+  cursor: zoom-out;
+}
+
+.expanded {
+  overflow-x: auto;
+  padding-bottom: 0.4rem;
+}
+
+.expanded img {
+  width: 1200px;
+  max-width: none;
+}
+
+.controls button:focus-visible,
+.expanded:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+}

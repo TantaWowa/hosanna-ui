@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 654" role="img" aria-labelledby="compiler-value-states-title compiler-value-states-desc">
+  <title id="compiler-value-states-title">Preserving the difference between missing and cleared</title>
+  <desc id="compiler-value-states-desc">An explicit tag distinguishes a missing update, a request to clear the title and a supplied title. The receiver branches on the tag even when the payload is absent.</desc>
+  <metadata>{&quot;id&quot;:&quot;compiler-value-states&quot;,&quot;output&quot;:&quot;compiler-value-states&quot;,&quot;renderer&quot;:&quot;lanes&quot;,&quot;docs&quot;:[&quot;docs/tools-compiler-language.md&quot;],&quot;sources&quot;:[&quot;docs/tools-compiler-language.md&quot;,&quot;docs/javascript-runtime-limitations.md&quot;],&quot;reviewedBy&quot;:&quot;Compiler source, generated output and test record review&quot;,&quot;lastVerified&quot;:&quot;2026-12-26&quot;,&quot;sourceVersion&quot;:&quot;hosanna-ui@c2e9a347a821333c8a324449c4179829bb378dd8&quot;}</metadata>
+  <defs>
+    <marker id="compiler-value-states-arrow-neutral" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8d68b5"/></marker>
+<marker id="compiler-value-states-arrow-primary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#bf92ff"/></marker>
+<marker id="compiler-value-states-arrow-secondary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#e878cf"/></marker>
+<marker id="compiler-value-states-arrow-info" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8ec8ff"/></marker>
+<marker id="compiler-value-states-arrow-success" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#88d7ad"/></marker>
+<marker id="compiler-value-states-arrow-warning" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#f4cd73"/></marker>
+<marker id="compiler-value-states-arrow-danger" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#ff9aaa"/></marker>
+    <filter id="compiler-value-states-shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#03030766"/>
+    </filter>
+    <style>
+      text{font-family:Sora,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#fafafc}
+      .diagram-title{font-size:30px;font-weight:700}
+      .diagram-title-compact{font-size:24px;font-weight:700}
+      .diagram-kicker{font-size:13px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;fill:#bf92ff}
+      .card-title{font-size:20px;font-weight:700}
+      .card-title-small{font-size:17px;font-weight:700}
+      .body{font-size:16px;font-weight:400;fill:#c7c1d0}
+      .body-small{font-size:14px;font-weight:400;fill:#c7c1d0}
+      .eyebrow{font-size:12px;font-weight:700;letter-spacing:1px;fill:#aaa4b7}
+      .edge-label{font-size:13px;font-weight:600;fill:#c7c1d0}
+      .lane-title{font-size:17px;font-weight:700}
+      .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-size:15px;font-weight:500;fill:#fafafc}
+    </style>
+  </defs>
+  <rect width="1200" height="654" rx="22" fill="#0c0b1a"/>
+  <rect x="1" y="1" width="1198" height="652" rx="21" fill="none" stroke="#4c3c67" stroke-width="2"/>
+  <text class="diagram-kicker" x="48" y="42">HOSANNA UI · Hosanna Compiler</text>
+  <text class="diagram-title" x="48" y="79">Preserving the difference between missing and cleared</text>
+
+      <rect x="48" y="112" width="1104" height="154" rx="18" fill="#1d1a30" stroke="#4c3c67" stroke-width="1.5"/>
+      <rect x="48" y="112" width="190" height="154" rx="18" fill="#172c43"/>
+      <rect x="220" y="112" width="18" height="154" fill="#172c43"/>
+      <text class="lane-title" x="70" y="150">No update</text>
+      <text class="body-small" x="70" y="178" text-anchor="start">Field omitted</text>
+
+
+    <g>
+      <rect x="262" y="128" width="284.6666666666667" height="122" rx="16" fill="#172c43" stroke="#8ec8ff" stroke-width="2"/>
+      <rect x="262" y="128" width="7" height="122" rx="3.5" fill="#8ec8ff"/>
+      <text class="card-title-small" x="284" y="157" text-anchor="start">Producer</text>
+
+      <text class="body-small" x="284" y="185" text-anchor="start">No title in this patch</text>
+    </g>
+
+    <g>
+      <rect x="564.6666666666667" y="128" width="284.6666666666667" height="122" rx="16" fill="#172c43" stroke="#8ec8ff" stroke-width="2"/>
+      <rect x="564.6666666666667" y="128" width="7" height="122" rx="3.5" fill="#8ec8ff"/>
+      <text class="card-title-small" x="586.6666666666667" y="157" text-anchor="start">Tag</text>
+
+      <text class="body-small" x="586.6666666666667" y="185" text-anchor="start">kind = &quot;keep&quot;</text>
+    </g>
+
+    <path d="M550.6666666666667 189 H557.6666666666667" fill="none" stroke="#8ec8ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#compiler-value-states-arrow-info)"/>
+
+
+    <g>
+      <rect x="867.3333333333334" y="128" width="284.6666666666667" height="122" rx="16" fill="#172c43" stroke="#8ec8ff" stroke-width="2"/>
+      <rect x="867.3333333333334" y="128" width="7" height="122" rx="3.5" fill="#8ec8ff"/>
+      <text class="card-title-small" x="889.3333333333334" y="157" text-anchor="start">Receiver</text>
+
+      <text class="body-small" x="889.3333333333334" y="185" text-anchor="start">Keep the current title</text>
+    </g>
+
+    <path d="M853.3333333333335 189 H860.3333333333334" fill="none" stroke="#8ec8ff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#compiler-value-states-arrow-info)"/>
+
+
+      <rect x="48" y="286" width="1104" height="154" rx="18" fill="#1d1a30" stroke="#4c3c67" stroke-width="1.5"/>
+      <rect x="48" y="286" width="190" height="154" rx="18" fill="#392e18"/>
+      <rect x="220" y="286" width="18" height="154" fill="#392e18"/>
+      <text class="lane-title" x="70" y="324">Clear</text>
+      <text class="body-small" x="70" y="352" text-anchor="start">Explicit removal</text>
+
+
+    <g>
+      <rect x="262" y="302" width="284.6666666666667" height="122" rx="16" fill="#392e18" stroke="#f4cd73" stroke-width="2"/>
+      <rect x="262" y="302" width="7" height="122" rx="3.5" fill="#f4cd73"/>
+      <text class="card-title-small" x="284" y="331" text-anchor="start">Producer</text>
+
+      <text class="body-small" x="284" y="359" text-anchor="start">Remove the title</text>
+    </g>
+
+    <g>
+      <rect x="564.6666666666667" y="302" width="284.6666666666667" height="122" rx="16" fill="#392e18" stroke="#f4cd73" stroke-width="2"/>
+      <rect x="564.6666666666667" y="302" width="7" height="122" rx="3.5" fill="#f4cd73"/>
+      <text class="card-title-small" x="586.6666666666667" y="331" text-anchor="start">Tag</text>
+
+      <text class="body-small" x="586.6666666666667" y="359" text-anchor="start">kind = &quot;clear&quot;</text>
+    </g>
+
+    <path d="M550.6666666666667 363 H557.6666666666667" fill="none" stroke="#f4cd73" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#compiler-value-states-arrow-warning)"/>
+
+
+    <g>
+      <rect x="867.3333333333334" y="302" width="284.6666666666667" height="122" rx="16" fill="#392e18" stroke="#f4cd73" stroke-width="2"/>
+      <rect x="867.3333333333334" y="302" width="7" height="122" rx="3.5" fill="#f4cd73"/>
+      <text class="card-title-small" x="889.3333333333334" y="331" text-anchor="start">Receiver</text>
+
+      <text class="body-small" x="889.3333333333334" y="359" text-anchor="start">Remove the old title</text>
+    </g>
+
+    <path d="M853.3333333333335 363 H860.3333333333334" fill="none" stroke="#f4cd73" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#compiler-value-states-arrow-warning)"/>
+
+
+      <rect x="48" y="460" width="1104" height="154" rx="18" fill="#1d1a30" stroke="#4c3c67" stroke-width="1.5"/>
+      <rect x="48" y="460" width="190" height="154" rx="18" fill="#173527"/>
+      <rect x="220" y="460" width="18" height="154" fill="#173527"/>
+      <text class="lane-title" x="70" y="498">Replace</text>
+      <text class="body-small" x="70" y="526" text-anchor="start">Value supplied</text>
+
+
+    <g>
+      <rect x="262" y="476" width="284.6666666666667" height="122" rx="16" fill="#173527" stroke="#88d7ad" stroke-width="2"/>
+      <rect x="262" y="476" width="7" height="122" rx="3.5" fill="#88d7ad"/>
+      <text class="card-title-small" x="284" y="505" text-anchor="start">Producer</text>
+
+      <text class="body-small" x="284" y="533" text-anchor="start">Supply a title</text>
+    </g>
+
+    <g>
+      <rect x="564.6666666666667" y="476" width="284.6666666666667" height="122" rx="16" fill="#173527" stroke="#88d7ad" stroke-width="2"/>
+      <rect x="564.6666666666667" y="476" width="7" height="122" rx="3.5" fill="#88d7ad"/>
+      <text class="card-title-small" x="586.6666666666667" y="505" text-anchor="start">Tag and value</text>
+
+      <text class="body-small" x="586.6666666666667" y="533" text-anchor="start">kind = &quot;set&quot;</text>
+<text class="body-small" x="586.6666666666667" y="553" text-anchor="start">value = &quot;Pilot&quot;</text>
+    </g>
+
+    <path d="M550.6666666666667 537 H557.6666666666667" fill="none" stroke="#88d7ad" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#compiler-value-states-arrow-success)"/>
+
+
+    <g>
+      <rect x="867.3333333333334" y="476" width="284.6666666666667" height="122" rx="16" fill="#173527" stroke="#88d7ad" stroke-width="2"/>
+      <rect x="867.3333333333334" y="476" width="7" height="122" rx="3.5" fill="#88d7ad"/>
+      <text class="card-title-small" x="889.3333333333334" y="505" text-anchor="start">Receiver</text>
+
+      <text class="body-small" x="889.3333333333334" y="533" text-anchor="start">Show Pilot</text>
+    </g>
+
+    <path d="M853.3333333333335 537 H860.3333333333334" fill="none" stroke="#88d7ad" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#compiler-value-states-arrow-success)"/>
+
+
+</svg>
