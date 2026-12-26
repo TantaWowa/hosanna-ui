@@ -9,10 +9,11 @@ description: Install the Hosanna compiler from public npm without license keys o
 
 Install the Hosanna compiler from public npm as
 [`@tantawowa/hsc`](https://www.npmjs.com/package/@tantawowa/hsc). It is free to
-download and run without a license key or machine activation. Check the license
-packaged with your compiler version. The 1.58.0 executable used below carries
-the Hosanna Compiler Binary License. See the
-[licensing FAQ](./the-basics-pricing-and-licensing.md).
+download and run without a license key or machine activation. To inspect
+the implementation, [find the source for your compiler version](./tools-compiler-internals.md#find-the-matching-source).
+Check the [licensing FAQ](./the-basics-pricing-and-licensing.md) and the
+license packaged with your release. Earlier versions such as 1.58.0 carry
+the Hosanna Compiler Binary License.
 
 Hosanna UI supports Roku only. The browser emulator is a development and testing
 environment for the Roku application.
@@ -20,16 +21,17 @@ environment for the Roku application.
 ## Tools version requirement
 
 The HST integration below requires Tools 5.1.1 or newer, available from npm.
-Tools 5.1.0 does not provide this npm compiler resolver. The native compiler
-`@tantawowa/hsc@1.58.0` is available independently. Reviewed local Tools builds
-remain an option for testing unreleased changes.
+Tools 5.1.0 does not provide this npm compiler resolver. You can run
+`@tantawowa/hsc` independently of Tools.
 
 ## Add the compiler to an application
 
-From the application root, install the selected version as a development dependency:
+For a new application, install the compiler as a development dependency
+and pin the version npm resolves. If your project already has a lockfile,
+use `npm ci` to restore its versions.
 
 ```bash
-npm install --save-dev --save-exact @tantawowa/hsc@1.58.0
+npm install --save-dev --save-exact @tantawowa/hsc
 npx hsc --version
 ```
 
@@ -67,14 +69,9 @@ If dependencies or SDK links are missing, run `npx hst doctor --fix`. Compiler
 repair restores the version selected by the project's npm dependency and
 lockfile. It does not select the newest release.
 
-To select a different compiler version, use npm or the explicit HST command:
-
-```bash
-npx hst compiler:list
-npx hst compiler:install 1.58.0
-```
-
-The versioned install updates the compiler development dependency and lockfile.
+To switch versions, run `npx hst compiler:list`, then pass the chosen
+version to `npx hst compiler:install <version>`. This updates the compiler
+development dependency and lockfile.
 With no version argument, `compiler:install` repairs the project's selected
 compiler. Review and commit manifest and lockfile changes together.
 

@@ -341,7 +341,13 @@ const sidebars: SidebarsConfig = {
     ],
     Tools: [
       'tools-vs-code-extension',
-      'tools-transpiler',
+      {
+        type: 'category',
+        label: 'Hosanna Compiler',
+        collapsible: true,
+        link: { type: 'doc', id: 'tools-transpiler' },
+        items: ['tools-compiler-internals', 'tools-compiler-testing'],
+      },
       {
         type: 'category',
         label: 'Hosanna Tools',
