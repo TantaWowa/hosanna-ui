@@ -44,7 +44,7 @@ const Bar: Component<Actions & { report: Proof['report'] }> = props => {
 const Action: Component<{ id?: object; title: string; report: Proof['report']; load?: Proof['load'] }> = props => {
   const [count, update] = createSignal(0);
   const { isFocused, focus } = useFocusable({ focusId: props.id, onKey: { OK: onPress(() => update(count() + 1)) } });
-  const [late] = createResource(() => !!props.load, async () => await props.load!());
+  const [late] = createResource(() => !!props.load, () => props.load!());
   createEffect(() => {
     if (!late()) return;
     focus();

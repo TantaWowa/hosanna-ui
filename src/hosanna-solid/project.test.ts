@@ -153,6 +153,38 @@ describe('Solid project lifetimes', () => {
     closeThird();
   });
 
+  it('observes a returned promise and detaches it after a key change or disposal', async () => {
+    const [count, setCount] = createSignal(0);
+    const events: string[] = [];
+    const failure = new Error('failed to start');
+    const host = {
+      load: (id: number) => new Promise<string>(resolve => {
+        events.push('load ' + id);
+        if (id === 2) throw failure;
+        resolve('title ' + id);
+      }),
+    };
+    const root = createRoot(dispose => {
+      const [title] = createResource(() => count() || false, id => host.load(id));
+      createEffect(() => { if (title()) events.push(String(title())); });
+      return { title, dispose };
+    });
+    expect(events).toEqual([]);
+    setCount(1);
+    expect(events).toEqual(['load 1']);
+    await Promise.resolve();
+    expect(events).toEqual(['load 1', 'title 1']);
+    setCount(2);
+    await Promise.resolve();
+    expect(hsResourceField(root.title, 'error')).toBe(failure);
+    setCount(3);
+    setCount(4);
+    root.dispose();
+    await Promise.resolve();
+    expect(events).toEqual(['load 1', 'title 1', 'load 2', 'load 3', 'load 4']);
+    expect(root.title()).toBe('title 1');
+  });
+
   it('adopts the result of an async fetcher and ignores its late rejection after disposal', async () => {
     const [pending] = useTransition();
     const [key, setKey] = createSignal(1);

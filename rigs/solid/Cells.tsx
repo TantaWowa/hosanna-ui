@@ -47,7 +47,7 @@ function useAlbum(props: CardProps) {
 const Photo: Component<CardProps> = props => {
   const album = useAlbum(props);
   // Selecting after a hold settles this first card's request after its holder has been reused.
-  const [late] = createResource(() => props.item.id === 'A0' && props.item.title === 'Paris II', async () => await album.load());
+  const [late] = createResource(() => props.item.id === 'A0' && props.item.title === 'Paris II', () => album.load());
   const count = album.count;
   createEffect(() => { if (late()) count('late'); });
   return (

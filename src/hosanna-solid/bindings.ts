@@ -38,14 +38,14 @@ export function useLaunchConfig() {
   return { launchParams };
 }
 
-export function createContext(initial?: unknown) {
+export function createContext<T = undefined>(initial?: T) {
   const key = createUniqueId();
   const Provider = (props: Props) => withContext(key, hsRead(props, 'value'), () => hsRead<Child>(props, 'children'));
   return { key, initial, Provider };
 }
 
-export function useContext(context: { key: string; initial?: unknown }) {
-  return contextValue(context.key) ?? context.initial;
+export function useContext<T = unknown>(context: { key: string; initial?: T }) {
+  return contextValue<T>(context.key) ?? context.initial;
 }
 
 function observe(node: ISGNNode, key: string, listener: NativeListener) {

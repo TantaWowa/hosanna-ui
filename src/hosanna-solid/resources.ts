@@ -62,7 +62,7 @@ export function useTransition(): [Read<boolean>, typeof startTransition] {
   return [isPendingTransition, startTransition];
 }
 
-type Fetcher = (source: unknown, context: { value: unknown; refetching: boolean }) => unknown;
+type Fetcher<Source = unknown, Result = unknown> = (source: Source, context: { value: unknown; refetching: boolean }) => Result;
 type Resource = Read & { hsInfo?: Read<Props> };
 
 export function hsResourceField(resource: Resource, key: string): unknown {
@@ -73,7 +73,7 @@ export function hsResourceField(resource: Resource, key: string): unknown {
   return current[key];
 }
 
-export function createResource(key: Fetcher, loadOrOptions?: Fetcher | Props, options?: Props): [
+export function createResource<T>(key: Fetcher<unknown, T | false | undefined>, loadOrOptions?: Fetcher<T> | Props, options?: Props): [
   Read, { refetch: () => void; mutate: (value: unknown) => unknown },
 ] {
   const load = typeof loadOrOptions === 'function' ? loadOrOptions : undefined;
