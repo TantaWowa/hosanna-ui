@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
 import { NodePool } from './NodePool';
 import { addImageRetryObserver } from './image-retry-utils';
-import { ISGNNode, ISGNPoster } from '@hs-src/hosanna-bridge-targets/common/sg-api';
+import { ISGNGroup, ISGNNode, ISGNPoster } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { addWebGlobals } from '@hs-src/hosanna-bridge-targets/web/sg/sg-global-functions-web';
 import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
 import type { IAppConfig, INodePoolPristineDefaults, IStyleDictionary } from '../views/lib/AppConfig';
@@ -243,8 +243,10 @@ describe('NodePool', () => {
     });
 
     it('getInUseSnapshotForDebug lists checked-out nodes keyed by subtype', () => {
-      const n = nodePool.get('Group') as ISGNNode & { id?: string; _hid?: string };
+      const n = nodePool.get<ISGNGroup & { _hid?: string }>('Group');
       n.id = 'node-a';
+      n.visible = false;
+      n.translation = [5, 9];
       n._hid = 'sg-debug-hid-1';
       n.getParent = vi.fn().mockReturnValue({ id: '__hosannaNodePool' });
       const snap = nodePool.getInUseSnapshotForDebug();
@@ -252,6 +254,8 @@ describe('NodePool', () => {
       expect(snap['Group']?.[0].id).toBe('node-a');
       expect(snap['Group']?.[0]._hid).toBe('sg-debug-hid-1');
       expect(snap['Group']?.[0].parentIsHolder).toBe(true);
+      expect(snap['Group']?.[0].visible).toBe(false);
+      expect(snap['Group']?.[0].translation).toBe(n.translation);
       n.getParent = vi.fn().mockReturnValue(nodePool['holder']);
       nodePool.release(n);
     });

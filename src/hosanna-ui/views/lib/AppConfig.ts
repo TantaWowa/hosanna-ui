@@ -704,9 +704,9 @@ export class AppConfig implements IAppConfig {
     if (
       merge &&
       typeof this.styles[key] === 'object' &&
+      config != null &&
       typeof config === 'object'
     ) {
-      // Merge configurations using a deep merge utility or recursive approach
       this.styles[key] = this.deepMerge(this.styles[key] as JsonData, config as JsonData);
     } else {
       this.styles[key] = config;

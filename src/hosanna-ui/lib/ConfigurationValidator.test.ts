@@ -30,6 +30,38 @@ const VALID_NODE_POOL_PRISTINE_DEFAULTS = {
 describe('ConfigurationValidator', () => {
   const validator = new ConfigurationValidator();
 
+  describe('validateBuildConfig', () => {
+    it('reports malformed fields and sections in validation order', () => {
+      const result = validator.validateBuildConfig({
+        remoteDebug: 'enabled',
+        services: [],
+        textToSpeech: true,
+        device: { forcedDeviceQuality: 2 },
+        tasks: { worker: 'one' },
+      });
+      expect(result).toEqual({
+        isValid: false,
+        errors: ["'tasks.worker' must be a non-negative integer, got string"],
+        warnings: [
+          "'remoteDebug.isEnabled' should be a boolean, got undefined",
+          "No 'services.baseUrl' specified - API calls may fail",
+          "No 'services.baseAuthUrl' specified - authentication may fail",
+          "'textToSpeech.showAudioGuidePopup' should be a boolean if specified",
+          "'device.forcedDeviceQuality' should be one of: high, medium, low",
+        ],
+      });
+    });
+
+    it('treats null sections like missing ones', () => {
+      const absent = validator.validateBuildConfig({});
+      expect(validator.validateBuildConfig({
+        remoteDebug: null, services: null, textToSpeech: null, device: null, tasks: null,
+      })).toEqual(absent);
+      expect(absent.errors).toEqual(["Missing required 'remoteDebug' section in build config"]);
+      expect(absent.warnings).toEqual(["No 'services' section found - using default service endpoints"]);
+    });
+  });
+
   describe('validateAppConfig', () => {
     describe('performance configuration', () => {
       it('should validate valid performance configuration', () => {

@@ -1,3 +1,4 @@
+import type { ISGNNode } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { JsonData } from '../async/AsyncApi';
 import { IInstancePool, IInstancePoolBounds, IInstancePoolCounts, IReusable } from '../hosanna-api';
 import {
@@ -19,6 +20,37 @@ function normalizeNonNegativeBound(value: number | undefined, fallback: number):
 }
 
 type ReusableWithPoolKey = IReusable & { [POOL_KEY_FIELD]?: string };
+
+type PoolInstance = IReusable & {
+  pendingState?: unknown;
+  parent?: { _hid?: unknown; id?: unknown; __viewClassName?: unknown };
+  viewOwner?: unknown;
+  renderer?: unknown;
+  viewPhase?: unknown;
+  id?: unknown;
+  __isViewStruct?: unknown;
+};
+
+function isNativeSceneNode(value: unknown): value is ISGNNode {
+  const kind: string = typeof value;
+  return kind === 'node';
+}
+
+function hasParentGetter(renderer: unknown): renderer is { getParent(): unknown } {
+  if (isNativeSceneNode(renderer)) return true;
+  if (Array.isArray(renderer)) return false;
+  return renderer != null && typeof renderer === 'object' &&
+    'getParent' in renderer && typeof renderer.getParent === 'function';
+}
+
+function getRendererParent(renderer: unknown): { id?: unknown } | undefined {
+  if (!hasParentGetter(renderer)) return undefined;
+  const parent = renderer.getParent();
+  if (isNativeSceneNode(parent)) return parent;
+  if (Array.isArray(parent)) return undefined;
+  if (parent && typeof parent === 'object' && 'id' in parent) return parent;
+  return undefined;
+}
 
 /**
  * InstancePool manages reusable object instances for performance and memory efficiency.
@@ -390,29 +422,27 @@ export class InstancePool implements IInstancePool {
    * `@state` / `@layoutState` field initialisers so that `onWillReuse` can restore
    * a recycled instance to its class-default state. Captured once per class name.
    */
-  private captureClassDefaults(className: string, item: IReusable): void {
+  private captureClassDefaults(className: string, item: PoolInstance): void {
     if (this.classDefaultsByClassName[className] !== undefined) {
       return;
     }
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const ps = (item as any).pendingState;
+    const ps = item.pendingState;
     if (ps && typeof ps === 'object') {
       this.classDefaultsByClassName[className] = { ...ps };
     }
   }
 
-  private buildDebugInfoForItem(item: IReusable, className: string, poolKey: string): IPoolInstanceDebugInfo {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const anyItem = item as any;
-    const hasParent = anyItem.parent != null;
-    const hasViewOwner = anyItem.viewOwner != null;
-    const hasRenderer = anyItem.renderer != null;
+  private buildDebugInfoForItem(item: PoolInstance, className: string, poolKey: string): IPoolInstanceDebugInfo {
+    const parent = item.parent;
+    const renderer = item.renderer;
+    const hasParent = parent != null;
+    const hasViewOwner = item.viewOwner != null;
+    const hasRenderer = renderer != null;
     let rendererParentId: string | undefined;
     let parentHid: string | undefined;
     let parentClassName: string | undefined;
     let parentViewId: string | undefined;
-    if (hasParent && anyItem.parent != null) {
-      const parent = anyItem.parent as Record<string, unknown> & { constructor?: { name?: string } };
+    if (parent != null) {
       const ph = parent._hid;
       if (ph != null && String(ph) !== '') {
         parentHid = String(ph);
@@ -421,21 +451,18 @@ export class InstancePool implements IInstancePool {
       if (pid != null && String(pid) !== '') {
         parentViewId = String(pid);
       }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const vcn = (anyItem.parent as any).__viewClassName as string | undefined;
+      const vcn = parent.__viewClassName;
       if (typeof vcn === 'string' && vcn !== '') {
         parentClassName = vcn;
       } else if (parent.constructor?.name && parent.constructor.name !== 'Object') {
         parentClassName = parent.constructor.name;
       }
     }
-    if (hasRenderer && typeof anyItem.renderer?.getParent === 'function') {
-      const p = anyItem.renderer.getParent?.();
-      if (p != null && p.id != null) {
-        rendererParentId = String(p.id);
-      }
+    const rendererParent = getRendererParent(renderer);
+    if (rendererParent != null && rendererParent.id != null) {
+      rendererParentId = String(rendererParent.id);
     }
-    const vp = anyItem.viewPhase as number | undefined;
+    const vp = item.viewPhase;
     const viewPhase = vp !== undefined ? String(vp) : undefined;
 
     let isDangling = false;
@@ -455,14 +482,14 @@ export class InstancePool implements IInstancePool {
 
     return {
       key: poolKey,
-      id: anyItem.id != null ? String(anyItem.id) : undefined,
+      id: item.id != null ? String(item.id) : undefined,
       _hid: item._hid != null && String(item._hid) !== '' ? String(item._hid) : undefined,
       className,
       viewPhase,
       hasParent,
       hasViewOwner,
       hasRenderer,
-      isViewStruct: anyItem.__isViewStruct === true,
+      isViewStruct: item.__isViewStruct === true,
       rendererParentId,
       parentHid,
       parentClassName,

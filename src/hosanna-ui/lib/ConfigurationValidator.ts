@@ -1,5 +1,5 @@
 import { JsonData } from '../async/AsyncApi';
-import { IAppPerformanceSettingsJSON, ITaskConfigJson } from '../hosanna-api';
+import { IAppPerformanceSettingsJSON } from '../hosanna-api';
 import {
   IAppConfigStyle,
   INodePoolPristineDefaults,
@@ -7,6 +7,15 @@ import {
   NODE_POOL_PRISTINE_DEFAULTS_WILDCARD,
 } from '../views/lib/AppConfig';
 import { NODE_POOL_PRISTINE_REQUIRED } from './node-pool-pristine-schema';
+
+function isConfigSection(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function sectionFields(value: unknown): Record<string, unknown> {
+  if (isConfigSection(value)) return value;
+  return {};
+}
 
 /**
  * Interface for configuration validation services.
@@ -56,7 +65,7 @@ export class ConfigurationValidator implements IConfigurationValidator {
     if (!config.remoteDebug) {
       errors.push("Missing required 'remoteDebug' section in build config");
     } else {
-      const rd = config.remoteDebug;
+      const rd = sectionFields(config.remoteDebug);
 
       // Validate remoteDebug properties
       if (typeof rd.isEnabled !== 'boolean') {
@@ -93,7 +102,7 @@ export class ConfigurationValidator implements IConfigurationValidator {
     if (!config.services) {
       warnings.push("No 'services' section found - using default service endpoints");
     } else {
-      const services = config.services;
+      const services = sectionFields(config.services);
 
       if (!services.baseUrl) {
         warnings.push("No 'services.baseUrl' specified - API calls may fail");
@@ -105,23 +114,24 @@ export class ConfigurationValidator implements IConfigurationValidator {
     }
 
     // Check for textToSpeech configuration
-    if (config.textToSpeech && typeof config.textToSpeech.showAudioGuidePopup !== 'boolean') {
+    if (config.textToSpeech && typeof sectionFields(config.textToSpeech).showAudioGuidePopup !== 'boolean') {
       warnings.push("'textToSpeech.showAudioGuidePopup' should be a boolean if specified");
     }
 
     // Check for device configuration
-    if (config.device && config.device.forcedDeviceQuality) {
+    const quality = sectionFields(config.device).forcedDeviceQuality;
+    if (quality) {
       const validQualities = ['high', 'medium', 'low'];
-      if (!validQualities.includes(config.device.forcedDeviceQuality)) {
+      if (typeof quality !== 'string' || !validQualities.includes(quality)) {
         warnings.push(`'device.forcedDeviceQuality' should be one of: ${validQualities.join(', ')}`);
       }
     }
 
     // Validate tasks configuration
     if (config.tasks) {
-      const tasks = config.tasks as ITaskConfigJson;
+      const tasks: unknown = config.tasks;
 
-      if (typeof tasks !== 'object' || Array.isArray(tasks)) {
+      if (!isConfigSection(tasks)) {
         errors.push("'tasks' must be an object");
       } else {
         for (const taskPoolId in tasks) {
