@@ -1,6 +1,6 @@
 # Releasing @tantawowa/hosanna-eslint-plugin
 
-This package keeps its npm name and independent version inside the private
+This package keeps its npm name and independent version inside the
 Hosanna UI monorepo. Its release entry point delegates to the root
 `scripts/monorepo-release.mjs` command with the `eslint-plugin` package selector.
 
@@ -22,7 +22,7 @@ publication checks. The former package-local release-it configuration and
 release workflows are retired. Do not invoke the old repository's release
 workflow for changes made here.
 
-Before enabling npm publication from this repository, configure this package's
-trusted publisher for repository `TantaWowa/hosanna-ui`, workflow
-`monorepo-release.yml`, and environment `monorepo-release`. Importing the package
-does not change npm trust settings or authorize a release.
+Trusted publishing uses repository `TantaWowa/hosanna-ui`, workflow
+`monorepo-release.yml` and environment `monorepo-release`. After publication,
+compare the npm package with the tagged release artifact and merge the
+version update through the normal checks on `main`.

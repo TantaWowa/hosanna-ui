@@ -2,7 +2,7 @@
 
 Source lives in `packages/eslint-plugin` in the Hosanna UI monorepo. Run
 `npm ci`, then the package build and test commands from this directory.
-See [RELEASE.md](RELEASE.md) for the shared release entry point.
+See [RELEASE.md](https://github.com/TantaWowa/hosanna-ui/blob/main/packages/eslint-plugin/RELEASE.md) for the shared release entry point.
 
 ESLint rules for Hosanna Roku applications and their browser emulator. The
 rules check compiler compatibility, framework conventions, and performance-sensitive
@@ -58,31 +58,51 @@ data and remain outside this directive rule.
 
 ## Application checks
 
-See [Hosanna application checks](docs/hosanna-application-checks.md) for the
+See [Hosanna application checks](https://github.com/TantaWowa/hosanna-ui/blob/main/packages/eslint-plugin/docs/hosanna-application-checks.md) for the
 new or expanded checks, passing and failing code examples, corrective guidance,
 and the typed lint configuration and framework source boundaries.
 
 ## Installation
 
+For a Hosanna app on HSC 2.3.0, install the plugin alongside ESLint,
+TypeScript and the TypeScript parser. Keep the versions in your lockfile.
+
 ```bash
-npm install @tantawowa/hosanna-eslint-plugin --save-dev
+npm install --save-dev --save-exact @tantawowa/hosanna-eslint-plugin@2.1.2
 ```
 
 ## Usage
 
 ### Recommended Configuration
 
-For the best experience, use the recommended configuration which enables all rules with appropriate severity levels:
+Both presets supply rules. Register the plugin under `@hosanna-eslint` in
+your flat config. This example uses `eslint.config.mjs` in a TypeScript
+project whose `tsconfig.json` includes the files being linted.
 
 ```javascript
-// eslint.config.mjs
+import parser from '@typescript-eslint/parser';
 import hosannaPlugin from '@tantawowa/hosanna-eslint-plugin';
 
 export default [
-  // ... other config
-  hosannaPlugin.configs.recommended,
+  {
+    files: ['**/*.{ts,tsx}'],
+    languageOptions: {
+      parser,
+      parserOptions: { projectService: true },
+    },
+    plugins: { '@hosanna-eslint': hosannaPlugin },
+    rules: {
+      ...hosannaPlugin.configs.recommended.rules,
+      ...hosannaPlugin.configs.strict.rules,
+    },
+  },
 ];
 ```
+
+Use only the first spread for the recommended preset. Adding `strict`
+reports unsafe operations on `any` (HS-1163) and enables the additional
+`new Date()` diagnostic (HS-1099). HSC checks unsafe operations by default
+regardless of the ESLint preset.
 
 ### Manual Configuration
 
@@ -106,8 +126,6 @@ export default [
   },
 ];
 ```
-
-**Note:** New rules are automatically included in the recommended configuration, so you only need to update your ESLint config when you want to change severity levels or disable specific rules.
 
 ### Type-Aware Rules
 
@@ -262,7 +280,7 @@ a compiler build with the same changes. Keep `while` tests and counted `for`
 headers synchronous. Use a temporary for arithmetic and an explicit `if`
 for optional calls. With type information, the rule also checks that
 `for await` receives an async iterable. See the
-[async/await reference](../../website/docs/javascript-runtime-async-await.md).
+[async/await reference](https://github.com/TantaWowa/hosanna-ui/blob/main/website/docs/javascript-runtime-async-await.md).
 
 #### `promise-static-polyfilled` [LOW]
 **Error level:** `warn`
@@ -363,7 +381,7 @@ class MyClass {
 #### `no-async-function-pointer-invalid-reference` [LOW]
 **Error level:** `error`
 
-Requires exported module-level named functions when creating `AsyncFunctionPointer` values. Rejects methods, inline functions, arrows, binds, and ordinary local callback aliases; permits forwarding an existing typed pointer. With TypeScript services it follows type aliases, contextual object fields, imported/member call arguments, and typed returns. See the [application examples](docs/hosanna-application-checks.md#async-pointers-no-async-function-pointer-invalid-reference).
+Requires exported module-level named functions when creating `AsyncFunctionPointer` values. Rejects methods, inline functions, arrows, binds, and ordinary local callback aliases; permits forwarding an existing typed pointer. With TypeScript services it follows type aliases, contextual object fields, imported/member call arguments, and typed returns. See the [application examples](https://github.com/TantaWowa/hosanna-ui/blob/main/packages/eslint-plugin/docs/hosanna-application-checks.md#async-pointers-no-async-function-pointer-invalid-reference).
 
 **Example violations:**
 ```typescript
@@ -1308,6 +1326,22 @@ Only basic types (string, number, boolean) are supported for binary comparisons 
 
 Flags `===`/`!==`/`==`/`!=` when both operands are assignable to `IHsIdentifiable`, matching the transpiler’s `_hid` rewrite warning. Use `// eslint-disable-next-line @hosanna-eslint/no-ihs-identifiable-binary-comparison` to suppress HS-1054/HS-1058 in the compiler.
 
+#### `no-unsafe-any-operation`
+
+**Strict preset · error · HS-1163**
+
+This rule needs TypeScript parser services. It reports the first unsafe
+operation in a chain, including property access, indexing, calling a value,
+iteration and arithmetic on `any`. For example, `payload.items.length`
+fails at `payload.items` when `payload` is `any`. Give a trusted input a
+specific type. For an untrusted input, check its shape before reading it.
+
+```typescript
+function itemCount(payload: { items: string[] }): number {
+  return payload.items.length;
+}
+```
+
 #### `no-function-typed-as-any` [MEDIUM]
 **Error level:** `error` | **HS-1034**
 
@@ -1501,19 +1535,15 @@ npm run lint
 npm run lint-fix  # Auto-fix issues
 ```
 
-### Changelog
+### Release preview
 
-Generate changelog for the current changes:
-
-```bash
-npm run changelog
-```
-
-Preview changelog without writing:
+From `packages/eslint-plugin`, check the next patch without publishing.
 
 ```bash
-npm run changelog:dry
+npm run release -- patch --dry-run
 ```
+
+See the [package changelog](https://github.com/TantaWowa/hosanna-ui/blob/main/packages/eslint-plugin/CHANGELOG.md) for version history.
 
 ### Adding New Rules
 
