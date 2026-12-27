@@ -1,6 +1,12 @@
 import { AudioManager, type GameAudioResource } from '../AudioManager';
-import type { ISGROTimespan } from '@hs-src/hosanna-bridge-core/brs-api';
+import type { AssetBundleManifest, AssetBundleManifestAsset } from '@hs-src/hosanna-bridge-core/assets/AssetBundleTypes';
+import type { ISGROAudioPlayer, ISGROTimespan } from '@hs-src/hosanna-bridge-core/brs-api';
 import type { GameAssetBundleState } from '../../assets/GameAssetBundleTypes';
+
+interface RokuSoundEffect {
+  Trigger(volume: number, streamIndex: number): void;
+  MaxSimulStreams(): number;
+}
 
 export function createRokuGameAudioManager(assetBundles: GameAssetBundleState[] = []): AudioManager {
   const resources: Record<string, GameAudioResource> = {};
@@ -12,12 +18,12 @@ export function createRokuGameAudioManager(assetBundles: GameAssetBundleState[] 
 
 export function registerRokuGameAudioBundleResources(assetBundles: GameAssetBundleState[], audioManager: AudioManager): void {
   const audioUris: Record<string, string> = {};
-  const musicPlayer = CreateObject<any>('roAudioPlayer');
+  const musicPlayer = CreateObject<ISGROAudioPlayer>('roAudioPlayer');
   for (const state of assetBundles) {
     if (state.state !== 'ready' || !state.manifest) {
       continue;
     }
-    const manifest: any = state.manifest;
+    const manifest = state.manifest as AssetBundleManifest;
     for (const key of manifest.readyKeys) {
       const asset = manifest.assets[key];
       if (asset && isRokuGameAudioAsset(asset)) {
@@ -30,12 +36,12 @@ export function registerRokuGameAudioBundleResources(assetBundles: GameAssetBund
   addRokuGameAudioAlias(audioManager, audioUris, 'menuFocus', 'hosanario.land', 2);
 }
 
-function isRokuGameAudioAsset(asset: any): boolean {
+function isRokuGameAudioAsset(asset: AssetBundleManifestAsset): boolean {
   const path = asset.path.toLowerCase();
   return rokuGameEndsWith(path, '.wav') || rokuGameEndsWith(path, '.mp3') || rokuGameEndsWith(path, '.m4a');
 }
 
-function rokuGameAudioUri(bundleId: string, asset: any): string {
+function rokuGameAudioUri(bundleId: string, asset: AssetBundleManifestAsset & { fileName?: string }): string {
   const path = asset.path === undefined ? '' : String(asset.path);
   if (path !== '') {
     return path;
@@ -100,7 +106,7 @@ function addRokuGameAudioResource(
   uri: string,
   streams: number,
   fallbackUri = '',
-  musicPlayer?: any
+  musicPlayer?: ISGROAudioPlayer
 ): void {
   const isMusic = streams === 1 || isRokuGameMusicKey(key) || isRokuGameMusicUri(uri);
   try {
@@ -128,7 +134,7 @@ function addRokuGameAudioResource(
   console.warn(`[roku-game] Audio resource unavailable ${key} uri=${uri}`);
 }
 
-function createRokuGameAudioResource(uri: string, isMusic: boolean, streams: number, musicPlayer?: any): GameAudioResource | undefined {
+function createRokuGameAudioResource(uri: string, isMusic: boolean, streams: number, musicPlayer?: ISGROAudioPlayer): GameAudioResource | undefined {
   if (isMusic || isRokuGameMusicUri(uri)) {
     if (!musicPlayer) {
       return undefined;
@@ -136,7 +142,7 @@ function createRokuGameAudioResource(uri: string, isMusic: boolean, streams: num
     return new RokuGameMusicResource(musicPlayer, uri);
   }
   void streams;
-  const resource = CreateObject<any>('roAudioResource', uri);
+  const resource = CreateObject<RokuSoundEffect>('roAudioResource', uri);
   if (!resource) {
     return undefined;
   }
@@ -164,7 +170,7 @@ class RokuGameAudioResource implements GameAudioResource {
   private readonly maxStreams: number;
 
   constructor(
-    private readonly resource: any,
+    private readonly resource: RokuSoundEffect,
     private readonly budget?: RokuGameAudioTriggerBudget
   ) {
     this.maxStreams = Math.max(1, this.readMaxStreams(resource));
@@ -193,7 +199,7 @@ class RokuGameAudioResource implements GameAudioResource {
     return Math.max(0, Math.floor(streamIndex)) % this.maxStreams;
   }
 
-  private readMaxStreams(resource: any): number {
+  private readMaxStreams(resource: RokuSoundEffect): number {
     return resource.MaxSimulStreams();
   }
 }
@@ -216,7 +222,7 @@ class RokuGameAudioTriggerBudget {
 
 class RokuGameMusicResource implements GameAudioResource {
   constructor(
-    private readonly player: any,
+    private readonly player: ISGROAudioPlayer,
     private readonly uri: string
   ) {}
 

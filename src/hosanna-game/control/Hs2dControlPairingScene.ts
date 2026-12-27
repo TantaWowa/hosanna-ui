@@ -4,6 +4,7 @@ import type { GameScreen } from '../core/types';
 import type { Hs2dGame } from '../hosanna2d/game/Hs2dGame';
 import { Hs2dOverlayScene } from '../hosanna2d/game/Hs2dOverlayScene';
 import { Hs2dControlInputManager } from './Hs2dControlInputManager';
+import type { Hs2dControlPlayer } from './Hs2dControlProtocol';
 import { createHs2dQrMatrix } from './Hs2dQrCode';
 
 /** Keep this constructor as one object so HSC's cross-module scene factory has the same ABI. */
@@ -163,7 +164,7 @@ export class Hs2dControlPairingScene extends Hs2dOverlayScene {
     const players = this.controlManager.getPlayers();
     screen.DrawText('Players', x, y - 44, 0xffffffff, this.titleFont);
     for (let index = 0; index < 4; index++) {
-      let player = undefined;
+      let player: Hs2dControlPlayer | undefined = undefined;
       for (let i = 0; i < players.length; i++) {
         if (players[i].playerIndex === index) {
           player = players[i];

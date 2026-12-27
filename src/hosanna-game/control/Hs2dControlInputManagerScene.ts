@@ -3,6 +3,7 @@ import { createGameFont } from '../core/GameFont';
 import type { GameScreen } from '../core/types';
 import { Hs2dOverlayScene } from '../hosanna2d/game/Hs2dOverlayScene';
 import { Hs2dControlInputManager } from './Hs2dControlInputManager';
+import type { Hs2dControlPlayer } from './Hs2dControlProtocol';
 
 /** Keep this constructor as one object so HSC's cross-module scene factory has the same ABI. */
 export interface Hs2dControlInputManagerSceneOptions {
@@ -42,7 +43,7 @@ export class Hs2dControlInputManagerScene extends Hs2dOverlayScene {
     screen.DrawRect(x, y, panelWidth, 390, 0x020617dd);
     screen.DrawText('Controllers', x + 24, y + 28, 0xffffffff, this.titleFont);
     for (let index = 0; index < 4; index++) {
-      let player = undefined;
+      let player: Hs2dControlPlayer | undefined = undefined;
       for (let i = 0; i < players.length; i++) {
         if (players[i].playerIndex === index) {
           player = players[i];

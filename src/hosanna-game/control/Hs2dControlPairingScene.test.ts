@@ -74,4 +74,26 @@ describe('controller pairing scenes', () => {
     expect(onDone).toHaveBeenCalledOnce();
     expect(target.DrawRect).toHaveBeenCalledWith(95, 76, 450, 390, 0x020617dd);
   });
+
+  it('keeps the selected player separate from the next empty slot in both scenes', () => {
+    const controlManager = createControlManager();
+    vi.mocked(controlManager.getPlayers).mockReturnValue([{
+      playerIndex: 0, deviceId: 'device', connectionId: 'connection', label: 'Ada',
+      color: 0x123456ff, connected: true, pairedAt: 0, lastSeenAt: 0,
+    }]);
+    const labels: string[] = [];
+    const screen = {
+      Clear: vi.fn(),
+      DrawRect: vi.fn(),
+      DrawText: (text: string) => labels.push(text),
+    } as unknown as GameScreen;
+
+    new Hs2dControlPairingScene({ controlManager }).render(screen);
+    expect(labels).toContain('P1  Ada connected');
+    expect(labels).toContain('P2  Open slot');
+    labels.length = 0;
+    new Hs2dControlInputManagerScene({ controlManager }).render(screen);
+    expect(labels).toContain('P1  Ada');
+    expect(labels).toContain('P2  Open');
+  });
 });
