@@ -3,6 +3,12 @@
 Current Hosanna UI targets Roku only. The browser runtime emulates Roku for
 development and testing. Older entries record targets that have since been retired.
 
+## 5.4.2
+
+- The app, MVVM, game and component library starters now install HSC 2.4.0.
+  Rebuild a host app and its code libraries together when upgrading to this
+  compiler. Existing projects keep their current compiler until you update it.
+
 ## 5.4.1
 
 - New projects install Hosanna UI 2.7.0 and ESLint plugin 2.1.2. The app,
