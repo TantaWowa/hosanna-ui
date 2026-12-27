@@ -3,11 +3,13 @@
 Source SDK for Roku applications. The browser runtime emulates Roku for
 development and testing.
 
-Install the framework and tools in your application, then connect the SDK:
+Install the SDK, tools and native Roku compiler from the app root.
+Keep npm optional dependencies enabled so the launcher can select your host binary.
 
 ```sh
-npm install --save-dev @tantawowa/hosanna-ui @tantawowa/hosanna-tools
+npm install --save-dev --save-exact --include=optional @tantawowa/hosanna-ui @tantawowa/hosanna-tools @tantawowa/hsc@2.3.0
 npx hst sdk:install
+npx hsc --version
 ```
 
 Commit `package.json` and `package-lock.json`. On another machine, run `npm ci`
@@ -18,13 +20,13 @@ Generated application files stay in the application's `src-generated` directory.
 Application tests can import `src/hosanna-ui/lib/test-utils.ts` from the installed
 SDK. This test helper requires Vitest in the application and is not a runtime import.
 
-The TypeScript-to-BrightScript compiler is separate from this SDK. Install the
-published native executable with
-`npm install --save-dev --save-exact @tantawowa/hsc@1.58.0`. No license key is required.
-Check the compiler license shipped with the installed version.
+The compiler is a separate npm dependency. HSC 2.3.0 requires no license key.
+Read the Hosanna Compiler Binary License included in the compiler package.
+The runtime and Hosanna fragments in generated apps use 0BSD.
+
 With Tools 5.1.1 or later, HST resolves the compiler from `package.json` and the
-lockfile. Remove legacy `transpiler-version` pins after declaring the npm package;
-see [compiler migration](https://github.com/TantaWowa/hosanna-ui/blob/main/docs/npm-migration.md#existing-application).
+lockfile. Remove legacy `transpiler-version` pins after declaring the npm package.
+See [compiler migration](https://github.com/TantaWowa/hosanna-ui/blob/main/docs/npm-migration.md#existing-application).
 
 The device chrome under `public/device-chrome/v1` is for development previews.
 It must not be copied into an application's public directory or production output.
