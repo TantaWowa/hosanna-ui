@@ -188,10 +188,14 @@ the exact build and use [Roku Stack Source Maps](./tools-roku-stack-source-maps.
 
 ## Find the matching source
 
-Run `npx hsc --version` from the app. For open-source releases, the
-`README.md` in `node_modules/@tantawowa/hsc` links to the exact GitHub
-revision used to build that package. The default branch can contain later
-changes. Check the [license for your release](./the-basics-pricing-and-licensing.md).
+Run `npx hsc --version` from the app. The README in
+`node_modules/@tantawowa/hsc` for HSC 2.3.0 links to the exact GitHub
+revision used to build that package. Repository access is required.
+The default branch can contain later changes. Check the
+[license for your release](./the-basics-pricing-and-licensing.md).
+
+You can [build the two-module example](./tools-compiler-output.md)
+with the npm compiler alone.
 
 From a checkout of that revision, use the Node.js version in `.nvmrc`
 and install the dependencies. The install builds the compiler.

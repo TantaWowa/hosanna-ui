@@ -14,11 +14,9 @@ object? Does a caller need to wait for a result, or does expensive work
 need to leave the scene thread? These decisions determine which translation
 is safe on Roku.
 
-These examples use the **December 26, 2026 compiler source** with default
-diagnostics unless a setting is shown. Check `npx hsc --version` in the
-app. Options and diagnostics can differ between releases. See the
-[versioned runtime limits](./javascript-runtime-limitations.md) for earlier
-packages. Use the [generated code lab](./tools-compiler-output.md) to
+These examples use the default diagnostics unless a setting is shown.
+Check `npx hsc --version` in the app. Options and diagnostics can differ
+between releases. See the [HSC 2.3.0 runtime limits](./javascript-runtime-limitations.md). Use the [generated code lab](./tools-compiler-output.md) to
 exercise a small function under the matching compiler.
 
 | If you see | Start here |
@@ -103,6 +101,19 @@ function applyTitle(current: string, patch: Patch) {
 With `"Old"` as the current title, the three cases returned `"Old"`, `""`
 and `"Pilot"` when the last patch carried `value: "Pilot"`. The receiver
 never has to guess what `invalid` meant.
+
+## Method receivers
+
+In HSC 2.3.0 a typed `this` parameter takes no argument slot. An indexed
+method call such as `row[key](value)` uses `row` as its receiver. A detached
+call loses that receiver. If a callback needs a particular instance, call
+the method through that instance. An arrow keeps its lexical `this`.
+
+A borrowed raw BrightScript method can observe a temporary field during
+execution when the new receiver has no matching method. The helper can
+temporarily reuse an existing `Delete` slot. It restores the receiver on
+return and on exception. If the method enumerates its own fields, keep it
+on its original receiver or pass the needed data as an explicit argument.
 
 ## Choose what equality means
 

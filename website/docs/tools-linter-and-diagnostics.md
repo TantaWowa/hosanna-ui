@@ -13,17 +13,17 @@ The ESLint plugin reports issues early in the editor and in `npm run lint`. The 
 
 ## Project Scripts
 
-Current Hosanna app projects use scripts like:
+Run `npm run lint` and the app's Roku build. HSC 2.3.0 checks for
+unsafe operations on `any` (HS-1163) by default. The app starter uses the
+recommended ESLint preset, so its lint command alone can miss those errors.
 
-```json
-{
-  "lint": "eslint --config eslint.config.mjs ...",
-  "lint:strict": "HOSANNA_ESLINT_STRICT=1 eslint --config eslint.config.mjs ...",
-  "roku:build": "hsc --project platforms/hsconfig-roku.json"
-}
-```
+To catch them during linting, use a [typed flat config](https://www.npmjs.com/package/@tantawowa/hosanna-eslint-plugin/v/2.1.2)
+with both `hosannaPlugin.configs.recommended.rules` and
+`hosannaPlugin.configs.strict.rules`. The strict preset also reports
+`new Date()` (HS-1099). A `lint:strict` script that sets
+`HOSANNA_ESLINT_STRICT=1` only works if the project's ESLint config reads
+that variable and enables the preset.
 
-`lint:strict` enables stricter Hosanna checks, including strict `Date` usage reporting.
 Follow [Compiler and tool setup](./environment-setup-transpiler-license-and-tool-setup.md)
 to migrate older scripts to the npm compiler dependency.
 
@@ -102,6 +102,7 @@ The compiler maps Hosanna ESLint rule names to HS codes. For example:
 | `no-mixed-conditional-compilation` | `HS-1011` |
 | `no-basic-type-binary-comparison` | `HS-1019`, `HS-1054`, `HS-1058`, `HS-1118` |
 | `no-any-unknown-equality-unsafe` | `HS-1118` |
+| `no-unsafe-any-operation` | `HS-1163` |
 | `no-unsigned-right-shift` | `HS-1119` |
 | `no-callfunc-too-many-arguments` | `HS-1120` |
 | `no-member-assignment-on-callable-reference` | `HS-1121` |
@@ -115,13 +116,13 @@ bindings. Older plugins can flag valid code. Check the
 [compiler and plugin requirements](./javascript-runtime-async-await.md)
 before rewriting it.
 
-For a [hosted Solid screen](./solid.md), the local plugin accepts named
+For a [hosted Solid screen](./solid.md), ESLint plugin 2.1.2 accepts named
 imports under `@hs-generated/solid/`. Continue to use the authored
 framework modules for Hosanna controls and views.
 
 ### Synchronous closure captures
 
-With HSC 1.60 or later and the [local ESLint plugin](./workflow-local-toolchain.md),
+With [HSC 2.3.0 and ESLint plugin 2.1.2](./references-npm.md),
 you can allow writes to a shared local or parameter across synchronous
 functions. Scope the setting to the files using this compiler behavior.
 
