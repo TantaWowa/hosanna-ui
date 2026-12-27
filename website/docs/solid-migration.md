@@ -126,9 +126,9 @@ the extension in one command from the app root.
 
 ```bash
 npm install --save-dev --save-exact \
-  @tantawowa/hosanna-ui@2.6.5 @tantawowa/hosanna-tools@5.4.0 \
-  @tantawowa/hosanna-eslint-plugin@2.1.1 @tantawowa/hsc@1.61.0 \
-  @tantawowa/hosanna-solid@0.1.0
+  @tantawowa/hosanna-ui@2.7.0 @tantawowa/hosanna-tools@5.4.1 \
+  @tantawowa/hosanna-eslint-plugin@2.1.2 @tantawowa/hsc@2.3.0 \
+  @tantawowa/hosanna-solid@0.1.1
 ```
 
 If you tested local archives, this replaces the corresponding `file:`

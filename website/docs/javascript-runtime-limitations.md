@@ -11,7 +11,7 @@ The browser emulator runs JavaScript. A standard Roku build translates
 your TypeScript to BrightScript. Code can work in the emulator and still
 depend on a browser API or a numeric behavior that Roku cannot reproduce.
 
-This guide covers HSC 1.61.0. Use it to check whether code can run on
+This guide covers HSC 2.3.0. Use it to check whether code can run on
 [Hosanna’s BrightScript runtime](./roku-runtimes.md#choose-a-runtime).
 For the JavaScript UI build, also check the [Hermes renderer limits](./roku-hermes.md#current-limits).
 Hermes staging starts from a working BrightScript package.
@@ -82,13 +82,13 @@ Using a familiar JavaScript method does not prove it is available on Roku. The c
 
 - supported array methods include `push`, variadic `unshift`, `flat`, `flatMap`, `findLast`, and `findLastIndex`;
 - supported string methods do not currently include `codePointAt` or `normalize`;
-- supported object statics include `assign`, `defineProperty`, `defineProperties`, `entries`, `getOwnPropertyNames`, `keys`, and `values`;
+- supported object statics include `assign`, `defineProperty`, `defineProperties`, `entries`, `getOwnPropertyNames`, `is`, `keys`, and `values`;
 - object prototype and property-descriptor semantics are limited because BrightScript associative arrays do not have JavaScript prototype chains;
 - only the console methods in the shared allowlist are portable.
 
 Avoid copying a method table into application code or suppressing an unsupported-method diagnostic based on older documentation.
 
-HSC 1.61.0 also supports `Object.fromEntries` with an array or Map of
+HSC 2.3.0 also supports `Object.fromEntries` with an array or Map of
 key-value pairs. Use non-symbol keys. For a custom TypeScript project,
 include `es2019.object` in `compilerOptions.lib`. Older lint metadata may
 still reject the call.
@@ -97,11 +97,11 @@ still reject the call.
 
 BrightScript function values do not have all JavaScript closure semantics.
 
-- HSC 1.61.0 supports live local bindings in synchronous closures and ordinary nested synchronous functions. Earlier linters may still flag these forms.
+- HSC 2.3.0 supports live local bindings in synchronous closures and ordinary nested synchronous functions. Earlier linters may still flag these forms.
 - For a reassigned local captured across an async arrow, store the shared value on an object as shown below.
 - Synchronous generators are unsupported. The opt-in async compiler supports finite async generators and `for await...of`.
 - IIFEs are diagnosed; extract a named function or assign an arrow function before calling it.
-- Non-arrow closures cannot reliably use `this`.
+- Check the [receiver rules](./tools-compiler-language.md#method-receivers) when passing a method to another object. An arrow keeps its lexical `this`.
 - Function references passed across a SceneGraph Task boundary must be exported module functions. See [Async Function Pointers](/hosanna-ui/docs/javascript-runtime-async-function-pointers#define-an-exported-handler).
 
 ```ts
@@ -141,8 +141,8 @@ arrows. With the flag off, `HS-1032` also covers an `async` declaration
 with no awaits of its own.
 
 Awaited guards and `finally` cleanup, sequential `while` and counted `for`
-bodies, and flat bindings from awaited results require HSC 2.2.0 or a
-compiler build with the same changes. Keep loop headers synchronous and
+bodies and flat bindings from awaited results work in HSC 2.3.0 with
+ESLint plugin 2.1.2. Keep loop headers synchronous and
 move awaits out of `switch` statements.
 
 Read [Experimental Async/Await on Roku](/hosanna-ui/docs/javascript-runtime-async-await) before enabling it. Legacy direct `HsPromise.then()` calls remain synchronous unless you enable `deferPromiseCallbacks`. Keep promises within one SceneGraph interpreter.

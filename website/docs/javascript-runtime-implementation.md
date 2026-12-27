@@ -28,7 +28,7 @@ npm run setup
 npm run build:roku
 ```
 
-![Hosanna compiler pipeline from TypeScript project inputs through typed diagnostics and transforms to BrightScript, SceneGraph XML, runtime helpers, and source maps](/img/diagrams/typescript-roku-build-pipeline.svg "diagram:typescript-roku-build-pipeline")
+![Hosanna compiler pipeline from TypeScript project inputs through diagnostics and a typed intermediate representation to BrightScript, SceneGraph XML, runtime helpers, and source maps](/img/diagrams/typescript-roku-build-pipeline.svg "diagram:typescript-roku-build-pipeline")
 
 HSC processes the app in several steps.
 
@@ -36,8 +36,8 @@ HSC processes the app in several steps.
 2. Resolve types for views, structs, modules, closures, async functions
    and long integers.
 3. Report unsupported or ambiguous constructs.
-4. Translate supported operations to BrightScript or calls to runtime
-   helpers.
+4. Lower the TypeScript tree into a typed intermediate representation
+   (IR). Emit BrightScript and runtime helper calls from that IR.
 5. Bundle or split the generated BrightScript according to the project
    settings.
 6. Write source maps that trace generated locations back to TypeScript.

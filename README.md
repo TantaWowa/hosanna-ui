@@ -21,17 +21,17 @@ for packaging guidance and the [brand guidelines](TRADEMARKS.md) for naming fork
 Read the [documentation website](https://tantawowa.github.io/hosanna-ui/).
 Its source lives in [`website/`](website/); see [website development](docs/website.md).
 
-The framework is distributed through npm under Apache-2.0. Install the framework,
-tools and compiler, then prepare the application's source links:
+The framework is distributed through npm under Apache-2.0. Run these commands
+in your application to install the toolchain and prepare the SDK source links.
 
 ```sh
-npm install --save-dev --save-exact @tantawowa/hosanna-ui@2.6.5 @tantawowa/hosanna-tools@5.4.0 @tantawowa/hosanna-eslint-plugin@2.1.1 @tantawowa/hsc@1.61.0
+npm install --save-dev --save-exact --include=optional @tantawowa/hosanna-ui@2.7.0 @tantawowa/hosanna-tools@5.4.1 @tantawowa/hosanna-eslint-plugin@2.1.2 @tantawowa/hsc@2.3.0
 npx hst sdk:install
 npx hsc --version
 ```
 
 In the app starter, [add Hosanna SolidJS](https://tantawowa.github.io/hosanna-ui/docs/solid-install)
-with `npm install --save-dev --save-exact @tantawowa/hosanna-solid@0.1.0`.
+with `npm install --save-dev --save-exact @tantawowa/hosanna-solid@0.1.1`.
 One install supports the BrightScript host and experimental Roku Hermes.
 
 Commit `package.json` and `package-lock.json`. On a fresh checkout, run `npm ci`

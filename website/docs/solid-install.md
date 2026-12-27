@@ -14,11 +14,11 @@ instructions for your project, then [start the app](#start-the-app).
 
 ### Existing Hosanna app
 
-If you already have a Hosanna Tools 5.4.0 starter, run this command
+If you already have a Hosanna Tools 5.4.1 starter, run this command
 in the folder containing `package.json`.
 
 ```bash
-npm install --save-dev --save-exact @tantawowa/hosanna-solid@0.1.0
+npm install --save-dev --save-exact @tantawowa/hosanna-solid@0.1.1
 ```
 
 Using older packages? [Upgrade them together in one npm command](./solid-migration.md#add-one-screen-to-an-existing-hosanna-app).
@@ -29,9 +29,9 @@ From the directory where you keep your projects, create a starter.
 `--no-install` lets npm install the starter and SolidJS together.
 
 ```bash
-npx --yes --package @tantawowa/hosanna-tools@5.4.0 hst template:create my-app --no-install
+npx --yes --package @tantawowa/hosanna-tools@5.4.1 hst template:create my-app --no-install
 cd my-app
-npm install --save-dev --save-exact @tantawowa/hosanna-solid@0.1.0
+npm install --save-dev --save-exact @tantawowa/hosanna-solid@0.1.1
 ```
 
 ### Start the app
@@ -48,7 +48,7 @@ Open the URL printed in the terminal. A new app opens on **Home** with
 unchanged. Press **Ctrl+C** in the terminal to stop the server.
 
 To check the installed version, run `npm ls @tantawowa/hosanna-solid --depth=0`.
-You should see `@tantawowa/hosanna-solid@0.1.0`.
+You should see `@tantawowa/hosanna-solid@0.1.1`.
 
 ## Packages
 

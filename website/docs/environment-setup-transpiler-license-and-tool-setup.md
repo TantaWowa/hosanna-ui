@@ -10,10 +10,10 @@ description: Install the Hosanna compiler from public npm without license keys o
 Install the Hosanna compiler from public npm as
 [`@tantawowa/hsc`](https://www.npmjs.com/package/@tantawowa/hsc). It is free to
 download and run without a license key or machine activation. To inspect
-the implementation, [find the source for your compiler version](./tools-compiler-internals.md#find-the-matching-source).
-Check the [licensing FAQ](./the-basics-pricing-and-licensing.md) and the
-license packaged with your release. Earlier versions such as 1.58.0 carry
-the Hosanna Compiler Binary License.
+the implementation, use the [matching source revision](./tools-compiler-internals.md#find-the-matching-source)
+if you have repository access. HSC 2.3.0 includes the Hosanna Compiler
+Binary License. See the [licensing FAQ](./the-basics-pricing-and-licensing.md)
+for the separate terms covering generated code.
 
 Hosanna UI supports Roku only. The browser emulator is a development and testing
 environment for the Roku application.
@@ -31,7 +31,7 @@ and pin the version npm resolves. If your project already has a lockfile,
 use `npm ci` to restore its versions.
 
 ```bash
-npm install --save-dev --save-exact @tantawowa/hsc
+npm install --save-dev --save-exact --include=optional @tantawowa/hsc@2.3.0
 npx hsc --version
 ```
 

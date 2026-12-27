@@ -1,5 +1,9 @@
 import {diagram, publicFrameworkRevision} from './helpers.mjs';
 
+const compilerPin = 'hosanna-compiler@a48bb5102f9141a55498f7892f9755f6dbbe2aa1';
+const frameworkRevision = '687b1b6a29d6b7a16294478184e82c26407ee832';
+const samplesPin = 'hosanna-samples@346f3afd9170a6ad894355864ce068f60a1cca7d';
+
 const debuggerCoreSources = [
   '../hosanna-ui/packages/tools/src/support-tools/command-debugger.ts',
   '../hosanna-ui/src/hosanna-ui/lib/debugger/RemoteDebugClient.ts',
@@ -1060,10 +1064,12 @@ export const deliveryDiagrams = [
   }),
   diagram({
     id: 'typescript-roku-build-pipeline',
+    lastVerified: '2026-12-27',
+    sourceVersion: compilerPin,
     output: 'typescript-roku-build-pipeline',
     title: 'The Roku compiler lowers TypeScript into BrightScript, XML, helpers, and maps',
     description:
-      'The Hosanna compiler builds a typed program, diagnoses portability issues, applies Roku transforms, and emits the complete SceneGraph-facing package inputs.',
+      'HSC checks the TypeScript project, reports portability issues and builds a typed intermediate representation for BrightScript and source maps.',
     category: 'compiler',
     renderer: 'flow',
     priority: 'P1',
@@ -1074,20 +1080,23 @@ export const deliveryDiagrams = [
     sources: [
       'docs/javascript-runtime-implementation.md',
       'docs/tools-transpiler.md',
-      '../hosanna-transpiler/src/Program.ts',
-      '../hosanna-transpiler/src/SourceGenerator.ts',
-      '../hosanna-transpiler/src/RokuSourceGenerator.ts',
-      '../hosanna-transpiler/src/HsFile.ts',
-      '../hosanna-transpiler/src/SourceMapUtil.ts',
-      '../hosanna-transpiler/src/hs_bridge_core.brs',
+      '../hosanna-compiler/src/Program.ts',
+      '../hosanna-compiler/src/typescript/TSProgram.ts',
+      '../hosanna-compiler/src/ir/lower.ts',
+      '../hosanna-compiler/src/emitter/Emitter.ts',
+      '../hosanna-compiler/src/SourceGenerator.ts',
+      '../hosanna-compiler/src/RokuSourceGenerator.ts',
+      '../hosanna-compiler/src/HsFile.ts',
+      '../hosanna-compiler/src/SourceMapUtil.ts',
+      '../hosanna-compiler/src/hs_bridge_core.brs',
     ],
     columns: 4,
     stages: [
       {title: 'Project inputs', lines: ['hsconfig · tsconfig', 'TypeScript source'], role: 'info'},
       {title: 'Typed program', lines: ['files · symbols · types'], role: 'primary'},
       {title: 'Diagnostics', lines: ['unsupported shapes', 'ambiguous semantics'], role: 'warning'},
-      {title: 'Transforms', lines: ['views · structs', 'modules · async'], role: 'secondary'},
-      {title: 'Lowering', lines: ['BrightScript syntax', 'runtime helpers'], role: 'primary'},
+      {title: 'Typed IR', lines: ['views · structs', 'modules · async'], role: 'secondary'},
+      {title: 'Emission', lines: ['BrightScript syntax', 'runtime helpers'], role: 'primary'},
       {title: 'Bundle / split', lines: ['generated .brs', 'module layout'], role: 'neutral'},
       {title: 'SceneGraph output', lines: ['XML imports', 'hs_bridge_core', '.brs.map files'], role: 'success'},
       {title: 'Roku package input', lines: ['manifest · assets', 'components · source'], role: 'success'},
@@ -1095,6 +1104,8 @@ export const deliveryDiagrams = [
   }),
   diagram({
     id: 'roku-async-scheduler',
+    lastVerified: '2026-12-27',
+    sourceVersion: `${compilerPin}; hosanna-ui@${frameworkRevision}`,
     output: 'roku-async-scheduler',
     title: 'Every Roku await resumes from a per-interpreter FIFO queue',
     description:
@@ -1105,9 +1116,9 @@ export const deliveryDiagrams = [
     docs: ['docs/javascript-runtime-async-await.md'],
     sources: [
       'docs/javascript-runtime-async-await.md',
-      '../hosanna-transpiler/src/babel/AsyncFunction-utils.ts',
-      '../hosanna-transpiler/src/hs_bridge_core.brs',
-      '../hosanna-transpiler/src/tests/async/async-scheduler-ordering.test.ts',
+      '../hosanna-compiler/src/emitter/AsyncFunction-utils.ts',
+      '../hosanna-compiler/src/hs_bridge_core.brs',
+      '../hosanna-compiler/src/tests/async/async-scheduler-ordering.test.ts',
       '../hosanna-ui/src/hosanna-bridge-core/TimerService.ts',
     ],
     columns: 4,
@@ -1162,6 +1173,8 @@ export const deliveryDiagrams = [
   }),
   diagram({
     id: 'async-function-pointer-boundary',
+    lastVerified: '2026-12-27',
+    sourceVersion: `${compilerPin}; hosanna-ui@${frameworkRevision}; ${samplesPin}`,
     output: 'async-function-pointer-boundary',
     title: 'AsyncFunctionPointer carries exported identity across a Roku boundary',
     description:
@@ -1172,12 +1185,12 @@ export const deliveryDiagrams = [
     docs: ['docs/javascript-runtime-async-function-pointers.md'],
     sources: [
       'docs/javascript-runtime-async-function-pointers.md',
-      '../hosanna-transpiler/src/TypeUtils.ts',
-      '../hosanna-transpiler/src/babel/Identifier-utils.ts',
-      '../hosanna-transpiler/src/babel/Object-utils.ts',
-      '../hosanna-transpiler/src/hs_bridge_core.brs',
+      '../hosanna-compiler/src/TypeUtils.ts',
+      '../hosanna-compiler/src/emitter/Identifier-utils.ts',
+      '../hosanna-compiler/src/emitter/Object-utils.ts',
+      '../hosanna-compiler/src/hs_bridge_core.brs',
       '../hosanna-ui/src/hosanna-ui/async/AsyncFunctionPointer.test.ts',
-      '../hosanna-ui-samples/src/hosanna-ui-examples/rigs/async/PostProcessFunctionRig.ts',
+      '../hosanna-samples/src/hosanna-ui-examples/rigs/async/PostProcessFunctionRig.ts',
     ],
     laneHeight: 152,
     lanes: [
@@ -1227,6 +1240,8 @@ export const deliveryDiagrams = [
   }),
   diagram({
     id: 'roku-stack-source-map-flow',
+    lastVerified: '2026-12-27',
+    sourceVersion: `${compilerPin}; hosanna-ui/packages/tools@${frameworkRevision}`,
     output: 'roku-stack-source-map-flow',
     title: 'Generated Roku locations map back to authored TypeScript',
     description:
@@ -1243,8 +1258,8 @@ export const deliveryDiagrams = [
       'docs/javascript-runtime-implementation.md',
       '../hosanna-ui/packages/tools/src/support-tools/roku-map-stack.ts',
       '../hosanna-ui/packages/tools/src/support-tools/roku-stack-resolver.ts',
-      '../hosanna-transpiler/src/HsFile.ts',
-      '../hosanna-transpiler/src/SourceMapUtil.ts',
+      '../hosanna-compiler/src/HsFile.ts',
+      '../hosanna-compiler/src/SourceMapUtil.ts',
     ],
     columns: 3,
     stages: [
@@ -1358,6 +1373,8 @@ export const deliveryDiagrams = [
   }),
   diagram({
     id: 'roku-library-delivery-models',
+    lastVerified: '2026-12-27',
+    sourceVersion: `${compilerPin}; hosanna-ui/packages/tools@${frameworkRevision}; ${samplesPin}`,
     output: 'roku-library-delivery-models',
     title: 'Roku component and code libraries cross different boundaries',
     description:
@@ -1372,13 +1389,13 @@ export const deliveryDiagrams = [
     sources: [
       'docs/native-development-roku-component-libraries.md',
       'docs/native-development-roku-code-libraries.md',
-      '../hosanna-transpiler/src/node-library/NodeLibraryGenerator.ts',
-      '../hosanna-transpiler/src/babel/ModuleManager.ts',
-      '../hosanna-transpiler/src/tests/node-library/node-library-generation.test.ts',
+      '../hosanna-compiler/src/node-library/NodeLibraryGenerator.ts',
+      '../hosanna-compiler/src/emitter/ModuleManager.ts',
+      '../hosanna-compiler/src/tests/node-library/node-library-generation.test.ts',
       '../hosanna-ui/packages/tools/src/support-tools/complib.ts',
-      '../hosanna-ui-samples/platforms/hsconfig-roku-complib.json',
-      '../hosanna-ui-samples/src/hosanna-ui-examples/code-library/GreetingService.ts',
-      '../hosanna-ui-samples/samples/roku-complib-consumer/README.md',
+      '../hosanna-samples/platforms/hsconfig-roku-complib.json',
+      '../hosanna-samples/src/hosanna-ui-examples/code-library/GreetingService.ts',
+      '../hosanna-samples/samples/roku-complib-consumer/README.md',
     ],
     laneHeight: 178,
     lanes: [

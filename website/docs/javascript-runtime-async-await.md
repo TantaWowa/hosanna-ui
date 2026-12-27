@@ -23,15 +23,11 @@ when it includes the async adapter.
 
 :::caution Experimental in BrightScript builds
 
-Use HSC 2.2.0 or a compiler build with the same changes for awaited
-cleanup, guards, `while` and counted `for` bodies, and destructuring
-awaited results. HSC 1.61.0 rejects these examples. Check
-`npx hsc --version` in your app.
-
-The ESLint plugin and Hosanna UI ship separately. Plugin 2.1.1 still
-flags supported loops and cleanup. Use
-[matching local packages](./workflow-local-toolchain.md) to try the
-updated rule and framework before release.
+Use HSC 2.3.0 with Hosanna UI 2.7.0 and ESLint plugin 2.1.2 for
+awaited cleanup, guards, `while` and counted `for` bodies, and destructuring
+awaited results. Check `npx hsc --version` in your app. Earlier plugin
+versions can flag supported loops and cleanup. [Upgrade the packages
+together](./workflow-upgrading-to-new-versions.md#upgrade-npm-packages).
 
 For handwritten TypeScript, async/await is off by default. Try one flow
 on your target devices first. Keep promises in the interpreter that creates
@@ -306,9 +302,8 @@ Also outside the release contract:
 
 Async-result promises queue `then`, `catch`, `finally`, and await reactions in registration order. Awaiting a legacy app-created `HsPromise` bridges its settlement into the async queue.
 
-The following behaviors require a Hosanna UI build that includes the
-`HsPromise.finally` and `Promise.race` fixes. Hosanna UI 2.6.5 predates
-both. Updating HSC alone leaves that framework unchanged.
+Hosanna UI 2.7.0 includes the following `HsPromise.finally` and
+`Promise.race` fixes. Upgrade the SDK dependency to get them.
 
 - `HsPromise.finally` waits for a promise returned by its callback, as in
   `source.finally(() => close())`.

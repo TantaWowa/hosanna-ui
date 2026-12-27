@@ -78,6 +78,13 @@ asset, and built alt text must remain nonempty and free of encoded-entity text.
 
 ## Source review history
 
+The 2026-12-27 compiler review covers the TypeScript pipeline, async
+scheduler, async function pointers, stack mapping and Roku libraries.
+These five diagrams reference HSC 2.3.0, including its typed intermediate
+representation and emitter. Their source check uses `hosanna-compiler`
+and, where needed, `hosanna-samples` under `DIAGRAM_SOURCE_ROOT`.
+The compiler checkout requires repository access.
+
 The 2026-11-13 npm distribution review updates the first-app lifecycle and SDK
 distribution diagrams for framework SDK 2, Tools 5, and Apache-2.0. npm owns the
 application version and lockfile; `hst sdk:install` connects the installed
@@ -88,7 +95,7 @@ release carries its own license. The diagrams' recorded
 source revisions retain the framework distribution baseline until the compiler
 installer migration is committed and reviewed for a new pin.
 
-Framework, tools and browser extension source references use the first public
+Earlier framework, tools and browser extension source references use the first public
 monorepo commit, `f3fff8cdef6778e018c1231bce9926ceb0aac412`. The browser
 emulator owns the virtual SceneGraph nodes and playlist controller under
 `src/hosanna-bridge-targets/web/sg`. Historical external repositories have

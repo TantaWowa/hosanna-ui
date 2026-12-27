@@ -44,6 +44,10 @@ Using `hsc` to compile your own TypeScript does not change its license. Check
 the `LICENSE` in the [compiler package](https://www.npmjs.com/package/@tantawowa/hsc)
 selected by your lockfile. Run `npx hsc --version` to identify your build.
 
+- **HSC 2.3.0 from npm** includes the Hosanna Compiler Binary License in
+  `LICENSE`. It permits personal and commercial use without activation.
+  The Hosanna runtime and generated fragments use the terms in
+  `LICENSE-0BSD`. See `THIRD_PARTY_NOTICES.txt` for bundled dependencies.
 - **Releases carrying MPL-2.0 and 0BSD** use the
   [Mozilla Public License 2.0](https://www.mozilla.org/en-US/MPL/2.0/) for the
   compiler. The [Zero-Clause BSD license](https://opensource.org/license/0bsd)

@@ -19,6 +19,11 @@ can still reuse parts of an eligible disk build. Check your
 [compiler version](./tools-compiler-internals.md#find-the-matching-source)
 before relying on module reuse in an older release.
 
+When HSC skips an unchanged build, it prints no diagnostic block. An
+empty log on that run cannot tell you whether the first build had warnings.
+Save the first log or run the same project with `--forceRebuild` to see
+its diagnostics again.
+
 <DiagramZoom>
 
 ![An unchanged build can skip compilation. A body edit may reuse unaffected modules. A change in shared inputs can require a complete pass.](/img/diagrams/compiler-cache-paths.svg "diagram:compiler-cache-paths")

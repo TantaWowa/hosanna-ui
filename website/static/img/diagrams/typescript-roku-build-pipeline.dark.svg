@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 604" role="img" aria-labelledby="typescript-roku-build-pipeline-title typescript-roku-build-pipeline-desc">
   <title id="typescript-roku-build-pipeline-title">The Roku compiler lowers TypeScript into BrightScript, XML, helpers, and maps</title>
-  <desc id="typescript-roku-build-pipeline-desc">The Hosanna compiler builds a typed program, diagnoses portability issues, applies Roku transforms, and emits the complete SceneGraph-facing package inputs.</desc>
-  <metadata>{&quot;id&quot;:&quot;typescript-roku-build-pipeline&quot;,&quot;output&quot;:&quot;typescript-roku-build-pipeline&quot;,&quot;renderer&quot;:&quot;flow&quot;,&quot;docs&quot;:[&quot;docs/javascript-runtime-implementation.md&quot;,&quot;docs/tools-transpiler.md&quot;],&quot;sources&quot;:[&quot;docs/javascript-runtime-implementation.md&quot;,&quot;docs/tools-transpiler.md&quot;,&quot;../hosanna-transpiler/src/Program.ts&quot;,&quot;../hosanna-transpiler/src/SourceGenerator.ts&quot;,&quot;../hosanna-transpiler/src/RokuSourceGenerator.ts&quot;,&quot;../hosanna-transpiler/src/HsFile.ts&quot;,&quot;../hosanna-transpiler/src/SourceMapUtil.ts&quot;,&quot;../hosanna-transpiler/src/hs_bridge_core.brs&quot;],&quot;reviewedBy&quot;:&quot;DIAGRAM-FOLLOW-UP.md and source-aligned documentation review&quot;,&quot;lastVerified&quot;:&quot;2026-07-25&quot;,&quot;sourceVersion&quot;:&quot;hosanna-ui@f3fff8cdef6778e018c1231bce9926ceb0aac412; hosanna-ui/packages/tools@f3fff8cdef6778e018c1231bce9926ceb0aac412; hosanna-ui-samples@56bfc411ea; hosanna-transpiler@619d24f6d7; hosanna-ui/extensions/browser@f3fff8cdef6778e018c1231bce9926ceb0aac412&quot;}</metadata>
+  <desc id="typescript-roku-build-pipeline-desc">HSC checks the TypeScript project, reports portability issues and builds a typed intermediate representation for BrightScript and source maps.</desc>
+  <metadata>{&quot;id&quot;:&quot;typescript-roku-build-pipeline&quot;,&quot;output&quot;:&quot;typescript-roku-build-pipeline&quot;,&quot;renderer&quot;:&quot;flow&quot;,&quot;docs&quot;:[&quot;docs/javascript-runtime-implementation.md&quot;,&quot;docs/tools-transpiler.md&quot;],&quot;sources&quot;:[&quot;docs/javascript-runtime-implementation.md&quot;,&quot;docs/tools-transpiler.md&quot;,&quot;../hosanna-compiler/src/Program.ts&quot;,&quot;../hosanna-compiler/src/typescript/TSProgram.ts&quot;,&quot;../hosanna-compiler/src/ir/lower.ts&quot;,&quot;../hosanna-compiler/src/emitter/Emitter.ts&quot;,&quot;../hosanna-compiler/src/SourceGenerator.ts&quot;,&quot;../hosanna-compiler/src/RokuSourceGenerator.ts&quot;,&quot;../hosanna-compiler/src/HsFile.ts&quot;,&quot;../hosanna-compiler/src/SourceMapUtil.ts&quot;,&quot;../hosanna-compiler/src/hs_bridge_core.brs&quot;],&quot;reviewedBy&quot;:&quot;DIAGRAM-FOLLOW-UP.md and source-aligned documentation review&quot;,&quot;lastVerified&quot;:&quot;2026-12-27&quot;,&quot;sourceVersion&quot;:&quot;hosanna-compiler@a48bb5102f9141a55498f7892f9755f6dbbe2aa1&quot;}</metadata>
   <defs>
     <marker id="typescript-roku-build-pipeline-arrow-neutral" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8d68b5"/></marker>
 <marker id="typescript-roku-build-pipeline-arrow-primary" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#bf92ff"/></marker>
@@ -83,7 +83,7 @@
     <g>
       <rect x="894" y="112" width="258" height="190" rx="16" fill="#382039" stroke="#e878cf" stroke-width="2"/>
       <rect x="894" y="112" width="7" height="190" rx="3.5" fill="#e878cf"/>
-      <text class="card-title" x="916" y="148" text-anchor="start">Transforms</text>
+      <text class="card-title" x="916" y="148" text-anchor="start">Typed IR</text>
 
       <text class="body" x="916" y="181" text-anchor="start">views · structs</text>
 <text class="body" x="916" y="204" text-anchor="start">modules · async</text>
@@ -92,7 +92,7 @@
     <g>
       <rect x="48" y="374" width="258" height="190" rx="16" fill="#2b2140" stroke="#bf92ff" stroke-width="2"/>
       <rect x="48" y="374" width="7" height="190" rx="3.5" fill="#bf92ff"/>
-      <text class="card-title" x="70" y="410" text-anchor="start">Lowering</text>
+      <text class="card-title" x="70" y="410" text-anchor="start">Emission</text>
 
       <text class="body" x="70" y="443" text-anchor="start">BrightScript syntax</text>
 <text class="body" x="70" y="466" text-anchor="start">runtime helpers</text>
