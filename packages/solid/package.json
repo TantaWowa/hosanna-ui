@@ -1,6 +1,6 @@
 {
   "name": "@tantawowa/hosanna-solid",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Typed Hosanna extensions for hosted Roku Solid screens",
   "license": "Apache-2.0",
   "types": "./index.d.ts",
