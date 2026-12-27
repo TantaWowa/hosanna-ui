@@ -1,32 +1,32 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 // hs:no-module
 import { HsDate } from '@hs-src/hosanna-bridge-core/hs-date';
-import type { ILaunchArgs, ISystemEvent } from '@hs-src/hosanna-ui/hosanna-api';
+import type { IROSGNodeEvent } from '@hs-src/hosanna-bridge-targets/common/sg-api';
+import type { IHosannaScene, ILaunchArgs, ISystemEvent } from '@hs-src/hosanna-ui/hosanna-api';
+import type { IHosannaCurrentDesignResolution } from '@hs-src/hosanna-ui/lib/HosannaDeviceUpdateManager';
 import { PerformanceApp } from './PerformanceApp';
 
-function hosanna_app_init(launchArgs: ILaunchArgs) {
+interface PerformanceScene {
+  top: IHosannaScene;
+  app: PerformanceApp;
+}
+
+function hosanna_app_init(this: PerformanceScene, launchArgs: ILaunchArgs) {
   hs_native_roku('hs_core_init()');
   HsDate.sharedDate = new HsDate();
-  // @ts-expect-error Roku component globals are held on m/this.
   this.app = new PerformanceApp(this.top, launchArgs);
-  // @ts-expect-error Roku component globals are held on m/this.
   this.top.observeField('currentDesignResolution', hs_onCurrentDesignResolutionChanged);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function hs_app_tick(_event: any = undefined) {
-  // @ts-expect-error Roku component globals are held on m/this.
+function hs_app_tick(this: { app: { tick(delta: number): void } }, _event: unknown = undefined) {
   this.app.tick(16);
 }
 
-function hs_onSystemEvent(event: ISystemEvent) {
-  // @ts-expect-error Roku component globals are held on m/this.
+function hs_onSystemEvent(this: PerformanceScene, event: ISystemEvent) {
   return this.app.onSystemEvent(event);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function hs_onCurrentDesignResolutionChanged(event: any) {
-  // @ts-expect-error Roku component globals are held on m/this.
+function hs_onCurrentDesignResolutionChanged(this: PerformanceScene, event: IROSGNodeEvent<IHosannaCurrentDesignResolution>) {
   return this.app.onCurrentDesignResolutionChanged(event.getData());
 }
 

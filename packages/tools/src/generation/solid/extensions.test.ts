@@ -64,9 +64,11 @@ describe('installed Solid extensions', () => {
     const module = 'extensions/@example/meter/index';
     expect(runtime('Counter')).toContain('from "./' + module + '"');
     expect(runtime('Counter')).toContain('hsView(Bar');
-    expect(runtime('Counter')).toContain('hsInvoke<any>(clock, [])');
+    expect(runtime('Counter')).toContain('hsInvoke<() => number>(clock, [])');
     const implementation = runtime(module);
     expect(implementation).toContain('from "@hs-src/hosanna-solid/host"');
+    expect(implementation).toContain('setTimer: (callback: () => void, ms: number, repeat: boolean) => number;');
+    expect(implementation).toContain('clearTimeout: (id: number) => void;');
     expect(implementation).toContain('onCleanup(');
     expect(implementation).toContain('hsRead<number>(props, "seconds")');
     expect(implementation).not.toContain('@roku-sdk/');
@@ -114,10 +116,27 @@ describe('installed Solid extensions', () => {
     expect(generated).toContain('hsView(Application');
     expect(generated).toContain('hsView(Screen');
     expect(generated).toContain('hsView(NavController');
-    expect(generated).toContain('hsInvoke<any>(useTimer, [])');
+    expect(generated).toMatch(/hsInvoke<\{\s*setInterval: [^;]+;\s*clearInterval: \(id: number\) => void;\s*\}>\(useTimer, \[\]\)/);
     writeFileSync(entry, source.replace('1000', "'soon'"));
     expect(generate).toThrow(/Counter\.tsx:.*TS2345.*number/);
   }, 20_000);
+
+  it('keeps the receiver type when a screen updates an installed service', () => {
+    configure([core]);
+    const source = `import { useService } from '@tantawowa/hosanna-solid';
+      export function Counter() {
+        const history = useService<{ closed: number }>('history');
+        history.closed = history.closed + 1;
+        return <label text={String(history.closed)} />;
+      }`;
+    writeFileSync(entry, source);
+    generate();
+    const generated = runtime('Counter');
+    expect(generated).toMatch(/hsInvoke<\{\s*closed: number;\s*\}>\(useService,/);
+    expect(generated).toContain('history.closed = history.closed + 1;');
+    writeFileSync(entry, source.replace('closed + 1', "closed + '1'"));
+    expect(generate).toThrow(/Counter\.tsx:.*TS2322/);
+  });
 
   it('reports bad props in the original app before writing anything', () => {
     writeFileSync(entry, screen.replace('seconds={seconds()}', 'seconds="bad"'));
@@ -149,7 +168,7 @@ export function Counter() { return <NavController screen={Home} />; }`;
     const code = runtime('Counter');
     expect(code).toContain('from "@hs-src/hosanna-solid/dialog"');
     expect(code).toContain('from "@hs-src/hosanna-solid/navigation"');
-    expect(code).toContain('hsInvoke<any>(useFocusRestoration, [');
+    expect(code).toMatch(/hsInvoke<\{\s*save: \(\) => boolean;\s*restore: \(\) => boolean;\s*\}>\(useFocusRestoration, \[/);
     expect(code).toContain('focus["requestFocus"](menu)');
     expect(code).toContain('dialog["open"](');
     writeFileSync(entry, source.replace('focus.requestFocus(menu)', 'focus.requestFocus(3)'));
@@ -186,6 +205,7 @@ export function Counter() { return <NavController screen={Home} />; }`;
     expect(generated).toContain('hsResourceField(titles, "loading")');
     expect(generated).toContain('hsResourceField(titles, "error")');
     expect(generated).toContain('hsResourceField(direct, "latest")');
+    expect(generated).toMatch(/const \[titles, controls\] = hsInvoke<\[\s*\(\) => string\[\] \| undefined,\s*\{\s*refetch: \(\) => void;/);
     expect(generated).toContain('controls["refetch"]()');
     expect(generated).toContain('job["cancel"]()');
     writeFileSync(entry, component.replace('title: string', 'title: number'));
@@ -290,6 +310,7 @@ export function Counter() {
     expect(code).toContain('hsView(Grid');
     expect(code).toMatch(/hsRead<\{\s*id: string;\s*title: string;\s*\}>\(props, "item"\).title/);
     expect(code).toMatch(/entry: \{\s*item: \{\s*id: string;\s*title: string;/);
+    expect(code).toMatch(/function Tile\(props: \{\s*focused: \(\) => boolean;/);
     expect(code).toContain('list["selected"]()');
     expect(code).toContain('list["focused"]()');
     writeFileSync(entry, app.replace('columns={4}', 'columns="four"'));
@@ -364,7 +385,7 @@ export function Counter() {
   it('resolves a named extension alias before applying SDK-specific call transforms', () => {
     writeFileSync(entry, screen.replaceAll('clock', 'createResource'));
     generate();
-    expect(runtime('Counter')).toContain('hsInvoke<any>(createResource, [])');
+    expect(runtime('Counter')).toContain('hsInvoke<() => number>(createResource, [])');
     expect(runtime('Counter')).not.toContain('@hs-src/hosanna-solid/resources');
   });
 
@@ -431,9 +452,9 @@ export function Counter() {
     expect(code).toContain('SolidTab as Tab');
     expect(code).toContain('hsView(Tab,');
     expect(code).toContain('hsView(NavController');
-    expect(code).toContain('hsInvoke<any>(navigate, [])');
+    expect(code).toMatch(/hsInvoke<\{\s*push: \(arg0: \(\) => unknown, arg1\?: unknown\) => void;[^}]*\}>\(navigate, \[\]\)/);
     expect(code).toContain('hsInvoke<void>(open, [');
-    expect(code).toContain('hsInvoke<any>(useTabs, [])');
+    expect(code).toMatch(/hsInvoke<\{[^}]*selectTab: \(id: string\) => void;\s*\}>\(useTabs, \[\]\)/);
     expect(code).toContain('nav["push"](');
     expect(code).toContain('nav["pop"]()');
     expect(code).toContain('nav["replace"](');

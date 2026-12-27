@@ -39,12 +39,12 @@
     "@tantawowa/hosanna-eslint-plugin": "^2.1.1",
     "@tantawowa/hosanna-tools": "^5.4.0",
     "@tantawowa/hosanna-ui": "^2.6.5",
-    "@tantawowa/hsc": "^1.61.0"
+    "@tantawowa/hsc": "^1.61.0 || ^2.3.0"
   },
   "devDependencies": {
     "@tantawowa/hosanna-eslint-plugin": "file:../eslint-plugin",
     "@tantawowa/hosanna-tools": "file:../tools",
-    "@tantawowa/hsc": "1.61.0",
+    "@tantawowa/hsc": "2.3.0",
     "typescript": "5.9.3"
   },
   "hosannaSolid": {

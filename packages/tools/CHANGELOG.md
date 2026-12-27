@@ -3,6 +3,18 @@
 Current Hosanna UI targets Roku only. The browser runtime emulates Roku for
 development and testing. Older entries record targets that have since been retired.
 
+## 5.4.1
+
+- New projects install Hosanna UI 2.7.0 and ESLint plugin 2.1.2. The app,
+  MVVM, game and component library starters use HSC 2.3.0.
+- The app and MVVM starters type their Roku scene callbacks explicitly.
+- Solid screen generation preserves types for installed hooks, tuple
+  elements, methods on props and service updates. Errors in the original
+  screen are still reported at their TypeScript locations.
+
+See [Tools releases](https://github.com/TantaWowa/hosanna-ui/releases?q=tools)
+for the monorepo history. The entries below cover the standalone package.
+
 # [4.0.0](https://github.com/TantaWowa/hosanna-tools/compare/v3.32.0...v4.0.0) (2026-11-03)
 
 
