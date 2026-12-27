@@ -271,3 +271,7 @@ Check the generated operation and exercise the boundary case that motivated
 the change. Use [incremental verification](./tools-compiler-incremental.md)
 if a problem appears only after edits. For a platform-specific API,
 rendering issue or performance decision, verify on a Roku.
+
+If a compiler bug forced the rewrite, [use `console.transpileError` to
+report it](./tools-compiler-testing.md#report-a-compiler-bug-and-remove-the-workaround).
+The build output will remind you which workaround to revisit after a fix.

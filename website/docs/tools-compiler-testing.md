@@ -84,6 +84,63 @@ TZ=UTC NODE_OPTIONS=--max-old-space-size=16000 npx --no-install vitest --run \
   -t 'preserves exponent grouping and numeric unary signs'
 ```
 
+## Report a compiler bug and remove the workaround
+
+Compiler bugs can and do reach apps. If you have to rewrite valid
+TypeScript to get the right result on Roku, we want to see what went
+wrong. Put **`console.transpileError`** beside the workaround. When
+`hsc` compiles that file, it prints a bug report you can send us.
+The call itself adds no logging to the generated BrightScript.
+
+For example, here's how you could have worked around the
+[chained powers bug](#a-bug-a-successful-build-would-miss) on an affected
+compiler. The strings record the original failure. The last two lines
+of the function do the work.
+
+```typescript
+export function probe() {
+  console.transpileError(
+    "Chained powers return 64 on Roku. Expected 512.",
+    "return 2 ** 3 ** 2;",
+    "return 2 ^ 3 ^ 2",
+    "Calculate the exponent in a separate statement."
+  );
+  const exponent = 3 ** 2;
+  return 2 ** exponent;
+}
+```
+
+Pass the description and original TypeScript as string literals. The
+generated BrightScript and workaround are optional. If you don't have
+the generated code, pass `undefined` as the third argument and describe
+the workaround in the fourth. The compiler reads these values at build
+time, so keep runtime variables out of the report.
+
+Rebuild the Roku project. If the compiler skips an unchanged build,
+run `npx hsc --project platforms/hsconfig-roku.json --forceRebuild`
+in a starter app. Here's the report excerpt for `main.ts`.
+
+```text
+main.ts lines 2-7, cols 2-3 - transpileError
+Description: Chained powers return 64 on Roku. Expected 512.
+Source Code: return 2 ** 3 ** 2;
+Transpiled Code: return 2 ^ 3 ^ 2
+Workaround: Calculate the exponent in a separate statement.
+```
+
+The build can succeed with this reminder in place. The compiler also
+prints nearby source lines. **Nothing is submitted automatically.**
+Review the context for private code or secrets, then paste the report
+and the output of `npx hsc --version` into the issue tracker linked in
+the build output. If you can't access the tracker or need to share
+private details, [contact us](./thanks-contact-us.md).
+
+**After the fix ships**, update the compiler and try the original
+expression again. In this example, replace the report and the temporary
+calculation with `return 2 ** 3 ** 2;`. Rebuild and check that `probe()`
+returns `512`. If it does, commit the simpler code and keep the regression
+test. The compiler keeps printing the reminder until you remove the call.
+
 ## How we check a compiler change
 
 In December we ran two compiler versions side by side on the same
