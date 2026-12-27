@@ -46,7 +46,7 @@
     "@roku-sdk/solid": "2.20.0",
     "@rollup/pluginutils": "5.1.0",
     "@tantawowa/hosanna-eslint-plugin": "2.1.2",
-    "@tantawowa/hosanna-tools": "5.1.1",
+    "@tantawowa/hosanna-tools": "5.4.1",
     "@tantawowa/hosanna-ui": "file:..",
     "@types/crypto-js": "^4.2.2",
     "@types/jstree": "^3.3.46",
