@@ -11,7 +11,6 @@ Preview a release from this directory:
 npm run release -- patch --dry-run
 npm run release -- minor --dry-run
 npm run release -- major --dry-run
-npm run release -- 4.0.1 --dry-run
 ```
 
 Omitting `--dry-run` still previews the release. Publishing requires the central

@@ -672,7 +672,7 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
         const sourceFn = node.expression;
         // An installed hook may be aliased to a name used by a built-in SDK transform.
         if (installedBindings.size && ts.isIdentifier(sourceFn) && installedBindings.has(symbolOf(sourceFn)!)) {
-          return helper('hsInvoke', [sourceFn, f.createArrayLiteralExpression(node.arguments.map(expr))]);
+          return helper('hsInvoke', [sourceFn, f.createArrayLiteralExpression(node.arguments.map(expr))], node);
         }
         if (ts.isIdentifier(sourceFn) && sdk.has(sourceFn.text)) {
           const sdkName = sdk.get(sourceFn.text)!;
@@ -794,6 +794,8 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
             node.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken && !storage(node.expression)) {
           const local = checker.getSymbolAtLocation(node.expression)?.valueDeclaration;
           if (local && ts.isVariableDeclaration(local) && local.initializer && ts.isCallExpression(local.initializer)) {
+            const fn = local.initializer.expression;
+            if (ts.isIdentifier(fn) && installedBindings.has(symbolOf(fn)!)) return ts.visitEachChild(node, visit, context);
             return f.createPropertyAccessExpression(f.createAsExpression(expr(node.expression), f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword)), node.name);
           }
         }

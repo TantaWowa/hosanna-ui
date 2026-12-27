@@ -6,11 +6,11 @@ directory; framework source remains at the repository root.
 
 ## Documentation
 
-- **[MCP debugger](src/support-tools/mcp-server/README.md)** — `hst mcp:start`, debugger tools, commands by use case, examples, and RASP certification capture.
-- **[Video capture](docs/video-capture.md)** — standalone, agent-driven, and test-run recording for Roku capture cards and browser emulator windows.
-- **[Roku and browser emulation](docs/roku-browser-emulation.md)** — supported launch commands, device selection, and emulator configuration.
-- **[docs/README.md](docs/README.md)** — index of docs in this repo (MCP + source-map note).
-- **[Hosanna UI framework](../../docs/README.md)** for agentic debugging and framework documentation.
+- **[MCP debugger](https://github.com/TantaWowa/hosanna-ui/blob/main/packages/tools/src/support-tools/mcp-server/README.md)** — `hst mcp:start`, debugger tools, commands by use case, examples, and RASP certification capture.
+- **[Video capture](https://github.com/TantaWowa/hosanna-ui/blob/main/packages/tools/docs/video-capture.md)** — standalone, agent-driven, and test-run recording for Roku capture cards and browser emulator windows.
+- **[Roku and browser emulation](https://github.com/TantaWowa/hosanna-ui/blob/main/packages/tools/docs/roku-browser-emulation.md)** — supported launch commands, device selection, and emulator configuration.
+- **[docs/README.md](https://github.com/TantaWowa/hosanna-ui/blob/main/packages/tools/docs/README.md)** — index of docs in this repo (MCP + source-map note).
+- **[Hosanna UI framework](https://github.com/TantaWowa/hosanna-ui/blob/main/docs/README.md)** for agentic debugging and framework documentation.
 
 ## To use the tool
 
@@ -18,14 +18,14 @@ Install Tools in each application and run its locked copy through `npx hst` or
 npm scripts:
 
 ```bash
-npm install --save-dev --save-exact @tantawowa/hosanna-tools@5.4.0
+npm install --save-dev --save-exact @tantawowa/hosanna-tools@5.4.1
 npx hst --help
 ```
 
 A new application can be created with the bundled starter:
 
 ```bash
-npx --yes --package @tantawowa/hosanna-tools@5.4.0 hst template:create my-app --template app
+npx --yes --package @tantawowa/hosanna-tools@5.4.1 hst template:create my-app --template app
 ```
 
 The starter installs the framework, tools and compiler dependencies and runs
@@ -35,7 +35,7 @@ belong in the npm manifest and lockfile.
 
 ## Add a Solid screen
 
-In the app starter, run `npm install -D --save-exact @tantawowa/hosanna-solid@0.1.0`. Follow
+In the app starter, run `npm install -D --save-exact @tantawowa/hosanna-solid@0.1.1`. Follow
 [Install Hosanna SolidJS](https://tantawowa.github.io/hosanna-ui/docs/solid-install)
 to register a TSX screen in `hosanna.json`. Run `npm run setup` to generate
 the host entry and `npm run build:roku` for BrightScript. The optional
@@ -47,7 +47,7 @@ to stage a separate developer package.
 The framework is an npm dependency. Install it with the tools in each app:
 
 ```bash
-npm install --save-dev --save-exact @tantawowa/hosanna-tools@5.4.0 @tantawowa/hosanna-ui@2.6.5 @tantawowa/hosanna-eslint-plugin@2.1.1 @tantawowa/hsc@1.61.0
+npm install --save-dev --save-exact @tantawowa/hosanna-tools@5.4.1 @tantawowa/hosanna-ui@2.7.0 @tantawowa/hosanna-eslint-plugin@2.1.2 @tantawowa/hsc@2.3.0
 npx hst sdk:install
 ```
 
@@ -72,7 +72,7 @@ with `--ignore-scripts` first so old install hooks cannot run removed commands,
 then run:
 
 ```bash
-npm install --ignore-scripts --save-dev --save-exact @tantawowa/hosanna-tools@5.4.0 @tantawowa/hosanna-ui@2.6.5 @tantawowa/hosanna-eslint-plugin@2.1.1 @tantawowa/hsc@1.61.0
+npm install --ignore-scripts --save-dev --save-exact @tantawowa/hosanna-tools@5.4.1 @tantawowa/hosanna-ui@2.7.0 @tantawowa/hosanna-eslint-plugin@2.1.2 @tantawowa/hsc@2.3.0
 npx hst sdk:migrate --replace-existing
 ```
 
@@ -122,7 +122,7 @@ or supply a prebuilt ZIP. HST leaves prebuilt ZIPs unchanged.
 
 `hst doctor --fix` and `hst compiler:install` without a version repair the
 project-selected compiler rather than upgrading it. An explicit
-`hst compiler:install 1.58.0` saves the npm compiler dependency and updates the
+`hst compiler:install 2.3.0` saves the npm compiler dependency and updates the
 lockfile. Review and commit manifest and lockfile changes together.
 
 `hosanna.json` is optional project configuration for settings such as
@@ -146,7 +146,7 @@ In an existing Hosanna app, add `"solid-entry": "solid/Counter.tsx"` to
 Use the same dependency as the [SolidJS setup](#add-a-solid-screen).
 
 ```sh
-npm install --save-dev --save-exact @tantawowa/hosanna-solid@0.1.0
+npm install --save-dev --save-exact @tantawowa/hosanna-solid@0.1.1
 npx hst sdk:install
 ```
 
@@ -278,7 +278,7 @@ await buildConfig.resolve({
   out: 'assets/meta/build-config.json',
 });
 
-await compiler.install({ version: '1.58.0' });
+await compiler.install({ version: '2.3.0' });
 await roku.package({ env: 'prod', prebuild: 'npm run roku:build:prod' });
 
 const recording = await capture.start({ platform: 'roku', videoDevice: 'USB Video' });
@@ -293,7 +293,7 @@ Common build-script replacements:
 | `npx hst generate:all --rootFolder ./src` | `await generate.all({ rootFolder: './src' })` |
 | `npx hst generate:clean` | `await generate.clean()` |
 | `npx hst build-config:resolve --env dev --platform roku --out assets/meta/build-config.json` | `await buildConfig.resolve({ env: 'dev', platform: 'roku', out: 'assets/meta/build-config.json' })` |
-| `npx hst compiler:install 1.58.0` | `await compiler.install({ version: '1.58.0' })` |
+| `npx hst compiler:install 2.3.0` | `await compiler.install({ version: '2.3.0' })` |
 | `npx hst roku:package --env prod --prebuild 'npm run roku:build:prod'` | `await roku.package({ env: 'prod', prebuild: 'npm run roku:build:prod' })` |
 | `npx hst capture roku --video-device 'USB Video'` | `await capture.start({ platform: 'roku', videoDevice: 'USB Video' })` |
 | `npx hst secrets:check` | `await secrets.check({ cwd: process.cwd() })` |
@@ -433,7 +433,7 @@ Run `node packages/tools/dist/cli.js --help` to inspect the local build.
 
 ## Releasing
 
-See [RELEASE.md](RELEASE.md) for the full release process.
+See [RELEASE.md](https://github.com/TantaWowa/hosanna-ui/blob/main/packages/tools/RELEASE.md) for the full release process.
 
 Quick reference:
 ```bash
@@ -443,7 +443,7 @@ npm run release -- major --dry-run
 ```
 
 The wrapper delegates to the root monorepo release command. Publication uses the
-central `monorepo-release.yml` workflow using this package's npm trusted publisher. See [RELEASE.md](RELEASE.md) for the configuration and validation
+central `monorepo-release.yml` workflow using this package's npm trusted publisher. See [RELEASE.md](https://github.com/TantaWowa/hosanna-ui/blob/main/packages/tools/RELEASE.md) for the configuration and validation
 requirements.
 
 # Hosanna Tools CLI
@@ -520,7 +520,7 @@ hst roku:map-stack --file crash.txt --source-map-root platforms/roku/src
 hst roku:map-stack --text "file/line: pkg:/components/source_0.brs(7475)"
 ```
 
-Supported inputs include `file/line: pkg:/components/source_0.brs(7475)`, `at ... (pkg:/components/source_1.brs:6636)`, `in pkg:/components/source_3.brs(4710)`, and bare generated references such as `source_10.brs:8211`. See [docs/roku-map-stack.md](docs/roku-map-stack.md).
+Supported inputs include `file/line: pkg:/components/source_0.brs(7475)`, `at ... (pkg:/components/source_1.brs:6636)`, `in pkg:/components/source_3.brs(4710)`, and bare generated references such as `source_10.brs:8211`. See [docs/roku-map-stack.md](https://github.com/TantaWowa/hosanna-ui/blob/main/packages/tools/docs/roku-map-stack.md).
 
 ### Generate Commands (`generate:*`) - Code Generation
 - `generate:all` - Generate structs and command handler maps

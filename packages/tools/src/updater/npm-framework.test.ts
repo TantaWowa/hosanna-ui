@@ -20,7 +20,7 @@ function makePackage(directory: string, version = '2.0.0'): void {
   }
 }
 beforeEach(() => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'npm-framework-'));
+  root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'npm-framework-'));
   sdk = path.join(root, 'node_modules', FRAMEWORK_PACKAGE);
   json(path.join(root, 'package.json'), { name: 'test-app', devDependencies: { [FRAMEWORK_PACKAGE]: '2.0.0' } });
   json(path.join(root, 'hosanna.json'), { 'transpiler-version': '1.50.0' });

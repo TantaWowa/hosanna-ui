@@ -81,7 +81,7 @@ test('candidate link failure prevents falling back to a registry hst', async (t)
 });
 
 test('a materialized host installs and executes candidate tools before and after SDK reconciliation', async (t) => {
-  const frameworkRoot = await mkdtemp(path.join(tmpdir(), 'linked-framework-'));
+  const frameworkRoot = await mkdtemp(path.join(await realpath(tmpdir()), 'linked-framework-'));
   t.after(() => rm(frameworkRoot, { recursive: true, force: true }));
   await mkdir(path.join(frameworkRoot, 'scripts'), { recursive: true });
   await writeFile(path.join(frameworkRoot, 'scripts/monorepo.mjs'),

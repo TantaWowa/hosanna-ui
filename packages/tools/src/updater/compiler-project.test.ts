@@ -13,7 +13,7 @@ const write = (file: string, value: unknown): void => {
 const manifest = (cwd: string, version = '^1.54.0'): void => write(path.join(cwd, 'package.json'), { devDependencies: { [compiler]: version } });
 const installed = (cwd: string, version: string): void => write(path.join(cwd, 'node_modules', compiler, 'package.json'), { name: compiler, version, bin: { hsc: 'bin/hsc.cjs' } });
 const lock = (cwd: string, version: string): void => write(path.join(cwd, 'package-lock.json'), { lockfileVersion: 3, packages: { [`node_modules/${compiler}`]: { version } } });
-beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), 'compiler-project-')); });
+beforeEach(() => { root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'compiler-project-')); });
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
 describe('project compiler resolution', () => {

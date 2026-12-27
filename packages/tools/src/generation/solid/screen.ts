@@ -121,13 +121,14 @@ function valueOffset(node: ts.Node) {
   return ts.isNonNullExpression(node.parent) ? node.parent.end : node.end;
 }
 
-function screenValues(program: ts.Program, source: ts.SourceFile, mappings: string) {
+function screenValues(program: ts.Program, source: ts.SourceFile, mappings: string, indexed?: Set<number>) {
   const original = program.getSourceFile(source.fileName);
   if (!original) return;
   const checker = program.getTypeChecker();
   const map = new SourceMap(JSON.parse(mappings));
   const nodes = new Map<number, ts.Node>();
   const fields = new Set<ts.Symbol>();
+  const methods = new Set<ts.Symbol>();
   const spreads = new Set<ts.Symbol>();
   function collect(node: ts.Node) {
     if (ts.isParameter(node) || ts.isPropertyAccessExpression(node) || ts.isCallExpression(node)) {
@@ -135,7 +136,10 @@ function screenValues(program: ts.Program, source: ts.SourceFile, mappings: stri
     }
     if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression)) {
       const member = checker.getSymbolAtLocation(ts.isPropertyAccessExpression(node) ? node.name : node.argumentExpression);
-      if (member) fields.add(member);
+      if (member) {
+        fields.add(member);
+        if (ts.isPropertyAccessExpression(node) && indexed?.has(node.name.end)) methods.add(member);
+      }
     }
     if (ts.isJsxSpreadAttribute(node) && ts.isIdentifier(node.expression)) {
       const spread = checker.getSymbolAtLocation(node.expression);
@@ -152,7 +156,7 @@ function screenValues(program: ts.Program, source: ts.SourceFile, mappings: stri
 
   const f = ts.factory;
   const nullable = ts.TypeFlags.Null | ts.TypeFlags.Undefined;
-  const simple = ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never | ts.TypeFlags.Void | nullable;
+  const simple = ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never | ts.TypeFlags.Void | ts.TypeFlags.NonPrimitive | nullable;
   function valueType(type: ts.Type, location: ts.Node, seen = new Set<ts.Type>()): ts.TypeNode | undefined {
     if (seen.has(type) || type.flags & ts.TypeFlags.TypeParameter) return;
     if (type.flags & simple) return checker.typeToTypeNode(type, location, undefined);
@@ -166,12 +170,10 @@ function screenValues(program: ts.Program, source: ts.SourceFile, mappings: stri
     if (checker.isTypeAssignableTo(value, checker.getStringType())) return f.createKeywordTypeNode(ts.SyntaxKind.StringKeyword);
     if (checker.isTypeAssignableTo(value, checker.getBooleanType())) return f.createKeywordTypeNode(ts.SyntaxKind.BooleanKeyword);
     if (!(value.flags & ts.TypeFlags.Object)) return;
-    if (value.getCallSignatures().length) {
-      const fn = checker.typeToTypeNode(value, location, ts.NodeBuilderFlags.InTypeAlias);
-      return fn && !referencesErasedType(fn) ? fn : undefined;
-    }
     const visited = new Set(seen).add(value);
-    if (checker.isArrayType(value) || checker.isTupleType(value)) {
+    if (value.getCallSignatures().length) return callableType(value, location, visited);
+    if (checker.isTupleType(value)) return tupleType(value as ts.TupleTypeReference, location, visited);
+    if (checker.isArrayType(value)) {
       const element = value.getNumberIndexType();
       const item = element && valueType(element, location, visited);
       return f.createArrayTypeNode(item ?? f.createKeywordTypeNode(ts.SyntaxKind.UnknownKeyword));
@@ -181,7 +183,45 @@ function screenValues(program: ts.Program, source: ts.SourceFile, mappings: stri
       const awaited = result && valueType(result, location, visited);
       return f.createTypeReferenceNode('Promise', [awaited ?? f.createKeywordTypeNode(ts.SyntaxKind.UnknownKeyword)]);
     }
-    const properties = value.getProperties().filter(member => fields.has(member)).map(member => {
+    return selectedFields(value, location, visited, fields);
+  }
+
+  function callableType(value: ts.Type, location: ts.Node, visited: Set<ts.Type>): ts.TypeNode {
+    const fn = checker.typeToTypeNode(value, location, ts.NodeBuilderFlags.InTypeAlias);
+    if (fn && !referencesErasedType(fn)) return fn;
+
+    const overloads = value.getCallSignatures().map(signature => {
+      const parameters = signature.getParameters().map((symbol, index) => {
+        const declaration = symbol.valueDeclaration;
+        const parameter = declaration && ts.isParameter(declaration) ? declaration : undefined;
+        const rest = parameter?.dotDotDotToken;
+        const optional = parameter && checker.isOptionalParameter(parameter);
+        const paramType = valueType(checker.getTypeOfSymbolAtLocation(symbol, location), location, visited);
+        const unknown = f.createKeywordTypeNode(ts.SyntaxKind.UnknownKeyword);
+        return f.createParameterDeclaration(undefined, rest ? f.createToken(ts.SyntaxKind.DotDotDotToken) : undefined,
+          'arg' + index, optional ? f.createToken(ts.SyntaxKind.QuestionToken) : undefined,
+          paramType ?? (rest ? f.createArrayTypeNode(unknown) : unknown));
+      });
+      const result = valueType(signature.getReturnType(), location, visited);
+      return f.createFunctionTypeNode(undefined, parameters, result ?? f.createKeywordTypeNode(ts.SyntaxKind.UnknownKeyword));
+    });
+    return overloads.length === 1 ? overloads[0] : f.createIntersectionTypeNode(overloads);
+  }
+
+  function tupleType(tuple: ts.TupleTypeReference, location: ts.Node, visited: Set<ts.Type>) {
+    const elements = checker.getTypeArguments(tuple).map((item, index) => {
+      const type = valueType(item, location, visited) ?? f.createKeywordTypeNode(ts.SyntaxKind.UnknownKeyword);
+      const flags = tuple.target.elementFlags[index];
+      if (flags & ts.ElementFlags.Optional) return f.createOptionalTypeNode(type);
+      if (flags & ts.ElementFlags.Rest) return f.createRestTypeNode(f.createArrayTypeNode(type));
+      return type;
+    });
+    const result = f.createTupleTypeNode(elements);
+    return tuple.target.readonly ? f.createTypeOperatorNode(ts.SyntaxKind.ReadonlyKeyword, result) : result;
+  }
+
+  function selectedFields(value: ts.Type, location: ts.Node, visited: Set<ts.Type>, selected: Set<ts.Symbol>) {
+    const properties = value.getProperties().filter(member => selected.has(member)).map(member => {
       const field = valueType(checker.getTypeOfSymbolAtLocation(member, location), location, visited);
       const name = /^[$A-Z_][$0-9A-Z_]*$/i.test(member.name) ? member.name : f.createStringLiteral(member.name);
       return f.createPropertySignature(undefined, name,
@@ -200,10 +240,13 @@ function screenValues(program: ts.Program, source: ts.SourceFile, mappings: stri
     const checked = ts.isNonNullExpression(target.parent) ? target.parent : target;
     const type = checker.getTypeAtLocation(checked);
     if (props && ts.isParameter(target)) {
-      if (!spreads.has(checker.getSymbolAtLocation(target.name)!) || type.flags & ts.TypeFlags.Any) return;
-      return f.createTypeReferenceNode('Record', [
+      if (type.flags & ts.TypeFlags.Any) return;
+      const shape = selectedFields(type, checked, new Set([type]), methods);
+      if (!spreads.has(checker.getSymbolAtLocation(target.name)!)) return shape;
+      const record = f.createTypeReferenceNode('Record', [
         f.createKeywordTypeNode(ts.SyntaxKind.StringKeyword), f.createKeywordTypeNode(ts.SyntaxKind.UnknownKeyword),
       ]);
+      return shape ? f.createIntersectionTypeNode([record, shape]) : record;
     }
     return valueType(type, checked);
   };
@@ -295,5 +338,5 @@ export function screenDeclarations(entry: string, extensions: SolidExtensions = 
     declarations.set(name, text);
   }, undefined, true, { afterDeclarations: [sceneGraphTypes(extensions)] });
   return { declarations, extensionMembers, values: (source: ts.SourceFile, mappings?: string) =>
-    mappings ? screenValues(program, source, mappings) : undefined };
+    mappings ? screenValues(program, source, mappings, extensionMembers.get(path.normalize(source.fileName))) : undefined };
 }

@@ -23,7 +23,7 @@ function writeJson(file: string, value: unknown): void {
 }
 
 describe('env-info', () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'env-info-'));
+  const tmpDir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'env-info-'));
   const packageRoot = path.join(tmpDir, 'node_modules', FRAMEWORK);
   const hosannaUiDir = path.join(tmpDir, 'hosanna-ui');
   const hosannaJsonPath = path.join(tmpDir, 'hosanna.json');

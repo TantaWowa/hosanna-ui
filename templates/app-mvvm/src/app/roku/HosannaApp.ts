@@ -1,30 +1,32 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 // hs:no-module
 import { HsDate } from '@hs-src/hosanna-bridge-core/hs-date';
-import type { ILaunchArgs, ISystemEvent } from '@hs-src/hosanna-ui/hosanna-api';
+import type { IROSGNodeEvent } from '@hs-src/hosanna-bridge-targets/common/sg-api';
+import type { IHosannaScene, ILaunchArgs, ISystemEvent } from '@hs-src/hosanna-ui/hosanna-api';
+import type { IHosannaCurrentDesignResolution } from '@hs-src/hosanna-ui/lib/HosannaDeviceUpdateManager';
 import { StarterApp } from '@hs-src/app/StarterApp';
 
-function hosanna_app_init(launchArgs: ILaunchArgs) {
+interface StarterScene {
+  top: IHosannaScene;
+  app: StarterApp;
+}
+
+function hosanna_app_init(this: StarterScene, launchArgs: ILaunchArgs) {
   hs_native_roku('hs_core_init()');
   HsDate.sharedDate = new HsDate();
-  // @ts-expect-error Roku component variables belong to m/this.
   this.app = new StarterApp(this.top, launchArgs);
-  // @ts-expect-error Roku component variables belong to m/this.
   this.top.observeField('currentDesignResolution', hs_onCurrentDesignResolutionChanged);
 }
 
-function hs_app_tick() {
-  // @ts-expect-error Roku component variables belong to m/this.
+function hs_app_tick(this: { app: { tick(delta: number): void } }) {
   this.app.tick(16);
 }
 
-function hs_onSystemEvent(event: ISystemEvent) {
-  // @ts-expect-error Roku component variables belong to m/this.
+function hs_onSystemEvent(this: StarterScene, event: ISystemEvent) {
   return this.app.onSystemEvent(event);
 }
 
-function hs_onCurrentDesignResolutionChanged(event: { getData(): unknown }) {
-  // @ts-expect-error Roku component variables belong to m/this.
+function hs_onCurrentDesignResolutionChanged(this: StarterScene, event: IROSGNodeEvent<IHosannaCurrentDesignResolution>) {
   this.app.onCurrentDesignResolutionChanged(event.getData());
 }
 

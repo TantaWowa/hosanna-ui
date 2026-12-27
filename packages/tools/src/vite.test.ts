@@ -137,7 +137,7 @@ describe('Vite build config plugin helpers', () => {
   });
 
   it.each([false, true])('packages the runtime config at its fixed preview URL (isolated = %s)', async isolated => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hosanna-vite-preview-'));
+    const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'hosanna-vite-preview-'));
     const staged = path.join(root, 'staged/assets');
     process.env = {
       ...originalEnv,
