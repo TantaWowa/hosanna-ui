@@ -1,5 +1,31 @@
 # Changelog
 
+## [2.7.0] - 2026-12-27
+
+### Added
+- Hosanna SolidJS for Roku with hosted screens, navigation controllers, typed CollectionView shelves and grids, task resources, focus restoration, lifecycle hooks, and independent tab histories
+- Expanded compiler handbook covering architecture, language workarounds, test evidence, diagrams, and measured results
+- Support for reporting compiler bugs via `console.transpileError` and retiring workarounds
+- Opt-in input-driven frame clock for Roku that hands off between Scene and Main during input
+- Typed Solid TSX screen generation and extension installation for Hosanna projects
+- ESLint rules for unsafe `any` operations, async callback alignment, and Object.is / Number.EPSILON parity on Roku
+
+### Changed
+- Updated compiler installation instructions in the packaged SDK guide
+- Improved type definitions for Roku game audio, runtime dispatch, view collections, bridge services, and focus callbacks under HSC 2.3
+- Kept Roku library command construction and rigs independent of UI runtime code
+- Accelerated AppConfig style cache hits, bulk eviction, and recursive style resolution with CI timing budgets
+- Aligned async lint diagnostics, Promise.race settlement order, and one-shot timer behavior with HSC expectations
+- Updated SolidJS installation, runtime, and migration guides with measured limits and single-install paths for BrightScript and Hermes
+
+### Fixed
+- CollectionView focus jumps, division-by-zero on vertical holds, and stale poster bindings on system resume
+- Browser idle callbacks leaking into Roku debugger commands
+- FontManager render-thread `roFileSystem` usage and partial font availability after bundle changes
+- PortPromise timeout measurement, Solid screen history on replacement, and HSC async iteration / Object.fromEntries compatibility
+- Rig configuration typing, pool metadata, and debugger remote logging paths
+- Preserve checked Solid values and forward rig resource promises when async is disabled
+
 ## [2.6.5] - 2026-12-21
 
 ### Added
@@ -93,6 +119,7 @@ The proprietary, closed-source Roku compiler ships separately as `@tantawowa/hsc
 - Fix Roku Audio Guide speech event registration
 - Fix Roku freeze when inserting collection items at a numeric index
 - Keep Roku emulator tasks in the installed browser context after reload
+
 
 
 
