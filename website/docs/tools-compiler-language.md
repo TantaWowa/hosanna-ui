@@ -16,7 +16,7 @@ is safe on Roku.
 
 These examples use the default diagnostics unless a setting is shown.
 Check `npx hsc --version` in the app. Options and diagnostics can differ
-between releases. See the [HSC 2.3.0 runtime limits](./javascript-runtime-limitations.md). Use the [generated code lab](./tools-compiler-output.md) to
+between releases. See the [HSC 2.4.0 runtime limits](./javascript-runtime-limitations.md). Use the [generated code lab](./tools-compiler-output.md) to
 exercise a small function under the matching compiler.
 
 | If you see | Start here |
@@ -104,16 +104,26 @@ never has to guess what `invalid` meant.
 
 ## Method receivers
 
-In HSC 2.3.0 a typed `this` parameter takes no argument slot. An indexed
-method call such as `row[key](value)` uses `row` as its receiver. A detached
-call loses that receiver. If a callback needs a particular instance, call
-the method through that instance. An arrow keeps its lexical `this`.
+An indexed call such as `row[key](value)` uses `row` as its receiver. A typed
+`this` parameter takes no argument slot. An arrow keeps its lexical `this`.
 
-A borrowed raw BrightScript method can observe a temporary field during
-execution when the new receiver has no matching method. The helper can
-temporarily reuse an existing `Delete` slot. It restores the receiver on
-return and on exception. If the method enumerates its own fields, keep it
-on its original receiver or pass the needed data as an explicit argument.
+HSC 2.4.0 saves the selected function when you extract a typed class method
+with a fixed parameter list. Calling that callback without an explicit
+receiver uses its original owner. If you bind the function with
+`.bind(target)`, later calls keep `target` even if you use `.call` or `.apply`.
+A raw function taken from an untyped record still uses BrightScript's
+global `m` when called on its own.
+
+Generated callbacks preserve the receiver's fields and writes. A raw
+BrightScript method can still run on its original owner. If you borrow a
+zero-argument method from a separately built file, HSC may lack the
+information needed to bind another receiver. The runtime then raises
+`Cannot borrow a zero-argument BrightScript method` before changing the
+receiver or running the method. Call the method on its owner, or change
+the raw function to accept the receiver as an explicit argument.
+
+When upgrading an app that uses [code libraries](./native-development-roku-code-libraries.md#compatibility-rules),
+rebuild the host and the libraries together.
 
 ## Choose what equality means
 

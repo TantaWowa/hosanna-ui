@@ -27,11 +27,11 @@ in `hosanna.json` for the generator.
 
 Choose the releases to adopt, then save exact versions in the application.
 For a hosted Solid screen, [upgrade the extension and its peers together](./solid-migration.md#add-one-screen-to-an-existing-hosanna-app).
-For other apps, these commands select SDK 2.7.0, Tools 5.4.1, ESLint plugin 2.1.2
-and compiler 2.3.0.
+For other apps, these commands select SDK 2.7.0, Tools 5.4.2, ESLint plugin 2.1.2
+and compiler 2.4.0.
 
 ```bash
-npm install --save-dev --save-exact --include=optional @tantawowa/hosanna-ui@2.7.0 @tantawowa/hosanna-tools@5.4.1 @tantawowa/hosanna-eslint-plugin@2.1.2 @tantawowa/hsc@2.3.0
+npm install --save-dev --save-exact --include=optional @tantawowa/hosanna-ui@2.7.0 @tantawowa/hosanna-tools@5.4.2 @tantawowa/hosanna-eslint-plugin@2.1.2 @tantawowa/hsc@2.4.0
 npx hst sdk:install
 npx hst doctor
 npm ls @tantawowa/hosanna-ui @tantawowa/hosanna-tools @tantawowa/hosanna-eslint-plugin @tantawowa/hsc
@@ -67,7 +67,11 @@ Roku represents both top-level values as `invalid`. To keep the existing
 style when an input is absent, skip the setter. To clear the style on
 both targets, pass `undefined`.
 
-## Check a 2.3.0 migration
+## Check a 2.4.0 migration
+
+If you ship a host app and [code libraries](./native-development-roku-code-libraries.md#compatibility-rules),
+rebuild them together. Generated code using explicit receivers or registered
+method tables requires core ABI 2. Update the shared bridge in every scope.
 
 1. Run `npx hsc --version` and build the app with its usual Roku profile.
    Keep the existing diagnostic settings. For HS-1163,
@@ -82,8 +86,14 @@ both targets, pass `undefined`.
    eligibility and failed-build cleanup.
 3. Exercise code that depends on callback scope, indexed calls or
    [method receivers](./tools-compiler-language.md#method-receivers).
-   Check mapped source locations after long generated literals. A build
-   with an older compiler can have different line breaks and map columns.
+   A borrowed zero-argument method from an external BrightScript file
+   may need an explicit receiver parameter. Test cancellation callbacks
+   as well as library initialization.
+4. Check mapped source locations after long literals and conditions on
+   typed objects. HSC can compare a known reference directly with
+   `invalid`. This can move columns in the generated BrightScript.
+   Iterating a dictionary of nodes also stops producing the false
+   [HS-1122 warning](./tools-linter-and-diagnostics.md#iterating-nodes-and-dictionaries).
 
 ### Update an existing starter
 
@@ -103,7 +113,7 @@ Keep any actual event arguments after the typed `this`. For initialization,
 type `top` as `IHosannaScene` and `app` as your app class. Remove obsolete
 TypeScript suppressions once the receiver is typed.
 
-For errors in `src-generated/runtime/solid/`, check that Tools 5.4.1 and
+For errors in `src-generated/runtime/solid/`, check that Tools 5.4.2 and
 Solid 0.1.1 are installed together, then run `npm run generate`. The generator
 keeps the types of installed hooks, task controls and cell methods. Make
 any remaining type corrections in the original screen or extension source.
@@ -114,12 +124,12 @@ Changing the framework or Tools version does not change the compiler dependency.
 Select it explicitly through npm:
 
 ```bash
-npm install --save-dev --save-exact --include=optional @tantawowa/hsc@2.3.0
+npm install --save-dev --save-exact --include=optional @tantawowa/hsc@2.4.0
 npx hsc --version
 npx hst compiler:status
 ```
 
-With Tools 5.1.1 or newer, `npx hst compiler:install 2.3.0` also saves the selected
+With Tools 5.1.1 or newer, `npx hst compiler:install 2.4.0` also saves the selected
 compiler dependency and updates the lockfile. `npx hst compiler:install` without
 a version, or `npx hst doctor --fix`, repairs the selected installation rather
 than upgrading it.

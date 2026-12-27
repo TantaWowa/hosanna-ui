@@ -23,7 +23,7 @@ when it includes the async adapter.
 
 :::caution Experimental in BrightScript builds
 
-Use HSC 2.3.0 with Hosanna UI 2.7.0 and ESLint plugin 2.1.2 for
+Use HSC 2.4.0 with Hosanna UI 2.7.0 and ESLint plugin 2.1.2 for
 awaited cleanup, guards, `while` and counted `for` bodies, and destructuring
 awaited results. Check `npx hsc --version` in your app. Earlier plugin
 versions can flag supported loops and cleanup. [Upgrade the packages
