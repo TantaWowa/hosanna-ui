@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.1.2
+
+- Align async callback and iteration checks with HSC 2.3.0.
+- Allow supported `Object.is` calls and warn when `Number.EPSILON` can lose precision.
+- Show how to enable the typed strict preset in ESLint flat config.
+
+## 2.1.1
+
+- Add the strict `no-unsafe-any-operation` check for HS-1163.
+
+See [package releases](https://github.com/TantaWowa/hosanna-ui/releases?q=eslint-plugin)
+for the complete monorepo release history. The following entries cover
+the earlier standalone package.
+
 ## [1.47.0](https://github.com/TantaWowa/hosanna-lint/compare/v1.46.0...v1.47.0) (2026-09-24)
 
 ## [1.46.0](https://github.com/TantaWowa/hosanna-lint/compare/v1.45.0...v1.46.0) (2026-09-10)
@@ -56,7 +70,6 @@
 
 ## [1.39.0](https://github.com/TantaWowa/hosanna-lint/compare/v1.38.0...v1.39.0) (2026-06-04)
 
-## [Unreleased]
 
 ### Added
 
@@ -375,5 +388,3 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
-## [Unreleased]
