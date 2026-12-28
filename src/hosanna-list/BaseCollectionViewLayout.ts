@@ -21,14 +21,14 @@ export type CollectionRenderRow = Omit<IBaseCollectionViewRow, 'content'> & {
   content: ICollectionViewDataSourceRow<{ label?: string; title?: unknown }>;
 };
 
-type ResolvedHorizontalReadingDirectionRow = IBaseCollectionViewRow & Required<Pick<IBaseCollectionViewRow,
+type ResolvedHorizontalReadingDirectionRow = Omit<IBaseCollectionViewRow, 'horizontalDirectionMultiplier'> & Required<Pick<IBaseCollectionViewRow,
   | 'readingDirection'
-  | 'horizontalDirectionMultiplier'
   | 'getLogicalIndexForPhysicalIndex'
   | 'getPhysicalIndexForLogicalIndex'
   | 'getLogicalHorizontalDirection'
   | 'getPhysicalHorizontalDirection'
 >> & {
+  horizontalDirectionMultiplier: 1 | -1;
   __readingDirectionCompatibility?: HorizontalReadingDirectionCompatibility;
 };
 
@@ -68,7 +68,7 @@ function resolveHorizontalReadingDirectionRow(
 ): ResolvedHorizontalReadingDirectionRow {
   const resolvedRow = row as ResolvedHorizontalReadingDirectionRow;
   const missingReadingDirection = resolvedRow.readingDirection === undefined;
-  const missingDirectionMultiplier = resolvedRow.horizontalDirectionMultiplier === undefined;
+  const missingDirectionMultiplier = row.horizontalDirectionMultiplier !== 1 && row.horizontalDirectionMultiplier !== -1;
   const missingLogicalIndex = resolvedRow.getLogicalIndexForPhysicalIndex === undefined;
   const missingPhysicalIndex = resolvedRow.getPhysicalIndexForLogicalIndex === undefined;
   const missingLogicalDirection = resolvedRow.getLogicalHorizontalDirection === undefined;
@@ -96,7 +96,7 @@ function resolveHorizontalReadingDirectionRow(
     resolvedRow.readingDirection = readingDirection;
   }
   if (resolvedRow.readingDirection === undefined) {
-    resolvedRow.readingDirection = resolvedRow.horizontalDirectionMultiplier === -1
+    resolvedRow.readingDirection = row.horizontalDirectionMultiplier === -1
       ? CollectionViewReadingDirection.RightToLeft
       : CollectionViewReadingDirection.LeftToRight;
   }
