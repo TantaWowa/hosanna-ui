@@ -253,10 +253,11 @@ export class FontManager implements IFontManager {
     if (this.maxCachedFonts <= 0) {
       return;
     }
+    const alreadyCached = this.cachedFonts[key] !== undefined;
     this.cachedFonts[key] = font;
-    const existingIndex = this.cachedFontKeys.indexOf(key);
-    if (existingIndex !== -1) {
-      this.cachedFontKeys.splice(existingIndex, 1);
+    if (alreadyCached) {
+      this.touchCachedFontKey(key);
+      return;
     }
     this.cachedFontKeys.push(key);
     if (this.cachedFontKeys.length > this.maxCachedFonts) {
@@ -265,6 +266,10 @@ export class FontManager implements IFontManager {
   }
 
   private touchCachedFontKey(key: string): void {
+    const count = this.cachedFontKeys.length;
+    if (count > 0 && this.cachedFontKeys[count - 1] === key) {
+      return;
+    }
     const existingIndex = this.cachedFontKeys.indexOf(key);
     if (existingIndex !== -1) {
       this.cachedFontKeys.splice(existingIndex, 1);

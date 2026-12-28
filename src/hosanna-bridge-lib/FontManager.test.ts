@@ -78,6 +78,36 @@ describe('FontManager', () => {
     expect(font).toBe(mockFont);
   });
 
+  it('keeps the newest font unique and refreshes older fonts for LRU eviction', () => {
+    fontManager.setBounds({ maxEntries: 2 });
+    const first = fontManager.getFontWithKey('first.ttf,12');
+    const second = fontManager.getFontWithKey('second.ttf,12');
+    expect(fontManager.getFontWithKey('second.ttf,12')).toBe(second);
+    expect(fontManager.getFontWithKey('first.ttf,12')).toBe(first);
+    fontManager.getFontWithKey('third.ttf,12');
+
+    expect(fontManager.getFontWithKey('first.ttf,12')).toBe(first);
+    expect(fontManager.getFontWithKey('second.ttf,12')).not.toBe(second);
+    expect(fontManager.clear()).toBe(2);
+  });
+
+  it('replaces a theme alias without duplicating its position in the cache', () => {
+    const get = vi.fn().mockReturnValue('first.ttf,12');
+    AppUtils.register('appConfig', { get });
+    fontManager.setBounds({ maxEntries: 3 });
+    const first = fontManager.getFontWithKey('~theme.fonts.body');
+    get.mockReturnValue('second.ttf,12');
+    const second = fontManager.getFontWithKey('~theme.fonts.body');
+
+    expect(second).toBeDefined();
+    expect(second).not.toBe(first);
+    expect(fontManager['cachedFonts']['~theme.fonts.body']).toBe(second);
+    expect(fontManager.trim(2)).toBe(1);
+    expect(fontManager['cachedFonts']['first.ttf,12']).toBeUndefined();
+    expect(fontManager['cachedFonts']['second.ttf,12']).toBe(second);
+    expect(fontManager.clear()).toBe(2);
+  });
+
   it('should create and cache a new font if it does not exist', () => {
     const font = fontManager.getFontWithKey('assets/fonts/SomeFontFile.ttf,12');
     expect(font).toBeDefined();
