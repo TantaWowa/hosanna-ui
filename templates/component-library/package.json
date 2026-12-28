@@ -30,7 +30,7 @@
     "vitest": "^4.1.9",
     "jsdom": "^26.1.0",
     "adm-zip": "^0.5.16",
-    "@tantawowa/hsc": "2.3.0"
+    "@tantawowa/hsc": "2.4.0"
   },
   "dependencies": {
     "buffer": "6.0.3",
