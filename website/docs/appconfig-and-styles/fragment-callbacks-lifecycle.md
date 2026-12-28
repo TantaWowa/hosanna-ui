@@ -110,6 +110,12 @@ cell, follow `cell.row.parent?.viewOwner`. Check for a missing owner during
 teardown. A property function without a host can use its arguments or an
 app service such as text measurement.
 
+A child’s `onMount` can run while its owner is still rendering. That render
+can clear a pending write to the owner’s `@state` before the next frame. For
+a callback counter, store the number in a plain field on the current owner.
+Update the mounted status label when the count changes and read the same
+field when declaring the label in `getViews()`.
+
 If a style needs runtime function pointers, declare its key and `$extends` in
 the app config. Merge the callbacks with `appConfig.updateBranch()` before the
 first lookup. This also lets ESLint validate the style path.

@@ -67,7 +67,7 @@ async function filesUnder(root) {
   return files.flat();
 }
 
-test('the semantic cut is exactly 45 Roku/browser files and 101 static declarations', async () => {
+test('the semantic cut is exactly 45 Roku/browser files and 103 static declarations', async () => {
   const files = (await filesUnder(integrationRoot))
     .filter((file) => file.endsWith('.test.ts'))
     .map((file) => path.relative(integrationRoot, file))
@@ -78,10 +78,10 @@ test('the semantic cut is exactly 45 Roku/browser files and 101 static declarati
   const declarations = sources.flatMap((source) => [
     ...source.matchAll(/^\s*test(?:\.(?:runIf|skipIf)\([^)]*\))?\(/gm),
   ]);
-  assert.equal(declarations.length, 101);
+  assert.equal(declarations.length, 103);
 });
 
-test('all 67 journey launch aliases are registered by the canonical rig springboard', async () => {
+test('all 69 journey launch aliases are registered by the canonical rig springboard', async () => {
   const files = (await filesUnder(integrationRoot)).filter((file) => file.endsWith('.test.ts'));
   const aliases = new Set();
   for (const file of files) {
@@ -96,7 +96,7 @@ test('all 67 journey launch aliases are registered by the canonical rig springbo
       aliases.add(alias);
     }
   }
-  assert.equal(aliases.size, 67);
+  assert.equal(aliases.size, 69);
 
   const springboard = await readFile(springboardPath, 'utf8');
   for (const alias of aliases) {

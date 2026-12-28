@@ -7,7 +7,7 @@ import { BaseExampleScreenView } from '../BaseExampleScreen';
 import { ViewStruct, ViewState } from '@hs-src/hosanna-ui/views/lib/view-api';
 import { VGroup } from '@hs-src/hosanna-ui/views/groups/VGroup';
 import { HGroup } from '@hs-src/hosanna-ui/views/groups/HGroup';
-import { Label } from '@hs-src/hosanna-ui/views/primitives/Label';
+import { Label, type LabelView } from '@hs-src/hosanna-ui/views/primitives/Label';
 import { FragmentView, FragmentViewView } from '@hs-src/hosanna-ui/views/controls/FragmentView';
 import { IViewFragmentProvider } from '@hs-src/hosanna-ui/views/lib/ViewFragmentProvider';
 import { ViewFragmentCallbackType, ViewFragmentCallbackHandler, IViewFragmentStyle } from '@hs-src/hosanna-ui/views/lib/AppConfig';
@@ -73,10 +73,10 @@ export class FragmentViewRigView extends BaseExampleScreenView<FragmentViewRigSt
   @state private callbackDemoStatus = ViewStatus.Normal;
   @state private variableWidthStatus = ViewStatus.Normal;
 
-  @state private mountCount = 0;
-  @state private unmountCount = 0;
-  @state private statusChangeCount = 0;
-  @state private dataChangeCount = 0;
+  private mountCount = 0;
+  private unmountCount = 0;
+  private statusChangeCount = 0;
+  private dataChangeCount = 0;
 
   @state private posterWidth = 384;
 
@@ -95,7 +95,10 @@ export class FragmentViewRigView extends BaseExampleScreenView<FragmentViewRigSt
       (host, fragment, data, status) => {
         console.info(`[FragmentViewRig] onMount callback: fragment ${fragment.id} mounted`);
         const owner = (host as FragmentViewView).viewOwner as FragmentViewRigView | undefined;
-        if (owner) owner.mountCount++;
+        if (owner) {
+          owner.mountCount++;
+          owner.refreshCallbackStatus();
+        }
       }
     );
 
@@ -105,7 +108,10 @@ export class FragmentViewRigView extends BaseExampleScreenView<FragmentViewRigSt
       (host, fragment, data, status) => {
         console.info(`[FragmentViewRig] onUnmount callback: fragment ${fragment.id} unmounted`);
         const owner = (host as FragmentViewView).viewOwner as FragmentViewRigView | undefined;
-        if (owner) owner.unmountCount++;
+        if (owner) {
+          owner.unmountCount++;
+          owner.refreshCallbackStatus();
+        }
       }
     );
 
@@ -115,7 +121,10 @@ export class FragmentViewRigView extends BaseExampleScreenView<FragmentViewRigSt
       (host, fragment, data, status) => {
         console.info(`[FragmentViewRig] onApplyViewStatus callback: fragment ${fragment.id} status changed to ${status}`);
         const owner = (host as FragmentViewView).viewOwner as FragmentViewRigView | undefined;
-        if (owner) owner.statusChangeCount++;
+        if (owner) {
+          owner.statusChangeCount++;
+          owner.refreshCallbackStatus();
+        }
       }
     );
 
@@ -125,7 +134,10 @@ export class FragmentViewRigView extends BaseExampleScreenView<FragmentViewRigSt
       (host, fragment, data, status) => {
         console.info(`[FragmentViewRig] onDataChange callback: fragment ${fragment.id} data changed`, data);
         const owner = (host as FragmentViewView).viewOwner as FragmentViewRigView | undefined;
-        if (owner) owner.dataChangeCount++;
+        if (owner) {
+          owner.dataChangeCount++;
+          owner.refreshCallbackStatus();
+        }
       }
     );
 
@@ -491,13 +503,22 @@ export class FragmentViewRigView extends BaseExampleScreenView<FragmentViewRigSt
     this.variableWidthStatus = newStatus;
   }
 
+  private callbackStatusText(): string {
+    return `Mount: ${this.mountCount} | Unmount: ${this.unmountCount} | Status: ${this.statusChangeCount} | Data: ${this.dataChangeCount}`;
+  }
+
+  private refreshCallbackStatus(): void {
+    const label = this.getSubView<LabelView>('fragmentCallbackStatus');
+    if (label) label.text = this.callbackStatusText();
+  }
+
   protected override getViews(): ViewStruct<ViewState>[] {
     return [
       VGroup([
         Label({ text: 'FragmentView Callback Demo' })
           .translation([0, 0]),
 
-        Label({ id: 'fragmentCallbackStatus', text: `Mount: ${this.mountCount} | Unmount: ${this.unmountCount} | Status: ${this.statusChangeCount} | Data: ${this.dataChangeCount}` })
+        Label({ id: 'fragmentCallbackStatus', text: this.callbackStatusText() })
           .translation([0, 60]),
 
         Label({ id: 'fragmentDataTitleStatus', text: `Fragment Title: ${String(this.callbackDemoContent.title ?? '')}` })

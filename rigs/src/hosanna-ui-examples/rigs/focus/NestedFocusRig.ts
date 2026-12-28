@@ -100,7 +100,7 @@ export class NestedFocusRigView extends BaseExampleScreenView<NestedFocusRigStat
             left: 'leftVgroup',
             up: 'sc-1'
           }),
-        this.makeScrollContainer('sc-2')
+        this.makeScrollContainer('sc-2').translation([0, 420])
       ]).onInputEvent((keyEvent) => {
         this.addLogging(keyEvent, 'Group');
         return true;
@@ -205,8 +205,8 @@ export class NestedFocusRigView extends BaseExampleScreenView<NestedFocusRigStat
         .canReceiveFocus(true)
         .isInitialFocus()
     ])
+      .size(800, 600)
       .clippingRect([0, 0, 800, 600])
-      .translation([900, 300])
   }
   makeChild(index: number): ViewStruct<ViewState> {
     return Group([

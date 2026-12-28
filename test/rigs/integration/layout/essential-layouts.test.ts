@@ -75,3 +75,18 @@ test('reports non-zero native and Hosanna measurement surfaces', async ({ hs }) 
   expect(measured.map(state => state.width)).toEqual([800, 800, 800]);
   expect(new Set(plain.map(state => state.width)).size).toBe(1);
 });
+
+test('keeps both nested scroll controls distinct and visible', async ({ hs }) => {
+  await openRig(hs, 'NestedFocusRig', 'va_1');
+  for (const id of ['va_1', 'va_2', 'va_3', 'hab_3', 'hagb_3', 'sc-1', 'sc-2', 'sc-1-scroll-up-button', 'sc-2-scroll-up-button']) {
+    expect(await hs.control.allById(id), id).toHaveLength(1);
+  }
+  const left = await hs.control.byId('sc-2-background').state();
+  const right = await hs.control.byId('sc-1-background').state();
+  expectPositiveBounds(left);
+  expectPositiveBounds(right);
+  if (left.x === undefined || left.width === undefined || right.x === undefined) {
+    throw new Error('Expected both scroll areas to report their horizontal bounds');
+  }
+  expect(left.x + left.width).toBeLessThanOrEqual(right.x);
+});
