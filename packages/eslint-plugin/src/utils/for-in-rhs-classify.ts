@@ -1,4 +1,5 @@
 import * as ts from 'typescript';
+import { typeHasAnyOrUnknown } from './binary-comparison-type-utils';
 
 /**
  * Mirrors hosanna-transpiler `classifyForInRhs` / `TypeUtils` for ESLint parity
@@ -14,7 +15,25 @@ function isStrictBooleanType(type: ts.Type | undefined): boolean {
   return !!type && ((type.flags & ts.TypeFlags.Boolean) !== 0 || (type.flags & ts.TypeFlags.BooleanLiteral) !== 0);
 }
 
-function classifyForInRhsType(checker: ts.TypeChecker, type: ts.Type): ForInRhsLintClass {
+function iteratesNodeFields(type: ts.Type, seen = new Set<ts.Type>()): boolean {
+  if (seen.has(type)) return false;
+  seen.add(type);
+  if (type.isIntersection() && type.types.some(part => iteratesNodeFields(part, seen))) return true;
+
+  const name = type.getSymbol()?.name;
+  const alias = type.aliasSymbol?.name;
+  if ((name && isSceneGraphNodeTypeLabel(name)) || (alias && isSceneGraphNodeTypeLabel(alias))) {
+    if (type.flags & ts.TypeFlags.Object && (type as ts.ObjectType).objectFlags & ts.ObjectFlags.Mapped) return false;
+    const value = type.getStringIndexType();
+    return value === undefined || typeHasAnyOrUnknown(value);
+  }
+
+  return type.getBaseTypes()?.some(base =>
+    base.getSymbol()?.name !== 'IBrsNode' && iteratesNodeFields(base, seen)
+  ) ?? false;
+}
+
+function classifyForInRhsType(type: ts.Type): ForInRhsLintClass {
   if (type.flags & ts.TypeFlags.Any || type.flags & ts.TypeFlags.Unknown) {
     return 'unsupported';
   }
@@ -27,7 +46,7 @@ function classifyForInRhsType(checker: ts.TypeChecker, type: ts.Type): ForInRhsL
     if (nonNullish.length === 0) {
       return 'unsupported';
     }
-    const parts = nonNullish.map(t => classifyForInRhsType(checker, t));
+    const parts = nonNullish.map(classifyForInRhsType);
     if (parts.some(p => p === 'unsupported')) {
       return 'unsupported';
     }
@@ -51,14 +70,11 @@ function classifyForInRhsType(checker: ts.TypeChecker, type: ts.Type): ForInRhsL
     return 'plain';
   }
 
-  const sym = type.getSymbol();
-  const symName = sym?.name ?? '';
-  const typeStr = checker.typeToString(type);
-  if (isSceneGraphNodeTypeLabel(symName) || isSceneGraphNodeTypeLabel(typeStr)) {
+  if (iteratesNodeFields(type)) {
     return 'sgnode';
   }
 
-  if (type.flags & ts.TypeFlags.Object) {
+  if (type.flags & ts.TypeFlags.Object || (type.isIntersection() && type.getStringIndexType())) {
     return 'plain';
   }
 
@@ -104,7 +120,7 @@ export function lintClassifyForInRhs(checker: ts.TypeChecker, type: ts.Type): Fo
     return 'unsupported';
   }
 
-  const detailed = classifyForInRhsType(checker, nonNull);
+  const detailed = classifyForInRhsType(nonNull);
   if (detailed === 'sgnode') {
     return 'sgnode';
   }

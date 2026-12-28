@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.3
+
+- Match HSC 2.4.0 on `for...in` loops. HS-1122 warns when the loop can iterate SceneGraph node fields.
+  A dictionary containing nodes iterates its keys, including when the dictionary has additional named properties.
+
 ## 2.1.2
 
 - Align async callback and iteration checks with HSC 2.3.0.
