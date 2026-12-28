@@ -5,7 +5,7 @@ tooling emulates Roku for development and testing. Preserve actual CLI selectors
 and API names such as `browser` and `__WEB__`. Check the license bundled with
 the compiler release you document. MPL-2.0 covers the compiler and 0BSD covers
 its emitted runtime and helpers in releases carrying those terms.
-The npm packages for HSC 2.3.0 include the Hosanna Compiler Binary License.
+The npm packages for HSC 2.4.0 include the Hosanna Compiler Binary License.
 The generated runtime and Hosanna fragments retain their 0BSD terms.
 Source links for this release require repository access.
 Tools 5.1.1 and newer resolve the compiler from npm

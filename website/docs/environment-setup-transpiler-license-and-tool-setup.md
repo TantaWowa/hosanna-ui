@@ -11,7 +11,7 @@ Install the Hosanna compiler from public npm as
 [`@tantawowa/hsc`](https://www.npmjs.com/package/@tantawowa/hsc). It is free to
 download and run without a license key or machine activation. To inspect
 the implementation, use the [matching source revision](./tools-compiler-internals.md#find-the-matching-source)
-if you have repository access. HSC 2.3.0 includes the Hosanna Compiler
+if you have repository access. HSC 2.4.0 includes the Hosanna Compiler
 Binary License. See the [licensing FAQ](./the-basics-pricing-and-licensing.md)
 for the separate terms covering generated code.
 
@@ -31,7 +31,7 @@ and pin the version npm resolves. If your project already has a lockfile,
 use `npm ci` to restore its versions.
 
 ```bash
-npm install --save-dev --save-exact --include=optional @tantawowa/hsc@2.3.0
+npm install --save-dev --save-exact --include=optional @tantawowa/hsc@2.4.0
 npx hsc --version
 ```
 

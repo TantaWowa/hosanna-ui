@@ -49,6 +49,13 @@ Do not add `@node` or `@taskNode` entry points to a code-mode project. Those exp
 
 ## Compatibility Rules
 
+Rebuild the host and its libraries together with HSC 2.4.0. Explicit
+receivers and registered method tables require core ABI 2. Each scope
+needs one matching `hs_bridge_core.brs`. An older library can initialize
+successfully and still fail when it registers a zero-argument callback
+such as `cancellationToken.onCancel`. Exercise the callback after loading
+the library. See [method receivers](./tools-compiler-language.md#method-receivers).
+
 - Treat the emitted BrightScript API and initializer name as versioned consumer contracts.
 - Validate the library in a plain non-Hosanna consumer as well as a Hosanna app.
 - Test main-thread and task-thread initialization independently; each has its own scope.

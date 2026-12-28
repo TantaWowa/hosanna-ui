@@ -14,7 +14,7 @@ instructions for your project, then [start the app](#start-the-app).
 
 ### Existing Hosanna app
 
-If you already have a Hosanna Tools 5.4.1 starter, run this command
+If you already have a Hosanna Tools 5.4.2 starter, run this command
 in the folder containing `package.json`.
 
 ```bash
@@ -29,7 +29,7 @@ From the directory where you keep your projects, create a starter.
 `--no-install` lets npm install the starter and SolidJS together.
 
 ```bash
-npx --yes --package @tantawowa/hosanna-tools@5.4.1 hst template:create my-app --no-install
+npx --yes --package @tantawowa/hosanna-tools@5.4.2 hst template:create my-app --no-install
 cd my-app
 npm install --save-dev --save-exact @tantawowa/hosanna-solid@0.1.1
 ```
