@@ -18,7 +18,7 @@ fixture="$PWD/test/solid-consumer"
 proof=$(mktemp -d)
 npm pack ./packages/tools/__tests__/solid-extension --pack-destination "$proof"
 cd "$proof"
-npx --yes --package @tantawowa/hosanna-tools@5.4.1 hst template:create "$proof/consumer" --template app --no-install --no-git
+npx --yes --package @tantawowa/hosanna-tools@5.4.2 hst template:create "$proof/consumer" --template app --no-install --no-git
 cd "$proof/consumer"
 npm install --save-dev --save-exact @tantawowa/hosanna-solid@0.1.1 ../example-meter-1.0.0.tgz
 ```
