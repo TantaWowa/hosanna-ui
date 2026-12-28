@@ -5,6 +5,7 @@ development and testing. Older entries record targets that have since been retir
 
 ## 5.4.2
 
+- All five starters install ESLint plugin 2.1.3 so node dictionary checks match HSC.
 - The app, MVVM, game and component library starters now install HSC 2.4.0.
   Rebuild a host app and its code libraries together when upgrading to this
   compiler. Existing projects keep their current compiler until you update it.
