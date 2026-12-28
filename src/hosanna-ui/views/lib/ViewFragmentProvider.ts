@@ -1,4 +1,4 @@
-import { interruptedPosterUri, restorePosterUri } from '../../lib/PosterRecovery';
+import { capturePosterForSuspend, resumePoster } from '../../lib/PosterRecovery';
 import { applyFragmentFocusStyle, applyFragmentItemFocusStyle, applyFragmentRowFocusStyle, compileFragmentFocusStyle, statusOverridesFragmentFocusStyle } from '../../lib/FragmentFocusStyle';
 import { applyEffectStyle } from '../../lib/EffectStyle';
 import { IHosannaDevice } from '@hs-src/hosanna-bridge-core/api';
@@ -320,15 +320,13 @@ export class ViewFragmentProvider implements IViewFragmentProvider {
   suspendLoadingPosters(): void {
     for (const key in this.inUseFragmentById) {
       const fragment = this.inUseFragmentById[key];
-      if (!fragment.view.visible || !fragment.posterResetEntries) continue;
+      if (!fragment.view.visible || !fragment.posterResetEntries || fragment.suspendedPosters) continue;
       for (const entry of fragment.posterResetEntries) {
-        const poster = entry.poster as ISGNPoster;
-        const uri = interruptedPosterUri(poster);
-        if (!uri) continue;
-        // Separate the two URI writes across the actual Roku suspension.
+        const pending = capturePosterForSuspend(entry.poster as ISGNPoster);
+        if (!pending) continue;
         if (!fragment.suspendedPosters) fragment.suspendedPosters = [];
-        fragment.suspendedPosters.push({ poster, uri });
-        poster.uri = '';
+        fragment.suspendedPosters.push(pending);
+        if (pending.restart) pending.poster.uri = '';
       }
     }
   }
@@ -341,7 +339,7 @@ export class ViewFragmentProvider implements IViewFragmentProvider {
       fragment.suspendedPosters = undefined;
       if (!fragment.view.visible) continue;
       for (const request of pending) {
-        restorePosterUri(request.poster, request.uri);
+        resumePoster(request);
       }
     }
   }
