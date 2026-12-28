@@ -37,6 +37,9 @@ The Hosanna compiler lowers TypeScript closures to BrightScript associative arra
 
 - Do not assign a closure onto an object property when that closure captures the same object (`obj.fn = () => obj.x`). That creates an immediate `obj -> closure -> obj` cycle.
 - Do not use instance class-field arrow functions that capture `this` (`private onSelect = () => { this.open(); }`) unless the class explicitly clears `this.onSelect = undefined` in `release()`, `onUnmount()`, or `dispose()`. Prefer regular class methods.
+- Keep `getViews()` declarative. Start delayed work when the view mounts or from an event. Keep a single handle per operation, cancel the previous handle on restart and clear timers and intervals on teardown.
+- For a control that belongs to the declaration, call a prototype method from the handler, for example `.onClick(() => this.refresh())`. Passing `this.refresh` directly loses its JavaScript receiver when the control calls it as a detached function.
+- Register named fragment functions at app startup. A pooled fragment can retain the original function even after its provider entry is replaced. Read the current owner from the callback host each time or use fragment data directly.
 - Annotate hot view methods such as `getViews()` with `@reuseClosures` when supported so the compiler reuses per-view closure slots (`__hsClosureSlots`) and double-buffered render arenas (`__hsRenderArena`) across re-renders instead of allocating fresh closure shells on every update.
 - `BaseView.release()` and `onWillReuse()` wipe captured scope variables and contexts via `releaseViewClosures()`, and `MemoryPressureResponder` drains the runtime closure shell pool via `drainClosurePool()` on memory pressure.
 
@@ -74,6 +77,7 @@ All rules below are enabled in `@tantawowa/hosanna-eslint-plugin`'s `recommended
 | `@hosanna-eslint/weakmap-converted-to-map` (`HS-1128`) | `warn` | `WeakMap` and `WeakSet` usage on Roku, which compiles to strong collections |
 | `@hosanna-eslint/no-self-capturing-closure-property` | `error` | Assigning a closure to `obj.prop` or an object literal when the closure captures `obj` |
 | `@hosanna-eslint/no-self-capturing-class-field-arrow` | `error` | Instance class-field arrow functions capturing `this` without teardown clearing |
+| `@hosanna-eslint/no-view-capture-in-fragment-callback` | `error` | Named handlers that retain a view through the fragment provider |
 | `@hosanna-eslint/require-sg-observer-cleanup` | `warn` | `observeField` / `observeFieldScoped` / `observeFieldScopedEx` without matching `unobserveField*` in the same class or module |
 | `@hosanna-eslint/subscription-cleanup` | `warn` | `NotificationCenter` and `CollectionViewDataSource` subscriptions without reachable lifecycle cleanup |
 | `@hosanna-eslint/no-fresh-callback-in-unsubscribe` | `error` | Creating a fresh arrow or `.bind()` inside `unsubscribe()` or `removeOnDataSourceChanged()` |

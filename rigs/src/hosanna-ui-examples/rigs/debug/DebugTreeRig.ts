@@ -73,20 +73,20 @@ export class DebugTreeRigView extends BaseExampleScreenView<DebugTreeRigState> {
     return globalAA?.app ?? globalAA?.__hs_container?.app;
   }
 
-  private onPrintHSTree = () => {
+  private onPrintHSTree(): void {
     const app = this.getApp();
     printHSTree(app, { full: true });
-  };
+  }
 
-  private onPrintSGTree = () => {
+  private onPrintSGTree(): void {
     const app = this.getApp();
     printSGTree(app, { full: true });
-  };
+  }
 
-  private onPrintCVTree = () => {
+  private onPrintCVTree(): void {
     const app = this.getApp();
     printCVTree(undefined, app, { full: true });
-  };
+  }
 
   protected override getViews(): ViewStruct<ViewState>[] {
     return [
@@ -94,9 +94,9 @@ export class DebugTreeRigView extends BaseExampleScreenView<DebugTreeRigState> {
         Label({ text: 'Debug Tree Rig — print HSTree, SGTree, CVTree', color: '#ffffff' }).height(40),
         Spacer({ height: 16 }),
         HGroup([
-          Button({ text: 'printHSTree' }).width(200).height(48).onClick(this.onPrintHSTree),
-          Button({ text: 'printSGTree' }).width(200).height(48).onClick(this.onPrintSGTree),
-          Button({ text: 'printCVTree' }).width(200).height(48).onClick(this.onPrintCVTree),
+          Button({ text: 'printHSTree' }).width(200).height(48).onClick(() => this.onPrintHSTree()),
+          Button({ text: 'printSGTree' }).width(200).height(48).onClick(() => this.onPrintSGTree()),
+          Button({ text: 'printCVTree' }).width(200).height(48).onClick(() => this.onPrintCVTree()),
         ]).itemSpacing(16),
         Spacer({ height: 24 }),
         Label({ text: 'CollectionView 1 (id: debugTreeCV1):', color: '#aaaaaa' }).height(28),

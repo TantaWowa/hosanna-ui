@@ -199,7 +199,7 @@ export class AdvanceedAnimationRigView extends BaseExampleScreenView<AdvanceedAn
           }),
 
           Button({
-            id: 'animateToButton',
+            id: 'animateToButton4',
             text: 'AnimateTo',
             width: 300,
             height: 50,

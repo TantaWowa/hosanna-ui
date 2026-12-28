@@ -567,6 +567,26 @@ Rows reference registered callbacks by name:
 
 `VariableCellWidthRig.ts` uses this registered-callback style.
 
+### Row layout effects
+
+For custom effects on base and horizontal row layouts, the next SDK after
+2.7.0 adds `layout.onRowCellsPositioned(virtualX, cellY)`. The first value is
+the horizontal offset the layout actually used, including when the incoming
+event omits that offset. The second is the top of the cells below the row
+header. The existing `onRowRenderFinish(event)` still receives one argument.
+
+Capture just the effect’s renderer. Reading the layout from a callback
+stored on that layout would create a reference cycle. Use the layout passed
+to the release callback to return the renderer to the pool.
+
+```ts
+layout.onRowCellsPositioned = (virtualX, cellY) => {
+  overlay.translation = [0, cellY];
+  overlay.visible = virtualX > 0;
+};
+layout.onReleaseFinish = released => released.nodePool.release(overlay);
+```
+
 ### Function-Pointer Callbacks
 
 Function-pointer callbacks keep behavior close to the view class and avoid string registration. Prefer this style for TypeScript-authored rows.

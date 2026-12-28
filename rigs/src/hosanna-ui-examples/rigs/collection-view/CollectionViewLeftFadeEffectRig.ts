@@ -8,7 +8,7 @@ import { view, state } from '@hs-src/hosanna-ui/lib/decorators';
 import { ViewState, ViewStruct } from '@hs-src/hosanna-ui/views/lib/view-api';
 import { CollectionView } from '@hs-src/hosanna-list/CollectionView';
 import { CollectionViewDataSource } from '@hs-src/hosanna-list/CollectionViewDataSource';
-import { IBaseCollectionViewRow, ICollectionViewDataSourceRow, IRowCallbacksProvider, RenderEvent, RowCallbackType } from '@hs-src/hosanna-list/CollectionViewAPI';
+import { IBaseCollectionViewRow, ICollectionViewDataSourceRow, IRowCallbacksProvider, RowCallbackType } from '@hs-src/hosanna-list/CollectionViewAPI';
 import { VGroup } from '@hs-src/hosanna-ui/views/groups/VGroup';
 import { Label } from '@hs-src/hosanna-ui/views/primitives/Label';
 import { BaseExampleScreenView } from '../BaseExampleScreen';
@@ -123,20 +123,17 @@ export class CollectionViewLeftFadeEffectRigView extends BaseExampleScreenView<C
         })
         row.overlaysContainer.appendChild(rectangle);
 
-        const overlay = {
-          renderer: rectangle,
-          xOffset: 0,
-          yOffset: row.headerHeight,
+        rowLayout.onRowCellsPositioned = (virtualX, cellY) => {
+          rectangle.translation = [0, cellY];
+          const width = rectangle.width;
+          const progress = width > 0 ? Math.max(0, (virtualX - width) / width) : 0;
+          rectangle.opacity = Math.min(progress, 1) * 0.8;
         };
 
-        rowLayout.onRowRenderFinish = function (event: RenderEvent) {
-          const renderer = overlay.renderer as ISGNRectangle;
-          renderer.translation = [overlay.xOffset, overlay.yOffset + (event.position ?? 0)];
-          renderer.opacity = Math.min(((event.virtualX ?? rowLayout.virtualPosition) - renderer.width) / renderer.width * 0.8, 0.8);
-        };
-
+        const rowId = row.id;
+        const contentId = content.id;
         rowLayout.onReleaseFinish = function (layout: BaseCollectionViewLayout) {
-          console.info(`[Callback] Releasing left fade effect for row ${row.id}, ${content.id}`);
+          console.info(`[Callback] Releasing left fade effect for row ${rowId}, ${contentId}`);
           layout.nodePool.release(rectangle);
         };
       }

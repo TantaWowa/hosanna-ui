@@ -160,6 +160,12 @@ one input does not prove every brand contains it. Without declared inputs, the
 legacy default is `assets/meta/app.config.json`. Arbitrary config files are not
 added to the search.
 
+When a style needs runtime function pointers, declare the key and its
+`$extends` in the owning JSON config. Before the first lookup, merge only
+the callbacks with `appConfig.updateBranch('cells.card', { callbacks })`.
+The linter can check the declared path. It cannot prove that a runtime-only
+registration runs before every use.
+
 Use an explicit input in a per-file ESLint block when the source's owning build
 is known. This overrides automatic selection and catches a key that exists in
 another brand but is absent from the specified config:
@@ -425,7 +431,32 @@ and are skipped. Dynamic focus values and custom focus handlers are skipped.
 No conclusion is drawn about cross-owner contracts or generated IDs whose
 runtime parent prefix is unavailable.
 
-## Duplicate sibling view IDs: `no-duplicate-sibling-id`
+## Named fragment callbacks and `no-view-capture-in-fragment-callback`
+
+A provider can outlive a screen. Each pooled fragment can also keep the
+callback it resolved when it was created. Clearing a screen field or
+registering a replacement leaves those earlier references alive.
+
+The typed check flags a view captured by a handler passed to the Hosanna
+provider, including inline arrows, local constant callbacks and binding a
+method to the view. A same-named method on an unrelated API is outside the
+check. The rule needs TypeScript type information.
+
+Register handlers once during app setup. Use the current host, fragment
+and data at invocation time. A property function without a host can read
+its input or resolve an app service.
+
+```ts
+provider.registerViewFragmentCallback<ViewFragmentCallbackHandler>(
+  ViewFragmentCallbackType.OnDataChange,
+  'updateCard',
+  (_host, fragment, data) => {
+    fragment.viewsById.title.text = data.title;
+  },
+);
+```
+
+## View IDs and `no-duplicate-sibling-id`
 
 Flagged:
 
@@ -457,15 +488,17 @@ class DialogView extends BaseView {
 }
 ```
 
-Sibling views in the same container child array or `getViews()` return array
-must have unique IDs. When two siblings share an ID, the second entry overwrites
-the first in `subViews` tracking and orphans the earlier SceneGraph node on
-teardown.
+Hosanna flattens each `getViews()` result into one ID lookup. Two groups
+in the same declaration that each contain `Label({ id: 'title' })` collide.
+The later declaration replaces the earlier lookup entry. Separate component
+instances can each declare a private `title` inside their own `getViews()`.
 
-The rule checks static string IDs set through `{ id: '...' }`, fluent
-`.id('...')`, or mixed forms. Mutually exclusive conditional or ternary branches
-sharing an ID, nested non-sibling subtrees, distinct sibling IDs, and dynamic
-IDs (variables or template expressions) are allowed.
+The typed rule checks static string IDs in state objects and `.id('...')`
+calls, including nested child arrays and fluent `.children(...)` calls.
+Mutually exclusive branches can use the same ID. When a helper builds
+multiple groups dynamically, give each instance a stable prefix such as
+`` `${rowId}-title` `` and use it consistently for focus and lookup. The
+rule cannot resolve arbitrary computed IDs.
 
 ## Batched item updates: `batch-data-source-updates` (warning)
 

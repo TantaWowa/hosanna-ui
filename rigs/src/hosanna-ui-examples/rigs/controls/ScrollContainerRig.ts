@@ -30,21 +30,6 @@ export interface ScrollContainerRigState extends ViewState { }
 
 @view('ScrollContainerRig')
 export class ScrollContainerRigView extends BaseExampleScreenView<ScrollContainerRigState> {
-  private touchProofAtBottom = false;
-
-  private advanceTouchProof = (): void => {
-    const scrollContainer = this.getSubView<ScrollContainerView>('scroll-container', true);
-    if (!scrollContainer) {
-      return;
-    }
-    if (this.touchProofAtBottom) {
-      scrollContainer.reset();
-    } else {
-      scrollContainer.scrollToBottom();
-    }
-    this.touchProofAtBottom = !this.touchProofAtBottom;
-  };
-
   protected override getViews(): ViewStruct<ViewState>[] {
     const contentWidth = 1200;
     const narrowWidth = 300;

@@ -19,6 +19,9 @@ import {
 import { DeviceRegistry } from '@hs-src/hosanna-bridge-targets/common/device/DeviceRegistry';
 import { ISpecificViewFragmentCallbackHandler, ViewFragmentCallbackHandler, ViewFragmentCallbackType } from '@hs-src/hosanna-ui/views/lib/AppConfig';
 import { IViewFragmentProvider } from '@hs-src/hosanna-ui/views/lib/ViewFragmentProvider';
+import { FragmentLayoutCacheRigView } from './rigs/views/FragmentLayoutCacheRig';
+import { FragmentShapeFocusRigView } from './rigs/views/FragmentShapeFocusRig';
+import { FragmentViewRigView } from './rigs/views/FragmentViewRig';
 import { adjustFragmentLayout } from './rigs/collection-view/viewFragmentCallbacks';
 import { ISGNLabel, ISGNRectangle } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { BaseCell } from '@hs-src/hosanna-list/BaseCell';
@@ -158,6 +161,9 @@ export function configureIOCContainer() {
 
 function registerViewFragmentCallbacks() {
   const viewFragmentProvider = AppUtils.resolve<IViewFragmentProvider>('viewFragmentProvider');
+  FragmentLayoutCacheRigView.registerCallbacks(viewFragmentProvider);
+  FragmentShapeFocusRigView.registerCallbacks(viewFragmentProvider);
+  FragmentViewRigView.registerCallbacks(viewFragmentProvider);
   viewFragmentProvider.registerViewFragmentCallback<ViewFragmentCallbackHandler>(ViewFragmentCallbackType.OnMount, 'logMountEvent', (host, fragment, data, status) => {
     console.info(`Fragment ${fragment.id} mounted with data:`, data);
   });

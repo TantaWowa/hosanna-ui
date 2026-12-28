@@ -25,7 +25,7 @@ vi.mock('@hs-src/hosanna-bridge-lib/decorators', () => ({
 
 import { describe, it, beforeEach, beforeAll, expect } from 'vitest';
 import { BaseCollectionViewLayout } from './BaseCollectionViewLayout';
-import { CollectionViewReadingDirection, CollectionViewRowFocusStrategy, IBaseCollectionViewRow, ICollectionViewCell, RenderEvent } from './CollectionViewAPI';
+import { CollectionViewReadingDirection, CollectionViewRowFocusStrategy, IBaseCollectionViewRow, ICollectionViewCell, RenderEvent, RenderEventReason } from './CollectionViewAPI';
 import { DynamicCell } from './DynamicCell';
 import { RowState } from './CollectionViewAPI';
 import { ViewStatus } from '@hs-src/hosanna-ui/hosanna-api';
@@ -423,6 +423,27 @@ describe('BaseCollectionViewLayout', () => {
   });
 
   describe('render', () => {
+    it('positions effects without changing the event or arity of existing row callbacks', () => {
+      const positioned = vi.fn();
+      const finish = vi.fn();
+      layout.onRowCellsPositioned = positioned;
+      layout.onRowRenderFinish = finish;
+      layout.virtualPosition = 48;
+      layout.row.headerHeight = 12;
+      const event: RenderEvent = Object.freeze({ delta: 0, isForced: false, reason: RenderEventReason.None, position: 10 });
+      layout.render(event);
+      expect(positioned).toHaveBeenCalledExactlyOnceWith(48, 22);
+      expect(finish).toHaveBeenCalledExactlyOnceWith(event);
+      expect(finish.mock.calls[0][0]).toBe(event);
+      const reset = { ...event, virtualX: 0, position: 0 };
+      layout.render(reset);
+      expect(positioned).toHaveBeenLastCalledWith(0, 12);
+      expect(finish).toHaveBeenLastCalledWith(reset);
+      layout.onWillRelease();
+      expect(layout.onRowCellsPositioned).toBeUndefined();
+      expect(layout.onRowRenderFinish).toBeUndefined();
+    });
+
     beforeEach(() => {
       cell1 = createMockCell();
       cell2 = createMockCell();
