@@ -11,7 +11,7 @@ Start from a clean application checkout. Save any local framework edits before
 replacing an SDK directory.
 
 ```sh
-npm install --ignore-scripts --save-dev --save-exact --include=optional @tantawowa/hosanna-ui@2.7.0 @tantawowa/hosanna-tools@5.4.1 @tantawowa/hosanna-eslint-plugin@2.1.2 @tantawowa/hsc@2.3.0
+npm install --ignore-scripts --save-dev --save-exact --include=optional @tantawowa/hosanna-ui@2.7.0 @tantawowa/hosanna-tools@5.4.2 @tantawowa/hosanna-eslint-plugin@2.1.3 @tantawowa/hsc@2.4.0
 npx hst sdk:migrate --replace-existing
 ```
 
@@ -55,6 +55,16 @@ build and native Roku build commands.
 
 HST resolves the declared `@tantawowa/hsc` package. Check the compiler terms
 shipped with that version when upgrading.
+
+## Rebuild Roku code libraries with HSC 2.4.0
+
+Build the host app and its code libraries with the same compiler. Libraries
+using explicit receivers or registered method tables require core ABI 2.
+Include one matching `hs_bridge_core.brs` in every scope that uses them.
+
+Exercise a saved callback after the library initializes. A library built
+with an older compiler can load successfully and then fail when it borrows
+a zero-argument callback that relies on an implicit receiver.
 
 ## Subsequent installs and upgrades
 

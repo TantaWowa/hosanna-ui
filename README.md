@@ -25,7 +25,7 @@ The framework is distributed through npm under Apache-2.0. Run these commands
 in your application to install the toolchain and prepare the SDK source links.
 
 ```sh
-npm install --save-dev --save-exact --include=optional @tantawowa/hosanna-ui@2.7.0 @tantawowa/hosanna-tools@5.4.1 @tantawowa/hosanna-eslint-plugin@2.1.2 @tantawowa/hsc@2.3.0
+npm install --save-dev --save-exact --include=optional @tantawowa/hosanna-ui@2.7.0 @tantawowa/hosanna-tools@5.4.2 @tantawowa/hosanna-eslint-plugin@2.1.3 @tantawowa/hsc@2.4.0
 npx hst sdk:install
 npx hsc --version
 ```
@@ -49,6 +49,7 @@ No compiler license key is required. The compiler has its own release cycle
 and license. Check the terms shipped with your installed version of `@tantawowa/hsc`.
 
 Existing applications use the [npm migration guide](docs/npm-migration.md).
+With HSC 2.4.0, rebuild the Roku host and its code libraries together for core ABI 2.
 
 ## Requirements
 
