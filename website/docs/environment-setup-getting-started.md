@@ -58,7 +58,7 @@ npx --yes --package @tantawowa/hosanna-tools@5.4.2 hst template:create my-app
 cd my-app
 ```
 
-Tools installs Hosanna UI 2.7.0, the ESLint plugin 2.1.2 and HSC 2.4.0.
+Tools installs Hosanna UI 2.7.0, the ESLint plugin 2.1.3 and HSC 2.4.0.
 The starter's `setup` script links the SDK and generates the TypeScript
 contracts. Use `--no-install` to edit dependencies before running `npm install`
 and `npm run setup` yourself.

@@ -27,11 +27,11 @@ in `hosanna.json` for the generator.
 
 Choose the releases to adopt, then save exact versions in the application.
 For a hosted Solid screen, [upgrade the extension and its peers together](./solid-migration.md#add-one-screen-to-an-existing-hosanna-app).
-For other apps, these commands select SDK 2.7.0, Tools 5.4.2, ESLint plugin 2.1.2
+For other apps, these commands select SDK 2.7.0, Tools 5.4.2, ESLint plugin 2.1.3
 and compiler 2.4.0.
 
 ```bash
-npm install --save-dev --save-exact --include=optional @tantawowa/hosanna-ui@2.7.0 @tantawowa/hosanna-tools@5.4.2 @tantawowa/hosanna-eslint-plugin@2.1.2 @tantawowa/hsc@2.4.0
+npm install --save-dev --save-exact --include=optional @tantawowa/hosanna-ui@2.7.0 @tantawowa/hosanna-tools@5.4.2 @tantawowa/hosanna-eslint-plugin@2.1.3 @tantawowa/hsc@2.4.0
 npx hst sdk:install
 npx hst doctor
 npm ls @tantawowa/hosanna-ui @tantawowa/hosanna-tools @tantawowa/hosanna-eslint-plugin @tantawowa/hsc

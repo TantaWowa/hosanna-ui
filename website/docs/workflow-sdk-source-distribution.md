@@ -30,7 +30,7 @@ npm ls @tantawowa/hosanna-ui @tantawowa/hosanna-tools @tantawowa/hsc
 Run these commands from the application root. The framework must be declared and installed in that application. To add the npm packages to an app without an existing SDK installation:
 
 ```bash
-npm install --save-dev --save-exact @tantawowa/hosanna-ui@2.7.0 @tantawowa/hosanna-tools@5.4.2 @tantawowa/hosanna-eslint-plugin@2.1.2 @tantawowa/hsc@2.4.0
+npm install --save-dev --save-exact @tantawowa/hosanna-ui@2.7.0 @tantawowa/hosanna-tools@5.4.2 @tantawowa/hosanna-eslint-plugin@2.1.3 @tantawowa/hsc@2.4.0
 npx hst sdk:install
 ```
 
@@ -45,7 +45,7 @@ Commit `package.json` and `package-lock.json`. Keep `node_modules/`, `hosanna-ui
 Start from a clean application checkout and save any local framework changes. Review application-specific scripts and any `file:` dependencies pointing into an old sibling checkout; those dependencies must resolve for the prerequisite npm install to succeed. Install the new packages without running old lifecycle scripts, then migrate:
 
 ```bash
-npm install --ignore-scripts --save-dev --save-exact @tantawowa/hosanna-ui@2.7.0 @tantawowa/hosanna-tools@5.4.2 @tantawowa/hosanna-eslint-plugin@2.1.2 @tantawowa/hsc@2.4.0
+npm install --ignore-scripts --save-dev --save-exact @tantawowa/hosanna-ui@2.7.0 @tantawowa/hosanna-tools@5.4.2 @tantawowa/hosanna-eslint-plugin@2.1.3 @tantawowa/hsc@2.4.0
 npx hst sdk:migrate --replace-existing
 ```
 
