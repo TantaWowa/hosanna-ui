@@ -1,62 +1,29 @@
-import { describe, it } from 'vitest';
-import { RuleTester } from 'eslint';
-import parser from '@typescript-eslint/parser';
-import rule from './no-for-in-unsupported-rhs';
-import { join } from 'path';
+import { describe, expect, it } from 'vitest';
+import { lintForIn } from '../__test__/for-in-rhs-linter';
 
-const ruleTester = new RuleTester({
-  languageOptions: { ecmaVersion: 2020, sourceType: 'module', parser },
-});
-
-const typeAwareRuleTester = new RuleTester({
-  languageOptions: {
-    ecmaVersion: 2020,
-    sourceType: 'module',
-    parser,
-    parserOptions: {
-      projectService: true,
-      tsconfigRootDir: join(__dirname, '../..'),
-    },
-  },
-});
-
-describe('no-for-in-unsupported-rhs', () => {
-  it('should no-op without type info', () => {
-    ruleTester.run('no-for-in-unsupported-rhs', rule, {
-      valid: [
-        'for (const k in obj) {}',
-        'for (const k in unknownVar) {}',
-      ],
-      invalid: [],
-    });
+describe('no-for-in-unsupported-rhs (HS-1123)', () => {
+  it('does nothing without type information', () => {
+    expect(lintForIn('declare const values: Map<string, number>; for (const k in values) {}', false)).toEqual([]);
   });
 
-  describe('type-aware (HS-1123)', () => {
-    it('should warn for-in over Map', () => {
-      typeAwareRuleTester.run('no-for-in-unsupported-rhs', rule, {
-        valid: [],
-        invalid: [
-          {
-            code: `
-              declare const m: Map<string, number>;
-              for (const k in m) {}
-            `,
-            errors: [{ messageId: 'forInRhsUnsupportedType' }],
-          },
-        ],
-      });
-    });
+  it('warns on Map and Set iteration even when the entries are nodes', () => {
+    expect(lintForIn(`
+      interface ISGNPoster { uri: string }
+      declare const posters: Map<string, ISGNPoster>;
+      declare const keys: Set<string>;
+      for (const k in posters) {}
+      for (const k in keys) {}
+    `)).toEqual([5, 6].map(line => ['forInRhsUnsupportedType', line, 1]));
+  });
 
-    it('should not warn for-in over a plain record', () => {
-      typeAwareRuleTester.run('no-for-in-unsupported-rhs', rule, {
-        valid: [
-          `
-            declare const o: Record<string, unknown>;
-            for (const k in o) {}
-          `,
-        ],
-        invalid: [],
-      });
-    });
+  it('accepts plain records and node dictionaries with additional named properties', () => {
+    expect(lintForIn(`
+      interface ISGNPoster { uri: string }
+      type Posters = Record<string, ISGNPoster> & { first: ISGNPoster };
+      declare const posters: Posters;
+      declare const data: Record<string, unknown>;
+      for (const k in posters) {}
+      for (const k in data) {}
+    `)).toEqual([]);
   });
 });
