@@ -633,6 +633,14 @@ describe('BaseCollectionViewLayout', () => {
       expect(layout.row.getPhysicalHorizontalDirection(1)).toBe(1);
     });
 
+    it('normalizes a legacy multiplier outside the supported directions', () => {
+      const row = { ...mockRow, horizontalDirectionMultiplier: 0 };
+      layout.assignRow(row);
+      expect(layout.row.horizontalDirectionMultiplier).toBe(1);
+      layout.refreshHorizontalReadingDirection(CollectionViewReadingDirection.RightToLeft);
+      expect(layout.row.horizontalDirectionMultiplier).toBe(-1);
+    });
+
     it('normalizes legacy RTL rows without adding the new conversion members', () => {
       const row = {
         ...mockRow,

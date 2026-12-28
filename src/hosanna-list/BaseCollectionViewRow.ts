@@ -105,7 +105,7 @@ export class BaseCollectionViewRow<T extends BaseCollectionViewLayout> implement
   readingDirection = CollectionViewReadingDirection.LeftToRight;
 
   /** Cached direction conversion: 1 for LTR and -1 for RTL. */
-  horizontalDirectionMultiplier = 1;
+  horizontalDirectionMultiplier: 1 | -1 = 1;
 
   /** The width of the floating focus area for this row. */
   floatingFocusAreaWidth = 1920;
