@@ -23,7 +23,7 @@ default is `app`. Creation installs npm dependencies and runs the selected
 starter's `setup` script. Use `--no-install` to inspect the files first and
 `--no-git` to omit Git initialization. Existing directories are never overwritten.
 Read the generated README for browser, device, library and IDE commands. Tools
-5.4.2 pins UI 2.7.0, the ESLint plugin 2.1.2 and HSC 2.4.0 in the app.
+5.4.2 pins UI 2.7.0, the ESLint plugin 2.1.3 and HSC 2.4.0 in the app.
 For a hosted TSX screen, follow the [SolidJS setup](../website/docs/solid-install.md). See the
 [app setup guide](../website/docs/environment-setup-getting-started.md) for
 installation instructions.

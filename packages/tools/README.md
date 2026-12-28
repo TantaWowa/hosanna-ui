@@ -47,7 +47,7 @@ to stage a separate developer package.
 The framework is an npm dependency. Install it with the tools in each app:
 
 ```bash
-npm install --save-dev --save-exact @tantawowa/hosanna-tools@5.4.2 @tantawowa/hosanna-ui@2.7.0 @tantawowa/hosanna-eslint-plugin@2.1.2 @tantawowa/hsc@2.4.0
+npm install --save-dev --save-exact @tantawowa/hosanna-tools@5.4.2 @tantawowa/hosanna-ui@2.7.0 @tantawowa/hosanna-eslint-plugin@2.1.3 @tantawowa/hsc@2.4.0
 npx hst sdk:install
 ```
 
@@ -72,7 +72,7 @@ with `--ignore-scripts` first so old install hooks cannot run removed commands,
 then run:
 
 ```bash
-npm install --ignore-scripts --save-dev --save-exact @tantawowa/hosanna-tools@5.4.2 @tantawowa/hosanna-ui@2.7.0 @tantawowa/hosanna-eslint-plugin@2.1.2 @tantawowa/hsc@2.4.0
+npm install --ignore-scripts --save-dev --save-exact @tantawowa/hosanna-tools@5.4.2 @tantawowa/hosanna-ui@2.7.0 @tantawowa/hosanna-eslint-plugin@2.1.3 @tantawowa/hsc@2.4.0
 npx hst sdk:migrate --replace-existing
 ```
 
