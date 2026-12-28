@@ -252,6 +252,42 @@ describe('ViewFragmentProvider Tests', () => {
       for (const item of untouched) expect(item.writes).toEqual([]);
     });
 
+    it('refreshes the failed bitmap once per resume without retrying the failed image', () => {
+      const { poster, writes } = acquire(undefined, 'failed');
+      const fallback = 'pkg:/missing.png';
+      let bitmap = fallback;
+      const changes: string[] = [];
+      Object.defineProperty(poster, 'failedBitmapUri', {
+        get: () => bitmap,
+        set: (value: string) => { changes.push(value); bitmap = value; },
+      });
+      for (let cycle = 0; cycle < 2; cycle++) {
+        viewProvider.suspendLoadingPosters();
+        viewProvider.suspendLoadingPosters();
+        viewProvider.resumeLoadingPosters();
+        viewProvider.resumeLoadingPosters();
+        expect(changes.splice(0)).toEqual(['', fallback]);
+        expect(writes).toEqual([]);
+      }
+    });
+
+    it('leaves replacement artwork and hidden or ready fragments alone', () => {
+      const replaced = acquire(undefined, 'failed');
+      const hidden = acquire(undefined, 'failed');
+      const ready = acquire(undefined, 'ready');
+      const rebound = acquire(undefined, 'failed');
+      const setBitmap = vi.fn();
+      for (const { poster } of [replaced, hidden, ready, rebound]) {
+        Object.defineProperty(poster, 'failedBitmapUri', { get: () => 'pkg:/missing.png', set: setBitmap });
+      }
+      viewProvider.suspendLoadingPosters();
+      replaced.poster.uri = 'https://example.org/replacement.jpg';
+      hidden.fragment.view.visible = false;
+      applyDataMap(rebound.fragment, { imageUrl: rebound.poster.uri });
+      viewProvider.resumeLoadingPosters();
+      expect(setBitmap).not.toHaveBeenCalled();
+    });
+
     it('drops pending artwork on release, rebinding, replacement or hiding', () => {
       const recycled = acquire();
       const rebound = acquire();

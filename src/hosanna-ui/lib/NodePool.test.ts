@@ -124,6 +124,67 @@ describe('NodePool', () => {
       for (const item of [ready, local, failed]) expect(item.writes).toEqual([]);
     });
 
+    it('refreshes the loading bitmap before restarting the request', () => {
+      const { poster, writes } = slide();
+      Object.defineProperty(poster, 'loadingBitmapUri', {
+        get: () => 'pkg:/loading.png',
+        set: (value: string) => writes.push('loading:' + value),
+      });
+      nodePool.suspendLoadingPosters();
+      nodePool.resumeLoadingPosters();
+      expect(writes).toEqual(['', 'loading:', 'loading:pkg:/loading.png', 'https://example.org/slide.jpg']);
+    });
+
+    it('refreshes both bitmaps for a pending request that can still fail', () => {
+      const { poster, writes } = slide();
+      for (const key of ['loadingBitmapUri', 'failedBitmapUri']) {
+        Object.defineProperty(poster, key, {
+          get: () => 'pkg:/' + key,
+          set: (value: string) => writes.push(value),
+        });
+      }
+      nodePool.suspendLoadingPosters();
+      nodePool.resumeLoadingPosters();
+      expect(writes).toEqual(['', '', 'pkg:/loadingBitmapUri', '', 'pkg:/failedBitmapUri', 'https://example.org/slide.jpg']);
+    });
+
+    it('restores failed placeholders only on retained pool bindings', () => {
+      const retained = slide('failed');
+      const rebound = slide('failed');
+      const recycled = slide('failed');
+      for (const { poster, writes } of [retained, rebound, recycled]) {
+        Object.defineProperty(poster, 'failedBitmapUri', {
+          get: () => 'pkg:/missing.png',
+          set: (value: string) => writes.push('failed:' + value),
+        });
+      }
+      nodePool.suspendLoadingPosters();
+      nodePool.bindPosterUri(rebound.poster, rebound.poster.uri!);
+      nodePool.release(recycled.poster);
+      expect(nodePool.get<ISGNPoster>('Poster')).toBe(recycled.poster);
+      recycled.writes.length = 0;
+      nodePool.resumeLoadingPosters();
+      expect(retained.writes).toEqual(['failed:', 'failed:pkg:/missing.png']);
+      expect(rebound.writes).toEqual(['https://example.org/slide.jpg']);
+      expect(recycled.writes).toEqual([]);
+    });
+
+    it('honors a synchronous empty rebind from the suspend URI observer', () => {
+      const { poster, writes } = slide();
+      const original = Object.getOwnPropertyDescriptor(poster, 'uri')!;
+      Object.defineProperty(poster, 'uri', {
+        ...original,
+        set(value: string) {
+          original.set!.call(poster, value);
+          if (writes.length === 1 && value === '') nodePool.bindPosterUri(poster, '');
+        },
+      });
+      nodePool.suspendLoadingPosters();
+      nodePool.resumeLoadingPosters();
+      expect(poster.uri).toBe('');
+      expect(writes).toEqual(['', '']);
+    });
+
     it('forgets an interrupted binding even when a new item also has an empty URI', () => {
       const next = slide();
       const other = slide();
