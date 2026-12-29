@@ -18,14 +18,14 @@ Install Tools in each application and run its locked copy through `npx hst` or
 npm scripts:
 
 ```bash
-npm install --save-dev --save-exact @tantawowa/hosanna-tools@5.4.3
+npm install --save-dev --save-exact @tantawowa/hosanna-tools@5.4.4
 npx hst --help
 ```
 
 A new application can be created with the bundled starter:
 
 ```bash
-npx --yes --package @tantawowa/hosanna-tools@5.4.3 hst template:create my-app --template app
+npx --yes --package @tantawowa/hosanna-tools@5.4.4 hst template:create my-app --template app
 ```
 
 The starter installs the framework, tools and compiler dependencies and runs
@@ -47,7 +47,7 @@ to stage a separate developer package.
 The framework is an npm dependency. Install it with the tools in each app:
 
 ```bash
-npm install --save-dev --save-exact @tantawowa/hosanna-tools@5.4.3 @tantawowa/hosanna-ui@2.8.0 @tantawowa/hosanna-eslint-plugin@2.2.0 @tantawowa/hsc@2.4.0
+npm install --save-dev --save-exact @tantawowa/hosanna-tools@5.4.4 @tantawowa/hosanna-ui@2.8.1 @tantawowa/hosanna-eslint-plugin@2.2.0 @tantawowa/hsc@2.4.2
 npx hst sdk:install
 ```
 
@@ -72,7 +72,7 @@ with `--ignore-scripts` first so old install hooks cannot run removed commands,
 then run:
 
 ```bash
-npm install --ignore-scripts --save-dev --save-exact @tantawowa/hosanna-tools@5.4.3 @tantawowa/hosanna-ui@2.8.0 @tantawowa/hosanna-eslint-plugin@2.2.0 @tantawowa/hsc@2.4.0
+npm install --ignore-scripts --save-dev --save-exact @tantawowa/hosanna-tools@5.4.4 @tantawowa/hosanna-ui@2.8.1 @tantawowa/hosanna-eslint-plugin@2.2.0 @tantawowa/hsc@2.4.2
 npx hst sdk:migrate --replace-existing
 ```
 
@@ -122,7 +122,7 @@ or supply a prebuilt ZIP. HST leaves prebuilt ZIPs unchanged.
 
 `hst doctor --fix` and `hst compiler:install` without a version repair the
 project-selected compiler rather than upgrading it. An explicit
-`hst compiler:install 2.4.0` saves the npm compiler dependency and updates the
+`hst compiler:install 2.4.2` saves the npm compiler dependency and updates the
 lockfile. Review and commit manifest and lockfile changes together.
 
 `hosanna.json` is optional project configuration for settings such as
@@ -278,7 +278,7 @@ await buildConfig.resolve({
   out: 'assets/meta/build-config.json',
 });
 
-await compiler.install({ version: '2.4.0' });
+await compiler.install({ version: '2.4.2' });
 await roku.package({ env: 'prod', prebuild: 'npm run roku:build:prod' });
 
 const recording = await capture.start({ platform: 'roku', videoDevice: 'USB Video' });
@@ -293,7 +293,7 @@ Common build-script replacements:
 | `npx hst generate:all --rootFolder ./src` | `await generate.all({ rootFolder: './src' })` |
 | `npx hst generate:clean` | `await generate.clean()` |
 | `npx hst build-config:resolve --env dev --platform roku --out assets/meta/build-config.json` | `await buildConfig.resolve({ env: 'dev', platform: 'roku', out: 'assets/meta/build-config.json' })` |
-| `npx hst compiler:install 2.4.0` | `await compiler.install({ version: '2.4.0' })` |
+| `npx hst compiler:install 2.4.2` | `await compiler.install({ version: '2.4.2' })` |
 | `npx hst roku:package --env prod --prebuild 'npm run roku:build:prod'` | `await roku.package({ env: 'prod', prebuild: 'npm run roku:build:prod' })` |
 | `npx hst capture roku --video-device 'USB Video'` | `await capture.start({ platform: 'roku', videoDevice: 'USB Video' })` |
 | `npx hst secrets:check` | `await secrets.check({ cwd: process.cwd() })` |
