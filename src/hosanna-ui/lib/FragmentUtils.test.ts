@@ -135,6 +135,123 @@ describe('getDataMapBindingViewIds', () => {
 });
 
 describe('applyDataMap', () => {
+  it.each([false, true])('reads each current binding immediately before writing it (Roku %s)', roku => {
+    vi.stubGlobal('__ROKU__', roku);
+    try {
+      const events: unknown[] = [];
+      const data = { a: { width: 'width', height: 'missing' }, b: { opacity: 'old' } };
+      const content = {
+        get width() {
+          events.push('read');
+          return 0;
+        },
+        next: { value: 1 },
+      };
+      const child = {
+        setField(field: string, value: unknown) {
+          events.push([field, value]);
+          if (field === 'width') data.a.height = 'width';
+        },
+      };
+      const fragment = {
+        dataMapBindingViewIds: ['a', 'b'],
+        dataMapViewsById: { a: child, b: child },
+        dataMap: { view: {}, data, fn: { a: { visible: { funcName: 'update' } } } },
+        specificViewCallbacks: {
+          update() {
+            events.push('callback');
+            data.b.opacity = 'next.value';
+            content.next.value = 2;
+            return false;
+          },
+        },
+      } as unknown as IViewFragment;
+      applyDataMap(fragment, content);
+      expect(events).toEqual([
+        'read', ['width', 0], 'read', ['height', 0], 'callback', ['visible', false], ['opacity', 2],
+      ]);
+      events.length = 0;
+      fragment.dataMap = { view: {}, data: { a: { width: 'fresh', height: 'missing' } }, fn: {} };
+      applyDataMap(fragment, { fresh: 7 });
+      expect(events).toEqual([['width', 7], ['height', undefined]]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('reads simple browser bindings without enumerating the source or invoking shadowed helpers', () => {
+    const ownKeys = vi.fn(Reflect.ownKeys);
+    const record = Object.assign(Object.create(null), {
+      propertyIsEnumerable: false, hasOwnProperty: 0, supportLabel: 'ready',
+    });
+    Object.defineProperty(record, 'hidden', { value: 1, enumerable: false });
+    const setField = vi.fn();
+    const fragment = {
+      dataMapViewsById: { a: { setField } },
+      dataMap: {
+        view: {}, fn: {},
+        data: { a: {
+          first: 'propertyIsEnumerable', second: 'hasOwnProperty', third: 'supportLabel',
+          fourth: 'supportlabel', fifth: 'hidden',
+        } },
+      },
+    } as unknown as IViewFragment;
+    applyDataMap(fragment, new Proxy(record, { ownKeys }));
+    expect(setField.mock.calls).toEqual([
+      ['first', false], ['second', 0], ['third', 'ready'], ['fourth', undefined], ['fifth', undefined],
+    ]);
+    expect(ownKeys).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])('matches getPath for missing fields, numeric keys and dotted suffixes (Roku %s)', roku => {
+    vi.stubGlobal('__ROKU__', roku);
+    try {
+      const setField = vi.fn();
+      const binding = { value: '' };
+      const fragment = {
+        dataMapViewsById: { a: { setField } },
+        dataMap: { view: {}, data: { a: binding }, fn: {} },
+      } as unknown as IViewFragment;
+      const record = Object.assign(Object.create({ inherited: 1 }), {
+        label: '', flag: false, absent: null, '01': 3, items: [0, 4],
+        nested: { 'a.b': 6 }, 'nested.a.b': 9, 'flat.key': null,
+      });
+      for (const source of [record, [5, 6], undefined, null, false, 'text']) {
+        for (const path of ['label', 'missing', 'flag', 'absent', 'inherited', '01', '0', 'items.01', 'nested.a.b', 'flat.key', '']) {
+          binding.value = path;
+          applyDataMap(fragment, source);
+          expect(setField).toHaveBeenLastCalledWith('value', getPath(source, path));
+        }
+      }
+      expect(getPath(record, '01', undefined, true)).toBe(3);
+      expect(getPath([5, 6], '1', 'fallback', true)).toBe(roku ? 'fallback' : 6);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('uses native lookup casing for a simple binding even when enumeration differs', () => {
+    vi.stubGlobal('__ROKU__', true);
+    try {
+      const setField = vi.fn();
+      const fragment = {
+        dataMapViewsById: { a: { setField } },
+        dataMap: { view: {}, data: { a: { value: 'supportLabel' } }, fn: {} },
+      } as unknown as IViewFragment;
+      // Model the two AA operations without relying on JavaScript property casing.
+      const data = new Proxy({ supportlabel: 4 }, {
+        get(target, key) {
+          if (key === 'hasOwnProperty') return (name: string) => name.toLowerCase() === 'supportlabel';
+          return Reflect.get(target, String(key).toLowerCase());
+        },
+      });
+      applyDataMap(fragment, data);
+      expect(setField).toHaveBeenCalledWith('value', 4);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('does not iterate constraint-only entries in dataMapViewsById', () => {
     const posterSetField = vi.fn();
     const titleSetField = vi.fn();
