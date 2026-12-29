@@ -17,7 +17,7 @@ Run `npm run lint` and the app's Roku build. HSC 2.4.0 checks for
 unsafe operations on `any` (HS-1163) by default. The app starter uses the
 recommended ESLint preset, so its lint command alone can miss those errors.
 
-To catch them during linting, use a [typed flat config](https://www.npmjs.com/package/@tantawowa/hosanna-eslint-plugin/v/2.1.3)
+To catch them during linting, use a [typed flat config](https://www.npmjs.com/package/@tantawowa/hosanna-eslint-plugin/v/2.2.0)
 with both `hosannaPlugin.configs.recommended.rules` and
 `hosannaPlugin.configs.strict.rules`. The strict preset also reports
 `new Date()` (HS-1099). A `lint:strict` script that sets
@@ -42,6 +42,19 @@ The linter covers common Roku hazards:
 - numeric literal and unsafe number parsing restrictions
 
 Some folders intentionally relax Hosanna rules, such as build tooling, platform target shims, tests, and generated files.
+
+## View lifetime checks
+
+The ESLint plugin 2.2.0 recommended preset includes two checks that require
+TypeScript type information. Both report errors.
+
+| Rule | What to fix |
+| --- | --- |
+| `@hosanna-eslint/no-duplicate-sibling-id` | Give each view declaration a unique static ID within its `getViews()` tree. Nested groups share the same `subView` lookup. |
+| `@hosanna-eslint/no-view-capture-in-fragment-callback` | A function passed to `registerViewFragmentCallback` can outlive its screen. Use a module function and the host or data passed to it. |
+
+The [fragment callback lifecycle](./appconfig-and-styles/fragment-callbacks-lifecycle.md)
+explains which state survives when a fragment returns to the pool.
 
 ## Suppression Syntax
 
@@ -116,13 +129,13 @@ bindings. Older plugins can flag valid code. Check the
 [compiler and plugin requirements](./javascript-runtime-async-await.md)
 before rewriting it.
 
-For a [hosted Solid screen](./solid.md), ESLint plugin 2.1.3 accepts named
+For a [hosted Solid screen](./solid.md), ESLint plugin 2.2.0 accepts named
 imports under `@hs-generated/solid/`. Continue to use the authored
 framework modules for Hosanna controls and views.
 
 ### Iterating nodes and dictionaries
 
-HSC 2.4.0 and ESLint plugin 2.1.3 report HS-1122 when a `for…in` loop
+HSC 2.4.0 and ESLint plugin 2.2.0 report HS-1122 when a `for…in` loop
 can enumerate a SceneGraph node's fields. If `posters` is a `Record<string, ISGNPoster>`,
 `for (const key in posters)` visits the dictionary keys without that warning.
 Iterating `posters[key]` visits the fields of a node and still warns.
@@ -130,7 +143,7 @@ Read a known field directly if that is all you need.
 
 ### Synchronous closure captures
 
-With [HSC 2.4.0 and ESLint plugin 2.1.3](./references-npm.md),
+With [HSC 2.4.0 and ESLint plugin 2.2.0](./references-npm.md),
 you can allow writes to a shared local or parameter across synchronous
 functions. Scope the setting to the files using this compiler behavior.
 

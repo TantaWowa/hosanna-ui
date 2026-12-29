@@ -142,7 +142,7 @@ with no awaits of its own.
 
 Awaited guards and `finally` cleanup, sequential `while` and counted `for`
 bodies and flat bindings from awaited results work in HSC 2.4.0 with
-ESLint plugin 2.1.3. Keep loop headers synchronous and
+ESLint plugin 2.2.0. Keep loop headers synchronous and
 move awaits out of `switch` statements.
 
 Read [Experimental Async/Await on Roku](/hosanna-ui/docs/javascript-runtime-async-await) before enabling it. Legacy direct `HsPromise.then()` calls remain synchronous unless you enable `deferPromiseCallbacks`. Keep promises within one SceneGraph interpreter.

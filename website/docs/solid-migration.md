@@ -126,8 +126,8 @@ the extension in one command from the app root.
 
 ```bash
 npm install --save-dev --save-exact \
-  @tantawowa/hosanna-ui@2.7.0 @tantawowa/hosanna-tools@5.4.2 \
-  @tantawowa/hosanna-eslint-plugin@2.1.3 @tantawowa/hsc@2.4.0 \
+  @tantawowa/hosanna-ui@2.8.0 @tantawowa/hosanna-tools@5.4.3 \
+  @tantawowa/hosanna-eslint-plugin@2.2.0 @tantawowa/hsc@2.4.0 \
   @tantawowa/hosanna-solid@0.1.1
 ```
 

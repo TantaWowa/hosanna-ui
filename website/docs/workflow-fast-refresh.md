@@ -14,7 +14,7 @@ npm run dev
 ```
 
 HST starts or reuses Vite, generation and debugger services.
-[Tools 5.4.2](./references-npm.md) watches both `src/` and
+[Tools 5.4.3](./references-npm.md) watches both `src/` and
 the directory containing a configured [Solid entry](./solid.md#register-the-entry).
 Edit the authored TypeScript or TSX. The generator skips unchanged output.
 A change to an imported generated module can trigger a full browser reload,
@@ -48,7 +48,7 @@ npm run build:browser
 npx vite preview --host 127.0.0.1
 ```
 
-Open the URL printed by Vite. With Tools 5.4.2, the app build emits the
+Open the URL printed by Vite. With Tools 5.4.3, the app build emits the
 resolved [build config](./javascript-runtime-build-config.mdx) at
 `dist/assets/meta/build-config.json`. If you use a compiled browser theme,
 the build includes its assets. The preview server also handles the emulator
