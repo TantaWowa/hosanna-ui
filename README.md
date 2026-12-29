@@ -25,7 +25,7 @@ The framework is distributed through npm under Apache-2.0. Run these commands
 in your application to install the toolchain and prepare the SDK source links.
 
 ```sh
-npm install --save-dev --save-exact --include=optional @tantawowa/hosanna-ui@2.7.0 @tantawowa/hosanna-tools@5.4.2 @tantawowa/hosanna-eslint-plugin@2.1.3 @tantawowa/hsc@2.4.0
+npm install --save-dev --save-exact --include=optional @tantawowa/hosanna-ui@2.8.0 @tantawowa/hosanna-tools@5.4.3 @tantawowa/hosanna-eslint-plugin@2.2.0 @tantawowa/hsc@2.4.0
 npx hst sdk:install
 npx hsc --version
 ```

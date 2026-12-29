@@ -9,15 +9,15 @@ Use Node 24.17 or later in the 24.x line and npm 11. For a fresh app,
 create the starter without installing its dependencies yet.
 
 ```bash
-npx --yes --package @tantawowa/hosanna-tools@5.4.2 hst template:create my-app --template app --no-install
+npx --yes --package @tantawowa/hosanna-tools@5.4.3 hst template:create my-app --template app --no-install
 cd my-app
 npm install --save-dev --save-exact @tantawowa/hosanna-solid@0.1.1
 ```
 
-In an existing 5.4.2 starter, run just the last command. This installs
+In an existing 5.4.3 starter, run just the last command. This installs
 Roku's Solid, JSX, navigation and grid packages and the SDK tooling for
 Hermes. For an older app, [upgrade the host and extension together](https://tantawowa.github.io/hosanna-ui/docs/solid-migration#add-one-screen-to-an-existing-hosanna-app).
-Use Hosanna UI 2.7.0, Tools 5.4.2, the ESLint plugin 2.1.3 and HSC 2.4.0.
+Use Hosanna UI 2.8.0, Tools 5.4.3, the ESLint plugin 2.2.0 and HSC 2.4.0.
 Solid 0.1.1 also accepts the HSC 1.x peer range starting at 1.61.0 for existing projects.
 
 ## Connect a screen
