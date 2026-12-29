@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.8.0] - 2026-12-29
+
+### Added
+- Add ESLint rules to prevent duplicate sibling IDs and view capture inside fragment callbacks
+
+### Changed
+- Reduce repeated layout, focus, and event lookups in CollectionView for improved performance
+- Optimize FontManager cache insertion and lookup costs on Roku
+- Specialize horizontal direction comparisons in CollectionView
+- Update framework, rigs, and starters to HSC 2.4.0, ESLint 2.1.3, and Tools 5.4.2
+- Update installation, migration, and HSC 2.4.0 upgrade guides
+
+### Fixed
+- Fix rig view lifetimes, scroll ownership, and unsafe fragment callbacks
+- Restore Poster placeholders on Instant Resume without stale bindings
+- Read refreshed items correctly during synchronous cell binding in CollectionView
+- Guard against duplicate sibling IDs and retained fragment callbacks during initial render
+
 ## [2.7.0] - 2026-12-27
 
 ### Added
@@ -119,6 +137,7 @@ The proprietary, closed-source Roku compiler ships separately as `@tantawowa/hsc
 - Fix Roku Audio Guide speech event registration
 - Fix Roku freeze when inserting collection items at a numeric index
 - Keep Roku emulator tasks in the installed browser context after reload
+
 
 
 
