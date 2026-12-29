@@ -703,7 +703,9 @@ export class CollectionViewFocusManager implements ICollectionViewFocusManager, 
     if (registration?.owner === undefined || registration.ownerId !== this.percentOwnerId) return;
     const row = this.percentRows[registration.rowKey];
     if (row !== undefined) {
-      delete row.cells[registration.itemIndex.toString()];
+      // HSC converts delete keys to strings. An explicit conversion would run twice.
+      // hs:disable-next-line HS-1043
+      delete row.cells[registration.itemIndex];
       const index = registration.rowCellIndex;
       if (index >= 0) {
         // Cross-cell callback order is unspecified. Keep removal constant-time,
