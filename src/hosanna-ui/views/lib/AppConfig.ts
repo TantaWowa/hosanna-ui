@@ -166,8 +166,8 @@ export interface IViewFragment {
   /** Roku: shape style currently rendered by each shape Poster node, set by status updates that swap shapeStyleKey. */
   activeShapeStyleKeysById?: Record<string, string>;
   applyEffectStyle?: (nodeId: string, effectStyleKey: string | undefined) => void;
-  /** Re-resolve shape-linked Effect radii after fragment geometry changes. */
-  refreshEffectStyles?: () => void;
+  /** Framework layout passes may reuse unchanged styles. Explicit refreshes also reset manual field edits. */
+  refreshEffectStyles?: (reuseUnchanged?: boolean) => void;
   /** Roku shape bindings update compiled Posters through the fragment provider. */
   applyShapeStyle?: (nodeId: string, shapeStyleKey: string) => void;
   /** Roku: true when this instance was built before its hs_shape styles compiled, so it must be rebuilt (not reused) once they do. */

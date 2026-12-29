@@ -157,3 +157,103 @@ it('keeps applyEffectStyle isolated across multi-instance fragments sharing styl
   expect(first.refreshEffectStyles).toBeDefined();
   expect(second.refreshEffectStyles).toBeUndefined();
 });
+
+it('skips unchanged fragment effect writes and reapplies after a theme change or explicit refresh', () => {
+  const cell = provider.getViewFragmentByStyleKey('cells.effects');
+  const poster = cell.viewsById.poster as WebSGPoster;
+  applyDataMap(cell, { uri: '/first.png' });
+  const effect = poster.effect!;
+  const write = vi.spyOn(effect, 'setFields');
+  applyDataMap(cell, { uri: '/second.png' });
+  expect(poster.uri).toBe('/second.png');
+  expect(write).not.toHaveBeenCalled();
+
+  appConfig.set('theme', { effects: { rounded: { borderRadius: [18] } } }, false);
+  applyDataMap(cell, { uri: '/third.png' });
+  expect(effect.borderRadius).toEqual([18]);
+  effect.borderWidth = 6;
+  cell.refreshEffectStyles?.();
+  expect(effect.borderWidth).toBe(0);
+});
+
+it('restores an effect after replacement, removal, or a shader compatibility reset', () => {
+  const cell = provider.getViewFragmentByStyleKey('cells.effects');
+  const poster = cell.viewsById.poster as WebSGPoster;
+  const bind = () => applyDataMap(cell, { uri: '/image.png' });
+  bind();
+  poster.effect = new WebSGEffect();
+  bind();
+  expect(poster.effect.borderRadius).toEqual([40]);
+  poster.effect = undefined;
+  bind();
+  expect((cell.viewsById.poster as WebSGPoster).effect?.borderRadius).toEqual([40]);
+  poster.shaderCompatible = false;
+  bind();
+  expect(poster.shaderCompatible).toBe(true);
+  expect(poster.uri).toBe('/image.png');
+});
+
+it('invalidates the cached effect for branch updates without a global layout reset', () => {
+  const cell = provider.getViewFragmentByStyleKey('cells.effects');
+  const poster = cell.viewsById.poster as WebSGPoster;
+  applyDataMap(cell, { uri: '/first.png' });
+  appConfig.updateBranch('theme.effects.rounded', { borderRadius: [9] }, { merge: false });
+  applyDataMap(cell, { uri: '/second.png' });
+  expect(poster.effect?.borderRadius).toEqual([9]);
+});
+
+it('recomputes shape styles when the shape changes at the same dimensions', () => {
+  configurePillCell();
+  const cell = provider.getViewFragmentByStyleKey('cells.pill');
+  const poster = cell.viewsById.poster as WebSGPoster;
+  const data = { width: 120, height: 60, uri: '/same.png' };
+  applyDataMap(cell, data);
+  expect(poster.effect?.borderRadius).toEqual([30, 30, 30, 30]);
+  appConfig.updateBranch('theme.shapes.pill', { cornerRadius: 7 });
+  applyDataMap(cell, data);
+  expect(poster.effect?.borderRadius).toEqual([7, 7, 7, 7]);
+});
+
+it('retries a rejected effect write on the next binding with the same style generation', () => {
+  const cell = provider.getViewFragmentByStyleKey('cells.effects');
+  const poster = cell.viewsById.poster as WebSGPoster;
+  applyDataMap(cell, { uri: '/first.png' });
+  appConfig.updateBranch('theme.effects.rounded', { borderRadius: [21] });
+  vi.spyOn(poster.effect!, 'setFields').mockReturnValueOnce(false);
+  applyDataMap(cell, { uri: '/second.png' });
+  expect(poster.effect?.borderRadius).toEqual([40]);
+  applyDataMap(cell, { uri: '/third.png' });
+  expect(poster.effect?.borderRadius).toEqual([21]);
+});
+
+it('restores fields edited in place before the same effect is reused by another item', () => {
+  const cell = provider.getViewFragmentByStyleKey('cells.effects');
+  const poster = cell.viewsById.poster as WebSGPoster;
+  applyDataMap(cell, { uri: '/first.png' });
+  const effect = poster.effect!;
+  effect.borderWidth = 9;
+  effect.gradientStops = [0.2, 0.8];
+  provider.releaseFragment(cell);
+  const reused = provider.getViewFragmentByStyleKey('cells.effects');
+  expect(reused).toBe(cell);
+  applyDataMap(reused, { uri: '/second.png' });
+  expect(poster.effect).toBe(effect);
+  expect(effect.borderWidth).toBe(0);
+  expect(effect.gradientStops).toEqual([]);
+});
+
+it('uses the generation that supplied the style when an observer resolves a new theme during a write', () => {
+  const cell = provider.getViewFragmentByStyleKey('cells.effects');
+  const poster = cell.viewsById.poster as WebSGPoster;
+  const effect = poster.effect!;
+  appConfig.updateBranch('theme.effects.rounded', { borderRadius: [14] });
+  const stop = (effect as WebSGEffect).addOnChangeCallback(() => {
+    appConfig.updateBranch('theme.effects.rounded', { borderRadius: [23] });
+    appConfig.get('theme.effects.rounded');
+  });
+  applyDataMap(cell, { uri: '/first.png' });
+  stop();
+  expect(effect.borderRadius).toEqual([14]);
+  applyDataMap(cell, { uri: '/second.png' });
+  expect(effect.borderRadius).toEqual([23]);
+});
