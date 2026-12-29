@@ -11,8 +11,8 @@ import {
   applyStaticAndDynamicFragmentConstraints,
 } from '@hs-src/hosanna-ui/lib/FragmentConstraints';
 import {
+  buildConstraintLayoutCacheKeys,
   buildFullLayoutCacheKey,
-  buildGeometryLayoutCacheKey,
   type IFragmentLayoutCacheKeyInput,
 } from '@hs-src/hosanna-ui/lib/FragmentConstraintLayoutKey';
 import { FragmentConstraintSession } from '@hs-src/hosanna-ui/lib/FragmentConstraintSession';
@@ -305,10 +305,7 @@ export class DynamicCell extends BaseCell {
       return {};
     }
     const input = this.buildLayoutCacheKeyInput(fragmentStyle, computed, viewStatus);
-    return {
-      geometryKey: buildGeometryLayoutCacheKey(input),
-      fullKey: buildFullLayoutCacheKey(input),
-    };
+    return buildConstraintLayoutCacheKeys(input, this.viewFragment?.dataMap);
   }
 
   /** @deprecated Use {@link getConstraintLayoutCacheKeys} — kept for tests. */

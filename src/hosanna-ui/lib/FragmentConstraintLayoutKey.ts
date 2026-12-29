@@ -1,5 +1,5 @@
 import type { ViewStatus } from '../hosanna-api';
-import type { IViewFragmentStyle } from '../views/lib/AppConfig';
+import type { IViewFragmentDataMap, IViewFragmentStyle } from '../views/lib/AppConfig';
 import { stableComputedSignature } from './FragmentComputed';
 import type { ComputedValueMap } from './FragmentComputed';
 
@@ -52,6 +52,23 @@ export function buildFullLayoutCacheKey(input: IFragmentLayoutCacheKeyInput): st
     parts.push(stableComputedSignature(input.computed));
   }
   return JSON.stringify(parts);
+}
+
+/** Match the keys consumed by applyStaticAndDynamicFragmentConstraints, including unsplit rules. */
+export function buildConstraintLayoutCacheKeys(
+  input: IFragmentLayoutCacheKeyInput,
+  dataMap: IViewFragmentDataMap | undefined,
+): { geometryKey?: string; fullKey?: string } {
+  if (!dataMap?.staticConstraints?.length) {
+    return { fullKey: buildFullLayoutCacheKey(input) };
+  }
+  if (!dataMap.dynamicConstraints?.length) {
+    return { geometryKey: buildGeometryLayoutCacheKey(input) };
+  }
+  return {
+    geometryKey: buildGeometryLayoutCacheKey(input),
+    fullKey: buildFullLayoutCacheKey(input),
+  };
 }
 
 export function resolveLayoutCacheKey(

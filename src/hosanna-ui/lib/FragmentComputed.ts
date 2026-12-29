@@ -126,13 +126,15 @@ function fragmentComputedVarUsesFocus(
  * Used to decide if layout cache keys must vary with {@link ViewStatus}.
  */
 export function fragmentDataMapReferencesFocus(dataMap?: IViewFragmentDataMap): boolean {
-  if (!dataMap) {
+  const computedList = dataMap?.computed;
+  if (!computedList?.length) {
     return false;
   }
-  const computedList = dataMap.computed;
+  // Constraints can depend on focus only through computed variables. Visiting
+  // every named variable already covers all references from constraint args.
   const byName: Record<string, IComputedVariable> = {};
-  for (let i = 0; i < (computedList?.length ?? 0); i++) {
-    const v = computedList![i];
+  for (let i = 0; i < computedList.length; i++) {
+    const v = computedList[i];
     if (v.name) {
       byName[v.name] = v;
     }
@@ -146,23 +148,6 @@ export function fragmentDataMapReferencesFocus(dataMap?: IViewFragmentDataMap): 
     }
   }
 
-  const constraints = dataMap.constraints;
-  if (!constraints) {
-    return false;
-  }
-  for (let i = 0; i < constraints.length; i++) {
-    const rule = constraints[i];
-    const args = rule.args;
-    for (let j = 0; j < args.length; j++) {
-      const arg = args[j];
-      if (typeof arg === 'string' && isComputedReference(arg)) {
-        const depName = arg.slice(COMPUTED_PREFIX.length);
-        if (fragmentComputedVarUsesFocus(depName, byName, memo)) {
-          return true;
-        }
-      }
-    }
-  }
   return false;
 }
 

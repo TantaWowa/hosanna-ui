@@ -280,6 +280,45 @@ describe('FragmentViewView lifecycle', () => {
     expect(nodes.poster.update).toHaveBeenLastCalledWith({ visible: false }, true);
   });
 
+  it('restores the correct cached position when a computed constraint changes with focus', () => {
+    const parent = createParent('parent');
+    const nodes = {
+      root: createNode('root', { width: 500, height: 300 }, parent),
+      badge: createNode('badge', { x: 10, width: 40, height: 20 }, parent),
+      label: createNode('label', { width: 50, height: 20 }, parent),
+    };
+    const view = new FragmentViewView();
+    const fragment = {
+      view: nodes.root,
+      viewStatus: ViewStatus.Normal,
+      dataMap: {
+        view: {}, data: {}, fn: {},
+        computed: [{ name: 'gap', fn: ComputedFunctionName.Select, args: ['focus', 12, 4] }],
+        constraints: [
+          { viewId: 'label', property: ConstraintProperty.X, fn: ConstraintFunctionName.Pin, args: ['badge', 'left', 'right', 'computed.gap'] },
+        ],
+      },
+      viewsById: nodes,
+      dataMapViewsById: nodes,
+    };
+    (view as any).currentStyle = 'test.focusConstraint';
+    (view as any).viewFragment = fragment;
+    (view as any).appConfig = {
+      get: () => ({ cacheFragmentConstraintLayout: true }),
+      getStyleLayoutRevision: () => 1,
+    };
+    (view as any).viewFragmentProvider = {
+      applyViewStatus: (target: typeof fragment, status: ViewStatus) => { target.viewStatus = status; },
+    };
+
+    view.applyViewStatus(ViewStatus.Focused);
+    expect(nodes.label.translation[0]).toBe(62);
+    view.applyViewStatus(ViewStatus.Normal);
+    expect(nodes.label.translation[0]).toBe(54);
+    view.applyViewStatus(ViewStatus.Focused);
+    expect(nodes.label.translation[0]).toBe(62);
+  });
+
   it('reuses one constraintSession across passes and clears cached node bounds after resolution', () => {
     const parent = createParent('parent');
     const nodes = {

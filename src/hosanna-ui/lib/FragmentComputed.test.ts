@@ -225,6 +225,21 @@ describe('fragmentDataMapReferencesFocus', () => {
     ).toBe(true);
   });
 
+  it('rechecks in-place changes without deriving focus from a missing computed variable', () => {
+    const map = {
+      ...emptyMapFields,
+      computed: [{ name: 'm', fn: ComputedFunctionName.Select, args: ['data.enabled', 12, 0] }],
+      constraints: [
+        { viewId: 'title', property: ConstraintProperty.X, fn: ConstraintFunctionName.Pin, args: ['poster', 'left', 'right', 'computed.m'] },
+      ],
+    };
+    expect(fragmentDataMapReferencesFocus(map)).toBe(false);
+    map.computed[0].args[0] = 'focus';
+    expect(fragmentDataMapReferencesFocus(map)).toBe(true);
+    map.computed.length = 0;
+    expect(fragmentDataMapReferencesFocus(map)).toBe(false);
+  });
+
   it('throws a deterministic error for cyclic computed dependencies', () => {
     expect(() => fragmentDataMapReferencesFocus({
       ...emptyMapFields,

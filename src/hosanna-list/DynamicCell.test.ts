@@ -1050,6 +1050,37 @@ describe('DynamicCell', () => {
       expect((poster as any).localBoundingRect).toHaveBeenCalledTimes(1);
     });
 
+    it('builds only the consumed keys as a reused cell switches between constraint plans', () => {
+      cell.currentStyle = 'cells.regular';
+      cell.viewFragment = mockFragment;
+      const fixed = { viewId: 'title', property: ConstraintProperty.X, fn: ConstraintFunctionName.Pin, args: ['poster', 'left', 'right', 8] };
+      const dynamic = { ...fixed, args: ['poster', 'left', 'right', 'computed.margin'] };
+      mockFragment.dataMap = {
+        view: {}, data: {}, fn: {},
+        staticConstraints: [fixed],
+        dynamicConstraints: [dynamic],
+      };
+      const dataMap = mockFragment.dataMap;
+      const keys = (margin: number) => cell['getConstraintLayoutCacheKeys'](
+        { width: 640, height: 480, views: { base: [], normal: {} }, cacheFragmentConstraintLayout: true },
+        { margin },
+        ViewStatus.Normal,
+      );
+
+      const both = keys(12);
+      expect(both.geometryKey).toBeDefined();
+      expect(both.fullKey).toBeDefined();
+      expect(keys(16).geometryKey).toBe(both.geometryKey);
+      expect(keys(16).fullKey).not.toBe(both.fullKey);
+
+      dataMap.dynamicConstraints = [];
+      expect(keys(12)).toStrictEqual({ geometryKey: both.geometryKey });
+      dataMap.staticConstraints = [];
+      expect(keys(12)).toStrictEqual({ fullKey: both.fullKey });
+      dataMap.dynamicConstraints = [dynamic];
+      expect(keys(12)).toStrictEqual({ fullKey: both.fullKey });
+    });
+
     it('omits view status from constraint cache key when data map does not reference focus', () => {
       cell.currentStyle = 'cells.regular';
       (cell as any).cellSize = [100, 100];
