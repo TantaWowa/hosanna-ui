@@ -372,9 +372,12 @@ export class DynamicCell extends BaseCell {
    */
   override renderAt(x: number, y: number) {
     if (this.viewFragment) {
-      const currentTranslation = this.viewFragment.view.translation;
-      if (currentTranslation[0] === x && currentTranslation[1] === y) {
-        return;
+      // The emulator notifies observers on equal writes. Roku Group skips that notification.
+      if (!__ROKU__) {
+        const currentTranslation = this.viewFragment.view.translation;
+        if (currentTranslation[0] === x && currentTranslation[1] === y) {
+          return;
+        }
       }
       this.viewFragment.view.translation = [x, y];
     }

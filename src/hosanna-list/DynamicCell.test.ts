@@ -224,6 +224,51 @@ describe('DynamicCell', () => {
     vi.spyOn(CoreUtils, 'applyDataMap').mockImplementation(vi.fn());
   });
 
+  it('writes the Roku position without reading SceneGraph, including repeated targets', () => {
+    const write = vi.fn();
+    const view = {
+      get translation(): number[] {
+        throw new Error('Unexpected SceneGraph read');
+      },
+      set translation(value: number[]) {
+        write(value);
+      }
+    };
+    cell.viewFragment = { view } as unknown as IViewFragment;
+    vi.stubGlobal('__ROKU__', true);
+    try {
+      cell.renderAt(4, 8);
+      cell.renderAt(4, 8);
+      expect(write.mock.calls).toEqual([[[4, 8]], [[4, 8]]]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('repairs external movement and positions replacement fragments at the same target', () => {
+    const first = { translation: [0, 0], clippingRect: [0, 0, 100, 80] };
+    const second = { translation: [4, 8] };
+    cell.viewFragment = { view: first } as unknown as IViewFragment;
+    cell.renderAt(-7.5, 19);
+    expect(first.translation).toEqual([-7.5, 19]);
+    const previous = first.translation;
+    cell.renderAt(-7.5, 19);
+    expect(first.translation).toBe(previous);
+    first.translation = [12, 20];
+    cell.renderAt(-7.5, 19);
+    expect(first.translation).toEqual([-7.5, 19]);
+    expect(first.clippingRect).toEqual([0, 0, 100, 80]);
+    cell.viewFragment = undefined;
+    cell.renderAt(1, 2);
+    cell.viewFragment = { view: second } as unknown as IViewFragment;
+    cell.renderAt(-7.5, 19);
+    expect(second.translation).toEqual([-7.5, 19]);
+    cell.renderAt(-7.5, 20);
+    cell.renderAt(3, 20);
+    expect(second.translation).toEqual([3, 20]);
+    expect(first.translation).toEqual([-7.5, 19]);
+  });
+
   describe('optional focus percentages', () => {
     function bindProgress(callbacks: IViewFragment['callbacks']): void {
       mockFragment.callbacks = callbacks;
