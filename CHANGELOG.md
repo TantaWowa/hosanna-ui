@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.8.1] - 2026-12-29
+
+### Changed
+- Update the packaged SDK instructions to install HSC 2.4.2
+- Skip unused fragment layout cache keys and repeated focus scans on Roku
+- Skip SceneGraph translation reads in DynamicCell.renderAt on Roku
+- Share the simple fragment binding fast path between Roku and the browser emulator
+- Skip redundant Effect writes when refreshing view fragments
+
 ## [2.8.0] - 2026-12-29
 
 ### Added
@@ -137,6 +146,7 @@ The proprietary, closed-source Roku compiler ships separately as `@tantawowa/hsc
 - Fix Roku Audio Guide speech event registration
 - Fix Roku freeze when inserting collection items at a numeric index
 - Keep Roku emulator tasks in the installed browser context after reload
+
 
 
 
