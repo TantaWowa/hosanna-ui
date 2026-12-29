@@ -372,7 +372,10 @@ export class DynamicCell extends BaseCell {
    */
   override renderAt(x: number, y: number) {
     if (this.viewFragment) {
-      // The emulator notifies observers on equal writes. Roku Group skips that notification.
+      // On Roku, reading and comparing the SceneGraph array costs more than writing it
+      // directly, even for an unchanged position. Group observers only see changes.
+      // The browser emulator notifies observers and schedules rendering on every write,
+      // so keep the equality check there to avoid redundant work.
       if (!__ROKU__) {
         const currentTranslation = this.viewFragment.view.translation;
         if (currentTranslation[0] === x && currentTranslation[1] === y) {
