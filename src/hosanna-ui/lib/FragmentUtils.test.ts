@@ -179,8 +179,32 @@ describe('applyDataMap', () => {
     }
   });
 
-  it('matches getPath for native bindings including missing fields, numeric keys and dotted suffixes', () => {
-    vi.stubGlobal('__ROKU__', true);
+  it('reads simple browser bindings without enumerating the source or invoking shadowed helpers', () => {
+    const ownKeys = vi.fn(Reflect.ownKeys);
+    const record = Object.assign(Object.create(null), {
+      propertyIsEnumerable: false, hasOwnProperty: 0, supportLabel: 'ready',
+    });
+    Object.defineProperty(record, 'hidden', { value: 1, enumerable: false });
+    const setField = vi.fn();
+    const fragment = {
+      dataMapViewsById: { a: { setField } },
+      dataMap: {
+        view: {}, fn: {},
+        data: { a: {
+          first: 'propertyIsEnumerable', second: 'hasOwnProperty', third: 'supportLabel',
+          fourth: 'supportlabel', fifth: 'hidden',
+        } },
+      },
+    } as unknown as IViewFragment;
+    applyDataMap(fragment, new Proxy(record, { ownKeys }));
+    expect(setField.mock.calls).toEqual([
+      ['first', false], ['second', 0], ['third', 'ready'], ['fourth', undefined], ['fifth', undefined],
+    ]);
+    expect(ownKeys).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])('matches getPath for missing fields, numeric keys and dotted suffixes (Roku %s)', roku => {
+    vi.stubGlobal('__ROKU__', roku);
     try {
       const setField = vi.fn();
       const binding = { value: '' };
@@ -200,7 +224,7 @@ describe('applyDataMap', () => {
         }
       }
       expect(getPath(record, '01', undefined, true)).toBe(3);
-      expect(getPath([5, 6], '1', 'fallback', true)).toBe('fallback');
+      expect(getPath([5, 6], '1', 'fallback', true)).toBe(roku ? 'fallback' : 6);
     } finally {
       vi.unstubAllGlobals();
     }

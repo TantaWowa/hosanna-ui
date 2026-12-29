@@ -193,12 +193,9 @@ function applyDataMapInner(fragment: IViewFragment, content: unknown): void {
   const fragmentDataMap = fragment.dataMap;
   const layoutInputs: unknown[] | undefined = fragmentDataMap.constraints?.length ? [] : undefined;
 
-  // Only native associative arrays support case-insensitive doesExist lookup.
   let record: Record<string, unknown> | undefined;
-  if (__ROKU__) {
-    if (content != null && typeof content === 'object' && !Array.isArray(content)) {
-      record = content as Record<string, unknown>;
-    }
+  if (content != null && typeof content === 'object' && !Array.isArray(content)) {
+    record = content as Record<string, unknown>;
   }
 
   const cachedBindingViewIds = fragment.dataMapBindingViewIds;
@@ -226,17 +223,20 @@ function applyDataMapInner(fragment: IViewFragment, content: unknown): void {
       for (const field in dataMap) {
         const path = dataMap[field] as string;
         let value: unknown;
-        if (__ROKU__) {
-          // Lowercase ASCII initials exclude numeric paths (including signed,
-          // padded and prefixed numbers). Keep dotted and unusual paths on getPath.
-          const initial = path ? path.charCodeAt(0) : -1;
-          if (record && initial >= 97 && initial <= 122 && !path.includes('.')) {
-            if (record.hasOwnProperty(path)) value = record[path] ?? undefined;
-          } else {
-            value = getPath(content, path);
+        // A lowercase ASCII initial rules out numeric paths, including signed and prefixed numbers.
+        const initial = path ? path.charCodeAt(0) : -1;
+        if (record && initial >= 97 && initial <= 122 && !path.includes('.')) {
+          let present = false;
+          if (__ROKU__) {
+            // Compiles to doesExist, preserving native associative-array key casing rules.
+            present = record.hasOwnProperty(path);
           }
-        }
-        if (!__ROKU__) {
+          if (!__ROKU__) {
+            // Check the own enumerable property without allocating Object.keys for every binding.
+            present = Object.prototype.propertyIsEnumerable.call(record, path);
+          }
+          if (present) value = record[path] ?? undefined;
+        } else {
           value = getPath(content, path);
         }
         setDataMapField(fragment, childId, field, value, layoutInputs);
