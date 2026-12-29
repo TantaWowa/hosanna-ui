@@ -7,7 +7,7 @@ Install the SDK, tools and native Roku compiler from the app root.
 Keep npm optional dependencies enabled so the launcher can select your host binary.
 
 ```sh
-npm install --save-dev --save-exact --include=optional @tantawowa/hosanna-ui @tantawowa/hosanna-tools @tantawowa/hsc@2.4.0
+npm install --save-dev --save-exact --include=optional @tantawowa/hosanna-ui @tantawowa/hosanna-tools @tantawowa/hsc@2.4.2
 npx hst sdk:install
 npx hsc --version
 ```
@@ -20,11 +20,12 @@ Generated application files stay in the application's `src-generated` directory.
 Application tests can import `src/hosanna-ui/lib/test-utils.ts` from the installed
 SDK. This test helper requires Vitest in the application and is not a runtime import.
 
-The compiler is a separate npm dependency. HSC 2.4.0 requires no license key.
+The compiler is a separate npm dependency. HSC 2.4.2 requires no license key.
 Read the Hosanna Compiler Binary License included in the compiler package.
 The runtime and Hosanna fragments in generated apps use 0BSD.
-When upgrading to HSC 2.4.0, rebuild the Roku host and its code libraries
-together so they use the same core ABI.
+When upgrading to HSC 2.4.2, rebuild the Roku host and its code libraries
+together. Use the matching `hs_bridge_core.brs` in each scope so the
+generated calls to `hs_toStringNumeric` and `hs_toStringText` can resolve.
 
 With Tools 5.1.1 or later, HST resolves the compiler from `package.json` and the
 lockfile. Remove legacy `transpiler-version` pins after declaring the npm package.
