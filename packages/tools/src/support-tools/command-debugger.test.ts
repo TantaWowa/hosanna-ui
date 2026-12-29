@@ -1,33 +1,50 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import net from 'net';
+import { randomInt } from 'node:crypto';
+import { once } from 'node:events';
+import { checkPortInUse } from '../lib/port-utils';
 import WebSocket from 'ws';
 import { startCommandDebugger, type AppInfo } from './command-debugger';
 import { waitForPort } from './dev-runner';
 
-// Unique port range so tests don't conflict with dev-runner.test.ts or a real debugger (59150-59153)
-const MANAGEMENT_PORT = 59250;
-const WEB_PORT = 59251;
-const DEVICE_PORT = 59252;
-const EXTENSION_PORT = 59253;
-const BASE_URL = `http://localhost:${MANAGEMENT_PORT}`;
-
 describe('command-debugger', () => {
   const debuggerHandles: Array<{ close: () => Promise<void> }> = [];
+  const reservations: net.Server[] = [];
+  let mainPorts: Awaited<ReturnType<typeof debuggerPorts>>;
+  let BASE_URL: string;
+
+  async function debuggerPorts() {
+    const block = 16;
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const base = randomInt(1000, 2000) * block;
+      const reservation = net.createServer(socket => socket.destroy());
+      try {
+        reservation.listen(base + block - 1, '127.0.0.1');
+        await once(reservation, 'listening');
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'EADDRINUSE') continue;
+        throw error;
+      }
+      const busy = await Promise.all(Array.from({ length: block - 1 }, (_, index) => checkPortInUse(base + index, '0.0.0.0')));
+      if (busy.some(Boolean)) {
+        reservation.close();
+        continue;
+      }
+      reservations.push(reservation);
+      return { managementPort: base, webAppPort: base + 1, extensionPort: base + 2, deviceAppPort: base + 3 };
+    }
+    throw new Error('Unable to reserve a debugger test port range.');
+  }
 
   beforeAll(async () => {
-    // Start debugger once for all tests (avoids EADDRINUSE from multiple starts)
-    const debuggerHandle = startCommandDebugger({
-      managementPort: MANAGEMENT_PORT,
-      webAppPort: WEB_PORT,
-      deviceAppPort: DEVICE_PORT,
-      extensionPort: EXTENSION_PORT,
-    });
-    debuggerHandles.push(debuggerHandle);
-    // managementServer.listen is async; wait so fetch() does not race (flaky in CI)
-    await waitForPort(MANAGEMENT_PORT, '127.0.0.1', 30000);
+    mainPorts = await debuggerPorts();
+    BASE_URL = `http://localhost:${mainPorts.managementPort}`;
+    debuggerHandles.push(startCommandDebugger(mainPorts));
+    await waitForPort(mainPorts.managementPort, '127.0.0.1', 30000);
   });
 
   afterAll(async () => {
+    for (const reservation of reservations) reservation.close();
     await Promise.all(debuggerHandles.map(handle => handle.close()));
   });
 
@@ -44,7 +61,7 @@ describe('command-debugger', () => {
 
       expect(response.ok).toBe(true);
       const data = await response.json();
-      expect(data.port).toBeGreaterThan(MANAGEMENT_PORT);
+      expect(data.port).toBeGreaterThan(mainPorts.managementPort);
       expect(data.appId).toBe(appId);
 
       // Verify app name is stored by checking /connected-apps
@@ -66,7 +83,7 @@ describe('command-debugger', () => {
 
       expect(response.ok).toBe(true);
       const data = await response.json();
-      expect(data.port).toBeGreaterThan(MANAGEMENT_PORT);
+      expect(data.port).toBeGreaterThan(mainPorts.managementPort);
 
       // Verify app exists but has no metadata.name
       const appsResponse = await fetch(`${BASE_URL}/connected-apps`);
@@ -138,10 +155,7 @@ describe('command-debugger', () => {
 
   describe('dynamic port allocation', () => {
     it('skips an externally occupied candidate port without crashing the debugger', async () => {
-      const managementPort = 59450;
-      const webAppPort = 59451;
-      const deviceAppPort = 59470;
-      const extensionPort = 59490;
+      const { managementPort, webAppPort, deviceAppPort, extensionPort } = await debuggerPorts();
       const occupiedCandidatePort = deviceAppPort + 1;
       const blocker = net.createServer();
       await new Promise<void>((resolve, reject) => {
@@ -187,10 +201,7 @@ describe('command-debugger', () => {
 
   describe('app heartbeat liveness', () => {
     it('keeps an active app alive across missed pongs and terminates it only after the stale threshold', async () => {
-      const managementPort = 59550;
-      const webAppPort = 59551;
-      const deviceAppPort = 59552;
-      const extensionPort = 59553;
+      const { managementPort, webAppPort, deviceAppPort, extensionPort } = await debuggerPorts();
       const appHeartbeatCallbacks: Array<() => void> = [];
       let now = 1_000_000;
       const dateNowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now);
@@ -356,7 +367,7 @@ describe('command-debugger', () => {
     });
 
     it('should ignore stale closes when an app reconnects on the same port', async () => {
-      const ws1 = new WebSocket(`ws://localhost:${DEVICE_PORT}`);
+      const ws1 = new WebSocket(`ws://localhost:${mainPorts.deviceAppPort}`);
       await new Promise<void>((resolve, reject) => {
         ws1.on('open', () => resolve());
         ws1.on('error', reject);
@@ -365,7 +376,7 @@ describe('command-debugger', () => {
         ws1.on('close', () => resolve());
       });
 
-      const ws2 = new WebSocket(`ws://localhost:${DEVICE_PORT}`);
+      const ws2 = new WebSocket(`ws://localhost:${mainPorts.deviceAppPort}`);
       await new Promise<void>((resolve, reject) => {
         ws2.on('open', () => resolve());
         ws2.on('error', reject);
@@ -408,7 +419,7 @@ describe('command-debugger', () => {
       expect(assignRes.ok).toBe(true);
       const assignData = await assignRes.json();
       const assignedPort = assignData.port as number;
-      expect(assignedPort).toBeGreaterThan(DEVICE_PORT);
+      expect(assignedPort).toBeGreaterThan(mainPorts.deviceAppPort);
 
       const wsUrl = `ws://localhost:${assignedPort}`;
       const ws = new WebSocket(wsUrl);
@@ -695,20 +706,14 @@ describe('command-debugger', () => {
   });
 
   describe('assign-port connection timeout', () => {
-    // Use ports 59270+ to avoid conflict with main debugger's dynamic app ports (59254-59263)
-    const TIMEOUT_MANAGEMENT_PORT = 59270;
-    const TIMEOUT_BASE_URL = `http://localhost:${TIMEOUT_MANAGEMENT_PORT}`;
+    let timeoutPorts: Awaited<ReturnType<typeof debuggerPorts>>;
+    let TIMEOUT_BASE_URL: string;
 
     beforeAll(async () => {
-      const debuggerHandle = startCommandDebugger({
-        managementPort: TIMEOUT_MANAGEMENT_PORT,
-        webAppPort: 59271,
-        deviceAppPort: 59272,
-        extensionPort: 59273,
-        assignPortConnectionTimeoutMs: 1500,
-      });
-      debuggerHandles.push(debuggerHandle);
-      await waitForPort(TIMEOUT_MANAGEMENT_PORT, '127.0.0.1', 30000);
+      timeoutPorts = await debuggerPorts();
+      TIMEOUT_BASE_URL = `http://localhost:${timeoutPorts.managementPort}`;
+      debuggerHandles.push(startCommandDebugger({ ...timeoutPorts, assignPortConnectionTimeoutMs: 1500 }));
+      await waitForPort(timeoutPorts.managementPort, '127.0.0.1', 30000);
     });
 
     it('should remove app and release port if WebSocket never connects within timeout', async () => {
@@ -721,7 +726,7 @@ describe('command-debugger', () => {
       expect(assignRes.ok).toBe(true);
       const assignData = await assignRes.json();
       const assignedPort = assignData.port as number;
-      expect(assignedPort).toBeGreaterThan(59272);
+      expect(assignedPort).toBeGreaterThan(timeoutPorts.deviceAppPort);
 
       // Do NOT open a WebSocket; wait for timeout to fire
       await new Promise((r) => setTimeout(r, 2200));
@@ -801,8 +806,8 @@ describe('command-debugger', () => {
 
       const ext1Msgs: string[] = [];
       const ext2Msgs: string[] = [];
-      const ext1 = new WebSocket(`ws://localhost:${EXTENSION_PORT}`);
-      const ext2 = new WebSocket(`ws://localhost:${EXTENSION_PORT}`);
+      const ext1 = new WebSocket(`ws://localhost:${mainPorts.extensionPort}`);
+      const ext2 = new WebSocket(`ws://localhost:${mainPorts.extensionPort}`);
 
       await Promise.all([
         new Promise<void>((resolve, reject) => {
@@ -841,10 +846,7 @@ describe('command-debugger', () => {
     });
 
     it('closes promptly even when an HTTP keep-alive connection stays open on the management port', async () => {
-      const managementPort = 59570;
-      const webAppPort = 59571;
-      const deviceAppPort = 59572;
-      const extensionPort = 59573;
+      const { managementPort, webAppPort, deviceAppPort, extensionPort } = await debuggerPorts();
       const handle = startCommandDebugger({
         managementPort,
         webAppPort,
