@@ -11,6 +11,7 @@ const checks = [
   ['subscription-cleanup', 'warn'],
   ['focus-target-valid', 'error'],
   ['no-duplicate-sibling-id', 'error'],
+  ['no-view-capture-in-fragment-callback', 'error'],
   ['batch-data-source-updates', 'warn'],
   ['prefer-sort-by', 'warn'],
 ] as const;

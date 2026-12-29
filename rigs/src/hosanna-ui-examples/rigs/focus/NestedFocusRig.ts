@@ -51,8 +51,8 @@ export class NestedFocusRigView extends BaseExampleScreenView<NestedFocusRigStat
         VGroup([
           Label({ text: 'hGroup ', height: 60 }),
           Button({ id: 'va_1' }),
-          Button({ id: '' }),
-          Button({ id: 'va_1' }),
+          Button({ id: 'va_2' }),
+          Button({ id: 'va_3' }),
           HGroup([
             Label({ text: 'hGroup ' }),
             Button({ id: 'ha_2' }),
@@ -86,7 +86,7 @@ export class NestedFocusRigView extends BaseExampleScreenView<NestedFocusRigStat
           HGroup([
             Label({ text: 'hGroup ' }),
             Button({ id: 'hagb_2' }),
-            Button({ id: 'hab_3' }),
+            Button({ id: 'hagb_3' }),
           ]).onInputEvent((keyEvent: HsInputEvent) => {
             this.addLogging(keyEvent, 'HGroup');
             return true;
@@ -100,7 +100,7 @@ export class NestedFocusRigView extends BaseExampleScreenView<NestedFocusRigStat
             left: 'leftVgroup',
             up: 'sc-1'
           }),
-        this.makeScrollContainer('sc-2')
+        this.makeScrollContainer('sc-2').translation([0, 420])
       ]).onInputEvent((keyEvent) => {
         this.addLogging(keyEvent, 'Group');
         return true;
@@ -110,7 +110,7 @@ export class NestedFocusRigView extends BaseExampleScreenView<NestedFocusRigStat
   makeScrollContainer(id: string): ViewStruct<ViewState> {
     return Group([
       Rectangle({
-        id: 'background',
+        id: `${id}-background`,
         width: 800,
         height: 600,
         color: '#000000',
@@ -128,7 +128,7 @@ export class NestedFocusRigView extends BaseExampleScreenView<NestedFocusRigStat
           Spacer({ height: 15 }),
 
           Rectangle({
-            id: 'longRectangle',
+            id: `${id}-longRectangle`,
             width: 1200,
             height: 300,
             color: '#FF0000',
@@ -141,7 +141,7 @@ export class NestedFocusRigView extends BaseExampleScreenView<NestedFocusRigStat
           ]),
           HGroup([
             Button({
-              id: 'scroll-up-button',
+              id: `${id}-scroll-up-button`,
               text: 'Scroll Up',
               width: 300,
               height: 50,
@@ -150,12 +150,12 @@ export class NestedFocusRigView extends BaseExampleScreenView<NestedFocusRigStat
               .isInitialFocus(true)
               .onClick(() => {
                 console.debug('scroll up button clicked');
-                const scrollContainer = this.getSubView<ScrollContainerView>('scroll-container', true);
+                const scrollContainer = this.getSubView<ScrollContainerView>(id);
                 scrollContainer?.scrollToTop();
               }),
 
             Button({
-              id: 'scroll-down-button',
+              id: `${id}-scroll-down-button`,
               text: 'Scroll Down',
               width: 300,
               height: 50,
@@ -163,12 +163,12 @@ export class NestedFocusRigView extends BaseExampleScreenView<NestedFocusRigStat
             })
               .onClick(() => {
                 console.debug('scroll down button clicked');
-                const scrollContainer = this.getSubView<ScrollContainerView>('scroll-container', true);
+                const scrollContainer = this.getSubView<ScrollContainerView>(id);
                 scrollContainer?.scrollToBottom();
               }),
 
             Button({
-              id: 'reset-scroll-button',
+              id: `${id}-reset-scroll-button`,
               text: 'Reset Scroll',
               width: 300,
               height: 50,
@@ -176,7 +176,7 @@ export class NestedFocusRigView extends BaseExampleScreenView<NestedFocusRigStat
             })
               .onClick(() => {
                 console.debug('reset scroll button clicked');
-                const scrollContainer = this.getSubView<ScrollContainerView>('scroll-container', true);
+                const scrollContainer = this.getSubView<ScrollContainerView>(id);
                 if (scrollContainer) {
                   scrollContainer.reset();
                 }
@@ -187,7 +187,7 @@ export class NestedFocusRigView extends BaseExampleScreenView<NestedFocusRigStat
           Spacer({ height: 30 }),
 
           Rectangle({
-            id: 'scroll-indicator',
+            id: `${id}-scroll-indicator`,
             width: 600,
             height: 200,
             color: '#FF0000',
@@ -197,15 +197,16 @@ export class NestedFocusRigView extends BaseExampleScreenView<NestedFocusRigStat
             text: 'END OF CONTENT',
             width: 600,
           })
-        ]).id(id)
+        ])
       ])
+        .id(id)
         .viewportHeight(600)
         .scrollStep(120)
         .canReceiveFocus(true)
         .isInitialFocus()
     ])
+      .size(800, 600)
       .clippingRect([0, 0, 800, 600])
-      .translation([900, 300])
   }
   makeChild(index: number): ViewStruct<ViewState> {
     return Group([

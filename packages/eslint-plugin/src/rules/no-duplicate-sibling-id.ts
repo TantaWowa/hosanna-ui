@@ -84,11 +84,11 @@ const rule: Rule.RuleModule = {
   meta: {
     type: 'problem',
     docs: {
-      description: 'Disallow duplicate static sibling view IDs in the same Hosanna view child array.',
+      description: 'Disallow duplicate static IDs in a single Hosanna view declaration tree.',
     },
     schema: [],
     messages: {
-      duplicateSiblingId: 'Duplicate sibling view id "{{id}}". Sibling views in the same container must have unique IDs; duplicate IDs overwrite subView tracking and orphan SceneGraph nodes on teardown.',
+      duplicateSiblingId: 'Duplicate view id "{{id}}" in one getViews() tree. Nested groups share the same subView lookup. Give each SceneGraph child a unique ID.',
     },
   },
   create(context) {
@@ -98,7 +98,7 @@ const rule: Rule.RuleModule = {
     const { checker } = services;
     const sourceCode = context.sourceCode;
     const reported = new Set<ts.Node>();
-    const checkedArrays = new Set<ts.ArrayLiteralExpression>();
+    const checkedArrays = new Map<ts.ArrayLiteralExpression, SlotContributions>();
     const referenceCounts = new Map<ts.Symbol, number>();
 
     function referenceCount(symbol: ts.Symbol, source: ts.SourceFile): number {
@@ -256,6 +256,25 @@ const rule: Rule.RuleModule = {
       });
     }
 
+    function childContributions(node: ts.Expression, seen: Set<ts.Node>): SlotContributions {
+      const value = resolveConst(node, new Set(seen));
+      if (seen.has(value) || !ts.isCallExpression(value)) return emptyContributions();
+      const callee = unwrapHosannaExpression(value.expression);
+      const nextSeen = new Set(seen).add(value);
+      if (ts.isPropertyAccessExpression(callee) && isViewStructFluentFile(signatureFile(value))
+        && isHosannaType(checker, checker.getTypeAtLocation(callee.expression), ['ViewStruct'])) {
+        if (callee.name.text === 'children') {
+          return value.arguments.length ? analyzeSpreadExpression(value.arguments[0], nextSeen) : emptyContributions();
+        }
+        return childContributions(callee.expression, nextSeen);
+      }
+      if (!isGeneratedStructFactory(value)) return emptyContributions();
+      const signature = checker.getResolvedSignature(value);
+      const index = signature?.parameters.findIndex(parameter => parameter.name === 'children') ?? -1;
+      const children = index >= 0 ? value.arguments[index] : undefined;
+      return children ? analyzeSpreadExpression(children, nextSeen) : emptyContributions();
+    }
+
     function collectElementContributions(node: ts.Expression, seen: Set<ts.Node>): SlotContributions {
       const unwrapped = resolveConst(node, new Set(seen));
       if (seen.has(unwrapped)) return emptyContributions();
@@ -277,11 +296,16 @@ const rule: Rule.RuleModule = {
         }
       }
       const extracted = extractViewId(unwrapped, seen);
-      if (!extracted) return emptyContributions();
-      return {
-        definite: new Map([[extracted.id, extracted.node]]),
-        conditional: new Map(),
-      };
+      const children = childContributions(unwrapped, seen);
+      if (!extracted) return children;
+      const { id, node: idNode } = extracted;
+      const duplicate = children.definite.get(id) ?? children.conditional.get(id);
+      if (duplicate) reportDuplicate(id, duplicate, unwrapped);
+      const definite = new Map(children.definite);
+      const conditional = new Map(children.conditional);
+      definite.set(id, idNode);
+      conditional.delete(id);
+      return { definite, conditional };
     }
 
     function analyzeSpreadExpression(node: ts.Expression, seen: Set<ts.Node>): SlotContributions {
@@ -316,8 +340,8 @@ const rule: Rule.RuleModule = {
       arrayNode: ts.ArrayLiteralExpression,
       seen: Set<ts.Node>,
     ): SlotContributions {
-      const skipReports = checkedArrays.has(arrayNode);
-      checkedArrays.add(arrayNode);
+      const cached = checkedArrays.get(arrayNode);
+      if (cached) return cached;
 
       const seenDefinite = new Set<string>();
       const seenConditional = new Set<string>();
@@ -332,7 +356,7 @@ const rule: Rule.RuleModule = {
           : collectElementContributions(element, seen);
 
         for (const [id, idNode] of contributions.definite) {
-          if (!skipReports && (seenDefinite.has(id) || seenConditional.has(id))) {
+          if (seenDefinite.has(id) || seenConditional.has(id)) {
             reportDuplicate(id, idNode, element);
           }
           seenDefinite.add(id);
@@ -343,7 +367,7 @@ const rule: Rule.RuleModule = {
         }
 
         for (const [id, idNode] of contributions.conditional) {
-          if (!skipReports && seenDefinite.has(id)) {
+          if (seenDefinite.has(id)) {
             reportDuplicate(id, idNode, element);
           }
           seenConditional.add(id);
@@ -353,7 +377,9 @@ const rule: Rule.RuleModule = {
         }
       }
 
-      return { definite: totalDefinite, conditional: totalConditional };
+      const result = { definite: totalDefinite, conditional: totalConditional };
+      checkedArrays.set(arrayNode, result);
+      return result;
     }
 
     function checkChildArrayExpression(node: ts.Expression, seen = new Set<ts.Node>()): void {

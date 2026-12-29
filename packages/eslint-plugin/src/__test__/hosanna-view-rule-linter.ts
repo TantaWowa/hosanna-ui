@@ -31,6 +31,14 @@ const frameworkFiles: Record<string, string> = {
       getRenderer(): object { return this.renderer; }
     }
   `,
+  'hosanna-ui/views/lib/ViewFragmentProvider.ts': `
+    export interface IViewFragmentProvider {
+      registerViewFragmentCallback(type: string, name: string, handler: (host: unknown) => void): void;
+    }
+    export declare class ViewFragmentProvider implements IViewFragmentProvider {
+      registerViewFragmentCallback(type: string, name: string, handler: (host: unknown) => void): void;
+    }
+  `,
   'hosanna-ui/lib/BaseApp.ts': `
     import { BaseView } from '../views/lib/BaseView';
     export class BaseApp extends BaseView {}

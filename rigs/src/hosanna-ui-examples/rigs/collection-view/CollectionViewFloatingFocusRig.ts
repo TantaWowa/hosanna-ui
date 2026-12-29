@@ -10,7 +10,8 @@ import { BaseExampleScreenView } from '../BaseExampleScreen';
 
 import { ViewStruct, ViewState } from '@hs-src/hosanna-ui/views/lib/view-api';
 
-import { CollectionView, CollectionViewView } from '@hs-src/hosanna-list/CollectionView';
+import { ViewPhase } from '@hs-src/hosanna-ui/lib/renderer-api';
+import { CollectionView } from '@hs-src/hosanna-list/CollectionView';
 import { CollectionViewDataSource } from '@hs-src/hosanna-list/CollectionViewDataSource';
 import { ICollectionViewDataSourceRow } from '@hs-src/hosanna-list/CollectionViewAPI';
 import { Label } from '@hs-src/hosanna-ui/views/primitives/Label';
@@ -38,10 +39,10 @@ import { Label } from '@hs-src/hosanna-ui/views/primitives/Label';
 @view('CollectionViewFloatingFocusRig')
 export class CollectionViewFloatingFocusRigView extends BaseExampleScreenView<CollectionViewFloatingFocusRigState> {
   @state headerTitle = 'rowSpacing will change after 2 seconds';
+  @state private rowSpacing = 320;
+  private spacingTimer?: ReturnType<typeof setTimeout>;
 
-  private dataSource: CollectionViewDataSource | undefined = undefined;
-  private numRows = 20;
-
+  private dataSource = this.createDataSource();
 
   protected override getViews(): ViewStruct<ViewState>[] {
     return [
@@ -53,31 +54,32 @@ export class CollectionViewFloatingFocusRigView extends BaseExampleScreenView<Co
 
       CollectionView({
         id: 'CollectionViewFloatingFocusRig',
-        rowSpacing: 320,
-        dataSource: this.createDataSource(),
+        rowSpacing: this.rowSpacing,
+        dataSource: this.dataSource,
       })
     ];
   }
 
-  private createDataSource(): CollectionViewDataSource {
-    setTimeout(() => {
-      const collectionView = this.getSubView<CollectionViewView>('CollectionViewFloatingFocusRig');
-      if (collectionView) {
-        collectionView.rowSpacing = 20;
+  protected override onViewPhaseChange(phase: ViewPhase): void {
+    super.onViewPhaseChange(phase);
+    if (phase === ViewPhase.Mounted && this.rowSpacing === 320 && this.spacingTimer === undefined) {
+      this.spacingTimer = setTimeout(() => {
+        this.spacingTimer = undefined;
+        this.rowSpacing = 20;
         this.headerTitle = '';
-      }
-    }, 2000);
-    if (this.dataSource) {
-      return this.dataSource;
+      }, 2000);
+    } else if (phase !== ViewPhase.Mounted && this.spacingTimer !== undefined) {
+      clearTimeout(this.spacingTimer);
+      this.spacingTimer = undefined;
     }
+  }
 
-    this.dataSource = new CollectionViewDataSource([]);
+  private createDataSource(): CollectionViewDataSource {
     const rows: ICollectionViewDataSourceRow[] = [];
-    for (let i = 0; i < this.numRows; i++) {
+    for (let i = 0; i < 20; i++) {
       rows.push(this.createRow('horizontalScrollRow', `row${i}`, 10));
     }
-    this.dataSource.appendRows(rows, undefined, true);
-    return this.dataSource;
+    return new CollectionViewDataSource(rows);
   }
 
   private createRow(rowType: string, id: string, numItems = 1): ICollectionViewDataSourceRow {

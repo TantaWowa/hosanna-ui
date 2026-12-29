@@ -65,7 +65,7 @@ export class DebugMenuView extends BaseExampleScreenView<DebugMenuState> {
             const tabId: string = tabItem.id;
             return Button({ id: tabId, text: tabId.charAt(0).toUpperCase() + tabId.slice(1) })
               .styleKey('controls.Button.fontButton')
-              .onClick(this.onMenuButtonClick)
+              .onClick(event => this.onMenuButtonClick(event))
               .viewStatus(tabItem.id === this.selectedButtonId ? ViewStatus.Selected : ViewStatus.Normal)
           }),
         ]).translation([700, 300]),
@@ -79,7 +79,7 @@ export class DebugMenuView extends BaseExampleScreenView<DebugMenuState> {
     return this.selectedButtonId ?? 'home';
   }
 
-  private onMenuButtonClick = (event: ButtonEvent): void => {
+  private onMenuButtonClick(event: ButtonEvent): void {
     const button = event.view;
     if (!button) {
       console.warn("Invalid button click.");
@@ -93,7 +93,7 @@ export class DebugMenuView extends BaseExampleScreenView<DebugMenuState> {
     }
     this.selectedButtonId = button.id;
     console.info(`Selected menu: ${this.selectedButtonId}`);
-  };
+  }
 }
 function TestTaskView(): ViewStruct<ViewState> {
   throw new Error('Function not implemented.');

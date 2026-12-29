@@ -63,16 +63,30 @@ test('scrolls content to its end and resets to the beginning', async ({ hs }) =>
 
 test('reports non-zero native and Hosanna measurement surfaces', async ({ hs }) => {
   await openRig(hs, 'BoundsMeasurements', 'testLabel1');
-  const [measured, plain] = await Promise.all([
-    hs.control.allById('measuredLabel'),
-    hs.control.allById('label'),
-  ]);
-  expect(measured).toHaveLength(3);
-  expect(plain.length).toBeGreaterThanOrEqual(3);
-  measured.forEach(expectPositiveBounds);
-  const rigPlainLabels = plain.filter(state => semanticValue(state, 'text') === 'Label');
-  expect(rigPlainLabels).toHaveLength(3);
-  rigPlainLabels.forEach(expectPositiveBounds);
+  const readLabels = async (prefix: string, text: string) => Promise.all([1, 2, 3].map(async index => {
+    const labels = await hs.control.allById(`${prefix}${index}`);
+    expect(labels).toHaveLength(1);
+    expect(semanticValue(labels[0], 'text')).toBe(text);
+    expectPositiveBounds(labels[0]);
+    return labels[0];
+  }));
+  const measured = await readLabels('measuredLabel', 'Measured Label');
+  const plain = await readLabels('plainLabel', 'Label');
   expect(measured.map(state => state.width)).toEqual([800, 800, 800]);
-  expect(new Set(rigPlainLabels.map(state => state.width)).size).toBe(1);
+  expect(new Set(plain.map(state => state.width)).size).toBe(1);
+});
+
+test('keeps both nested scroll controls distinct and visible', async ({ hs }) => {
+  await openRig(hs, 'NestedFocusRig', 'va_1');
+  for (const id of ['va_1', 'va_2', 'va_3', 'hab_3', 'hagb_3', 'sc-1', 'sc-2', 'sc-1-scroll-up-button', 'sc-2-scroll-up-button']) {
+    expect(await hs.control.allById(id), id).toHaveLength(1);
+  }
+  const left = await hs.control.byId('sc-2-background').state();
+  const right = await hs.control.byId('sc-1-background').state();
+  expectPositiveBounds(left);
+  expectPositiveBounds(right);
+  if (left.x === undefined || left.width === undefined || right.x === undefined) {
+    throw new Error('Expected both scroll areas to report their horizontal bounds');
+  }
+  expect(left.x + left.width).toBeLessThanOrEqual(right.x);
 });

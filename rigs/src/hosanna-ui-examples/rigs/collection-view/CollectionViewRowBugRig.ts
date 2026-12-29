@@ -44,8 +44,10 @@ export class CollectionViewRowBugRigView extends BaseExampleScreenView<ViewState
   private dataSource = new CollectionViewDataSource([]);
   private numRows = 100;
   private stickyRowId = 'sticky-continue-watching';
-  private stickyRowAppendInterval: any = null;
-  private stickyRowRemoveInterval: any = null;
+  private itemInterval?: ReturnType<typeof setInterval>;
+  private removalDelay?: ReturnType<typeof setTimeout>;
+  private toggleTimer?: ReturnType<typeof setTimeout>;
+  private emptyRowTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
     super();
@@ -99,11 +101,28 @@ export class CollectionViewRowBugRigView extends BaseExampleScreenView<ViewState
     console.info('Data source changes:', changes);
   };
 
+  override onUnmount(): void {
+    this.stopItemChanges();
+    if (this.toggleTimer !== undefined) clearTimeout(this.toggleTimer);
+    if (this.emptyRowTimer !== undefined) clearTimeout(this.emptyRowTimer);
+    this.toggleTimer = undefined;
+    this.emptyRowTimer = undefined;
+    super.onUnmount();
+  }
+
+  private stopItemChanges(): void {
+    if (this.itemInterval !== undefined) clearInterval(this.itemInterval);
+    if (this.removalDelay !== undefined) clearTimeout(this.removalDelay);
+    this.itemInterval = undefined;
+    this.removalDelay = undefined;
+  }
+
   private startAppendRemoveProcessForStickyRow() {
+    this.stopItemChanges();
     const countInfo = {
       appendCount: 0
     }
-    this.stickyRowAppendInterval = setInterval(() => {
+    this.itemInterval = setInterval(() => {
       const row = this.dataSource.getRowById(this.stickyRowId);
       if (row && countInfo.appendCount < 7) {
         const newItem = {
@@ -114,36 +133,37 @@ export class CollectionViewRowBugRigView extends BaseExampleScreenView<ViewState
         this.dataSource.appendItemsToRow(this.stickyRowId, [newItem], true);
         countInfo.appendCount++;
       } else {
-        clearInterval(this.stickyRowAppendInterval);
-        setTimeout(() => this.startRemoveProcessForStickyRow(), 3000);
+        this.stopItemChanges();
+        this.removalDelay = setTimeout(() => {
+          this.removalDelay = undefined;
+          this.startRemoveProcessForStickyRow();
+        }, 3000);
       }
     }, 3000);
   }
 
   private startRemoveProcessForStickyRow() {
-    this.stickyRowRemoveInterval = setInterval(() => {
+    this.itemInterval = setInterval(() => {
       const row = this.dataSource.getRowById(this.stickyRowId);
-      if (row && row.items.length > 1) {
-        this.dataSource.removeItemsFromRow(this.stickyRowId, row.items.length - 1, row.items.length - 1, true);
-      } else if (row && row.items.length === 1) {
-        this.dataSource.removeItemsFromRow(this.stickyRowId, 0, 0, true);
-        clearInterval(this.stickyRowRemoveInterval);
-      } else {
-        clearInterval(this.stickyRowRemoveInterval);
-      }
+      const count = row?.items.length ?? 0;
+      if (count > 0) this.dataSource.removeItemsFromRow(this.stickyRowId, count - 1, count - 1, true);
+      if (count <= 1) this.stopItemChanges();
     }, 3000);
   }
 
-  private rapidToggleStickyRow(times = 10, delay = 300) {
-    const countInfo = { counter: 0 };
-    const ref = { toggle: () => {} };
-    ref.toggle = () => {
-      this.stickyRowPresent = !this.stickyRowPresent;
-      this.resetRows();
-      countInfo.counter++;
-      if (countInfo.counter < times) setTimeout(ref.toggle, delay);
-    };
-    ref.toggle();
+  private rapidToggleStickyRow(times = 10, delay = 300): void {
+    if (this.toggleTimer !== undefined) {
+      clearTimeout(this.toggleTimer);
+      this.toggleTimer = undefined;
+    }
+    this.stickyRowPresent = !this.stickyRowPresent;
+    this.resetRows();
+    if (times > 1) {
+      this.toggleTimer = setTimeout(() => {
+        this.toggleTimer = undefined;
+        this.rapidToggleStickyRow(times - 1, delay);
+      }, delay);
+    }
   }
 
   private moveStickyRowToIndex(newIndex: number) {
@@ -179,8 +199,9 @@ export class CollectionViewRowBugRigView extends BaseExampleScreenView<ViewState
     if (row && row.items.length > 0) {
       this.dataSource.removeItemsFromRow(this.stickyRowId, 0, row.items.length - 1, true);
       console.info('[StickyRowRig] Removed all items from sticky row, but not the row itself.');
-      // After removal, check if the row is now empty
-      setTimeout(() => {
+      if (this.emptyRowTimer !== undefined) clearTimeout(this.emptyRowTimer);
+      this.emptyRowTimer = setTimeout(() => {
+        this.emptyRowTimer = undefined;
         const updatedRow = this.dataSource.getRowById(this.stickyRowId);
         if (updatedRow && updatedRow.items.length === 0) {
           this.dataSource.removeRow(this.stickyRowId, true);

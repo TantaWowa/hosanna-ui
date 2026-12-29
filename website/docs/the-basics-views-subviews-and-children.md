@@ -44,10 +44,22 @@ Assign explicit IDs to views you need to access later (focus, bounds, animations
 
 ### How IDs Are Applied
 
-- During `applyStateChanges`, Hosanna calls `applyIdsToViewStructs()` to ensure each struct has a unique ID.
+- During `applyStateChanges`, `applyIdsToViewStructs()` fills in missing IDs. It leaves explicit IDs unchanged.
+- All groups in one `getViews()` result share a lookup. If two groups declare a child named `title`, only the later declaration can be found by that ID. Give repeated children stable IDs such as `left-title` and `right-title`. Separate components can each use `title` inside their own `getViews()`.
 - Root auto IDs use the `_hsvid_<index>` prefix. Descendants append their
   sibling index to the parent ID, for example `_hsvid_0-2`. Treat this as an
   implementation detail, not a test or navigation contract.
+
+### Rebuilds and delayed work
+
+Hosanna can call `getViews()` many times while a view is mounted. Describe the
+controls from state there. Start a delay when the view mounts or in a user
+event, keep its handle and cancel it on restart and unmount. Have the timer
+update state so the next rebuild preserves the change.
+
+For a button that calls an instance method, use
+`.onClick(() => this.refresh())`. This keeps the JavaScript receiver and
+avoids storing a second callback on the view itself.
 
 ## Working with SubViews and Children
 

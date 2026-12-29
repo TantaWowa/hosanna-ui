@@ -6115,6 +6115,9 @@
         "onApplyViewStatus": ["fragmentSurfaceStatus"]
       }
     },
+    "focusPercentModule": {
+      "$extends": "cells.focusPercentControl"
+    },
     "focusPercentSupported": {
       "$extends": "cells.focusPercentControl",
       "views": {
@@ -6946,6 +6949,9 @@
         "normal": { "rowFocusFill": { "width": 0 } },
         "focused": { "rowFocusFill": { "width": 520 } }
       }
+    },
+    "focusPercentModule": {
+      "$extends": "headerComponents.focusPercentControl"
     },
     "focusPercentRig": {
       "$extends": "headerComponents.focusPercentControl",

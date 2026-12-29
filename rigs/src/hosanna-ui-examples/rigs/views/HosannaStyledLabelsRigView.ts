@@ -51,7 +51,7 @@ export class HosannaStyledLabelsRigViewView extends BaseExampleScreenView<Hosann
               .onClick(() => {
                 throw new Error('button2 test error');
               }),
-            Button({ id: 'button2', text: 'Bold' })
+            Button({ id: 'button3', text: 'Bold' })
               .styleKey('controls.Button.fontButton')
               .onFocus(() => {
                 this.labelFontKey = 'theme.fonts.test-bold';

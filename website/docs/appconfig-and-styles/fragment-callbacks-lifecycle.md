@@ -99,6 +99,27 @@ created. Registering a name later does not retrofit instances that are
 checked out or waiting in the pool. Registering the same type and name again
 changes future instances; already-hydrated fragments keep the old reference.
 
+Register named handlers once during app setup. Closing over a screen in a
+registered function keeps that screen reachable after navigation. Even
+replacing the registration leaves the previous function in pooled fragments.
+
+Prefer updating `fragment.viewsById` from the current data. If the callback
+needs screen state, resolve the owner each time it runs. For a directly
+declared `FragmentView` use the current host’s `viewOwner`. For a collection
+cell, follow `cell.row.parent?.viewOwner`. Check for a missing owner during
+teardown. A property function without a host can use its arguments or an
+app service such as text measurement.
+
+A child’s `onMount` can run while its owner is still rendering. That render
+can clear a pending write to the owner’s `@state` before the next frame. For
+a callback counter, store the number in a plain field on the current owner.
+Update the mounted status label when the count changes and read the same
+field when declaring the label in `getViews()`.
+
+If a style needs runtime function pointers, declare its key and `$extends` in
+the app config. Merge the callbacks with `appConfig.updateBranch()` before the
+first lookup. This also lets ESLint validate the style path.
+
 If a regular callback name is missing at creation, the provider logs an error
 and stores a no-op in that array position. If a `${fn.*}` handler is missing,
 the bound field is not updated, so a reused fragment can retain its previous

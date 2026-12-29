@@ -1,5 +1,6 @@
-import type { HosannaCollectionCell, HosannaControlState } from '@tantawowa/hosanna-tools/testing';
+import { RemoteDebugCommand } from '@tantawowa/hosanna-tools/testing';
 import { test, expect } from '../fixture';
+import { waitForText } from '../support/assertions';
 import { openRig } from '../support/rig';
 
 test('serializes the essential mixed row contract exactly', async ({ hs }) => {
@@ -106,54 +107,16 @@ test('keeps sticky-row data stable after target-native interaction', async ({ hs
   });
 });
 
-function visibleCellCenter(
-  cell: HosannaCollectionCell | undefined,
-  viewport: Bounds,
-  rowIndex: number,
-): { x: number; y: number } {
-  const translation = numericPair(cell?.translation, `row ${rowIndex} first-cell translation`);
-  const cellSize = numericPair(cell?.cellSize, `row ${rowIndex} first-cell size`);
-  const left = Math.max(translation[0], viewport.x);
-  const top = Math.max(translation[1], viewport.y);
-  const right = Math.min(translation[0] + cellSize[0], viewport.x + viewport.width);
-  const bottom = Math.min(translation[1] + cellSize[1], viewport.y + viewport.height);
-  if (right <= left || bottom <= top) {
-    throw new Error(`Row ${rowIndex} first cell does not intersect the safe-area viewport.`);
-  }
-  return {
-    x: left + (right - left) / 2,
-    y: top + (bottom - top) / 2,
-  };
-}
-
-interface Bounds {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-function requireBounds(state: HosannaControlState, description: string): Bounds {
-  const { x, y, width, height } = state;
-  if (
-    typeof x !== 'number' ||
-    typeof y !== 'number' ||
-    typeof width !== 'number' ||
-    typeof height !== 'number'
-  ) {
-    throw new Error(`Expected serializable bounds for ${description}.`);
-  }
-  return { x, y, width, height };
-}
-
-function numericPair(value: unknown, description: string): [number, number] {
-  if (
-    !Array.isArray(value) ||
-    value.length < 2 ||
-    typeof value[0] !== 'number' ||
-    typeof value[1] !== 'number'
-  ) {
-    throw new Error(`Expected ${description}; received ${JSON.stringify(value)}.`);
-  }
-  return [value[0], value[1]];
-}
+test('applies the floating focus spacing change to the mounted rows', async ({ hs }) => {
+  await openRig(hs, 'Floating Focus', 'CollectionViewFloatingFocusRig');
+  await waitForText(hs, hs.control.byId('headerLabel'), '');
+  await hs.wait.forData(
+    () => hs.debug.command<{ cv_id: string; rows: { lastRenderedY: number; height: number }[] }>(
+      RemoteDebugCommand.GetRowsSlice,
+      { row_indices: [0, 1], include_cells: false },
+    ),
+    ({ cv_id, rows }) => cv_id === 'CollectionViewFloatingFocusRig' && rows.length === 2
+      && rows[1].lastRenderedY - rows[0].lastRenderedY - rows[0].height === 20,
+    { description: 'the first two floating focus rows to be 20 pixels apart' },
+  );
+});

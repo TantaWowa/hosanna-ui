@@ -27,6 +27,8 @@ import { IChannel, IEPGProgramItem } from '@hs-src/hosanna-list/EPGViewApi';
 import { CollectionViewEvent } from '@hs-src/hosanna-list/CollectionView';
 import { roLongInteger } from '@hs-src/hosanna-bridge-core/brs-api';
 
+const SECONDS_TO_PIXELS = 200 / (30 * 60);
+
 /**
  * EPGCollectionViewRig - Test rig for Electronic Program Guide (EPG) implementation
  *
@@ -64,7 +66,6 @@ export class EPGCollectionViewRigView extends BaseExampleScreenView<ViewState> {
   // Shared timeline
   private timelineRef = { x: 0 };
 
-  private readonly secondsToPixels = 200 / (30 * 60); // 200px per 30 minutes
   private readonly channelColumnWidth = 260;
   private readonly rowHeight = 120;
   private readonly epgStartTimeInSeconds = Math.floor(HsDate.now() / 1000) - 2 * 3600; // start 2 hours earlier
@@ -87,7 +88,7 @@ export class EPGCollectionViewRigView extends BaseExampleScreenView<ViewState> {
         const program = content as IEPGProgramItem;
         if (program && typeof program.startSec === 'number' && typeof program.endSec === 'number') {
           const durationSec = program.endSec - program.startSec;
-          return durationSec * this.secondsToPixels;
+          return durationSec * SECONDS_TO_PIXELS;
         }
         return defaultWidth;
       }
@@ -122,7 +123,7 @@ export class EPGCollectionViewRigView extends BaseExampleScreenView<ViewState> {
         EPGView({
           id: 'epgCV',
           channelOverlayWidth: this.channelOverlayWidth,
-          secondsToPixels: this.secondsToPixels,
+          secondsToPixels: SECONDS_TO_PIXELS,
           headerHeight: this.headerHeight
         })
           .translation([0, 300])
@@ -175,7 +176,7 @@ export class EPGCollectionViewRigView extends BaseExampleScreenView<ViewState> {
           },
           // EPG-specific settings consumed by EPGProgramLayout/Row
           epgStartTimeInSeconds: this.epgStartTimeInSeconds as roLongInteger,
-          secondsToPixels: this.secondsToPixels,
+          secondsToPixels: SECONDS_TO_PIXELS,
           channelColumnWidth: this.channelColumnWidth,
           timelineRef: this.timelineRef,
         }

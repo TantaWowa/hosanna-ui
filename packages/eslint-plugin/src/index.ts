@@ -43,6 +43,7 @@ import requireLifecycleSuper from './rules/require-lifecycle-super';
 import noSideEffectsInGetViews from './rules/no-side-effects-in-get-views';
 import subscriptionCleanup from './rules/subscription-cleanup';
 import focusTargetValid from './rules/focus-target-valid';
+import noViewCaptureInFragmentCallback from './rules/no-view-capture-in-fragment-callback';
 import noDuplicateSiblingId from './rules/no-duplicate-sibling-id';
 import batchDataSourceUpdates from './rules/batch-data-source-updates';
 import noAsyncFunctionPointerInvalidReference from './rules/no-async-function-pointer-invalid-reference';
@@ -199,6 +200,7 @@ const plugin = {
     'no-side-effects-in-get-views': noSideEffectsInGetViews,
     'subscription-cleanup': subscriptionCleanup,
     'focus-target-valid': focusTargetValid,
+    'no-view-capture-in-fragment-callback': noViewCaptureInFragmentCallback,
     'no-duplicate-sibling-id': noDuplicateSiblingId,
     'batch-data-source-updates': batchDataSourceUpdates,
     'app-config-json-valid': appConfigJsonValid,
@@ -354,6 +356,7 @@ const plugin = {
         '@hosanna-eslint/no-side-effects-in-get-views': 'error',
         '@hosanna-eslint/subscription-cleanup': 'warn',
         '@hosanna-eslint/focus-target-valid': 'error',
+        '@hosanna-eslint/no-view-capture-in-fragment-callback': 'error',
         '@hosanna-eslint/no-duplicate-sibling-id': 'error',
         '@hosanna-eslint/batch-data-source-updates': 'warn',
         '@hosanna-eslint/app-config-json-valid': 'error',

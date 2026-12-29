@@ -24,7 +24,7 @@ vi.mock('@hs-src/hosanna-bridge-lib/decorators', () => ({
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HorizontalRowLayout } from './HorizontalRowLayout';
 import { HorizontalRow } from './HorizontalRow';
-import { ICollectionView, ICollectionViewDataSourceRow } from './CollectionViewAPI';
+import { ICollectionView, ICollectionViewDataSourceRow, RenderEvent, RenderEventReason } from './CollectionViewAPI';
 import { ISGNGroup } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { prepareUITestEnv } from '@hs-src/hosanna-ui/lib/test-utils';
 import { ViewManager } from '@hs-src/hosanna-ui/lib/ViewManager';
@@ -442,6 +442,27 @@ describe('HorizontalRowLayout', () => {
   });
 
   describe('render', () => {
+    it('positions effects without changing the event or arity of existing row callbacks', () => {
+      const positioned = vi.fn();
+      const finish = vi.fn();
+      layout.onRowCellsPositioned = positioned;
+      layout.onRowRenderFinish = finish;
+      layout.virtualPosition = 48;
+      layout.row.headerHeight = 12;
+      const event: RenderEvent = Object.freeze({ delta: 0, isForced: false, reason: RenderEventReason.None, position: 10 });
+      layout.render(event);
+      expect(positioned).toHaveBeenCalledExactlyOnceWith(48, 22);
+      expect(finish).toHaveBeenCalledExactlyOnceWith(event);
+      expect(finish.mock.calls[0][0]).toBe(event);
+      const reset = { ...event, virtualX: 0, position: 0 };
+      layout.render(reset);
+      expect(positioned).toHaveBeenLastCalledWith(0, 12);
+      expect(finish).toHaveBeenLastCalledWith(reset);
+      layout.onWillRelease();
+      expect(layout.onRowCellsPositioned).toBeUndefined();
+      expect(layout.onRowRenderFinish).toBeUndefined();
+    });
+
     it('positions variable-width cells using stored positions minus virtual scroll', () => {
       row.isVariableWidth = true;
       row.xOffset = 20;

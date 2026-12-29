@@ -91,6 +91,9 @@ describe('CollectionViewFocusPercentRig', () => {
     const config = JSON.parse(readFileSync(resolve(__dirname, '../../../../assets/meta/app.config.json'), 'utf8'));
     const appConfig = new AppConfig();
     appConfig.setConfig(config);
+    expect(config.cells.focusPercentModule.$extends).toBe('cells.focusPercentControl');
+    expect(config.headerComponents.focusPercentModule.$extends).toBe('headerComponents.focusPercentControl');
+    expect(appConfig.get<IViewFragmentStyle>('cells.focusPercentModule')!.callbacks).toBeUndefined();
     ConfigureFocusPercentRigModuleCallbacks(appConfig);
 
     const cell = appConfig.get<IViewFragmentStyle>('cells.focusPercentModule')!;

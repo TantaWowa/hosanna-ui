@@ -43,7 +43,7 @@ export class BoundsMeasurementsView extends BaseExampleScreenView<BoundsMeasurem
         HGroup([
           VGroup([
             Label({
-              id: 'measuredLabel',
+              id: 'measuredLabel1',
               text: 'Measured Label',
               color: '#FF0000',
               width: 800,
@@ -51,7 +51,7 @@ export class BoundsMeasurementsView extends BaseExampleScreenView<BoundsMeasurem
             }),
 
             Label({
-              id: 'label',
+              id: 'plainLabel1',
               text: 'Label',
               color: '#FF0000',
             })
@@ -60,7 +60,7 @@ export class BoundsMeasurementsView extends BaseExampleScreenView<BoundsMeasurem
             .itemSpacing(10),
           VGroup([
             Label({
-              id: 'measuredLabel',
+              id: 'measuredLabel2',
               text: 'Measured Label',
               color: '#FF0000',
               width: 800,
@@ -68,7 +68,7 @@ export class BoundsMeasurementsView extends BaseExampleScreenView<BoundsMeasurem
             }),
 
             Label({
-              id: 'label',
+              id: 'plainLabel2',
               text: 'Label',
               color: '#FF0000',
             })
@@ -78,7 +78,7 @@ export class BoundsMeasurementsView extends BaseExampleScreenView<BoundsMeasurem
 
           VGroup([
             Label({
-              id: 'measuredLabel',
+              id: 'measuredLabel3',
               text: 'Measured Label',
               color: '#FF0000',
               width: 800,
@@ -86,7 +86,7 @@ export class BoundsMeasurementsView extends BaseExampleScreenView<BoundsMeasurem
             }),
 
             Label({
-              id: 'label',
+              id: 'plainLabel3',
               text: 'Label',
               color: '#FF0000',
             })

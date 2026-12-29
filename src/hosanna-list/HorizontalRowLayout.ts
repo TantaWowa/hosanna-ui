@@ -399,6 +399,9 @@ export class HorizontalRowLayout extends BaseCollectionViewLayout {
     }
     this.setSupplementaryViewsVisible(this.renderedCells.length > 0);
 
+    if (this.onRowCellsPositioned) {
+      this.onRowCellsPositioned(virtualX, y);
+    }
     if (this.onRowRenderFinish) {
       this.onRowRenderFinish(event);
     }

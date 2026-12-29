@@ -112,12 +112,15 @@ describe('no-duplicate-sibling-id', () => {
 
     expect(messages).toHaveLength(1);
     expect(messages[0].messageId).toBe('duplicateSiblingId');
-    expect(messages[0].message).toContain('Duplicate sibling view id "dialogBackground"');
+    expect(messages[0].message).toContain('Duplicate view id "dialogBackground"');
     expect(messages[0].message).toContain('subView');
     expect(messages[0].message).toContain('SceneGraph');
   });
 
   it.each([
+    ['nested groups in one view', `return [Group([Button({ id: 'hab_3' }), HGroup([Button({ id: 'hab_3' })])])];`, 'hab_3'],
+    ['separate groups in one view', `return [VGroup([Label({ id: 'title' })]).id('a'), Group().children([Image().id('title')])];`, 'title'],
+    ['parent and child sharing an id', `return [Group([Label({ id: 'title' })]).id('title')];`, 'title'],
     ['getViews return array', `return [Rectangle({ id: 'bg' }), Image({ id: 'bg' })];`, 'bg'],
     ['VGroup child array', `return [VGroup([Label({ id: 'row' }), Button({ id: 'row' })])];`, 'row'],
     ['HGroup child array', `return [HGroup([Label({ id: 'col' }), Button({ id: 'col' })])];`, 'col'],
@@ -153,6 +156,20 @@ describe('no-duplicate-sibling-id', () => {
     expect(messages.map(message => message.messageId)).toEqual(['duplicateSiblingId', 'duplicateSiblingId']);
   });
 
+  it('reports both overwritten entries across three levels of children', () => {
+    const messages = lint(view(`
+      return [Group([Rectangle({ id: 'bg' }), VGroup([Rectangle({ id: 'bg' }), Group([Image({ id: 'bg' })])])])];
+    `));
+    expect(messages.map(message => message.messageId)).toEqual(['duplicateSiblingId', 'duplicateSiblingId']);
+  });
+
+  it('allows each component to declare its own private children', () => {
+    expect(lint(`
+      class FirstView extends BaseView { getViews() { return [Group([Label({ id: 'title' })])]; } }
+      class SecondView extends BaseView { getViews() { return [Group([Label({ id: 'title' })])]; } }
+    `)).toEqual([]);
+  });
+
   it('reports duplicate sibling ids in arrow getViews property and helper methods', () => {
     const messages = lint(`
       class HelperView extends BaseView {
@@ -184,7 +201,8 @@ describe('no-duplicate-sibling-id', () => {
 
   it.each([
     ['distinct sibling ids', `return [Group([Rectangle({ id: 'dialogScrim' }), Image({ id: 'dialogBackground' })])];`],
-    ['nested non-sibling subtrees sharing id', `return [Group([Rectangle({ id: 'bg' }), VGroup([Rectangle({ id: 'bg' }), Group([Image({ id: 'bg' })])])])];`],
+    ['nested alternatives', `return [this.flag ? Group([Label({ id: 'text' })]) : VGroup([Label({ id: 'text' })])];`],
+    ['replacement child array', `return [Group([Label({ id: 'title' })]).children([]), Button({ id: 'title' })];`],
     ['mutually exclusive conditional spread branches', `return [VGroup([...(this.flag ? [Image({ id: 'hero' })] : [Rectangle({ id: 'hero' })])])];`],
     ['separate complementary conditional spreads', `return [VGroup([...(this.flag ? [Image({ id: 'hero' })] : []), ...(!this.flag ? [Rectangle({ id: 'hero' })] : [])])];`],
     ['separate conditional return statements', `if (this.flag) return [Image({ id: 'bg' })]; return [Rectangle({ id: 'bg' })];`],

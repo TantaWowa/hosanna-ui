@@ -179,8 +179,8 @@ export function ConfigureFocusPercentRigModuleCallbacks(appConfig: IAppConfig): 
   const headerCallbacks: IViewFragmentCallbackNameMap = {
     onRowFocusPercentChanged: [headerRowFocus],
   };
-  appConfig.updateBranch('cells.focusPercentModule', { $extends: 'cells.focusPercentControl', callbacks: cellCallbacks });
-  appConfig.updateBranch('headerComponents.focusPercentModule', { $extends: 'headerComponents.focusPercentControl', callbacks: headerCallbacks });
+  appConfig.updateBranch('cells.focusPercentModule', { callbacks: cellCallbacks });
+  appConfig.updateBranch('headerComponents.focusPercentModule', { callbacks: headerCallbacks });
 }
 
 // Each callback owns a dedicated child field. Status styles and framework root scale keep

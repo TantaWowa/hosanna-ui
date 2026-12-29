@@ -200,6 +200,8 @@ export class BaseCollectionViewLayout {
 
   /** The callback to invoke at the start of row layout rendering. */
   onRowRenderStart: ((event: RenderEvent) => void) | undefined = undefined;
+  /** Receives the resolved horizontal scroll offset and cell top after the row header. */
+  onRowCellsPositioned: ((virtualX: number, cellY: number) => void) | undefined = undefined;
   /** The callback to invoke at the end of row layout rendering. */
   onRowRenderFinish: ((event: RenderEvent) => void) | undefined = undefined;
   /** The callback to invoke when the row is released. */
@@ -783,6 +785,9 @@ export class BaseCollectionViewLayout {
     }
     this.setSupplementaryViewsVisible(this.renderedCells.length > 0);
 
+    if (this.onRowCellsPositioned) {
+      this.onRowCellsPositioned(virtualX, y);
+    }
     if (this.onRowRenderFinish) {
       this.onRowRenderFinish(event);
     }
@@ -1295,6 +1300,7 @@ export class BaseCollectionViewLayout {
       this.headerLabel = undefined;
     }
     this.onRowRenderStart = undefined;
+    this.onRowCellsPositioned = undefined;
     this.onRowRenderFinish = undefined;
     if (this.onReleaseFinish) {
       this.onReleaseFinish(this);
