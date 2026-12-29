@@ -18,14 +18,14 @@ Install Tools in each application and run its locked copy through `npx hst` or
 npm scripts:
 
 ```bash
-npm install --save-dev --save-exact @tantawowa/hosanna-tools@5.4.2
+npm install --save-dev --save-exact @tantawowa/hosanna-tools@5.4.3
 npx hst --help
 ```
 
 A new application can be created with the bundled starter:
 
 ```bash
-npx --yes --package @tantawowa/hosanna-tools@5.4.2 hst template:create my-app --template app
+npx --yes --package @tantawowa/hosanna-tools@5.4.3 hst template:create my-app --template app
 ```
 
 The starter installs the framework, tools and compiler dependencies and runs
@@ -47,7 +47,7 @@ to stage a separate developer package.
 The framework is an npm dependency. Install it with the tools in each app:
 
 ```bash
-npm install --save-dev --save-exact @tantawowa/hosanna-tools@5.4.2 @tantawowa/hosanna-ui@2.7.0 @tantawowa/hosanna-eslint-plugin@2.1.3 @tantawowa/hsc@2.4.0
+npm install --save-dev --save-exact @tantawowa/hosanna-tools@5.4.3 @tantawowa/hosanna-ui@2.8.0 @tantawowa/hosanna-eslint-plugin@2.2.0 @tantawowa/hsc@2.4.0
 npx hst sdk:install
 ```
 
@@ -72,7 +72,7 @@ with `--ignore-scripts` first so old install hooks cannot run removed commands,
 then run:
 
 ```bash
-npm install --ignore-scripts --save-dev --save-exact @tantawowa/hosanna-tools@5.4.2 @tantawowa/hosanna-ui@2.7.0 @tantawowa/hosanna-eslint-plugin@2.1.3 @tantawowa/hsc@2.4.0
+npm install --ignore-scripts --save-dev --save-exact @tantawowa/hosanna-tools@5.4.3 @tantawowa/hosanna-ui@2.8.0 @tantawowa/hosanna-eslint-plugin@2.2.0 @tantawowa/hsc@2.4.0
 npx hst sdk:migrate --replace-existing
 ```
 

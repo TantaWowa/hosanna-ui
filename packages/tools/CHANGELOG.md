@@ -3,6 +3,11 @@
 Current Hosanna UI targets Roku only. The browser runtime emulates Roku for
 development and testing. Older entries record targets that have since been retired.
 
+## 5.4.3
+
+- All five starters install Hosanna UI 2.8.0 and ESLint plugin 2.2.0.
+  The app, MVVM, game and component library starters keep HSC 2.4.0.
+
 ## 5.4.2
 
 - All five starters install ESLint plugin 2.1.3 so node dictionary checks match HSC.
