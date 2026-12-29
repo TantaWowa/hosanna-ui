@@ -2,6 +2,6 @@
   "name": "hosanna-ui-performance-host",
   "private": true,
   "devDependencies": {
-    "@tantawowa/hsc": "2.4.0"
+    "@tantawowa/hsc": "2.4.2"
   }
 }

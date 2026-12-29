@@ -77,7 +77,7 @@ and the typed lint configuration and framework source boundaries.
 
 ## Installation
 
-For a Hosanna app on HSC 2.4.0, install the plugin alongside ESLint,
+For a Hosanna app on HSC 2.4.2, install the plugin alongside ESLint,
 TypeScript and the TypeScript parser. Keep the versions in your lockfile.
 
 ```bash
