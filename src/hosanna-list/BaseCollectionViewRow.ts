@@ -495,13 +495,14 @@ export class BaseCollectionViewRow<T extends BaseCollectionViewLayout> implement
     this.targetIndex = index;
     this.direction = this.determineDirection(this.startIndex, this.targetIndex);
     this.currentTime = 0;
-    this.layout.virtualPosition = this.focusAnimationStrategy.getVirtualPositionAtJumpTo(index);
-    this.layout.calculateVisibleCells(this.layout.virtualPosition, this.lastRenderedY, true);
+    const layout = this.layout;
+    layout.virtualPosition = this.focusAnimationStrategy.getVirtualPositionAtJumpTo(index);
+    layout.calculateVisibleCells(layout.virtualPosition, this.lastRenderedY, true);
     const event = {
       position: this.lastRenderedY,
-      virtualX: this.layout.virtualPosition,
+      virtualX: layout.virtualPosition,
     } as RenderEvent;
-    this.layout.render(event);
+    layout.render(event);
     this.focusedIndex = this.targetIndex;
     this.startIndex = this.targetIndex;
     this.isAnimating = false;
@@ -702,16 +703,17 @@ export class BaseCollectionViewRow<T extends BaseCollectionViewLayout> implement
    * @param event - The render event.
    */
   render(event: RenderEvent): void {
-    const virtualPosition = event.virtualX ?? this.layout.virtualPosition;
+    const layout = this.layout;
+    const virtualPosition = event.virtualX ?? layout.virtualPosition;
     if (event.reason === RenderEventReason.ApplyContentChanges) {
-      if (this.layout.updateSupplementaryContent()) {
+      if (layout.updateSupplementaryContent()) {
         (event as ApplyChangesRenderEvent).isLayoutRequiredAfterChange = true;
       }
       // console.debug('BCVR: rendering content changes');
-      const hadItems = this.layout.renderedCells.length > 0;
-      this.layout.calculateVisibleCells(virtualPosition, event.position ?? 0, false);
-      this.layout.render(event);
-      const hasItems = this.layout.renderedCells.length > 0;
+      const hadItems = layout.renderedCells.length > 0;
+      layout.calculateVisibleCells(virtualPosition, event.position ?? 0, false);
+      layout.render(event);
+      const hasItems = layout.renderedCells.length > 0;
       if (hadItems !== hasItems) {
         (event as ApplyChangesRenderEvent).isLayoutRequiredAfterChange = true;
       }
@@ -720,12 +722,12 @@ export class BaseCollectionViewRow<T extends BaseCollectionViewLayout> implement
       if (event.isForced) {
         // console.debug('BCVR: Forced render on', this.index);
         // console.info("Forcing render on", this.index, this.targetIndex);
-        if (event.reason !== RenderEventReason.VerticalScroll || this.layout.shouldRecalculateVisibleCells(event.position ?? 0)) {
+        if (event.reason !== RenderEventReason.VerticalScroll || layout.shouldRecalculateVisibleCells(event.position ?? 0)) {
           // console.debug('BCVR: Calculating visible cells for reason ', event.reason, ' position ', event.position ?? 0);
           const useBufferCells = event.reason !== RenderEventReason.VerticalScroll;
-          this.layout.calculateVisibleCells(virtualPosition, event.position ?? 0, useBufferCells);
+          layout.calculateVisibleCells(virtualPosition, event.position ?? 0, useBufferCells);
         }
-        this.layout.render(event);
+        layout.render(event);
       } else if (this.targetIndex !== this.focusedIndex) {
         console.debug("BCVR: renderItemIndexChange detected TI ", this.targetIndex, "FI ", this.focusedIndex, ' SI ', this.startIndex);
         if (!this.isAnimating) {
@@ -735,8 +737,8 @@ export class BaseCollectionViewRow<T extends BaseCollectionViewLayout> implement
         }
       }
     }
-    if (this.layout.hasSupplementaryPresentationControllers) {
-      this.layout.updateSupplementaryPresentation();
+    if (layout.hasSupplementaryPresentationControllers) {
+      layout.updateSupplementaryPresentation();
     }
   }
 

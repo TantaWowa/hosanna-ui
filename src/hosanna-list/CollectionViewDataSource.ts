@@ -197,12 +197,13 @@ export class CollectionViewDataSource {
    */
   appendRows(rowsData: ICollectionViewDataSourceRow[], index?: number, applyNow = false) {
     // Determine the insertion point: use provided index or append to the end
-    let insertIndex = index !== undefined ? index : this.rows.length;
+    const rowCount = this.rows.length;
+    let insertIndex = index !== undefined ? index : rowCount;
 
     // Validate the index to ensure it's within bounds
-    if (insertIndex < 0 || insertIndex > this.rows.length) {
+    if (insertIndex < 0 || insertIndex > rowCount) {
       console.warn(`Invalid index ${insertIndex}. Clamping to valid range.`);
-      insertIndex = Math.max(0, Math.min(insertIndex, this.rows.length));
+      insertIndex = Math.max(0, Math.min(insertIndex, rowCount));
     }
 
     // Insert each row at the specified position
@@ -280,8 +281,10 @@ export class CollectionViewDataSource {
     }
 
     // Update indices of all rows after insertion
-    for (let i = 0; i < this.rows.length; i++) {
-      this.rows[i].index = i;
+    const rows = this.rows;
+    const updatedCount = rows.length;
+    for (let i = 0; i < updatedCount; i++) {
+      rows[i].index = i;
     }
   }
 

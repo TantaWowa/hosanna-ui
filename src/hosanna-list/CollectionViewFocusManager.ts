@@ -356,15 +356,16 @@ export class CollectionViewFocusManager implements ICollectionViewFocusManager, 
     const rowY = row.isSticky
       ? row.screenYPosition
       : row.renderedListPosition - this.collectionView.virtualY;
-    const clampedScreenPosition = row.layout.getScreenPositionForIndex(
+    const layout = row.layout;
+    const clampedScreenPosition = layout.getScreenPositionForIndex(
       info.itemIndex,
       [row.xOffset, rowY + row.headerHeight],
     );
     // getScreenPositionForIndex intentionally clamps X to the viewport for pointer focus. Focus
     // transitions need the cell's real rendered X so they can distinguish an offscreen/travelling
     // target from one that has actually reached its focus anchor.
-    const renderedX = row.layout.getHorizontalVirtualPositionForIndex(info.itemIndex)
-      - row.layout.virtualPosition
+    const renderedX = layout.getHorizontalVirtualPositionForIndex(info.itemIndex)
+      - layout.virtualPosition
       + row.xOffset;
     return [renderedX, clampedScreenPosition?.[1] ?? info.targetTranslation[1]];
   }
@@ -398,52 +399,52 @@ export class CollectionViewFocusManager implements ICollectionViewFocusManager, 
    * @param percent - The percentage of focus animation completion.
    */
   renderTransitionAppearance(percent: number, useLiveEndpoint = false): void {
-    const targetTranslation: [number, number] = useLiveEndpoint
-      ? this.getLiveEndpointTranslation(this.nextFocusInfo)
-      : this.nextFocusInfo.targetTranslation;
-    const targetFeedbackOffsets = this.nextFocusInfo.feedbackOffsets;
-
-    // Ensure there is a valid focus percentage to work with
-    if (percent < 0.0 || this.nextFocusInfo === undefined) {
-      console.warn('skipping illegal focus', percent, this.nextFocusInfo);
-      return;
-    } else if (percent >= 1.0) {
-
-      this.renderTransitionEndpoint(this.nextFocusInfo);
-
-      this.renderTransitionTranslation(this.nextFocusInfo, useLiveEndpoint);
-
-      this.focusIndicatorPoster.width =
-        this.nextFocusInfo.size[0] + targetFeedbackOffsets[2];
-
-      this.focusIndicatorPoster.height =
-        this.nextFocusInfo.size[1] + targetFeedbackOffsets[3];
-      this.setIndicatorScale(this.nextFocusInfo.focusedScale, 1.0);
-      this.focusIndicatorPoster.blendColor = this.nextFocusInfo.color;
+    const nextFocus = this.nextFocusInfo;
+    if (percent < 0.0 || nextFocus === undefined) {
+      console.warn('skipping illegal focus', percent, nextFocus);
       return;
     }
 
+    const poster = this.focusIndicatorPoster;
+    const targetSize = nextFocus.size;
+    const targetFeedbackOffsets = nextFocus.feedbackOffsets;
+    if (percent >= 1.0) {
+      this.renderTransitionEndpoint(nextFocus);
+      this.renderTransitionTranslation(nextFocus, useLiveEndpoint);
+      poster.width = targetSize[0] + targetFeedbackOffsets[2];
+      poster.height = targetSize[1] + targetFeedbackOffsets[3];
+      this.setIndicatorScale(nextFocus.focusedScale, 1.0);
+      poster.blendColor = nextFocus.color;
+      return;
+    }
 
+    const targetTranslation = useLiveEndpoint
+      ? this.getLiveEndpointTranslation(nextFocus)
+      : nextFocus.targetTranslation;
     if (!this.isAnimatingFocus) {
       this.isAnimatingFocus = true;
       this.renderTransitionVisibility();
     }
 
-    const currentFeedbackOffsets = this.focusInfo.feedbackOffsets;
-    const deltaWidth = this.nextFocusInfo.size[0] + targetFeedbackOffsets[2] - (this.focusInfo.size[0] + currentFeedbackOffsets[2]);
-    const deltaHeight = this.nextFocusInfo.size[1] + targetFeedbackOffsets[3] - (this.focusInfo.size[1] + currentFeedbackOffsets[3]);
+    const currentFocus = this.focusInfo;
+    const currentSize = currentFocus.size;
+    const currentFeedbackOffsets = currentFocus.feedbackOffsets;
+    const currentWidth = currentSize[0] + currentFeedbackOffsets[2];
+    const currentHeight = currentSize[1] + currentFeedbackOffsets[3];
+    const deltaWidth = targetSize[0] + targetFeedbackOffsets[2] - currentWidth;
+    const deltaHeight = targetSize[1] + targetFeedbackOffsets[3] - currentHeight;
 
-    const interpolatedWidth = this.focusInfo.size[0] + currentFeedbackOffsets[2] + deltaWidth * percent;
-    const interpolatedHeight = this.focusInfo.size[1] + currentFeedbackOffsets[3] + deltaHeight * percent;
+    const interpolatedWidth = currentWidth + deltaWidth * percent;
+    const interpolatedHeight = currentHeight + deltaHeight * percent;
 
-    this.setIndicatorScale(this.nextFocusInfo.focusedScale, percent);
-    this.focusIndicatorPoster.width = interpolatedWidth;
-    this.focusIndicatorPoster.height = interpolatedHeight;
+    this.setIndicatorScale(nextFocus.focusedScale, percent);
+    poster.width = interpolatedWidth;
+    poster.height = interpolatedHeight;
 
-    const currentTranslation = this.focusInfo.targetTranslation || [0, 0];
+    const currentTranslation = currentFocus.targetTranslation || [0, 0];
     const currentCorrectedTranslation = [currentTranslation[0] + currentFeedbackOffsets[0], currentTranslation[1] + currentFeedbackOffsets[1]];
     const targetCorrectedTranslaton = [targetTranslation[0] + targetFeedbackOffsets[0], targetTranslation[1] + targetFeedbackOffsets[1]];
-    this.focusIndicatorPoster.translation = [
+    poster.translation = [
       currentCorrectedTranslation[0] + percent * (targetCorrectedTranslaton[0] - currentCorrectedTranslation[0]),
       currentCorrectedTranslation[1] + percent * (targetCorrectedTranslaton[1] - currentCorrectedTranslation[1])
     ];

@@ -74,17 +74,19 @@ export abstract class HorizontalBaseFocusAnimationStrategy implements IHorizonta
   }
 
   protected getTrailingVirtualPositionLimit(): number {
-    if (this.rowLayout.numberOfItems <= 0) {
+    const layout = this.rowLayout;
+    const itemCount = layout.numberOfItems;
+    if (itemCount <= 0) {
       return 0;
     }
     if (this.row.horizontalDirectionMultiplier === -1) {
-      const trailingIndex = this.rowLayout.numberOfItems - 1;
-      const trailingOffset = this.rowLayout.getHorizontalVirtualPositionForIndex(trailingIndex)
+      const trailingIndex = itemCount - 1;
+      const trailingOffset = layout.getHorizontalVirtualPositionForIndex(trailingIndex)
         + this.row.xOffset
         - this.getFocusAreaLeft();
-      return Math.min(this.rowLayout.getInitialHorizontalVirtualPosition(), trailingOffset);
+      return Math.min(layout.getInitialHorizontalVirtualPosition(), trailingOffset);
     }
-    return this.rowLayout.getMaxHorizontalVirtualPosition(this.getFocusAreaRight());
+    return layout.getMaxHorizontalVirtualPosition(this.getFocusAreaRight());
   }
 
   protected clampVirtualPositionAtTrailingEdge(virtualPosition: number, trailingLimit: number): number {

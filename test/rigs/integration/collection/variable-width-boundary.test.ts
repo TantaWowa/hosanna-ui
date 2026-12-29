@@ -6,8 +6,11 @@ test('vertical holds at variable-width boundaries preserve the column and accept
   const collection = hs.collection.byId('variableWidthBoundary');
 
   async function expectPosition(row: number, item: number) {
-    await hs.wait.forIdle({ stableMs: 250 });
-    const state = await collection.state();
+    const state = await hs.wait.forData(
+      () => collection.state(),
+      value => value.focusedRowIndex === row && value.focusedItemIndex === item,
+      { timeoutMs: 3_000, stableMs: 250, description: `collection focus to settle at [${row}, ${item}]` },
+    );
     expect([state.focusedRowIndex, state.focusedItemIndex]).toEqual([row, item]);
   }
 
