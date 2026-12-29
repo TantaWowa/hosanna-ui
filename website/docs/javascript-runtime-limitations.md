@@ -11,10 +11,18 @@ The browser emulator runs JavaScript. A standard Roku build translates
 your TypeScript to BrightScript. Code can work in the emulator and still
 depend on a browser API or a numeric behavior that Roku cannot reproduce.
 
-This guide covers HSC 2.4.0. Use it to check whether code can run on
+This guide covers HSC 2.4.2. Use it to check whether code can run on
 [Hosanna’s BrightScript runtime](./roku-runtimes.md#choose-a-runtime).
 For the JavaScript UI build, also check the [Hermes renderer limits](./roku-hermes.md#current-limits).
 Hermes staging starts from a working BrightScript package.
+
+## Converting a missing value to text
+
+In a BrightScript build, `String(value)` returns `"null"` when `value` is
+`undefined`. The JavaScript emulator returns `"undefined"`. If the text
+matters, handle the missing value before conversion. For example,
+`value === undefined ? "Unavailable" : String(value)` renders the same
+fallback on both targets.
 
 ## Verify With Project Tooling
 
@@ -88,7 +96,7 @@ Using a familiar JavaScript method does not prove it is available on Roku. The c
 
 Avoid copying a method table into application code or suppressing an unsupported-method diagnostic based on older documentation.
 
-HSC 2.4.0 also supports `Object.fromEntries` with an array or Map of
+HSC 2.4.2 also supports `Object.fromEntries` with an array or Map of
 key-value pairs. Use non-symbol keys. For a custom TypeScript project,
 include `es2019.object` in `compilerOptions.lib`. Older lint metadata may
 still reject the call.
@@ -97,7 +105,7 @@ still reject the call.
 
 BrightScript function values do not have all JavaScript closure semantics.
 
-- HSC 2.4.0 supports live local bindings in synchronous closures and ordinary nested synchronous functions. Earlier linters may still flag these forms.
+- HSC 2.4.2 supports live local bindings in synchronous closures and ordinary nested synchronous functions. Earlier linters may still flag these forms.
 - For a reassigned local captured across an async arrow, store the shared value on an object as shown below.
 - Synchronous generators are unsupported. The opt-in async compiler supports finite async generators and `for await...of`.
 - IIFEs are diagnosed; extract a named function or assign an arrow function before calling it.
@@ -141,7 +149,7 @@ arrows. With the flag off, `HS-1032` also covers an `async` declaration
 with no awaits of its own.
 
 Awaited guards and `finally` cleanup, sequential `while` and counted `for`
-bodies and flat bindings from awaited results work in HSC 2.4.0 with
+bodies and flat bindings from awaited results work in HSC 2.4.2 with
 ESLint plugin 2.2.0. Keep loop headers synchronous and
 move awaits out of `switch` statements.
 

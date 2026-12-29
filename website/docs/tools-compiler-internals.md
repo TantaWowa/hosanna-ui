@@ -189,7 +189,7 @@ the exact build and use [Roku Stack Source Maps](./tools-roku-stack-source-maps.
 ## Find the matching source
 
 Run `npx hsc --version` from the app. The README in
-`node_modules/@tantawowa/hsc` for HSC 2.4.0 links to the exact GitHub
+`node_modules/@tantawowa/hsc` for HSC 2.4.2 links to the exact GitHub
 revision used to build that package. Repository access is required.
 The default branch can contain later changes. Check the
 [license for your release](./the-basics-pricing-and-licensing.md).

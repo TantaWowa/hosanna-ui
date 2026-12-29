@@ -19,12 +19,12 @@ provides the SDK packages for BrightScript generation and Hermes staging.
 
 | Dependency | Distribution and role |
 | --- | --- |
-| [`@tantawowa/hosanna-ui`](https://www.npmjs.com/package/@tantawowa/hosanna-ui) 2.8.0 | Apache-2.0 framework source; `sdk:install` connects it to the application's source paths |
-| [`@tantawowa/hosanna-tools`](https://www.npmjs.com/package/@tantawowa/hosanna-tools) 5.4.3 | Project-local `hst` CLI and testing API |
+| [`@tantawowa/hosanna-ui`](https://www.npmjs.com/package/@tantawowa/hosanna-ui) 2.8.1 | Apache-2.0 framework source; `sdk:install` connects it to the application's source paths |
+| [`@tantawowa/hosanna-tools`](https://www.npmjs.com/package/@tantawowa/hosanna-tools) 5.4.4 | Project-local `hst` CLI and testing API |
 | [`@tantawowa/hosanna-eslint-plugin`](https://www.npmjs.com/package/@tantawowa/hosanna-eslint-plugin) 2.2.0 | Hosanna-specific lint rules |
 | [`@tantawowa/hosanna-solid`](https://www.npmjs.com/package/@tantawowa/hosanna-solid) 0.1.1 | Public TSX declarations and bindings for hosted screens, Roku SDK 2.20.0, FlexGrid 3.5.0 and the `rk` tool |
 | [`@tantawowa/hosanna-supported-apis`](https://www.npmjs.com/package/@tantawowa/hosanna-supported-apis) 2.1.0 | Diagnostic and API metadata used by the toolchain |
-| [`@tantawowa/hsc`](https://www.npmjs.com/package/@tantawowa/hsc) 2.4.0 | Compiler launcher and matching platform executable, available without a license key |
+| [`@tantawowa/hsc`](https://www.npmjs.com/package/@tantawowa/hsc) 2.4.2 | Compiler launcher and matching platform executable, available without a license key |
 | Generated source | Project output under `src-generated/`; not a package to install manually |
 
 Imports such as `@hs-src/...` and `@hs-generated/...` are TypeScript path aliases
@@ -35,7 +35,7 @@ into installed or generated source. They are not npm package names.
 Install the framework, tools and compiler from the application root:
 
 ```bash
-npm install --save-dev --save-exact @tantawowa/hosanna-ui@2.8.0 @tantawowa/hosanna-tools@5.4.3 @tantawowa/hosanna-eslint-plugin@2.2.0 @tantawowa/hsc@2.4.0
+npm install --save-dev --save-exact @tantawowa/hosanna-ui@2.8.1 @tantawowa/hosanna-tools@5.4.4 @tantawowa/hosanna-eslint-plugin@2.2.0 @tantawowa/hsc@2.4.2
 npx hst sdk:install
 npx hst doctor
 ```

@@ -14,7 +14,7 @@ that the running app reads, use [Build Config](./javascript-runtime-build-config
 
 To [switch a hosted app between BrightScript and Hermes](./roku-runtimes.md#switch-runtimes),
 choose the package at launch. Keep runtime choices out of your screens.
-In Tools 5.4.3 the Hermes bundler sets both `__ROKU__` and `__WEB__` to
+In Tools 5.4.4 the Hermes bundler sets both `__ROKU__` and `__WEB__` to
 `false` for app code. Neither flag identifies the device’s JavaScript
 engine.
 

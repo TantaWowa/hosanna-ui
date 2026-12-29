@@ -39,7 +39,7 @@ focus starts over.
 ### Build both packages once
 
 Start in the [app starter](./solid-install.md#new-hosanna-app) with
-Hosanna UI 2.8.0 and Tools 5.4.3. The SolidJS install includes the
+Hosanna UI 2.8.1 and Tools 5.4.4. The SolidJS install includes the
 tooling for both builds. For an app without Solid, follow the
 [Hermes prerequisites](./roku-hermes.md#prepare-the-two-projects).
 
@@ -133,7 +133,7 @@ ineligible for Hermes staging.
 ## Enable the input-driven clock
 
 Use the [app starter](./environment-setup-getting-started.md) with
-[Hosanna UI 2.8.0 and Tools 5.4.3](./references-npm.md#distribution-roles).
+[Hosanna UI 2.8.1 and Tools 5.4.4](./references-npm.md#distribution-roles).
 This option works with or without Solid. Merge the setting into
 `build-config/dev.roku.json` and preserve your other
 [build settings](./javascript-runtime-build-config.mdx).

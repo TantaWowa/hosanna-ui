@@ -163,7 +163,7 @@ npx hst app-config:resolve --input app.config.roku.json --out /tmp/app-config.js
 
 ## Code and Asset Generation
 
-[Hosanna Tools 5.4.3](./references-npm.md) includes Solid generation and
+[Hosanna Tools 5.4.4](./references-npm.md) includes Solid generation and
 `roku:hermes`. Run `npx hst --help` from the app directory to check the
 installed commands.
 
@@ -187,18 +187,18 @@ installed commands.
 | `sdk:migrate --replace-existing` | Migrate old framework settings, scripts and SDK directories to the installed npm package |
 | `template:create [directory] --template <kind>` | Create `app`, `app-mvvm`, `game`, `library` or `component-library`, install dependencies and run the template's `setup` script. The default kind is `app`. |
 
-Hosanna Tools 5.4.3 includes all five project starters. The `app` and `app-mvvm` starters include navigation, content rails, details and local video playback. To select the SDK and compiler releases after creating an app, follow [Getting started](./environment-setup-getting-started.md).
+Hosanna Tools 5.4.4 includes all five project starters. The `app` and `app-mvvm` starters include navigation, content rails, details and local video playback. To select the SDK and compiler releases after creating an app, follow [Getting started](./environment-setup-getting-started.md).
 
 Create a new app without installing a global HST:
 
 ```bash
-npx --yes --package @tantawowa/hosanna-tools@5.4.3 hst template:create my-app --template app
+npx --yes --package @tantawowa/hosanna-tools@5.4.4 hst template:create my-app --template app
 ```
 
 For the same app with observable view models bound to its views:
 
 ```bash
-npx --yes --package @tantawowa/hosanna-tools@5.4.3 hst template:create my-mvvm-app --template app-mvvm
+npx --yes --package @tantawowa/hosanna-tools@5.4.4 hst template:create my-mvvm-app --template app-mvvm
 ```
 
 All five starters are included in the npm package. Choose a new destination; the
