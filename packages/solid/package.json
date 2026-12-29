@@ -44,7 +44,7 @@
   "devDependencies": {
     "@tantawowa/hosanna-eslint-plugin": "file:../eslint-plugin",
     "@tantawowa/hosanna-tools": "file:../tools",
-    "@tantawowa/hsc": "2.4.0",
+    "@tantawowa/hsc": "2.4.2",
     "typescript": "5.9.3"
   },
   "hosannaSolid": {

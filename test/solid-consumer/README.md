@@ -18,7 +18,7 @@ fixture="$PWD/test/solid-consumer"
 proof=$(mktemp -d)
 npm pack ./packages/tools/__tests__/solid-extension --pack-destination "$proof"
 cd "$proof"
-npx --yes --package @tantawowa/hosanna-tools@5.4.3 hst template:create "$proof/consumer" --template app --no-install --no-git
+npx --yes --package @tantawowa/hosanna-tools@5.4.4 hst template:create "$proof/consumer" --template app --no-install --no-git
 cd "$proof/consumer"
 npm install --save-dev --save-exact @tantawowa/hosanna-solid@0.1.1 ../example-meter-1.0.0.tgz
 ```
@@ -41,7 +41,7 @@ node scripts/monorepo.mjs pack tools
 node scripts/monorepo.mjs pack eslint-plugin
 node scripts/monorepo.mjs pack solid
 cp artifacts/monorepo-packages/{tools,eslint-plugin,solid}/*.tgz "$proof/packs/"
-npm run package:source -- --version 2.8.0 --out-dir "$proof/packs"
+npm run package:source -- --version 2.8.1 --out-dir "$proof/packs"
 npm pack ./packages/tools/__tests__/solid-extension --pack-destination "$proof/custom"
 cd "$proof/scaffold"
 npm install ../packs/tantawowa-hosanna-tools-*.tgz
