@@ -98,9 +98,10 @@ export class ListRowLayout extends BaseCollectionViewLayout {
       row.cellPadding = row.content.settings?.spacing ?? 0;
     }
 
-    if (this.numberOfItems === 0 || row.isHidden) {
+    const itemCount = this.numberOfItems;
+    if (itemCount === 0 || row.isHidden) {
       if (__SCROLL_JANK_TELEMETRY__) {
-        scrollJankLog('calculate-visible-cells-empty', `layout=list rowIndex=${row.index} rowId=${row.id} itemCount=${this.numberOfItems} existingCells=${existingCellCount} hidden=${row.isHidden}`);
+        scrollJankLog('calculate-visible-cells-empty', `layout=list rowIndex=${row.index} rowId=${row.id} itemCount=${itemCount} existingCells=${existingCellCount} hidden=${row.isHidden}`);
       }
       console.debug(`Row ${row.index} has no items, clearing rendered cells`);
       this.releaseAllCells();
@@ -127,7 +128,7 @@ export class ListRowLayout extends BaseCollectionViewLayout {
 
     // Clamp for negative virtual positions and bounds
     firstVisibleCellIndex = Math.max(0, firstVisibleCellIndex);
-    lastVisibleCellIndex = Math.min(this.numberOfItems - 1, lastVisibleCellIndex);
+    lastVisibleCellIndex = Math.min(itemCount - 1, lastVisibleCellIndex);
 
     const cellsToRemoveById = { ...this.cellsByIndex };
     const renderedCells = [];
@@ -135,22 +136,23 @@ export class ListRowLayout extends BaseCollectionViewLayout {
     let reusedCells = 0;
     let newCells = 0;
 
-    const content = this.row.content;
+    // Binding a cell can synchronously replace content.items with loaded data.
+    const content = row.content;
     for (let i = firstVisibleCellIndex; i <= lastVisibleCellIndex; i++) {
-      const hadCell = this.cellsByIndex[i.toString()] !== undefined;
       const cell = this.configureCell(i, content.items[i]);
       if (cell) {
-        // hs:disable-next-line HS-1043
-        delete cellsToRemoveById[i];
-        renderedCells.push(cell);
         if (__SCROLL_JANK_TELEMETRY__) {
           configuredCells++;
-          if (hadCell) {
+          if (cellsToRemoveById[i.toString()] !== undefined) {
             reusedCells++;
           } else {
             newCells++;
           }
         }
+        // HSC converts delete keys to strings. An explicit conversion would run twice.
+        // hs:disable-next-line HS-1043
+        delete cellsToRemoveById[i];
+        renderedCells.push(cell);
       } else {
         console.error('could not find more cells');
       }
@@ -325,7 +327,7 @@ export class ListRowLayout extends BaseCollectionViewLayout {
    * @returns The number of virtual rows in the layout.
    */
   override getVirtualRowsCount(): number {
-    return this.numberOfItems === 0 ? 0 : this.numberOfItems;
+    return this.numberOfItems;
   }
 
   /**

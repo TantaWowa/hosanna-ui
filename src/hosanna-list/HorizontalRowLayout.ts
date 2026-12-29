@@ -44,13 +44,17 @@ export class HorizontalRowLayout extends BaseCollectionViewLayout {
    */
   setCellWidthsAndPositions(widths: number[], positions: number[]): void {
     if (this.row.isVariableWidth) {
+      const row = this.row;
       this.cellWidths = widths;
       this.cellPositions = positions;
-      this.horizontalContentWidth = 0;
-      for (let i = 0; i < positions.length; i++) {
-        this.horizontalContentWidth = Math.max(this.horizontalContentWidth, positions[i] + (widths[i] ?? this.row.cellSize[0]));
+      const defaultWidth = row.cellSize[0];
+      const count = positions.length;
+      let contentWidth = 0;
+      for (let i = 0; i < count; i++) {
+        contentWidth = Math.max(contentWidth, positions[i] + (widths[i] ?? defaultWidth));
       }
-      if (this.row.horizontalDirectionMultiplier === -1 && this.row.focusedIndex === 0) {
+      this.horizontalContentWidth = contentWidth;
+      if (row.horizontalDirectionMultiplier === -1 && row.focusedIndex === 0) {
         this.virtualPosition = this.getInitialHorizontalVirtualPosition();
       }
     }
@@ -79,10 +83,14 @@ export class HorizontalRowLayout extends BaseCollectionViewLayout {
    * @returns The cell width.
    */
   public override getCellWidth(index: number): number {
-    if (this.row.isVariableWidth && this.cellWidths[index] !== undefined) {
-      return this.cellWidths[index];
+    const row = this.row;
+    if (row.isVariableWidth) {
+      const width = this.cellWidths[index];
+      if (width !== undefined) {
+        return width;
+      }
     }
-    return this.row.cellSize[0];
+    return row.cellSize[0];
   }
 
   /**
@@ -92,15 +100,12 @@ export class HorizontalRowLayout extends BaseCollectionViewLayout {
    * @returns The virtual X position.
    */
   private getCellPosition(index: number): number {
-    let position: number;
-    if (this.row.isVariableWidth && this.cellPositions[index] !== undefined) {
-      position = this.cellPositions[index];
-    } else {
-      // Fallback to fixed width calculation
-      const itemWidth = this.row.cellSize[0] + this.row.cellPadding;
-      position = index * itemWidth;
+    const row = this.row;
+    let position = row.isVariableWidth ? this.cellPositions[index] : undefined;
+    if (position === undefined) {
+      position = index * (row.cellSize[0] + row.cellPadding);
     }
-    if (this.row.horizontalDirectionMultiplier !== -1) {
+    if (row.horizontalDirectionMultiplier !== -1) {
       return position;
     }
     return this.getHorizontalContentWidth() - position - this.getCellWidth(index);
@@ -140,11 +145,11 @@ export class HorizontalRowLayout extends BaseCollectionViewLayout {
     }
 
     // For variable width, iterate through cellPositions to find the index
-    for (let i = 0; i < this.cellPositions.length; i++) {
+    const count = this.cellPositions.length;
+    const padding = this.row.cellPadding;
+    for (let i = 0; i < count; i++) {
       const cellStart = this.getCellPosition(i);
-      const cellWidth = this.getCellWidth(i);
-      const cellEnd = cellStart + cellWidth + this.row.cellPadding;
-      if (virtualPosition >= cellStart && virtualPosition < cellEnd) {
+      if (virtualPosition >= cellStart && virtualPosition < cellStart + this.getCellWidth(i) + padding) {
         return i;
       }
     }
@@ -168,17 +173,18 @@ export class HorizontalRowLayout extends BaseCollectionViewLayout {
       return;
     }
 
-    let scrollJankStartMs = 0;
     const row = this.row;
+    let scrollJankStartMs = 0;
     let existingCellCount = 0;
     if (__SCROLL_JANK_TELEMETRY__) {
       scrollJankStartMs = scrollJankNow();
       existingCellCount = Object.keys(this.cellsByIndex).length;
     }
     // Handle case with no items
-    if (this.numberOfItems === 0 || row.isHidden) {
+    const itemCount = this.numberOfItems;
+    if (itemCount === 0 || row.isHidden) {
       if (__SCROLL_JANK_TELEMETRY__) {
-        scrollJankLog('calculate-visible-cells-empty', `layout=horizontal rowIndex=${row.index} rowId=${row.id} itemCount=${this.numberOfItems} existingCells=${existingCellCount} hidden=${row.isHidden}`);
+        scrollJankLog('calculate-visible-cells-empty', `layout=horizontal rowIndex=${row.index} rowId=${row.id} itemCount=${itemCount} existingCells=${existingCellCount} hidden=${row.isHidden}`);
       }
       console.debug(`Row ${row.index} has no items, clearing rendered cells`);
       this.releaseAllCells();
@@ -192,7 +198,7 @@ export class HorizontalRowLayout extends BaseCollectionViewLayout {
 
     // Find visible items by checking cellPositions and cellWidths
     let visibleIndices: number[] = [];
-    for (let i = 0; i < this.numberOfItems; i++) {
+    for (let i = 0; i < itemCount; i++) {
       const cellStart = this.getCellPosition(i);
       const cellWidth = this.getCellWidth(i);
       const cellEnd = cellStart + cellWidth;
@@ -204,7 +210,7 @@ export class HorizontalRowLayout extends BaseCollectionViewLayout {
     if (useBufferCells && visibleIndices.length > 0) {
       const buffer = 2;
       const first = Math.max(0, visibleIndices[0] - buffer);
-      const last = Math.min(this.numberOfItems - 1, visibleIndices[visibleIndices.length - 1] + buffer);
+      const last = Math.min(itemCount - 1, visibleIndices[visibleIndices.length - 1] + buffer);
       visibleIndices = [];
       for (let i = first; i <= last; i++) {
         visibleIndices.push(i);
@@ -214,26 +220,28 @@ export class HorizontalRowLayout extends BaseCollectionViewLayout {
     // Prepare to track and render cells
     const cellsToRemoveById = { ...this.cellsByIndex };
     const renderedCells = [];
-    const content = this.row.content;
+    // Binding a cell can synchronously replace content.items with loaded data.
+    const content = row.content;
     let configuredCells = 0;
     let reusedCells = 0;
     let newCells = 0;
 
     // Configure and render visible cells
     for (const i of visibleIndices) {
-      const hadCell = this.cellsByIndex[i.toString()] !== undefined;
       const cell = this.configureCell(i, content.items[i]);
       if (cell) {
-        delete cellsToRemoveById[i.toString()];
-        renderedCells.push(cell);
         if (__SCROLL_JANK_TELEMETRY__) {
           configuredCells++;
-          if (hadCell) {
+          if (cellsToRemoveById[i.toString()] !== undefined) {
             reusedCells++;
           } else {
             newCells++;
           }
         }
+        // HSC converts delete keys to strings. An explicit conversion would run twice.
+        // hs:disable-next-line HS-1043
+        delete cellsToRemoveById[i];
+        renderedCells.push(cell);
       } else {
         console.error(`Could not configure cell for index ${i}`);
       }
@@ -275,11 +283,9 @@ export class HorizontalRowLayout extends BaseCollectionViewLayout {
 
     const row = this.row;
     const cellStart = this.getCellPosition(index) - virtualPosition + row.xOffset;
-    const cellWidth = this.getCellWidth(index);
-    const cellEnd = cellStart + cellWidth;
     const focusAreaLeft = row.getFocusAreaLeft?.() ?? row.xOffset;
     const focusAreaRight = row.getFocusAreaRight?.() ?? row.floatingFocusAreaWidth;
-    return cellStart >= focusAreaLeft && cellEnd <= focusAreaRight;
+    return cellStart >= focusAreaLeft && cellStart + this.getCellWidth(index) <= focusAreaRight;
   }
 
   /**
@@ -293,10 +299,8 @@ export class HorizontalRowLayout extends BaseCollectionViewLayout {
       return super.getItemCenterXPosition(index);
     }
 
-    const row = this.row;
-    const itemStartX = this.getCellPosition(index) - this.virtualPosition + row.xOffset;
-    const cellWidth = this.getCellWidth(index);
-    return itemStartX + (cellWidth / 2);
+    const itemStartX = this.getCellPosition(index) - this.virtualPosition + this.row.xOffset;
+    return itemStartX + (this.getCellWidth(index) / 2);
   }
 
   /** Finds the first card inside the focus margins using the retained scroll offset. */

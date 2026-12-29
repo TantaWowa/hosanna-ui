@@ -327,13 +327,14 @@ export class CollectionViewSupplementaryView implements IReusable {
     if (fragment.$supportsDataMap) {
       applyDataMap(fragment, data);
     }
+    const cellSize = this.row.cellSize;
     const computed = applyFragmentComputed(fragment, data, {
-      cellWidth: this.row.cellSize[0],
-      cellHeight: this.row.cellSize[1],
+      cellWidth: cellSize[0],
+      cellHeight: cellSize[1],
     });
     applyFragmentConstraints(fragment, {
-      cellWidth: this.row.cellSize[0],
-      cellHeight: this.row.cellSize[1],
+      cellWidth: cellSize[0],
+      cellHeight: cellSize[1],
       computed: computed,
     });
   }

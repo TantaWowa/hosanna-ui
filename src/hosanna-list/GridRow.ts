@@ -80,15 +80,17 @@ export class GridRow extends BaseCollectionViewRow<GridRowLayout> {
   }
 
   override getPointerItemIndex(localX: number, localY: number, rowTop: number): number {
-    if (this.layout.numberOfItems <= 0) return 0;
+    const layout = this.layout;
+    const itemCount = layout.numberOfItems;
+    if (itemCount <= 0) return 0;
     const itemWidth = this.cellSize[0] + this.cellPadding;
     const itemHeight = this.cellSize[1] + this.cellPadding;
     const physicalColIndex = itemWidth > 0 ? Math.floor((localX - this.xOffset) / itemWidth) : 0;
     const colIndex = this.getLogicalIndexForPhysicalIndex(physicalColIndex, this.numCols);
-    const yInRowContent = localY - rowTop - this.headerHeight + this.layout.virtualPosition;
+    const yInRowContent = localY - rowTop - this.headerHeight + layout.virtualPosition;
     const gridRowIndex = itemHeight > 0 ? Math.floor(yInRowContent / itemHeight) : 0;
     const itemIndex = gridRowIndex * this.numCols + colIndex;
-    return clamp(itemIndex, 0, this.layout.numberOfItems - 1);
+    return clamp(itemIndex, 0, itemCount - 1);
   }
 
   /**
@@ -172,29 +174,30 @@ export class GridRow extends BaseCollectionViewRow<GridRowLayout> {
    */
   override getBoundaryItemIndexWhenMovingVertically(direction: number): number {
 
+    const numCols = this.numCols;
     let focusableColIndex: number;
     switch (this.focusStrategy) {
       case CollectionViewRowFocusStrategy.FocusOnSelectedItem:
-        focusableColIndex = (this.selectedIndex > -1 ? this.selectedIndex : this.focusedIndex) % this.numCols;
+        focusableColIndex = (this.selectedIndex > -1 ? this.selectedIndex : this.focusedIndex) % numCols;
         break;
       case CollectionViewRowFocusStrategy.FocusOnPreviousItem:
-        focusableColIndex = this.focusedIndex % this.numCols;
+        focusableColIndex = this.focusedIndex % numCols;
         break;
       case CollectionViewRowFocusStrategy.FocusOnClosestItem:
         focusableColIndex = this.layout.getClosestItemColumnToXPosition();
         break;
       default:
         console.warn('Unknown focus strategy');
-        focusableColIndex = this.focusedIndex % this.numCols;
+        focusableColIndex = this.focusedIndex % numCols;
         break;
     }
 
     if (direction === 1) {
       // Move to last row, same column (or last item if not enough items)
       const numberOfItems = this.layout.numberOfItems;
-      const totalRows = Math.ceil(numberOfItems / this.numCols);
+      const totalRows = Math.ceil(numberOfItems / numCols);
       const lastRowIndex = totalRows - 1;
-      const lastItemIndex = Math.min(numberOfItems - 1, (lastRowIndex * this.numCols) + focusableColIndex);
+      const lastItemIndex = Math.min(numberOfItems - 1, (lastRowIndex * numCols) + focusableColIndex);
       return lastItemIndex;
     } else {
       // Move to first row, same column
@@ -229,13 +232,14 @@ export class GridRow extends BaseCollectionViewRow<GridRowLayout> {
    * @returns The next item index based on the focus strategy.
    */
   override getItemIndexWhenEnteringRowVertically(direction: number): number {
+    const numCols = this.numCols;
     let focusableColIndex: number;
     switch (this.focusStrategy) {
       case CollectionViewRowFocusStrategy.FocusOnSelectedItem:
-        focusableColIndex = (this.selectedIndex > -1 ? this.selectedIndex : this.focusedIndex) % this.numCols;
+        focusableColIndex = (this.selectedIndex > -1 ? this.selectedIndex : this.focusedIndex) % numCols;
         break;
       case CollectionViewRowFocusStrategy.FocusOnPreviousItem:
-        focusableColIndex = this.focusedIndex % this.numCols;
+        focusableColIndex = this.focusedIndex % numCols;
         break;
       case CollectionViewRowFocusStrategy.FocusOnClosestItem: {
         focusableColIndex = this.layout.getClosestItemColumnToXPosition();
@@ -243,7 +247,7 @@ export class GridRow extends BaseCollectionViewRow<GridRowLayout> {
       }
       default:
         console.warn('Unknown focus strategy');
-        focusableColIndex = this.focusedIndex % this.numCols;
+        focusableColIndex = this.focusedIndex % numCols;
         break;
     }
 
@@ -253,9 +257,9 @@ export class GridRow extends BaseCollectionViewRow<GridRowLayout> {
     } else {
       // Move to last row, same column (or last item if not enough items)
       const numberOfItems = this.layout.numberOfItems;
-      const totalRows = Math.ceil(numberOfItems / this.numCols);
+      const totalRows = Math.ceil(numberOfItems / numCols);
       const lastRowIndex = totalRows - 1;
-      const lastItemIndex = Math.min(numberOfItems - 1, (lastRowIndex * this.numCols) + focusableColIndex);
+      const lastItemIndex = Math.min(numberOfItems - 1, (lastRowIndex * numCols) + focusableColIndex);
       return lastItemIndex;
     }
   }

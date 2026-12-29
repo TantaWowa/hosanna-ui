@@ -53,16 +53,17 @@ export class CollectionViewEventDispatcher {
     direction: CollectionViewDirection = CollectionViewDirection.None
   ): void {
     console.debug('dispatchItemFocus:', eventType, rowIndex, itemIndex);
-    if (this.view.onItemFocusHandler) {
+    const view = this.view;
+    if (view.onItemFocusHandler !== undefined) {
       const event: CollectionViewEvent = {
         type: eventType,
-        view: this.view,
+        view,
         rowIndex,
         itemIndex,
         percent,
         direction,
       };
-      this.view.onItemFocusHandler(event);
+      view.onItemFocusHandler(event);
     }
 
     if (this.view.dslManagerEnabled) {
@@ -137,13 +138,14 @@ export class CollectionViewEventDispatcher {
    * Dispatches a cheap settled-layout signal for analytics/impression observers.
    */
   dispatchLayoutSettled(firstVisibleRow: number, lastVisibleRow: number, reason?: string): void {
-    if (!this.view.onLayoutSettled) {
+    const view = this.view;
+    if (view.onLayoutSettled === undefined) {
       return;
     }
 
-    this.view.onLayoutSettled({
+    view.onLayoutSettled({
       type: CollectionEventType.LayoutSettled,
-      view: this.view,
+      view,
       firstVisibleRow,
       lastVisibleRow,
       reason,
@@ -164,14 +166,15 @@ export class CollectionViewEventDispatcher {
 
   dispatchItemOptionsKeyPressed(rowIndex: number, itemIndex?: number): void {
     console.debug('dispatchItemOptionsKeyPressed:', rowIndex, itemIndex);
-    if (this.view.onOptionsKeyPressed) {
+    const view = this.view;
+    if (view.onOptionsKeyPressed !== undefined) {
       const event: CollectionViewEvent = {
         type: CollectionEventType.ItemOptionsKeyPressed,
-        view: this.view,
+        view,
         rowIndex,
         itemIndex,
       };
-      this.view.onOptionsKeyPressed(event);
+      view.onOptionsKeyPressed(event);
     }
 
     if (this.view.dslManagerEnabled) {
@@ -200,16 +203,17 @@ export class CollectionViewEventDispatcher {
   }
 
   private dispatchItemSinglePressSelected(rowIndex: number, itemIndex?: number): void {
-    if (this.view.onItemSelected) {
+    const view = this.view;
+    if (view.onItemSelected !== undefined) {
       const event: CollectionViewEvent = {
         type: CollectionEventType.ItemSelected,
-        view: this.view,
+        view,
         rowIndex,
         itemIndex,
         percent: 0,
         direction: CollectionViewDirection.None,
       };
-      this.view.onItemSelected(event);
+      view.onItemSelected(event);
     }
 
     if (this.view.dslManagerEnabled) {
@@ -226,16 +230,17 @@ export class CollectionViewEventDispatcher {
   }
 
   private dispatchItemLongPressSelected(rowIndex: number, itemIndex?: number): void {
-    if (this.view.onItemLongPressSelected) {
+    const view = this.view;
+    if (view.onItemLongPressSelected !== undefined) {
       const event: CollectionViewEvent = {
         type: CollectionEventType.ItemLongPressSelected,
-        view: this.view,
+        view,
         rowIndex,
         itemIndex,
         percent: 0,
         direction: CollectionViewDirection.None,
       };
-      this.view.onItemLongPressSelected(event);
+      view.onItemLongPressSelected(event);
     }
 
     if (this.view.dslManagerEnabled) {

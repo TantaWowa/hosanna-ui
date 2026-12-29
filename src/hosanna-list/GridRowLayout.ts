@@ -128,9 +128,10 @@ export class GridRowLayout extends BaseCollectionViewLayout {
       scrollJankStartMs = scrollJankNow();
       existingCellCount = Object.keys(this.cellsByIndex).length;
     }
-    if (this.numberOfItems === 0 || row.isHidden) {
+    const itemCount = this.numberOfItems;
+    if (itemCount === 0 || row.isHidden) {
       if (__SCROLL_JANK_TELEMETRY__) {
-        scrollJankLog('calculate-visible-cells-empty', `layout=grid rowIndex=${row.index} rowId=${row.id} itemCount=${this.numberOfItems} existingCells=${existingCellCount} hidden=${row.isHidden}`);
+        scrollJankLog('calculate-visible-cells-empty', `layout=grid rowIndex=${row.index} rowId=${row.id} itemCount=${itemCount} existingCells=${existingCellCount} hidden=${row.isHidden}`);
       }
       console.debug(`Row ${row.index} has no items, clearing rendered cells`);
       this.releaseAllCells();
@@ -148,15 +149,15 @@ export class GridRowLayout extends BaseCollectionViewLayout {
     // Add buffer rows for smooth scrolling when needed
     if (useBufferCells) {
       firstVisibleRowIndex = Math.max(firstVisibleRowIndex - 1, 0);
-      lastVisibleRowIndex = Math.min(lastVisibleRowIndex + 1, Math.ceil(this.numberOfItems / numCols) - 1);
+      lastVisibleRowIndex = Math.min(lastVisibleRowIndex + 1, Math.ceil(itemCount / numCols) - 1);
     } else {
       // Ensure we don't go below 0 even without buffer
       firstVisibleRowIndex = Math.max(firstVisibleRowIndex, 0);
-      lastVisibleRowIndex = Math.min(lastVisibleRowIndex, Math.ceil(this.numberOfItems / numCols) - 1);
+      lastVisibleRowIndex = Math.min(lastVisibleRowIndex, Math.ceil(itemCount / numCols) - 1);
     }
 
     const firstVisibleCellIndex = firstVisibleRowIndex * numCols;
-    const lastVisibleCellIndex = Math.min((lastVisibleRowIndex + 1) * numCols - 1, this.numberOfItems - 1);
+    const lastVisibleCellIndex = Math.min((lastVisibleRowIndex + 1) * numCols - 1, itemCount - 1);
 
     const cellsToRemoveById = { ...this.cellsByIndex };
     const renderedCells = [];
@@ -164,21 +165,23 @@ export class GridRowLayout extends BaseCollectionViewLayout {
     let reusedCells = 0;
     let newCells = 0;
 
-    const content = this.row.content;
+    // Binding a cell can synchronously replace content.items with loaded data.
+    const content = row.content;
     for (let i = firstVisibleCellIndex; i <= lastVisibleCellIndex; i++) {
-      const hadCell = this.cellsByIndex[i.toString()] !== undefined;
       const cell = this.configureCell(i, content.items[i]);
       if (cell) {
-        delete cellsToRemoveById[i.toString()];
-        renderedCells.push(cell);
         if (__SCROLL_JANK_TELEMETRY__) {
           configuredCells++;
-          if (hadCell) {
+          if (cellsToRemoveById[i.toString()] !== undefined) {
             reusedCells++;
           } else {
             newCells++;
           }
         }
+        // HSC converts delete keys to strings. An explicit conversion would run twice.
+        // hs:disable-next-line HS-1043
+        delete cellsToRemoveById[i];
+        renderedCells.push(cell);
       }
     }
 
@@ -245,11 +248,15 @@ export class GridRowLayout extends BaseCollectionViewLayout {
    */
   public override getVerticalCorrectedPositionForItemIndex(index: number): number {
     const row = this.row;
-    if (row.cellSize[1] === 0 || this.numberOfItems === 0) {
+    if (row.cellSize[1] === 0) {
+      return row.renderedListPosition - row.screenYPosition;
+    }
+    const itemCount = this.numberOfItems;
+    if (itemCount === 0) {
       return row.renderedListPosition - row.screenYPosition;
     }
 
-    index = Math.max(0, Math.min(index, this.numberOfItems - 1));
+    index = Math.max(0, Math.min(index, itemCount - 1));
 
     const numCols = row.numCols;
     const rowIndex = Math.floor(index / numCols);
@@ -267,11 +274,15 @@ export class GridRowLayout extends BaseCollectionViewLayout {
    */
   public override getVerticalPositionForItemIndex(index: number): number {
     const row = this.row;
-    if (row.cellSize[1] === 0 || this.numberOfItems === 0 || index === 0) {
+    if (row.cellSize[1] === 0 || index === 0) {
+      return row.renderedListPosition;
+    }
+    const itemCount = this.numberOfItems;
+    if (itemCount === 0) {
       return row.renderedListPosition;
     }
 
-    index = Math.max(0, Math.min(index, this.numberOfItems - 1));
+    index = Math.max(0, Math.min(index, itemCount - 1));
 
     const numCols = row.numCols;
     const rowIndex = Math.floor(index / numCols);
@@ -286,11 +297,15 @@ export class GridRowLayout extends BaseCollectionViewLayout {
 
   public override getVerticalTopEdgePositionForItemIndex(index: number): number {
     const row = this.row;
-    if (row.cellSize[1] === 0 || this.numberOfItems === 0 || index === 0) {
+    if (row.cellSize[1] === 0 || index === 0) {
+      return row.renderedListPosition;
+    }
+    const itemCount = this.numberOfItems;
+    if (itemCount === 0) {
       return row.renderedListPosition;
     }
 
-    index = Math.max(0, Math.min(index, this.numberOfItems - 1));
+    index = Math.max(0, Math.min(index, itemCount - 1));
 
     const numCols = row.numCols;
     const rowIndex = Math.floor(index / numCols);
@@ -361,15 +376,18 @@ export class GridRowLayout extends BaseCollectionViewLayout {
     const nextIndex = focusedIndex + (direction * this.row.numCols);
     if (nextIndex < 0) {
       return -1;
-    } else if (nextIndex >= 0 && nextIndex < this.numberOfItems) {
-      return nextIndex;
-    } else {
-      const numCols = this.row.numCols;
-      const numRows = Math.ceil(this.numberOfItems / numCols);
-      const currentRowIndex = Math.floor(focusedIndex / numCols);
-      // If moving down from the last row, return -1 (so no next row), otherwise return the last item index
-      return currentRowIndex === numRows - 1 ? -1 : this.numberOfItems - 1;
     }
+
+    const itemCount = this.numberOfItems;
+    if (nextIndex < itemCount) {
+      return nextIndex;
+    }
+
+    const numCols = this.row.numCols;
+    const numRows = Math.ceil(itemCount / numCols);
+    const currentRowIndex = Math.floor(focusedIndex / numCols);
+    // A partial final row can still be reached from the row above it.
+    return currentRowIndex === numRows - 1 ? -1 : itemCount - 1;
   }
 
   /**
@@ -390,7 +408,11 @@ export class GridRowLayout extends BaseCollectionViewLayout {
    * @returns The number of virtual rows in the layout.
    */
   override getVirtualRowsCount(): number {
-    return this.numberOfItems === 0 ? 0 : Math.ceil(this.numberOfItems / this.row.numCols);
+    const itemCount = this.numberOfItems;
+    if (itemCount === 0) {
+      return 0;
+    }
+    return Math.ceil(itemCount / this.row.numCols);
   }
 
   /**

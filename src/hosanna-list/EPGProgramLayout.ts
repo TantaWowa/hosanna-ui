@@ -81,12 +81,15 @@ export class EPGProgramLayout extends BaseCollectionViewLayout {
     if (!this.row.isVariableWidth) {
       return super.getCellIndexAtVirtualPosition(virtualPosition);
     }
-    for (let index = 0; index < this.startXs.length; index++) {
-      if (virtualPosition < this.startXs[index] + this.widths[index]) {
+    const startXs = this.startXs;
+    const widths = this.widths;
+    const count = startXs.length;
+    for (let index = 0; index < count; index++) {
+      if (virtualPosition < startXs[index] + widths[index]) {
         return index;
       }
     }
-    return Math.max(0, this.startXs.length - 1);
+    return Math.max(0, count - 1);
   }
 
   override isIndexInModifiedFloatingFocusAreaAtPosition(index: number, virtualPosition: number): boolean {
@@ -106,16 +109,17 @@ export class EPGProgramLayout extends BaseCollectionViewLayout {
       console.debug('[EPGProgramLayout] render: not enabled');
       return;
     };
-    if (this.row.isHidden) {
+    const row = this.row;
+    if (row.isHidden) {
       if (event.isForced) this.renderAsHiddenRow();
       return;
     }
 
     let y = event.position || 0;
-    this.row.lastRenderedY = y;
+    row.lastRenderedY = y;
 
     this.renderHeader(y);
-    y += this.row.headerHeight;
+    y += row.headerHeight;
 
     const virtualX = event.virtualX !== undefined ? event.virtualX : this.virtualPosition;
     this.virtualPosition = virtualX;
@@ -128,7 +132,7 @@ export class EPGProgramLayout extends BaseCollectionViewLayout {
     }
 
     if (this.hasFooter) {
-      this.renderFooter(this.row.lastRenderedY);
+      this.renderFooter(row.lastRenderedY);
     }
     this.setSupplementaryViewsVisible(this.renderedCells.length > 0);
   }
@@ -278,9 +282,12 @@ export class EPGProgramLayout extends BaseCollectionViewLayout {
 
     // Find visible items (simple linear scan; acceptable for typical EPG sizes)
     let visibleIndices: number[] = [];
-    for (let i = 0; i < items.length; i++) {
-      const start = this.startXs[i];
-      const endIndex = start + (this.widths[i] ?? 0);
+    const itemCount = items.length;
+    const startXs = this.startXs;
+    const widths = this.widths;
+    for (let i = 0; i < itemCount; i++) {
+      const start = startXs[i];
+      const endIndex = start + (widths[i] ?? 0);
       if (endIndex >= viewportStart && start <= viewportEnd) {
         visibleIndices.push(i);
       }
@@ -290,7 +297,7 @@ export class EPGProgramLayout extends BaseCollectionViewLayout {
       const buffer = 2;
       if (visibleIndices.length) {
         const first = Math.max(0, visibleIndices[0] - buffer);
-        const last = Math.min(items.length - 1, visibleIndices[visibleIndices.length - 1] + buffer);
+        const last = Math.min(itemCount - 1, visibleIndices[visibleIndices.length - 1] + buffer);
         visibleIndices = [];
         //NOT SUPPORTED
         // visibleIndices.length = 0;
@@ -320,7 +327,9 @@ export class EPGProgramLayout extends BaseCollectionViewLayout {
 
     for (const i of visibleIndices) {
       const cell = this.configureCell(i, items[i]);
-      delete cellsToRemoveById[i.toString()];
+      // HSC converts delete keys to strings. An explicit conversion would run twice.
+      // hs:disable-next-line HS-1043
+      delete cellsToRemoveById[i];
       rendered.push(cell);
     }
 
