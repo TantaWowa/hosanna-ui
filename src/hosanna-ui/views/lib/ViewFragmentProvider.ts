@@ -1,6 +1,6 @@
 import { capturePosterForSuspend, resumePoster } from '../../lib/PosterRecovery';
 import { applyFragmentFocusStyle, applyFragmentItemFocusStyle, applyFragmentRowFocusStyle, compileFragmentFocusStyle, statusOverridesFragmentFocusStyle } from '../../lib/FragmentFocusStyle';
-import { applyEffectStyle } from '../../lib/EffectStyle';
+import { applyEffectStyle, FragmentEffectState } from '../../lib/EffectStyle';
 import { IHosannaDevice } from '@hs-src/hosanna-bridge-core/api';
 import { inject } from '@hs-src/hosanna-bridge-core/decorators';
 import { FontManager } from '@hs-src/hosanna-bridge-lib/FontManager';
@@ -817,10 +817,13 @@ export class ViewFragmentProvider implements IViewFragmentProvider {
         };
       }
     }
-    const refreshEffectStyles = () => {
+    const effectStates: Record<string, FragmentEffectState> = {};
+    const refreshEffectStyles = (reuseUnchanged = false) => {
       for (const nodeId in effectStyleKeysById) {
         const node = viewsById[nodeId] ?? findNode(view, nodeId);
-        if (node) applyEffectStyle(node, this.appConfig, effectStyleKeysById[nodeId]);
+        if (!node) continue;
+        if (!reuseUnchanged || !effectStates[nodeId]) effectStates[nodeId] = {};
+        applyEffectStyle(node, this.appConfig, effectStyleKeysById[nodeId], effectStates[nodeId]);
       }
     };
     const fragment = {
@@ -849,6 +852,7 @@ export class ViewFragmentProvider implements IViewFragmentProvider {
     (fragment as unknown as { _instanceToken?: string })._instanceToken = instanceToken;
     this.fragmentsByInstanceToken[instanceToken] = fragment as unknown as IViewFragment;
     fragment.applyEffectStyle = (nodeId: string, effectStyleKey: string | undefined) => {
+      delete effectStates[nodeId];
       if (effectStyleKey) effectStyleKeysById[nodeId] = effectStyleKey;
       else delete effectStyleKeysById[nodeId];
       const currentFragment = this.fragmentsByInstanceToken[instanceToken];
@@ -1695,7 +1699,7 @@ export class ViewFragmentProvider implements IViewFragmentProvider {
       }
     }
     if (viewFragment.focusStyleTracks && !overridesProgress) applyFragmentFocusStyle(viewFragment);
-    viewFragment.refreshEffectStyles?.();
+    viewFragment.refreshEffectStyles?.(true);
   }
 
   /**

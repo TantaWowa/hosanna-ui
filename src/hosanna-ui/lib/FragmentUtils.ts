@@ -258,7 +258,7 @@ function applyDataMapInner(fragment: IViewFragment, content: unknown): void {
     }
   }
   fragment.constraintLayoutBindingSignature = layoutInputs?.length ? JSON.stringify(layoutInputs) : undefined;
-  fragment.refreshEffectStyles?.();
+  fragment.refreshEffectStyles?.(true);
 }
 
 export function applyDataMap(fragment: IViewFragment, content: unknown) {

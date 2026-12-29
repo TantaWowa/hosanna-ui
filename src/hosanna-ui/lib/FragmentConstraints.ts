@@ -118,7 +118,7 @@ function runFragmentConstraintsPass(
         applyConstraint(fragment, constraints[i], context, plan?.ops[i]);
       }
     }
-    fragment.refreshEffectStyles?.();
+    fragment.refreshEffectStyles?.(true);
   } finally {
     if (createdPassBoundsCache && context) {
       context.boundsCacheByNodeId = undefined;
@@ -173,7 +173,7 @@ export function applyFragmentConstraintsWithLayoutCache(
   if (cached) {
     fragmentPerfNoteConstraintLayoutCacheHit();
     applyCachedConstraintLayout(fragment, cached);
-    fragment.refreshEffectStyles?.();
+    fragment.refreshEffectStyles?.(true);
     fragment.lastAppliedLayoutCacheKey = resolvedCacheKey;
     return true;
   }
