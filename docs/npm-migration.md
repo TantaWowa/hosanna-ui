@@ -11,7 +11,7 @@ Start from a clean application checkout. Save any local framework edits before
 replacing an SDK directory.
 
 ```sh
-npm install --ignore-scripts --save-dev --save-exact --include=optional @tantawowa/hosanna-ui@2.7.0 @tantawowa/hosanna-tools@5.4.2 @tantawowa/hosanna-eslint-plugin@2.1.3 @tantawowa/hsc@2.4.0
+npm install --ignore-scripts --save-dev --save-exact --include=optional @tantawowa/hosanna-ui@2.8.0 @tantawowa/hosanna-tools@5.4.3 @tantawowa/hosanna-eslint-plugin@2.2.0 @tantawowa/hsc@2.4.0
 npx hst sdk:migrate --replace-existing
 ```
 

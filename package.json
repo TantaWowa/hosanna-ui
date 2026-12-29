@@ -73,8 +73,8 @@
   "devDependencies": {
     "@babel/plugin-proposal-decorators": "^7.28.0",
     "@eslint/js": "^9.39.4",
-    "@tantawowa/hosanna-eslint-plugin": "2.1.3",
-    "@tantawowa/hosanna-tools": "5.4.2",
+    "@tantawowa/hosanna-eslint-plugin": "2.2.0",
+    "@tantawowa/hosanna-tools": "5.4.3",
     "@tantawowa/hsc": "2.4.0",
     "@types/crypto-js": "^4.2.2",
     "@types/jstree": "^3.3.46",

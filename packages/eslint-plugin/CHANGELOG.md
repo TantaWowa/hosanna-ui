@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.0
+
+- Report duplicate static view IDs within a single `getViews()` tree.
+- Report callbacks that capture a view when registering a fragment callback.
+  Both checks use TypeScript type information and are enabled in the recommended preset.
+
 ## 2.1.3
 
 - Match HSC 2.4.0 on `for...in` loops. HS-1122 warns when the loop can iterate SceneGraph node fields.

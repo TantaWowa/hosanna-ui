@@ -17,6 +17,19 @@ This plugin provides specialized linting rules that help maintain code quality a
 - Maintain architectural consistency across Hosanna UI projects
 - Prevent direct imports of generated code that could cause runtime issues
 
+## View IDs and fragment callbacks
+
+The recommended preset in 2.2.0 reports both rules as errors. Configure
+ESLint with TypeScript type information.
+
+- `@hosanna-eslint/no-duplicate-sibling-id` checks static IDs across a
+  `getViews()` tree. Nested groups share the same `subView` lookup.
+  Give each view a unique ID and update its lookups.
+- `@hosanna-eslint/no-view-capture-in-fragment-callback` checks callbacks
+  passed to `registerViewFragmentCallback`. A pooled fragment can outlive
+  the registering screen. Use a module function and read the current host
+  and data from its arguments.
+
 ## Build directives
 
 `no-runtime-conditional-compilation` requires every executable `__FLAG__`
@@ -68,7 +81,7 @@ For a Hosanna app on HSC 2.4.0, install the plugin alongside ESLint,
 TypeScript and the TypeScript parser. Keep the versions in your lockfile.
 
 ```bash
-npm install --save-dev --save-exact @tantawowa/hosanna-eslint-plugin@2.1.3
+npm install --save-dev --save-exact @tantawowa/hosanna-eslint-plugin@2.2.0
 ```
 
 ## Usage
