@@ -19,8 +19,8 @@ import {
 } from '../../lib/FragmentConstraints';
 import { applyFragmentComputed, fragmentDataMapReferencesFocus, type ComputedValueMap } from '../../lib/FragmentComputed';
 import {
+  buildConstraintLayoutCacheKeys,
   buildFullLayoutCacheKey,
-  buildGeometryLayoutCacheKey,
   type IFragmentLayoutCacheKeyInput,
 } from '../../lib/FragmentConstraintLayoutKey';
 import { FragmentConstraintSession } from '../../lib/FragmentConstraintSession';
@@ -437,10 +437,7 @@ export class FragmentViewView extends BaseView<FragmentViewState> {
     ctx: IFragmentConstraintContext,
   ): { geometryKey?: string; fullKey?: string } {
     const input = this.buildFragmentViewLayoutCacheKeyInput(styleJson, computed, ctx);
-    return {
-      geometryKey: buildGeometryLayoutCacheKey(input),
-      fullKey: buildFullLayoutCacheKey(input),
-    };
+    return buildConstraintLayoutCacheKeys(input, this.viewFragment?.dataMap);
   }
 
   private getResolvedFragmentSize(...values: Array<number | undefined>): number | undefined {
