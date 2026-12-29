@@ -448,6 +448,18 @@ describe('GridRowLayout', () => {
     });
   });
 
+  it('skips the item count for zero-height cells', () => {
+    mockRow.cellSize = [100, 0];
+    mockRow.renderedListPosition = 100;
+    mockRow.screenYPosition = 20;
+    const count = vi.spyOn(layout, 'numberOfItems', 'get');
+
+    expect(layout.getVerticalCorrectedPositionForItemIndex(4)).toBe(80);
+    expect(layout.getVerticalPositionForItemIndex(4)).toBe(100);
+    expect(layout.getVerticalTopEdgePositionForItemIndex(4)).toBe(100);
+    expect(count).not.toHaveBeenCalled();
+  });
+
   describe('getVerticalCorrectedPositionForItemIndex()', () => {
     it('returns correct position for valid index', () => {
       mockRow.renderedListPosition = 100;
@@ -627,10 +639,12 @@ describe('GridRowLayout', () => {
 
     it('returns -1 when moving up from first row', () => {
       mockRow.focusedIndex = 1; // Row 0, col 1
+      const count = vi.spyOn(layout, 'numberOfItems', 'get');
 
       const result = layout.getNextItemIndexWhenMovingVerticallyWithinRow(-1);
 
       expect(result).toBe(-1);
+      expect(count).not.toHaveBeenCalled();
     });
 
     it('returns -1 when moving down from last row', () => {

@@ -17,11 +17,12 @@ export class HorizontalHybridFocusAnimationStrategy extends HorizontalBaseFocusA
     if (this.row.usesLeadingEdgeItemOnEntry) {
       return this.getTargetVirtualPosition(targetItemIndex) === this.rowLayout.virtualPosition;
     }
+    const layout = this.rowLayout;
     if (this.row.direction === 1) {
-      const lastItemIndex = this.rowLayout.numberOfItems - 1;
-      return this.rowLayout.isIndexInModifiedFloatingFocusAreaAtPosition(lastItemIndex, this.rowLayout.virtualPosition);
+      const lastItemIndex = layout.numberOfItems - 1;
+      return layout.isIndexInModifiedFloatingFocusAreaAtPosition(lastItemIndex, layout.virtualPosition);
     } else {
-      return this.rowLayout.isIndexInModifiedFloatingFocusAreaAtPosition(targetItemIndex, this.rowLayout.virtualPosition);
+      return layout.isIndexInModifiedFloatingFocusAreaAtPosition(targetItemIndex, layout.virtualPosition);
     }
   }
 

@@ -96,7 +96,7 @@ export class DynamicCell extends BaseCell {
 
     // The second part of the condition checks if the row's container ID matches the view fragment's parent ID.
     // The container id can change if the collection view is re-created
-    if (this.currentStyle !== styleKey || this.row.container.id !== this.viewFragment?.view?.getParent()?.id
+    if (this.currentStyle !== styleKey || row.container.id !== this.viewFragment?.view?.getParent()?.id
       || (this.viewFragment !== undefined && isFragmentStyleStale(this.viewFragment, this.appConfig))) {
       if (this.viewFragment) {
         // Call onUnmount callbacks before removing
@@ -123,17 +123,18 @@ export class DynamicCell extends BaseCell {
     }
 
     if (this.viewFragment && this.item) {
-      applyDataMap(this.viewFragment, this.item);
+      const fragment = this.viewFragment;
+      applyDataMap(fragment, this.item);
       const fragmentStyle = this.appConfig.get<IViewFragmentStyle>(this.currentStyle);
-      if (this.viewFragment.viewStatus !== this.viewStatus) {
+      if (fragment.viewStatus !== this.viewStatus) {
         this.applyViewStatus(this.viewStatus);
       } else {
         // The item can change while the status stays selected, disabled, or in footprint.
         // Re-resolve data-dependent status fields against the new item before laying it out.
         let computed;
-        if (this.viewFragment.focusStyleTracks && this.viewFragment.dataMap?.computed && this.viewStatus !== ViewStatus.Normal) {
-          computed = applyFragmentComputed(this.viewFragment, this.item, this.getFragmentComputedContext(this.viewStatus));
-          this.viewFragmentProvider.applyViewStatus(this.viewFragment, this.viewStatus);
+        if (fragment.focusStyleTracks && fragment.dataMap?.computed && this.viewStatus !== ViewStatus.Normal) {
+          computed = applyFragmentComputed(fragment, this.item, this.getFragmentComputedContext(this.viewStatus));
+          this.viewFragmentProvider.applyViewStatus(fragment, this.viewStatus);
         }
         this.applyComputedAndConstraints(fragmentStyle, this.viewStatus, computed);
         this.refreshFragmentAccessibility();
@@ -197,17 +198,18 @@ export class DynamicCell extends BaseCell {
     if (!this.viewFragment) {
       return;
     }
-    if (!fragmentNeedsComputedOrConstraints(this.viewFragment, fragmentStyle)) {
+    const fragment = this.viewFragment;
+    if (!fragmentNeedsComputedOrConstraints(fragment, fragmentStyle)) {
       return;
     }
-    applyConstraintSplitToDataMap(this.viewFragment.dataMap);
+    applyConstraintSplitToDataMap(fragment.dataMap);
     if (!this.constraintSession) {
       this.constraintSession = new FragmentConstraintSession();
     } else {
       this.constraintSession.clear();
     }
     try {
-      const computed = precomputed ?? applyFragmentComputed(this.viewFragment, this.item, this.getFragmentComputedContext(viewStatus));
+      const computed = precomputed ?? applyFragmentComputed(fragment, this.item, this.getFragmentComputedContext(viewStatus));
       const ctx = {
         computed,
         cellWidth: this.cellSize[0],
@@ -227,7 +229,7 @@ export class DynamicCell extends BaseCell {
           ? this.buildContentHeightFinalCacheKey(fragmentStyle, computed, viewStatus, undefined)
           : undefined;
         const resolvedHeight = applyFragmentConstraintsWithContentHeight(
-          this.viewFragment,
+          fragment,
           ctx,
           fragmentStyle.contentHeightAnchorViewId,
           finalCacheKey,
@@ -237,30 +239,30 @@ export class DynamicCell extends BaseCell {
         }
         this.cellSize[1] = resolvedHeight;
         if (computedUsesCellHeight(fragmentStyle)) {
-          const computedAfterHeight = applyFragmentComputed(this.viewFragment, this.item, this.getFragmentComputedContext(viewStatus));
+          const computedAfterHeight = applyFragmentComputed(fragment, this.item, this.getFragmentComputedContext(viewStatus));
           ctx.computed = computedAfterHeight;
           ctx.cellWidth = this.cellSize[0];
           ctx.cellHeight = this.cellSize[1];
           if (cacheEnabled) {
             const afterKey = this.buildContentHeightFinalCacheKey(fragmentStyle, computedAfterHeight, viewStatus, resolvedHeight);
-            applyStaticAndDynamicFragmentConstraints(this.viewFragment, ctx, {
+            applyStaticAndDynamicFragmentConstraints(fragment, ctx, {
               geometryKey: afterKey,
               fullKey: afterKey,
             });
           } else {
-            applyFragmentConstraints(this.viewFragment, ctx);
+            applyFragmentConstraints(fragment, ctx);
           }
         }
         return;
       }
 
       if (!cacheEnabled) {
-        applyFragmentConstraints(this.viewFragment, ctx);
+        applyFragmentConstraints(fragment, ctx);
         return;
       }
 
       const keys = this.getConstraintLayoutCacheKeys(fragmentStyle, computed, viewStatus);
-      applyStaticAndDynamicFragmentConstraints(this.viewFragment, ctx, keys);
+      applyStaticAndDynamicFragmentConstraints(fragment, ctx, keys);
     } finally {
       this.constraintSession.clear();
     }

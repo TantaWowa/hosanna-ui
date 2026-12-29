@@ -25,6 +25,10 @@ vi.mock('@hs-src/hosanna-bridge-lib/decorators', () => ({
 
 import { describe, it, beforeEach, beforeAll, expect } from 'vitest';
 import { BaseCollectionViewLayout } from './BaseCollectionViewLayout';
+import { CollectionViewDataSource } from './CollectionViewDataSource';
+import { GridRowLayout } from './GridRowLayout';
+import { HorizontalRowLayout } from './HorizontalRowLayout';
+import { ListRowLayout } from './ListRowLayout';
 import { CollectionViewReadingDirection, CollectionViewRowFocusStrategy, IBaseCollectionViewRow, ICollectionViewCell, RenderEvent, RenderEventReason } from './CollectionViewAPI';
 import { DynamicCell } from './DynamicCell';
 import { RowState } from './CollectionViewAPI';
@@ -225,6 +229,47 @@ describe('BaseCollectionViewLayout', () => {
       };
       layout.instancePool = mockInstancePool;
     });
+
+    it.each([
+      { Layout: BaseCollectionViewLayout },
+      { Layout: GridRowLayout },
+      { Layout: HorizontalRowLayout },
+      { Layout: ListRowLayout },
+    ])(
+      '$Layout.name keeps loaded cells after a synchronous placeholder refresh',
+      ({ Layout }) => {
+        const placeholders = [
+          { id: 'loading0', isLoadingItem: true },
+          { id: 'loading1', isLoadingItem: true },
+        ];
+        const loaded = [{ id: 'real0' }, { id: 'real1' }];
+        mockRow.content = { id: 'row', items: placeholders };
+        mockRow.cellSize = [90, 90];
+        mockRow.cellPadding = 10;
+        mockRow.numCols = 2;
+        mockRow.isVariableWidth = Layout === HorizontalRowLayout;
+        const source = new CollectionViewDataSource([mockRow.content]);
+        const subject = new Layout();
+        subject.row = mockRow;
+        subject.instancePool = mockInstancePool;
+        if (subject instanceof HorizontalRowLayout) {
+          subject.setCellWidthsAndPositions([90, 120], [0, 100]);
+        }
+
+        const refresh = () => subject.calculateVisibleCells(0, 0, false);
+        source.onDataSourceChanged(refresh);
+        cell1.setContent.mockImplementationOnce(() => {
+          source.addLoadedItemsToRow('row', loaded, true);
+        });
+
+        refresh();
+
+        expect(cell1.setContent).toHaveBeenNthCalledWith(1, mockRow, placeholders[0]);
+        expect(cell1.setContent).toHaveBeenLastCalledWith(mockRow, loaded[0]);
+        expect(cell2.setContent).toHaveBeenLastCalledWith(mockRow, loaded[1]);
+      }
+    );
+
     it('should calculate visible cells based on virtual position', () => {
       mockRow.content = {
         data: {},

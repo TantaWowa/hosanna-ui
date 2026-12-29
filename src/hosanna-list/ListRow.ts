@@ -62,9 +62,11 @@ export class ListRow extends BaseCollectionViewRow<ListRowLayout> {
   }
 
   override getPointerItemIndex(localX: number, localY: number, rowTop: number): number {
-    if (this.layout.numberOfItems <= 0) return 0;
-    const yInRowContent = localY - rowTop - this.headerHeight + this.layout.virtualPosition;
-    return clamp(this.layout.getCellIndexAtVirtualPosition(yInRowContent), 0, this.layout.numberOfItems - 1);
+    const layout = this.layout;
+    const itemCount = layout.numberOfItems;
+    if (itemCount <= 0) return 0;
+    const yInRowContent = localY - rowTop - this.headerHeight + layout.virtualPosition;
+    return clamp(layout.getCellIndexAtVirtualPosition(yInRowContent), 0, itemCount - 1);
   }
 
   /**

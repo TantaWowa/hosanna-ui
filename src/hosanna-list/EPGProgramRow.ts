@@ -90,26 +90,30 @@ export class EPGProgramRow extends BaseCollectionViewRow<EPGProgramLayout> {
     }
 
     const currentItems = (this.content.items ?? []) as IEPGProgramItem[];
-    if (currentItems.length === 0) {
+    const itemCount = currentItems.length;
+    if (itemCount === 0) {
       console.warn('[EPGProgramLayout] getItemIndexWhenEnteringRowVertically: no current items found');
       return this.focusedIndex;
     }
 
-    for (let i = 0; i < currentItems.length; i++) {
-      const itemStartX = this.layout.startXs[i];
-      const itemEndX = itemStartX + (this.layout.widths[i] ?? 0);
+    const layout = this.layout;
+    const startXs = layout.startXs;
+    const widths = layout.widths;
+    for (let i = 0; i < itemCount; i++) {
+      const itemStartX = startXs[i];
+      const itemEndX = itemStartX + (widths[i] ?? 0);
       if (previousItemCenterX >= itemStartX && previousItemCenterX < itemEndX) {
         console.info('[EPGProgramLayout] getItemIndexWhenEnteringRowVertically: found item at index', i);
-        this.layout.correctHorizontalPositionWhenEnteringRowVertically(i);
+        layout.correctHorizontalPositionWhenEnteringRowVertically(i);
         return i;
       }
     }
 
     let closestIndex = 0;
-    let minDistance = Math.abs(this.layout.startXs[0] - previousItemStartX);
+    let minDistance = Math.abs(startXs[0] - previousItemStartX);
 
-    for (let i = 1; i < currentItems.length; i++) {
-      const itemStartX = this.layout.startXs[i];
+    for (let i = 1; i < itemCount; i++) {
+      const itemStartX = startXs[i];
       const distance = Math.abs(itemStartX - previousItemStartX);
       if (distance < minDistance) {
         minDistance = distance;
@@ -118,7 +122,7 @@ export class EPGProgramRow extends BaseCollectionViewRow<EPGProgramLayout> {
     }
 
     console.debug('[EPGProgramLayout] getItemIndexWhenEnteringRowVertically: closest item at index', closestIndex);
-    this.layout.correctHorizontalPositionWhenEnteringRowVertically(closestIndex);
+    layout.correctHorizontalPositionWhenEnteringRowVertically(closestIndex);
     return closestIndex;
 
   }

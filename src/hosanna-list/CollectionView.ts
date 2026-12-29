@@ -2583,23 +2583,25 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
       this.isAnimating = false;
       this.virtualY = targetY;
 
-      const targetRow = this.rows[this.targetIndices[0]] as BaseCollectionViewRow<BaseCollectionViewLayout>;
+      const targetRowIndex = this.targetIndices[0];
+      const targetRow = this.rows[targetRowIndex] as BaseCollectionViewRow<BaseCollectionViewLayout>;
       if (targetRow) {
+        const targetCellIndex = this.targetIndices[1];
         const nextItemIndex = this.nextItemIndices[1];
-        const targetItemIndex = this.pendingHorizontalItemIndex !== undefined ? this.pendingHorizontalItemIndex : this.targetIndices[1];
+        const targetItemIndex = this.pendingHorizontalItemIndex !== undefined ? this.pendingHorizontalItemIndex : targetCellIndex;
         if (nextItemIndex !== targetItemIndex) {
-          console.debug('Also need to animate within the target row to item ', this.targetIndices[1]);
-          this.startIndices = [this.targetIndices[0], nextItemIndex];
-          this.focusedIndices = [this.targetIndices[0], nextItemIndex];
+          console.debug('Also need to animate within the target row to item ', targetCellIndex);
+          this.startIndices = [targetRowIndex, nextItemIndex];
+          this.focusedIndices = [targetRowIndex, nextItemIndex];
           this.requestedDirectionToMove = Direction.Horizontal;
           this.targetIndices[1] = targetItemIndex;
           this.direction = targetItemIndex > nextItemIndex ? 1 : -1;
           this.pendingHorizontalItemIndex = undefined;
-          this.startAnimatingRowToItemIndex(targetItemIndex, this.scrollSpeedIndex > 0, this.targetIndices[0]);
+          this.startAnimatingRowToItemIndex(targetItemIndex, this.scrollSpeedIndex > 0, targetRowIndex);
         } else {
-          console.debug('No need to animate within the target row, already at item ', this.targetIndices[1]);
-          this.startIndices = [this.targetIndices[0], this.targetIndices[1]];
-          this.focusedIndices = [this.targetIndices[0], this.targetIndices[1]];
+          console.debug('No need to animate within the target row, already at item ', targetCellIndex);
+          this.startIndices = [targetRowIndex, targetCellIndex];
+          this.focusedIndices = [targetRowIndex, targetCellIndex];
           if (this.focusedSupplementary && this.focusedSupplementary.rowIndex !== this.focusedIndices[0]) {
             this.clearSupplementaryFocus(true);
           }
@@ -2769,6 +2771,8 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
     const firstRow = this.firstVisibleRow;
     const lastRow = this.lastVisibleRow;
     const virtualY = this.virtualY;
+    const renderOnlyOnscreenRows = this.renderOnlyOnscreenRows;
+    const viewportHeight = this.viewportHeight;
     const rows = this.rows;
     const rowsLength = rows.length;
 
@@ -2777,7 +2781,7 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
         const row = rows[i];
         if (!row.isSticky && row.layout.numberOfItems !== 0) {
           const rowY = row.renderedListPosition - virtualY;
-          if (this.renderOnlyOnscreenRows && (rowY >= this.viewportHeight || rowY + row.getHeight() <= 0)) {
+          if (renderOnlyOnscreenRows && (rowY >= viewportHeight || rowY + row.getHeight() <= 0)) {
             // Off-screen (e.g. warmup) row — skip the per-frame re-render; it renders when scrolled into view.
             continue;
           }
@@ -2805,8 +2809,8 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
 
     while (low <= high) {
       const mid = low + Math.floor((high - low) / 2);
-      const rowTopY = filteredRows[mid].renderedListPosition;
-      const rowBottomY = rowTopY + filteredRows[mid].getHeight();
+      const row = filteredRows[mid];
+      const rowBottomY = row.renderedListPosition + row.getHeight();
 
       if (rowBottomY > virtualY) {
         high = mid - 1;
@@ -3480,17 +3484,20 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
   }
 
   private getNearestItemIndexForRow(row: BaseCollectionViewRow<BaseCollectionViewLayout>): number {
-    if (row.layout.numberOfItems <= 0) return 0;
-    const visibleEdgeIndex = clamp(row.layout.getCellIndexAtVirtualPosition(row.layout.virtualPosition), 0, row.layout.numberOfItems - 1);
-    const visibleEdgeItemPosition = row.layout.getHorizontalVirtualPositionForIndex(visibleEdgeIndex);
-    if (visibleEdgeItemPosition >= row.layout.virtualPosition) return visibleEdgeIndex;
+    const layout = row.layout;
+    const itemCount = layout.numberOfItems;
+    if (itemCount <= 0) return 0;
+    const virtualPosition = layout.virtualPosition;
+    const visibleEdgeIndex = clamp(layout.getCellIndexAtVirtualPosition(virtualPosition), 0, itemCount - 1);
+    const visibleEdgeItemPosition = layout.getHorizontalVirtualPositionForIndex(visibleEdgeIndex);
+    if (visibleEdgeItemPosition >= virtualPosition) return visibleEdgeIndex;
 
     const nextPhysicalIndex = clamp(
-      row.getPhysicalIndexForLogicalIndex(visibleEdgeIndex, row.layout.numberOfItems) + 1,
+      row.getPhysicalIndexForLogicalIndex(visibleEdgeIndex, itemCount) + 1,
       0,
-      row.layout.numberOfItems - 1,
+      itemCount - 1,
     );
-    return row.getLogicalIndexForPhysicalIndex(nextPhysicalIndex, row.layout.numberOfItems);
+    return row.getLogicalIndexForPhysicalIndex(nextPhysicalIndex, itemCount);
   }
 
   private getNearestPointerFocusRowIndexForOffset(offsetY: number): number {
@@ -3862,17 +3869,18 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
         this.releaseStickyWhenMovingVerticallyTowardListStart(currentRowIndex);
       }
 
-      if (this.nextItemIndices[0] < this.firstVisibleRow || this.nextItemIndices[0] > this.lastVisibleRow) {
-        const nextRow = this.getRowForIndex(this.nextItemIndices[0]);
+      const nextRowIndex = this.nextItemIndices[0];
+      if (nextRowIndex < this.firstVisibleRow || nextRowIndex > this.lastVisibleRow) {
+        const nextRow = this.getRowForIndex(nextRowIndex);
         if (nextRow) {
           const { firstVisible, lastVisible } = this.calculateFirstVisibleRowForVirtualY(nextRow.renderedListPosition)
           this.firstVisibleRow = Math.min(firstVisible, this.firstVisibleRow);
           this.lastVisibleRow = Math.max(lastVisible, this.lastVisibleRow);
         } else {
-          if (this.nextItemIndices[0] < this.firstVisibleRow) {
-            this.firstVisibleRow = this.nextItemIndices[0];
-          } else if (this.nextItemIndices[0] > this.lastVisibleRow) {
-            this.lastVisibleRow = this.nextItemIndices[0];
+          if (nextRowIndex < this.firstVisibleRow) {
+            this.firstVisibleRow = nextRowIndex;
+          } else if (nextRowIndex > this.lastVisibleRow) {
+            this.lastVisibleRow = nextRowIndex;
           }
         }
         this.updateRowFocusabilityWithinRange(this.firstVisibleRow, this.lastVisibleRow);

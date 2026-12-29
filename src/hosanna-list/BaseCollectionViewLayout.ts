@@ -249,7 +249,8 @@ export class BaseCollectionViewLayout {
     if (!refreshExistingContent && this.headerContentRevision === this.supplementaryContentRevision) {
       return;
     }
-    const settings = this.row.headerSettings;
+    const row = this.row;
+    const settings = row.headerSettings;
     if (settings?.headerAppearance === 'none') {
       this.hasHeader = false;
       this.releaseHeaderSupplementaryView();
@@ -274,7 +275,7 @@ export class BaseCollectionViewLayout {
         !this.headerSupplementaryView
         || this.currentHeaderStyle !== headerComponentKey
         || this.currentHeaderClass !== headerClass
-        || (this.headerFragment !== undefined && this.row.container.id !== parentId)
+        || (this.headerFragment !== undefined && row.container.id !== parentId)
       ) {
         this.releaseHeaderSupplementaryView();
         this.headerSupplementaryView = this.createSupplementaryView(
@@ -298,8 +299,8 @@ export class BaseCollectionViewLayout {
       this.lastHeaderVisibility = undefined;
       this.applyMeasuredSupplementaryHeight('header', this.headerSupplementaryView.getMeasuredHeight());
       this.hasHeader = this.headerSupplementaryView.getShouldDisplay();
-      if (this.row.isOnScreen && this.hasHeader && this.headerSupplementaryView.supportsRowFocusPercent) {
-        this.row.parent?.getFocusManager?.().registerRowFocusPercentHeader?.(this.row.index, this.headerSupplementaryView, true);
+      if (row.isOnScreen && this.hasHeader && this.headerSupplementaryView.supportsRowFocusPercent) {
+        row.parent?.getFocusManager?.().registerRowFocusPercentHeader?.(row.index, this.headerSupplementaryView, true);
       }
 
       if (this.headerLabel) {
@@ -311,7 +312,7 @@ export class BaseCollectionViewLayout {
 
       if (!this.headerLabel) {
         this.headerLabel = this.nodePool.get<ISGNLabel>('Label');
-        this.row.container.appendChild(this.headerLabel);
+        row.container.appendChild(this.headerLabel);
       }
       const font = this.fontManager.getFontWithKey(settings?.fontKey ?? '');
       this.headerLabel.update({
@@ -320,15 +321,15 @@ export class BaseCollectionViewLayout {
         color: settings?.textColor,
         font: font,
         horizAlign: 'left',
-        visible: this.row.isOnScreen,
+        visible: row.isOnScreen,
       });
-      const data: { label?: string } | undefined = this.row.content.data;
+      const data: { label?: string } | undefined = row.content.data;
       let headerText = data?.label;
       if (__ROKU__) {
         if (typeof headerText === 'string') {
           headerText = shapeRokuRtlText(
             headerText,
-            this.row.readingDirection === CollectionViewReadingDirection.RightToLeft
+            row.readingDirection === CollectionViewReadingDirection.RightToLeft
               ? ReadingDirection.RightToLeft
               : ReadingDirection.LeftToRight,
           );
@@ -338,7 +339,7 @@ export class BaseCollectionViewLayout {
       headerLabel.text = headerText;
       this.lastHeaderVisibilityKind = 'label';
       this.lastHeaderVisibilityTargetId = headerLabel._hid ?? headerLabel.id ?? '';
-      this.lastHeaderVisibility = this.row.isOnScreen;
+      this.lastHeaderVisibility = row.isOnScreen;
       this.headerContentRevision = this.supplementaryContentRevision;
     }
   }
@@ -348,7 +349,8 @@ export class BaseCollectionViewLayout {
     if (!refreshExistingContent && this.footerContentRevision === this.supplementaryContentRevision) {
       return;
     }
-    const settings = this.row.footerSettings;
+    const row = this.row;
+    const settings = row.footerSettings;
     if (!settings || settings.footerAppearance === 'none') {
       this.hasFooter = false;
       this.releaseFooterSupplementaryView();
@@ -373,7 +375,7 @@ export class BaseCollectionViewLayout {
       !this.footerSupplementaryView
       || this.currentFooterStyle !== footerComponentKey
       || this.currentFooterClass !== footerClass
-      || (this.footerFragment !== undefined && this.row.container.id !== parentId)
+      || (this.footerFragment !== undefined && row.container.id !== parentId)
     ) {
       this.releaseFooterSupplementaryView();
       this.footerSupplementaryView = this.createSupplementaryView(
@@ -410,11 +412,12 @@ export class BaseCollectionViewLayout {
 
   /** Returns the horizontal content extent in physical layout coordinates. */
   getHorizontalContentWidth(): number {
-    if (this.numberOfItems <= 0) {
+    const itemCount = this.numberOfItems;
+    if (itemCount <= 0) {
       return 0;
     }
-    const lastPhysicalIndex = this.numberOfItems - 1;
-    const lastLogicalIndex = this.row.getLogicalIndexForPhysicalIndex(lastPhysicalIndex, this.numberOfItems);
+    const lastPhysicalIndex = itemCount - 1;
+    const lastLogicalIndex = this.row.getLogicalIndexForPhysicalIndex(lastPhysicalIndex, itemCount);
     return this.getHorizontalVirtualPositionForIndex(lastLogicalIndex) + this.getCellWidth(lastLogicalIndex);
   }
 
@@ -430,14 +433,15 @@ export class BaseCollectionViewLayout {
     }
     const initialIndex = 0;
     const initialPosition = this.getHorizontalVirtualPositionForIndex(initialIndex);
-    if (this.row.horizontalDirectionMultiplier === -1) {
-      const focusAreaRight = this.row.getFocusAreaRight?.() ?? this.row.floatingFocusAreaWidth;
+    const row = this.row;
+    if (row.horizontalDirectionMultiplier === -1) {
+      const focusAreaRight = row.getFocusAreaRight?.() ?? row.floatingFocusAreaWidth;
       return initialPosition
-        + this.row.xOffset
+        + row.xOffset
         - (focusAreaRight - this.getCellWidth(initialIndex));
     }
-    const focusAreaLeft = this.row.getFocusAreaLeft?.() ?? this.row.xOffset;
-    return initialPosition + this.row.xOffset - focusAreaLeft;
+    const focusAreaLeft = row.getFocusAreaLeft?.() ?? row.xOffset;
+    return initialPosition + row.xOffset - focusAreaLeft;
   }
 
   /**
@@ -455,16 +459,18 @@ export class BaseCollectionViewLayout {
    * @returns The cell index.
    */
   getCellIndexAtVirtualPosition(virtualPosition: number): number {
+    const itemCount = this.numberOfItems;
     const row = this.row;
-    if (row.cellSize[0] === 0) {
+    const cellWidth = row.cellSize[0];
+    if (cellWidth === 0) {
       return -1; // Handle zero cell size gracefully
     }
-    let physicalIndex = Math.max(0, Math.floor(virtualPosition / (row.cellSize[0] + row.cellPadding)));
-    if (this.numberOfItems > 0) {
-      physicalIndex = Math.min(physicalIndex, this.numberOfItems - 1);
+    let physicalIndex = Math.max(0, Math.floor(virtualPosition / (cellWidth + row.cellPadding)));
+    if (itemCount > 0) {
+      physicalIndex = Math.min(physicalIndex, itemCount - 1);
     }
-    return this.numberOfItems > 0
-      ? row.getLogicalIndexForPhysicalIndex(physicalIndex, this.numberOfItems)
+    return itemCount > 0
+      ? row.getLogicalIndexForPhysicalIndex(physicalIndex, itemCount)
       : physicalIndex;
   }
 
@@ -486,8 +492,9 @@ export class BaseCollectionViewLayout {
     }
 
     const itemWidth = cellWidth + cellPadding; // Total width of a single item including padding
-    const physicalIndex = this.numberOfItems > 0
-      ? row.getPhysicalIndexForLogicalIndex(index, this.numberOfItems)
+    const itemCount = this.numberOfItems;
+    const physicalIndex = itemCount > 0
+      ? row.getPhysicalIndexForLogicalIndex(index, itemCount)
       : index;
     return physicalIndex * itemWidth;
   }
@@ -647,7 +654,8 @@ export class BaseCollectionViewLayout {
    * @throws A warning if no cells are available in the instancePool.
    */
   getCell(index: number, deferVisibility = false): ICollectionViewCell {
-    let cell: BaseCell | undefined = this.cellsByIndex[index.toString()];
+    const cellKey = index.toString();
+    let cell: BaseCell | undefined = this.cellsByIndex[cellKey];
     if (cell !== undefined) {
       // Retained cells are hidden on exit (see onExitScreen); ensure they are shown again on reuse.
       if (deferVisibility === false) {
@@ -684,7 +692,7 @@ export class BaseCollectionViewLayout {
       }
       cell.index = index;
       cell.applyViewStatus(this.getExpectedCellViewStatus(index, cell.viewStatus));
-      this.cellsByIndex[index.toString()] = cell;
+      this.cellsByIndex[cellKey] = cell;
     } else {
       console.warn('cannot render - ran out of cells');
     }
@@ -849,37 +857,39 @@ export class BaseCollectionViewLayout {
       return;
     }
 
+    const row = this.row;
+    const virtualPosition = this.virtualPosition;
     const itemCount = this.numberOfItems;
     let firstVisibleIndex = -1;
     let lastVisibleIndex = -1;
     if (itemCount > 0) {
-      const first = clamp(this.getCellIndexAtVirtualPosition(this.virtualPosition), 0, itemCount - 1);
+      const first = clamp(this.getCellIndexAtVirtualPosition(virtualPosition), 0, itemCount - 1);
       const last = clamp(
-        this.getCellIndexAtVirtualPosition(this.virtualPosition + this.row.viewportWidth - this.row.xOffset),
+        this.getCellIndexAtVirtualPosition(virtualPosition + row.viewportWidth - row.xOffset),
         0,
         itemCount - 1,
       );
       firstVisibleIndex = Math.min(first, last);
       lastVisibleIndex = Math.max(first, last);
     }
-    const isAnimating = this.row.isAnimating ?? false;
+    const isAnimating = row.isAnimating ?? false;
     const presentationIndex = itemCount > 0
       ? clamp(
-        isAnimating ? (this.row.nextItemIndex ?? this.row.targetIndex) : this.row.focusedIndex,
+        isAnimating ? (row.nextItemIndex ?? row.targetIndex) : row.focusedIndex,
         0,
         itemCount - 1,
       )
       : -1;
     const state: ICollectionViewSupplementaryPresentationState = {
-      rowIndex: this.row.index,
+      rowIndex: row.index,
       itemCount: itemCount,
-      focusedIndex: itemCount > 0 ? clamp(this.row.focusedIndex, 0, itemCount - 1) : -1,
-      targetIndex: itemCount > 0 ? clamp(this.row.targetIndex, 0, itemCount - 1) : -1,
+      focusedIndex: itemCount > 0 ? clamp(row.focusedIndex, 0, itemCount - 1) : -1,
+      targetIndex: itemCount > 0 ? clamp(row.targetIndex, 0, itemCount - 1) : -1,
       presentationIndex: presentationIndex,
       firstVisibleIndex: firstVisibleIndex,
       lastVisibleIndex: lastVisibleIndex,
-      virtualPosition: this.virtualPosition,
-      progress: isAnimating ? (this.row.getFocusPercent?.() ?? 0) : 1,
+      virtualPosition: virtualPosition,
+      progress: isAnimating ? (row.getFocusPercent?.() ?? 0) : 1,
       isAnimating: isAnimating,
     };
     this.headerSupplementaryView?.updatePresentation(state);
@@ -888,16 +898,17 @@ export class BaseCollectionViewLayout {
 
   /** Applies visibility to supplementary content without entering the focus system. */
   protected setSupplementaryViewsVisible(visible: boolean): void {
+    const headerSupplementaryView = this.headerSupplementaryView;
     let headerVisibilityKind = '';
     let headerVisibilityTargetId = '';
-    if (this.headerSupplementaryView) {
+    if (headerSupplementaryView !== undefined) {
       headerVisibilityKind = 'supplementary';
-      const headerSupplementary = this.headerSupplementaryView as CollectionViewSupplementaryView & { _hid?: string };
+      const headerSupplementary = headerSupplementaryView as CollectionViewSupplementaryView & { _hid?: string };
       const headerSupplementaryId = headerSupplementary._hid;
       if (headerSupplementaryId !== undefined) {
         headerVisibilityTargetId = headerSupplementaryId;
       } else {
-        headerVisibilityTargetId = this.headerSupplementaryView.fragment?.id ?? '';
+        headerVisibilityTargetId = headerSupplementaryView.fragment?.id ?? '';
       }
     } else if (this.headerFragment) {
       headerVisibilityKind = 'fragment';
@@ -917,9 +928,9 @@ export class BaseCollectionViewLayout {
       headerVisibility = this.hasHeader;
     }
     let unidentifiedHeaderHasExpectedVisibility = true;
-    if (headerVisibilityTargetId === '') {
-      if (this.headerSupplementaryView?.fragment) {
-        unidentifiedHeaderHasExpectedVisibility = this.headerSupplementaryView.fragment.view.visible === headerVisibility;
+    if (headerVisibilityTargetId === '' && headerVisibilityKind !== '') {
+      if (headerSupplementaryView?.fragment) {
+        unidentifiedHeaderHasExpectedVisibility = headerSupplementaryView.fragment.view.visible === headerVisibility;
       } else if (this.headerFragment) {
         unidentifiedHeaderHasExpectedVisibility = this.headerFragment.view.visible === headerVisibility;
       } else if (this.headerLabel) {
@@ -935,16 +946,16 @@ export class BaseCollectionViewLayout {
         || !unidentifiedHeaderHasExpectedVisibility
       )
     ) {
-      if (this.headerSupplementaryView) {
-        if (this.headerSupplementaryView.supportsRowFocusPercent) {
+      if (headerSupplementaryView !== undefined) {
+        if (headerSupplementaryView.supportsRowFocusPercent) {
           const focusManager = this.row.parent?.getFocusManager?.();
           if (headerVisibility) {
-            focusManager?.registerRowFocusPercentHeader?.(this.row.index, this.headerSupplementaryView);
+            focusManager?.registerRowFocusPercentHeader?.(this.row.index, headerSupplementaryView);
           } else {
-            focusManager?.unregisterRowFocusPercentHeader?.(this.headerSupplementaryView);
+            focusManager?.unregisterRowFocusPercentHeader?.(headerSupplementaryView);
           }
         }
-        this.headerSupplementaryView.setVisible(headerVisibility);
+        headerSupplementaryView.setVisible(headerVisibility);
       } else if (this.headerFragment) {
         this.headerFragment.view.visible = headerVisibility;
       } else if (this.headerLabel) {
@@ -959,16 +970,17 @@ export class BaseCollectionViewLayout {
       this.lastHeaderVisibility = undefined;
     }
 
+    const footerSupplementaryView = this.footerSupplementaryView;
     let footerVisibilityKind = '';
     let footerVisibilityTargetId = '';
-    if (this.footerSupplementaryView) {
+    if (footerSupplementaryView !== undefined) {
       footerVisibilityKind = 'supplementary';
-      const footerSupplementary = this.footerSupplementaryView as CollectionViewSupplementaryView & { _hid?: string };
+      const footerSupplementary = footerSupplementaryView as CollectionViewSupplementaryView & { _hid?: string };
       const footerSupplementaryId = footerSupplementary._hid;
       if (footerSupplementaryId !== undefined) {
         footerVisibilityTargetId = footerSupplementaryId;
       } else {
-        footerVisibilityTargetId = this.footerSupplementaryView.fragment?.id ?? '';
+        footerVisibilityTargetId = footerSupplementaryView.fragment?.id ?? '';
       }
     } else if (this.footerFragment) {
       footerVisibilityKind = 'fragment';
@@ -979,9 +991,9 @@ export class BaseCollectionViewLayout {
       footerVisibility = this.hasFooter;
     }
     let unidentifiedFooterHasExpectedVisibility = true;
-    if (footerVisibilityTargetId === '') {
-      if (this.footerSupplementaryView?.fragment) {
-        unidentifiedFooterHasExpectedVisibility = this.footerSupplementaryView.fragment.view.visible === footerVisibility;
+    if (footerVisibilityTargetId === '' && footerVisibilityKind !== '') {
+      if (footerSupplementaryView?.fragment) {
+        unidentifiedFooterHasExpectedVisibility = footerSupplementaryView.fragment.view.visible === footerVisibility;
       } else if (this.footerFragment) {
         unidentifiedFooterHasExpectedVisibility = this.footerFragment.view.visible === footerVisibility;
       }
@@ -995,8 +1007,8 @@ export class BaseCollectionViewLayout {
         || !unidentifiedFooterHasExpectedVisibility
       )
     ) {
-      if (this.footerSupplementaryView) {
-        this.footerSupplementaryView.setVisible(footerVisibility);
+      if (footerSupplementaryView !== undefined) {
+        footerSupplementaryView.setVisible(footerVisibility);
       } else if (this.footerFragment) {
         this.footerFragment.view.visible = footerVisibility;
       }
@@ -1032,9 +1044,10 @@ export class BaseCollectionViewLayout {
       existingCellCount = Object.keys(this.cellsByIndex).length;
     }
     // Handle case with no items
-    if (this.numberOfItems === 0 || row.isHidden) {
+    const itemCount = this.numberOfItems;
+    if (itemCount === 0 || row.isHidden) {
       if (__SCROLL_JANK_TELEMETRY__) {
-        scrollJankLog('calculate-visible-cells-empty', `layout=base rowIndex=${row.index} rowId=${row.id} itemCount=${this.numberOfItems} existingCells=${existingCellCount} hidden=${row.isHidden}`);
+        scrollJankLog('calculate-visible-cells-empty', `layout=base rowIndex=${row.index} rowId=${row.id} itemCount=${itemCount} existingCells=${existingCellCount} hidden=${row.isHidden}`);
       }
       console.debug(`Row ${row.index} has no items, clearing rendered cells`);
       this.releaseAllCells();
@@ -1048,8 +1061,8 @@ export class BaseCollectionViewLayout {
     const itemWidth = row.cellSize[0] + row.cellPadding;
     const firstVisiblePhysicalIndex = Math.floor((virtualPosition - row.xOffset) / itemWidth);
     const lastVisiblePhysicalIndex = Math.floor((virtualPosition + row.viewportWidth - row.xOffset) / itemWidth);
-    let firstVisibleCellIndex = row.getLogicalIndexForPhysicalIndex(firstVisiblePhysicalIndex, this.numberOfItems);
-    let lastVisibleCellIndex = row.getLogicalIndexForPhysicalIndex(lastVisiblePhysicalIndex, this.numberOfItems);
+    let firstVisibleCellIndex = row.getLogicalIndexForPhysicalIndex(firstVisiblePhysicalIndex, itemCount);
+    let lastVisibleCellIndex = row.getLogicalIndexForPhysicalIndex(lastVisiblePhysicalIndex, itemCount);
     if (firstVisibleCellIndex > lastVisibleCellIndex) {
       const swapIndex = firstVisibleCellIndex;
       firstVisibleCellIndex = lastVisibleCellIndex;
@@ -1058,13 +1071,13 @@ export class BaseCollectionViewLayout {
 
     // Ensure indices are within valid bounds
     firstVisibleCellIndex = Math.max(0, firstVisibleCellIndex);
-    lastVisibleCellIndex = Math.min(this.numberOfItems - 1, lastVisibleCellIndex);
+    lastVisibleCellIndex = Math.min(itemCount - 1, lastVisibleCellIndex);
 
     // Add buffer cells for smooth scrolling when needed (e.g., horizontal scrolling)
     if (useBufferCells) {
       const buffer = 2;
       firstVisibleCellIndex = Math.max(0, firstVisibleCellIndex - buffer);
-      lastVisibleCellIndex = Math.min(this.numberOfItems - 1, lastVisibleCellIndex + buffer);
+      lastVisibleCellIndex = Math.min(itemCount - 1, lastVisibleCellIndex + buffer);
     }
 
     // Horizontal-scroll throttle: during a scroll pass (useBufferCells=true), if the visible index
@@ -1083,26 +1096,28 @@ export class BaseCollectionViewLayout {
     // Prepare to track and render cells
     const cellsToRemoveById: Record<string, BaseCell> = { ...this.cellsByIndex };
     const renderedCells: BaseCell[] = [];
-    const content = this.row.content;
+    // Binding a cell can synchronously replace content.items with loaded data.
+    const content = row.content;
     let configuredCells = 0;
     let reusedCells = 0;
     let newCells = 0;
 
     // Configure and render visible cells
     for (let i = firstVisibleCellIndex; i <= lastVisibleCellIndex; i++) {
-      const hadCell = this.cellsByIndex[i.toString()] !== undefined;
       const cell = this.configureCell(i, content.items[i]);
       if (cell) {
-        delete cellsToRemoveById[i.toString()];
-        renderedCells.push(cell);
         if (__SCROLL_JANK_TELEMETRY__) {
           configuredCells++;
-          if (hadCell) {
+          if (cellsToRemoveById[i.toString()] !== undefined) {
             reusedCells++;
           } else {
             newCells++;
           }
         }
+        // HSC converts delete keys to strings. An explicit conversion would run twice.
+        // hs:disable-next-line HS-1043
+        delete cellsToRemoveById[i];
+        renderedCells.push(cell);
       } else {
         console.error(`Could not configure cell for index ${i}`);
       }
@@ -1350,7 +1365,8 @@ export class BaseCollectionViewLayout {
     let minDistance = 999999999;
 
     // Check each item's center position and find the closest one
-    for (let i = 0; i < this.numberOfItems; i++) {
+    const itemCount = this.numberOfItems;
+    for (let i = 0; i < itemCount; i++) {
       const itemCenterX = this.getItemCenterXPosition(i);
       const distance = Math.abs(itemCenterX - focusedX);
       if (distance < minDistance) {
