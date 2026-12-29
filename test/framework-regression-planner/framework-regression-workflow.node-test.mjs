@@ -150,6 +150,61 @@ test('fork performance measurements skip writes for both selected and unselected
   assert.match(cleanup, /item\.head\.repo\?\.id === context\.payload\.repository\.id/);
 });
 
+test('performance cleanup can remove a PR label with no other write access', async () => {
+  const cleanup = job(await workflow('performance-review-label-cleanup.yml'), 'remove-reviewed-label');
+  const permissions = cleanup.split('    permissions:\n')[1].split('    steps:')[0];
+  assert.deepEqual(permissions.trim().split('\n').map(line => line.trim()).sort(), [
+    'pull-requests: write',
+    'statuses: read',
+  ]);
+});
+
+test('performance cleanup acts only on the approved current head and tolerates an absent label', async () => {
+  const cleanup = await workflow('performance-review-label-cleanup.yml');
+  const script = step(cleanup, 'Verify acknowledgment status and remove label').split('          script: |\n')[1];
+  const execute = runInNewContext(`(async (github, context, core) => {${script}})`);
+  const context = { repo: { owner: 'owner', repo: 'repo' }, payload: { repository: { id: 1 }, workflow_run: { head_sha: 'current' } } };
+  const pr = { number: 42, state: 'open', head: { sha: 'current', repo: { id: 1 } } };
+  const approved = { context: 'Performance results reviewed', state: 'success', created_at: '2026-01-01T00:00:00Z' };
+  const calls = [];
+  async function run(request, statuses, errorStatus) {
+    const github = {
+      paginate: (list, options) => list(options),
+      rest: {
+        repos: {
+          listPullRequestsAssociatedWithCommit: ({ commit_sha }) => {
+            assert.equal(commit_sha, 'current');
+            return [request];
+          },
+          listCommitStatusesForRef: ({ ref }) => {
+            assert.equal(ref, 'current');
+            return statuses;
+          },
+        },
+        issues: {
+          removeLabel: async ({ issue_number, name }) => {
+            calls.push([issue_number, name]);
+            if (errorStatus) throw Object.assign(new Error('Label removal failed'), { status: errorStatus });
+          },
+        },
+      },
+    };
+    await execute(github, context, { info() {} });
+  }
+  await run({ ...pr, state: 'closed' }, [approved]);
+  await run({ ...pr, head: { ...pr.head, sha: 'updated' } }, [approved]);
+  await run({ ...pr, head: { ...pr.head, repo: { id: 2 } } }, [approved]);
+  await run(pr, [{ ...approved, context: 'Unrelated' }]);
+  for (const state of ['failure', 'pending']) {
+    await run(pr, [approved, { ...approved, state, created_at: '2026-01-01T00:01:00Z' }]);
+  }
+  assert.deepEqual(calls, []);
+  await run(pr, [approved]);
+  await run(pr, [approved], 404);
+  assert.deepEqual(calls, [[42, 'performance-review-required'], [42, 'performance-review-required']]);
+  await assert.rejects(run(pr, [approved], 403), { status: 403 });
+});
+
 test('self-hosted regression jobs isolate writable compiler caches', async () => {
   const expected = 'HSC_CACHE_DIR: ${{ github.workspace }}/.hsc-cache-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}';
   for (const name of ['framework-regressions.yml', 'nightly.yml']) {
