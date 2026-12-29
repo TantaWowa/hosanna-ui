@@ -49,7 +49,12 @@ Do not add `@node` or `@taskNode` entry points to a code-mode project. Those exp
 
 ## Compatibility Rules
 
-Rebuild the host and its libraries together with HSC 2.4.0. Explicit
+HSC 2.4.2 can emit `hs_toStringNumeric` and `hs_toStringText` in the
+host. Install its matching `hs_bridge_core.brs`. Code libraries continue
+to use the general conversion for identifiers so they can run in a scope
+that omits these helpers.
+
+Rebuild the host and its libraries together with HSC 2.4.2. Explicit
 receivers and registered method tables require core ABI 2. Each scope
 needs one matching `hs_bridge_core.brs`. An older library can initialize
 successfully and still fail when it registers a zero-argument callback

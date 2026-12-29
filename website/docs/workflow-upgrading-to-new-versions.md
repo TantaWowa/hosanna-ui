@@ -27,11 +27,11 @@ in `hosanna.json` for the generator.
 
 Choose the releases to adopt, then save exact versions in the application.
 For a hosted Solid screen, [upgrade the extension and its peers together](./solid-migration.md#add-one-screen-to-an-existing-hosanna-app).
-For other apps, these commands select SDK 2.8.0, Tools 5.4.3, ESLint plugin 2.2.0
-and compiler 2.4.0.
+For other apps, these commands select SDK 2.8.1, Tools 5.4.4, ESLint plugin 2.2.0
+and compiler 2.4.2.
 
 ```bash
-npm install --save-dev --save-exact --include=optional @tantawowa/hosanna-ui@2.8.0 @tantawowa/hosanna-tools@5.4.3 @tantawowa/hosanna-eslint-plugin@2.2.0 @tantawowa/hsc@2.4.0
+npm install --save-dev --save-exact --include=optional @tantawowa/hosanna-ui@2.8.1 @tantawowa/hosanna-tools@5.4.4 @tantawowa/hosanna-eslint-plugin@2.2.0 @tantawowa/hsc@2.4.2
 npx hst sdk:install
 npx hst doctor
 npm ls @tantawowa/hosanna-ui @tantawowa/hosanna-tools @tantawowa/hosanna-eslint-plugin @tantawowa/hsc
@@ -54,6 +54,13 @@ npx hst doctor
 ```
 
 Use `npx hst sdk:install` if the application does not define a `setup` script.
+
+## Check the UI 2.8.1 update
+
+Test a collection that reuses cells. Scroll in both directions, move focus
+between rows and check that the translated position updates when a cell
+is reused. This patch reduces repeated work in bindings, cell positioning
+and fragment layout.
 
 ## Check view IDs and fragment callbacks in UI 2.8.0
 
@@ -81,11 +88,16 @@ Roku represents both top-level values as `invalid`. To keep the existing
 style when an input is absent, skip the setter. To clear the style on
 both targets, pass `undefined`.
 
-## Check a 2.4.0 migration
+## Check a 2.4.2 migration
+
+A host built with HSC 2.4.2 can call `hs_toStringNumeric` and
+`hs_toStringText`. Update `hs_bridge_core.brs` in every scope that
+loads the new code. This also picks up the helpers introduced in 2.4.1
+for optional fields and `value || 0`.
 
 If you ship a host app and [code libraries](./native-development-roku-code-libraries.md#compatibility-rules),
 rebuild them together. Generated code using explicit receivers or registered
-method tables requires core ABI 2. Update the shared bridge in every scope.
+method tables requires core ABI 2.
 
 1. Run `npx hsc --version` and build the app with its usual Roku profile.
    Keep the existing diagnostic settings. For HS-1163,
@@ -127,7 +139,7 @@ Keep any actual event arguments after the typed `this`. For initialization,
 type `top` as `IHosannaScene` and `app` as your app class. Remove obsolete
 TypeScript suppressions once the receiver is typed.
 
-For errors in `src-generated/runtime/solid/`, check that Tools 5.4.3 and
+For errors in `src-generated/runtime/solid/`, check that Tools 5.4.4 and
 Solid 0.1.1 are installed together, then run `npm run generate`. The generator
 keeps the types of installed hooks, task controls and cell methods. Make
 any remaining type corrections in the original screen or extension source.
@@ -138,12 +150,12 @@ Changing the framework or Tools version does not change the compiler dependency.
 Select it explicitly through npm:
 
 ```bash
-npm install --save-dev --save-exact --include=optional @tantawowa/hsc@2.4.0
+npm install --save-dev --save-exact --include=optional @tantawowa/hsc@2.4.2
 npx hsc --version
 npx hst compiler:status
 ```
 
-With Tools 5.1.1 or newer, `npx hst compiler:install 2.4.0` also saves the selected
+With Tools 5.1.1 or newer, `npx hst compiler:install 2.4.2` also saves the selected
 compiler dependency and updates the lockfile. `npx hst compiler:install` without
 a version, or `npx hst doctor --fix`, repairs the selected installation rather
 than upgrading it.

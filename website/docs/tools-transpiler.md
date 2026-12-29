@@ -32,7 +32,7 @@ in the [GitHub repository](https://github.com/TantaWowa/hosanna-compiler).
 | [Compiler test coverage](./tools-compiler-testing.md) | Check the evidence for correct results, diagnostic ranges, emitted files and error recovery. |
 | [How the tests stay fast](./tools-compiler-test-speed.md) | Explore two real CI timelines and see where the runner can reuse work safely. |
 
-The [HSC 2.4.0 npm package](https://www.npmjs.com/package/@tantawowa/hsc/v/2.4.0)
+The [HSC 2.4.2 npm package](https://www.npmjs.com/package/@tantawowa/hsc/v/2.4.2)
 includes the Hosanna Compiler Binary License. The runtime helpers and
 Hosanna fragments in generated apps use 0BSD. Access to the compiler
 source requires repository permission. Check the

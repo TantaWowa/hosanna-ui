@@ -38,7 +38,7 @@ mkdir "$proof/packs" "$proof/scaffold"
   cp artifacts/monorepo-packages/solid/*.tgz "$proof/packs/"
   cp artifacts/monorepo-packages/tools/*.tgz "$proof/packs/"
   cp artifacts/monorepo-packages/eslint-plugin/*.tgz "$proof/packs/"
-  npm run package:source -- --version 2.8.0 --out-dir "$proof/packs"
+  npm run package:source -- --version 2.8.1 --out-dir "$proof/packs"
 )
 ```
 
@@ -46,7 +46,7 @@ Stop if any command fails. Bootstrap builds the local Tools, lint rules
 and API metadata. `GITHUB_SHA` records the source revision in the linter. Running
 `npm ci` again at the repository root restores the published dependencies.
 Repeat bootstrap before building new packages. The local SDK archive uses
-the 2.8.0 compatibility version so npm can resolve the Solid peer even
+the 2.8.1 compatibility version so npm can resolve the Solid peer even
 when the checkout carries a prerelease version. Never publish this archive.
 
 ## Create a starter

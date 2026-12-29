@@ -16,7 +16,7 @@ is safe on Roku.
 
 These examples use the default diagnostics unless a setting is shown.
 Check `npx hsc --version` in the app. Options and diagnostics can differ
-between releases. See the [HSC 2.4.0 runtime limits](./javascript-runtime-limitations.md). Use the [generated code lab](./tools-compiler-output.md) to
+between releases. See the [HSC 2.4.2 runtime limits](./javascript-runtime-limitations.md). Use the [generated code lab](./tools-compiler-output.md) to
 exercise a small function under the matching compiler.
 
 | If you see | Start here |
@@ -107,7 +107,7 @@ never has to guess what `invalid` meant.
 An indexed call such as `row[key](value)` uses `row` as its receiver. A typed
 `this` parameter takes no argument slot. An arrow keeps its lexical `this`.
 
-HSC 2.4.0 saves the selected function when you extract a typed class method
+HSC 2.4.2 saves the selected function when you extract a typed class method
 with a fixed parameter list. Calling that callback without an explicit
 receiver uses its original owner. If you bind the function with
 `.bind(target)`, later calls keep `target` even if you use `.call` or `.apply`.

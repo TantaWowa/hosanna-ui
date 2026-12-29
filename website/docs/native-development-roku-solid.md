@@ -45,7 +45,7 @@ skip the final command and merge `solid-entry` into it.
 
 ```bash
 mkdir -p solid
-rigs="https://raw.githubusercontent.com/TantaWowa/hosanna-ui/v2.8.0/rigs"
+rigs="https://raw.githubusercontent.com/TantaWowa/hosanna-ui/v2.8.1/rigs"
 curl -fsSL "$rigs/solid/Journey.tsx" -o solid/Journey.tsx
 curl -fsSL "$rigs/src/hosanna-ui-examples/rigs/solid/JourneyScreen.ts" -o src/app/JourneyScreen.ts
 printf '%s\n' '{"solid-entry": "solid/Journey.tsx"}' > hosanna.json

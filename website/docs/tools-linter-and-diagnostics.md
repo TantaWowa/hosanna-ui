@@ -13,7 +13,7 @@ The ESLint plugin reports issues early in the editor and in `npm run lint`. The 
 
 ## Project Scripts
 
-Run `npm run lint` and the app's Roku build. HSC 2.4.0 checks for
+Run `npm run lint` and the app's Roku build. HSC 2.4.2 checks for
 unsafe operations on `any` (HS-1163) by default. The app starter uses the
 recommended ESLint preset, so its lint command alone can miss those errors.
 
@@ -135,7 +135,7 @@ framework modules for Hosanna controls and views.
 
 ### Iterating nodes and dictionaries
 
-HSC 2.4.0 and ESLint plugin 2.2.0 report HS-1122 when a `for…in` loop
+HSC 2.4.2 and ESLint plugin 2.2.0 report HS-1122 when a `for…in` loop
 can enumerate a SceneGraph node's fields. If `posters` is a `Record<string, ISGNPoster>`,
 `for (const key in posters)` visits the dictionary keys without that warning.
 Iterating `posters[key]` visits the fields of a node and still warns.
@@ -143,7 +143,7 @@ Read a known field directly if that is all you need.
 
 ### Synchronous closure captures
 
-With [HSC 2.4.0 and ESLint plugin 2.2.0](./references-npm.md),
+With [HSC 2.4.2 and ESLint plugin 2.2.0](./references-npm.md),
 you can allow writes to a shared local or parameter across synchronous
 functions. Scope the setting to the files using this compiler behavior.
 
