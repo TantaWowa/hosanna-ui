@@ -10,14 +10,54 @@ export type EffectStyle = Partial<Pick<ISGNEffect,
   shapeStyleKey?: string;
 };
 
-export function applyEffectStyle(node: ISGNNode, appConfig: IAppConfig | undefined, styleKey: string | undefined): void {
+/** Owned by a single fragment child. Never share mutable effects between cells. */
+export interface FragmentEffectState {
+  effect?: ISGNEffect;
+  target?: ISGNPoster;
+  appliedKey?: string;
+  effectGeneration?: number;
+  appliedFields?: string;
+}
+
+// Compare native values, including arrays and device-normalized colors. An Effect
+// can be edited without replacing the node or changing the configured style.
+function effectFields(effect: ISGNEffect): string {
+  return JSON.stringify([
+    effect.borderRadius, effect.borderWidth, effect.borderPadding, effect.borderColor,
+    effect.gradientColors, effect.gradientStops, effect.gradientAngle, effect.gradientCentre,
+    effect.gradientRadius, effect.gradientStyle, effect.gradientFillContent, effect.gradientFillBorder,
+  ]);
+}
+
+export function applyEffectStyle(
+  node: ISGNNode,
+  appConfig: IAppConfig | undefined,
+  styleKey: string | undefined,
+  state?: FragmentEffectState,
+): void {
   if (!node.hasField?.('effect')) return;
   const target = node as ISGNPoster;
+  // A branch update can invalidate one effect without changing the layout revision.
+  if (state !== undefined) {
+    const previous = state.effect;
+    if (previous !== undefined && state.appliedKey === styleKey && state.effectGeneration
+      && state.effectGeneration === appConfig?.getResolvedStyleGeneration(`theme.effects.${styleKey}`)
+      && state.target?.isSameNode(node) && target.effect?.isSameNode(previous)
+      && previous.supported && (!node.hasField('shaderCompatible') || target.shaderCompatible === true)
+      && state.appliedFields && state.appliedFields === effectFields(previous)) {
+      return;
+    }
+    state.effect = undefined;
+  }
   const style = styleKey ? appConfig?.get<EffectStyle>(`theme.effects.${styleKey}`) : undefined;
   if (!style) {
     if (target.effect) target.effect = undefined;
     return;
   }
+  // A synchronous observer can resolve a new generation while fields are written.
+  const generation = state !== undefined && !style.shapeStyleKey
+    ? appConfig?.getResolvedStyleGeneration(`theme.effects.${styleKey}`)
+    : undefined;
   if (node.hasField('shaderCompatible')) {
     if (target.shaderCompatible !== true) {
       const uri = target.uri;
@@ -34,7 +74,7 @@ export function applyEffectStyle(node: ISGNNode, appConfig: IAppConfig | undefin
   const width = target.width ?? 0;
   const height = target.height ?? 0;
   const shape = style.shapeStyleKey ? appConfig?.get<ShapeSpec>(`theme.shapes.${style.shapeStyleKey}`) : undefined;
-  effect.setFields({
+  const applied = effect.setFields({
     borderRadius: shape
       ? scaleCornerRadii(normalizeCornerRadius(shape.cornerRadius, width, height), width, height)
       : style.borderRadius ?? [],
@@ -51,4 +91,12 @@ export function applyEffectStyle(node: ISGNNode, appConfig: IAppConfig | undefin
     gradientFillBorder: style.gradientFillBorder ?? false,
   });
   if (target.effect !== effect) target.effect = effect;
+  // Shape references depend on a second config branch and the live node size.
+  if (state !== undefined && applied && generation) {
+    state.target = target;
+    state.effect = effect;
+    state.appliedKey = styleKey;
+    state.effectGeneration = generation;
+    state.appliedFields = effectFields(effect);
+  }
 }
