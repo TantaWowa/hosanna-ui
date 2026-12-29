@@ -136,9 +136,10 @@ export class ListRowLayout extends BaseCollectionViewLayout {
     let reusedCells = 0;
     let newCells = 0;
 
-    const items = row.content.items;
+    // Binding a cell can synchronously replace content.items with loaded data.
+    const content = row.content;
     for (let i = firstVisibleCellIndex; i <= lastVisibleCellIndex; i++) {
-      const cell = this.configureCell(i, items[i]);
+      const cell = this.configureCell(i, content.items[i]);
       if (cell) {
         if (__SCROLL_JANK_TELEMETRY__) {
           configuredCells++;

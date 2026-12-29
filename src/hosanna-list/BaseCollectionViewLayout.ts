@@ -1091,14 +1091,15 @@ export class BaseCollectionViewLayout {
     // Prepare to track and render cells
     const cellsToRemoveById: Record<string, BaseCell> = { ...this.cellsByIndex };
     const renderedCells: BaseCell[] = [];
-    const items = row.content.items;
+    // Binding a cell can synchronously replace content.items with loaded data.
+    const content = row.content;
     let configuredCells = 0;
     let reusedCells = 0;
     let newCells = 0;
 
     // Configure and render visible cells
     for (let i = firstVisibleCellIndex; i <= lastVisibleCellIndex; i++) {
-      const cell = this.configureCell(i, items[i]);
+      const cell = this.configureCell(i, content.items[i]);
       if (cell) {
         if (__SCROLL_JANK_TELEMETRY__) {
           configuredCells++;
