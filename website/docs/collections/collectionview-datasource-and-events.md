@@ -569,8 +569,8 @@ Rows reference registered callbacks by name:
 
 ### Row layout effects
 
-For custom effects on base and horizontal row layouts, the next SDK after
-2.7.0 adds `layout.onRowCellsPositioned(virtualX, cellY)`. The first value is
+For custom effects on base and horizontal row layouts, Hosanna UI 2.8.0
+adds `layout.onRowCellsPositioned(virtualX, cellY)`. The first value is
 the horizontal offset the layout actually used, including when the incoming
 event omits that offset. The second is the top of the cells below the row
 header. The existing `onRowRenderFinish(event)` still receives one argument.

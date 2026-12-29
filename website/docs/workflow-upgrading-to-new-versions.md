@@ -27,11 +27,11 @@ in `hosanna.json` for the generator.
 
 Choose the releases to adopt, then save exact versions in the application.
 For a hosted Solid screen, [upgrade the extension and its peers together](./solid-migration.md#add-one-screen-to-an-existing-hosanna-app).
-For other apps, these commands select SDK 2.7.0, Tools 5.4.2, ESLint plugin 2.1.3
+For other apps, these commands select SDK 2.8.0, Tools 5.4.3, ESLint plugin 2.2.0
 and compiler 2.4.0.
 
 ```bash
-npm install --save-dev --save-exact --include=optional @tantawowa/hosanna-ui@2.7.0 @tantawowa/hosanna-tools@5.4.2 @tantawowa/hosanna-eslint-plugin@2.1.3 @tantawowa/hsc@2.4.0
+npm install --save-dev --save-exact --include=optional @tantawowa/hosanna-ui@2.8.0 @tantawowa/hosanna-tools@5.4.3 @tantawowa/hosanna-eslint-plugin@2.2.0 @tantawowa/hsc@2.4.0
 npx hst sdk:install
 npx hst doctor
 npm ls @tantawowa/hosanna-ui @tantawowa/hosanna-tools @tantawowa/hosanna-eslint-plugin @tantawowa/hsc
@@ -54,6 +54,20 @@ npx hst doctor
 ```
 
 Use `npx hst sdk:install` if the application does not define a `setup` script.
+
+## Check view IDs and fragment callbacks in UI 2.8.0
+
+Run lint with type information before upgrading a screen. The recommended
+ESLint 2.2.0 rules catch two patterns that can fail after a view is reused.
+
+- Give each child in one `getViews()` tree a unique ID, including children
+  of nested groups. Update the matching `subView` lookups when renaming a child.
+- Register named fragment callbacks as module functions. Read the current
+  host and data from the callback arguments so a pooled fragment cannot
+  retain an old screen.
+
+See [view lifetime checks](./tools-linter-and-diagnostics.md#view-lifetime-checks)
+for the rule names. Exercise the screen again after leaving it and returning.
 
 ## Check style updates in UI 2.7.0
 
@@ -113,7 +127,7 @@ Keep any actual event arguments after the typed `this`. For initialization,
 type `top` as `IHosannaScene` and `app` as your app class. Remove obsolete
 TypeScript suppressions once the receiver is typed.
 
-For errors in `src-generated/runtime/solid/`, check that Tools 5.4.2 and
+For errors in `src-generated/runtime/solid/`, check that Tools 5.4.3 and
 Solid 0.1.1 are installed together, then run `npm run generate`. The generator
 keeps the types of installed hooks, task controls and cell methods. Make
 any remaining type corrections in the original screen or extension source.

@@ -20,7 +20,7 @@ If you already have an application checkout, use [Restore an existing app](#rest
 - Install Git, or pass `--no-git` when creating the app.
 - Use a TypeScript-capable editor, such as VS Code.
 
-The commands below use Hosanna Tools 5.4.2 from npm.
+The commands below use Hosanna Tools 5.4.3 from npm.
 
 ## Choose a starter
 
@@ -37,10 +37,10 @@ Hosanna Tools includes five starters. Each supplies `app.code-workspace`, npm sc
 Select one with `--template`, for example:
 
 ```bash
-npx --yes --package @tantawowa/hosanna-tools@5.4.2 hst template:create my-mvvm-app --template app-mvvm
-npx --yes --package @tantawowa/hosanna-tools@5.4.2 hst template:create my-game --template game
-npx --yes --package @tantawowa/hosanna-tools@5.4.2 hst template:create my-library --template library
-npx --yes --package @tantawowa/hosanna-tools@5.4.2 hst template:create my-components --template component-library
+npx --yes --package @tantawowa/hosanna-tools@5.4.3 hst template:create my-mvvm-app --template app-mvvm
+npx --yes --package @tantawowa/hosanna-tools@5.4.3 hst template:create my-game --template game
+npx --yes --package @tantawowa/hosanna-tools@5.4.3 hst template:create my-library --template library
+npx --yes --package @tantawowa/hosanna-tools@5.4.3 hst template:create my-components --template component-library
 ```
 
 The default is `app`. Choose `app-mvvm` if you want screen state and commands in view models, with views binding that state to controls. Both app starters have the same screens, artwork, playback controls and browser journey. Their browser, IDE and Roku commands are identical. The steps below create the default app; add `--template app-mvvm` to use the MVVM variant instead.
@@ -54,11 +54,11 @@ destination. For a Solid screen, follow the [SolidJS starter instructions](./sol
 instead, which adds the extension during the initial install.
 
 ```bash
-npx --yes --package @tantawowa/hosanna-tools@5.4.2 hst template:create my-app
+npx --yes --package @tantawowa/hosanna-tools@5.4.3 hst template:create my-app
 cd my-app
 ```
 
-Tools installs Hosanna UI 2.7.0, the ESLint plugin 2.1.3 and HSC 2.4.0.
+Tools installs Hosanna UI 2.8.0, the ESLint plugin 2.2.0 and HSC 2.4.0.
 The starter's `setup` script links the SDK and generates the TypeScript
 contracts. Use `--no-install` to edit dependencies before running `npm install`
 and `npm run setup` yourself.

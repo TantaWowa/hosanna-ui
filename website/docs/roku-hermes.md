@@ -42,7 +42,7 @@ uses a separate build.
 
 ## Prepare the app {#prepare-the-two-projects}
 
-Use Hosanna UI 2.7.0 and Tools 5.4.2. If you followed the
+Use Hosanna UI 2.8.0 and Tools 5.4.3. If you followed the
 [SolidJS install guide](./solid-install.md), your app already has the
 Roku SDK tools. For an [app without Solid](./environment-setup-getting-started.md),
 install the tooling once in the app root.

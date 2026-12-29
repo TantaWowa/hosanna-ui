@@ -23,7 +23,7 @@ when it includes the async adapter.
 
 :::caution Experimental in BrightScript builds
 
-Use HSC 2.4.0 with Hosanna UI 2.7.0 and ESLint plugin 2.1.3 for
+Use HSC 2.4.0 with Hosanna UI 2.8.0 and ESLint plugin 2.2.0 for
 awaited cleanup, guards, `while` and counted `for` bodies, and destructuring
 awaited results. Check `npx hsc --version` in your app. Earlier plugin
 versions can flag supported loops and cleanup. [Upgrade the packages
@@ -302,7 +302,7 @@ Also outside the release contract:
 
 Async-result promises queue `then`, `catch`, `finally`, and await reactions in registration order. Awaiting a legacy app-created `HsPromise` bridges its settlement into the async queue.
 
-Hosanna UI 2.7.0 includes the following `HsPromise.finally` and
+Hosanna UI 2.7.0 and later include the following `HsPromise.finally` and
 `Promise.race` fixes. Upgrade the SDK dependency to get them.
 
 - `HsPromise.finally` waits for a promise returned by its callback, as in
