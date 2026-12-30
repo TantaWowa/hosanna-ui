@@ -47,7 +47,7 @@ jobs:
     name: Selected framework regressions
     if: inputs.full || inputs.selected
     runs-on: ${{ fromJSON(github.repository == 'TantaWowa/hosanna-ui-private' && '["self-hosted","mac-studio","hosanna-member-ci"]' || '["macos-15-intel"]') }}
-    timeout-minutes: ${{ inputs.full && 180 || inputs.fast && 12 || 15 }}
+    timeout-minutes: ${{ inputs.full && 180 || github.repository == 'TantaWowa/hosanna-ui-private' && inputs.fast && 12 || 20 }}
     env:
       HSC_CACHE_DIR: ${{ github.workspace }}/.hsc-cache-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
       HS_REGRESSION_EVIDENCE_ROOT: ${{ github.workspace }}/test-results/framework-regression-evidence
