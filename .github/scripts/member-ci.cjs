@@ -4,9 +4,15 @@ const workflow = 'member-ci-dispatch.yml';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const budget = 50 * 60_000;
 
-async function activeMember(client, login) {
+const automation = { login: 'ops316', id: 359271984 };
+
+async function trustedUser(github, client, login) {
   if (!login) return false;
   try {
+    if (login === automation.login) {
+      const { data: { user } } = await github.rest.repos.getCollaboratorPermissionLevel({ ...publicRepo, username: login });
+      return user?.login === automation.login && user.id === automation.id && user.type === 'User' && user.permissions?.push === true;
+    }
     const { data } = await client.rest.orgs.getMembershipForUser({ org: publicRepo.owner, username: login });
     return data.state === 'active';
   } catch (error) {
@@ -46,8 +52,10 @@ async function dispatch({ github, control, context, core, triggeringActor, wait 
   });
   if (activity?.ref !== ref || activity.after !== revision.head ||
       !['push', 'force_push', 'branch_creation'].includes(activity.activity_type)) return;
-  for (const login of new Set([pr.user.login, event.sender.login, activity.actor?.login, triggeringActor])) {
-    if (!await activeMember(control, login)) return;
+  const participants = [pr.user, event.sender, activity.actor];
+  if (participants.some(user => user?.login === automation.login && user.id !== automation.id)) return;
+  for (const login of new Set([...participants.map(user => user?.login), triggeringActor])) {
+    if (!await trustedUser(github, control, login)) return;
   }
   const { data: commit } = await github.rest.git.getCommit({ ...publicRepo, commit_sha: revision.merge });
   if (commit.parents.length !== 2 || commit.parents[0].sha !== revision.base || commit.parents[1].sha !== revision.head) return;

@@ -24,6 +24,8 @@ Keep the public repository's runner list empty and its runner groups private.
 For pull requests to `main`, the public `member-ci-dispatch.yml` workflow runs
 only default-branch code. It verifies active TantaWowa membership for the PR
 author, event sender, latest branch pusher and any person rerunning the workflow.
+The sole outside collaborator exception is `ops316` (GitHub ID `359271984`),
+which must still have write access. Forks are always excluded.
 The branch activity must match the current head. The dispatcher verifies the
 open PR, source repository, base, head and both parents of the merge commit.
 
@@ -36,7 +38,7 @@ shards, Web performance, affected packages and website validation. Each
 checkout uses the public merge commit. Only the public workflow updates
 performance review status. Pages deployment stays on the public main branch.
 
-Forks, nonmembers, changes with no expensive work and disabled dispatch use
+Forks, other nonmembers, changes with no expensive work and disabled dispatch use
 standard GitHub-hosted runners in the public repository. Busy Studios queue.
 The required proof check looks up the trusted dispatcher for the same PR,
 base and head. Only its successful result for the exact merge SHA can replace

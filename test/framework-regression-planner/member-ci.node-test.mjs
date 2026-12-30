@@ -12,12 +12,18 @@ const original = {
 };
 const activity = { actor: { login: 'pusher' }, activity_type: 'push', after: 'head', ref: 'refs/heads/topic' };
 
-function fixture({ pr = original, member = () => true, parents = ['base', 'head'], push = activity,
+const automation = { login: 'ops316', id: 359271984, type: 'User', permissions: { push: true } };
+
+function fixture({ writer = automation, rerunner = 'rerunner', pr = original, member = () => true, parents = ['base', 'head'], push = activity,
   conclusion = 'success', matched = 'skipped', files = ['src/runtime.ts'], latest = pr } = {}) {
   const requests = [], output = {};
   let reads = 0;
   const github = {
     rest: {
+      repos: { getCollaboratorPermissionLevel: async params => {
+        assert.deepEqual(params, { owner: 'TantaWowa', repo: 'hosanna-ui', username: 'ops316' });
+        return { data: { user: writer } };
+      } },
       pulls: { get: async () => ({ data: ++reads === 1 ? pr : latest }), listFiles: 'files' },
       git: { getCommit: async () => ({ data: { parents: parents.map(sha => ({ sha })) } }) },
     },
@@ -47,7 +53,7 @@ function fixture({ pr = original, member = () => true, parents = ['base', 'head'
   const core = { info() {}, setOutput(key, value) { output[key] = value; } };
   return { run: async () => {
     if (await broker.selectChecks(github, context)) {
-      await broker.dispatch({ github, control, context, core, triggeringActor: 'rerunner' });
+      await broker.dispatch({ github, control, context, core, triggeringActor: rerunner });
     }
   }, requests, output, context };
 }
@@ -69,6 +75,31 @@ test('member CI refuses forks, nonmembers, stale branches, unexpected merge pare
   }
   const fork = fixture();
   fork.context.payload.pull_request = { ...original, head: { repo: { id: 2 } } };
+  await fork.run();
+  assert.equal(fork.requests.length, 0);
+});
+
+test('only the exact ops316 account with current write access can use the nonmember exception', async () => {
+  const options = {
+    pr: { ...original, user: automation }, push: { ...activity, actor: automation },
+    member: () => false, rerunner: automation.login,
+  };
+  for (const [writer, sender, allowed] of [
+    [automation, automation, true],
+    [{ ...automation, id: 2 }, automation, false],
+    [{ ...automation, permissions: { push: false } }, automation, false],
+    [{ ...automation, login: 'someone' }, automation, false],
+    [automation, { ...automation, id: 2 }, false],
+    [automation, { login: 'another' }, false],
+  ]) {
+    const probe = fixture({ ...options, writer });
+    probe.context.payload.sender = sender;
+    await probe.run();
+    assert.equal(probe.requests.length, Number(allowed));
+  }
+  const fork = fixture({ ...options });
+  fork.context.payload.sender = automation;
+  fork.context.payload.pull_request = { ...options.pr, head: { ...original.head, repo: { id: 2 } } };
   await fork.run();
   assert.equal(fork.requests.length, 0);
 });
