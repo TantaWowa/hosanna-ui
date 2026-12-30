@@ -47,7 +47,10 @@ export class BaseCell implements ICollectionViewCell {
   item?: IIdentifiable;
 
   /** The internal version of the item content currently rendered by this cell. */
-  private itemVersion?: number;
+  protected itemVersion?: number;
+
+  /** A row can switch back to its default style without changing the item or its version. */
+  protected boundMixedStyles = false;
 
   /**
    * @property row
@@ -159,16 +162,23 @@ export class BaseCell implements ICollectionViewCell {
     const cellSizeChanged = previousCellSize[0] !== this.cellSize[0] || previousCellSize[1] !== this.cellSize[1];
     if (this.item !== undefined && isSameRowItem(this.item, item)) {
       const nextItemVersion = (item as ICollectionViewDataSourceItem | undefined)?.__hsVersion;
-      if (this.itemVersion === nextItemVersion && this.isSameContainer(row) && !cellSizeChanged) {
-        return;
+      if (this.itemVersion === nextItemVersion && !cellSizeChanged && this.isSameContainer(row)) {
+        if (!row?.useMixedCellStyleKeys && !this.boundMixedStyles) return;
+        if (this.matchesMixedCellStyle(row, item)) return;
       }
     }
 
     if (this._focusPercentRegistration) this._focusPercentRegistration.needsInitialization = true;
     this.row = row;
+    this.boundMixedStyles = row?.useMixedCellStyleKeys === true;
     this.item = item;
     this.itemVersion = (item as ICollectionViewDataSourceItem | undefined)?.__hsVersion;
     this.changeRowHidden(item ?? undefined);
+  }
+
+  /** Mixed rows may change the style of a retained item without changing its ID or version. */
+  protected matchesMixedCellStyle(_row: IBaseCollectionViewRow, _item?: ICollectionViewDataSourceItem): boolean {
+    return true;
   }
 
   /**

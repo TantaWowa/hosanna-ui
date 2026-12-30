@@ -23,7 +23,7 @@ import { ViewStatus } from '@hs-src/hosanna-ui/hosanna-api';
 import { IIdentifiable } from '@hs-src/hosanna-bridge-core/brs-api';
 import { ISGNGroup } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { JsonData } from '@hs-src/hosanna-ui/async/AsyncApi';
-import { IBaseCollectionViewRow, ICollectionViewFocusManager, ILoadingItem } from './CollectionViewAPI';
+import { IBaseCollectionViewRow, ICollectionViewDataSourceItem, ICollectionViewFocusManager, ILoadingItem } from './CollectionViewAPI';
 
 /**
  * `DynamicCell` is an extension of `BaseCell` that dynamically manages its view fragment.
@@ -46,6 +46,8 @@ export class DynamicCell extends BaseCell {
    * The current style key applied to this cell.
    */
   currentStyle = '';
+  // Snapshot the role, since a placeholder may be populated in place using the same style.
+  private boundLoading = false;
 
   private constraintSession: FragmentConstraintSession | undefined;
 
@@ -78,18 +80,9 @@ export class DynamicCell extends BaseCell {
     if (__SCROLL_JANK_TELEMETRY__) {
       scrollJankStartMs = scrollJankNow();
     }
-    let styleKey = '';
     const row = this.row;
-    if ((item as unknown as ILoadingItem)?.isLoadingItem) {
-      styleKey = row.loadingCellStyleKey || row.cellSettingsKey;
-    } else {
-      const useMixedCellStyleKeys = row.useMixedCellStyleKeys;
-      if (useMixedCellStyleKeys) {
-        styleKey = (item as JsonData | undefined)?.cellSettingsKey ?? row.cellSettingsKey;
-      } else {
-        styleKey = row.cellSettingsKey;
-      }
-    }
+    this.boundLoading = (item as ILoadingItem | undefined)?.isLoadingItem === true;
+    const styleKey = this.resolveStyleKey(row, item, this.boundLoading);
     if (__SCROLL_JANK_TELEMETRY__) {
       scrollJankLog('dynamic-cell-change-start', `rowIndex=${row.index} rowId=${row.id} cellIndex=${this.index} itemId=${item?.id ?? ''} styleKey=${styleKey} previousStyle=${this.currentStyle} fragmentId=${this.viewFragment?.id ?? ''} fragmentViewId=${scrollJankNodeId(this.viewFragment?.view)} fragmentParentId=${scrollJankNodeId(this.viewFragment?.view?.getParent?.())} targetParentId=${scrollJankNodeId(row.container)}`);
     }
@@ -501,6 +494,45 @@ export class DynamicCell extends BaseCell {
       this.clearFocusPercentValues();
     }
     this.constraintSession = undefined;
+  }
+
+  private resolveStyleKey(row: IBaseCollectionViewRow, item: ICollectionViewDataSourceItem | undefined, loading: boolean): string {
+    if (loading) {
+      if (row.loadingCellStyleKey) return row.loadingCellStyleKey;
+    } else if (row.useMixedCellStyleKeys) {
+      return item?.cellSettingsKey ?? row.cellSettingsKey;
+    }
+    return row.cellSettingsKey;
+  }
+
+  protected override matchesMixedCellStyle(row: IBaseCollectionViewRow, item?: ICollectionViewDataSourceItem): boolean {
+    if (this.boundMixedStyles !== row.useMixedCellStyleKeys) return false;
+    const loading = (item as ILoadingItem | undefined)?.isLoadingItem === true;
+    if (loading !== this.boundLoading || !this.viewFragment) return false;
+    return this.currentStyle === this.resolveStyleKey(row, item, loading)
+      && !isFragmentStyleStale(this.viewFragment, this.appConfig);
+  }
+
+  /** @internal Only ordinary, unchanged cells can skip the normal binding and focus lifecycle. */
+  canReuseForScroll(row: IBaseCollectionViewRow, item: ICollectionViewDataSourceItem): boolean {
+    if (this.viewStatus !== ViewStatus.Normal || !this.viewFragment || this.viewFragment.viewStatus !== ViewStatus.Normal) {
+      return false;
+    }
+    if (this.supportsFocusPercent || this.supportsRowFocusPercent || this._focusPercentRegistration !== undefined) {
+      return false;
+    }
+    // Item IDs can be backed by state. Keep the safe read used by isSameRowItem.
+    // hs:disable-next-line HS-1073
+    if (!this.item || !item || this.item.id !== item.id || this.itemVersion !== item.__hsVersion) {
+      return false;
+    }
+    const height = row.getCellHeightForIndex?.(this.index) ?? row.cellSize[1];
+    if (this.cellSize[0] !== row.cellSize[0] || this.cellSize[1] !== height) {
+      return false;
+    }
+    if ((row.useMixedCellStyleKeys || this.boundMixedStyles)
+      && (this.boundLoading || !this.matchesMixedCellStyle(row, item))) return false;
+    return this.isSameContainer(row);
   }
 
   protected override isSameContainer(row: IBaseCollectionViewRow): boolean {
