@@ -1,0 +1,65 @@
+name: Website validation
+on:
+  workflow_call:
+    inputs:
+      source_sha: { required: true, type: string }
+      pages: { default: false, type: boolean }
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ fromJSON(github.repository == 'TantaWowa/hosanna-ui-private' && '["self-hosted","mac-studio","hosanna-member-ci"]' || '["ubuntu-latest"]') }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: website
+    env:
+      HOSANNA_DOCS_URL: https://tantawowa.github.io
+      HOSANNA_DOCS_BASE_URL: /hosanna-ui/
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository == 'TantaWowa/hosanna-ui-private' && 'TantaWowa/hosanna-ui' || github.repository }}
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: ${{ github.repository == 'TantaWowa/hosanna-ui' && 'npm' || '' }}
+          cache-dependency-path: |
+            package-lock.json
+            website/package-lock.json
+      - name: Isolate Studio storage and ports
+        if: runner.environment == 'self-hosted'
+        working-directory: .
+        shell: bash
+        run: |
+          {
+            echo "TMPDIR=$RUNNER_TEMP"
+            echo "HSC_CACHE_DIR=$RUNNER_TEMP/hsc-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$GITHUB_JOB"
+            node test/rigs/runner/allocate-ci-ports.mjs "$RUNNER_NAME"
+          } >> "$GITHUB_ENV"
+      - name: Prepare framework types for API documentation
+        working-directory: .
+        run: |
+          npm ci --no-audit --no-fund
+          npm run generate
+      - name: Install website dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Generate API reference from this revision
+        run: npm run api:generate
+      - name: Validate website
+        run: |
+          npm run lint
+          npm run typecheck
+          npm run docs:validate
+      - name: Build public website artifact
+        run: npm run build
+      - name: Upload Pages artifact
+        if: inputs.pages && github.repository == 'TantaWowa/hosanna-ui' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: website/build

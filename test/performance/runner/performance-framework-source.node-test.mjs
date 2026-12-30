@@ -216,12 +216,12 @@ test('full Web performance comparisons require a selected PR reviewer acknowledg
     path.dirname(new URL(import.meta.url).pathname),
     '../../../.github/workflows/performance-review-label-cleanup.yml',
   );
-  const workflow = await readFile(workflowPath, 'utf8');
+  const workflow = await readFile(workflowPath, 'utf8') + await readFile(path.join(path.dirname(workflowPath), 'pr-checks.yml'), 'utf8');
   const acknowledgmentWorkflow = await readFile(acknowledgmentWorkflowPath, 'utf8');
   const labelCleanupWorkflow = await readFile(labelCleanupWorkflowPath, 'utf8');
   assert.match(workflow, /full-suite-matched: \$\{\{ steps\.actions\.outputs\.matched \}\}/);
   assert.doesNotMatch(workflow, /PERFORMANCE_APPROVAL_PREVIEW_SCENARIO/);
-  assert.match(workflow, /npx hst ci:project-actions --base="\$PERF_BASE_SHA" --head="\$GITHUB_SHA" --run/);
+  assert.match(workflow, /npx hst ci:project-actions --base="\$PERF_BASE_SHA" --head="\$PERF_HEAD_SHA" --run/);
   assert.match(workflow, /context: 'Performance results reviewed'/);
   assert.doesNotMatch(workflow, /pull_request_review:/);
   assert.match(acknowledgmentWorkflow, /pull_request_review:/);

@@ -18,8 +18,8 @@ test('the root exposes dry, selected, and full regression commands', async () =>
   assert.doesNotMatch(manifest.scripts['test:perf:ci-safe'], /FragmentConstraints\.ab|perf:web|baseline|compare/);
 });
 
-test('regular CI keeps generic work hosted, delegates browser journeys, and shards nightly browser work', async () => {
-  const ci = await readFile(path.join(repositoryRoot, '.github/workflows/ci.yml'), 'utf8');
+test('PR validation selects Studio or hosted jobs, delegates browser journeys, and shards nightly browser work', async () => {
+  const ci = await readFile(path.join(repositoryRoot, '.github/workflows/pr-checks.yml'), 'utf8');
   const regressionWorkflow = await readFile(
     path.join(repositoryRoot, '.github/workflows/framework-regressions.yml'),
     'utf8',
@@ -28,8 +28,8 @@ test('regular CI keeps generic work hosted, delegates browser journeys, and shar
 
   assert.match(ci, /uses: \.\/\.github\/workflows\/framework-regressions\.yml/);
   assert.match(ci, /full: false/);
-  assert.match(ci, /  build:\n[\s\S]*?runs-on: ubuntu-latest/);
-  assert.match(ci, /  web-performance:\n[\s\S]*?runs-on: ubuntu-latest/);
+  assert.match(ci, /  build:\n[\s\S]*?runs-on: .*hosanna-member-ci.*ubuntu-latest/);
+  assert.match(ci, /  web-performance:\n[\s\S]*?runs-on: .*hosanna-member-ci.*ubuntu-latest/);
   assert.doesNotMatch(nightly, /uses: \.\/\.github\/workflows\/framework-regressions\.yml/);
   const nightlyJobs = nightly.slice(nightly.indexOf('\njobs:\n') + '\njobs:\n'.length);
   assert.equal([...nightlyJobs.matchAll(/^  [a-z][a-z-]+:\s*$/gm)].length, 2);

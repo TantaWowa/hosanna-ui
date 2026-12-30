@@ -9,13 +9,19 @@ const workflow = (name) => readFile(new URL(`../../.github/workflows/${name}`, i
 
 test('PR proof check gates builds and regressions without installing dependencies', async () => {
   const ci = await workflow('ci.yml');
-  const gate = ci.slice(ci.indexOf('  proof-artifacts:'), ci.indexOf('  build:'));
+  const gate = job(ci, 'proof-artifacts');
   assert.match(gate, /runs-on: ubuntu-latest/);
-  assert.match(gate, /actions\/checkout@v4[\s\S]*python3 scripts\/check-proof-artifacts\.py/);
-  assert.doesNotMatch(gate, /npm ci|continue-on-error|\bif:/);
-  assert.match(job(ci, 'build'), /needs: proof-artifacts/);
-  assert.match(job(ci, 'framework-regressions'), /needs: proof-artifacts/);
-  assert.match(ci, /  web-performance:\n    name: Web performance\n    needs: proof-artifacts/);
+  assert.match(gate, /sparse-checkout:[\s\S]*scripts\/check-proof-artifacts\.py/);
+  assert.match(gate, /path: candidate[\s\S]*working-directory: candidate\s+run: python3 -I \.\.\/scripts\/check-proof-artifacts\.py/);
+  assert.doesNotMatch(gate, /npm ci|continue-on-error/);
+  assert.match(gate, /actions: read/);
+  assert.match(gate, /ref: \$\{\{ github.event.pull_request.base.sha \}\}/);
+  assert.match(gate, /waitForDedicated/);
+  assert.match(job(ci, 'hosted'), /needs: proof-artifacts\s+if: needs.proof-artifacts.outputs.studio == ''/);
+  assert.match(job(ci, 'hosted'), /uses: \.\/\.github\/workflows\/pr-checks.yml/);
+  assert.match(job(ci, 'hosted'), /source_sha: \$\{\{ github.sha \}\}/);
+  assert.match(job(ci, 'hosted'), /base_sha: \$\{\{ github.event.pull_request.base.sha \}\}/);
+  assert.doesNotMatch(ci, /self-hosted/);
 });
 
 function job(source, name) {
@@ -49,10 +55,10 @@ test('rig installation and SDK setup retain the candidate monorepo toolchain', a
 });
 
 test('scope planning releases build, regressions and benchmarks in parallel', async () => {
-  const ci = await workflow('ci.yml');
+  const ci = await workflow('pr-checks.yml');
   const jobs = ci.slice(ci.indexOf('\njobs:\n') + '\njobs:\n'.length);
   assert.deepEqual([...jobs.matchAll(/^  ([\w-]+):\s*$/gm)].map((match) => match[1]), [
-    'proof-artifacts', 'build', 'framework-regressions', 'web-performance', 'performance-review',
+    'scope', 'build', 'framework-regressions', 'web-performance', 'packages', 'website',
   ]);
   const build = job(ci, 'build');
   for (const command of ['test:strict-sdk-consumer', 'lint']) {
@@ -64,19 +70,19 @@ test('scope planning releases build, regressions and benchmarks in parallel', as
   assert.equal([...build.matchAll(/npm ci /g)].length, 1);
   assert.match(build, /run: npm test/);
   const regressions = job(ci, 'framework-regressions');
-  assert.match(regressions, /needs: proof-artifacts/);
+  assert.match(regressions, /needs: scope/);
   assert.doesNotMatch(regressions, /^\s+secrets:/m);
   assert.doesNotMatch(regressions, /^    if:/m);
-  assert.match(regressions, /selected: \$\{\{ needs\.proof-artifacts\.outputs\.framework_regressions == 'true' \}\}/);
-  assert.match(job(ci, 'web-performance'), /needs: proof-artifacts/);
+  assert.match(regressions, /selected: \$\{\{ needs\.scope\.outputs\.framework_regressions == 'true' \}\}/);
+  assert.match(job(ci, 'web-performance'), /needs: scope/);
 });
 
-test('generic CI uses hosted runners while persistent browser jobs keep local caches', async () => {
-  const ci = await workflow('ci.yml');
+test('PR checks use remote caches only for public jobs', async () => {
+  const ci = await workflow('pr-checks.yml');
   for (const name of ['build', 'web-performance']) {
     const source = job(ci, name);
-    assert.match(source, /runs-on: ubuntu-latest/);
-    assert.match(source, /cache: npm/);
+    assert.match(source, /runs-on: .*ubuntu-latest/);
+    assert.match(source, /cache: .*github.repository == 'TantaWowa\/hosanna-ui' && 'npm' \|\| ''/);
   }
   assert.doesNotMatch(job(ci, 'web-performance'), /concurrency:/);
 
@@ -95,30 +101,38 @@ test('generic CI uses hosted runners while persistent browser jobs keep local ca
   }
 });
 
-test('private same-repository PRs retain Mac Studio and all public regressions run on hosted macOS', async () => {
-  const regressions = job(await workflow('framework-regressions.yml'), 'run');
+test('only the private dispatcher selects Studios across the entire PR job graph', async () => {
+  for (const file of ['pr-checks', 'framework-regressions', 'browser-journeys', 'monorepo-ci', 'website-build']) {
+    const source = await workflow(file + '.yml');
+    const runners = [...source.matchAll(/^    runs-on: (.+)$/gm)];
+    assert.ok(runners.length > 0, file);
+    assert.doesNotMatch(source, /: write|secrets\.|secrets: inherit|pull_request_target/);
+    for (const [, line] of runners) {
+      const expression = line.match(/^\$\{\{ (.+) \}\}$/)[1];
+      for (const repository of ['TantaWowa/hosanna-ui', 'contributor/fork', 'TantaWowa/hosanna-ui-private']) {
+        const labels = Array.from(runInNewContext(expression, { github: { repository }, fromJSON: JSON.parse }));
+        if (repository === 'TantaWowa/hosanna-ui-private') {
+          assert.deepEqual(labels, ['self-hosted', 'mac-studio', 'hosanna-member-ci'], file);
+        } else {
+          assert.ok(labels.length === 1 && ['ubuntu-latest', 'macos-15-intel'].includes(labels[0]), file);
+        }
+      }
+    }
+    for (const checkout of source.split(/(?=^      - )/m).filter(step => step.startsWith('      - uses: actions/checkout'))) {
+      assert.match(checkout, /repository: .*'TantaWowa\/hosanna-ui-private' && 'TantaWowa\/hosanna-ui'/);
+      assert.match(checkout, /ref: .*inputs\.(source|head)_sha/);
+      assert.match(checkout, /persist-credentials: false/);
+    }
+    assert.match(source, /allocate-ci-ports.mjs/, file);
+  }
   const nightly = await workflow('nightly.yml');
   const warmup = await workflow('cache-warmup.yml');
-  const repository = 'owner/repo';
-  const studio = ['self-hosted', 'mac-studio'];
-  const hosted = ['macos-15-intel'];
-  function labels(source, github) {
-    const expression = source.match(/^    runs-on: \$\{\{ (.+) \}\}$/m)[1];
-    return Array.from(runInNewContext(expression, { github, fromJSON: JSON.parse }));
-  }
   for (const privateRepo of [true, false]) {
-    const event = { repository: { private: privateRepo } };
-    for (const headRepo of [repository, 'contributor/repo']) {
-      const github = { repository, event_name: 'pull_request', event: {
-        ...event, pull_request: { head: { repo: { full_name: headRepo } } },
-      } };
-      assert.deepEqual(labels(regressions, github), privateRepo && headRepo === repository ? studio : hosted);
-    }
-    for (const event_name of ['schedule', 'workflow_dispatch']) {
-      const github = { repository, event_name, event };
-      assert.deepEqual(labels(nightly, github), privateRepo ? studio : hosted);
-      assert.equal(runInNewContext(warmup.match(/^    if: (.+)$/m)[1], { github }), privateRepo);
-    }
+    const github = { event: { repository: { private: privateRepo } } };
+    const labels = nightly.match(/^    runs-on: \$\{\{ (.+) \}\}$/m)[1];
+    assert.deepEqual(Array.from(runInNewContext(labels, { github, fromJSON: JSON.parse })),
+      privateRepo ? ['self-hosted', 'mac-studio'] : ['macos-15-intel']);
+    assert.equal(runInNewContext(warmup.match(/^    if: (.+)$/m)[1], { github }), privateRepo);
   }
   assert.doesNotMatch(nightly, /tmate|pull_request/);
   assert.match(warmup, /on:\n  workflow_dispatch:\n\njobs:/);
@@ -126,7 +140,7 @@ test('private same-repository PRs retain Mac Studio and all public regressions r
 
 test('fork performance measurements skip writes for both selected and unselected benchmarks', async () => {
   const ci = await workflow('ci.yml');
-  const performance = job(ci, 'web-performance');
+  const performance = job(await workflow('pr-checks.yml'), 'web-performance');
   const review = job(ci, 'performance-review');
   assert.match(ci, /^permissions:\n  contents: read$/m);
   assert.doesNotMatch(performance, /: write|actions\/github-script/);
@@ -143,7 +157,15 @@ test('fork performance measurements skip writes for both selected and unselected
       pull_request: { head: { repo: { full_name: headRepo } } },
       workflow_run: { conclusion: 'success', head_repository: { full_name: headRepo } },
     } };
-    for (const source of [review, acknowledgment, cleanup]) {
+    const condition = review.split('    if: >-')[1].split('    env:')[0];
+    for (const studio of ['', 'verified']) {
+      const needs = { 'proof-artifacts': { result: 'success', outputs: { studio } }, hosted: { result: studio ? 'skipped' : 'success' } };
+      const evaluate = () => runInNewContext(condition.replaceAll('needs.proof-artifacts', "needs['proof-artifacts']"), { github, needs, cancelled: () => false });
+      assert.equal(evaluate(), internal);
+      needs['proof-artifacts'].result = 'failure';
+      assert.equal(evaluate(), false);
+    }
+    for (const source of [acknowledgment, cleanup]) {
       assert.equal(runInNewContext(source.match(/^    if: (.+)$/m)[1], { github }), internal);
     }
   }
@@ -216,7 +238,7 @@ test('self-hosted regression jobs isolate writable compiler caches', async () =>
 });
 
 test('Web performance selection gates browser setup, benchmark execution, and stale result uploads', async () => {
-  const source = job(await workflow('ci.yml'), 'web-performance');
+  const source = job(await workflow('pr-checks.yml'), 'web-performance');
   assert.ok(source.indexOf('Select project actions') < source.indexOf('Select Web performance work'));
   const selection = step(source, 'Select Web performance work');
   assert.match(selection, /FULL_SUITE_MATCHED: \$\{\{ steps\.actions\.outputs\.matched \|\| 'false' \}\}/);
@@ -232,28 +254,28 @@ test('Web performance selection gates browser setup, benchmark execution, and st
   assert.match(browserInstall, /npx playwright install --with-deps --only-shell chromium/);
   assert.doesNotMatch(source, /Google Chrome\.app|PERF_BROWSER_EXECUTABLE_PATH|system_chrome/);
   const review = job(await workflow('ci.yml'), 'performance-review');
-  assert.match(step(review, 'Mark performance acknowledgment as not required'), /if: needs\.web-performance\.outputs\.full-suite-matched != 'true'/);
-  assert.match(step(review, 'Add full-suite PR review notice'), /if: needs\.web-performance\.outputs\.full-suite-matched == 'true'/);
+  assert.match(step(review, 'Mark performance acknowledgment as not required'), /if: env\.REVIEW != 'true'/);
+  assert.match(step(review, 'Add full-suite PR review notice'), /if: env\.REVIEW == 'true'/);
   assert.match(step(source, 'Initialize performance summary'), /Web performance comparison skipped/);
 });
 
 test('root scope gates installs and checks while keeping stable job results and performance acknowledgments', async () => {
-  const source = await workflow('ci.yml');
+  const source = await workflow('pr-checks.yml');
   const build = job(source, 'build');
-  const scope = step(job(source, 'proof-artifacts'), 'Select validation scope before installation');
+  const scope = step(job(source, 'scope'), 'Select validation scope before installation');
   assert.match(scope, /monorepo\.mjs plan --root/);
-  assert.match(build, /needs: proof-artifacts/);
+  assert.match(build, /needs: scope/);
   assert.doesNotMatch(build, /^    if:/m);
   for (const name of ['Install dependencies', 'Build and link the candidate monorepo toolchain', 'Run strict SDK consumer smoke test', 'Run linter', 'Run tests']) {
-    assert.match(step(build, name), /if: needs\.proof-artifacts\.outputs\.framework_build == 'true'/, name);
+    assert.match(step(build, name), /if: needs\.scope\.outputs\.framework_build == 'true'/, name);
   }
   const performance = job(source, 'web-performance');
   assert.doesNotMatch(performance, /^    if:/m);
   for (const name of ['Install dependencies', 'Build and link the candidate monorepo toolchain', 'Select project actions']) {
-    assert.match(step(performance, name), /if: needs\.proof-artifacts\.outputs\.web_performance == 'true'/, name);
+    assert.match(step(performance, name), /if: needs\.scope\.outputs\.web_performance == 'true'/, name);
   }
   assert.doesNotMatch(step(performance, 'Select Web performance work'), /if:/);
-  assert.match(job(source, 'performance-review'), /needs: web-performance/);
+  assert.match(job(await workflow('ci.yml'), 'performance-review'), /needs: \[proof-artifacts, hosted\]/);
   const regressions = await workflow('framework-regressions.yml');
   assert.match(regressions, /selected:[\s\S]*?type: boolean\n        default: true/);
   assert.match(job(regressions, 'run'), /if: inputs\.full \|\| inputs\.selected/);
@@ -310,10 +332,10 @@ test('nonrequired performance revisions replace old full-suite evidence and clea
 });
 
 test('PRs and nightly share browser sharding with distinct scopes', async () => {
-  const [ci, nightly] = await Promise.all([workflow('ci.yml'), workflow('nightly.yml')]);
+  const [ci, nightly] = await Promise.all([workflow('pr-checks.yml'), workflow('nightly.yml')]);
   assert.match(ci, /uses: \.\/\.github\/workflows\/framework-regressions\.yml/);
   assert.match(ci, /full: false/);
-  assert.match(ci, /base_sha: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/);
+  assert.match(ci, /base_sha: \$\{\{ inputs\.base_sha \}\}/);
   assert.doesNotMatch(nightly, /uses: \.\/\.github\/workflows\/framework-regressions\.yml/);
   const nightlyJobs = nightly.slice(nightly.indexOf('\njobs:\n') + '\njobs:\n'.length);
   assert.equal([...nightlyJobs.matchAll(/^  [a-z][a-z-]+:\s*$/gm)].length, 2);

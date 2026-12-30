@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { createServer } from 'node:http';
-import { mkdtemp, rm, writeFile, readFile, chmod, access } from 'node:fs/promises';
+import { mkdtemp, realpath, rm, writeFile, readFile, chmod, access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,7 +29,7 @@ const status = (lastAsyncUploadState) => ({ method: 'GET', path: statusPath, bod
 const publish = (state = 'PENDING_REVIEW') => ({ method: 'POST', path: publishPath, body: { ...item, state } });
 
 async function createFixture(responses) {
-  const directory = await mkdtemp(join(tmpdir(), 'hosanna-chrome-publish-'));
+  const directory = await mkdtemp(join(await realpath(tmpdir()), 'hosanna-chrome-publish-'));
   const artifact = join(directory, 'validated.zip');
   const bytes = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0, 0xff, 0x80]);
   await writeFile(artifact, bytes);

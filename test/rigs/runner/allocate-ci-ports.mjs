@@ -17,6 +17,7 @@ const PORT_OFFSETS = [
   ['HS_TEST_VITE_PORT', 60],
   ['HS_TEST_BROWSER_PORT', 70],
   ['HS_TEST_ASSET_PORT', 80],
+  ['PERF_WEB_PORT', 90],
 ];
 
 function runnerSlot(runnerName) {
