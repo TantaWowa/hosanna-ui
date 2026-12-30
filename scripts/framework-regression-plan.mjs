@@ -67,6 +67,7 @@ const styleResolutionInputs = new Set([
 
 const fullMatrixFiles = new Set([
   '.github/workflows/ci.yml',
+  '.github/workflows/pr-checks.yml',
   '.github/workflows/framework-regressions.yml',
   '.github/workflows/browser-journeys.yml',
   '.github/workflows/nightly.yml',
@@ -75,6 +76,7 @@ const fullMatrixFiles = new Set([
 
 const webPerformanceInputFiles = new Set([
   '.github/workflows/ci.yml',
+  '.github/workflows/pr-checks.yml',
   '.npmrc',
   '.nvmrc',
   '.node-version',

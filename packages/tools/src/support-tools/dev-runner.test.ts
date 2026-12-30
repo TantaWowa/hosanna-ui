@@ -8,6 +8,7 @@ import type { ChildProcess } from 'child_process';
 import { startCommandDebugger } from './command-debugger';
 import {
   checkExistingDebugger,
+  waitForPort,
   resolveViteDevCommand,
   runDevProcesses,
   runStructuredDevCommand,
@@ -19,9 +20,7 @@ vi.mock('../generation/generation-utils', () => ({
   watchGeneration: vi.fn(),
 }));
 
-// Use a different port range than command-debugger.test.ts (59250-59253) to avoid EADDRINUSE
-const DEV_RUNNER_MANAGEMENT_PORT = 59150;
-const MANAGEMENT_PORT = 59350;
+const MANAGEMENT_PORT = Number(process.env.HS_TEST_MANAGEMENT_PORT ?? 59350);
 const BASE_URL = `http://localhost:${MANAGEMENT_PORT}`;
 
 describe('dev-runner', () => {
@@ -55,12 +54,12 @@ describe('dev-runner', () => {
     it('should detect existing debugger when management API responds', async () => {
       debuggerInstance = startCommandDebugger({
         managementPort: MANAGEMENT_PORT,
-        webAppPort: 59351,
-        deviceAppPort: 59352,
-        extensionPort: 59353,
+        webAppPort: Number(process.env.HS_TEST_WEB_APP_PORT ?? 59351),
+        deviceAppPort: Number(process.env.HS_TEST_DEVICE_APP_PORT ?? 59352),
+        extensionPort: Number(process.env.HS_TEST_EXTENSION_PORT ?? 59353),
       });
 
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await waitForPort(MANAGEMENT_PORT, '127.0.0.1', 30000);
 
       const response = await fetch(`${BASE_URL}/connected-apps`);
       expect(response.ok).toBe(true);
@@ -177,15 +176,15 @@ describe('dev-runner', () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     });
 
-    it('should use TCP fallback when port 59150 is in use but does not speak HTTP', async () => {
-      // Simulate: port in use by something that doesn't respond to HTTP (e.g. debugger still starting).
-      // _testOverrideCheckExisting returns false (HTTP check); checkPortInUse(59150) returns true.
+    it('should use TCP fallback when the management port does not speak HTTP', async () => {
       tcpServer = net.createServer((socket) => socket.end());
       await new Promise<void>((resolve, reject) => {
-        tcpServer!.listen(DEV_RUNNER_MANAGEMENT_PORT, '127.0.0.1', () => resolve());
+        tcpServer!.listen(0, '127.0.0.1', () => resolve());
         tcpServer!.on('error', reject);
       });
 
+      const address = tcpServer.address();
+      if (!address || typeof address === 'string') throw new Error('Missing TCP test port');
       const consoleSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
       // runDevProcesses ends with concurrently().result.then(() => process.exit(0)); mock exit so the test can assert
       const mockExit = vi.spyOn(process, 'exit').mockImplementation(() => {});
@@ -193,13 +192,14 @@ describe('dev-runner', () => {
       await runDevProcesses({
         cwd: tmpDir,
         vitePort: 5180,
+        managementPort: address.port,
         _testOverrideCheckExisting: async () => false, // Force TCP fallback path
         _testResolveViteExecutable: () => '/project/node_modules/vite/bin/vite.js',
         _testRunDevCommand: vi.fn(async () => undefined),
       });
 
       expect(consoleSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Debugger port 59150 is in use')
+        expect.stringContaining(`Debugger port ${address.port} is in use`)
       );
       expect(consoleSpy).toHaveBeenCalledWith(
         expect.stringContaining('This app will use that debugger')

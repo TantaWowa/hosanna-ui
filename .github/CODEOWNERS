@@ -1,7 +1,9 @@
 # Release ownership. Required review is enabled separately in repository rules.
 /.github/CODEOWNERS @TantaWowa/hosanna-release-maintainers
 /.github/workflows/*release*.yml @TantaWowa/hosanna-release-maintainers
-/.github/workflows/website.yml @TantaWowa/hosanna-release-maintainers
+/.github/workflows/website*.yml @TantaWowa/hosanna-release-maintainers
+/.github/workflows/member-ci-dispatch.yml @TantaWowa/hosanna-release-maintainers
+/.github/scripts/member-ci.cjs @TantaWowa/hosanna-release-maintainers
 /scripts/*release* @TantaWowa/hosanna-release-maintainers
 /scripts/npm-oidc-preflight* @TantaWowa/hosanna-release-maintainers
 /scripts/package-source* @TantaWowa/hosanna-release-maintainers

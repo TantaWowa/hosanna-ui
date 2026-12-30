@@ -18,30 +18,50 @@ not add someone to this team.
 
 Verify protection rules in the public repository after cutover. CODEOWNERS and team membership identify release owners. The environment rules control approval of the publishing jobs.
 
-## Runner access before public pull requests
+## Pull request runner access
 
-The public repository uses standard GitHub-hosted runners. Keep its
-repository-level runner list empty and its runner groups private. The public
-repository's trusted default-branch workflow can dispatch same-repository
-member PR browser tests to `TantaWowa/hosanna-ui-private`. Both the PR author
-and the account that opens or updates it must be active TantaWowa members.
-The private workflow validates the PR number, head, base and merge parents
-before starting a Mac Studio. The protected dispatch job reads only trusted
-default-branch code. [GitHub runner group access](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/manage-access)
+Keep the public repository's runner list empty and its runner groups private.
+For pull requests to `main`, the public `member-ci-dispatch.yml` workflow runs
+only default-branch code. It verifies active TantaWowa membership for the PR
+author, event sender, latest branch pusher and any person rerunning the workflow.
+The sole outside collaborator exception is `ops316` (GitHub ID `359271984`),
+which must still have write access. Forks are always excluded.
+The branch activity must match the current head. The dispatcher verifies the
+open PR, source repository, base, head and both parents of the merge commit.
 
-Install the private Member CI GitHub App on `hosanna-ui-private` only. Its
-repository Actions permission is write. Its organization members and self-hosted
-runner permissions are read. On the public repo, restrict the
-`member-ci-dispatch` environment to the `main` branch. Store the App ID in
-its `MEMBER_CI_APP_ID` variable and its key in the `MEMBER_CI_APP_KEY` secret.
-Set the private repo's `MEMBER_CI_APP_LOGIN` variable to the App's bot login.
-Enable the public repo's `MEMBER_CI_ENABLED=true` after both workflows are on
-`main` and the private runner group has online `hosanna-member-ci` runners.
+The Member CI App dispatches selected work to `hosanna-ui-private`. Its
+`member-browser-ci.yml` workflow validates the caller and exact revision
+before calling a pinned copy of `pr-checks.yml`. The private jobs use
+`self-hosted`, `mac-studio` and `hosanna-member-ci` for all work, including
+validation, planning, framework build and tests, scoped regressions, browser
+shards, Web performance, affected packages and website validation. Each
+checkout uses the public merge commit. Only the public workflow updates
+performance review status. Pages deployment stays on the public main branch.
 
-Forks and nonmembers use hosted browser shards. Hosted shards also take over
-when the private dispatch is disabled or no Mac can start the work. A private
-test failure fails the PR browser check. Each shard verifies and uploads its
-own evidence.
+Forks, other nonmembers, changes with no expensive work and disabled dispatch use
+standard GitHub-hosted runners in the public repository. Busy Studios queue.
+The required proof check looks up the trusted dispatcher for the same PR,
+base and head. Only its successful result for the exact merge SHA can replace
+hosted checks. A failed, cancelled or timed-out dispatch fails the check.
+Follow the Studio link in the job summary for reports and artifacts. To retry,
+rerun the public dispatcher first, then the public CI workflow.
+
+Install the Member CI App only on `hosanna-ui-private` with repository Actions
+write and organization members read. Restrict the public `member-ci-dispatch`
+environment to `main`. Store the App ID in `MEMBER_CI_APP_ID` and its key in
+the `MEMBER_CI_APP_KEY` environment secret. Set the private repository's
+`MEMBER_CI_APP_LOGIN` variable to its bot login. Enable `MEMBER_CI_ENABLED=true`
+on the public repository after the private receiver and public workflow are
+ready. Set it to false to return new PR runs to standard hosted runners.
+
+When updating the reusable checks, pin both private workflow calls to the
+reviewed public commit. Deploy the private receiver before enabling the new
+dispatcher. It also accepts the previous browser-only request during rollout.
+Verify a member run on a Studio, an outside contribution on GitHub and a
+failed check before relying on a changed dispatch policy. Runner access is
+separate from workflow routing. Limit private repository write access to
+trusted maintainers and keep untrusted changes on hosted runners.
+[GitHub runner group access](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/manage-access)
 
 From an account with runner-administration read access, confirm both counts
 are zero for the new public repository before accepting pull requests.

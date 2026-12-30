@@ -7,6 +7,8 @@ import test from 'node:test';
 import { root } from '../../scripts/monorepo.mjs';
 
 const workflow = fs.readFileSync(path.join(root, '.github/workflows/website.yml'), 'utf8');
+const buildWorkflow = fs.readFileSync(path.join(root, '.github/workflows/website-build.yml'), 'utf8');
+const checks = fs.readFileSync(path.join(root, '.github/workflows/pr-checks.yml'), 'utf8');
 const job = (name) => {
   const match = workflow.match(new RegExp(`^  ${name}:\\n[\\s\\S]*?(?=^  [a-z][a-z-]*:|$(?![\\s\\S]))`, 'm'));
   assert.ok(match, `website job ${name} exists`);
@@ -14,7 +16,8 @@ const job = (name) => {
 };
 
 test('website workflow consumes the scoped planner output, including explicit all runs', () => {
-  assert.match(workflow, /pull_request:/);
+  assert.match(workflow, /pull_request:\s+branches-ignore: \[main\]/);
+  assert.match(checks, /if: needs.scope.outputs.website == 'true'\s+uses: \.\/\.github\/workflows\/website-build.yml/);
   assert.match(workflow, /push:\s+branches: \[main\]/);
   assert.match(workflow, /workflow_dispatch:/);
   assert.match(job('scope'), /website: \$\{\{ steps\.plan\.outputs\.website \}\}/);
@@ -37,14 +40,14 @@ test('website workflow consumes the scoped planner output, including explicit al
 });
 
 test('website validation uses current API source without private checkouts or framework suites', () => {
-  const build = job('build');
+  const build = buildWorkflow;
   assert.match(build, /working-directory: website/);
   assert.doesNotMatch(workflow, /repository:|HOSANNA_SAMPLES_SOURCE_ROOT|HOSANNA_SOURCE_TOKEN/);
   assert.match(build, /working-directory: \.\s+run: \|\s+npm ci --no-audit --no-fund\s+npm run generate/);
   for (const script of ['api:generate', 'lint', 'typecheck', 'docs:validate', 'build']) {
     assert.ok(build.includes(`npm run ${script}`), script);
   }
-  assert.doesNotMatch(build, /npm test|npm run (?:test:|regressions:|perf:|monorepo:)|self-hosted/);
+  assert.doesNotMatch(build, /npm test|npm run (?:test:|regressions:|perf:|monorepo:)|: write|secrets\./);
   assert.doesNotMatch(workflow, /secrets\.|pull_request_target|continue-on-error/);
   const generator = fs.readFileSync(path.join(root, 'website/scripts/generate-api-docs.js'), 'utf8');
   assert.match(generator, /HOSANNA_UI_SOURCE_ROOT \?\? '\.\.'/);
@@ -67,6 +70,6 @@ test('only the main deployment can write Pages and only website build output is 
   assert.match(deploy, /permissions:\s+pages: write\s+id-token: write/);
   assert.match(deploy, /environment:\s+name: github-pages/);
   assert.match(deploy, /needs: build/);
-  assert.match(job('build'), /if: github\.ref == 'refs\/heads\/main' && github\.event_name != 'pull_request'\s+uses: actions\/upload-pages-artifact@v\d+\s+with:\s+path: website\/build/);
-  assert.equal((workflow.match(/upload-pages-artifact/g) ?? []).length, 1);
+  assert.match(buildWorkflow, /if: inputs\.pages && github\.repository == 'TantaWowa\/hosanna-ui' && github\.ref == 'refs\/heads\/main' && github\.event_name != 'pull_request'\s+uses: actions\/upload-pages-artifact@v\d+\s+with:\s+path: website\/build/);
+  assert.equal((buildWorkflow.match(/upload-pages-artifact/g) ?? []).length, 1);
 });

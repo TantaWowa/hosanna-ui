@@ -167,7 +167,7 @@ function edgeRecoveryInput(file) {
 }
 
 function websiteOwned(file) {
-  return file.startsWith('website/') || file === '.github/workflows/website.yml';
+  return file.startsWith('website/') || file === '.github/workflows/website.yml' || file === '.github/workflows/website-build.yml';
 }
 
 const packageReleaseScripts = ['scripts/monorepo-release.mjs', 'scripts/monorepo-release-recovery.mjs', 'scripts/npm-oidc-preflight.mjs'];

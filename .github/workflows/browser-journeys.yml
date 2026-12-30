@@ -9,13 +9,13 @@ on:
       base_sha:
         default: ''
         type: string
+      fast: { default: false, type: boolean }
       full:
         default: false
         type: boolean
 
 permissions:
   contents: read
-  statuses: read
 
 env:
   SOURCE_SHA: ${{ inputs.source_sha }}
@@ -24,7 +24,7 @@ env:
 
 jobs:
   plan:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(github.repository == 'TantaWowa/hosanna-ui-private' && '["self-hosted","mac-studio","hosanna-member-ci"]' || '["ubuntu-latest"]') }}
     timeout-minutes: 3
     outputs:
       shards: ${{ steps.plan.outputs.browser_shards }}
@@ -46,38 +46,15 @@ jobs:
           if [[ "$FULL" == true ]]; then scope=(--full); fi
           node scripts/framework-regression-plan.mjs "${scope[@]}" --browser-matrix --github-output
 
-  dedicated:
-    needs: plan
-    if: >-
-      needs.plan.outputs.shards != '[]' && vars.MEMBER_CI_ENABLED == 'true' &&
-      github.event_name == 'pull_request' && github.event.pull_request.head.repo.id == github.event.repository.id
-    runs-on: ubuntu-latest
-    timeout-minutes: 19
-    outputs:
-      passed: ${{ steps.result.outputs.result }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          persist-credentials: false
-      - uses: actions/github-script@v8
-        id: result
-        with:
-          script: |
-            const { waitForDedicated } = require('./.github/scripts/member-browser-ci.cjs');
-            return await waitForDedicated({ github, context, sha: process.env.SOURCE_SHA });
-
   browser:
-    needs: [plan, dedicated]
-    if: >-
-      !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.shards != '[]' &&
-      (needs.dedicated.result == 'skipped' || (needs.dedicated.result == 'success' && needs.dedicated.outputs.passed != 'true'))
+    needs: plan
+    if: needs.plan.outputs.shards != '[]'
     strategy:
       fail-fast: false
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     runs-on: ${{ fromJSON(github.repository == 'TantaWowa/hosanna-ui-private' && '["self-hosted","mac-studio","hosanna-member-ci"]' || '["macos-15-intel"]') }}
-    timeout-minutes: ${{ inputs.full && 40 || contains(github.event.pull_request.labels.*.name, 'ci:fast') && 12 || 15 }}
+    timeout-minutes: ${{ inputs.full && 40 || inputs.fast && 12 || 15 }}
     env:
       SHARD: ${{ matrix.shard }}
       NODE_OPTIONS: '--max-old-space-size=8000'

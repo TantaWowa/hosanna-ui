@@ -3,6 +3,7 @@ name: Framework regressions
 on:
   workflow_call:
     inputs:
+      fast: { default: false, type: boolean }
       full:
         description: Run every regression task.
         required: true
@@ -35,19 +36,18 @@ jobs:
     if: inputs.full || inputs.selected
     permissions:
       contents: read
-      statuses: read
     uses: ./.github/workflows/browser-journeys.yml
     with:
       source_sha: ${{ inputs.head_sha || github.sha }}
       base_sha: ${{ inputs.base_sha }}
+      fast: ${{ inputs.fast }}
       full: ${{ inputs.full }}
 
   run:
     name: Selected framework regressions
     if: inputs.full || inputs.selected
-    # A private same-repository PR may use the persistent browser cache.
-    runs-on: ${{ fromJSON(github.event.repository.private && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && '["self-hosted","mac-studio"]' || '["macos-15-intel"]') }}
-    timeout-minutes: ${{ inputs.full && 180 || contains(github.event.pull_request.labels.*.name, 'ci:fast') && 12 || 15 }}
+    runs-on: ${{ fromJSON(github.repository == 'TantaWowa/hosanna-ui-private' && '["self-hosted","mac-studio","hosanna-member-ci"]' || '["macos-15-intel"]') }}
+    timeout-minutes: ${{ inputs.full && 180 || github.repository == 'TantaWowa/hosanna-ui-private' && inputs.fast && 12 || 20 }}
     env:
       HSC_CACHE_DIR: ${{ github.workspace }}/.hsc-cache-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
       HS_REGRESSION_EVIDENCE_ROOT: ${{ github.workspace }}/test-results/framework-regression-evidence
@@ -62,13 +62,19 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
+          repository: ${{ github.repository == 'TantaWowa/hosanna-ui-private' && 'TantaWowa/hosanna-ui' || github.repository }}
+          ref: ${{ inputs.head_sha || github.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
           node-version-file: '.nvmrc'
           # npm ci uses the persistent runner's ~/.npm cache directly. Uploading
           # that shared cache at job teardown delays every queued regression run.
+
+      - name: Allocate ports
+        run: node test/rigs/runner/allocate-ci-ports.mjs "$RUNNER_NAME" >> "$GITHUB_ENV"
 
       - name: Select regression tasks
         id: regressions

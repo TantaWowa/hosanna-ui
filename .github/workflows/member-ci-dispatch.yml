@@ -1,0 +1,76 @@
+name: Dispatch member CI
+run-name: Member CI for PR ${{ github.event.pull_request.number }} on ${{ github.event.pull_request.base.sha }}
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: member-ci-dispatch-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  scope:
+    if: vars.MEMBER_CI_ENABLED == 'true' && github.event.pull_request.head.repo.id == github.event.repository.id
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      selected: ${{ steps.plan.outputs.result }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd
+        id: plan
+        with:
+          script: |
+            const { selectChecks } = require('./.github/scripts/member-ci.cjs');
+            return await selectChecks(github, context);
+
+  dispatch:
+    needs: scope
+    if: needs.scope.outputs.selected == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 53
+    environment: member-ci-dispatch
+    outputs:
+      receipt: ${{ steps.checks.outputs.receipt }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+      - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        id: app
+        with:
+          app-id: ${{ vars.MEMBER_CI_APP_ID }}
+          private-key: ${{ secrets.MEMBER_CI_APP_KEY }}
+          owner: TantaWowa
+          repositories: hosanna-ui-private
+          permission-actions: write
+          permission-members: read
+      - uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd
+        id: checks
+        env:
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          DISPATCH_TOKEN: ${{ steps.app.outputs.token }}
+        with:
+          script: |
+            const { dispatch } = require('./.github/scripts/member-ci.cjs');
+            await dispatch({ github, control: new github.constructor({ auth: process.env.DISPATCH_TOKEN }),
+              context, core, triggeringActor: process.env.TRIGGERING_ACTOR });
+
+  receipt:
+    needs: dispatch
+    if: needs.dispatch.outputs.receipt != ''
+    name: Studio result ${{ needs.dispatch.outputs.receipt }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - run: echo 'Studio checks passed'
