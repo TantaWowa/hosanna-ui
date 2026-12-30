@@ -96,7 +96,8 @@ test('a failed, cancelled, skipped, incomplete or superseded private run cannot 
 
 test('hosted checks are replaced only by this merge and the latest successful trusted workflow attempt', async () => {
   const run = { id: 99, run_attempt: 3, path: '.github/workflows/member-ci-dispatch.yml',
-    event: 'pull_request_target', head_sha: 'head', head_repository: repository, pull_requests: [original],
+    event: 'pull_request_target', head_sha: 'head', head_repository: repository, pull_requests: [],
+    display_title: 'Member CI for PR 12 on base',
     status: 'completed', conclusion: 'success' };
   const check = async (overrides = {}, name = 'Studio result ' + merge + ' 42 normal', conclusion = 'success') => {
     const github = { rest: { actions: {
@@ -121,12 +122,14 @@ test('hosted checks are replaced only by this merge and the latest successful tr
   await assert.rejects(check({ conclusion: 'failure' }), /dispatch failure/);
   await assert.rejects(check({ conclusion: 'cancelled' }), /dispatch cancelled/);
   for (const wrong of [{ event: 'pull_request' }, { path: '.github/workflows/other.yml' }, { head_repository: { id: 2 } },
-    { head_sha: 'old' }, { pull_requests: [] }]) await assert.rejects(check(wrong), /No matching dispatch/);
+    { head_sha: 'old' }, { display_title: 'Member CI for PR 11 on base' },
+    { display_title: 'Member CI for PR 12 on previous' }]) await assert.rejects(check(wrong), /No matching dispatch/);
 });
 
 test('only trusted default-branch code can mint a dispatch token and attest to the result', async () => {
   const workflow = await readFile(new URL('../../.github/workflows/member-ci-dispatch.yml', import.meta.url), 'utf8');
   assert.match(workflow, /pull_request_target:\s+branches: \[main\]/);
+  assert.ok(workflow.includes('run-name: Member CI for PR ${{ github.event.pull_request.number }} on ${{ github.event.pull_request.base.sha }}'));
   const [scope, dispatch] = workflow.split('\n  dispatch:');
   assert.match(scope, /selectChecks/);
   assert.doesNotMatch(scope, /secrets\.|environment:|create-github-app-token/);

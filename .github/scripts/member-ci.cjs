@@ -92,8 +92,7 @@ async function waitForDedicated({ github, context, sha, wait = sleep }) {
     const run = data.workflow_runs.find(item =>
       item.path === '.github/workflows/' + workflow && item.event === 'pull_request_target' &&
       item.head_sha === pr.head.sha && item.head_repository?.id === repository.id &&
-      item.pull_requests.some(link => link.number === pr.number && link.base.repo.id === repository.id &&
-        link.base.sha === pr.base.sha && link.head.sha === pr.head.sha && link.head.repo.id === repository.id));
+      item.display_title === 'Member CI for PR ' + pr.number + ' on ' + pr.base.sha);
     if (run?.status === 'completed') {
       if (run.conclusion !== 'success') throw new Error('Studio dispatch ' + run.conclusion + ': ' + run.html_url);
       const { data: attempt } = await github.rest.actions.listJobsForWorkflowRunAttempt({
