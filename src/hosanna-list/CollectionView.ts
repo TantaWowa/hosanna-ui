@@ -1249,7 +1249,7 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
               const willRelayout = needsLayoutInvalidation || changeEvent.isLayoutRequiredAfterChange;
               if (lastIndex >= 0 && row.focusedIndex > lastIndex) {
                 this.clampFocusAfterRemoval(row, rowIndex, lastIndex, willRelayout);
-              } else if ((row as HorizontalRow).isVariableWidth && !willRelayout && rowIndex === this.focusedIndices[0]
+              } else if ((row as HorizontalRow).isVariableWidth === true && !willRelayout && rowIndex === this.focusedIndices[0]
                 && !this.isAnimating && !row.isAnimating && !this.focusedSupplementary && !row.isHidden && lastIndex >= 0) {
                 const index = this.focusedIndices[1];
                 if (this.collectionViewFocusManager.getCurrentTransitionFocusInfo().size[0] !== row.getCellWidthForIndex(index)) {

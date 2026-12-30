@@ -1,11 +1,18 @@
 import { expect, it } from 'vitest';
 import { Key } from '@hs-src/hosanna-bridge-core/api';
+import { HsPromise } from '@hs-src/hosanna-bridge-core/Promises';
 import { KeyState } from '@hs-src/hosanna-ui/lib/input/input-api';
 import { ViewStatus } from '@hs-src/hosanna-ui/hosanna-api';
 import { createRealCollection, settleCollectionView } from '../../test/collection-view-contracts/runtime-harness';
 import { CollectionViewDataSource } from './CollectionViewDataSource';
-import { DataSourceChangeType } from './CollectionViewAPI';
+import { CollectionViewDataSourceType, DataSourceChangeType, DataSourceItemState, RowState } from './CollectionViewAPI';
+import { CollectionViewDSLManager } from './CollectionViewDSLManager';
+import { CollectionViewEventDispatcher } from './CollectionViewEventDispatcher';
+import { DataSourceRowLoadingManager } from './DataSourceRowLoadingManager';
 import { DynamicCell } from './DynamicCell';
+import { GridRow } from './GridRow';
+import { HorizontalRow } from './HorizontalRow';
+import { ListRow } from './ListRow';
 
 function mountedRail(rtl = false, mixed = false, variable = false) {
   const { collectionView: view, rows: [row] } = createRealCollection('floating', [{
@@ -219,3 +226,56 @@ for (const rtl of [false, true]) {
     expect(manager.getCurrentTransitionFocusInfo().size[0]).toBe(320);
   });
 }
+
+it.each([
+  { name: 'GridRow', rowClass: GridRow },
+  { name: 'ListRow', rowClass: ListRow },
+  { name: 'HorizontalRow', rowClass: HorizontalRow },
+])('retains one loaded page when revisiting a lazy $name tab', ({ rowClass }) => {
+  const settings = { height: 230, cellSize: [320, 180], cellPadding: 12, viewportWidth: 1800 };
+  const { collectionView: view, rows: [tabs, other, remote] } = createRealCollection('floating', [
+    { id: 'tabs', itemCount: 2, settings: { ...settings, tabGroupSelector: true, tabGroupName: 'library' } },
+    { id: 'all', itemCount: 4, rowClass, settings: { ...settings, numCols: 4, parentTabGroupName: 'library' } },
+    { id: 'remote', itemCount: 0, rowClass, settings: { ...settings, numCols: 4, parentTabGroupName: 'library' } },
+  ]);
+  tabs.content.items[0].tabId = other.content.id;
+  tabs.content.items[1].tabId = remote.content.id;
+  const source = new CollectionViewDataSource([tabs.content, other.content, remote.content]);
+  view._dataSource = source;
+  source.onDataSourceChanged(view.onDataSourceChanged.bind(view));
+  source.setCollectionView(view);
+  const dsl = new CollectionViewDSLManager();
+  const manager = new DataSourceRowLoadingManager();
+  const pages: HsPromise<unknown>[] = [];
+  manager.registerCallbackFunctions = () => ({
+    loadPage: () => {
+      const page = new HsPromise<unknown>();
+      pages.push(page);
+      return page;
+    },
+  });
+  dsl.dataSourceRowLoadingManager = manager;
+  view.collectionViewDSLManager = dsl;
+  view.eventDispatcher = new CollectionViewEventDispatcher(view);
+  remote.content.dataSourceConfig = { type: CollectionViewDataSourceType.Dynamic, url: 'func://loadPage' };
+  remote.content.state = RowState.Pending;
+  expect(remote).toBeInstanceOf(rowClass);
+  for (let i = 0; i < 7; i++) {
+    dsl['selectTabByItemId'](view, 0, 0, 'library');
+    expect(remote.isHidden).toBe(true);
+    // The harness keeps neighboring rows warm. Exercise a complete viewport exit on each visit.
+    remote.onExitScreen();
+    dsl['selectTabByItemId'](view, 0, 1, 'library');
+    expect(remote.isHidden).toBe(false);
+    expect(remote.isOnScreen).toBe(true);
+    if (i === 0) {
+      expect(remote.content.state).toBe(RowState.Loading);
+      pages[0].resolve([{ id: 'one', title: 'Only card' }]);
+    }
+    expect(remote.content.state).toBe(RowState.Ready);
+    expect(remote.content.dataSourceState).toMatchObject({ itemState: DataSourceItemState.Loaded, failCount: 0 });
+    expect(remote.content.items).toMatchObject([{ title: 'Only card' }]);
+    expect(remote.layout.numberOfItems).toBe(1);
+  }
+  expect(pages).toHaveLength(1);
+});
