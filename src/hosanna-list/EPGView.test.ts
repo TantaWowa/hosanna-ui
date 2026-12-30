@@ -1012,7 +1012,7 @@ describe('EPGViewView', () => {
   describe('timeHeaderRow lifecycle', () => {
     it('keeps header cells covering the full viewport for a custom small interval', async () => {
       const actual = await vi.importActual<typeof import('./BaseCollectionViewLayout')>('./BaseCollectionViewLayout');
-      const layout = Object.create(actual.BaseCollectionViewLayout.prototype) as any;
+      const layout = new actual.BaseCollectionViewLayout();
       const indices: number[] = [];
       Object.assign(layout, { row: { cellSize: [60, 48], cellPadding: 0, xOffset: 188, viewportWidth: 1672,
         isHidden: false, content: { items: Array(864).fill({}) }, getLogicalIndexForPhysicalIndex: (index: number) => index },

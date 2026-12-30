@@ -230,6 +230,203 @@ describe('BaseCollectionViewLayout', () => {
       layout.instancePool = mockInstancePool;
     });
 
+    describe('scrolling a fixed-width window', () => {
+      // Keep real BaseCell binding/version checks and DynamicCell parenting, without creating a scene.
+      function createCell() {
+        const cell = new DynamicCell();
+        cell.viewFragment = {
+          view: { visible: false, getParent: () => mockRow.container },
+          viewStatus: ViewStatus.Normal,
+        } as unknown as IViewFragment;
+        vi.spyOn(cell, 'applyViewStatus').mockImplementation(status => {
+          cell.viewStatus = status;
+          cell.viewFragment!.viewStatus = status;
+        });
+        vi.spyOn(cell as any, 'changeRowHidden').mockImplementation(() => {});
+        vi.spyOn(cell, 'setContent');
+        return cell;
+      }
+
+      beforeEach(() => {
+        mockRow.viewportWidth = 220;
+        mockRow.content.items = Array.from({ length: 12 }, (_, i) => ({ id: String(i), __hsVersion: 1 }));
+        layout.instancePool.get = vi.fn().mockImplementation(createCell);
+      });
+
+      it.each([1, -1])('keeps the overlap in logical order and retires just the departing edge (direction %i)', direction => {
+        mockRow.horizontalDirectionMultiplier = direction;
+        layout.calculateVisibleCells(330, 0);
+        const previous = layout.renderedCells.slice();
+        const retained = layout.cellsByIndex[5];
+        const leaving = direction === 1 ? previous[0] : previous[6];
+        layout.calculateVisibleCells(440, 0);
+        const start = direction === 1 ? 2 : 3;
+        expect(layout.renderedCells.map(cell => cell.index)).toEqual(Array.from({ length: 7 }, (_, i) => start + i));
+        expect(layout.cellsByIndex[5]).toBe(retained);
+        expect(retained.setContent).toHaveBeenCalledTimes(1);
+        expect(mockInstancePool.release).toHaveBeenCalledTimes(1);
+        expect(mockInstancePool.release).toHaveBeenCalledWith(leaving);
+        expect((leaving as DynamicCell).viewFragment!.view.visible).toBe(false);
+        expect(layout.renderedCells.map(cell => cell.item)).toEqual(mockRow.content.items.slice(start, start + 7));
+        layout.calculateVisibleCells(330, 0);
+        expect(layout.cellsByIndex[5]).toBe(retained);
+        expect(Object.keys(layout.cellsByIndex)).toHaveLength(7);
+      });
+
+      it('fully binds buffered resizes and vertical re-entry, then reuses only on a horizontal move', () => {
+        layout.calculateVisibleCells(330, 0);
+        const retained = layout.cellsByIndex[5] as DynamicCell;
+        const canReuse = vi.spyOn(retained, 'canReuseForScroll');
+
+        // A new range alone is not horizontal motion. Re-entry also requests a buffer.
+        mockRow.viewportWidth = 330;
+        layout.calculateVisibleCells(330, 120);
+        expect(layout.renderedCells.map(cell => cell.index)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+        layout.onExitScreen();
+        layout.virtualPosition = 440;
+        layout.onEnterScreen();
+        expect(retained.viewFragment!.view.visible).toBe(true);
+        expect(retained.setContent).toHaveBeenCalledTimes(3);
+        expect(canReuse).not.toHaveBeenCalled();
+
+        layout.calculateVisibleCells(330, 120);
+        expect(canReuse).toHaveBeenCalledOnce();
+        expect(retained.setContent).toHaveBeenCalledTimes(3);
+      });
+
+      it('uses the unbuffered path for vertical changes and rebuilds the first buffered window in full', () => {
+        layout.calculateVisibleCells(330, 0);
+        const retained = layout.cellsByIndex[5] as DynamicCell;
+        const canReuse = vi.spyOn(retained, 'canReuseForScroll');
+        layout.calculateVisibleCells(440, 120, false);
+        expect(layout.renderedCells.map(cell => cell.index)).toEqual([4, 5, 6]);
+        expect(mockInstancePool.release).toHaveBeenCalledTimes(4);
+        layout.calculateVisibleCells(330, 120, true);
+        expect(retained.setContent).toHaveBeenCalledTimes(3);
+        expect(canReuse).not.toHaveBeenCalled();
+      });
+
+      it.each([1, -1])('reuses unchanged mixed cells and rebinds only a changed style in the overlap (direction %i)', direction => {
+        mockRow.horizontalDirectionMultiplier = direction;
+        mockRow.useMixedCellStyleKeys = true;
+        const items = mockRow.content.items;
+        items[4].cellSettingsKey = 'cells.poster';
+        items[5].cellSettingsKey = 'cells.collection';
+        layout.calculateVisibleCells(330, 0);
+        const previous = layout.renderedCells.slice() as DynamicCell[];
+        for (const cell of previous) {
+          cell.currentStyle = items[cell.index].cellSettingsKey ?? mockRow.cellSettingsKey;
+          cell.viewFragment!.styleKey = cell.currentStyle;
+        }
+        const changed = layout.cellsByIndex[4];
+        const stable = layout.cellsByIndex[5];
+        const fallback = layout.cellsByIndex[6];
+        items[4].cellSettingsKey = 'cells.cover';
+        layout.calculateVisibleCells(440, 0);
+        expect(changed['changeRowHidden']).toHaveBeenCalledTimes(2);
+        expect(layout.cellsByIndex[5]).toBe(stable);
+        expect(stable.setContent).toHaveBeenCalledTimes(1);
+        expect(fallback.setContent).toHaveBeenCalledTimes(1);
+        expect(layout.renderedCells.map(cell => cell.index)).toEqual(
+          direction === 1 ? [2, 3, 4, 5, 6, 7, 8] : [3, 4, 5, 6, 7, 8, 9]);
+        expect(mockInstancePool.release).toHaveBeenCalledWith(direction === 1 ? previous[0] : previous[6]);
+      });
+
+      it('rechecks the version, size, parent, selection and focus of retained cells', () => {
+        layout.calculateVisibleCells(330, 0);
+        const cells = layout.cellsByIndex;
+        mockRow.content.items[2].__hsVersion++;
+        mockRow.getCellHeightForIndex = (index: number) => index === 3 ? 120 : 100;
+        (cells[4] as DynamicCell).viewFragment!.view.getParent = vi.fn().mockReturnValue({ id: 'detached' });
+        mockRow.showSelectedStyles = true;
+        mockRow.selectedIndex = 5;
+        mockRow.parent = { isInFocusChain: () => true, focusedIndices: [3, 6] };
+        cells[7].viewStatus = ViewStatus.Focused;
+        layout.calculateVisibleCells(440, 0);
+        for (const i of [2, 3, 4]) expect(cells[i]['changeRowHidden']).toHaveBeenCalledTimes(2);
+        expect(cells[5].viewStatus).toBe(ViewStatus.Selected);
+        expect(cells[6].viewStatus).toBe(ViewStatus.Focused);
+        expect(cells[7].viewStatus).toBe(ViewStatus.Normal);
+      });
+
+      it('reads the next item after an entering cell replaces the data synchronously', () => {
+        layout.calculateVisibleCells(440, 0);
+        const nextItems = mockRow.content.items.slice();
+        nextItems[4] = { id: 'loaded' };
+        const entering = createCell();
+        vi.mocked(entering.setContent).mockImplementationOnce(() => { mockRow.content.items = nextItems; });
+        vi.mocked(layout.instancePool.get).mockReturnValueOnce(entering);
+        layout.calculateVisibleCells(330, 0);
+        expect(layout.cellsByIndex[4].item).toBe(nextItems[4]);
+      });
+
+      it('heals hidden cells and preserves a footprint only while its index is remembered', () => {
+        layout.calculateVisibleCells(330, 0);
+        const cell = layout.cellsByIndex[4] as DynamicCell;
+        mockRow.showFocusFootprint = true;
+        mockRow.focusedIndex = 4;
+        cell.applyViewStatus(ViewStatus.FocusFootprint);
+        cell.setVisible(false);
+        layout.calculateVisibleCells(440, 0);
+        expect(cell.viewFragment!.view.visible).toBe(true);
+        expect(cell.viewStatus).toBe(ViewStatus.FocusFootprint);
+        mockRow.focusedIndex = 3;
+        layout.calculateVisibleCells(330, 0);
+        expect(cell.viewStatus).toBe(ViewStatus.Normal);
+
+        layout.onExitScreen();
+        expect(cell.viewFragment!.view.visible).toBe(false);
+        layout.calculateVisibleCells(440, 0);
+        expect(cell.viewFragment!.view.visible).toBe(true);
+        expect(cell.setContent).toHaveBeenCalledTimes(4);
+      });
+
+      it('keeps the narrower window when a newly bound cell synchronously refreshes the row', () => {
+        layout.calculateVisibleCells(330, 0);
+        const entering = createCell();
+        const bind = entering.setContent.bind(entering);
+        vi.mocked(entering.setContent).mockImplementationOnce((row, item) => {
+          bind(row, item);
+          mockRow.content.items = mockRow.content.items.slice(0, 7);
+          layout.calculateVisibleCells(440, 0, false);
+        });
+        vi.mocked(layout.instancePool.get).mockReturnValueOnce(entering);
+        layout.calculateVisibleCells(440, 0);
+        expect(layout.renderedCells.map(cell => cell.index)).toEqual([4, 5, 6]);
+        expect(Object.keys(layout.cellsByIndex)).toEqual(['4', '5', '6']);
+        expect(entering.viewFragment!.view.visible).toBe(false);
+        expect(mockInstancePool.release).toHaveBeenCalledWith(entering);
+      });
+
+      it('retires a departing cell only once when a nested content refresh has already released it', () => {
+        layout.calculateVisibleCells(110, 0, false);
+        const departing = layout.cellsByIndex[1];
+        const entering = createCell();
+        vi.mocked(entering.setContent).mockImplementationOnce(() => {
+          layout.calculateVisibleCells(220, 0, false);
+          expect(mockInstancePool.release).toHaveBeenCalledWith(departing);
+        });
+        vi.mocked(layout.instancePool.get).mockReturnValueOnce(entering);
+        layout.calculateVisibleCells(220, 0, false);
+        expect(mockInstancePool.release).toHaveBeenCalledTimes(1);
+        expect(mockInstancePool.release).toHaveBeenCalledWith(departing);
+        expect(layout.renderedCells.map(cell => cell.index)).toEqual([2, 3, 4]);
+      });
+
+      it('keeps the full path for explicit refreshes, custom factories and opted-in focus progress', () => {
+        layout.calculateVisibleCells(330, 0);
+        const cell = layout.cellsByIndex[5] as DynamicCell;
+        cell.supportsRowFocusPercent = true;
+        layout.calculateVisibleCells(440, 0);
+        cell.supportsRowFocusPercent = false;
+        mockRow.parent = { getCellFactory: () => createCell, isInFocusChain: () => false };
+        layout.calculateVisibleCells(330, 0);
+        mockRow.parent = undefined;
+        layout.calculateVisibleCells(440, 0, false);
+        expect(cell.setContent).toHaveBeenCalledTimes(4);
+      });
+    });
+
     it.each([
       { Layout: BaseCollectionViewLayout },
       { Layout: GridRowLayout },

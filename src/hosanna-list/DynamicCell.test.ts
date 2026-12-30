@@ -524,6 +524,108 @@ describe('DynamicCell', () => {
     });
   });
 
+  describe('mixed style binding', () => {
+    beforeEach(() => {
+      mockRow.useMixedCellStyleKeys = true;
+      vi.mocked(mockViewFragmentProvider.getViewFragmentByStyleKey).mockReturnValue(mockFragment);
+    });
+
+    it('replaces a retained fragment on an in-place style change even without a version bump', () => {
+      const item = { id: 'stable', __hsVersion: 7, cellSettingsKey: 'cells.regular' };
+      cell.setContent(mockRow, item);
+      expect(cell.canReuseForScroll(mockRow, item)).toBe(true);
+      item.cellSettingsKey = 'cells.hero';
+      const next = { ...mockFragment, id: 'hero', styleKey: item.cellSettingsKey };
+      vi.mocked(mockViewFragmentProvider.getViewFragmentByStyleKey).mockReturnValue(next);
+      expect(cell.canReuseForScroll(mockRow, item)).toBe(false);
+      cell.setContent(mockRow, item);
+      expect(mockViewFragmentProvider.releaseFragment).toHaveBeenCalledWith(mockFragment);
+      expect(cell.viewFragment).toBe(next);
+      expect(cell.currentStyle).toBe('cells.hero');
+      expect(CoreUtils.applyDataMap).toHaveBeenCalledWith(next, item);
+    });
+
+    it('drops an item override when the same row returns to a uniform style', () => {
+      const item = { id: 'same', cellSettingsKey: 'cells.hero' };
+      cell.setContent(mockRow, item);
+      expect(cell.currentStyle).toBe('cells.hero');
+      mockRow.useMixedCellStyleKeys = false;
+      expect(cell.canReuseForScroll(mockRow, item)).toBe(false);
+      cell.setContent(mockRow, item);
+      expect(cell.currentStyle).toBe(mockRow.cellSettingsKey);
+    });
+
+    it('uses the live row default only when there is no item override', () => {
+      const item = { id: 'stable', cellSettingsKey: 'cells.regular' };
+      cell.setContent(mockRow, item);
+      mockRow.cellSettingsKey = 'cells.other';
+      expect(cell.canReuseForScroll(mockRow, item)).toBe(true);
+      const fallback = { id: item.id };
+      expect(cell.canReuseForScroll(mockRow, fallback)).toBe(false);
+      cell.setContent(mockRow, fallback);
+      expect(cell.currentStyle).toBe('cells.other');
+      expect(cell.item).toBe(fallback);
+    });
+
+    it('rebinds a loaded item even when the placeholder used the same fallback style and id', () => {
+      mockRow.loadingCellStyleKey = '';
+      const item = { id: 'same', isLoadingItem: true, cellSettingsKey: 'cells.regular' };
+      cell.setContent(mockRow, item);
+      expect(cell.currentStyle).toBe('cells.regular');
+      vi.mocked(CoreUtils.applyDataMap).mockClear();
+      item.isLoadingItem = false;
+      expect(cell.canReuseForScroll(mockRow, item)).toBe(false);
+      cell.setContent(mockRow, item);
+      expect(CoreUtils.applyDataMap).toHaveBeenCalledWith(mockFragment, item);
+      expect(cell.canReuseForScroll(mockRow, item)).toBe(true);
+    });
+
+    it('keeps a placeholder out of the fast path and restores the item override once loaded', () => {
+      mockRow.loadingCellStyleKey = 'cells.skeleton';
+      const item = { id: 'same', isLoadingItem: false, cellSettingsKey: 'cells.cover' };
+      cell.setContent(mockRow, item);
+      expect(cell.canReuseForScroll(mockRow, item)).toBe(true);
+      item.isLoadingItem = true;
+      expect(cell.canReuseForScroll(mockRow, item)).toBe(false);
+      cell.setContent(mockRow, item);
+      expect(cell.currentStyle).toBe('cells.skeleton');
+      expect(cell.canReuseForScroll(mockRow, item)).toBe(false);
+      item.isLoadingItem = false;
+      cell.setContent(mockRow, item);
+      expect(cell.currentStyle).toBe('cells.cover');
+      expect(cell.canReuseForScroll(mockRow, item)).toBe(true);
+    });
+
+    it('replaces retained fragments after a layout revision even when the style key is unchanged', () => {
+      const config = new AppConfig();
+      config.setConfig({ cells: { regular: { views: { base: [], normal: {}, focused: {} } } } });
+      Object.assign(cell, { appConfig: config });
+      const item = { id: 'same' };
+      mockFragment.styleLayoutRevision = config.getStyleLayoutRevision();
+      cell.setContent(mockRow, item);
+      expect(cell.canReuseForScroll(mockRow, item)).toBe(true);
+      vi.spyOn(config, 'getStyleLayoutRevision').mockReturnValue(mockFragment.styleLayoutRevision + 1);
+      expect(cell.canReuseForScroll(mockRow, item)).toBe(false);
+      cell.setContent(mockRow, item);
+      expect(mockViewFragmentProvider.releaseFragment).toHaveBeenCalledWith(mockFragment);
+    });
+
+    it('refreshes an unchanged item after its resolved style is invalidated', () => {
+      const config = new AppConfig();
+      config.setConfig({ cells: { regular: { views: { base: [], normal: {}, focused: {} } } } });
+      Object.assign(cell, { appConfig: config });
+      config.get('cells.regular');
+      mockFragment.resolvedStyleGeneration = config.getResolvedStyleGeneration('cells.regular');
+      const item = { id: 'same' };
+      cell.setContent(mockRow, item);
+      expect(cell.canReuseForScroll(mockRow, item)).toBe(true);
+      config.updateBranch('cells.regular.views.focused', { child1: { opacity: 0.5 } });
+      expect(cell.canReuseForScroll(mockRow, item)).toBe(false);
+      cell.setContent(mockRow, item);
+      expect(mockViewFragmentProvider.releaseFragment).toHaveBeenCalledWith(mockFragment);
+    });
+  });
+
   describe('changeRowHidden', () => {
     it('should add the view fragment, store the data map, and apply the data map', () => {
       const row = {

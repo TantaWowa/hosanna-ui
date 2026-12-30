@@ -149,6 +149,9 @@ export class BaseCollectionViewLayout {
   /** first_last visible index window at the last configure pass; used to skip redundant per-frame reconfigure during horizontal scroll. Cleared on release. */
   protected lastConfiguredVisibleRangeKey = '';
 
+  /** A nested data refresh can retire cells while setContent is still on the stack. */
+  private visibleCellsRevision = 0;
+
   /** Injected instance pool for cell reuse. */
   @inject({ eager: true }) instancePool!: IInstancePool;
   /** Injected node pool for node reuse. */
@@ -567,6 +570,7 @@ export class BaseCollectionViewLayout {
    * Called when the row exits the screen. Releases all rendered cells and hides the header.
    */
   onExitScreen() {
+    this.visibleCellsRevision++;
     // Retain this row's cells when it scrolls off-screen: hide them but keep the cell
     // objects (with their items) and their pooled fragments in place. When the row scrolls
     // back into view, getCell() returns the retained cell and setContent() takes its
@@ -1055,6 +1059,7 @@ export class BaseCollectionViewLayout {
       return;
     }
 
+    const previousX = this.lastUpdatedVisibleCellsVirtualPosition;
     this.lastUpdatedVisibleCellsVirtualPosition = virtualPosition;
 
     // Calculate visible cell indices based on virtual position and viewport width
@@ -1091,32 +1096,72 @@ export class BaseCollectionViewLayout {
     if (useBufferCells && visibleRangeKey === this.lastConfiguredVisibleRangeKey) {
       return;
     }
+    this.visibleCellsRevision++;
+    const revision = this.visibleCellsRevision;
+    const previousRangeKey = this.lastConfiguredVisibleRangeKey;
     this.lastConfiguredVisibleRangeKey = useBufferCells ? visibleRangeKey : '';
 
-    // Prepare to track and render cells
-    const cellsToRemoveById: Record<string, BaseCell> = { ...this.cellsByIndex };
+    let cellsToRemoveById: Record<string, BaseCell>;
     const renderedCells: BaseCell[] = [];
-    // Binding a cell can synchronously replace content.items with loaded data.
-    const content = row.content;
+    let wasRetained = false;
     let configuredCells = 0;
     let reusedCells = 0;
     let newCells = 0;
 
-    // Configure and render visible cells
+    // Re-entering rows also use a buffer. Only reuse a previous buffered window when X moves.
+    let reuseOverlap = false;
+    if (useBufferCells && previousRangeKey !== ''
+      && virtualPosition !== previousX && !row.isVariableWidth
+      && !row.parent?.getCellFactory?.()) {
+      reuseOverlap = true;
+      // Snapshot only the departing edge. Bind new cells before returning old ones to the pool.
+      cellsToRemoveById = {};
+      for (const key in this.cellsByIndex) {
+        const cell = this.cellsByIndex[key];
+        if (cell.index < firstVisibleCellIndex || cell.index > lastVisibleCellIndex) {
+          cellsToRemoveById[key] = cell;
+        }
+      }
+    } else {
+      cellsToRemoveById = { ...this.cellsByIndex };
+    }
+
     for (let i = firstVisibleCellIndex; i <= lastVisibleCellIndex; i++) {
-      const cell = this.configureCell(i, content.items[i]);
+      // Cell callbacks can replace content.items with loaded data during this loop.
+      const item = row.content.items[i];
+      if (reuseOverlap === true) {
+        const retained = this.cellsByIndex[i.toString()] as DynamicCell | undefined;
+        if (retained !== undefined && retained.index === i
+          && i !== row.selectedIndex && i !== row.parent?.focusedIndices?.[1]
+          && retained.canReuseForScroll?.(row, item)) {
+          retained.setVisible(true);
+          renderedCells.push(retained);
+          if (__SCROLL_JANK_TELEMETRY__) {
+            reusedCells++;
+          }
+          continue;
+        }
+      }
+      if (__SCROLL_JANK_TELEMETRY__) {
+        wasRetained = this.cellsByIndex[i.toString()] !== undefined;
+      }
+      const cell = this.configureCell(i, item);
+      // A synchronous refresh now owns both the rendered order and the pool.
+      if (revision !== this.visibleCellsRevision) return;
       if (cell) {
         if (__SCROLL_JANK_TELEMETRY__) {
           configuredCells++;
-          if (cellsToRemoveById[i.toString()] !== undefined) {
+          if (wasRetained) {
             reusedCells++;
           } else {
             newCells++;
           }
         }
-        // HSC converts delete keys to strings. An explicit conversion would run twice.
-        // hs:disable-next-line HS-1043
-        delete cellsToRemoveById[i];
+        if (!reuseOverlap) {
+          // HSC converts delete keys to strings. An explicit conversion would run twice.
+          // hs:disable-next-line HS-1043
+          delete cellsToRemoveById[i];
+        }
         renderedCells.push(cell);
       } else {
         console.error(`Could not configure cell for index ${i}`);
@@ -1128,6 +1173,7 @@ export class BaseCollectionViewLayout {
     // Remove and release cells that are no longer visible
     let removedCells = 0;
     for (const key in cellsToRemoveById) {
+      if (revision !== this.visibleCellsRevision) return;
       const cell = cellsToRemoveById[key];
       delete this.cellsByIndex[key];
       if (__SCROLL_JANK_TELEMETRY__) {
@@ -1146,6 +1192,7 @@ export class BaseCollectionViewLayout {
   }
 
   releaseAllCells(recycleFragments = false) {
+    this.visibleCellsRevision++;
     const row = this.row;
     let existingCellCount = 0;
     if (__SCROLL_JANK_TELEMETRY__) {
@@ -1235,7 +1282,9 @@ export class BaseCollectionViewLayout {
     if (__SCROLL_JANK_TELEMETRY__) {
       scrollJankStartMs = scrollJankNow();
     }
+    const revision = this.visibleCellsRevision;
     const cell = this.getCell(index, true);
+    if (revision !== this.visibleCellsRevision) return cell as BaseCell;
     if (cell) {
       if (__SCROLL_JANK_TELEMETRY__) {
         scrollJankLog('configure-cell-start', `layout=base rowIndex=${this.row.index} rowId=${this.row.id} cellIndex=${index} itemId=${content?.id ?? ''} hasExistingItem=${cell.item !== undefined}`);
@@ -1243,6 +1292,7 @@ export class BaseCollectionViewLayout {
       // Bind before showing a newly acquired or retained hidden presentation.
       // Read capabilities afterwards: content/status callbacks may change them.
       cell.setContent(this.row, content);
+      if (revision !== this.visibleCellsRevision) return cell as BaseCell;
       if (cell.supportsFocusPercent === true) {
         this.syncCellFocusPercent(cell);
       } else if (cell.supportsRowFocusPercent === true) {
