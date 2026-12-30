@@ -848,11 +848,12 @@ export class BaseCollectionViewRow<T extends BaseCollectionViewLayout> implement
       ? layout.getHorizontalVirtualPositionForIndex(minimumIndex) + this.xOffset - minimumTargetX
       : this.xOffset - this.getFocusAreaLeft();
     layout.virtualPosition = Math.max(virtualPosition, minVirtualPosition);
-    // Publish the applied value so rendering and downstream focus state use the same offset.
+    // Focus handlers can synchronously append a page and move the RTL origin.
+    // Publish the final offset so this frame cannot undo that adjustment.
+    this.updateFocusTracker(percentToNextItem);
     event.virtualX = layout.virtualPosition;
 
     if (percentToNextItem === 1) {
-      this.updateFocusTracker(1);
       layout.calculateVisibleCells(layout.virtualPosition, this.lastRenderedY, true);
 
       if (!this.isNextItemAtTargetPosition) {
@@ -869,7 +870,6 @@ export class BaseCollectionViewRow<T extends BaseCollectionViewLayout> implement
       return;
     }
 
-    this.updateFocusTracker(percentToNextItem);
     if (!this.isNextItemAtTargetPosition) {
       layout.render(event);
     }

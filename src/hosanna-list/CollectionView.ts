@@ -82,6 +82,8 @@ export type CollectionViewPointerNavigationSource = 'mouseWheel' | 'trackpad';
 export type CollectionViewScrollExtentStrategy = 'hard-stop' | 'overscroll';
 export type CollectionViewPointerFocusIndicatorMode = 'committedFocus' | 'hover' | 'press' | 'hidden';
 
+type RowItemBatch = { count: number; firstShift?: number; removed?: boolean; prepared?: boolean };
+
 type TabSelectionManager = ICollectionViewDSLManager & { selectedRowsByTabGroup?: Map<string, string> };
 type CollectionParent = IHosannaView<ViewState> & { getChildIndex?(child: IHosannaView<ViewState>): number };
 
@@ -1121,7 +1123,7 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
     let newlyInsertedRowIndices: number[] = [];
     let firstAffectedRowIndex = this.rows.length; // Start with max value
 
-    // Process each change
+    const batches = changes.length > 1 ? this.collectItemBatches(changes) : undefined;
     const changeEvent = this.renderChangeEvent;
     for (const change of changes) {
       changeEvent.isLayoutRequiredAfterChange = false;
@@ -1181,7 +1183,9 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
           if (rowIndex !== -1) {
             const row = this.getRowForIndex(rowIndex) as BaseCollectionViewRow<BaseCollectionViewLayout>;
             if (row) {
-              this.reconfigureVariableWidthRowWithNewItemsIfNeeded(row, (change.newData?.items ?? []) as IIdentifiable[]);
+              if (!batches || !this.prepareItemBatch(row, batches)) {
+                this.reconfigureVariableWidthRowWithNewItemsIfNeeded(row, (change.newData?.items ?? []) as IIdentifiable[]);
+              }
               row.prepareForItemsChange?.();
               if (row.isSticky) {
                 changeEvent.position = row.screenYPosition;
@@ -1210,6 +1214,9 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
           if (rowIndex !== -1) {
             const row = this.getRowForIndex(rowIndex) as BaseCollectionViewRow<BaseCollectionViewLayout>;
             if (row) {
+              if ((!batches || !this.prepareItemBatch(row, batches)) && (row as HorizontalRow).isVariableWidth === true) {
+                this.measurePage(row, change.newData?.items as IIdentifiable[], change.newData?.startIndex as number);
+              }
               row.prepareForItemsChange?.();
               changeEvent.position = row.layout.getVerticalCorrectedPositionForItemIndex(0) - this.virtualY + row.screenYPosition;
               this.handleRowHeightChange(row, changeEvent, undefined, change.newData?.wasEmptyBefore ?? false);
@@ -1230,10 +1237,26 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
             const row = this.getRowForIndex(rowIndex) as BaseCollectionViewRow<BaseCollectionViewLayout>;
             if (row) {
               changeEvent.position = row.layout.getVerticalCorrectedPositionForItemIndex(0) - this.virtualY + row.screenYPosition;
+              if ((!batches || !this.prepareItemBatch(row, batches)) && (row as HorizontalRow).isVariableWidth === true) {
+                this.measurePage(row, change.newData as IIdentifiable[]);
+              }
+              row.layout.invalidateLoadingCells?.();
               row.prepareForItemsChange?.();
               this.handleRowHeightChange(row, changeEvent);
               row.render(changeEvent);
 
+              const lastIndex = row.layout.numberOfItems - 1;
+              const willRelayout = needsLayoutInvalidation || changeEvent.isLayoutRequiredAfterChange;
+              if (lastIndex >= 0 && row.focusedIndex > lastIndex) {
+                this.clampFocusAfterRemoval(row, rowIndex, lastIndex, willRelayout);
+              } else if ((row as HorizontalRow).isVariableWidth && !willRelayout && rowIndex === this.focusedIndices[0]
+                && !this.isAnimating && !row.isAnimating && !this.focusedSupplementary && !row.isHidden && lastIndex >= 0) {
+                const index = this.focusedIndices[1];
+                if (this.collectionViewFocusManager.getCurrentTransitionFocusInfo().size[0] !== row.getCellWidthForIndex(index)) {
+                  this.updateFocusedCellXPosition();
+                  this.collectionViewFocusManager.setAndRenderFocusInfo(row.getFocusInfo(index));
+                }
+              }
               if (changeEvent.isLayoutRequiredAfterChange) {
                 needsLayoutInvalidation = true;
                 firstAffectedRowIndex = Math.min(firstAffectedRowIndex, rowIndex);
@@ -1280,12 +1303,13 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
           if (rowIndex !== -1) {
             const row = this.getRowForIndex(rowIndex) as BaseCollectionViewRow<BaseCollectionViewLayout>;
             changeEvent.position = row.layout.getVerticalCorrectedPositionForItemIndex(0) - this.virtualY + row.screenYPosition;
-            this.reconfigureVariableWidthRowWhenRemoveItemsIfNeeded(row, change.newData?.startIndex as number, change.newData?.endIndex as number);
+            if (!batches || !this.prepareItemBatch(row, batches)) {
+              this.reconfigureVariableWidthRowWhenRemoveItemsIfNeeded(row, change.newData?.startIndex as number, change.newData?.endIndex as number);
+            }
             row.prepareForItemsChange?.();
             this.handleRowHeightChange(row, changeEvent);
             row.render(changeEvent);
-            row.jumpToItemIndex(clamp(row.focusedIndex, 0, row.layout.numberOfItems - 1));
-
+            this.clampFocusAfterRemoval(row, rowIndex, row.layout.numberOfItems - 1, needsLayoutInvalidation || changeEvent.isLayoutRequiredAfterChange);
             if (changeEvent.isLayoutRequiredAfterChange) {
               needsLayoutInvalidation = true;
               firstAffectedRowIndex = Math.min(firstAffectedRowIndex, rowIndex);
@@ -1301,7 +1325,9 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
           console.debug(`Processing UpdateItem: rowId=${rowId}, itemIndex=${itemIndex}, newItem=`, newItem);
           if (rowIndex !== -1) {
             const row = this.rows[rowIndex];
-            this.reconfigureVariableWidthRowWhenUpdateItemIfNeeded(row, itemIndex, newItem);
+            if (!batches || !this.prepareItemBatch(row, batches)) {
+              this.reconfigureVariableWidthRowWhenUpdateItemIfNeeded(row, itemIndex, newItem);
+            }
             row.prepareForItemsChange?.();
             changeEvent.position = row.layout.getVerticalCorrectedPositionForItemIndex(0) - this.virtualY + row.screenYPosition;
             this.handleRowHeightChange(row, changeEvent);
@@ -1350,7 +1376,10 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
             // At this point items aren't a part of content, so we need to create a new virtual row data object with the items for calculations
             const virtualContent = { ...row.content, items: items as IIdentifiable[] };
             row.invokeRowCallbacks(RowCallbackType.OnContentReady, virtualContent);
-            if (row.constructor.name === 'HorizontalRow' && (row as HorizontalRow).isVariableWidth) {
+            // A page alone cannot replace the geometry of an existing row. HorizontalRow.mount
+            // measures initial content and AddLoadedItemsToRow sees the committed order.
+            if (row.constructor.name === 'HorizontalRow' && (row as HorizontalRow).isVariableWidth === true
+              && row.horizontalDirectionMultiplier !== -1 && !row.content.items?.length && items.length > 0) {
               (row as HorizontalRow).invokeRowCallbacks(RowCallbackType.OnVariableWidthContentReady, virtualContent);
             }
           }
@@ -1368,6 +1397,59 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
       this.jumpToRow(this.focusedIndices[0], this.focusedIndices[1], true);
     }
     this.validateFocusedSupplementary();
+  }
+
+  private collectItemBatches(changes: IDataSourceChange[]): Map<string, RowItemBatch> {
+    const batches = new Map<string, RowItemBatch>();
+    for (const change of changes) {
+      const kind = change.changeType;
+      const id = change.rowId;
+      if (id === undefined || (kind !== DataSourceChangeType.AddItemsToRow && kind !== DataSourceChangeType.InsertItemsToRow
+        && kind !== DataSourceChangeType.AddLoadedItemsToRow && kind !== DataSourceChangeType.RemoveItemsFromRow
+        && kind !== DataSourceChangeType.UpdateItem)) continue;
+
+      let batch = batches.get(id);
+      if (!batch) {
+        batch = { count: 0 };
+        batches.set(id, batch);
+      }
+      batch.count++;
+      if (kind === DataSourceChangeType.RemoveItemsFromRow || kind === DataSourceChangeType.InsertItemsToRow) {
+        const start = change.newData?.startIndex as number;
+        if (batch.firstShift === undefined || start < batch.firstShift) batch.firstShift = start;
+        if (kind === DataSourceChangeType.RemoveItemsFromRow) batch.removed = true;
+      }
+    }
+    return batches;
+  }
+
+  // Data source callbacks see the final item order, even for the first change in a batch.
+  // Replaying later deltas against those widths would apply some edits twice.
+  private prepareItemBatch(row: BaseCollectionViewRow<BaseCollectionViewLayout>, batches: Map<string, RowItemBatch>): boolean {
+    const batch = batches.get(row.content.id);
+    if (!batch || batch.count < 2) return false;
+    if (!batch.prepared) {
+      batch.prepared = true;
+      if (batch.removed) row.layout.invalidateRemovedCells?.(batch.firstShift ?? 0);
+      if ((row as HorizontalRow).isVariableWidth === true) {
+        row.invokeRowCallbacks(RowCallbackType.OnVariableWidthContentReady, row.content);
+      }
+    }
+    return true;
+  }
+
+  private clampFocusAfterRemoval(row: BaseCollectionViewRow<BaseCollectionViewLayout>, rowIndex: number, lastIndex: number, willRelayout: boolean): void {
+    row.jumpToItemIndex(clamp(row.focusedIndex, 0, lastIndex));
+    if (rowIndex === this.focusedIndices[0] && this.focusedIndices[1] > lastIndex && lastIndex >= 0
+      && !willRelayout && !this.isAnimating && !this.focusedSupplementary && !row.isHidden) {
+      // Without a layout pass the collection still points to the removed item.
+      const index = row.focusedIndex;
+      this.focusedIndices = [rowIndex, index];
+      this.startIndices = [rowIndex, index];
+      this.targetIndices = [rowIndex, index];
+      this.updateFocusedCellXPosition();
+      this.collectionViewFocusManager.setAndRenderFocusInfo(this.getFocusInfo(rowIndex, index));
+    }
   }
 
   private removeRowByIndex(rowIndex: number) {
@@ -5347,6 +5429,19 @@ export class CollectionViewView extends BaseView<CollectionViewState, ISGNGroup>
       this.onInteractionComplete('DSL successfully handled key press');
     }
     return handled;
+  }
+
+  private measurePage(row: BaseCollectionViewRow<BaseCollectionViewLayout>, page?: IIdentifiable[], startIndex?: number): void {
+    if (row.constructor.name !== 'HorizontalRow') return;
+
+    const measured = (row as HorizontalRow).layout.getCellWidths().length;
+    if (measured > 0 && page !== undefined && measured + page.length === row.layout.numberOfItems
+      && (startIndex === undefined || startIndex === measured)) {
+      this.reconfigureVariableWidthRowWithNewItemsIfNeeded(row, page);
+    } else {
+      // Loading cells may have been removed anywhere in the row. Measure the committed order.
+      row.invokeRowCallbacks(RowCallbackType.OnVariableWidthContentReady, row.content);
+    }
   }
 
   private reconfigureVariableWidthRowWithNewItemsIfNeeded(row: IBaseCollectionViewRow, items: IIdentifiable[]): void {

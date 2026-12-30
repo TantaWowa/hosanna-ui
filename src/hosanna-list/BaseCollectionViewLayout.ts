@@ -635,6 +635,22 @@ export class BaseCollectionViewLayout {
     }
   }
 
+  /** Later edits can refer to shifted indices. Only inspect retained cells from the first shift. */
+  invalidateRemovedCells(startIndex: number): void {
+    for (const key in this.cellsByIndex) {
+      const cell = this.cellsByIndex[key];
+      if (cell.index >= startIndex) cell.invalidateContent?.();
+    }
+  }
+
+  invalidateLoadingCells(): void {
+    for (const key in this.cellsByIndex) {
+      const cell = this.cellsByIndex[key];
+      const item = cell.item as ILoadingItem | undefined;
+      if (item !== undefined && item.isLoadingItem === true) cell.invalidateContent?.();
+    }
+  }
+
   /**
    * Gets the rendered cell at the specified index.
    * @param index - The cell index.

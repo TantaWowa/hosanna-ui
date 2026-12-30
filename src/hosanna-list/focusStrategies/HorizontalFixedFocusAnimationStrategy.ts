@@ -6,6 +6,11 @@ export class HorizontalFixedFocusAnimationStrategy extends HorizontalBaseFocusAn
   private localStartItemPosition = 0;
   private localStartIndex = 0;
 
+  shiftVirtualPosition(delta: number): void {
+    this.localStartItemPosition += delta;
+    this.nextItemPosition += delta;
+  }
+
   needsToScrollToTargetItem(targetItemIndex: number): boolean {
     return true;
   }

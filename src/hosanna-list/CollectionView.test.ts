@@ -2138,7 +2138,7 @@ describe('CollectionView Rendering & Visibility', () => {
       expect(setStickyRowSpy).toHaveBeenCalledWith(stickyRow, true);
     });
 
-    it('onDataSourceChanged should handle AddLoadedItemsToRow change for variable width row', () => {
+    it('measures the committed variable-width row when a page replaces loading cells', () => {
       const mockRowCallbacksProvider = {
         getCallbacksForRow: vi.fn().mockReturnValue({
           onVariableWidthContentReady: vi.fn().mockReturnValue({
@@ -2163,7 +2163,10 @@ describe('CollectionView Rendering & Visibility', () => {
       mockRow.isVariableWidth = true;
       mockRow.cellPadding = 10;
       mockRow.layout = mockLayout as any;
-      mockRow.content = { id: 'row0', settings: { isVariableWidth: true } } as any;
+      const items = [{ id: 'item3' }, { id: 'item4' }];
+      mockRow.content = { id: 'row0', settings: { isVariableWidth: true }, items } as any;
+      mockRow.parent = cv;
+      mockRow.invokeRowCallbacks = HorizontalRow.prototype.invokeRowCallbacks;
       mockRow.updateLayoutConstants = vi.fn();
 
       cv['rows'] = [mockRow];
@@ -2180,12 +2183,12 @@ describe('CollectionView Rendering & Visibility', () => {
       const changes = [{
         changeType: DataSourceChangeType.AddLoadedItemsToRow,
         rowId: 'row0',
-        newData: [{ id: 'item3' }, { id: 'item4' }]
+        newData: items
       }];
 
       cv['onDataSourceChanged'](changes);
 
-      // Verify render was called
+      expect(mockLayout.setCellWidthsAndPositions).toHaveBeenCalledWith([120, 180], [0, 130]);
       expect(mockRow.render).toHaveBeenCalled();
     });
 
