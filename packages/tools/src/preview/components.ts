@@ -47,6 +47,7 @@ export function compileComponents(files: Unzipped, compiler: PreviewCompiler) {
     const space = compiler.bind(scripts);
     const spec = {
       base: c.extends,
+      initialFocus: c.getAttributeValue('initialFocus'),
       children: c.children?.children.map(element) ?? [],
       fields:
         c.api?.fields.map(f => ({

@@ -79,8 +79,8 @@ For JavaScript, use a module with top-level code or export a named or default
 main function that accepts a launch object and a canvas. Regular Hosanna
 projects continue to use `hst run browser dev emulator`.
 
-The initial HD subset covers roScreen drawing and input, plus Scene, Group,
-Label and Rectangle. XML components can include inline CDATA and package or
+The HD preview supports roScreen drawing and input, SceneGraph content,
+controls and animation. XML components can include inline CDATA and package or
 relative script paths. Each component instance has its own function bindings,
 m and GetGlobalAA(). The global node is shared across the screen. The same
 function name can appear in separate components. Duplicate names inside one
@@ -96,3 +96,29 @@ of Roku's [KeyEventsExample](https://github.com/rokudev/samples/tree/35f8dcb7a1e
 or the [LabelExample and RectangleExample](https://github.com/rokudev/samples/tree/35f8dcb7a1e0840f950920e7a635e45542c94d01/ux%20components/screen%20elements/renderable%20nodes)
 directories individually. Expect OK to toggle the label in the first sample
 and centered content in the others.
+
+### SceneGraph sample checks
+
+The following checks passed in Edge with unedited packages from
+[Roku UX samples at 35f8dcb7](https://github.com/rokudev/samples/tree/35f8dcb7a1e0840f950920e7a635e45542c94d01/ux%20components).
+To repeat a check, open the sample directory containing `manifest` and run
+`zip -r /tmp/channel.zip .` with a fresh output path. From the project root,
+run `npx hst preview /tmp/channel.zip`. Use a separate archive per example.
+
+| Example directory | Observed behavior |
+| --- | --- |
+| ContentNodeExample | OK advances through 12 titles and returns to the first. |
+| RectangleRotatedExample | A 288 × 512 rectangle sits at screen center. |
+| ZORectanglesExample, PCRectanglesInheritExample | Blue overlaps green above red. Nested offsets and opacity accumulate. |
+| LayoutGroupColorsExample | Seven rows line up with 20 pixels between adjacent swatches. |
+| ButtonExample, ButtonGroupExample | Focus starts on the first button. Down moves from OK to Cancel in the group. |
+| LabelListExample, CheckListExample, RadioButtonListExample | Up and Down stop at each end. OK toggles a check or moves the single radio selection. |
+| TimerExample, EventObserverExample | Text alternates every two or five seconds respectively. The moving label reverses direction. |
+| AnimationColorExample, AnimationV2DExample | Color and position each change and return over five seconds. |
+| AnimationParallelExample, AnimationSequentialExample | Rectangles move together or take turns before the cycle repeats. |
+
+The controls approximate system styling and fit short vertical lists. LayoutGroup
+places its children at construction. Animation supports linear color and 2D
+vector tracks with start, stop and top-level repeat. Named field callbacks run
+in the observing component. Screen close cancels pending updates. These checks
+cover local HD packages and do not establish device timing or pixel parity.

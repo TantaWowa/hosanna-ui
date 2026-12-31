@@ -79,7 +79,7 @@ const browser = await chromium.launch({
   channel: 'msedge',
   env: { ...process.env, HOME: userInfo().homedir },
 });
-async function check(file, contents, verify) {
+async function check(file, contents, verify, controlClock = false) {
   const path = join(dir, file);
   writeFileSync(path, contents);
   const server = await servePreview(path, 0);
@@ -91,6 +91,10 @@ async function check(file, contents, verify) {
     page.on('console', m => (m.type() === 'error' ? errors : logs).push(m.text()));
     page.on('pageerror', e => errors.push(e.message));
     page.on('worker', () => errors.push('Unexpected worker'));
+    if (controlClock) {
+      await page.clock.install({ time: new Date(2026, 0, 1) });
+      await page.clock.pauseAt(new Date(2026, 0, 1, 0, 0, 10));
+    }
     await page.goto('http://127.0.0.1:' + server.address().port + '/?id=Edge');
     await verify(page, logs);
     assert.deepEqual(errors, []);
@@ -100,7 +104,155 @@ async function check(file, contents, verify) {
     server.close();
   }
 }
+function sceneCheck(name, children, script, verify, { initialFocus = '', controlClock = false } = {}) {
+  return check(
+    name + '.zip',
+    zipSync({
+      'source/main.brs': strToU8(source),
+      'components/ScopeScene.xml':
+        strToU8(`<component name="ScopeScene" extends="Scene" initialFocus="${initialFocus}">
+      <script type="text/brightscript"><![CDATA[${script}]]></script>
+      <children>${children}</children>
+    </component>`),
+    }),
+    verify,
+    controlClock
+  );
+}
+
 try {
+  for (const type of ['Button', 'ButtonGroup', 'LabelList', 'CheckList', 'RadioButtonList']) {
+    const button = type === 'Button';
+    const group = type === 'ButtonGroup';
+    const selection = button ? 'selected' : group ? 'buttonSelected' : 'itemSelected';
+    const content =
+      button || group
+        ? ''
+        : '<ContentNode role="content"><ContentNode title="One"/><ContentNode title="Two"/></ContentNode>';
+    await sceneCheck(
+      type,
+      `
+      <${type} id="choices" ${button ? 'text="One"' : ''}>${content}</${type}>`,
+      `
+      sub init()
+        options = m.top.findNode("choices")
+        ${group ? 'options.buttons = ["One","Two"]' : ''}
+        options.observeField("${selection}","selectedItem")
+        m.top.setFocus(true)
+      end sub
+      sub selectedItem(event)
+        if event.getNode() <> "choices" then throw "bad sender"
+        if event.getData() <> ${button ? 'true' : '1'} then throw "bad selection"
+        print "selected item"
+      end sub`,
+      async (page, logs) => {
+        const current = page.locator('[data-focused=true]');
+        await current.waitFor();
+        await page.keyboard.press('ArrowUp');
+        assert.match(await current.innerText(), /One/);
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('ArrowDown');
+        assert.match(await current.innerText(), button ? /One/ : /Two/);
+        for (const checked of [true, false]) {
+          await page.keyboard.press('Enter');
+          if (type === 'CheckList' || type === 'RadioButtonList') {
+            assert.equal(
+              await current.getAttribute('aria-checked'),
+              String(type === 'RadioButtonList' || checked)
+            );
+          }
+        }
+        assert.equal(logs.filter(s => s === 'selected item').length, 2);
+      },
+      { initialFocus: 'choices' }
+    );
+  }
+  await sceneCheck(
+    'events',
+    `
+    <Label id="counter"/>
+    <Timer id="timer" duration="0.1" repeat="true"/>
+    <Rectangle id="shape" width="40" height="40"/>
+    <ParallelAnimation id="motion">
+      <Animation duration="0.2">
+        <Vector2DFieldInterpolator key="[0,1]" keyValue="[[0,0],[60,30]]" fieldToInterp="shape.translation"/>
+      </Animation>
+      <SequentialAnimation>
+        <Animation duration="0.1">
+          <ColorFieldInterpolator key="[0,1]" keyValue="[0x000000ff,0xff0000ff]" fieldToInterp="shape.color"/>
+        </Animation>
+        <Animation duration="0.1">
+          <ColorFieldInterpolator key="[0,1]" keyValue="[0xff0000ff,0x00ff00ff]" fieldToInterp="shape.color"/>
+        </Animation>
+      </SequentialAnimation>
+    </ParallelAnimation>`,
+    `
+    sub init()
+      m.count = 0
+      timer = m.top.findNode("timer")
+      timer.observeField("fire", "tick")
+      timer.control = "start"
+      m.top.findNode("motion").control = "start"
+    end sub
+    sub tick(event)
+      if event.getField() <> "fire" then throw "wrong field"
+      m.count++
+      m.top.findNode("counter").text = m.count.toStr()
+      print "tick"
+    end sub`,
+    async (page, logs) => {
+      await page.locator('#shape').waitFor();
+      const color = () => page.locator('#shape').evaluate(el => getComputedStyle(el).backgroundColor);
+      await page.clock.runFor(96);
+      // Translation runs alongside both color tracks.
+      assert.match(await color(), /^rgb\(2\d\d, 0, 0\)$/);
+      const midway = await page.locator('#shape').boundingBox();
+      assert.ok(midway.x > 24 && midway.x < 32);
+      await page.clock.runFor(64);
+      assert.match(await color(), /^rgb\(1\d\d, 1\d\d, 0\)$/);
+      await page.clock.runFor(176);
+      assert.equal(await page.locator('#counter').innerText(), '3');
+      assert.deepEqual(await page.locator('#shape').boundingBox(), { x: 60, y: 30, width: 40, height: 40 });
+      assert.equal(await color(), 'rgb(0, 255, 0)');
+      await page.keyboard.press('Escape');
+      await page.locator('#counter').waitFor({ state: 'detached' });
+      const ticks = () => logs.filter(s => s === 'tick').length;
+      const last = ticks();
+      await page.clock.runFor(250);
+      assert.ok(last >= 3);
+      assert.equal(ticks(), last);
+    },
+    { controlClock: true }
+  );
+  await sceneCheck(
+    'layout',
+    `
+  <LayoutGroup id="flow" layoutDirection="horiz" itemSpacings="[12]" vertAlignment="center">
+    <Group><Rectangle width="100" height="60"><Rectangle translation="[80,20]" width="50" height="20"/></Rectangle></Group>
+    <Rectangle id="square" width="20" height="20" />
+  </LayoutGroup>
+  <Rectangle id="turned" width="100" height="60" translation="[100,100]" scaleRotateCenter="[50,30]" rotation="1.5707963268"/>
+  <ContentNode id="items"><ContentNode title="one"/><ContentNode title="two"/></ContentNode>
+  <Label id="value"/>`,
+    `
+  sub init()
+    flow = m.top.findNode("flow")
+    items = m.top.findNode("items")
+    if flow.boundingRect().width <> 162 then throw "missing nested overflow"
+    if m.top.findNode("turned").localBoundingRect().width <> 100 then throw "wrong local width"
+    m.top.findNode("value").text = items.getChild(items.getChildCount()-1).title
+  end sub`,
+    async page => {
+      await page.getByText('two', { exact: true }).waitFor();
+      assert.deepEqual(await page.locator('#turned').boundingBox(), {
+        x: 120,
+        y: 80,
+        width: 60,
+        height: 100,
+      });
+      assert.deepEqual(await page.locator('#square').boundingBox(), { x: 142, y: 20, width: 20, height: 20 });
+    }
+  );
   await check(
     'app.zip',
     zipSync(Object.fromEntries(Object.entries(app).map(([key, value]) => [key, strToU8(value)]))),
