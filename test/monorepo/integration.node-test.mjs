@@ -25,7 +25,7 @@ test('website changes select website validation without package or framework wor
   for (const file of [
     'website/package.json', 'website/package-lock.json', 'website/src/pages/index.tsx',
     'website/docs/introduction.md', 'website/static/api/classes/View.html',
-    'website/scripts/diagram-source-revisions.test.mjs', '.github/workflows/website.yml',
+    'website/scripts/diagram-source-revisions.test.mjs', '.github/workflows/website.yml', '.github/workflows/website-build.yml',
   ]) {
     const plan = createPlan([file]);
     assert.equal(plan.website, true, file);
@@ -198,10 +198,16 @@ test('each imported project retains its own package and lock identity', () => {
   }
 });
 
-test('package jobs isolate installations on separate hosted machines and expose a stable result', () => {
+test('package jobs run the same matrix on hosted machines or private Studios and expose a stable result', () => {
   const workflow = fs.readFileSync(path.join(root, '.github/workflows/monorepo-ci.yml'), 'utf8');
-  assert.doesNotMatch(workflow, /self-hosted|secrets\.|pull_request_target|continue-on-error/);
-  assert.match(workflow, /runs-on: ubuntu-latest/);
+  assert.doesNotMatch(workflow, /secrets\.|pull_request_target|continue-on-error/);
+  assert.match(workflow, /runs-on: .*hosanna-member-ci.*ubuntu-latest/);
+  assert.match(workflow, /inputs.source_sha && 'pull_request' \|\| github.event_name/);
+  assert.match(workflow, /BASE_SHA: .*inputs.base_sha/);
+  assert.match(workflow, /HEAD_SHA: .*inputs.source_sha/);
+  assert.doesNotMatch(workflow, /^  pull_request:/m);
+  const checks = fs.readFileSync(path.join(root, '.github/workflows/pr-checks.yml'), 'utf8');
+  assert.match(checks, /uses: \.\/\.github\/workflows\/monorepo-ci.yml/);
   assert.match(workflow, /matrix: \$\{\{ fromJSON\(needs\.plan\.outputs\.matrix\) \}\}/);
   assert.match(workflow, /needs\.plan\.outputs\.packages == 'true'/);
   assert.match(workflow, /name: package-\$\{\{ matrix\.id \}\}/);
@@ -226,7 +232,7 @@ test('only tools starter checks install root packaging dependencies, without lif
 });
 
 test('framework checks and source releases build the imported toolchain', () => {
-  for (const file of ['ci.yml', 'framework-regressions.yml', 'nightly.yml', 'release.yml']) {
+  for (const file of ['pr-checks.yml', 'framework-regressions.yml', 'nightly.yml', 'release.yml']) {
     assert.match(fs.readFileSync(path.join(root, '.github/workflows', file), 'utf8'), /run: npm run monorepo:bootstrap/, file);
   }
   const vitest = fs.readFileSync(path.join(root, 'vitest.config.ts'), 'utf8');

@@ -21,7 +21,10 @@ test('parallel self-hosted runners and their four shards receive disjoint valid 
   ];
   for (const runnerName of runnerNames) {
     const baseEnvironment = createCiTestPortEnvironment(runnerName);
-    assert.deepEqual(Object.keys(baseEnvironment), expectedNames);
+    assert.deepEqual(Object.keys(baseEnvironment), [...expectedNames, 'PERF_WEB_PORT']);
+    const performance = Number(baseEnvironment.PERF_WEB_PORT);
+    assert.ok(performance > 0 && performance < 65_536 && !allocated.has(performance));
+    allocated.add(performance);
     for (let shardNumber = 1; shardNumber <= 4; shardNumber += 1) {
       const environment = createShardEnvironment(baseEnvironment, shardNumber);
       for (const name of expectedNames) {
@@ -60,7 +63,7 @@ test('the dedicated device runner stays below the macOS ephemeral port range', (
 test('CI port output can be appended directly to GITHUB_ENV', () => {
   const environment = createCiTestPortEnvironment('ms3');
   const output = formatCiTestPortEnvironment(environment);
-  assert.equal(output.split('\n').length, expectedNames.length);
+  assert.equal(output.split('\n').length, expectedNames.length + 1);
   for (const name of expectedNames) {
     assert.match(output, new RegExp(`^${name}=\\d+$`, 'm'));
   }

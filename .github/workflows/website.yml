@@ -2,6 +2,7 @@ name: Website
 
 on:
   pull_request:
+    branches-ignore: [main]
   push:
     branches: [main]
   workflow_dispatch:
@@ -42,47 +43,10 @@ jobs:
   build:
     needs: scope
     if: needs.scope.outputs.website == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: website
-    env:
-      HOSANNA_DOCS_URL: https://tantawowa.github.io
-      HOSANNA_DOCS_BASE_URL: /hosanna-ui/
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            website/package-lock.json
-      - name: Prepare framework types for API documentation
-        working-directory: .
-        run: |
-          npm ci --no-audit --no-fund
-          npm run generate
-      - name: Install website dependencies
-        run: npm ci --no-audit --no-fund
-      - name: Generate API reference from this revision
-        run: npm run api:generate
-      - name: Validate website
-        run: |
-          npm run lint
-          npm run typecheck
-          npm run docs:validate
-      - name: Build public website artifact
-        run: npm run build
-      - name: Upload Pages artifact
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: website/build
+    uses: ./.github/workflows/website-build.yml
+    with:
+      source_sha: ${{ github.sha }}
+      pages: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
 
   deploy:
     needs: build

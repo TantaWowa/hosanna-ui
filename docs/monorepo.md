@@ -72,11 +72,13 @@ and lint changes reach tools checks. Release previews use declared published
 dependencies to verify the package can be distributed independently.
 
 Framework CI uses bootstrap before validation. Package CI selects changed
-packages and their affected consumers, with independent hosted jobs and a stable
+packages and their affected consumers, with independent jobs and a stable
 aggregate result. Package docs and tests validate their owner without running
-dependent package suites. Root CI plans before installing: isolated extensions,
-docs and package tests skip framework installation, tests and self-hosted jobs.
-Lint/API production changes retain framework checks; tools runtime changes select
+dependent package suites. Root CI plans before installing dependencies.
+Isolated extensions, docs and package tests skip framework installation and tests.
+[Member PR routing](publishing-access.md#pull-request-runner-access) runs selected
+checks on private Mac Studios and keeps external PRs on GitHub-hosted runners.
+Lint/API production changes retain framework checks. Tools runtime changes select
 their relevant Roku/browser regressions. Performance setup runs only when the
 existing Web planner or configured HST project rules select it, and skipped
 revisions still clear any previous performance-review requirement. The framework

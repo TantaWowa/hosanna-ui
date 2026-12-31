@@ -1,0 +1,248 @@
+name: PR checks
+on:
+  workflow_call:
+    inputs:
+      source_sha: { required: true, type: string }
+      base_sha: { required: true, type: string }
+      fast: { default: false, type: boolean }
+    outputs:
+      full-suite-matched:
+        value: ${{ jobs.web-performance.outputs.full-suite-matched }}
+
+permissions:
+  contents: read
+
+jobs:
+  scope:
+    runs-on: ${{ fromJSON(github.repository == 'TantaWowa/hosanna-ui-private' && '["self-hosted","mac-studio","hosanna-member-ci"]' || '["ubuntu-latest"]') }}
+    timeout-minutes: 3
+    outputs:
+      framework_build: ${{ steps.scope.outputs.framework_build }}
+      framework_regressions: ${{ steps.scope.outputs.framework_regressions }}
+      web_performance: ${{ steps.scope.outputs.web_performance }}
+      website: ${{ steps.scope.outputs.website }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository == 'TantaWowa/hosanna-ui-private' && 'TantaWowa/hosanna-ui' || github.repository }}
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Reject committed proof artifacts
+        if: github.repository == 'TantaWowa/hosanna-ui-private'
+        run: python3 scripts/check-proof-artifacts.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+      - name: Select validation scope before installation
+        id: scope
+        env:
+          BASE_SHA: ${{ inputs.base_sha }}
+          HEAD_SHA: ${{ inputs.source_sha }}
+        run: node scripts/monorepo.mjs plan --root --base="$BASE_SHA" --head="$HEAD_SHA"
+
+  build:
+    needs: scope
+    runs-on: ${{ fromJSON(github.repository == 'TantaWowa/hosanna-ui-private' && '["self-hosted","mac-studio","hosanna-member-ci"]' || '["ubuntu-latest"]') }}
+    timeout-minutes: ${{ inputs.fast && 12 || 15 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository == 'TantaWowa/hosanna-ui-private' && 'TantaWowa/hosanna-ui' || github.repository }}
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: ${{ github.repository == 'TantaWowa/hosanna-ui' && 'npm' || '' }}
+      - name: Isolate Studio storage and ports
+        if: runner.environment == 'self-hosted'
+        shell: bash
+        run: |
+          {
+            echo "TMPDIR=$RUNNER_TEMP"
+            echo "HSC_CACHE_DIR=$RUNNER_TEMP/hsc-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$GITHUB_JOB"
+            node test/rigs/runner/allocate-ci-ports.mjs "$RUNNER_NAME"
+          } >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        if: needs.scope.outputs.framework_build == 'true'
+        run: npm ci --no-audit --no-fund --cache ~/.npm
+        env:
+          NODE_OPTIONS: '--max-old-space-size=4096'
+
+      - name: Build and link the candidate monorepo toolchain
+        if: needs.scope.outputs.framework_build == 'true'
+        run: npm run monorepo:bootstrap
+
+      - name: Run strict SDK consumer smoke test
+        if: needs.scope.outputs.framework_build == 'true'
+        run: npm run test:strict-sdk-consumer
+
+      - name: Run linter
+        if: needs.scope.outputs.framework_build == 'true'
+        run: npm run lint
+
+      - name: Run tests
+        if: needs.scope.outputs.framework_build == 'true'
+        run: npm test
+        env:
+          HOSANNA_TEST_WORKERS: '2'
+
+  framework-regressions:
+    name: Framework regressions
+    permissions:
+      contents: read
+    needs: scope
+    uses: ./.github/workflows/framework-regressions.yml
+    with:
+      full: false
+      fast: ${{ inputs.fast }}
+      selected: ${{ needs.scope.outputs.framework_regressions == 'true' }}
+      base_sha: ${{ inputs.base_sha }}
+      head_sha: ${{ inputs.source_sha }}
+
+  web-performance:
+    name: Web performance
+    needs: scope
+    runs-on: ${{ fromJSON(github.repository == 'TantaWowa/hosanna-ui-private' && '["self-hosted","mac-studio","hosanna-member-ci"]' || '["ubuntu-latest"]') }}
+    timeout-minutes: ${{ inputs.fast && 12 || 15 }}
+    outputs:
+      full-suite-matched: ${{ steps.actions.outputs.matched }}
+    env:
+      PERF_HEAD_SHA: ${{ inputs.source_sha }}
+      PERF_BASE_SHA: ${{ inputs.base_sha }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository == 'TantaWowa/hosanna-ui-private' && 'TantaWowa/hosanna-ui' || github.repository }}
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: ${{ github.repository == 'TantaWowa/hosanna-ui' && 'npm' || '' }}
+      - name: Isolate Studio storage and ports
+        if: runner.environment == 'self-hosted'
+        shell: bash
+        run: |
+          {
+            echo "TMPDIR=$RUNNER_TEMP"
+            echo "HSC_CACHE_DIR=$RUNNER_TEMP/hsc-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$GITHUB_JOB"
+            node test/rigs/runner/allocate-ci-ports.mjs "$RUNNER_NAME"
+          } >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        if: needs.scope.outputs.web_performance == 'true'
+        run: npm ci --no-audit --no-fund --cache ~/.npm
+        env:
+          NODE_OPTIONS: '--max-old-space-size=4096'
+
+      - name: Build and link the candidate monorepo toolchain
+        if: needs.scope.outputs.web_performance == 'true'
+        run: npm run monorepo:bootstrap
+
+      - name: Select project actions
+        id: actions
+        if: needs.scope.outputs.web_performance == 'true'
+        run: npx hst ci:project-actions --base="$PERF_BASE_SHA" --head="$PERF_HEAD_SHA"
+
+      - name: Select Web performance work
+        id: performance
+        env:
+          FULL_SUITE_MATCHED: ${{ steps.actions.outputs.matched || 'false' }}
+        run: node scripts/framework-regression-plan.mjs --web-performance --base="$PERF_BASE_SHA" --head="$PERF_HEAD_SHA" --project-actions-matched="$FULL_SUITE_MATCHED" --github-output
+
+      - name: Initialize performance summary
+        env:
+          PERFORMANCE_MODE: ${{ steps.performance.outputs.mode }}
+          MATCHED_RULES: ${{ steps.actions.outputs.matched_rules }}
+        run: |
+          if [[ "$PERFORMANCE_MODE" == "project-actions" ]]; then
+            {
+              echo "# ⚠️ CollectionView performance review required"
+              echo
+              echo "A successful check means the benchmark produced valid measurements. It does **not** mean every performance difference is acceptable."
+              echo
+              echo "- **Suite:** cv-vertical-longpress-fixed"
+              echo "- **Reason:** Matched project rules: $MATCHED_RULES"
+              echo "- **Baseline:** \`$PERF_BASE_SHA\`"
+              echo "- **Candidate:** \`$PERF_HEAD_SHA\`"
+              echo
+              echo "> Review the comparison reports below before merging."
+            } >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$PERFORMANCE_MODE" == "minimum" ]]; then
+            {
+              echo "# CollectionView performance smoke comparison"
+              echo
+              echo "No full-suite performance rule matched. Human performance acknowledgment is **not required** for this change."
+              echo
+              echo "- **Suite:** Minimum Web smoke comparison"
+              echo "- **Reason:** Web runtime or benchmark inputs changed without a full-suite rule match"
+              echo "- **Baseline:** \`$PERF_BASE_SHA\`"
+              echo "- **Candidate:** \`$PERF_HEAD_SHA\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            {
+              echo "# Web performance comparison skipped"
+              echo
+              echo "No Web runtime or benchmark inputs changed and no project performance rule matched."
+              echo "Human performance acknowledgment is **not required** for this change."
+              echo
+              echo "- **Baseline:** \`$PERF_BASE_SHA\`"
+              echo "- **Candidate:** \`$PERF_HEAD_SHA\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Install benchmark browser
+        if: steps.performance.outputs.matched == 'true'
+        timeout-minutes: 10
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.tool_cache }}/playwright
+        run: |
+          mkdir -p "$PLAYWRIGHT_BROWSERS_PATH"
+          ls -ld "$PLAYWRIGHT_BROWSERS_PATH"
+          df -h "$PLAYWRIGHT_BROWSERS_PATH"
+          npx playwright install --with-deps --only-shell chromium
+
+      - name: Run minimum Web performance comparison
+        if: steps.performance.outputs.mode == 'minimum'
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.tool_cache }}/playwright
+        run: npm run perf:web -- --scenario=cv-vertical-longpress-fixed --baseline-ref="$PERF_BASE_SHA"
+
+      - name: Run matched project actions
+        if: steps.performance.outputs.mode == 'project-actions'
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.tool_cache }}/playwright
+        run: npx hst ci:project-actions --base="$PERF_BASE_SHA" --head="$PERF_HEAD_SHA" --run
+
+      - name: Mark results for human review
+        if: steps.actions.outputs.matched == 'true' && success()
+        run: echo "::warning title=Performance review required::Performance measurements completed successfully. Review the workflow summary before merging."
+
+      - name: Upload Web performance results
+        if: always() && steps.performance.outputs.matched == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-performance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: test-results/performance/*.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  packages:
+    needs: scope
+    uses: ./.github/workflows/monorepo-ci.yml
+    with:
+      source_sha: ${{ inputs.source_sha }}
+      base_sha: ${{ inputs.base_sha }}
+
+  website:
+    needs: scope
+    if: needs.scope.outputs.website == 'true'
+    uses: ./.github/workflows/website-build.yml
+    with:
+      source_sha: ${{ inputs.source_sha }}

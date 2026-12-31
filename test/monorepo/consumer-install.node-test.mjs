@@ -18,7 +18,7 @@ function write(file, value) {
 }
 
 function fixture(t) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hosanna consumer packages '));
+  const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'hosanna consumer packages '));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const script = path.join(root, 'scripts/monorepo.mjs');
   write(script, fs.readFileSync(new URL('../../scripts/monorepo.mjs', import.meta.url)));
