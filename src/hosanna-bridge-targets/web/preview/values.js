@@ -67,7 +67,7 @@ function method(o, key, ...args) {
   if (name === 'waitmessage' && componentType(o) === 'roMessagePort') return wait(a, o);
   if (componentType(o)) return invokeComponent(o, name, args);
   if (Object.hasOwn(o, name) && typeof o[name] === 'function') return o[name](...args);
-  if (isList(o) && ['push', 'pop', 'shift', 'unshift', 'reverse'].includes(name)) return o[name](...args);
+  if (isList(o) && ['push', 'pop', 'shift', 'unshift', 'reverse', 'slice'].includes(name)) return o[name](...args);
 
   switch (name) {
     case 'setmodecasesensitive':

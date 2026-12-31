@@ -120,6 +120,22 @@ try {
       assert.ok(logs.includes('closed'));
     }
   );
+  await check(
+    'array.brs',
+    `sub Main()
+  original = [{ value: 1 }, { value: 2 }]
+  duplicate = original.slice()
+  duplicate.pop()
+  duplicate[0].value = 9
+  if original.count() = 2 and duplicate.count() = 1 and original[0].value = 9
+    print "shallow copy"
+  end if
+end sub`,
+    async (page, logs) => {
+      await page.waitForLoadState('networkidle');
+      assert.ok(logs.includes('shallow copy'), await page.locator('output').textContent());
+    }
+  );
   await check('module.js', 'export function main(args,canvas){canvas.title=args.id}', async page => {
     assert.equal(await page.locator('canvas').getAttribute('title'), 'Edge');
   });
