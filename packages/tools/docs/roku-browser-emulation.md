@@ -116,6 +116,17 @@ run `npx hst preview /tmp/channel.zip`. Use a separate archive per example.
 | TimerExample, EventObserverExample | Text alternates every two or five seconds respectively. The moving label reverses direction. |
 | AnimationColorExample, AnimationV2DExample | Color and position each change and return over five seconds. |
 | AnimationParallelExample, AnimationSequentialExample | Rectangles move together or take turns before the cycle repeats. |
+| KeyboardExample, MiniKeyboardExample | Use the arrows and Enter to type. Press `*` to change case. |
+| PinPadExample | Enter six digits. The pad masks them and ignores a seventh. |
+| TextEditBoxExample | The focused field shows its hint. |
+| DialogExample | Press Enter, then `*` to dismiss. Enter opens the dialog again. |
+| KeyboardDialogExample, PinDialogExample | Enter opens the dialog. Arrows move focus, Enter selects and Escape returns to the scene. |
+| ProgressDialogExample | Enter shows the spinner. The sample timer closes it after three seconds. |
+
+The preview uses the emulator's Roku keyboard layout for both keyboard sizes.
+It masks PINs immediately. Dialog support covers these remote input and dismissal
+paths. Custom dialog buttons, voice input and device keyboard preferences are
+outside this subset.
 
 The controls approximate system styling and fit short vertical lists. LayoutGroup
 places its children at construction. Animation supports linear color and 2D

@@ -49,6 +49,7 @@ export async function previewFiles(input: string) {
     // Package assets come from the ZIP. There is no Vite project asset glob here.
     banner: js ? undefined : { js: 'import.meta.glob=()=>({});' },
     write: false,
+    outfile: 'app.js',
     bundle: true,
     format: 'esm',
     metafile: true,
@@ -58,27 +59,30 @@ export async function previewFiles(input: string) {
     tsconfigRaw: { compilerOptions: { experimentalDecorators: true, useDefineForClassFields: false } },
   });
   const assets = zipSync(
-    Object.fromEntries(
-      Object.entries(files).filter(([path]) => !path.endsWith('/') && !/\.(?:brs|xml)$/i.test(path))
-    ),
+    Object.fromEntries(Object.entries(files).filter(([path]) => !path.endsWith('/') && !/\.(?:brs|xml)$/i.test(path))),
     { level: 0 }
   );
+  const code = bundle.outputFiles.find(file => file.path.endsWith('.js'))!;
+  const css = bundle.outputFiles.find(file => file.path.endsWith('.css'));
   const html = `<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><title>Hosanna UI Roku preview</title>
+${css ? '<link rel="stylesheet" href="/app.css">' : ''}
 <style>body{margin:0;background:black;color:white}canvas{display:block;width:min(100vw,177.7778vh);margin:auto}output{position:absolute;left:1em;top:1em;font:20px monospace;white-space:pre-wrap}</style>
 <canvas width="1280" height="720"></canvas><output></output><script type="module" src="/app.js"></script>`;
+  const routes = new Map<string, [string, string | Uint8Array]>([
+    ...(js ? [] : ['Regular', 'Bold']).map((weight): [string, [string, Uint8Array]] => {
+      const path = '/assets/fonts/NotoSans_Condensed-' + weight + '.ttf';
+      return [path, ['font/ttf', readFileSync(join(src, 'hosanna-bridge-targets/web', path))]];
+    }),
+    ['/', ['text/html', html]],
+    ['/app.js', ['text/javascript', code.contents]],
+    ['/assets.zip', ['application/zip', assets]],
+  ]);
+  if (css) routes.set('/app.css', ['text/css', css.contents]);
   return {
     scripts: Object.keys(files).filter(k => /\.brs$/i.test(k)).length,
     functions: compiler.functions,
     inputs: Object.keys(bundle.metafile.inputs),
-    routes: new Map<string, [string, string | Uint8Array]>([
-      ...(js ? [] : ['Regular', 'Bold']).map((weight): [string, [string, Uint8Array]] => {
-        const path = '/assets/fonts/NotoSans_Condensed-' + weight + '.ttf';
-        return [path, ['font/ttf', readFileSync(join(src, 'hosanna-bridge-targets/web', path))]];
-      }),
-      ['/', ['text/html', html]],
-      ['/app.js', ['text/javascript', bundle.outputFiles[0].contents]],
-      ['/assets.zip', ['application/zip', assets]],
-    ]),
+    routes,
   };
 }
 
@@ -95,7 +99,7 @@ export async function servePreview(input: string, port: number) {
       'Cache-Control': 'no-store',
       'Cross-Origin-Resource-Policy': 'same-origin',
       'Content-Security-Policy':
-        "default-src 'self'; img-src 'self' blob: data:; media-src blob:; style-src 'unsafe-inline'; frame-ancestors 'none'",
+        "default-src 'self'; img-src 'self' blob: data:; media-src blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
     });
     res.end(route[1]);
   });

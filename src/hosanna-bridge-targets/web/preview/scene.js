@@ -7,11 +7,22 @@ import { WebSGContentNode } from '../sg/WebSGContentNode';
 import { WebNodeFieldObserverManager } from '../sg/WebNodeFieldObserverManager';
 import { motionTypes, motionClock } from './motion.js';
 import { WebSGChoice } from './choices';
+import { WebSGEntry } from './entry';
+import { WebPreviewDialog } from './dialog';
+import { WebSGTextEditBox } from '../sg/WebSGTextEditBox';
 import { bounds, layout } from './geometry.js';
 import { aa, ro } from './values.js';
 
 const types = {
   ...motionTypes,
+  keyboard: WebSGEntry,
+  minikeyboard: WebSGEntry,
+  pinpad: WebSGEntry,
+  texteditbox: WebSGTextEditBox,
+  dialog: WebPreviewDialog,
+  progressdialog: WebPreviewDialog,
+  pindialog: WebPreviewDialog,
+  keyboarddialog: WebPreviewDialog,
   button: WebSGChoice,
   buttongroup: WebSGChoice,
   labellist: WebSGChoice,
@@ -46,6 +57,10 @@ const fields = [
   'wrap',
   'numLines',
   'maxLines',
+  'hintText',
+  'maxTextLength',
+  'cursorPosition',
+  'active',
 ];
 const keys = {
   Enter: 'OK',
@@ -89,7 +104,7 @@ export function sceneGraph(canvas, components, environment, bytes) {
     },
   });
   const nodes = new WeakMap();
-  let focused, activeCall, background;
+  let focused, activeCall, background, modal;
   const clock = motionClock();
   const stage = document.createElement('div');
   stage.style.cssText =
@@ -101,6 +116,31 @@ export function sceneGraph(canvas, components, environment, bytes) {
   canvas.replaceWith(stage);
   window.addEventListener('resize', resize);
   resize();
+
+  // A dialog owns remote input until it closes. Keep the previous target so
+  // closing a dialog doesn't restart the scene's initialFocus chain.
+  function showDialog(next) {
+    const current = modal;
+    const record = nodes.get(next);
+    if (next && !(record?.view instanceof WebPreviewDialog)) throw Error('Expected a Dialog node');
+    if (record === current) return;
+    if (current) {
+      modal = undefined;
+      current.view.hide();
+      focused?.top.setfocus(false);
+      current.restore?.top.setfocus(true);
+      current.restore = undefined;
+    }
+    if (record) {
+      modal = record;
+      record.restore = focused;
+      const uri = next.backgrounduri;
+      record.view.show(stage, uri ? bytes(uri) : undefined);
+      (record.input ?? next).setfocus(true);
+    }
+    // An observer may immediately show another dialog.
+    if (current) current.top.wasclosed = true;
+  }
 
   function node(name, attributes = {}, parent, children = []) {
     const type = name.toLowerCase();
@@ -192,19 +232,45 @@ export function sceneGraph(canvas, components, environment, bytes) {
       set(obj, key, value) {
         const changed = obj[key] !== value;
         obj[key] = value;
-        if (changed || ['fire', 'selected', 'itemselected', 'buttonselected'].includes(key)) {
+        if (changed || ['fire', 'selected', 'itemselected', 'buttonselected', 'wasclosed'].includes(key)) {
           observers.notifyChange(key, value);
         }
-        if (view instanceof WebSGChoice) view.refresh(key);
+        if (view instanceof WebSGChoice || view instanceof WebSGEntry || view instanceof WebPreviewDialog)
+          view.refresh(key);
+        if (base === 'scene' && key === 'dialog') showDialog(value);
+        if (view instanceof WebPreviewDialog) {
+          if (key === 'close' && modal === state) showDialog(undefined);
+          if (state.input && (key === 'pin' || key === 'text')) state.input[key] = value;
+        }
         return true;
       },
     });
     state.root = component ? top : parent?.root;
     if (Object.hasOwn(motionTypes, base)) clock.bind(top, state.root);
-    if (view instanceof WebSGChoice) view.bind(top);
+    if (view instanceof WebSGChoice || view instanceof WebSGEntry) view.bind(top);
+    if (view instanceof WebSGTextEditBox) {
+      view.width = 500;
+      view.height = 60;
+      view.backgroundColor = '#1e112dff';
+      view.div.classList.add('hs-text-edit');
+      view.div.addEventListener('input', () => observers.notifyChange('text', view.text));
+    }
     nodes.set(top, state);
     nodes.set(view, state);
     state.top = scope.top = top;
+    state.observers = observers;
+    if (view instanceof WebPreviewDialog) {
+      const kind = base === 'keyboarddialog' ? 'keyboard' : base === 'pindialog' ? 'pinpad' : undefined;
+      if (kind) {
+        const key = kind === 'keyboard' ? 'text' : 'pin';
+        state.input = target[kind] = node(kind);
+        target[key] = '';
+        nodes.get(state.input).observers.observeField(key, event => {
+          if (top[key] !== event.getData()) top[key] = event.getData();
+        });
+      }
+      view.bind(top, nodes.get(state.input)?.view);
+    }
     for (const field of fields) {
       if (!(field in view)) continue;
       Object.defineProperty(top, field.toLowerCase(), {
@@ -271,13 +337,29 @@ export function sceneGraph(canvas, components, environment, bytes) {
 
   function screen() {
     let scene, port;
+    const intercepted = new Set();
     function key(event) {
+      if (focused?.view instanceof WebSGTextEditBox && event.key !== 'Escape') return;
       const action = keys[event.key];
+      const pressed = event.type === 'keydown';
+      if (!pressed && intercepted.delete(event.key)) {
+        event.preventDefault();
+        return;
+      }
+      if (modal) {
+        event.preventDefault();
+        if (pressed) {
+          intercepted.add(event.key);
+          if (action === 'back' || (action === 'options' && modal.top.optionsdialog)) showDialog(undefined);
+          else if (modal.input) nodes.get(modal.input).view.handleKey(action);
+        }
+        return;
+      }
       if (!action) return;
       for (let target = focused ?? nodes.get(scene); target; target = target.parent) {
-        const pressed = event.type === 'keydown';
         if (
-          (pressed && target.view instanceof WebSGChoice && target.view.handleKey(action)) ||
+          (pressed && (target.view instanceof WebSGChoice || target.view instanceof WebSGEntry) &&
+            target.view.handleKey(action)) ||
           target.call('onKeyEvent', action, pressed)
         ) {
           event.preventDefault();
@@ -287,10 +369,12 @@ export function sceneGraph(canvas, components, environment, bytes) {
       if (action === 'back' && event.type === 'keydown') close();
     }
     function close() {
-      window.removeEventListener('keydown', key);
-      window.removeEventListener('keyup', key);
+      window.removeEventListener('keydown', key, true);
+      window.removeEventListener('keyup', key, true);
       window.removeEventListener('resize', resize);
       clock.close();
+      modal?.view.hide();
+      modal = undefined;
       if (background) URL.revokeObjectURL(background);
       stage.remove();
       port?.pushMessage({ [ro]: 'roSGScreenEvent', isscreenclosed: () => true });
@@ -305,8 +389,8 @@ export function sceneGraph(canvas, components, environment, bytes) {
       close,
       show() {
         stage.style.opacity = '1';
-        window.addEventListener('keydown', key);
-        window.addEventListener('keyup', key);
+        window.addEventListener('keydown', key, true);
+        window.addEventListener('keyup', key, true);
       },
     });
   }
