@@ -55,6 +55,10 @@ export class WebRoScreen extends WebBrsComponent {
     return this.messagePort;
   }
 
+  getDrawContext(): CanvasRenderingContext2D {
+    return this.backBuffer.getContext('2d')!;
+  }
+
   SwapBuffers(): void {
     this.visibleContext.drawImage(this.backBuffer, 0, 0);
   }

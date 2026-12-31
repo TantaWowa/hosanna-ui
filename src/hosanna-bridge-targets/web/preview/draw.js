@@ -1,0 +1,263 @@
+import { WebRoScreen } from '@hs-src/hosanna-bridge-targets/web/brs/WebRoScreen';
+import { WebRoBitmap } from '@hs-src/hosanna-bridge-targets/web/brs/WebRoBitmap';
+import { WebRoRegion } from '@hs-src/hosanna-bridge-targets/web/brs/WebRoRegion';
+import { WebRoCompositor } from '@hs-src/hosanna-bridge-targets/web/brs/WebRoCompositor';
+import { WebRoSprite } from '@hs-src/hosanna-bridge-targets/web/brs/WebRoSprite';
+import { WebRoFont } from '@hs-src/hosanna-bridge-targets/web/brs/WebRoFont';
+import { WebRoMessagePort } from '@hs-src/hosanna-bridge-targets/web/brs/WebRoMessagePort';
+
+export { WebRoBitmap, WebRoRegion, WebRoScreen, WebRoCompositor, WebRoFont, WebRoMessagePort };
+import { VirtualBrsComponent } from '../brs/VirtualBrsComponent';
+import { WebRoUniversalControlEvent } from '../brs/WebRoUniversalControlEvent';
+
+// Keep the emulator's native prototypes intact. Only BRS calls use these aliases.
+const methods = new Map();
+for (const cls of [
+  WebRoScreen,
+  WebRoBitmap,
+  WebRoRegion,
+  WebRoCompositor,
+  WebRoSprite,
+  WebRoFont,
+  WebRoMessagePort,
+  WebRoUniversalControlEvent,
+]) {
+  const table = Object.create(null);
+  for (let proto = cls.prototype; proto !== Object.prototype; proto = Object.getPrototypeOf(proto)) {
+    for (const key of Object.getOwnPropertyNames(proto)) {
+      const fn = Object.getOwnPropertyDescriptor(proto, key).value;
+      if (/^[A-Z]/.test(key) && typeof fn === 'function') table[key.toLowerCase()] ??= fn;
+    }
+  }
+  methods.set(cls, table);
+}
+export function invokeComponent(object, name, args) {
+  const fn = methods.get(object.constructor)?.[name];
+  if (!fn) throw Error('Unsupported ' + object.type + '.' + name);
+  return fn.apply(object, args) ?? undefined;
+}
+export function componentType(x) {
+  return x instanceof VirtualBrsComponent ? x.type : undefined;
+}
+const reg = methods.get(WebRoRegion);
+Object.assign(reg, {
+  getbitmap: WebRoRegion.prototype.getBitmap,
+  getx() {
+    return this.getSourceRect().x;
+  },
+  gety() {
+    return this.getSourceRect().y;
+  },
+  getpretranslationx() {
+    return this.GetPretranslation().x;
+  },
+  getpretranslationy() {
+    return this.GetPretranslation().y;
+  },
+  setscalemode(n) {
+    this.smooth = n;
+  },
+  getscalemode() {
+    return this.smooth ?? 0;
+  },
+  setalphaenable(v) {
+    this.alpha = v;
+  },
+  getalphaenable() {
+    return this.alpha ?? false;
+  },
+  finish() {},
+});
+function surface(dest) {
+  return dest instanceof WebRoRegion ? dest.getBitmap() : dest;
+}
+function context(dest) {
+  const target = surface(dest);
+  return target instanceof WebRoScreen ? target.getDrawContext() : target.getCanvas().getContext('2d');
+}
+function clip(dest, ctx) {
+  if (dest instanceof WebRoRegion) {
+    const { sx, sy, sw, sh } = dest.getDrawSource();
+    ctx.translate(sx, sy);
+    ctx.beginPath();
+    ctx.rect(0, 0, sw, sh);
+    ctx.clip();
+  }
+}
+const css = c =>
+  'rgba(' + (c >>> 24) + ',' + ((c >>> 16) & 255) + ',' + ((c >>> 8) & 255) + ',' + (c & 255) / 255 + ')';
+// Keep limited variants for immutable textures. A dynamic bitmap may be
+// reused as scratch space, so any write to it invalidates all its regions.
+const versions = new WeakMap();
+function touch(target) {
+  const bmp = surface(target);
+  if (bmp instanceof WebRoBitmap) versions.set(bmp, (versions.get(bmp) ?? 0) + 1);
+}
+const tintCache = new WeakMap();
+const raw = new WeakMap();
+function pixels(image) {
+  let rgba = raw.get(image);
+  if (!rgba) {
+    const c = new OffscreenCanvas(image.width, image.height).getContext('2d', { willReadFrequently: true });
+    c.drawImage(image, 0, 0);
+    rgba = c.getImageData(0, 0, image.width, image.height).data;
+    raw.set(image, rgba);
+  }
+  return rgba;
+}
+function multiplyRegion(buf, s, rgb) {
+  const source = pixels(s.image);
+  const context = buf.getContext('2d', { willReadFrequently: true });
+  const result = context.createImageData(s.sw, s.sh);
+  const out = result.data;
+  const r = (rgb >>> 24) / 255,
+    g = ((rgb >>> 16) & 255) / 255,
+    b = ((rgb >>> 8) & 255) / 255;
+  for (let y = 0, j = 0; y < s.sh; y++) {
+    let i = ((s.sy + y) * s.image.width + s.sx) * 4;
+    for (let x = 0; x < s.sw; x++, i += 4, j += 4) {
+      out[j] = source[i] * r;
+      out[j + 1] = source[i + 1] * g;
+      out[j + 2] = source[i + 2] * b;
+      out[j + 3] = source[i + 3];
+    }
+  }
+  context.putImageData(result, 0, 0);
+  return buf;
+}
+function tinted(source, s, rgb) {
+  const bmp = surface(source),
+    version = versions.get(bmp) ?? 0;
+  let data = tintCache.get(s.image);
+  if (!data) {
+    data = new Map();
+    tintCache.set(s.image, data);
+  }
+  const key = [s.sx, s.sy, s.sw, s.sh, rgb].join(':');
+  let item = data.get(key);
+  if (item?.version === version) return item.buf;
+  if (!item) {
+    const buf = new OffscreenCanvas(s.sw, s.sh);
+    if (data.size >= Math.min(512, Math.max(3, Math.floor(2000000 / (s.sw * s.sh)))))
+      data.delete(data.keys().next().value);
+    item = { buf };
+    data.set(key, item);
+  }
+  item.version = version;
+  const buf = item.buf;
+
+  if (s.image instanceof ImageBitmap) return multiplyRegion(buf, s, rgb);
+  const c = buf.getContext('2d');
+  c.globalCompositeOperation = 'copy';
+  c.drawImage(s.image, s.sx, s.sy, s.sw, s.sh, 0, 0, s.sw, s.sh);
+  c.globalCompositeOperation = 'multiply';
+  c.fillStyle = css(rgb);
+  c.fillRect(0, 0, s.sw, s.sh);
+  c.globalCompositeOperation = 'destination-in';
+  c.drawImage(s.image, s.sx, s.sy, s.sw, s.sh, 0, 0, s.sw, s.sh);
+  return buf;
+}
+function transform(x, y, theta, xs, ys, source, color = -1) {
+  if (!source || !xs || !ys) return false;
+  const s = source.getDrawSource();
+  if (!s.sw || !s.sh) return false;
+  touch(this);
+  const ctx = context(this);
+  const dx = Math.trunc(x),
+    dy = Math.trunc(y),
+    alpha = (color & 255) / 255;
+  const white = color >>> 8 === 0xffffff;
+  if (!theta && white && alpha === 1 && !(this instanceof WebRoRegion)) {
+    ctx.imageSmoothingEnabled = !!source.smooth;
+    return this.DrawScaledObject(dx, dy, xs, ys, source);
+  }
+  ctx.save();
+  clip(this, ctx);
+  ctx.translate(dx, dy);
+  if (theta) ctx.rotate((-theta * Math.PI) / 180);
+  ctx.scale(xs, ys);
+  const bx = s.dx || 0,
+    by = s.dy || 0;
+  ctx.imageSmoothingEnabled = !!source.smooth;
+  if (!(this instanceof WebRoRegion ? this.alpha : this.GetAlphaEnable())) ctx.clearRect(bx, by, s.sw, s.sh);
+  ctx.globalAlpha = alpha;
+  if (white) ctx.drawImage(s.image, s.sx, s.sy, s.sw, s.sh, bx, by, s.sw, s.sh);
+  else {
+    ctx.drawImage(tinted(source, s, color | 255), bx, by);
+  }
+  ctx.restore();
+  return true;
+}
+for (const p of [methods.get(WebRoBitmap), reg, methods.get(WebRoScreen)])
+  Object.assign(p, {
+    drawtransformedobject: transform,
+    drawrotatedobject(x, y, t, s, c) {
+      return transform.call(this, x, y, t, 1, 1, s, c);
+    },
+    drawobject(x, y, s, c) {
+      return transform.call(this, x, y, 0, 1, 1, s, c);
+    },
+    drawscaledobject(x, y, xs, ys, s, c) {
+      return transform.call(this, x, y, 0, xs, ys, s, c);
+    },
+    drawline(x, y, u, v, color) {
+      touch(this);
+      const ctx = context(this);
+      ctx.save();
+      clip(this, ctx);
+      ctx.strokeStyle = css(color);
+      ctx.beginPath();
+      ctx.moveTo(Math.trunc(x) + 0.5, Math.trunc(y) + 0.5);
+      ctx.lineTo(Math.trunc(u) + 0.5, Math.trunc(v) + 0.5);
+      ctx.stroke();
+      ctx.restore();
+      return true;
+    },
+    drawrect(x, y, w, h, c) {
+      touch(this);
+      if (!(this instanceof WebRoRegion))
+        return this.DrawRect(Math.trunc(x), Math.trunc(y), Math.trunc(w), Math.trunc(h), c);
+      const ctx = context(this);
+      ctx.save();
+      clip(this, ctx);
+      if (!this.alpha) ctx.clearRect(x, y, w, h);
+      ctx.fillStyle = css(c);
+      ctx.fillRect(x, y, w, h);
+      ctx.restore();
+      return true;
+    },
+  });
+reg.clear = function (c = 0) {
+  touch(this);
+  const ctx = context(this),
+    s = this.getDrawSource();
+  ctx.clearRect(s.sx, s.sy, s.sw, s.sh);
+  if (c & 255) {
+    ctx.fillStyle = css(c);
+    ctx.fillRect(s.sx, s.sy, s.sw, s.sh);
+  }
+};
+reg.drawtext = function (...args) {
+  touch(this);
+  const ctx = context(this);
+  ctx.save();
+  clip(this, ctx);
+  this.getBitmap().DrawText(...args);
+  ctx.restore();
+  return true;
+};
+Object.assign(methods.get(WebRoUniversalControlEvent), {
+  getchar: () => 0,
+  getremoteid: () => 'IR:0',
+});
+methods.get(WebRoScreen).swapbuffers = function* () {
+  yield this;
+};
+methods.get(WebRoBitmap).clear = function (...args) {
+  touch(this);
+  return this.Clear(...args);
+};
+methods.get(WebRoBitmap).drawtext = function (...args) {
+  touch(this);
+  return this.DrawText(...args);
+};

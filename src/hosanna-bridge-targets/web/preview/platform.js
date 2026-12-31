@@ -1,0 +1,211 @@
+import { WebRoAudioResource } from '@hs-src/hosanna-bridge-targets/web/brs/WebRoAudioResource';
+import { unzipSync, strFromU8 } from 'fflate';
+import {
+  WebRoScreen,
+  WebRoBitmap,
+  WebRoCompositor,
+  WebRoRegion,
+  WebRoMessagePort,
+  WebRoFont,
+} from './draw.js';
+import { sceneGraph } from './scene.js';
+import { runtime, ro } from './values.js';
+const noop = () => {},
+  yes = () => true,
+  no = () => false;
+export async function platform(canvas, components) {
+  const zip = unzipSync(new Uint8Array(await (await fetch('/assets.zip')).arrayBuffer()));
+  const paths = Object.keys(zip).filter(k => !k.endsWith('/'));
+  const resolve = p => p.replace(/^pkg:\/*/i, '').replaceAll('/./', '/');
+  const bytes = p => zip[resolve(p)];
+  const text = p => (bytes(p) ? strFromU8(bytes(p)) : '');
+  const listing = (dir, pat = '.*') =>
+    paths
+      .filter(p => p.startsWith(resolve(dir)))
+      .map(p => p.slice(resolve(dir).length).replace(/^\//, ''))
+      .filter(p => new RegExp(pat, 'i').test(p));
+  const fonts = new Map();
+  const fontKey = name => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const ready = new Set();
+  await Promise.all(
+    paths.map(async p => {
+      const data = zip[p];
+      if (/\.(jpg|webp|png|jpeg)$/i.test(p)) {
+        const im = await createImageBitmap(new Blob([data]));
+        WebRoBitmap.setPreloadedImage(p, im, im.width, im.height);
+        ready.add(p);
+      }
+      if (p.endsWith('.ttf')) {
+        const family = p.split('/').pop().split('.')[0];
+        const f = new FontFace(family, data);
+        fonts.set(fontKey(family), family);
+        document.fonts.add(await f.load());
+      }
+    })
+  );
+  const device = {
+    getuiresolution: () => ({ width: 1280, height: 720, name: 'HD' }),
+    getmodel: () => '4850X',
+    getgraphicsplatform: () => 'opengl',
+    hasfeature: k => k === 'simulation_engine',
+    getdisplayaspectratio: () => '16:9',
+    getrandomuuid: () => crypto.randomUUID(),
+    ismulticontrollerssupported: yes,
+    getipaddrs: () => ({}),
+    getmodeldisplayname: () => 'Ultra',
+  };
+  const registry = section => {
+    const key = k => 'hosanna:' + location.pathname + ':' + section + ':' + k;
+    return {
+      exists: k => localStorage.getItem(key(k)) !== null,
+      read: k => localStorage.getItem(key(k)) ?? '',
+      write(k, v) {
+        localStorage.setItem(key(k), v);
+        return true;
+      },
+      delete(k) {
+        localStorage.removeItem(key(k));
+        return true;
+      },
+      flush: yes,
+    };
+  };
+  let graph;
+  function make(t, a, b, c, d, e) {
+    const obj = methods => Object.assign(Object.create(null), { [ro]: t }, methods);
+    switch (t.toLowerCase()) {
+      case 'rosgscreen':
+      case 'rosgnode':
+        graph ??= sceneGraph(canvas, components, environment, bytes);
+        return t.toLowerCase() === 'rosgscreen' ? graph.screen() : graph.node(a);
+      case 'ropath':
+        return obj({
+          split: () => ({
+            extension: a.slice(a.lastIndexOf('.')),
+            parent: a.slice(0, a.lastIndexOf('/') + 1),
+            filename: a.split('/').pop(),
+          }),
+        });
+      case 'robitmap': {
+        if (typeof a === 'string') {
+          const p = resolve(a);
+          if (!ready.has(p)) {
+            console.warn('missing bitmap', p);
+            return;
+          }
+          return new WebRoBitmap(p);
+        }
+        if (!a.width || !a.height || a.width > 8192 || a.height > 8192) return;
+        return new WebRoBitmap({
+          width: Math.trunc(a.width),
+          height: Math.trunc(a.height),
+          AlphaEnable: !!a.alphaenable,
+        });
+      }
+      case 'roregion':
+        return a ? new WebRoRegion(a, Math.trunc(b), Math.trunc(c), Math.trunc(d), Math.trunc(e)) : undefined;
+      case 'roscreen':
+        return b === 0 ? new WebRoBitmap({ width: 1, height: 1 }) : new WebRoScreen(b, c, canvas);
+      case 'rocompositor':
+        return new WebRoCompositor();
+      case 'rofontregistry':
+        return obj({
+          register: yes,
+          getfont: (name, ...args) =>
+            new WebRoFont(fonts.get(fontKey(name)) ?? fonts.get(fontKey(name) + 'bold') ?? name, ...args),
+          getdefaultfont: (...args) => new WebRoFont('Arial', ...args),
+        });
+      case 'romessageport':
+        return new WebRoMessagePort();
+      case 'rotexturemanager':
+        return undefined;
+      case 'roassociativearray':
+        return Object.create(null);
+      case 'roarray':
+        return [];
+      case 'rotimespan': {
+        let time = performance.now();
+        return obj({
+          mark() {
+            time = performance.now();
+          },
+          totalmilliseconds: () => Math.floor(performance.now() - time),
+          totalseconds: () => Math.floor((performance.now() - time) / 1000),
+        });
+      }
+      case 'roremoteinfo':
+        return obj({ hasfeature: no });
+      case 'rodeviceinfo':
+        return obj(device);
+      case 'rofilesystem':
+        return obj({
+          exists: p => !!bytes(p),
+          findrecurse: listing,
+          getdirectorylisting: listing,
+          stat: p => (bytes(p) ? { size: bytes(p).length, type: 'file' } : undefined),
+        });
+      case 'roregex': {
+        const re = new RegExp(a, b?.replace('g', '') || '');
+        return obj({
+          ismatch: s => re.test(s),
+          match: s => Array.from(s.match(re) ?? []),
+          matchall: s => Array.from(s.matchAll(new RegExp(re, 'g' + re.flags)), m => Array.from(m)),
+          split: s => s.split(re),
+          replace: (s, v) => s.replace(re, v),
+          replaceall: (s, v) => s.replaceAll(new RegExp(re, 'g' + re.flags), v),
+        });
+      }
+      case 'roinput':
+        return obj({ setmessageport: noop });
+      case 'roregistrysection':
+        return obj(registry(a));
+      case 'roaudioplayer':
+        return obj({
+          setmessageport: noop,
+          setcertificatesfile: noop,
+          initclientcertificates: noop,
+          stop: noop,
+        });
+      case 'roaudioresource': {
+        const data = bytes(a);
+        if (!data) throw Error('Missing sound ' + a);
+        const sound = new WebRoAudioResource(URL.createObjectURL(new Blob([data], { type: 'audio/wav' })), 2);
+        return obj({
+          maxsimulstreams: () => sound.MaxSimulStreams(),
+          trigger: (volume = 100, channel = 0) =>
+            sound.Trigger(Math.max(0, Math.min(1, volume / 100)), channel),
+          istriggered: () => sound.IsPlaying(),
+          stop: () => sound.Stop(),
+        });
+      }
+      case 'rostreamsocket':
+        return obj({ setmessageport: noop, setaddress: noop, notifyreadable: noop, listen: no, eok: no });
+      case 'rosocketaddress':
+        return obj({ setport: noop });
+      case 'rourltransfer':
+        return obj({ seturl: noop, asyncpostfromstring: no });
+      case 'robytearray': {
+        const arr = [];
+        Object.assign(arr, {
+          [ro]: 'roByteArray',
+          readfile(p, start = 0, n) {
+            const src = bytes(p);
+            if (!src) return false;
+            for (const x of src.subarray(start, n ? start + n : undefined)) arr.push(x);
+            return true;
+          },
+          fromasciistring(s) {
+            for (const x of new TextEncoder().encode(s)) arr.push(x);
+          },
+          toasciistring: () => strFromU8(Uint8Array.from(arr)),
+          tohexstring: () => arr.map(v => v.toString(16).padStart(2, '0')).join(''),
+        });
+        return arr;
+      }
+      default:
+        throw Error('Unsupported platform object ' + t);
+    }
+  }
+  const environment = runtime(make, text, listing);
+  return environment;
+}

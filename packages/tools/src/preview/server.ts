@@ -1,0 +1,110 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { build } from 'esbuild';
+import { strFromU8, unzipSync, zipSync } from 'fflate';
+import { compileComponents } from './components';
+import { PreviewCompiler } from './compiler';
+
+function sdkSource() {
+  const entry = 'hosanna-bridge-targets/web/preview/start.js';
+  for (const root of ['.', 'hosanna-ui', 'node_modules/@tantawowa/hosanna-ui']) {
+    const src = resolve(root, 'src');
+    if (existsSync(join(src, entry))) return src;
+  }
+  const installed = dirname(
+    require.resolve('@tantawowa/hosanna-ui/package.json', { paths: [process.cwd()] })
+  );
+  return join(installed, 'src');
+}
+
+export async function previewFiles(input: string) {
+  const js = /\.m?js$/i.test(input);
+  const src = js ? undefined : sdkSource();
+  const files = js
+    ? {}
+    : /\.brs$/i.test(input)
+      ? { 'source/main.brs': readFileSync(input) }
+      : unzipSync(readFileSync(input));
+  const scripts = Object.entries(files)
+    .filter(([path]) => /^source\/.*\.brs$/i.test(path))
+    .map(([path, data]) => ({ path, source: strFromU8(data) }));
+  const compiler = new PreviewCompiler();
+  const program = compiler.bind(scripts);
+  const components = compileComponents(files, compiler);
+  if (!js && !program.names.has('main')) throw Error('Expected Main in source/*.brs in ' + basename(input));
+  const entry = js
+    ? `import * as app from ${JSON.stringify(resolve(input))};
+   const exports={...app}; const main=exports.main??exports.default;
+   if(typeof main==="function") await main(Object.fromEntries(new URLSearchParams(location.search)),document.querySelector("canvas"));`
+    : `import {start} from "@hs-src/hosanna-bridge-targets/web/preview/start.js";
+   ${compiler.code}
+   start({bind:${program.code},components:${components.code}}).catch(error=>{
+     document.querySelector("output").textContent=error.message;
+     console.error(error);
+   });`;
+  const bundle = await build({
+    stdin: { contents: entry, resolveDir: process.cwd() },
+    // Package assets come from the ZIP. There is no Vite project asset glob here.
+    banner: js ? undefined : { js: 'import.meta.glob=()=>({});' },
+    write: false,
+    bundle: true,
+    format: 'esm',
+    metafile: true,
+
+    alias: src ? { '@hs-src': src } : undefined,
+    define: { __ROKU__: 'false', __DEV__: 'true', __PROD__: 'false', __TELEMETRY__: 'false' },
+    tsconfigRaw: { compilerOptions: { experimentalDecorators: true, useDefineForClassFields: false } },
+  });
+  const assets = zipSync(
+    Object.fromEntries(
+      Object.entries(files).filter(([path]) => !path.endsWith('/') && !/\.(?:brs|xml)$/i.test(path))
+    ),
+    { level: 0 }
+  );
+  const html = `<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><title>Hosanna UI Roku preview</title>
+<style>body{margin:0;background:black;color:white}canvas{display:block;width:min(100vw,177.7778vh);margin:auto}output{position:absolute;left:1em;top:1em;font:20px monospace;white-space:pre-wrap}</style>
+<canvas width="1280" height="720"></canvas><output></output><script type="module" src="/app.js"></script>`;
+  return {
+    scripts: Object.keys(files).filter(k => /\.brs$/i.test(k)).length,
+    functions: compiler.functions,
+    inputs: Object.keys(bundle.metafile.inputs),
+    routes: new Map<string, [string, string | Uint8Array]>([
+      ...(js ? [] : ['Regular', 'Bold']).map((weight): [string, [string, Uint8Array]] => {
+        const path = '/assets/fonts/NotoSans_Condensed-' + weight + '.ttf';
+        return [path, ['font/ttf', readFileSync(join(src, 'hosanna-bridge-targets/web', path))]];
+      }),
+      ['/', ['text/html', html]],
+      ['/app.js', ['text/javascript', bundle.outputFiles[0].contents]],
+      ['/assets.zip', ['application/zip', assets]],
+    ]),
+  };
+}
+
+export async function servePreview(input: string, port: number) {
+  const preview = await previewFiles(input);
+  const server = createServer((req, res) => {
+    const route = preview.routes.get(req.url.split('?')[0]);
+    if (!route || req.headers.host !== '127.0.0.1:' + req.socket.localPort) {
+      res.writeHead(404).end();
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': route[0],
+      'Cache-Control': 'no-store',
+      'Cross-Origin-Resource-Policy': 'same-origin',
+      'Content-Security-Policy':
+        "default-src 'self'; img-src 'self' blob: data:; media-src blob:; style-src 'unsafe-inline'; frame-ancestors 'none'",
+    });
+    res.end(route[1]);
+  });
+  server.listen(port, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  if (typeof address === 'object')
+    console.log(
+      `Hosanna preview http://127.0.0.1:${address.port}/ (${preview.scripts} BRS files, ${preview.functions} functions)`
+    );
+  return server;
+}
