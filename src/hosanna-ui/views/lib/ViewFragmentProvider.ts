@@ -15,6 +15,7 @@ import { SystemMessageLevel } from '@hs-src/hosanna-bridge-lib/ISystemMessageMan
 import { isComputedReference, substituteComputedReferences } from '@hs-src/hosanna-ui/lib/FragmentComputed';
 import { getCompiledShapeKey } from '@hs-src/hosanna-ui/lib/shapes/ShapeLoader';
 import type { CompiledShapeRoku } from '@hs-src/hosanna-ui/lib/shapes/ShapeTypes';
+import type { ICompiledConstraintPlan, IConstraintRule } from './AppConfig';
 import { compileConstraintPlan } from '@hs-src/hosanna-ui/lib/FragmentConstraintPlan';
 import { compileStaticAndDynamicPlans, splitConstraintsByComputedUsage } from '@hs-src/hosanna-ui/lib/FragmentConstraintRuleSplit';
 import { HosannaAppUtils } from '@hs-src/hosanna-ui/lib/HosannaAppUtils';
@@ -267,6 +268,17 @@ export class ViewFragmentProvider implements IViewFragmentProvider {
     };
   } = {};
 
+  // Adjacent cells usually share a style. Keep only the latest plans so that
+  // scrolling through many styles cannot retain every compiled rule set.
+  private lastConstraintPlans?: {
+    styleKey: string;
+    generation: number;
+    rules: IConstraintRule[];
+    full: ICompiledConstraintPlan;
+    staticPlan?: ICompiledConstraintPlan;
+    dynamicPlan?: ICompiledConstraintPlan;
+  };
+
   /** Style registry for resolving fragment styles. */
   @inject({ eager: true }) private appConfig!: AppConfig;
 
@@ -497,7 +509,7 @@ export class ViewFragmentProvider implements IViewFragmentProvider {
       const missingCellStyle = this.appConfig.get<IFragmentStyle>('cells.missingCell');
       if (missingCellStyle) {
         HosannaAppUtils.sendSystemMessage(SystemMessageLevel.Warn, `Unknown fragment style: ${styleKey}`);
-        const frag = this.createFragmentWithStyleJson('cells.missingCell', missingCellStyle);
+        const frag = this.createFragmentWithStyleJson('cells.missingCell', missingCellStyle, true);
         this.registerFragmentInUse(frag);
         if (__SCROLL_JANK_TELEMETRY__) {
           scrollJankLog('fragment-create-acquire', `styleKey=${styleKey} fallbackStyleKey=cells.missingCell fragmentId=${frag.id} viewId=${scrollJankNodeId(frag.view)} availableBefore=${availableBefore}`);
@@ -508,7 +520,7 @@ export class ViewFragmentProvider implements IViewFragmentProvider {
         throw new Error(`Fragment Style not found: ${styleKey}`);
       }
     }
-    const created = this.createFragmentWithStyleJson(styleKey, styleJson);
+    const created = this.createFragmentWithStyleJson(styleKey, styleJson, true);
     this.registerFragmentInUse(created);
     if (__SCROLL_JANK_TELEMETRY__) {
       scrollJankLog('fragment-create-acquire', `styleKey=${styleKey} fragmentId=${created.id} viewId=${scrollJankNodeId(created.view)} availableBefore=${availableBefore}`);
@@ -776,19 +788,38 @@ export class ViewFragmentProvider implements IViewFragmentProvider {
       ) {
         break;
       }
-      const fragment = this.createFragmentWithStyleJson(styleKey, styleJson);
+      const fragment = this.createFragmentWithStyleJson(styleKey, styleJson, true);
       this.availableFragmentsavailableFragmentsById[styleKey].push(fragment);
       this.totalIdleCount++;
     }
+  }
+
+  private getConstraintPlans(styleKey: string, generation: number, rules: IConstraintRule[]) {
+    const cached = this.lastConstraintPlans;
+    // AppConfig may evict a derived style and resolve new inherited rules
+    // without changing its generation.
+    if (generation > 0 && cached && cached.generation === generation && cached.styleKey === styleKey && cached.rules === rules) {
+      return cached;
+    }
+
+    const full = compileConstraintPlan(rules);
+    const split = splitConstraintsByComputedUsage(rules);
+    const plans = compileStaticAndDynamicPlans(split.staticRules, split.dynamicRules);
+    const compiled = { styleKey, generation, rules, full, staticPlan: plans.staticPlan, dynamicPlan: plans.dynamicPlan };
+    if (generation > 0) {
+      this.lastConstraintPlans = compiled;
+    }
+    return compiled;
   }
 
   /**
    * Creates a fragment from a style JSON definition.
    * @param styleKey The style key.
    * @param styleJson The style JSON.
+   * @param fromAppConfig Only resolved styles can share plans. Direct JSON can reuse a key with different rules.
    * @returns The created view fragment.
    */
-  createFragmentWithStyleJson(styleKey: string, styleJson: IFragmentStyle): IViewFragment {
+  createFragmentWithStyleJson(styleKey: string, styleJson: IFragmentStyle, fromAppConfig = false): IViewFragment {
     let scrollJankStartMs = 0;
     if (__SCROLL_JANK_TELEMETRY__) {
       scrollJankStartMs = scrollJankNow();
@@ -967,12 +998,10 @@ export class ViewFragmentProvider implements IViewFragmentProvider {
         }
       }
 
-      const constraintsForCompile = fragment.dataMap.constraints;
-      if (constraintsForCompile?.length) {
+      if (constraints?.length) {
+        const plans = this.getConstraintPlans(styleKey, fromAppConfig ? resolvedStyleGeneration : 0, constraints);
         const viewFragment = fragment as unknown as IViewFragment;
-        viewFragment.compiledConstraintPlan = compileConstraintPlan(constraintsForCompile);
-        const split = splitConstraintsByComputedUsage(constraintsForCompile);
-        const plans = compileStaticAndDynamicPlans(split.staticRules, split.dynamicRules);
+        viewFragment.compiledConstraintPlan = plans.full;
         viewFragment.compiledStaticConstraintPlan = plans.staticPlan;
         viewFragment.compiledDynamicConstraintPlan = plans.dynamicPlan;
       }
@@ -1266,7 +1295,7 @@ export class ViewFragmentProvider implements IViewFragmentProvider {
     return evictedFragments;
   }
 
-  /** Drains all idle pooled fragments and clears compiled binding-id metadata. */
+  /** Drains all idle pooled fragments and clears compiled style metadata. */
   clear(): number {
     let evicted = 0;
     for (const styleKey in this.availableFragmentsavailableFragmentsById) {
@@ -1281,6 +1310,7 @@ export class ViewFragmentProvider implements IViewFragmentProvider {
       this.availableFragmentsavailableFragmentsById[styleKey] = [];
     }
     this.dataMapBindingIdsByStyleKey = {};
+    this.lastConstraintPlans = undefined;
     this.totalIdleCount = 0;
     return evicted;
   }
