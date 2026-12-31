@@ -7,11 +7,12 @@ declare global {
 global.hs_resolveAsyncFunctionPointer = vi.fn((ptr: any) => {
   return typeof ptr === 'function' ? ptr : () => { };
 }) as typeof globalThis.hs_resolveAsyncFunctionPointer;
-import { IFragmentStyle, AppConfig, ViewFragmentCallbackType, ISpecificViewFragmentCallbackHandler } from './AppConfig';
+import { IFragmentStyle, IViewFragment, AppConfig, ViewFragmentCallbackType, ISpecificViewFragmentCallbackHandler } from './AppConfig';
 import { ViewFragmentProvider } from './ViewFragmentProvider';
 import { ViewStatus } from '../../hosanna-api';
 import { ISGNFont, ISGNGroup } from '@hs-src/hosanna-bridge-targets/common/sg-api';
 import { IBaseCollectionViewRow, RowState, ICollectionViewDataSourceRow, CollectionViewRowFocusStrategy, ICollectionViewHeaderSettings, ICollectionViewFocusSettings } from '@hs-src/hosanna-list/CollectionViewAPI';
+import { applyFragmentConstraints, applyStaticAndDynamicFragmentConstraints } from '../../lib/FragmentConstraints';
 import { applyDataMap } from '../../lib/FragmentUtils';
 import { prepareUITestEnv } from '../../lib/test-utils';
 import { FontManager } from '@hs-src/hosanna-bridge-lib/FontManager';
@@ -171,6 +172,108 @@ describe('ViewFragmentProvider Tests', () => {
 
   afterEach(() => {
     (globalThis as typeof globalThis & { __ROKU__?: boolean }).__ROKU__ = undefined;
+  });
+
+  describe('compiled constraint plans', () => {
+    function card(margin: number) {
+      return {
+        $supportsDataMap: true,
+        views: { base: [{ id: 'panel', subType: 'Rectangle' }], normal: {} },
+        _dataMap: {
+          view: {}, data: {}, fn: {},
+          constraints: [
+            { viewId: 'panel', property: 'width', fn: 'fillX', args: ['cell', 'left', 'cell', 'right', 0, margin] },
+            { viewId: 'panel', property: 'height', fn: 'fillY', args: ['cell', 'top', 'cell', 'bottom', 0, 'computed.pad'] },
+          ],
+        },
+      };
+    }
+
+    function withPanel(fragment: IViewFragment): IViewFragment {
+      // The Group mock retains the child definition. SceneGraph instantiates a node per fragment.
+      const panel = { ...fragment.viewsById.panel };
+      fragment.viewsById.panel = panel;
+      if (fragment.dataMapViewsById) fragment.dataMapViewsById.panel = panel;
+      panel.update = fields => Object.assign(panel, fields);
+      return fragment;
+    }
+
+    it('reuses full and split plans while evaluating each card with its own size and computed values', () => {
+      appConfig.setConfig({ card: card(10) });
+      const first = withPanel(viewProvider.getViewFragmentByStyleKey('card'));
+      const second = withPanel(viewProvider.getViewFragmentByStyleKey('card'));
+      expect(first.compiledConstraintPlan).toBeDefined();
+      expect(first.compiledStaticConstraintPlan).toBeDefined();
+      expect(first.compiledDynamicConstraintPlan).toBeDefined();
+      expect(second.compiledConstraintPlan).toBe(first.compiledConstraintPlan);
+      expect(second.compiledStaticConstraintPlan).toBe(first.compiledStaticConstraintPlan);
+      expect(second.compiledDynamicConstraintPlan).toBe(first.compiledDynamicConstraintPlan);
+
+      applyFragmentConstraints(first, { cellWidth: 180, cellHeight: 80, computed: { pad: 4 } });
+      applyStaticAndDynamicFragmentConstraints(second, { cellWidth: 240, cellHeight: 120, computed: { pad: 16 } }, {});
+      expect(first.viewsById.panel).toMatchObject({ width: 170, height: 76 });
+      expect(second.viewsById.panel).toMatchObject({ width: 230, height: 104 });
+    });
+
+    it('recompiles after targeted style invalidation without changing an active fragment', () => {
+      appConfig.setConfig({ card: card(10) });
+      const before = withPanel(viewProvider.getViewFragmentByStyleKey('card'));
+      appConfig.updateBranch('card', card(50), { merge: false });
+      const after = withPanel(viewProvider.getViewFragmentByStyleKey('card'));
+      const context = { cellWidth: 240, cellHeight: 100, computed: { pad: 8 } };
+      applyStaticAndDynamicFragmentConstraints(after, context, {});
+      applyFragmentConstraints(before, context);
+      expect(after.viewsById.panel).toMatchObject({ width: 190 });
+      expect(before.viewsById.panel).toMatchObject({ width: 230 });
+    });
+
+    it('rebuilds inherited plans after the resolved style is evicted without a generation change', () => {
+      appConfig.setConfig({ base: card(10), child: { $extends: 'base' } });
+      const first = viewProvider.getViewFragmentByStyleKey('child');
+      appConfig.updateBranch('base', card(50), { merge: false });
+      appConfig.clear();
+      const next = withPanel(viewProvider.getViewFragmentByStyleKey('child'));
+      expect(next.resolvedStyleGeneration).toBe(first.resolvedStyleGeneration);
+      applyFragmentConstraints(next, { cellWidth: 200, cellHeight: 100, computed: { pad: 4 } });
+      expect(next.viewsById.panel).toMatchObject({ width: 150, height: 96 });
+    });
+
+    it('shares static-only plans during precreation without retaining a previous dynamic plan', () => {
+      const fixed = card(12);
+      fixed._dataMap.constraints.pop();
+      appConfig.setConfig({ mixed: card(10), fixed });
+      const mixed = viewProvider.getViewFragmentByStyleKey('mixed');
+      viewProvider.createViewFragmentsWithStyleKey('fixed', 2);
+      const first = viewProvider.getViewFragmentByStyleKey('fixed');
+      const second = viewProvider.getViewFragmentByStyleKey('fixed');
+      expect(first.compiledStaticConstraintPlan).toBeDefined();
+      expect(first.compiledStaticConstraintPlan).not.toBe(mixed.compiledStaticConstraintPlan);
+      expect(second.compiledStaticConstraintPlan).toBe(first.compiledStaticConstraintPlan);
+      expect(second.compiledDynamicConstraintPlan).toBeUndefined();
+    });
+
+    it('keeps direct JSON out of the resolved-style cache even for the same key', () => {
+      appConfig.setConfig({ card: card(10) });
+      const first = withPanel(viewProvider.getViewFragmentByStyleKey('card'));
+      const direct = withPanel(viewProvider.createFragmentWithStyleJson('card', card(30)));
+      applyFragmentConstraints(direct, { cellWidth: 210, cellHeight: 100, computed: { pad: 10 } });
+      expect(direct.viewsById.panel).toMatchObject({ width: 180 });
+      expect(viewProvider.getViewFragmentByStyleKey('card').compiledConstraintPlan).toBe(first.compiledConstraintPlan);
+    });
+
+    it('clears cached plans with the provider and never reuses them for an empty data map', () => {
+      appConfig.setConfig({ card: card(10) });
+      const first = withPanel(viewProvider.getViewFragmentByStyleKey('card'));
+      viewProvider.clear();
+      const fresh = withPanel(viewProvider.getViewFragmentByStyleKey('card'));
+      expect(fresh.compiledConstraintPlan).toBeDefined();
+      expect(fresh.compiledConstraintPlan).not.toBe(first.compiledConstraintPlan);
+      appConfig.setConfig({ card: { views: card(10).views, _dataMap: { view: {}, data: {}, fn: {} } } });
+      const empty = withPanel(viewProvider.getViewFragmentByStyleKey('card'));
+      expect(empty.compiledConstraintPlan).toBeUndefined();
+      expect(empty.compiledStaticConstraintPlan).toBeUndefined();
+      expect(empty.compiledDynamicConstraintPlan).toBeUndefined();
+    });
   });
 
   it('restores a pending static logo after a caption-only update during system suspend', () => {
