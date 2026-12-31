@@ -1,0 +1,53 @@
+import { describe, it, expect } from 'vitest';
+import { strToU8 } from 'fflate';
+import { PreviewCompiler } from './compiler';
+import { compileComponents } from './components';
+
+describe('SceneGraph script spaces', () => {
+  const component = (name: string, initial: number) =>
+    strToU8(`<component name="${name}" extends="Group">
+ <script type="text/brightscript" uri="pkg:/components/shared.brs"/>
+ <script type="text/brightscript"><![CDATA[
+ sub init()
+   m.value = ${initial}
+ end sub
+ ]]></script>
+ </component>`);
+  it('shares compiled code while resolving calls within the owning component', () => {
+    const compiler = new PreviewCompiler();
+    const output = compileComponents(
+      {
+        'components/one.xml': component('One', 1),
+        'components/two.xml': component('Two', 2),
+        'components/shared.brs': strToU8('sub reset()\n init()\nend sub'),
+      },
+      compiler
+    );
+    expect(compiler.functions).toBe(3);
+    const components = new Function('"use strict";' + compiler.code + '\nreturn ' + output.code)();
+    const states = [{}, {}, {}];
+    for (const [index, component] of [components.one, components.two, components.one].entries()) {
+      const { reset } = component.bind({
+        global: states[index],
+        set: (o, k, v) => (o[k] = v),
+        *result(x) {
+          return yield* x;
+        },
+      });
+      reset().next();
+    }
+    expect(states).toEqual([{ value: 1 }, { value: 2 }, { value: 1 }]);
+  });
+  it('identifies missing script imports and duplicate names', () => {
+    const compiler = new PreviewCompiler();
+    expect(() => compileComponents({ 'components/a.xml': component('A', 1) }, compiler)).toThrow(
+      'components/a.xml: Missing script components/shared.brs'
+    );
+    expect(() =>
+      compileComponents(
+        { 'components/a.xml': component('A', 1), 'components/shared.brs': strToU8('sub Init()\nend sub') },
+        compiler
+      )
+    ).toThrow(/Duplicate function init/);
+  });
+});

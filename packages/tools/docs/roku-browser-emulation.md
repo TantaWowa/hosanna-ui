@@ -51,3 +51,48 @@ to browser emulation; use `--device rokuhd` to select the smaller Roku preset.
 
 Physical device recording uses the assigned capture card. Browser tests can
 record through Playwright. See [Video capture](video-capture.md).
+
+## Preview a trusted local Roku package
+
+On the brs-support branch, build the candidate toolchain with
+`npm run monorepo:bootstrap` after `npm ci` at the repository root. Run one
+of these commands there or in an app with matching local Tools and UI packages.
+
+```sh
+npx hst preview ./channel.zip
+npx hst preview ./main.brs
+npx hst preview ./main.js
+```
+
+Open the printed loopback URL in Edge. Add query parameters such as
+`?id=42` to pass strings to Main. Enter sends OK, Escape sends Back and the
+arrow keys send directions. Use Ctrl+C to stop. Restart after editing.
+The default port is ephemeral. Use `--port` to keep the same local storage
+origin between runs. Only open trusted code. This development server executes
+JavaScript and serves the compiled program and package assets locally.
+
+A ZIP needs a root `source/` directory with a BrightScript Main. The CLI
+parses BRS and component XML in Node and bundles the resulting JavaScript.
+The browser executes those functions directly. Screen swaps and message
+waits yield to the browser. A busy loop without a yield can stall the page.
+For JavaScript, use a module with top-level code or export a named or default
+main function that accepts a launch object and a canvas. Regular Hosanna
+projects continue to use `hst run browser dev emulator`.
+
+The initial HD subset covers roScreen drawing and input, plus Scene, Group,
+Label and Rectangle. XML components can include inline CDATA and package or
+relative script paths. Each component instance has its own function bindings,
+m and GetGlobalAA(). The global node is shared across the screen. The same
+function name can appear in separate components. Duplicate names inside one
+space fail compilation. This follows [Roku's script scope rules](https://developer.roku.com/dev/docs/runtime-functions).
+BrighterScript namespace syntax, Task execution, arbitrary component inheritance,
+blocking component callbacks, network services and streaming audio are outside
+this subset. Numeric conversions and device APIs are approximate.
+
+To check two component instances, private fields, shared scripts, reload,
+plain JavaScript and screen drawing, run `node test/brs-preview/run.mjs`
+from the repository root after bootstrap. For stock packages, zip the contents
+of Roku's [KeyEventsExample](https://github.com/rokudev/samples/tree/35f8dcb7a1e0840f950920e7a635e45542c94d01/ux%20components/events%20and%20observers/KeyEventsExample)
+or the [LabelExample and RectangleExample](https://github.com/rokudev/samples/tree/35f8dcb7a1e0840f950920e7a635e45542c94d01/ux%20components/screen%20elements/renderable%20nodes)
+directories individually. Expect OK to toggle the label in the first sample
+and centered content in the others.

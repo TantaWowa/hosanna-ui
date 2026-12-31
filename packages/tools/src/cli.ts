@@ -380,6 +380,17 @@ yargs(hideBin(process.argv))
     global: true
   })
   .command(
+    'preview <input>',
+    'Run a trusted Roku ZIP, BRS file or JavaScript module in the browser emulator',
+    yargs => yargs
+      .positional('input', { type: 'string', demandOption: true })
+      .option('port', { type: 'number', default: 0, describe: 'Loopback port (0 selects a free port)' }),
+    async args => {
+      const { servePreview } = await import('./preview/server.js');
+      await servePreview(args.input, args.port);
+    }
+  )
+  .command(
     'capture [platformArg]',
     'Record Roku through a capture card or its web simulator through a host screen/window',
     yargs => yargs

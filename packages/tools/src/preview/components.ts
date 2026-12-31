@@ -1,0 +1,65 @@
+import { posix } from 'node:path';
+import SGParser from 'brighterscript/dist/parser/SGParser';
+import type { SGNode } from 'brighterscript/dist/parser/SGTypes';
+import { strFromU8, type Unzipped } from 'fflate';
+import { type PreviewCompiler, type Script } from './compiler';
+
+interface ElementSpec {
+  type: string;
+  attributes: Record<string, string>;
+  children: ElementSpec[];
+}
+
+function element(node: SGNode): ElementSpec {
+  return {
+    type: node.tag.text,
+    attributes: Object.fromEntries(node.attributes.map(a => [a.key.text.toLowerCase(), a.value.text])),
+    children: node.children.map(element),
+  };
+}
+
+export function compileComponents(files: Unzipped, compiler: PreviewCompiler) {
+  const components = new Map<string, string>();
+
+  for (const [path, data] of Object.entries(files)) {
+    if (!/^components\/.*\.xml$/i.test(path)) continue;
+    const parser = new SGParser();
+    parser.parse(path, strFromU8(data));
+    const c = parser.ast.component;
+    if (!c?.name || parser.diagnostics.length)
+      throw Error(path + ': ' + (parser.diagnostics[0]?.message ?? 'Missing component'));
+    const name = c.name.toLowerCase();
+    if (components.has(name)) throw Error(path + ': Duplicate component ' + name);
+    const scripts: Script[] = [];
+    for (const script of c.scripts) {
+      if (script.uri) {
+        const key = /^pkg:\//i.test(script.uri)
+          ? script.uri.replace(/^pkg:\/+/i, '')
+          : posix.join(posix.dirname(path), script.uri);
+        if (!Object.hasOwn(files, key)) throw Error(path + ': Missing script ' + key);
+        scripts.push({ path: key, source: strFromU8(files[key]) });
+      }
+      if (script.cdata) {
+        const source = script.cdata.text.replace(/^<!\[CDATA\[/, '').replace(/\]\]>$/, '');
+        scripts.push({ path, source: '\n'.repeat(script.cdata.range.start.line) + source });
+      }
+    }
+    const space = compiler.bind(scripts);
+    const spec = {
+      base: c.extends,
+      children: c.children?.children.map(element) ?? [],
+      fields:
+        c.api?.fields.map(f => ({
+          name: f.id.toLowerCase(),
+          type: f.type,
+          value: f.value,
+          onChange: f.onChange,
+        })) ?? [],
+      methods: c.api?.functions.map(f => f.name.toLowerCase()) ?? [],
+    };
+    components.set(name, '{spec:' + JSON.stringify(spec) + ',bind:' + space.code + '}');
+  }
+  return {
+    code: '{' + Array.from(components, ([k, v]) => '[' + JSON.stringify(k) + ']:' + v).join(',') + '}',
+  };
+}
