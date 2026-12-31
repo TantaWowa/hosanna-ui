@@ -5,7 +5,7 @@ import { compileComponents } from './components';
 
 describe('SceneGraph script spaces', () => {
   const component = (name: string, initial: number) =>
-    strToU8(`<component name="${name}" extends="Group">
+    strToU8(`<component name="${name}" extends="Group" initialFocus="child">
  <script type="text/brightscript" uri="pkg:/components/shared.brs"/>
  <script type="text/brightscript"><![CDATA[
  sub init()
@@ -25,6 +25,7 @@ describe('SceneGraph script spaces', () => {
     );
     expect(compiler.functions).toBe(3);
     const components = new Function('"use strict";' + compiler.code + '\nreturn ' + output.code)();
+    expect(components.one.spec.initialFocus).toBe('child');
     const states = [{}, {}, {}];
     for (const [index, component] of [components.one, components.two, components.one].entries()) {
       const { reset } = component.bind({
