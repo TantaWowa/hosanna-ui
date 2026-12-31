@@ -200,6 +200,15 @@ for (const p of [methods.get(WebRoBitmap), reg, methods.get(WebRoScreen)])
     drawscaledobject(x, y, xs, ys, s, c) {
       return transform.call(this, x, y, 0, xs, ys, s, c);
     },
+    drawpoint(x, y, size, color) {
+      // On Roku Ultra, a half-pixel tie takes the even width and odd height.
+      const side = Math.max(1, Math.min(100, size));
+      const rounded = Math.round(side);
+      const tie = side % 1 === 0.5;
+      const w = tie && rounded % 2 === 1 ? rounded - 1 : rounded;
+      const h = tie && rounded % 2 === 0 ? rounded - 1 : rounded;
+      return p.drawrect.call(this, Math.trunc(x) - Math.floor(w / 2), Math.trunc(y) - Math.floor(h / 2), w, h, color);
+    },
     drawline(x, y, u, v, color) {
       touch(this);
       const ctx = context(this);
