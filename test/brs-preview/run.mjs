@@ -292,6 +292,60 @@ end sub`,
     assert.equal(await page.locator('canvas').getAttribute('title'), 'Edge');
   });
   await check(
+    'bytes.brs',
+    `sub Main()
+  bytes = CreateObject("roByteArray")
+  bytes[0] = 33
+  bytes[6] = 68
+  bytes[8] = 257
+  bytes[9] = -1
+  ordinary = []
+  ordinary[6] = 68
+  if bytes[2] = 0 and bytes[10] = invalid and ordinary[2] = invalid
+    print UCase(bytes.toHexString())
+  end if
+end sub`,
+    async (page, logs) => {
+      await page.waitForLoadState('networkidle');
+      assert.ok(logs.includes('210000000000440001FF'), JSON.stringify(logs));
+    }
+  );
+  await check(
+    'points.brs',
+    `sub Main()
+  screen = CreateObject("roScreen", true, 1280, 720)
+  screen.Clear(&h000000ff)
+  bitmap = CreateObject("roBitmap", {width: 32, height: 32})
+  bitmap.Clear(&h000000ff)
+  bitmap.DrawPoint(5, 5, 4, &hff0000ff)
+  region = CreateObject("roRegion", bitmap, 10, 10, 4, 4)
+  region.DrawPoint(0, 0, 3, &h00ff00ff)
+  screen.DrawObject(0, 0, bitmap)
+  screen.DrawPoint(20, 20, 1, &h0000ffff)
+  screen.DrawPoint(24, 24, 2.5, &hff0000ff)
+  screen.SwapBuffers()
+end sub`,
+    async page => {
+      await page.waitForLoadState('networkidle');
+      const pixels = await page.evaluate(() => {
+        const ctx = document.querySelector('canvas').getContext('2d');
+        const at = (x, y) => Array.from(ctx.getImageData(x, y, 1, 1).data);
+        return [
+          at(2, 5), at(3, 3), at(6, 6), at(7, 5),
+          at(9, 10), at(11, 11), at(20, 20), at(20, 21),
+          at(23, 23), at(24, 25), at(25, 24),
+        ];
+      });
+      const black = [0, 0, 0, 255];
+      const red = [255, 0, 0, 255];
+      assert.deepEqual(pixels, [
+        black, red, red, black,
+        black, [0, 255, 0, 255], [0, 0, 255, 255], black,
+        red, red, black,
+      ]);
+    }
+  );
+  await check(
     'drawing.brs',
     `sub Main(args)
   screen = CreateObject("roScreen",true,1280,720)

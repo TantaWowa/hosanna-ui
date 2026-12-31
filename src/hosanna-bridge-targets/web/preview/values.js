@@ -31,6 +31,13 @@ function get(o, k) {
 }
 function set(o, k, v) {
   const n = norm(o, k);
+  if (typeof n === 'number' && o[ro] === 'roByteArray') {
+    // An indexed write grows a byte buffer with zeroes. Ordinary arrays keep holes.
+    const start = o.length;
+    o[n] = v & 0xff;
+    if (n > start) o.fill(0, start, n);
+    return;
+  }
   if (typeof k === 'string' && !isList(o) && k !== n) {
     if (!names.has(o)) names.set(o, new Map());
     names.get(o).set(n, k);
