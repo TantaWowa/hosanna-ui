@@ -121,6 +121,133 @@ function sceneCheck(name, children, script, verify, { initialFocus = '', control
 }
 
 try {
+  for (const kind of ['Keyboard', 'MiniKeyboard', 'PinPad']) {
+    const pin = kind === 'PinPad';
+    await sceneCheck(
+      kind,
+      `<${kind} id="entry" ${pin ? 'pinLength="2"' : ''} />`,
+      `sub init()
+         entry = m.top.findNode("entry")
+         entry.observeField("${pin ? 'pin' : 'text'}","changed")
+         m.top.setFocus(true)
+       end sub
+       sub changed(e)
+         print "value-" + e.getData()
+       end sub`,
+      async (page, logs) => {
+        const focused = page.locator('.hsk-focused');
+        await focused.waitFor();
+        assert.equal(await focused.evaluate(el => getComputedStyle(el).display), 'flex');
+        const height = await page.getByRole('textbox').evaluate(el => el.clientHeight);
+        for (const key of ['Enter', 'ArrowRight', 'Enter', '*', 'Enter']) await page.keyboard.press(key);
+        const text = await page.getByRole('textbox').textContent();
+        assert.equal(text, pin ? '••' : 'abB');
+        assert.equal(await page.getByRole('textbox').evaluate(el => el.clientHeight), height);
+        assert.deepEqual(logs.filter(v => v.startsWith('value-')),
+          pin ? ['value-1', 'value-12'] : ['value-a', 'value-ab', 'value-abB']);
+      },
+      { initialFocus: 'entry' }
+    );
+  }
+  await sceneCheck(
+    'Dialog',
+    '<Keyboard id="keys" />',
+    `sub init()
+       m.top.setFocus(true)
+     end sub
+     function onKeyEvent(key, press)
+       if press and key = "play"
+         m.dialog = CreateObject("roSGNode", "KeyboardDialog")
+         m.dialog.title = "Name"
+         m.dialog.observeField("text", "edited")
+         m.dialog.observeField("wasClosed", "closed")
+         m.top.dialog = m.dialog
+         return true
+       end if
+       return false
+     end function
+     sub edited(e)
+       print "dialog-" + e.getData()
+     end sub
+     sub closed()
+       if m.top.findNode("keys").hasFocus() then print "returned"
+     end sub`,
+    async (page, logs) => {
+      await page.locator('.hsk-focused').waitFor();
+      const dialog = page.getByRole('dialog');
+      for (let i = 0; i < 2; i++) {
+        await page.keyboard.press('Space');
+        await dialog.waitFor();
+        await page.keyboard.press('Enter');
+        assert.equal(await dialog.getByRole('textbox').textContent(), 'a');
+        await page.keyboard.press('Escape');
+        assert.equal(await dialog.count(), 0);
+      }
+      await page.keyboard.press('Enter');
+      assert.equal(await page.getByRole('textbox').textContent(), 'a');
+      assert.deepEqual(logs.filter(s => s === 'returned' || s.startsWith('dialog-')),
+        ['dialog-a', 'returned', 'dialog-a', 'returned']);
+    },
+    { initialFocus: 'keys' }
+  );
+  await sceneCheck(
+    'Options',
+    '',
+    `sub init()
+       m.top.setFocus(true)
+     end sub
+     function onKeyEvent(key, press)
+       if not press then return false
+       if key <> "OK" then return false
+       popup = CreateObject("roSGNode", "Dialog")
+       popup.title = "Notice"
+       popup.optionsDialog = true
+       popup.message = "Dismiss me"
+       popup.observeField("wasClosed", "dismissed")
+       m.top.dialog = popup
+       return true
+     end function
+     sub dismissed()
+       print "dismissed"
+     end sub`,
+    async (page, logs) => {
+      await page.waitForLoadState('networkidle');
+      for (const dismissal of ['*', 'Escape']) {
+        await page.keyboard.press('Enter');
+        const dialog = page.getByRole('dialog', { name: 'Notice' });
+        assert.equal(await dialog.count(), 1);
+        await page.keyboard.press('Enter');
+        assert.equal(await dialog.count(), 1);
+        await page.keyboard.press(dismissal);
+        assert.equal(await dialog.count(), 0);
+      }
+      assert.deepEqual(logs.filter(s => s === 'dismissed'), ['dismissed', 'dismissed']);
+    }
+  );
+  await sceneCheck(
+    'Progress',
+    '<TextEditBox width="420" hintText="Find a show" />',
+    `sub init()
+       m.top.dialog = CreateObject("roSGNode", "ProgressDialog")
+       m.timer = CreateObject("roSGNode", "Timer")
+       m.timer.duration = 3
+       m.timer.observeField("fire", "dismiss")
+       m.timer.control = "start"
+     end sub
+     sub dismiss()
+       m.top.dialog.close = true
+     end sub`,
+    async page => {
+      const progress = page.getByRole('dialog');
+      await progress.waitFor();
+      await page.clock.runFor(2900);
+      assert.equal(await progress.count(), 1);
+      await page.clock.runFor(150);
+      assert.equal(await progress.count(), 0);
+      assert.ok(await page.getByPlaceholder('Find a show').isVisible());
+    },
+    { controlClock: true }
+  );
   for (const type of ['Button', 'ButtonGroup', 'LabelList', 'CheckList', 'RadioButtonList']) {
     const button = type === 'Button';
     const group = type === 'ButtonGroup';
