@@ -34,6 +34,30 @@ export class HorizontalRowLayout extends BaseCollectionViewLayout {
 
   /** Cached physical content extent for variable-width rows. */
   private horizontalContentWidth = 0;
+  private previousRtlContentWidth = 0;
+
+  resetHorizontalPosition(): void {
+    this.virtualPosition = this.getInitialHorizontalVirtualPosition();
+    if (this.row.horizontalDirectionMultiplier === -1) {
+      this.previousRtlContentWidth = this.getHorizontalContentWidth();
+    }
+  }
+
+  // RTL item positions are measured from the right edge. Move the viewport by
+  // the same amount as that edge, once even when several pages arrive together.
+  syncRtlContentWidth(): number {
+    const previous = this.previousRtlContentWidth;
+    const width = this.getHorizontalContentWidth();
+    if (width === previous) return 0;
+    this.previousRtlContentWidth = width;
+    if (previous === 0 || width === 0) {
+      this.virtualPosition = this.getInitialHorizontalVirtualPosition();
+      return 0;
+    }
+    const delta = width - previous;
+    this.virtualPosition += delta;
+    return delta;
+  }
 
   /**
    * Sets the cell widths and positions arrays.
@@ -54,8 +78,8 @@ export class HorizontalRowLayout extends BaseCollectionViewLayout {
         contentWidth = Math.max(contentWidth, positions[i] + (widths[i] ?? defaultWidth));
       }
       this.horizontalContentWidth = contentWidth;
-      if (row.horizontalDirectionMultiplier === -1 && row.focusedIndex === 0) {
-        this.virtualPosition = this.getInitialHorizontalVirtualPosition();
+      if (row.horizontalDirectionMultiplier === -1 && this.previousRtlContentWidth === 0) {
+        this.resetHorizontalPosition();
       }
     }
   }
@@ -416,6 +440,7 @@ export class HorizontalRowLayout extends BaseCollectionViewLayout {
     this.cellWidths = [];
     this.cellPositions = [];
     this.horizontalContentWidth = 0;
+    this.previousRtlContentWidth = 0;
   }
 
   /**
@@ -427,6 +452,7 @@ export class HorizontalRowLayout extends BaseCollectionViewLayout {
     this.cellWidths = [];
     this.cellPositions = [];
     this.horizontalContentWidth = 0;
+    this.previousRtlContentWidth = 0;
   }
 
   /**

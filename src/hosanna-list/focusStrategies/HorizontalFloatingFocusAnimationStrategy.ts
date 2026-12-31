@@ -6,6 +6,10 @@ export class HorizontalFloatingFocusAnimationStrategy extends HorizontalBaseFocu
   private nextItemLeftEdgeToFloatingFocusAreaDistance = 0;
   private nextItemRightEdgeToFloatingFocusAreaDistance = 0;
 
+  shiftVirtualPosition(delta: number): void {
+    this.prevLayoutVirtualPosition += delta;
+  }
+
   needsToScrollToTargetItem(targetItemIndex: number): boolean {
     return !this.rowLayout.isIndexInModifiedFloatingFocusAreaAtPosition(targetItemIndex, this.rowLayout.virtualPosition);
   }

@@ -403,7 +403,8 @@ export class CollectionViewDataSource {
       // hs:disable-next-line HS-1073
       console.debug('Ids after append:', row.items.map((item) => item.id));
       this.incrementRowVersion(rowId);
-      if (items.length > 0) {
+      // An empty page (including a failed request) can still remove visible loading cells.
+      if (newItems.length > 0 && (items.length > 0 || itemsToKeep.length !== existingRowItems.length)) {
         this.triggerChange(
           {
             changeType: DataSourceChangeType.AddLoadedItemsToRow,
