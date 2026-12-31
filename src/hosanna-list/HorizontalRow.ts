@@ -47,7 +47,18 @@ export class HorizontalRow extends BaseCollectionViewRow<HorizontalRowLayout> {
     if (!needsRemoteLoading && this.isVariableWidth) {
       this.invokeRowCallbacks(RowCallbackType.OnVariableWidthContentReady, content);
     }
-    this.layout.virtualPosition = this.layout.getInitialHorizontalVirtualPosition();
+    this.layout.resetHorizontalPosition();
+  }
+
+  override prepareForItemsChange(): void {
+    if (this.horizontalDirectionMultiplier !== -1) return;
+
+    const delta = this.layout.syncRtlContentWidth();
+    if (delta !== 0 && this.isAnimating === true) {
+      this.focusAnimationStrategy.shiftVirtualPosition?.(delta);
+      this.lastFocusedVirtualPosition += delta;
+      this.nextVirtualPosition += delta;
+    }
   }
 
   override invokeRowCallbacks(callbackType: RowCallbackType, content: ICollectionViewDataSourceRow) {

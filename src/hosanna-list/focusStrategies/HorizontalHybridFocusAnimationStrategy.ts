@@ -7,6 +7,12 @@ export class HorizontalHybridFocusAnimationStrategy extends HorizontalBaseFocusA
   private localStartIndex = 0;
   private cachedTrailingVirtualPosition = 0;
 
+  shiftVirtualPosition(delta: number): void {
+    this.localStartItemPosition += delta;
+    this.nextItemPosition += delta;
+    this.cachedTrailingVirtualPosition += delta;
+  }
+
   needsToScrollToTargetItem(targetItemIndex: number): boolean {
     this.cachedTrailingVirtualPosition = this.getTrailingVirtualPositionLimit();
     const targetVirtualPosition = this.getTargetVirtualPosition(targetItemIndex);

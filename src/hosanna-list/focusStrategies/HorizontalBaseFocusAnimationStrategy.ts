@@ -3,6 +3,8 @@ import { BaseCollectionViewRow } from '../BaseCollectionViewRow';
 import { RenderEvent } from '../CollectionViewAPI';
 
 export interface IHorizontalFocusAnimationStrategy {
+  /** Rebase cached absolute positions when a page moves the RTL origin mid-step. */
+  shiftVirtualPosition?(delta: number): void;
   needsToScrollToTargetItem(targetItemIndex: number): boolean;
   isNextItemAtTargetPosition(targetItemIndex: number): boolean;
   getVirtualPositionWhileAnimateBetweenIndexesUsingTime(percentToNextItem: number): number;

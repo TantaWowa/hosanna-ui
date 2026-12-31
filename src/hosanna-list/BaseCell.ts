@@ -176,6 +176,13 @@ export class BaseCell implements ICollectionViewCell {
     this.changeRowHidden(item ?? undefined);
   }
 
+  /** @internal A removed binding must not match its replacement, even if both use the same ID.
+   * Data source revisions start at zero. Keep the old item available for lifecycle callbacks.
+   */
+  invalidateContent(): void {
+    this.itemVersion = -1;
+  }
+
   /** Mixed rows may change the style of a retained item without changing its ID or version. */
   protected matchesMixedCellStyle(_row: IBaseCollectionViewRow, _item?: ICollectionViewDataSourceItem): boolean {
     return true;
