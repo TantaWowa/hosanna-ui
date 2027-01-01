@@ -163,6 +163,43 @@ because the device driver took about 220 ms between presses. The last
 zero-second slide intentionally remains open on Roku OS 16.0. No device
 or engine reference refresh is enabled for these interactions.
 
+### Replay the original 72 constructors
+
+Run from the same shell after building Tools and installing the two
+external engine packages. Only the PanelSet test needs the pinned checkout.
+
+```sh
+BRS_ENGINE_MODULES="$engine_modules" \
+  node --test --test-reporter=tap "$suite/constructors.node-test.mjs"
+BRS_ENGINE_CHECKOUT="$reference" BRS_ENGINE_MODULES="$engine_modules" \
+  node --test --test-name-pattern='PanelSet timing' "$suite/focus.node-test.mjs"
+```
+
+The [first-party inputs](constructors.mjs) reconstruct four HD ZIPs in
+memory and verify each SHA-256 before replay. The same bytes went to
+both Edge previews. The device cases use an Ultra 4850X on OS 16.0.4
+with a 1920 × 1080 UI and a 1280 × 720 scene. There are no keys.
+
+- `schema` covers 49 tracked types. `detached` covers another 21 without
+  attaching them to the scene, starting playback or entering text.
+- `root` creates the XML scene extending `OverhangPanelSetScene` through
+  `roSGScreen`. Read the parent of the custom component and its parent.
+- `extra` runs only in the two isolated previews. It contributes just
+  `ChannelStore`. Never use this package on a device.
+
+The output rows start with `# |` and list name, original inventory status,
+input, Roku parent, Hosanna and brs-engine. Keep the 44 Missing and 28
+Partial names from [6b1a299](https://github.com/TantaWowa/hosanna-ui/blob/6b1a299cdd703ed02183f01018bf23f73267a3f1/website/docs/platforms/scenegraph-coverage.md)
+when reporting progress. The regression assertions protect the matches
+and inherited behavior already observed. A passing test can still report
+differences. The probes also read fields to preserve the original inputs.
+Only construction, subtype and direct parent contribute to these results.
+
+The PanelSet test reports ordered matches against Roku, total records,
+completed intervals and the first x coordinate of panel C. A missing
+checkpoint fails the test. Use the [scenario results](../../../website/docs/platforms/scenegraph-scenarios.md)
+for the separate event, still and motion measurements.
+
 ### Task delivery and cancellation
 
 After the checkout and build above, use the same command from the repository
