@@ -183,7 +183,9 @@ export async function checkChoices(sceneCheck) {
         assert.equal(await focused.getAttribute('role'), radio ? 'radio' : 'checkbox');
         assert.deepEqual(await selected.allInnerTexts(), radio ? ['Three'] : ['One', 'Three']);
         assert.deepEqual(await ring.boundingBox(), slot);
-        const second = page.getByText('Two', { exact: true });
+        // Inspect row motion independently of the baseline of its glyphs.
+        const item = name => page.locator('#choices .hs-choice-item').filter({ hasText: name });
+        const second = item('Two');
         await page.keyboard.press('ArrowDown');
         await page.clock.runFor(96);
         const moving = (await second.boundingBox()).y;
@@ -192,7 +194,7 @@ export async function checkChoices(sceneCheck) {
         await page.clock.runFor(160);
         assert.equal(await focused.innerText(), 'Two');
         assert.equal((await second.boundingBox()).y, 246);
-        assert.equal((await page.getByText('One', { exact: true }).boundingBox()).y, 414);
+        assert.equal((await item('One').boundingBox()).y, 414);
         await page.keyboard.press('Enter');
         assert.deepEqual(await selected.allInnerTexts(), radio ? ['Two'] : ['One', 'Two', 'Three']);
         await page.keyboard.press('Enter');

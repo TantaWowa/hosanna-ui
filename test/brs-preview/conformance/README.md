@@ -118,7 +118,16 @@ git -C "$reference" sparse-checkout add --stdin <<'PATTERNS'
 /test/simulator/probes/field-coercion-probe/images/failed.png
 /test/simulator/probes/text-fitting-probe/source/
 /test/simulator/probes/text-fitting-probe/components/
-/test/simulator/probes/text-fitting-probe/device-page1.jpg
+/test/simulator/probes/text-fitting-probe/device-page*.jpg
+/test/simulator/probes/monospace-grapheme-probe/source/
+/test/simulator/probes/monospace-grapheme-probe/components/
+/test/simulator/probes/monospace-grapheme-probe/device-*.jpg
+/test/simulator/probes/system-font-file-probe/source/
+/test/simulator/probes/system-font-file-probe/components/
+/test/simulator/probes/system-font-file-probe/device-*.jpg
+/test/simulator/probes/label-newline-probe/source/
+/test/simulator/probes/label-newline-probe/components/
+/test/simulator/probes/label-newline-probe/device-*.jpg
 /test/simulator/probes/grid-rect-probe/source/
 /test/simulator/probes/grid-rect-probe/components/
 /test/simulator/probes/grid-rect-probe/images/poster_grey.png
@@ -163,7 +172,10 @@ node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --o
 
 | Selected case | Checkpoints |
 | --- | --- |
-| `text-fitting-probe` | FHD page 1 event and six blue marker bounds. Excludes text fidelity and the four trace rows for later pages. |
+| `text-fitting-probe` | FHD. Press Play twice. Check six blue marker bounds on page 1 and five events over all three pages. |
+| `monospace-grapheme-probe` | FHD cell widths and ellipsis state during initialization and after rendering. |
+| `system-font-file-probe` | FHD XML fonts, dynamic changes and the spelling grid for three node types. |
+| `label-newline-probe` | FHD. Press Play 15 times and compare all 381 records including alignment and clipping. |
 | `setfocus-return-probe` | HD focus return, final node and focus chain, through the done event. |
 | `focus-flag-probe` | HD nested `focusedChild` callbacks, field values and focus flags through the done event. Allow the eight-second startup delay. |
 | `observer-dispatch-mutation-probe` | Seven field observer cases. Both previews use HD. The recorded display resolution is unknown. |
@@ -317,7 +329,7 @@ Each run writes a fresh `sg-replay-*/report.json`, filtered traces and
 frames outside Git. Read `device` first. Where a saved engine trace exists,
 `baseline` checks it separately, even when it disagrees with Roku. The first
 difference uses one-based row or marker numbers. Most cases compare exact
-events in order, ignoring page 1 number padding and the observer and subtype
+events in order, ignoring numeric padding in text-fitting and monospace traces and the observer and subtype
 boot profiles. [ArrayGrid navigation](arraygrid.md#replay-arraygrid-navigation)
 compares selected fields and focus destinations at matched inputs. The text
 marker check measures connected blue bounds at 1920×1080 with zero pixel

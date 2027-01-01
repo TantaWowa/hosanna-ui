@@ -80,12 +80,14 @@
   box-shadow: 0 0 0 1px #888;
 }
 
-/* On the Ultra, HD SmallBoldSystemFont has a 24px line box. Match the
-   tracking with our condensed face, including detached labels.
-   The shared label renderer reapplies its default inline styles on update. */
-.hs-hd-small-bold {
-  line-height: 24px !important;
-  letter-spacing: 0.025em !important;
+.hs-info-pane::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1px solid #fff2;
+  border-radius: 6px;
+  background: #ffffff0e;
+  box-shadow: 0 0 4px #0009;
 }
 
 .hs-guide-cell {

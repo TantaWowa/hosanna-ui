@@ -15,6 +15,8 @@ const parents = {
   timegrid: 'ArrayGrid',
   radiobuttonlist: 'LabelList',
   monospacelabel: 'Group',
+  infopane: 'Group',
+  infolabel: 'Group',
   palettegroup: 'Group',
   texteditbox: 'PaletteGroup',
   scene: 'PaletteGroup',
@@ -35,7 +37,7 @@ const spellings = new Map(
   MarkupList MarkupGrid PosterGrid RowList ZoomRowList TimeGrid LabelList CheckList RadioButtonList
   Button ButtonGroup TextEditBox Keyboard MiniKeyboard PinPad TargetSet TargetGroup TargetList
   PanelSet Panel GridPanel ListPanel Overhang Dialog PinDialog ProgressDialog KeyboardDialog
-  StdDlgButtonArea MonospaceLabel VoiceTextEditBox ParentalControlPinPad StdDlgButton StandardDialog
+  StdDlgButtonArea SimpleLabel InfoLabel InfoPane MonospaceLabel VoiceTextEditBox ParentalControlPinPad StdDlgButton StandardDialog
   StandardPinPadDialog StandardKeyboardDialog StandardMessageDialog StandardProgressDialog
   DynamicKeyboardBase DynamicKeyboard DynamicPinPad DynamicMiniKeyboard DynamicCustomKeyboard`
     .split(/\s+/)
@@ -60,7 +62,13 @@ export function nodeType(components, type) {
     return Object.hasOwn(parents, key) ? parents[key] : '';
   };
   const definition = components[type];
-  const subtype = definition ? definition.spec.name : type === 'renderablenode' ? 'Group' : spellings.get(type);
+  const subtype = definition
+    ? definition.spec.name
+    : type === 'renderablenode'
+      ? 'Group'
+      : type === 'infopane'
+        ? 'InfoLabel'
+        : spellings.get(type);
   return {
     subtype: () => subtype,
     parentsubtype(name) {
@@ -73,7 +81,11 @@ export function nodeType(components, type) {
       // via that alias identifies as Group without inheriting from it.
       if (definition && definition !== components[type]) return false;
       const seen = new Set();
-      for (let key = type; key && !seen.has(key); key = parentSubtype(key).toLowerCase()) {
+      for (
+        let key = type === 'infopane' ? 'infolabel' : type;
+        key && !seen.has(key);
+        key = parentSubtype(key).toLowerCase()
+      ) {
         seen.add(key);
         const declared = components[key]?.spec.name.toLowerCase() ?? key;
         if (declared === expected || (key === 'group' && expected === 'renderablenode')) return true;

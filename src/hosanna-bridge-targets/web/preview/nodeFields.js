@@ -110,6 +110,12 @@ export function nodeFields(state, target, create, afterWrite) {
         value = child;
       } else value = undefined;
     }
+    if (
+      key === 'font' &&
+      ['label', 'monospacelabel', 'scrollinglabel'].includes(state.base) &&
+      (typeof value === 'number' || typeof value === 'boolean')
+    )
+      return false;
     if (key === 'vertfocusanimationstyle' && (state.base === 'checklist' || state.base === 'radiobuttonlist')) {
       if (typeof value !== 'string') return false;
       value = value.toLowerCase();

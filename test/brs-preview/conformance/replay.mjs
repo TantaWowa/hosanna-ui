@@ -62,10 +62,11 @@ export function traceResult(id, expected, actual) {
   if (id === 'component-m-probe') {
     actual = actual.filter(line => !/^PROBE\|(?:start|await\|Right|done)$/.test(line));
   }
-  // Page 1 ends before the Play key. Never truncate the observed side.
-  const pageOne = id === 'text-fitting-probe';
   const normalize = line => {
-    if (pageOne) return line.replace(/^PROBE\|page\| 1$/, 'PROBE|page|1');
+    if (id === 'text-fitting-probe' || id === 'monospace-grapheme-probe') {
+      // Numeric Print can pad both sides. Keep every key, value and checkpoint.
+      return line.replace(/([=|]) +(?=\d)/g, '$1').replace(/(\d) +(?=\||$)/g, '$1');
+    }
     if (id === 'group-subtype-hierarchy-probe') {
       return line.replace(/^PROBE\|env\|model=\w+ os=\d+(\.\d+)+$/, 'PROBE|env');
     }
@@ -74,7 +75,7 @@ export function traceResult(id, expected, actual) {
     }
     return line;
   };
-  const rows = (pageOne ? expected.slice(0, 1) : expected).map(normalize);
+  const rows = expected.map(normalize);
   const received = actual.map(normalize);
   return { ...compareRows(rows, received), skipped: expected.length - rows.length };
 }
@@ -175,7 +176,7 @@ async function runCase(id, options, directory, catalog) {
           simulator === 'engine' && references.engine ? traceResult(id, references.engine.lines, run.lines) : undefined;
         const geometry = focusFrame
           ? await ringResult(probe.image.bytes, run.frames[focusFrame - 1])
-          : expected && geometryResult(expected, await blueBars(run.screenshot));
+          : expected && geometryResult(expected, await blueBars(run.frames[0]));
         const status = [device, geometry, baseline].find(r => r && r.status !== 'pass')?.status ?? 'pass';
         return { simulator, status, port: run.port, frames: run.frames, device, geometry, baseline };
       } catch (error) {
@@ -215,7 +216,7 @@ export async function replay(options, ids) {
     engineVersion,
     sceneGraphVersion,
     tolerances:
-      'Exact ordered events and bounds. Separate float reads by owner. Ignore page 1 number padding and observer and subtype boot profiles. ArrayGrid compares selected fields and destinations as documented in arraygrid.md.',
+      'Exact ordered events and bounds. Separate float reads by owner. Ignore numeric padding in text and monospace measurements and observer and subtype boot profiles. ArrayGrid compares selected fields and destinations as documented in arraygrid.md.',
     skipped: catalog.probes.map(p => p.id).filter(id => !entries.has(id)),
     cases: [],
   };
