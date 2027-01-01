@@ -64,6 +64,7 @@ try {
     assert.equal(await page.locator('video').count(), 0, id);
     if (!video) continue;
     await button('Video').click();
+    await page.getByText(/cannot establish precise duration or latency/).waitFor();
     const player = page.locator('video');
     await page.waitForFunction(() => document.querySelector('video')?.readyState >= 1);
     assert.equal(await player.getAttribute('src'), video, id);

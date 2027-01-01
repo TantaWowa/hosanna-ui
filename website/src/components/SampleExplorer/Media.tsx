@@ -190,6 +190,10 @@ export function Movie({
 
   return (
     <figure className={styles.movie}>
+      <p>
+        <strong>Timing limit.</strong> Playwright’s 25 fps recordings can stretch short moves. Compare geometry,
+        sequence and direction. These clips cannot establish precise duration or latency.
+      </p>
       <video
         ref={player}
         controls

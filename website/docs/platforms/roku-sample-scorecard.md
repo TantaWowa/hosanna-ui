@@ -125,8 +125,14 @@ those gaps.
   Allow 6 scene pixels of displacement and 134 ms of timing difference.
   Require at least 15 fps and no more than 100 ms between matched key
   sends. The largest paired difference was 12 ms. The [checklist video](https://github.com/user-attachments/assets/1cceda36-b39e-4021-a15a-af27c5fdaf82)
-  pairs 15 fps HDMI with 25 fps Edge footage. It cannot establish
-  absolute input latency.
+  pairs 15 fps HDMI with 25 fps Edge footage.
+
+**Timing limit on the recorded baseline.** In a later Edge 159 test,
+350–367 ms of `requestAnimationFrame` updates occupied 440 ms in the
+25 fps Playwright recording. Even at normal playback speed, these clips
+can stretch short movements. Use them to compare geometry, sequence and
+direction. The historical scores remain unchanged. Verify precise duration
+or latency with new captures that retain compositor timestamps.
 
 ### What the evidence leaves open
 

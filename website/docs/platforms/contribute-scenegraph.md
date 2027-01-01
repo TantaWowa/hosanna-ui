@@ -257,6 +257,12 @@ leaves the measured scores unchanged.
    25 fps Edge sources in a 30 fps composite. Label each source, input and
    alignment limit. A hold on a still cannot substitute for HDMI footage.
    Omit clips or seek times that you cannot verify.
+
+   For new timing checks, retain a compositor timestamp for each browser
+   frame and match it to the input log. The [older 25 fps recordings](./roku-sample-scorecard.md#scoring-rules)
+   can stretch short moves even at normal speed. Use them for geometry,
+   sequence and direction. A frame count alone cannot establish precise
+   duration or latency.
 4. Review all frames before sharing. Cover device pairing links and QR
    codes, account or network details, system prompts and personal
    notifications throughout the stills and videos. For example, check the
