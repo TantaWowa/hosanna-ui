@@ -168,6 +168,49 @@ export async function checkGrids(sceneCheck) {
   );
 
   await sceneCheck(
+    'poster-outline',
+    `<PosterGrid id="posters" translation="[130,160]" basePosterSize="[512,288]"
+       caption1NumLines="1" itemSpacing="[20,20]" numRows="2" numColumns="2"/>`,
+    `sub init()
+      m.top.backgroundColor = "0x000000ff"
+      posters = m.top.findNode("posters")
+      data = createObject("roSGNode","ContentNode")
+      data.createChildren(12, "ContentNode")
+      posters.content = data
+      posters.setFocus(true)
+    end sub`,
+    async page => {
+      // Scan actual pixels on both sides of the tile. DOM bounds alone
+      // miss a stale, clipped or double-width focus stroke.
+      async function outline(x, tolerance = 0) {
+        const png = await page.screenshot({ clip: { x: 0, y: 200, width: 1280, height: 1 } });
+        const row = await sharp(png).greyscale().raw().toBuffer();
+        const lit = [...row.keys()].filter(i => row[i] > 174);
+        assert.ok(Math.abs(lit[0] - x) <= tolerance, 'left edge at ' + lit[0] + ', expected ' + x);
+        assert.deepEqual([lit.at(-1) + 1 - lit[0], lit.length], [526, 10]);
+      }
+      await page.locator('#posters').waitFor();
+      await outline(123);
+      await page.keyboard.press('ArrowRight');
+      await page.clock.runFor(80);
+      // The key and animation clock can differ by 1 ms.
+      await outline(424, 4);
+      await page.clock.runFor(80);
+      await outline(582, 2);
+      await page.keyboard.press('ArrowLeft');
+      await page.clock.runFor(400);
+      await outline(123);
+      await page.keyboard.press('ArrowRight');
+      await page.clock.runFor(400);
+      await outline(655);
+      await page.keyboard.press('ArrowDown');
+      await page.clock.runFor(128);
+      await outline(655);
+    },
+    { controlClock: true }
+  );
+
+  await sceneCheck(
     'row-edit',
     `<RowList id="rows" translation="[100,100]" numRows="2" itemSize="[300,120]"
        rowItemSize="[[120,80],[80,60]]" rowItemSpacing="[[10,0]]" itemComponentName="Card"/>
@@ -212,7 +255,10 @@ export async function checkGrids(sceneCheck) {
       const png = await page.screenshot({ clip: { x: 80, y: 130, width: 340, height: 1 } });
       const pixels = await sharp(png).removeAlpha().raw().toBuffer();
       const rgb = x => [...pixels.subarray((x - 80) * 3, (x - 79) * 3)];
-      assert.deepEqual(rgb(90), [255, 255, 255]);
+      assert.deepEqual(rgb(84), [0, 0, 0]);
+      assert.deepEqual(rgb(85), [228, 228, 228]);
+      assert.deepEqual(rgb(89), [228, 228, 228]);
+      assert.deepEqual(rgb(90), [0, 0, 0]);
       assert.deepEqual(rgb(399), [255, 0, 0]);
       assert.deepEqual(rgb(400), [0, 0, 0]);
     },

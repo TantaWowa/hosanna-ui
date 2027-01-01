@@ -96,6 +96,7 @@ export async function checkFocus(sceneCheck) {
       const slot = page.locator('#menu > [data-focused=true]');
       await slot.waitFor();
       assert.deepEqual(await slot.boundingBox(), { x: 105, y: 161, width: 520, height: 48 });
+      assert.equal((await page.locator('#grid').boundingBox()).y, 159);
       const custom = page.locator('#custom > div').first();
       assert.equal(await custom.innerText(), 'Four');
       assert.equal((await custom.boundingBox()).width, 310);

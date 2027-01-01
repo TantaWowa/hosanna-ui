@@ -8,6 +8,7 @@ import sharp from 'sharp';
 import { assertOriginalCapture } from './gallery.mjs';
 import { classify, journey, recordLine } from './gallery-capture.mjs';
 import { makeControl } from './gallery-controls.mjs';
+import { sampleSwaps } from './gallery-video.mjs';
 import { capture, cases, readCapture, report } from './gallery-replay.mjs';
 
 function folder(t) {
@@ -73,6 +74,35 @@ test('sends keys once at absolute times and never presses Wait or continues past
       expected.map(p => 4950 + p.atMs)
     );
     assert.equal(Boolean(run.gaps.length), id === 'KeyboardExample');
+  }
+});
+
+test('records the most recent Edge swap at each 40 ms boundary, including idle and interrupted motion', () => {
+  // The first four visible positions arrive in 50 ms. Keeping each for
+  // a separate frame would stretch the opening part of the glide to 120 ms.
+  const clock = sampleSwaps(1000, 'start');
+  for (const [ms, x] of [
+    [31, 190],
+    [48, 260],
+    [64, 322],
+    [81, 378],
+    [120, 470],
+    [141, 300],
+    [315, 123],
+  ]) {
+    clock.onFrame({ timestamp: 1000 + ms, data: x });
+  }
+  assert.deepEqual(clock.frames(360), ['start', 190, 322, 470, 300, 300, 300, 300, 123]);
+  assert.deepEqual(clock.swapsMs, [31, 48, 64, 81, 120, 141, 315]);
+});
+
+test('rejects invalid swap clocks instead of manufacturing held frames', () => {
+  assert.throws(() => sampleSwaps(0, 'first').frames(100), /swap/);
+  for (const timestamp of [NaN, 119, 100000]) {
+    const clock = sampleSwaps(100, 'first');
+    clock.onFrame({ timestamp: 120, data: 'right' });
+    clock.onFrame({ timestamp, data: 'left' });
+    assert.throws(() => clock.frames(400), /swap/);
   }
 });
 
@@ -313,6 +343,10 @@ test(
       capture({ ...paths, out }, { ...item, target: 'hosanna' }, driver)
     );
     assert.equal(run.canvasResolution, '1280x720');
+    assert.equal(run.frameClock.source, 'edge-frame-swap');
+    assert.ok(run.frameClock.swapsMs.length > 1);
+    assert.equal(run.video.durationMs, run.frameClock.periodMs * run.video.frames);
+    assert.equal(run.video.fps, 25);
     assert.equal(run.frames.length, 5);
     assert.ok(run.frames.every(frame => !frame.blank));
     assert.deepEqual(

@@ -162,6 +162,7 @@ export function report(root) {
               frames: run.frames.length,
               events: run.events.length,
               video: run.video?.file,
+              frameClock: run.frameClock?.source,
               gaps: run.gaps,
               errors: run.errors,
               head: run.head,
@@ -198,6 +199,7 @@ async function main() {
   const paths = { ...values, out, head, firstCheckpointMs, launch };
   const selected = cases(positionals, control);
   if (selected.some(item => item.recordMotion)) {
+    if (source === 'edge') execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
     execFileSync('ffprobe', ['-version'], { stdio: 'ignore' });
   }
   const take = async (item, target, driver) => {

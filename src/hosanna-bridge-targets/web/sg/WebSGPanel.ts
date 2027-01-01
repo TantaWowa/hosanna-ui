@@ -48,7 +48,9 @@ export class WebSGPanel extends WebSGGroup {
   }
 
   setControl(control: WebSGGroup) {
-    if (this.kind !== 'panel' && control.translation[1] === 0) control.translation = [control.translation[0], 46];
+    if (this.kind !== 'panel' && control.translation[1] === 0) {
+      control.translation = [control.translation[0], this.kind === 'gridpanel' ? 44 : 46];
+    }
   }
 
   itemFocused(index: number) {

@@ -283,6 +283,61 @@ describe('ArrayGrid remote motion', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it.each([
+    ['right', 0, 2, '0,3'],
+    ['left', 0, 1, '0,0'],
+    ['down', 3, 1, '4,1'],
+    ['up', 1, 1, '0,1'],
+  ] as const)('reports a RowList hold one step from the %s edge only on release', (key, row, column, focus) => {
+    const { grid, events } = makeGrid('rowlist');
+    grid.jump([row, column]);
+    events.length = 0;
+    grid.handleKey(key, true);
+    vi.advanceTimersByTime(1200);
+    expect(grid.scrollingStatus).toBe(true);
+    expect(events.filter(e => e.startsWith('rowItemFocused='))).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+    grid.releaseKey(key);
+    expect(events.filter(e => e.startsWith('rowItemFocused='))).toEqual(['rowItemFocused=' + focus]);
+    expect(grid.scrollingStatus).toBe(false);
+  });
+
+  it.each(['markupgrid', 'rowlist'] as const)('eases a held %s across the available cells', kind => {
+    const { grid } = makeGrid(kind);
+    grid.vertFocusAnimationStyle = 'floatingFocus';
+    // OS 16.0.4, five rows. Accelerate once after the first landing,
+    // coast through the interior rows and slow into the last one.
+    grid.handleKey('down', true);
+    for (const [ms, row] of [
+      [608, 1.1],
+      [112, 1.48],
+      [288, 2.5],
+      [304, 3.6],
+      [128, 3.95],
+    ]) {
+      vi.advanceTimersByTime(ms);
+      expect(Math.abs(grid.currFocusRow - row)).toBeLessThan(0.05);
+    }
+    vi.advanceTimersByTime(200);
+    grid.releaseKey('down');
+    expect(grid.itemFocused).toBe(kind === 'rowlist' ? 4 : 12);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('accelerates then brakes when only one more tile follows the hold pause', () => {
+    const { grid } = makeGrid('rowlist');
+    grid.jump([0, 1]);
+    grid.handleKey('right', true);
+    vi.advanceTimersByTime(608);
+    expect(grid.currFocusColumn).toBeCloseTo(2.17, 1);
+    vi.advanceTimersByTime(112);
+    expect(grid.currFocusColumn).toBeCloseTo(2.72, 1);
+    vi.advanceTimersByTime(160);
+    expect(grid.currFocusColumn).toBe(3);
+    grid.releaseKey('right');
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('publishes horizontal and vertical RowList focus on opposite sides of the falling edge', () => {
     const { grid, events } = makeGrid('rowlist');
     grid.handleKey('right');
