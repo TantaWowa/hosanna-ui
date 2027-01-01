@@ -11,7 +11,7 @@ import { captureDevice } from './gallery-device.mjs';
 import { engineVersion, externalDirectory, sceneGraphVersion } from './probes.mjs';
 
 const targets = ['device', 'hosanna', 'engine'];
-const directory = ({ id, resolution, variant, target }) => [id, resolution, variant, target].join('-');
+export const directory = ({ id, resolution, variant, target }) => [id, resolution, variant, target].join('-');
 const manifest = 'run.json';
 
 export function cases(ids = [], control = false) {
