@@ -83,6 +83,11 @@ the manifest. These checks used the same ZIP and key sequence in Edge with
 Hosanna and [Lv Cabral's simulator](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158)
 (`brs-engine` 2.7.4 and `brs-scenegraph` 0.7.4).
 
+We also ran six packages with local assets on a Roku Ultra 4850X, OS
+16.0.4 build 853. We checked the header, both scrolling controls, styled
+text, focus targets and sprite frames against device screenshots. The
+other three cases used offline replacement data in both simulators.
+
 - **AdvancedRowList** uses replacement artwork at the original 12 portrait
   and 12 landscape URLs. From Simple Test, press Down for Mixed Aspect
   Test, Right to enter the panel, then Right four times and Down. The
@@ -91,15 +96,18 @@ Hosanna and [Lv Cabral's simulator](https://github.com/lvcabral/brs-engine/tree/
   that the play icon and item count follow the focus.
 - **TwoRowFixedFocus** uses packaged data. Right twice, Down, Right and Up
   should return to item 2 in the first list. Check the item size, highlight
-  and progress text. The reference build moved focus but left the sample's
-  color interpolation and progress text unchanged in our run.
+  and progress text. The Ultra and Hosanna showed a blue focus rectangle
+  and an updated index. The reference build moved the items but left the
+  color and index unchanged in our run.
 - **GridPanelExample** uses a replacement `rendergridps.xml` feed and local
   images. Move the outline between grid captions. **OverhangExample** shows
   the supplied title, Options hint and clock using browser text.
 - **ScrollableTextExample** uses arrows for lines and page keys for larger
   steps. **ScrollingLabelExample** pauses, then reveals the clipped text.
   **MultiStyleLabelExample** uses its packaged fonts. Press OK and inspect
-  the console for both ellipsis flags. Font metrics and wrapping vary.
+  the console for two false ellipsis flags. The first line ends with
+  “create” on the Ultra and in Hosanna. The HD scroll step measured 32
+  pixels in this example. Glyph shapes and the thumb artwork still differ.
 - **MaskGroupExample** uses a replacement poster for `videopg.jpg`. Watch
   the repeating fade across the translated image.
 - **SimpleAnimatedSprite** draws on `roScreen` through `roCompositor`.
@@ -120,7 +128,10 @@ The keyboard definition file is a resource. Use browser Find to locate a class.
 - **Missing** means raw BrightScript cannot create this type in the preview.
 - **Base** describes inherited behavior. These rows do not imply standalone construction.
 
-Each status applies to the HD ZIP preview. Validate device timing, fonts,
+The preview uses the [manifest's design resolution](https://developer.roku.com/dev/docs/specifying-display-resolution).
+Listing `fhd` in `ui_resolutions` selects 1920 × 1080. Other packages use
+1280 × 720. Resizing the browser scales the stage while keeping those
+coordinates. Most inventory checks used HD. Validate device timing, fonts,
 memory, media playback and services on Roku. No row promises complete API coverage.
 
 | Node | Status | Behavior or next gap |

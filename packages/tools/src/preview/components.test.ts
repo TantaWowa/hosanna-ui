@@ -55,12 +55,12 @@ describe('SceneGraph script spaces', () => {
     const files = {
       'components/a.xml': strToU8(
         '<component name="A" extends="Group"><script uri="content/shared.brs"/>' +
-          '<children><Label text="A\nB&#xA;&#8195;&amp;lt;&lt;&#x1F4FA;"/></children></component>'
+          '<children><Label text="A\nB&#xA;\r\n  &#xA;&#8195;&amp;lt;&lt;&#x1F4FA;"/></children></component>'
       ),
       'components/Content/Shared.brs': strToU8('sub init()\nend sub'),
     };
     const compile = (overrides = {}) => compileComponents({ ...files, ...overrides }, new PreviewCompiler());
-    expect(compile().code).toContain(JSON.stringify('A B\n\u2003&lt;<📺'));
+    expect(compile().code).toContain(JSON.stringify('A\nB\n\n  \n\u2003&lt;<📺'));
     const duplicate = { 'components/CONTENT/shared.brs': strToU8('') };
     expect(() => compile(duplicate)).toThrow(/Ambiguous script/);
     expect(() => compile({ ...duplicate, 'components/content/shared.brs': strToU8('') })).not.toThrow();

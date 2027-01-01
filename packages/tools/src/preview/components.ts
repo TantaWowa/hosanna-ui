@@ -10,8 +10,8 @@ interface ElementSpec {
   children: ElementSpec[];
 }
 
-// SGParser returns the literal XML attribute token. Normalize XML whitespace
-// before expanding character references so an explicit &#xA; survives.
+// The Roku XML reader preserves literal line breaks as well as &#xA;.
+// Collapse CRLF before expanding references so they remain separate lines.
 function attribute(value: string): string {
   const entities = new Map([
     ['amp', '&'],
@@ -21,7 +21,7 @@ function attribute(value: string): string {
     ['apos', "'"],
   ]);
   return value
-    .replace(/\r\n|[\r\n\t]/g, ' ')
+    .replace(/\r\n?/g, '\n')
     .replace(/&(amp|lt|gt|quot|apos|#(?:x[\da-fA-F]+|\d+));/g, (match, name: string) => {
       if (!name.startsWith('#')) return entities.get(name)!;
       const code = Number(name.slice(1).replace(/^x/, '0x'));

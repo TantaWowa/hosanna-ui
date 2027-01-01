@@ -3,14 +3,34 @@ import { strToU8 } from 'fflate';
 
 export async function checkPresentation(sceneCheck) {
   await sceneCheck(
+    'fhd-stage',
+    '<Label id="fhd" text="Full HD" translation="[300,150]" font="font:MediumSystemFont" />',
+    `sub init()
+      res = CreateObject("roDeviceInfo").GetUIResolution()
+      if res.name <> "FHD" or res.width <> 1920 or res.height <> 1080 then throw "Expected FHD"
+      if m.top.width <> 1920 or m.top.height <> 1080 then throw "Inconsistent scene dimensions"
+    end sub`,
+    async page => {
+      const label = page.locator('#fhd');
+      await label.waitFor();
+      const bounds = await label.boundingBox();
+      assert.ok(Math.abs(bounds.x - 200) < 1 && Math.abs(bounds.y - 100) < 1);
+      assert.equal(await label.evaluate(e => getComputedStyle(e).fontSize), '36px');
+    },
+    { files: { manifest: strToU8('title=Display test\nui_resolutions = "hd, fhd"\r\n') } }
+  );
+  await sceneCheck(
     'text-runs',
     `<MultiStyleLabel id="styled" width="900" wrap="true" />
     <MultiStyleLabel id="clipped" width="50" text="A long string of text" />
     <ScrollingLabel id="ticker" text="Scroll the long label past its clipped edge" maxWidth="130" scrollSpeed="100" />
     <ScrollingLabel id="fits" text="Hi" maxWidth="300" />
-    <ScrollableText id="body" width="340" height="125" translation="[50,200]"
+    <ScrollableText id="body" width="340" height="125" translation="[50,200]" font="font:SmallBoldSystemFont"
       text="A&amp;B&#xA;&#8195;Line 2&#xA;${Array.from({ length: 24 }, (_, i) => 'Line ' + (i + 3)).join('&#10;')}"/>`,
     `sub init()
+      res = CreateObject("roDeviceInfo").GetUIResolution()
+      if res.name <> "HD" or res.width <> 1280 or res.height <> 720 then throw "Expected HD"
+      if m.top.findNode("body").lineSpacing <> 8 then throw "Expected HD line spacing"
       label = m.top.findNode("styled")
       label.drawingStyles = {Large: {fontSize: 38, color: "#ff0000ff"}, default: {fontSize: 16, color: "#00ff00ff"}}
       label.text = "<Large>Big</Large> next " + chr(128250)
@@ -54,7 +74,10 @@ export async function checkPresentation(sceneCheck) {
       assert.ok(logs.includes('edge up'));
       await page.keyboard.press('ArrowDown');
       const step = await offset();
-      assert.ok(step > 0);
+      // 4850X, OS 16.0.4, HD. SmallBoldSystemFont is 24px high with an
+      // 8px gap and the scrollbar occupies the rightmost 36px.
+      assert.equal(step, 32);
+      assert.equal(await body.evaluate(e => e.clientWidth), 304);
       await page.keyboard.press('PageDown');
       assert.ok((await offset()) > 2 * step);
       await page.keyboard.press('PageUp');

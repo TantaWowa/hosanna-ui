@@ -53,8 +53,8 @@ export class WebSGOverhang extends WebSGGroup {
     if (this.showOptions && this.optionsAvailable) text('✳ ' + this.optionsText, this.optionsColor, 22);
     if (this.showClock) {
       const now = new Date();
-      const time = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-      text(this.clockText || time.toLowerCase(), this.clockColor, 22);
+      const time = (now.getHours() % 12 || 12) + ':' + String(now.getMinutes()).padStart(2, '0');
+      text('·  ' + (this.clockText || time), this.clockColor, 22);
       if (!this.clockText && this.visible)
         this.refresh = window.setTimeout(() => this.render(), 60000 - (now.getTime() % 60000));
     }

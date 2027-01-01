@@ -101,6 +101,7 @@ const fields = [
   'maskBitmapHeight',
   'color',
   'font',
+  'lineSpacing',
   'horizAlign',
   'vertAlign',
   'wrap',
@@ -170,8 +171,8 @@ function parse(value, type) {
   }
 }
 
-export function sceneGraph(canvas, components, environment, { bytes, bitmap, font }) {
-  const host = { __hs_design_width: 1280, __hs_design_height: 720 };
+export function sceneGraph(canvas, components, environment, { bytes, bitmap, font, resolution }) {
+  const host = { __hs_design_width: resolution.width, __hs_design_height: resolution.height };
   globalThis.GetGlobalAA = () => host;
   const global = aa({
     [ro]: 'roSGNode',
@@ -199,9 +200,12 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
   }
   const stage = document.createElement('div');
   stage.style.cssText =
-    'position:absolute;left:50%;top:50%;width:1280px;height:720px;overflow:hidden;opacity:0;background-color:#2e3140;background-size:cover';
+    'position:absolute;left:50%;top:50%;overflow:hidden;opacity:0;background-color:#30303f;background-size:cover';
+  stage.style.width = resolution.width + 'px';
+  stage.style.height = resolution.height + 'px';
   const resize = () => {
-    stage.style.transform = 'translate(-50%,-50%) scale(' + Math.min(innerWidth / 1280, innerHeight / 720) + ')';
+    const scale = Math.min(innerWidth / resolution.width, innerHeight / resolution.height);
+    stage.style.transform = 'translate(-50%,-50%) scale(' + scale + ')';
   };
   canvas.replaceWith(stage);
   window.addEventListener('resize', resize);
@@ -245,11 +249,14 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
       throw Error('Unsupported SceneGraph node ' + (component ? component.base + ' extended by ' : '') + name);
     const view = new Owner(base);
     if (attributes.id) view.id = attributes.id;
-    // The bridge's system font sizes are in FHD units. XML dimensions here are HD.
+    // The bridge's system font sizes are in FHD units.
     const scaleFont = () => {
-      view.font.size = Math.round((view.font.size * 720) / HOSANNA_DEFAULT_DESIGN_HEIGHT);
+      view.font.size = Math.round((view.font.size * resolution.height) / HOSANNA_DEFAULT_DESIGN_HEIGHT);
     };
-    if (view instanceof WebSGLabel) scaleFont();
+    if (view instanceof WebSGLabel) {
+      view.lineSpacing = Math.round((12 * resolution.height) / HOSANNA_DEFAULT_DESIGN_HEIGHT);
+      scaleFont();
+    }
     view.mount();
     if (parent) parent.view.appendChild(view);
     else if (isScene) stage.appendChild(view.div);
@@ -522,8 +529,8 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
       });
     }
     if (isScene) {
-      view.width = 1280;
-      view.height = 720;
+      view.width = resolution.width;
+      view.height = resolution.height;
       if (base === 'overhangpanelsetscene') {
         target.overhang = node('Overhang', {}, state);
         target.panelset = node('PanelSet', {}, state);

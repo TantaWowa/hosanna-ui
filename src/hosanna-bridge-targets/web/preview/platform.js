@@ -42,8 +42,17 @@ export async function platform(canvas, components) {
       }
     })
   );
+  // The preview models an FHD-capable Ultra. The channel's design space
+  // is independent of the browser window and of explicit roScreen sizes.
+  const resolutions = /^\s*ui_resolutions\s*=\s*([^\r\n]*)/im.exec(text('manifest'))?.[1];
+  const resolution = resolutions
+    ?.toLowerCase()
+    .split(/[\s,"']+/)
+    .includes('fhd')
+    ? { width: 1920, height: 1080, name: 'FHD' }
+    : { width: 1280, height: 720, name: 'HD' };
   const device = {
-    getuiresolution: () => ({ width: 1280, height: 720, name: 'HD' }),
+    getuiresolution: () => ({ ...resolution }),
     getmodel: () => '4850X',
     // Legacy ifDeviceInfo.GetVersion encodes a single major digit.
     getversion: () => '489.04E00000A',
@@ -78,6 +87,7 @@ export async function platform(canvas, components) {
       case 'rosgscreen':
       case 'rosgnode':
         graph ??= sceneGraph(canvas, components, environment, {
+          resolution,
           bytes,
           bitmap: uri => ready.get(resolve(uri)),
           font: uri => fonts.get('/' + resolve(uri).toLowerCase()),

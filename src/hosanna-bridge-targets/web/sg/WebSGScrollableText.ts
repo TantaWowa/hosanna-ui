@@ -1,4 +1,6 @@
 import { WebSGLabel } from './WebSGLabel';
+import { getWebDesignHeightFromGlobalAa } from '../lib/web-design-resolution';
+import { SystemDefaultBoldFontUri } from '../lib/WebFontService';
 
 export class WebSGScrollableText extends WebSGLabel {
   private body?: HTMLDivElement;
@@ -16,18 +18,31 @@ export class WebSGScrollableText extends WebSGLabel {
     this.div.style.overflow = 'hidden';
     const body = (this.body = document.createElement('div'));
     body.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;width:100%;max-height:100%;overflow:hidden';
+    const dpi = this.getDpiScale();
+    const unit = (dpi * getWebDesignHeightFromGlobalAa()) / 720;
+    if (this._font.uri === SystemDefaultBoldFontUri && this._font.size) {
+      // HD SmallBoldSystemFont measured 24px high on the Ultra. The
+      // bundled condensed substitute needs less tracking for bold runs.
+      body.style.letterSpacing = '0.045em';
+      body.style.setProperty('text-box', 'trim-start cap alphabetic');
+      body.style.paddingTop = 2 * unit + 'px';
+      body.style.boxSizing = 'border-box';
+      body.style.lineHeight = (this._font.size + this.lineSpacing) * dpi + 2 * unit + 'px';
+    }
     body.textContent = this.text;
     this.div.replaceChildren(body);
-    this.lineHeight = parseFloat(this.div.style.lineHeight);
+    this.lineHeight = parseFloat(body.style.lineHeight || this.div.style.lineHeight);
     this.isTextEllipsized = false;
     this.thumb = undefined;
     if (body.scrollHeight <= body.clientHeight) return;
     const track = document.createElement('div');
-    track.style.cssText = 'height:100%;flex:none;background:#ffffff36;border-radius:10px';
-    track.style.width = 6 * this.getDpiScale() + 'px';
-    track.style.marginLeft = 16 * this.getDpiScale() + 'px';
+    track.style.cssText = 'flex:none;display:flex;justify-content:center;align-items:flex-start';
+    track.style.height = 'calc(100% - ' + 16 * unit + 'px)';
+    track.style.width = 36 * unit + 'px';
+    track.style.marginTop = 8 * unit + 'px';
+    track.style.background = 'linear-gradient(#0004,#0004) center / 25% 100% no-repeat';
     const thumb = (this.thumb = document.createElement('div'));
-    thumb.style.cssText = 'background:currentColor;border-radius:inherit';
+    thumb.style.cssText = 'background:currentColor;border-radius:3px;width:75%;opacity:0.85';
     track.appendChild(thumb);
     this.div.appendChild(track);
     thumb.style.height = (100 * body.clientHeight) / body.scrollHeight + '%';

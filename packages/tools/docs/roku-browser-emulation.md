@@ -95,6 +95,10 @@ sleep or wait. Blocking render callbacks, live network services, streaming
 audio and BrighterScript namespace syntax are outside this subset. Numeric
 conversions and device APIs are approximate.
 
+The virtual SceneGraph stage uses 1920 × 1080 when the app lists `fhd` in
+`ui_resolutions` and 1280 × 720 otherwise. The browser scales that stage
+to the available viewport. Explicit `roScreen` sizes remain independent.
+
 Use `npx hst preview channel.zip --resources responses.zip` for historical
 URLs. Store the bytes for `https://example.org/data.xml` at
 `https/example.org/data.xml` in the second archive. Original source stays

@@ -32,6 +32,9 @@ export class WebSGMultiStyleLabel extends WebSGLabel implements ISGNMultiStyleLa
     const line = document.createElement('div');
     line.style.minWidth = '0';
     line.style.lineHeight = this.div.style.lineHeight;
+    // Device line widths are integral. A fractional advance up to the
+    // rounding boundary still fits, even at exactly the declared width.
+    if (this.wrap && this.width > 0) line.style.marginRight = '-0.5px';
     if (!this.wrap && this.width > 0) {
       line.style.overflow = 'hidden';
       line.style.textOverflow = 'ellipsis';
@@ -47,8 +50,7 @@ export class WebSGMultiStyleLabel extends WebSGLabel implements ISGNMultiStyleLa
     // has no height limit and the entire run is visible.
     const limited = this.height > 0 || this.numLines > 0 || this.maxLines > 0;
     this.isTextEllipsized =
-      (this.width > 0 && line.scrollWidth > this.div.clientWidth) ||
-      (limited && line.scrollHeight > this.div.clientHeight);
+      (this.width > 0 && line.scrollWidth > line.clientWidth) || (limited && line.scrollHeight > this.div.clientHeight);
   }
 
   private applyDrawingStyle(span: HTMLSpanElement, styleName: string): void {
@@ -58,6 +60,12 @@ export class WebSGMultiStyleLabel extends WebSGLabel implements ISGNMultiStyleLa
     if (drawingStyle.fontSize) span.style.fontSize = `${drawingStyle.fontSize * this.getDpiScale()}px`;
     if (drawingStyle.fontUri && !drawingStyle.fontUri.startsWith('font:')) {
       span.style.fontFamily = `"${normalizePkgUri(drawingStyle.fontUri)}"`;
+      // The default condensed system font's extra tracking would otherwise
+      // change line breaks in packaged fonts that have their own metrics.
+      // Edge keeps fractional advances. Device advances round down to
+      // whole design pixels, losing about half a pixel per character.
+      span.style.letterSpacing = -0.5 * this.getDpiScale() + 'px';
+      span.style.lineHeight = 'normal';
     }
     if (styleName === 'bold' || styleName === 'boldItalic') span.style.fontWeight = '700';
     if (styleName === 'italic' || styleName === 'boldItalic') span.style.fontStyle = 'italic';
