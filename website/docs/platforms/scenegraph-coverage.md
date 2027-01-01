@@ -277,8 +277,15 @@ loop without these calls can freeze the preview.
 Tools resolves a component script by its exact package path first. A
 case-insensitive match works when only one file matches. For example,
 `AdvancedRowList` refers to `content/content.brs` in a `Content` directory.
-Ambiguous imports fail at compile time. XML text accepts numeric character
-references such as `&#xA;` for line breaks.
+Missing and ambiguous imports fail at compile time. XML text accepts numeric
+character references such as `&#xA;` for line breaks.
+
+If `components/Counter.xml` imports both `shared.brs` and
+`pkg:/components/shared.brs`, the preview binds that file once in `Counter`.
+Each instance still runs its own initializer and keeps its own state.
+Another component can import the same file. Inline CDATA blocks remain
+separate, and two different scripts in one component that declare the
+same function still produce a duplicate function error.
 
 ## Trace a preview error
 

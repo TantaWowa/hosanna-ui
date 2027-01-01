@@ -79,6 +79,7 @@ export function compileComponents(
   for (const { path, original, component: c } of declarations.values()) {
     const name = qualify(c.name).toLowerCase();
     const scripts: Script[] = [];
+    const imports = new Set<string>();
     const saved = originalXml?.get(path);
     let bodyIndex = 0;
     for (const script of c.scripts) {
@@ -91,7 +92,11 @@ export function compileComponents(
           const issue = paths.has(key.toLowerCase()) ? 'Ambiguous script ' : 'Missing script ';
           throw Error(path + ': ' + issue + key);
         }
-        scripts.push({ path: resolved, source: strFromU8(files[resolved]), url: workspace?.get(resolved) });
+        // Only external scripts share a file identity. Each CDATA block still contributes its own declarations.
+        if (!imports.has(resolved)) {
+          imports.add(resolved);
+          scripts.push({ path: resolved, source: strFromU8(files[resolved]), url: workspace?.get(resolved) });
+        }
       }
       if (script.cdata) {
         const source = script.cdata.text.replace(/^<!\[CDATA\[/, '').replace(/\]\]>$/, '');
