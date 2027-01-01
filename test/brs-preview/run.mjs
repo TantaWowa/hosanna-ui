@@ -613,6 +613,27 @@ end sub`,
       assert.ok(logs.includes('shallow copy'), await page.locator('output').textContent());
     }
   );
+  for (const enabled of [true, false]) {
+    await check(
+      'entry.zip',
+      zipSync({
+        manifest: strToU8('bs_const=UseUI=' + enabled),
+        'source/entry.brs': strToU8(`#if useUI
+          sub RunUserInterface(launch as Object)
+            print "ui " + launch.id
+            Main(launch)
+          end sub
+          #end if`),
+        'source/fallback.brs': strToU8(`sub Main(launch as Object)
+          print "main " + launch.id
+        end sub`),
+      }),
+      async (page, logs) => {
+        await page.waitForLoadState('networkidle');
+        assert.deepEqual(logs, enabled ? ['ui Edge', 'main Edge'] : ['main Edge']);
+      }
+    );
+  }
   await check('module.js', 'export function main(args,canvas){canvas.title=args.id}', async page => {
     assert.equal(await page.locator('canvas').getAttribute('title'), 'Edge');
   });

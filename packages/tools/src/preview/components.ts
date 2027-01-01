@@ -11,7 +11,6 @@ interface ElementSpec {
 }
 
 // The Roku XML reader preserves literal line breaks as well as &#xA;.
-// Collapse CRLF before expanding references so they remain separate lines.
 function attribute(value: string): string {
   const entities = new Map([
     ['amp', '&'],
@@ -20,13 +19,11 @@ function attribute(value: string): string {
     ['quot', '"'],
     ['apos', "'"],
   ]);
-  return value
-    .replace(/\r\n?/g, '\n')
-    .replace(/&(amp|lt|gt|quot|apos|#(?:x[\da-fA-F]+|\d+));/g, (match, name: string) => {
-      if (!name.startsWith('#')) return entities.get(name)!;
-      const code = Number(name.slice(1).replace(/^x/, '0x'));
-      return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : match;
-    });
+  return value.replace(/&(amp|lt|gt|quot|apos|#(?:x[\da-fA-F]+|\d+));/g, (match, name: string) => {
+    if (!name.startsWith('#')) return entities.get(name)!;
+    const code = Number(name.slice(1).replace(/^x/, '0x'));
+    return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : match;
+  });
 }
 
 function element(node: SGNode): ElementSpec {
@@ -49,7 +46,8 @@ export function compileComponents(files: Unzipped, compiler: PreviewCompiler) {
   for (const [path, data] of Object.entries(files)) {
     if (!/^components\/.*\.xml$/i.test(path)) continue;
     const parser = new SGParser();
-    parser.parse(path, strFromU8(data));
+    // Normalize before parsing so CR-only CDATA is recognized and XML line numbers stay intact.
+    parser.parse(path, strFromU8(data).replace(/\r\n?/g, '\n'));
     const c = parser.ast.component;
     if (!c?.name || parser.diagnostics.length)
       throw Error(path + ': ' + (parser.diagnostics[0]?.message ?? 'Missing component'));

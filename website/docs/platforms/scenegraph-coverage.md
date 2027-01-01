@@ -29,8 +29,13 @@ Page Up and Page Down move by a page. Stop the server with Ctrl+C. Restart it af
 The server executes local code. Only open packages you trust.
 
 Put `manifest`, `source/` and any `components/` at the root of the ZIP.
-Provide a BrightScript `Main` in `source/`. For a first check, zip the
-contents of `ExtendingCustomComponents` in the
+Declare `RunUserInterface` or `Main` in `source/`. The preview follows
+[Roku's entry-point order](https://developer.roku.com/dev/docs/dev-environment#entry-points)
+and selects `RunUserInterface` if both exist. Add `?id=42` to the
+preview URL to pass the string `"42"` as `launch.id` to the selected
+function, for example `sub Main(launch as Object)`.
+
+For a first check, zip the contents of `ExtendingCustomComponents` in the
 [Roku samples](https://github.com/rokudev/samples/tree/35f8dcb7a1e0840f950920e7a635e45542c94d01/ux%20components).
 A red square in the center shows that the inherited initializer called
 the derived component's color function.
@@ -38,6 +43,10 @@ the derived component's color function.
 ## How it runs
 
 Tools parses BrightScript and XML with BrighterScript and emits JavaScript.
+The compiler resolves manifest flags such as `bs_const=debug=true;trace=false`
+in `#if` blocks across source files, imported component scripts and inline
+CDATA. Legacy CR line endings work alongside CRLF and LF.
+
 The browser calls those functions directly. Plain JavaScript modules can run
 top-level code or export a named or default `main(launch, canvas)`.
 

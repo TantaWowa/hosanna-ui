@@ -117,6 +117,12 @@ describe('direct BrightScript generation', () => {
     const direct = compile('function Main(o)\n x = o.a\n y = o[0]\n return [x,y]\nend function');
     expect(direct).not.toMatch(/_type_|R\.readField/);
   });
+  it('rejects invalid constants, undeclared flags and unbalanced directives with source context', () => {
+    expect(() => new PreviewCompiler('bs_const=Debug=maybe')).toThrow(/bs_const.*Debug/i);
+    expect(() => compile('sub Main()\n#if absent\n#end if\nend sub')).toThrow('source/start.brs:2:');
+    expect(() => compile('sub Main()\n#if true\nend sub')).toThrow(/source\/start.brs:\d+:.*#if/);
+    expect(() => compile('#if false\nsub Main()\nend sub\n#end if\n#else\n')).toThrow('source/start.brs:5:');
+  });
   it('reports source context', () => {
     expect(() => compile('sub main()\n a =\nend sub')).toThrow('source/start.brs:2');
     expect(() => compile('sub main()\nend sub\nsub MAIN()\nend sub')).toThrow('source/start.brs:3');

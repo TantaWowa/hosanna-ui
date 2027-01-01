@@ -65,15 +65,19 @@ npx hst preview ./main.js
 ```
 
 Open the printed loopback URL in Edge. Add query parameters such as
-`?id=42` to pass strings to Main. Enter sends OK, Escape sends Back and the
+`?id=42` to pass strings to the entry point. Enter sends OK, Escape sends Back and the
 arrow keys send directions. Space sends Play. Page Up and Page Down send
 Rewind and Fast Forward. Use Ctrl+C to stop. Restart after editing.
 The default port is ephemeral. Use `--port` to keep the same local storage
 origin between runs. Only open trusted code. This development server executes
 JavaScript and serves the compiled program and package assets locally.
 
-A ZIP needs a root `source/` directory with a BrightScript Main. The CLI
-parses BRS and component XML in Node and bundles the resulting JavaScript.
+Put BrightScript entry points in the ZIP's root `source/` directory.
+The preview follows [Roku's launch order](https://developer.roku.com/dev/docs/dev-environment#entry-points).
+It calls `RunUserInterface` when present and falls back to `Main`.
+The CLI parses BrightScript and component XML in Node. It resolves
+manifest flags such as `bs_const=debug=true;trace=false` in source files,
+imported component scripts and inline CDATA before bundling JavaScript.
 The browser executes those functions directly. Screen swaps and message
 waits yield to the browser. A busy loop without a yield can stall the page.
 For JavaScript, use a module with top-level code or export a named or default
