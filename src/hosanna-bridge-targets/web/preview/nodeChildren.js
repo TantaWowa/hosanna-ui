@@ -91,8 +91,30 @@ export function nodeChildren(state, nodes, create, focus) {
     if (count() > start) change('add', start, count() - 1);
     return added;
   }
+  // Prefer children supplied by the caller, even below several groups.
+  // Search nested components’ private XML only after this scope is exhausted.
+  function findnode(id) {
+    const queue = [state];
+    const fallback = [];
+    for (let i = 0; i < queue.length; i++) {
+      const parent = queue[i];
+      for (const item of parent.view.children) {
+        const record = nodes.get(item);
+        if (!record) continue;
+        if (parent !== state && record.internal) fallback.push(record);
+        else if (item.id === id) return record.top;
+        else if (item.children.length) queue.push(record);
+      }
+    }
+    for (const record of fallback) {
+      if (record.view.id === id) return record.top;
+      const match = record.top.findnode(id);
+      if (match) return match;
+    }
+  }
   state.removeChild = removeChild;
   return {
+    findnode,
     getchildcount: count,
     getchild: index => child(index)?.top,
     getchildren: (n, index = 0) => view.getChildren(n, index).map(item => nodes.get(item)?.top),

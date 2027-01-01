@@ -9,6 +9,7 @@ export function componentSpace(components, type, environment, job) {
   let base = type;
   while (Object.hasOwn(components, base)) {
     const component = components[base];
+    if (chain.includes(component)) throw Error('Cyclic component inheritance: ' + base);
     chain.unshift(component);
     base = component.spec.base.toLowerCase();
   }

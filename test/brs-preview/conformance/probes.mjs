@@ -19,6 +19,48 @@ const refreshCases = new Map([
 const cases = new Map([
   ...arrayGridCases,
   ...refreshCases,
+  [
+    'alias-component-scope-probe',
+    {
+      resolution: 'hd',
+      components: [
+        'MainScene.xml',
+        'AliasClone.xml',
+        'AliasDeeper.xml',
+        'AliasDynamic.xml',
+        'AliasInternalOnly.xml',
+        'AliasParentChildren.xml',
+        'Child.xml',
+        'ProbeUtil.brs',
+      ],
+      timeout: 20_000,
+    },
+  ],
+  [
+    'component-m-probe',
+    {
+      resolution: 'fhd',
+      components: [
+        'BaseScene.xml',
+        'BaseScene.brs',
+        'Bitmaps.brs',
+        'Item.xml',
+        'Item.brs',
+        'ProbeScene.xml',
+        'ProbeScene.brs',
+      ],
+      steps: Array.from({ length: 4 }, () => ({ stop: /^PROBE\|await\|Right$/, key: 'right' })),
+      timeout: 25_000,
+    },
+  ],
+  [
+    'callfunc-result-type-probe',
+    {
+      resolution: 'fhd',
+      components: ['Callee.xml', 'ProbeScene.xml', 'ProbeTask.xml', 'checks.brs'],
+      timeout: 20_000,
+    },
+  ],
   ['focus-flag-probe', { ...focus, timeout: 25_000 }],
   [
     'observer-dispatch-mutation-probe',

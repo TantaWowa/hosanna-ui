@@ -3,6 +3,25 @@ const sensitive = new WeakSet(),
   names = new WeakMap();
 export const ro = Symbol('component');
 export const fieldType = Symbol('SG field type');
+export const callType = Symbol('SG callFunc return type');
+export const returnedArrays = new WeakSet();
+const callTypes = {
+  Integer: 'roInt',
+  Boolean: 'roBoolean',
+  String: 'roString',
+  Float: 'roFloat',
+  Invalid: 'roInvalid',
+};
+const legacyTypes = { roFloat: 'Float', roBoolean: 'Boolean', roInvalid: 'Invalid' };
+
+export function returnType(value, numeric) {
+  if (typeof value === 'number') {
+    if (numeric === 'float') return 'roFloat';
+    if (numeric === 'longinteger') return 'LongInteger';
+    if (numeric === 'double') return 'Double';
+  }
+  return callTypes[type(value)];
+}
 export function type(x) {
   if (x == null) return 'Invalid';
   if (componentType(x)) return componentType(x);
@@ -145,6 +164,12 @@ function method(o, key, ...args) {
         );
       // Vector components can contain a signed floating-point zero.
       return Object.is(o, -0) ? '-0' : String(o);
+    case 'getfloat':
+      if (typeof o === 'number') return o;
+      throw Error(type(o) + '.getFloat');
+    case 'getboolean':
+      if (typeof o === 'boolean') return o;
+      throw Error(type(o) + '.getBoolean');
     case 'toint':
       return parseInt(o, 10) || 0;
     case 'tofloat':
@@ -197,12 +222,20 @@ export function runtime(createobject, readasciifile, matchfiles) {
     method,
     aa,
     type,
+    box: value => value,
+    *readCall(owner, name, ...args) {
+      const value = yield* this.result(method(owner, 'callfunc', name, ...args));
+      return [value, owner[callType]?.(name, value)];
+    },
     readField(owner, key) {
       const name = norm(owner, key);
       const value = owner[name];
-      return [value, owner[fieldType]?.(name, value)];
+      return [value, returnedArrays.has(owner) ? returnType(value) : owner[fieldType]?.(name, value)];
     },
-    typed: (fn, value, tag) => (fn === type && tag ? tag : fn(value)),
+    typed(fn, value, tag, version) {
+      if (fn !== type || !tag) return version === undefined ? fn(value) : fn(value, version);
+      return version === 3 ? (legacyTypes[tag] ?? tag) : tag;
+    },
     get,
     set,
 
