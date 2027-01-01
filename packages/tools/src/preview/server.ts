@@ -88,7 +88,11 @@ export async function previewFiles(request = '.', resources?: string, debug = fa
   const input = selected.path;
   const js = selected.kind === 'JavaScript';
   const standalone = selected.kind === 'BrightScript';
-  const staged = selected.kind === 'staged' ? readStagedChannel(input) : undefined;
+  const project =
+    selected.kind === 'BrighterScript' || selected.kind === 'Roku project'
+      ? await (await import('./project')).buildProject(input)
+      : undefined;
+  const staged = selected.kind === 'staged' ? readStagedChannel(input) : project;
   if (js && resources) throw Error('Offline resources require BrightScript input');
   const files: Unzipped = js
     ? {}
@@ -120,7 +124,7 @@ export async function previewFiles(request = '.', resources?: string, debug = fa
   const sourceMap = js ? undefined : new PreviewSourceMap(debug);
   const compiler = new PreviewCompiler(files.manifest && strFromU8(files.manifest), sceneGraph, sourceMap);
   const program = compiler.bind(scripts);
-  const components = compileComponents(files, compiler, undefined, staged?.workspace);
+  const components = compileComponents(files, compiler, undefined, staged?.workspace, project?.originalXml);
   const { pack, libraries } = previewAssets(files, resources);
   const hasUI = program.names.has('runuserinterface');
   if (!js && !hasUI && !program.names.has('main'))
@@ -175,12 +179,17 @@ ${css ? '<link rel="stylesheet" href="/app.css">' : ''}
   if (sourceMap) {
     const map = bundle.outputFiles.find(file => file.path.endsWith('app.js.map'));
     if (map)
-      routes.set('/app.js.map', ['application/json', await sourceMap.bundle(map.text, files, staged?.workspace)]);
+      routes.set('/app.js.map', [
+        'application/json',
+        await sourceMap.bundle(map.text, files, staged?.workspace, project?.maps),
+      ]);
   }
   routes.set('/assets.zip', ['application/zip', pack(sourceMap?.scopes.keys(), staged?.workspace)]);
   return {
     selected,
-    workspaceFiles: standalone ? [pathToFileURL(input).href] : Array.from(staged?.workspace.values() ?? []),
+    workspaceFiles: standalone
+      ? [pathToFileURL(input).href]
+      : [...(staged?.workspace.values() ?? []), ...Array.from(project?.maps.values() ?? [], item => item.source.url)],
     scripts: Object.keys(files).filter(k => /\.brs$/i.test(k)).length,
     functions: compiler.functions + libraries.functions,
     inputs: Object.keys(bundle.metafile.inputs),

@@ -74,13 +74,33 @@ resolve from that root. Only point preview at a trusted channel directory
 whose contents can be served locally. It skips dotfiles, `node_modules`,
 build metadata and scripts, and rejects symbolic links in the staged files.
 
-If a folder contains several channels, select one by path. When a project
-configuration and a staged channel share a root, pass
-`"$HST" preview ./manifest` to choose the staged files. HST identifies
-BrighterScript, Hosanna and Roku Solid projects without running build
-scripts or loading plugins. Build those projects separately and pass the
-resulting channel or ZIP. For fast Hosanna development keep using
-`hst run browser dev emulator`.
+If a folder contains several channels, select one by path. HST detects
+a single project in the current folder. For multiple candidates, select
+a configuration or the staged manifest explicitly.
+
+```sh
+"$HST" preview ./rokudeploy.json
+"$HST" preview ./bsconfig.json --debug
+"$HST" preview ./manifest
+```
+
+Use `rokudeploy.json` for native packages and `bsconfig.json` to compile
+BrighterScript projects. HST reads JSON with comments, local `extends`,
+`rootDir`, relative `files` patterns, exclusions and `src`/`dest` mappings.
+Include `manifest` and map the entry point under `source/`. For example,
+`{"src":"artwork/mark.png","dest":"images/brand/mark.png"}` lets a
+Poster load `pkg:/images/brand/mark.png`. The BrighterScript build
+uses the Tools compiler, including manifest `bs_const` overrides, script
+imports and namespaces. It generates local maps for the original sources
+even with `sourceMap` disabled in the normal build.
+
+Keep all inputs inside the selected project. Preview builds a local
+snapshot without deploying, invoking package scripts or writing to the
+configured staging directory or ZIP. It rejects symbolic links and
+project hooks such as `plugins` and `require` before compiling. For
+projects requiring these hooks, Hosanna or Roku Solid builds, use the
+usual build and pass the resulting staged manifest or ZIP. For fast
+Hosanna development keep using `hst run browser dev emulator`.
 
 Add `--debug` to inspect local BrightScript and inline XML at their original
 `file:` URLs in Edge. Packaged sources in a ZIP and embedded sources that
@@ -117,7 +137,7 @@ space fail compilation. This follows [Roku's script scope rules](https://develop
 A custom XML component can extend another component. Base initializers run
 first and use the derived overrides. Tasks run cooperatively, yielding at
 sleep or wait. Blocking render callbacks, live network services, streaming
-audio and BrighterScript namespace syntax are outside this subset. Numeric
+audio and raw namespace syntax in standalone `.brs` files are outside this subset. Numeric
 conversions and device APIs are approximate.
 
 The simulated Ultra has a Full HD display. Use `scene.currentDesignResolution`

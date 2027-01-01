@@ -1,9 +1,14 @@
 import { posix } from 'node:path';
 import SGParser from 'brighterscript/dist/parser/SGParser';
-import type { SGNode } from 'brighterscript/dist/parser/SGTypes';
+import type { SGNode, SGToken } from 'brighterscript/dist/parser/SGTypes';
 import { strFromU8, type Unzipped } from 'fflate';
 import { type PreviewCompiler, type Script } from './compiler';
 import { PreviewCompileError } from './diagnostics';
+
+export interface ComponentSource {
+  text: string;
+  bodies: SGToken[];
+}
 
 interface ElementSpec {
   type: string;
@@ -39,7 +44,8 @@ export function compileComponents(
   files: Unzipped,
   compiler: PreviewCompiler,
   namespace?: string,
-  workspace?: ReadonlyMap<string, string>
+  workspace?: ReadonlyMap<string, string>,
+  originalXml?: ReadonlyMap<string, ComponentSource>
 ) {
   const components = new Map<string, string>();
   const paths = new Map<string, string | undefined>();
@@ -73,6 +79,8 @@ export function compileComponents(
   for (const { path, original, component: c } of declarations.values()) {
     const name = qualify(c.name).toLowerCase();
     const scripts: Script[] = [];
+    const saved = originalXml?.get(path);
+    let bodyIndex = 0;
     for (const script of c.scripts) {
       if (script.uri) {
         const key = /^pkg:\//i.test(script.uri)
@@ -87,9 +95,16 @@ export function compileComponents(
       }
       if (script.cdata) {
         const source = script.cdata.text.replace(/^<!\[CDATA\[/, '').replace(/\]\]>$/, '');
-        const { line, character } = script.cdata.range.start;
+        const body = saved?.bodies[bodyIndex++];
+        const unchanged = !saved || body?.text.replace(/\r\n?/g, '\n') === script.cdata.text;
+        const { line, character } = (body && unchanged ? body : script.cdata).range.start;
         const prefix = '\n'.repeat(line) + ' '.repeat(character + '<![CDATA['.length);
-        scripts.push({ path, original, source: prefix + source, url: workspace?.get(path) });
+        scripts.push({
+          path,
+          original: unchanged && saved ? saved.text : original,
+          source: prefix + source,
+          url: unchanged ? workspace?.get(path) : undefined,
+        });
       }
     }
     const space = compiler.bind(scripts);

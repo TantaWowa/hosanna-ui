@@ -10,6 +10,13 @@ export interface PreviewSource {
   url: string;
 }
 
+// A fresh compiler map is linked to the exact input read by HST. Never grant a
+// workspace URL to a filename taken from a sidecar or generated map.
+export interface ProjectMap {
+  source: PreviewSource;
+  map: RawSourceMap;
+}
+
 // A source name is a package identity, never a filesystem or network request.
 function relativePath(folder: string, reference: string) {
   if (typeof reference !== 'string') return;
@@ -38,7 +45,7 @@ function originalSource(map: RawSourceMap, folder: string, index: number, files:
 // Compiler-generated function names (or anonymous HSC methods) need not match
 // the upstream function. Read only syntax, without resolving any imports.
 async function scopesFor(source: PreviewSource): Promise<ScriptScope[]> {
-  if (/\.bs$/i.test(source.path)) {
+  if (/\.br?s$/i.test(source.path)) {
     const parser = Parser.parse(source.text.replace(/\r\n?/g, '\n'), { mode: ParseMode.BrighterScript });
     return parser.references.functionExpressions.map(fn => ({
       range: fn.range,
@@ -71,18 +78,26 @@ interface Input extends PreviewSource {
 
 // Resolve the whole link before changing any locations. A stale or malformed
 // sidecar must never erase the last usable mapping.
-async function trace(input: Input, files: Unzipped) {
+function sidecarMap(input: Input, files: Unzipped) {
   const { path, text } = input;
   const folder = posix.dirname(path);
   const directive = /(?:^|[\r\n])[ \t]*'?(?:\/\/)?[#@]\s*sourceMappingURL=(\S+)\s*$/i.exec(text);
   const sidecar = directive ? relativePath(folder, directive[1]) : path + '.map';
-  if (!sidecar || sidecar.startsWith('../') || !/\.map$/i.test(sidecar) || !Object.hasOwn(files, sidecar)) return [];
+  if (!sidecar || sidecar.startsWith('../') || !/\.map$/i.test(sidecar) || !Object.hasOwn(files, sidecar)) return;
   const raw: RawSourceMap = JSON.parse(strFromU8(files[sidecar]));
   const dir = posix.dirname(sidecar);
-  if (raw.version !== 3 || typeof raw.mappings !== 'string' || !Array.isArray(raw.sources)) return [];
-  if (raw.sourcesContent != null && !Array.isArray(raw.sourcesContent)) return [];
-  if (raw.file !== undefined && relativePath(dir, raw.file) !== path) return [];
+  if (raw.version !== 3 || typeof raw.mappings !== 'string' || !Array.isArray(raw.sources)) return;
+  if (raw.sourcesContent != null && !Array.isArray(raw.sourcesContent)) return;
+  if (raw.file !== undefined && relativePath(dir, raw.file) !== path) return;
   const originals = raw.sources.map((_, i) => originalSource(raw, dir, i, files));
+  return { raw, originals };
+}
+
+async function trace(input: Input, files: Unzipped, built?: ProjectMap) {
+  const maps = built ? { raw: built.map, originals: [built.source] } : sidecarMap(input, files);
+  if (!maps) return [];
+  const { raw, originals } = maps;
+  const { text } = input;
   const lines = text.split(/\r\n?|\n/);
   const sources = originals.map(source => source?.text.split(/\r\n?|\n/));
   // Resolve local identities above. Numeric IDs keep a consumer from combining
@@ -109,9 +124,10 @@ export async function composeUpstream(
   locations: Iterable<Mapping>,
   output: SourceMapGenerator,
   scopes: Map<string, ScriptScope[]>,
-  workspace?: ReadonlyMap<string, string>
+  workspace?: ReadonlyMap<string, string>,
+  project?: ReadonlyMap<string, ProjectMap>
 ) {
-  if (!Object.keys(files).some(path => /\.map$/i.test(path))) return;
+  if (!project?.size && !Object.keys(files).some(path => /\.map$/i.test(path))) return;
   let inputs = new Map<string, Input>();
   for (const source of sources) {
     if (/\.brs$/i.test(source.path)) inputs.set(source.url, { ...source, locations: [] });
@@ -123,11 +139,12 @@ export async function composeUpstream(
     const changes: Awaited<ReturnType<typeof trace>> = [];
     for (const input of inputs.values()) {
       // Invalid JSON, VLQ or source paths leave the current locations intact.
-      const links = await trace(input, files).catch(() => []);
+      const built = project?.get(input.path);
+      const links = await trace(input, files, built).catch(() => []);
       for (const link of links) {
         // Only files read from the staged tree have a workspace identity.
         // An embedded-only snapshot still belongs to the package.
-        link.source.url = workspace?.get(link.source.path) ?? link.source.url;
+        if (!built) link.source.url = workspace?.get(link.source.path) ?? link.source.url;
         const { text, url, path } = link.source;
         if (step && !/\.tsx$/i.test(path)) continue;
         // Conflicting embedded snapshots cannot share one debugger identity.

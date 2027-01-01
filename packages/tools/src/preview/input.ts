@@ -6,7 +6,7 @@ import type { Unzipped } from 'fflate';
 export class PreviewInputError extends Error {}
 
 export interface PreviewInput {
-  kind: 'staged' | 'ZIP' | 'BrightScript' | 'JavaScript';
+  kind: 'staged' | 'BrighterScript' | 'Roku project' | 'ZIP' | 'BrightScript' | 'JavaScript';
   path: string;
 }
 
@@ -18,6 +18,7 @@ function projectKinds(root: string) {
   const kinds: string[] = [];
   const file = (name: string) => stat(join(root, name))?.isFile();
   if (file('bsconfig.json')) kinds.push('BrighterScript');
+  if (file('rokudeploy.json')) kinds.push('Roku project');
   function readMetadata(name: string) {
     if (!file(name)) return;
     try {
@@ -51,12 +52,13 @@ export function resolvePreviewInput(input = '.'): PreviewInput {
   const entry = stat(path);
   if (!entry) throw new PreviewInputError('Preview input not found: ' + path);
   if (entry.isFile()) {
+    if (basename(path) === 'bsconfig.json') return { kind: 'BrighterScript', path };
+    if (basename(path) === 'rokudeploy.json') return { kind: 'Roku project', path };
     if (/\.m?js$/i.test(path)) return { kind: 'JavaScript', path };
     if (/\.brs$/i.test(path)) return { kind: 'BrightScript', path };
     if (/\.zip$/i.test(path)) return { kind: 'ZIP', path };
   }
-  const config =
-    entry.isFile() && ['bsconfig.json', 'hosanna.json', 'hsconfig.json', 'roku-config.ts'].includes(basename(path));
+  const config = entry.isFile() && ['hosanna.json', 'hsconfig.json', 'roku-config.ts'].includes(basename(path));
   const explicit = entry.isFile() && basename(path) === 'manifest';
   if (!explicit && !config && !entry.isDirectory())
     throw new PreviewInputError(
@@ -68,12 +70,12 @@ export function resolvePreviewInput(input = '.'): PreviewInput {
   const projects = explicit ? [] : projectKinds(root);
   if (projects.length) {
     const staged =
-      manifest &&
-      source &&
-      readdirSync(join(root, 'source'), { recursive: true, withFileTypes: true }).some(
-        entry => entry.isFile() && /\.brs$/i.test(entry.name)
-      );
+      manifest && source && Array.from(channelFiles(join(root, 'source'))).some(name => /\.brs$/i.test(name));
     const choices = [...projects, ...(staged ? ['staged manifest'] : [])];
+    if (!config && choices.length === 1) {
+      if (projects[0] === 'BrighterScript') return { kind: 'BrighterScript', path: join(root, 'bsconfig.json') };
+      if (projects[0] === 'Roku project') return { kind: 'Roku project', path: join(root, 'rokudeploy.json') };
+    }
     const issue = choices.length > 1 ? 'Ambiguous preview inputs' : 'Detected project';
     throw new PreviewInputError(
       issue +
@@ -81,7 +83,7 @@ export function resolvePreviewInput(input = '.'): PreviewInput {
         root +
         ': ' +
         choices.join(', ') +
-        '. Pass the staged manifest or built ZIP explicitly. No build scripts were run.'
+        '. Pass bsconfig.json, rokudeploy.json, the staged manifest or built ZIP explicitly. No build scripts were run.'
     );
   }
   if (!manifest && !source) {
@@ -105,35 +107,33 @@ export function resolvePreviewInput(input = '.'): PreviewInput {
   return { kind: 'staged', path: root };
 }
 
-// A staged directory is a channel snapshot. Keep package names independent
-// from the host paths and never let a script or source map open another file.
+// Discovery and project builds share the same read boundary. Never follow a
+// link or let a package mapping turn checkout metadata into an asset.
+export function* channelFiles(root: string, prefix = ''): Generator<string> {
+  for (const entry of readdirSync(join(root, prefix), { withFileTypes: true })) {
+    if (!visible(entry.name)) continue;
+    const name = prefix + entry.name;
+    if (entry.name.includes('\\') || (!entry.isFile() && !entry.isDirectory()))
+      throw new PreviewInputError('Expected a regular staged file or directory: ' + name);
+    if (entry.isDirectory()) yield* channelFiles(root, name + '/');
+    else if (
+      !/^(?:(?:package(?:-lock)?|bsconfig|rokudeploy|hosanna|(?:hs|ts)config[^/]*)\.json|yarn\.lock|pnpm-lock\.yaml)$/i.test(
+        entry.name
+      ) &&
+      !/\.(?:[cm]?js|sh|ps1|cmd|key|pem)$/i.test(entry.name) &&
+      !/^roku-config.*\.ts$/i.test(entry.name)
+    )
+      yield name;
+  }
+}
+
 export function readStagedChannel(root: string) {
   const files: Unzipped = Object.create(null);
   const workspace = new Map<string, string>();
-  function visit(folder: string, prefix: string) {
-    for (const entry of readdirSync(folder, { withFileTypes: true })) {
-      const { name } = entry;
-      if (!visible(name)) continue;
-      const path = prefix + name;
-      const file = join(folder, name);
-      if (name.includes('\\') || (!entry.isFile() && !entry.isDirectory()))
-        throw new PreviewInputError('Expected a regular staged file or directory: ' + path);
-      if (entry.isDirectory()) {
-        visit(file, path + '/');
-        continue;
-      }
-      if (
-        /^(?:(?:package(?:-lock)?|bsconfig|hosanna|(?:hs|ts)config[^/]*)\.json|yarn\.lock|pnpm-lock\.yaml)$/i.test(
-          name
-        ) ||
-        /\.(?:[cm]?js|sh|ps1|cmd|key|pem)$/i.test(name) ||
-        /^roku-config.*\.ts$/i.test(name)
-      )
-        continue;
-      files[path] = readFileSync(file);
-      if (/\.(?:brs|bs|xml|tsx?)$/i.test(name)) workspace.set(path, pathToFileURL(file).href);
-    }
+  for (const path of channelFiles(root)) {
+    const file = join(root, path);
+    files[path] = readFileSync(file);
+    if (/\.(?:brs|bs|xml|tsx?)$/i.test(path)) workspace.set(path, pathToFileURL(file).href);
   }
-  visit(root, '');
   return { files, workspace };
 }

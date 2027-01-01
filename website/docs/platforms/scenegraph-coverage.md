@@ -14,8 +14,8 @@ If a row is missing a feature, [contribute a SceneGraph fix](./contribute-sceneg
 ## Run a package
 
 Use the matching SDK and Tools from a bootstrapped `brs-support`
-checkout. From that checkout, point HST at a staged channel folder or a
-file. Your native channel needs no Hosanna dependencies or code changes.
+checkout. Point HST at a project, staged channel folder or file. Your
+native channel needs no Hosanna dependencies or code changes.
 
 ```bash
 HST="$PWD/node_modules/.bin/hst"
@@ -32,13 +32,36 @@ Keep assets at their package paths. For example, `pkg:/images/icon.png`
 resolves to `images/icon.png` inside that directory. Use a dedicated
 staging directory with no private files or symbolic links.
 
-If HST lists several channels, pass the folder you want. If the same
-folder contains both a build configuration and a staged channel, select
-the staged files with `"$HST" preview ./manifest`. HST recognizes
-BrighterScript, Hosanna and Roku Solid configurations. It leaves project
-scripts and plugins untouched. Build these projects separately and select
-their output, or use the [Hosanna web simulator](./web.md) for fast
-JavaScript development.
+### Build an existing Roku project
+
+In your project folder, run `"$HST" preview --debug`. HST prints the
+selected configuration and a loopback URL. If more than one project or
+channel matches, choose the desired folder or pass the file explicitly.
+
+| Input | What HST runs |
+| --- | --- |
+| `"$HST" preview ./rokudeploy.json` | Native BrightScript, XML and assets at the configured package paths |
+| `"$HST" preview ./bsconfig.json --debug` | BrighterScript compiled to BrightScript, then directly to JavaScript for the simulator |
+| `"$HST" preview ./manifest` | The staged channel exactly as laid out on disk, skipping project builds |
+
+For example, a `files` entry of
+`{"src":"artwork/mark.png","dest":"images/brand/mark.png"}` makes the
+image available at `pkg:/images/brand/mark.png`. Keep the manifest in
+the file list and map the entry point into `source/`. For BrighterScript,
+open the saved `.bs` file in Edge Sources and set a breakpoint inside a
+namespace function. Reload to hit startup code. HST supplies local maps
+even when the normal build disables them.
+
+Keep inherited configuration files, source patterns and assets inside
+the selected project. Preview rejects symbolic links and executable
+build hooks such as BrighterScript `plugins` and `require`. It leaves
+configured output directories and ZIPs untouched. If your project needs
+a plugin or custom build, use your usual build and preview its staged
+manifest or ZIP. For Hosanna and Roku Solid projects, select their built
+channel or use the [Hosanna web simulator](./web.md) for fast JavaScript
+development.
+
+### Launch and send input
 
 Open the printed loopback URL in Edge. Use the arrows to move, Enter for
 OK and Escape for Back. Space sends Play. In a focused `ScrollableText`,
@@ -114,8 +137,9 @@ Search **Sources** for the mapped `.bs`, `.ts` or `.tsx` file. For example,
 an HSC map can point to `pkg:/src/logic/SceneLogic.ts`. If a generated
 TypeScript file also has a map to a Solid component, preview follows it
 to TSX. Without that second link, the debugger shows TypeScript. A
-BrighterScript build that records only an absolute path to the original
-file keeps its BrightScript locations.
+prebuilt BrighterScript ZIP that records only an absolute path to the
+original file keeps its BrightScript locations. Select the project’s
+`bsconfig.json` to build with the original local sources.
 
 Keep source files and maps in a private debug build. The regular Solid
 catalog ZIP omits compiler maps. Rebuild the code and maps together after
@@ -867,8 +891,9 @@ iteration count advance and close the screen during a sleep.
 
 Remaining gaps include held-key repeats, `InfoPane`,
 easing curves beyond `linear` and `inOutExpo`, and more complete Task and transfer APIs.
-The compiler accepts a subset of BrightScript. BrighterScript namespace
-syntax and unrestricted Roku services remain outside this preview.
+The compiler accepts a subset of BrightScript. BrighterScript namespaces
+require a project build through `bsconfig.json`. Unrestricted Roku
+services remain outside this preview.
 
 Keep the table current by changing the affected row alongside its test.
 The [contributor guide](./contribute-scenegraph.md) explains ownership,
