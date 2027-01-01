@@ -1,8 +1,10 @@
 import { strict as assert } from 'node:assert';
 import { strToU8 } from 'fflate';
 import sharp from 'sharp';
+import { checkSpecializedGrids } from './specialized-grids.mjs';
 
 export async function checkGrids(sceneCheck) {
+  await checkSpecializedGrids(sceneCheck);
   for (const kind of ['MarkupGrid', 'MarkupList', 'RowList']) await checkReturn(sceneCheck, kind);
 
   await sceneCheck(

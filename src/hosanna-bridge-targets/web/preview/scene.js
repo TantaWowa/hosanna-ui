@@ -24,6 +24,9 @@ import { WebSGMaskGroup } from '../sg/WebSGMaskGroup';
 import { WebSGContentNode } from '../sg/WebSGContentNode';
 import { WebNodeFieldObserverManager } from '../sg/WebNodeFieldObserverManager';
 import { motionTypes, motionClock } from './motion.js';
+import { WebSGZoomRowList } from './zoomRowList';
+import { bindZoomRows } from './zoomRows.js';
+import { WebSGTimeGrid, guideDefaults } from './timeGrid';
 import { WebSGChoice } from './choices';
 import { WebSGEntry } from './entry';
 import { WebPreviewDialog } from './dialog';
@@ -47,7 +50,8 @@ const types = {
   markupgrid: WebSGCollection,
   postergrid: WebSGCollection,
   rowlist: WebSGCollection,
-  zoomrowlist: WebSGCollection,
+  zoomrowlist: WebSGZoomRowList,
+  timegrid: WebSGTimeGrid,
   task: WebSGTask,
   font: WebSGFont,
   poster: WebSGPoster,
@@ -185,7 +189,12 @@ function parse(value, type) {
   }
 }
 
-export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, font, resolution, onClose, libraries, debug }) {
+export function sceneGraph(
+  canvas,
+  definitions,
+  environment,
+  { bytes, bitmap, font, resolution, onClose, libraries, debug }
+) {
   const components = aa(definitions);
   const host = { __hs_design_width: resolution.width, __hs_design_height: resolution.height };
   globalThis.GetGlobalAA = () => host;
@@ -307,7 +316,11 @@ export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, fo
     }
     const observers = new WebNodeFieldObserverManager(view);
     observers.observers = aa();
-    const isList = view instanceof WebSGCollection || ['checklist', 'radiobuttonlist'].includes(base);
+    const isList =
+      view instanceof WebSGZoomRowList ||
+      view instanceof WebSGCollection ||
+      view instanceof WebSGTimeGrid ||
+      ['checklist', 'radiobuttonlist'].includes(base);
     const state = { view, parent, call, observers, base, isScene, isList, initialFocus: component?.initialFocus };
     state.internal = clone?.source.internal;
     const target = aa({
@@ -370,6 +383,8 @@ export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, fo
         bindCollection(state, value, { node, nodes, cleanup, dispose, focus });
       }
       if (base === 'labellist' && ['color', 'focusedcolor', 'texthorizalign'].includes(key)) view.paint();
+      state.refreshZoom?.(key, value);
+      if (view instanceof WebSGTimeGrid) view.refresh(key);
       if (isList && key === 'content') focus.mounted(state);
       if (key === 'buttons' || key === 'buttonfocused') state.syncButton?.();
       if (notify && key === 'itemfocused' && isList) focus.restateList(state);
@@ -479,6 +494,43 @@ export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, fo
         },
       });
     }
+    if (view instanceof WebSGZoomRowList) bindZoomRows(state, target, { node, nodes, cleanup, dispose });
+    if (view instanceof WebSGTimeGrid) {
+      Object.assign(target, guideDefaults());
+      for (const name of [
+        'programfocused',
+        'programselected',
+        'channelfocused',
+        'channelselected',
+        'programunfocused',
+        'channelunfocused',
+        'jumptochannel',
+      ]) {
+        state.fields.declare({ name, type: 'integer', alwaysNotify: true });
+      }
+      for (const name of ['duration', 'contentstarttime', 'leftedgetargettime', 'jumptotime'])
+        state.fields.declare({ name, type: 'time' });
+      for (const name of [
+        'currfocusrow',
+        'currfocuscolumn',
+        'channelinfowidth',
+        'programhorizmargin',
+        'timelabeloffset',
+        'timebarheight',
+        'nowbarwidth',
+      ])
+        state.fields.declare({ name, type: 'float' });
+      for (const name of ['fillprogramgaps', 'showpasttimescreen', 'skipfocusanimations', 'drawfocusfeedback'])
+        state.fields.declare({ name, type: 'boolean' });
+      for (const name of ['vertfocusanimationstyle', 'channelinfocolumnlabel', 'channelnodatatext'])
+        state.fields.declare({ name, type: 'string' });
+      state.fields.declare({ name: 'numrows', type: 'integer' });
+      state.fields.declare({ name: 'itemsize', type: 'vector2d' });
+      state.fields.declare({ name: 'content', type: 'node' });
+      state.fields.declare({ name: 'programfocuseddetails', type: 'assocarray' });
+      view.bind(top);
+      cleanup.set(view, () => view.unmount());
+    }
     if (view instanceof WebSGLayoutGroup) state.fields.declare({ name: 'itemspacings', type: 'floatarray', value: [] });
     if (Object.hasOwn(targetTypes, base)) bindTarget(state, node, nodes, dispose, cleanup);
     if (view instanceof WebSGScrollingLabel) cleanup.set(view, () => view.unmount());
@@ -506,13 +558,12 @@ export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, fo
         bindListStyle(state, target, nodes);
         state.fields.declare({ name: 'focusedcolor', type: 'color' });
       }
-      if (base !== 'zoomrowlist')
-        Object.defineProperty(target, 'skipfocusanimations', {
-          get: () => view.skipFocusAnimations,
-          set: value => {
-            view.skipFocusAnimations = value;
-          },
-        });
+      Object.defineProperty(target, 'skipfocusanimations', {
+        get: () => view.skipFocusAnimations,
+        set: value => {
+          view.skipFocusAnimations = value;
+        },
+      });
       for (const key of ['jumptoitem', 'jumptorowitem', 'animatetoitem', 'animatetorowitem']) {
         Object.defineProperty(target, key, {
           set: value => (key.startsWith('animate') ? view.animate(value) : view.jump(value)),
@@ -527,8 +578,9 @@ export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, fo
         'currFocusRow',
         'currFocusColumn',
         'scrollingStatus',
+        'vertFocusDirection',
+        'horizFocusDirection',
       ];
-      if (base !== 'zoomrowlist') outputs.push('vertFocusDirection', 'horizFocusDirection');
       for (const field of outputs) {
         const key = field.toLowerCase();
         Object.defineProperty(target, key, { get: () => view[field] });

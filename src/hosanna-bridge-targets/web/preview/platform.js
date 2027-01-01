@@ -1,4 +1,5 @@
 import { WebRoAudioResource } from '@hs-src/hosanna-bridge-targets/web/brs/WebRoAudioResource';
+import { WebRoDateTime } from '../brs/WebRoDateTime';
 import { unzipSync, strFromU8 } from 'fflate';
 import { cloneForTask } from './scripts.js';
 import {
@@ -21,6 +22,32 @@ function urlEvent(code, body) {
     [ro]: 'roUrlEvent',
     getresponsecode: () => code,
     getstring: () => body,
+  });
+}
+
+// The bridge owns UTC conversion and the clock. BrightScript exposes both
+// second and millisecond precision and omits fractions in the default ISO form.
+function dateTime(source) {
+  const clock = new WebRoDateTime();
+  if (source) clock.FromSeconds(source.AsSeconds() + source.GetMilliseconds() / 1000);
+  return aa({
+    [ro]: 'roDateTime',
+    [cloneForTask]: () => dateTime(clock),
+    mark: () => clock.Mark(),
+    fromseconds: seconds => clock.FromSeconds(seconds),
+    fromsecondslong: seconds => clock.FromSeconds(seconds),
+    fromiso8601string: text => clock.FromISO8601String(text),
+    asseconds: () => clock.AsSeconds(),
+    assecondslong: () => clock.AsSeconds(),
+    asmillisecondslong: () => clock.AsSeconds() * 1000 + clock.GetMilliseconds(),
+    getyear: () => clock.GetYear(),
+    getmonth: () => clock.GetMonth(),
+    getdayofmonth: () => clock.GetDayOfMonth(),
+    gethours: () => clock.GetHours(),
+    getminutes: () => clock.GetMinutes(),
+    getseconds: () => clock.GetSeconds(),
+    getmilliseconds: () => clock.GetMilliseconds(),
+    toisostring: milliseconds => (milliseconds ? clock.ToISOString() : clock.ToISOString().replace(/\.\d+Z$/, 'Z')),
   });
 }
 
@@ -167,6 +194,8 @@ export async function platform(canvas, components, libraries, debug) {
         return Object.create(null);
       case 'roarray':
         return [];
+      case 'rodatetime':
+        return dateTime();
       case 'rotimespan': {
         const span = (time = performance.now()) =>
           obj({

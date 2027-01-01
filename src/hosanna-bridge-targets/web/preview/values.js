@@ -478,6 +478,8 @@ function* readMethod([owner, tag], key, ...pairs) {
   const result = yield* this.result(this.method(owner, name, ...args));
   if (name === 'getfield' && owner[fieldType]) return [result, owner[fieldType](norm(owner, args[0]), result)];
   if (name === 'getdata') return [result, owner[eventType]];
+  if (owner[ro] === 'roDateTime' && (name === 'assecondslong' || name === 'asmillisecondslong'))
+    return [result, 'LongInteger'];
   if (name === 'lookup') return [result, memberType(owner, norm(owner, args[0]), result)];
   if (name === 'getfloat' || name === 'tofloat') return [result, 'Float'];
   return [result];
