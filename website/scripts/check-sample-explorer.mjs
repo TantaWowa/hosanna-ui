@@ -35,6 +35,8 @@ try {
   await button('Wipe').click();
   await page.getByRole('slider').press('ArrowLeft');
   await page.getByLabel('Right target').selectOption('2');
+  // Docusaurus updates the share link after applying the new query string.
+  await page.locator('a[href*="pair=02"][href*="amount=49"]').waitFor();
   const link = await page.getByRole('link', { name: 'Link to this view' }).getAttribute('href');
   await page.goto(new URL(link, base).href);
   assert.equal(await page.getByRole('slider').inputValue(), '49');
