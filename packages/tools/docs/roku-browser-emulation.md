@@ -85,9 +85,17 @@ relative script paths. Each component instance has its own function bindings,
 m and GetGlobalAA(). The global node is shared across the screen. The same
 function name can appear in separate components. Duplicate names inside one
 space fail compilation. This follows [Roku's script scope rules](https://developer.roku.com/dev/docs/runtime-functions).
-BrighterScript namespace syntax, Task execution, arbitrary component inheritance,
-blocking component callbacks, network services and streaming audio are outside
-this subset. Numeric conversions and device APIs are approximate.
+A custom XML component can extend another component. Base initializers run
+first and use the derived overrides. Tasks run cooperatively, yielding at
+sleep or wait. Blocking render callbacks, live network services, streaming
+audio and BrighterScript namespace syntax are outside this subset. Numeric
+conversions and device APIs are approximate.
+
+Use `npx hst preview channel.zip --resources responses.zip` for historical
+URLs. Store the bytes for `https://example.org/data.xml` at
+`https/example.org/data.xml` in the second archive. Original source stays
+in the app ZIP. A missing offline GetToString returns an empty string with
+status 404. Missing posters report failed.
 
 To check two component instances, private fields, shared scripts, reload,
 plain JavaScript and screen drawing, run `node test/brs-preview/run.mjs`
@@ -122,6 +130,18 @@ run `npx hst preview /tmp/channel.zip`. Use a separate archive per example.
 | DialogExample | Press Enter, then `*` to dismiss. Enter opens the dialog again. |
 | KeyboardDialogExample, PinDialogExample | Enter opens the dialog. Arrows move focus, Enter selects and Escape returns to the scene. |
 | ProgressDialogExample | Enter shows the spinner. The sample timer closes it after three seconds. |
+| ExtendingCustomComponents | A derived color override produces a red square in the center. |
+| SimpleTask, TaskExample | A counter advances every two seconds. OK moves between titles in the XML feed. |
+| PosterExample, PosterGridExample | A centered poster loads. Arrow keys move the grid outline between captions. |
+| RowListExample, SimpleRowList | Focus moves between custom items. Floating focus keeps the column on Down. |
+| MarkupGridExample, MarkupListExample, SimpleMarkupList | The focused item changes its mask or cursor. Right transfers focus to the adjacent grid. |
+| SimpleBusySpinner, BusySpinnerExample | The packaged poster rotates after loading. |
+| PosterAnimation, AnimationFloatExample | The poster fades out and back over a cycle. |
+
+The checks used local replacement images for external URLs and a local
+sample XML feed for TaskExample, MarkupGridExample and PosterGridExample.
+Collections instantiate all items. Focus percentages jump to their endpoints.
+Variable-width layouts, recycling and native scroll timing remain open.
 
 The preview uses the emulator's Roku keyboard layout for both keyboard sizes.
 It masks PINs immediately. Dialog support covers these remote input and dismissal
@@ -129,7 +149,7 @@ paths. Custom dialog buttons, voice input and device keyboard preferences are
 outside this subset.
 
 The controls approximate system styling and fit short vertical lists. LayoutGroup
-places its children at construction. Animation supports linear color and 2D
+places its children at construction. Animation supports linear float, color and 2D
 vector tracks with start, stop and top-level repeat. Named field callbacks run
 in the observing component. Screen close cancels pending updates. These checks
 cover local HD packages and do not establish device timing or pixel parity.

@@ -15,7 +15,7 @@ const noop = () => {},
   no = () => false;
 export async function platform(canvas, components) {
   const zip = unzipSync(new Uint8Array(await (await fetch('/assets.zip')).arrayBuffer()));
-  const paths = Object.keys(zip).filter(k => !k.endsWith('/'));
+  const paths = Object.keys(zip).filter(k => !k.endsWith('/') && !/^https?:/i.test(k));
   const resolve = p => p.replace(/^pkg:\/*/i, '').replaceAll('/./', '/');
   const bytes = p => zip[resolve(p)];
   const text = p => (bytes(p) ? strFromU8(bytes(p)) : '');
@@ -182,8 +182,40 @@ export async function platform(canvas, components) {
         return obj({ setmessageport: noop, setaddress: noop, notifyreadable: noop, listen: no, eok: no });
       case 'rosocketaddress':
         return obj({ setport: noop });
-      case 'rourltransfer':
-        return obj({ seturl: noop, asyncpostfromstring: no });
+      case 'roxmlelement': {
+        const element = root =>
+          obj({
+            parse(source) {
+              root = new DOMParser().parseFromString(source, 'application/xml').documentElement;
+              return root.nodeName !== 'parsererror';
+            },
+            getname: () => root?.nodeName,
+            gettext: () => root?.textContent,
+            getnamedelements: name =>
+              Array.from(root.children)
+                .filter(child => child.nodeName === name)
+                .map(element),
+            getattributes: () =>
+              environment.fromData(Object.fromEntries(Array.from(root.attributes, a => [a.name, a.value]))),
+          });
+        return element();
+      }
+      case 'rourltransfer': {
+        let uri,
+          status = 0;
+        return obj({
+          seturl(value) {
+            uri = value;
+          },
+          gettostring() {
+            status = bytes(uri) ? 200 : 404;
+            if (status === 404) console.warn('No offline response. Check the URL and --resources archive.');
+            return text(uri);
+          },
+          getresponsecode: () => status,
+          asyncpostfromstring: no,
+        });
+      }
       case 'robytearray': {
         const arr = [];
         Object.assign(arr, {

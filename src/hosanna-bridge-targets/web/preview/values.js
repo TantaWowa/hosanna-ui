@@ -249,6 +249,7 @@ export function runtime(createobject, readasciifile, matchfiles) {
     string: (n, s) => String(s).repeat(n),
     lcase: s => s.toLowerCase(),
     ucase: s => s.toUpperCase(),
+    stri: x => (x >= 0 ? ' ' : '') + Math.trunc(x),
     str: x => (x >= 0 ? ' ' : '') + x,
     val: (s, base) => (base ? parseInt(s, base) || 0 : parseFloat(s) || 0),
     parsejson: s => {

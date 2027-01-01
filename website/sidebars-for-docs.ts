@@ -26,6 +26,8 @@ const sidebars: SidebarsConfig = {
     'Roku development': [
       'platforms/platforms-overview',
       'platforms/platforms-roku-simulator-runtime',
+      'platforms/platforms-scenegraph-coverage',
+      'platforms/platforms-contribute-scenegraph',
       'platforms/platforms-roku',
       'platforms/platforms-web',
     ],

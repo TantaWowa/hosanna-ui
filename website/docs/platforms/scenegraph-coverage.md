@@ -1,0 +1,202 @@
+---
+id: platforms-scenegraph-coverage
+title: SceneGraph support in BrightScript preview
+description: Run a Roku package in Edge and check which SceneGraph nodes the browser emulator can exercise.
+---
+
+# SceneGraph support in BrightScript preview
+
+Use `hst preview` to try a **trusted** Roku package on your computer.
+Check the [node table](#node-inventory) for the behavior you need.
+If a row is missing a feature, [contribute a SceneGraph fix](./contribute-scenegraph.md).
+
+## Run a package
+
+This experimental command is available in a bootstrapped `brs-support`
+checkout. Use the matching SDK and Tools from that branch. For a regular
+Hosanna app, follow the [web simulator setup](./web.md).
+
+```bash
+npx hst preview ./channel.zip
+npx hst preview ./main.brs
+npx hst preview ./main.js
+```
+
+Open the printed loopback URL in Edge. Use the arrows to move, Enter for
+OK and Escape for Back. Stop the server with Ctrl+C. Restart it after edits.
+The server executes local code. Only open packages you trust.
+
+Put `manifest`, `source/` and any `components/` at the root of the ZIP.
+Provide a BrightScript `Main` in `source/`. For a first check, zip the
+contents of `ExtendingCustomComponents` in the
+[Roku samples](https://github.com/rokudev/samples/tree/35f8dcb7a1e0840f950920e7a635e45542c94d01/ux%20components).
+A red square in the center shows that the inherited initializer called
+the derived component's color function.
+
+## How it runs
+
+Tools parses BrightScript and XML with BrighterScript and emits JavaScript.
+The browser calls those functions directly. Plain JavaScript modules can run
+top-level code or export a named or default `main(launch, canvas)`.
+
+The browser bridge emulates Roku SceneGraph with virtual nodes. Hosanna UI
+builds on SceneGraph. Raw ZIPs can use that emulation without using Hosanna
+controls. A node implemented for a Hosanna app still needs a binding to
+BrightScript fields, events and XML before a ZIP can use it.
+
+Each XML instance owns its `m` and script functions. Its ancestors share
+that instance. Base initialization runs first and calls can reach derived
+overrides. Separate instances share `m.global` through the screen.
+Keep blocking work out of field callbacks. Tasks yield at waits and sleeps
+on the browser event loop. A busy loop can freeze the preview.
+
+## Provide offline responses
+
+Packaged `pkg:/` images load directly. Older samples also use external
+images and XML feeds. Provide the responses in a second ZIP and keep the
+original package intact. For example, put the response for
+`https://example.org/posters/one.png` at `https/example.org/posters/one.png`
+in the response ZIP. Use `http/` for an HTTP URL.
+
+```bash
+npx hst preview channel.zip --resources responses.zip
+```
+
+Match the full URL, including case. Only include data you can share with the
+local preview. A missing image reports `loadStatus = "failed"`. A missing
+offline transfer returns an empty string and response code 404. The emulator
+doesn't fetch live feeds. A sample may show an empty list if it ignores errors.
+
+## Node inventory
+
+The table follows [Roku's SceneGraph class tree](https://developer.roku.com/dev/docs/scenegraph)
+checked on January 1, 2027. It covers all 91 listed classes and eight extra
+entries from BrighterScript 0.73.10's November 13, 2026 node catalog.
+The keyboard definition file is a resource. Use browser Find to locate a class.
+
+- **Tested** means the named behavior was observed in an Edge example or contract.
+- **Partial** means the binding has a significant known restriction, even when the example works.
+- **Missing** means raw BrightScript cannot create this type in the preview.
+- **Base** describes inherited behavior. These rows do not imply standalone construction.
+
+Each status applies to the HD ZIP preview. Validate device timing, fonts,
+memory, media playback and services on Roku. No row promises complete API coverage.
+
+| Node | Status | Behavior or next gap |
+| --- | --- | --- |
+| AnimatedImage | Missing | Browser bridge class exists. ZIP binding needed. |
+| Animation | Partial | Linear interpolation, start, stop and top-level repeat. |
+| AnimationBase | Base | Basic playback via concrete animations. |
+| ArrayGrid | Base | Focus and selection through concrete collections. |
+| Audio | Missing | Browser bridge class exists. ZIP binding needed. |
+| BifDisplay | Missing | No ZIP binding. Additional catalog entry. |
+| BusySpinner | Tested | Poster rotation and visibility after image load. |
+| Button | Tested | Initial focus, arrow movement and selection. |
+| ButtonGroup | Tested | Initial focus, arrow movement and selection. |
+| ChannelStore | Missing | Browser bridge class exists. ZIP binding needed. |
+| CheckList | Tested | Check toggles and single selection. |
+| ColorFieldInterpolator | Tested | Color changes and return to the initial color. |
+| ComponentLibrary | Missing | Browser bridge class exists. ZIP binding needed. |
+| ContentNode | Tested | Children, titles and field updates. |
+| Dialog | Partial | Opening, input and dismissal. No arbitrary button layouts. |
+| DialogBase | Missing | No ZIP binding. Additional catalog entry. |
+| DynamicCustomKeyboard | Missing | No ZIP binding. |
+| DynamicKeyboard | Missing | Browser bridge class exists. ZIP binding needed. |
+| DynamicKeyboardBase | Base | Derived family missing. |
+| DynamicKeyGrid | Missing | No ZIP binding. |
+| DynamicMiniKeyboard | Missing | Browser bridge class exists. ZIP binding needed. |
+| DynamicPinPad | Missing | No ZIP binding. |
+| Effect | Missing | Browser bridge class exists. ZIP binding needed. |
+| FloatArrayFieldInterpolator | Missing | No ZIP binding. |
+| FloatFieldInterpolator | Tested | Poster opacity in PosterAnimation. |
+| Font | Partial | System font values on labels. No standalone font node. |
+| GridPanel | Missing | No ZIP binding. |
+| Group | Tested | Nested transforms, opacity and custom XML children. |
+| InfoPane | Missing | No ZIP binding. Additional catalog entry. |
+| Keyboard | Partial | Shared keyboard layout. No device preferences. |
+| KeyboardDialog | Partial | Opening, input and dismissal. No arbitrary button layouts. |
+| Label | Tested | Text, system fonts and alignment. |
+| LabelBase | Base | Basic text via Label. |
+| LabelList | Tested | Focus and selection on short lists. |
+| LayoutGroup | Partial | Initial placement and item layout. No general live reflow. |
+| ListPanel | Missing | No ZIP binding. |
+| MarkupGrid | Partial | Custom items and focus endpoints. No item recycling. |
+| MarkupList | Partial | Custom items and focus endpoints. No item recycling. |
+| MaskGroup | Missing | Browser bridge class exists. ZIP binding needed. |
+| MiniKeyboard | Partial | Shared keyboard layout. No device preferences. |
+| MonospaceLabel | Missing | Browser bridge class exists. ZIP binding needed. Additional catalog entry. |
+| MultiStyleLabel | Missing | Browser bridge class exists. ZIP binding needed. |
+| Node | Base | Selected field observers, lookup and child operations. |
+| Overhang | Missing | No ZIP binding. |
+| OverhangPanelSetScene | Missing | No ZIP binding. |
+| Panel | Missing | No ZIP binding. |
+| PanelSet | Missing | No ZIP binding. |
+| ParallelAnimation | Tested | Ordered and simultaneous child timelines. |
+| ParentalControlPinPad | Missing | No ZIP binding. Additional catalog entry. |
+| PinDialog | Partial | Opening, input and dismissal. No arbitrary button layouts. |
+| PinPad | Partial | Digit limit and immediate masking. |
+| Poster | Partial | Local and offline images with load status. No live downloads. |
+| PosterGrid | Partial | Fixed poster size, one caption and arrow navigation. |
+| ProgressBar | Missing | No ZIP binding. Additional catalog entry. |
+| ProgressDialog | Partial | Spinner and dismissal by timer. |
+| RadioButtonList | Tested | Check toggles and single selection. |
+| Rectangle | Tested | Color, bounds, rotation and stacking. |
+| RowList | Partial | Custom cells, labels and fixed or floating focus. No continuous transitions. |
+| RSGPalette | Missing | No ZIP binding. Additional catalog entry. |
+| Scene | Tested | Screen creation, background, initial focus and Back. |
+| ScrollableText | Missing | No ZIP binding. |
+| ScrollingLabel | Missing | No ZIP binding. |
+| SequentialAnimation | Tested | Ordered and simultaneous child timelines. |
+| SimpleLabel | Missing | Browser bridge class exists. ZIP binding needed. |
+| SoundEffect | Missing | Browser bridge class exists. ZIP binding needed. |
+| StandardDialog | Missing | No ZIP binding. |
+| StandardKeyboardDialog | Missing | Browser bridge class exists. ZIP binding needed. |
+| StandardMessageDialog | Missing | Browser bridge class exists. ZIP binding needed. |
+| StandardPinPadDialog | Missing | No ZIP binding. |
+| StandardProgressDialog | Missing | No ZIP binding. |
+| StdDlgActionCardItem | Missing | No ZIP binding. |
+| StdDlgAreaBase | Base | Derived family missing. |
+| StdDlgBulletTextItem | Missing | No ZIP binding. |
+| StdDlgButton | Missing | No ZIP binding. |
+| StdDlgButtonArea | Missing | No ZIP binding. |
+| StdDlgContentArea | Missing | No ZIP binding. |
+| StdDlgCustomItem | Missing | No ZIP binding. |
+| StdDlgDeterminateProgressItem | Missing | No ZIP binding. |
+| StdDlgGraphicItem | Missing | No ZIP binding. |
+| StdDlgItemBase | Base | Derived family missing. |
+| StdDlgItemGroup | Missing | No ZIP binding. |
+| StdDlgKeyboardItem | Missing | No ZIP binding. |
+| StdDlgMultiStyleTextItem | Missing | No ZIP binding. |
+| StdDlgProgressItem | Missing | No ZIP binding. |
+| StdDlgSideCardArea | Missing | No ZIP binding. |
+| StdDlgTextItem | Missing | No ZIP binding. |
+| StdDlgTitleArea | Missing | No ZIP binding. |
+| TargetGroup | Missing | No ZIP binding. |
+| TargetList | Missing | No ZIP binding. |
+| TargetSet | Missing | No ZIP binding. |
+| Task | Partial | Cooperative execution and field results. No worker thread. |
+| TextEditBox | Partial | Text and hint display. No voice input. |
+| TimeGrid | Missing | No ZIP binding. |
+| Timer | Tested | Repeat, observer notification and stop. |
+| TrickPlayBar | Missing | No ZIP binding. Additional catalog entry. |
+| Vector2DFieldInterpolator | Tested | Position changes in AnimationV2DExample. |
+| Video | Missing | Browser bridge class exists. ZIP binding needed. |
+| VoiceTextEditBox | Missing | Browser bridge class exists. ZIP binding needed. |
+| ZoomRowList | Missing | No ZIP binding. |
+
+## How to check a change
+
+Run an unchanged sample and look for an observable result. With the same
+offline images in both emulators, move right twice and down in `SimpleRowList`.
+The focus observer should report row 1, column 2. In `MarkupGridExample`,
+check that only the focused poster brightens. In `SimpleTask`, watch the
+iteration count advance and close the screen during a sleep.
+
+The next gaps are animated scrolling and variable-size rows, richer text
+and masking, then panel navigation and more complete Task and transfer APIs.
+The compiler accepts a subset of BrightScript. BrighterScript namespace
+syntax and unrestricted Roku services remain outside this preview.
+
+Keep the table current by changing the affected row alongside its test.
+The [contributor guide](./contribute-scenegraph.md) explains ownership,
+verification and evidence.

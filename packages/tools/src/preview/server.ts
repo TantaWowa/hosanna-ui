@@ -3,7 +3,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { build } from 'esbuild';
-import { strFromU8, unzipSync, zipSync } from 'fflate';
+import { type Unzipped, strFromU8, unzipSync, zipSync } from 'fflate';
 import { compileComponents } from './components';
 import { PreviewCompiler } from './compiler';
 
@@ -19,8 +19,27 @@ function sdkSource() {
   return join(installed, 'src');
 }
 
-export async function previewFiles(input: string) {
+export function previewAssets(files: Unzipped, resources?: string) {
+  const data = Object.fromEntries(
+    Object.entries(files).filter(
+      ([path]) => !path.endsWith('/') && !/\.brs$/i.test(path) && !/^components\/.*\.xml$/i.test(path)
+    )
+  );
+  // Only explicitly supplied responses are available. No requests leave loopback.
+  if (resources) {
+    for (const [path, bytes] of Object.entries(unzipSync(readFileSync(resources)))) {
+      if (path.endsWith('/')) continue;
+      if (!/^https?\/[^/]+\//.test(path))
+        throw Error('Expected http/host/path or https/host/path in resources: ' + path);
+      data[path.replace('/', '://')] = bytes;
+    }
+  }
+  return zipSync(data, { level: 0 });
+}
+
+export async function previewFiles(input: string, resources?: string) {
   const js = /\.m?js$/i.test(input);
+  if (js && resources) throw Error('Offline resources require BrightScript input');
   const src = js ? undefined : sdkSource();
   const files = js
     ? {}
@@ -58,10 +77,7 @@ export async function previewFiles(input: string) {
     define: { __ROKU__: 'false', __DEV__: 'true', __PROD__: 'false', __TELEMETRY__: 'false' },
     tsconfigRaw: { compilerOptions: { experimentalDecorators: true, useDefineForClassFields: false } },
   });
-  const assets = zipSync(
-    Object.fromEntries(Object.entries(files).filter(([path]) => !path.endsWith('/') && !/\.(?:brs|xml)$/i.test(path))),
-    { level: 0 }
-  );
+  const assets = previewAssets(files, resources);
   const code = bundle.outputFiles.find(file => file.path.endsWith('.js'))!;
   const css = bundle.outputFiles.find(file => file.path.endsWith('.css'));
   const html = `<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><title>Hosanna UI Roku preview</title>
@@ -86,8 +102,8 @@ ${css ? '<link rel="stylesheet" href="/app.css">' : ''}
   };
 }
 
-export async function servePreview(input: string, port: number) {
-  const preview = await previewFiles(input);
+export async function servePreview(input: string, port: number, resources?: string) {
+  const preview = await previewFiles(input, resources);
   const server = createServer((req, res) => {
     const route = preview.routes.get(req.url.split('?')[0]);
     if (!route || req.headers.host !== '127.0.0.1:' + req.socket.localPort) {

@@ -11,6 +11,9 @@ to iterate on layout, navigation and focus before sideloading. Roku is
 the deployment target. Check remote timing, memory and device features
 on hardware.
 
+For a standalone BrightScript ZIP, [check SceneGraph support](./scenegraph-coverage.md)
+or [contribute a missing node or behavior](./contribute-scenegraph.md).
+
 In a [starter app](../environment-setup-getting-started.md), run
 `npm run setup` and `npm run dev`. Open the URL printed in the terminal.
 To run on a device, [choose Hosanna on BrightScript or experimental
