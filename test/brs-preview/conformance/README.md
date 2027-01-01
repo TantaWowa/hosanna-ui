@@ -90,6 +90,14 @@ git -C "$reference" sparse-checkout add --stdin <<'PATTERNS'
 /test/simulator/probes/group-subtype-hierarchy-probe/components/
 /test/simulator/probes/move-child-probe/source/
 /test/simulator/probes/move-child-probe/components/
+/test/simulator/probes/task-fanout-batch-probe/*/source/
+/test/simulator/probes/task-fanout-batch-probe/*/components/
+/test/simulator/probes/task-mref-probe/source/
+/test/simulator/probes/task-mref-probe/components/
+/test/simulator/probes/rendezvous-probe/source/
+/test/simulator/probes/rendezvous-probe/components/
+/test/simulator/probes/port-observer-leak-probe/source/
+/test/simulator/probes/port-observer-leak-probe/components/
 /test/simulator/probes/clone-basetype-probe/source/
 /test/simulator/probes/clone-basetype-probe/components/
 /test/simulator/probes/field-coercion-probe/source/
@@ -154,6 +162,47 @@ intervals. It allows 80 ms of timing variation, or 130 ms for the reversal
 because the device driver took about 220 ms between presses. The last
 zero-second slide intentionally remains open on Roku OS 16.0. No device
 or engine reference refresh is enabled for these interactions.
+
+### Task delivery and cancellation
+
+After the checkout and build above, use the same command from the repository
+root to exercise the original Task apps in both previews.
+
+```sh
+BRS_ENGINE_CHECKOUT="$reference" BRS_ENGINE_MODULES="$engine_modules" \
+  node --test "$suite/tasks.node-test.mjs"
+node test/brs-preview/run.mjs
+```
+
+The first command reads only the pinned Git blobs. Omit
+`BRS_ENGINE_MODULES` for a Hosanna-only run. It checks the following cases
+outside the paired trace and refresh commands.
+
+- Eleven HD programs under `task-fanout-batch-probe` check the Streaming Stick
+  OS 15.3.4 observations in its README. Check 20 distinct launch requests,
+  delivery order through 3,000 writes, restart values and render callbacks.
+  The render-port case ends at the first observed port read. The 15.8 MB
+  payload in `batch-drop` is excluded. String truncation remains unverified.
+- `port-observer-leak-probe` checks the 4850CA OS 15.3.4 result of 200,000
+  deliveries in Hosanna. The reference engine's README reports about 1.7 GB
+  of peak memory during this launch, so the test skips that engine.
+- `task-mref-probe` checks five FHD node identities and the visible effect
+  of writes through aliases. The Ultra 4850X OS 16.0.4 screen confirmed the
+  copied stamp and five identities. Its label clips the later write results,
+  which the browser tests read from the app log.
+- `rendezvous-probe` uses Up, Down, Left and Right for global reads,
+  global writes, `callFunc` and local node operations. Check return values
+  and phase order. The app's expected counts are labels. The test does
+  not measure OS rendezvous events, thread timing or the busy-spin phase.
+
+The second command includes the self-contained `tasks.mjs` cases. These
+cover control and state callbacks, stop during a sleep or callback, three
+open/close cycles, simultaneous Tasks, and port replacement. The offline
+equivalent of `set-port-invalid-probe` uses a packaged text response and
+a repeating timer. The original requests device information over ECP and
+is deliberately excluded. Texture manager and store ports are untested.
+
+### Replay inputs
 
 Use `launch` for URI parameters and `steps` for input after a log marker.
 For example, `inputs: [{ key: 'right', holdMs: 50 }, { key: 'left', atMs: 150 }]`

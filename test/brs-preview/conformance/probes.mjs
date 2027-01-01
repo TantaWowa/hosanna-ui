@@ -126,6 +126,65 @@ export function prepareCloneProbe(checkout) {
   };
 }
 
+// The Task probes use README verdicts or print their own results. Keep
+// the allow-list independent of replay cases with paired trace files.
+const fanout = new Set([
+  'batch-throw',
+  'dup-launch',
+  'function-observer-thread',
+  'onchange-thread',
+  'reentrant-control',
+  'reentrant-onchange',
+  'render-port-read',
+  'rerun-port',
+  'single-reentrant',
+  'stale-slot-restart',
+  'wait-in-handler',
+]);
+
+export function prepareTaskProbe(checkout, id) {
+  let components, stop;
+  const steps = [];
+  if (fanout.has(id)) {
+    components = ['MainScene.xml', 'WorkerTask.xml'];
+    stop = id === 'render-port-read' ? /PORT on render:/ : /=== DONE ===/;
+    id = 'task-fanout-batch-probe/' + id;
+  } else if (id === 'task-mref-probe') {
+    components = ['MainScene.xml', 'MainScene.brs', 'ProbeTask.xml', 'ProbeTask.brs', 'lib.brs'];
+    stop = /\[MREF\].*========== end/;
+  } else if (id === 'port-observer-leak-probe') {
+    components = ['ReproScene.xml', 'ReproScene.brs', 'Sink.xml', 'Sink.brs'];
+    stop = /RESULT received=/;
+  } else if (id === 'rendezvous-probe') {
+    components = [
+      'ProbeScene.xml',
+      'ProbeScene.brs',
+      'ProbeTask.xml',
+      'ProbeTask.brs',
+      'ProbeTarget.xml',
+      'ProbeTarget.brs',
+    ];
+    // Skip the deliberate two-second render-thread spin and ECP diagnostics.
+    steps.push(
+      { stop: /### TASK ready/, key: 'up' },
+      { stop: /phaseDone = get/, key: 'down' },
+      { stop: /phaseDone = set/, key: 'left' },
+      { stop: /phaseDone = call/, key: 'right' }
+    );
+    stop = /phaseDone = local/;
+  } else throw new Error('Unknown offline Task probe');
+  return {
+    id,
+    revision: REVISION,
+    resolution: id === 'task-mref-probe' ? 'fhd' : 'hd',
+    steps,
+    capture: /^(?:\[MREF\]|###|RESULT|TASK|PORT|SCENE|ONCHANGE|OBSERVER|ROUNDS|===)/,
+    stop,
+    timeout: 20_000,
+    zip: packageProbe(PROBE_ROOT + '/' + id, { components }, path => readBlob(checkout, path)),
+  };
+}
+
 export function prepareProbe(checkout, id, catalog) {
   return prepare(checkout, id, catalog, cases.get(id));
 }

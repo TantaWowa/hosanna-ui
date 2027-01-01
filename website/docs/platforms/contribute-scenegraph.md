@@ -87,6 +87,25 @@ To reproduce a failure, inspect the launch mode and key offsets in
 `test/brs-preview/conformance/focus-cases.mjs`. Check the live
 `focusedChild` links and the next key recipient separately.
 
+### Check Task messages and cancellation
+
+Use the same pinned checkout. The Task tests read the app files from Git.
+The second command includes local cases for closing screens and replacing
+ports without querying a device.
+
+```bash
+BRS_ENGINE_CHECKOUT="$reference" BRS_ENGINE_MODULES="$engine_modules" \
+  node --test "$suite/tasks.node-test.mjs"
+node test/brs-preview/run.mjs
+```
+
+In the first command, check that all 20 workers receive their own request
+once. Their completion order may vary. For a restart, compare the current
+field value and the new run's `m` separately. The 200,000-event stress case
+runs only in Hosanna because the reference engine buffers the whole launch.
+See the Task section of `test/brs-preview/conformance/README.md` for the
+input list, device observations and exclusions.
+
 ### Read the first difference
 
 Open `$out/sg-replay-*/report.json`. Check the revision, keys, scene size

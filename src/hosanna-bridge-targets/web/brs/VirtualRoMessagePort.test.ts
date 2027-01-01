@@ -36,6 +36,31 @@ describe('VirtualRoMessagePort', () => {
       expect(messagePort['messageQueue']).not.toContain(message1);
     });
 
+    it('drains mixed bursts in order and drops consumed references before compaction', () => {
+      const first = { consume: () => messagePort.pushMessage('from callback') };
+      messagePort.pushMessage(first);
+      for (let i = 0; i < 4096; i++) messagePort.pushMessage(i);
+      messagePort.GetMessage().consume();
+      expect(messagePort['messageQueue']).not.toContain(first);
+      const received = [];
+      for (let i = 0; i < 4096; i++) {
+        if (i === 2048) {
+          expect(messagePort.PeekMessage()).toBe(i);
+          expect(messagePort['messageQueue'].length).toBeLessThan(4096);
+          messagePort.pushMessage('last');
+        }
+        received.push(messagePort.GetMessage());
+      }
+      expect(received).toEqual(Array.from({ length: 4096 }, (_, index) => index));
+      expect(messagePort.GetMessage()).toBe('from callback');
+      expect(messagePort.GetMessage()).toBe('last');
+      expect(messagePort.PeekMessage()).toBeNull();
+      expect(messagePort.GetMessage()).toBeNull();
+      expect(messagePort['messageQueue']).toHaveLength(0);
+      messagePort.pushMessage(first);
+      expect(messagePort.GetMessage()).toBe(first);
+    });
+
     it('should return null if GetMessage is called on an empty queue', () => {
       expect(messagePort.GetMessage()).toBeNull();
     });

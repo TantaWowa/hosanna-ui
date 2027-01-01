@@ -11,6 +11,7 @@ import { checkSprites } from './sprites.mjs';
 import { checkPresentation } from './presentation.mjs';
 import { checkTargets } from './targets.mjs';
 import { checkFocus } from './focus.mjs';
+import { checkTasks } from './tasks.mjs';
 import { checkNodes } from './nodes.mjs';
 import { checkGrids } from './grids.mjs';
 
@@ -139,6 +140,7 @@ function sceneCheck(
 }
 
 try {
+  await checkTasks(check, sceneCheck);
   await checkFocus(sceneCheck);
   await checkNodes(sceneCheck);
   await checkGrids(sceneCheck);
