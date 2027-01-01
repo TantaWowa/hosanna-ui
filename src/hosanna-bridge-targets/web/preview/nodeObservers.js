@@ -2,60 +2,112 @@ import { WebRoMessagePort } from './draw.js';
 import { aa, ro } from './values.js';
 import { copyField } from './nodeValues.js';
 
+// Weak keys let a detached node and its observers be collected together.
+// Closing a screen discards even subscriptions to nodes retained by Main.
+export function observerLifetime() {
+  return {
+    groups: new WeakMap(),
+    ports: new WeakMap(),
+    get closed() {
+      return !this.groups;
+    },
+    close() {
+      this.groups = this.ports = undefined;
+    },
+  };
+}
+
+// Queued events hold only their payload and node, not the bridge event or
+// the subscribers that were present at dispatch.
+function nodeEvent(field, data, id, node, info) {
+  return aa({
+    [ro]: 'roSGNodeEvent',
+    getdata: () => copyField(data),
+    getfield: () => field,
+    getnode: () => id,
+    getrosgnode: () => node,
+    getinfo: () => copyField(info),
+  });
+}
+
 // Keep script registrations separate from the renderer’s own bindings.
 // Each field has one bridge listener. Reentrant writes update the value
 // without starting a second delivery of the same field.
-export function nodeObservers(state, currentCall) {
+export function nodeObservers(state, current, lifetime) {
   const fields = new Map();
+  function release(key, group) {
+    if (group.active || group.subscriptions.size) return;
+    const listener = fields.get(key);
+    state.observers.unobserveField(key, listener);
+    fields.delete(key);
+    lifetime.groups?.delete(listener);
+  }
+  function dispatch(key, event) {
+    const group = lifetime.groups?.get(fields.get(key));
+    if (!group || !group.subscriptions.size || group.active) return;
+    group.active = true;
+    try {
+      // Freeze additions, check removals immediately before each call.
+      const data = copyField(event.getData());
+      for (const entry of [...group.subscriptions]) {
+        if (lifetime.closed || !group.subscriptions.has(entry)) continue;
+        const details = entry.info && state.top.getfields(entry.info);
+        const message = nodeEvent(entry.field, data, event.getNode(), state.top, details);
+        if (entry.port) entry.callback.pushMessage(message);
+        else entry.owner(entry.callback, message);
+      }
+    } finally {
+      group.active = false;
+      release(key, group);
+    }
+  }
+  // Create the listener outside observe() so it cannot retain its first
+  // registration or port through the closure after unobserve or close.
+  const listen = key => event => dispatch(key, event);
   function observe(field, callback, info, scoped, internal = false) {
-    const owner = internal ? state.call : currentCall();
+    const context = internal ? undefined : current();
+    const owner = internal ? state.call : context?.call;
     const key = field.toLowerCase();
     const port = callback instanceof WebRoMessagePort;
-    if (!state.top.hasfield(key) || (!port && (!owner || typeof callback !== 'string'))) return false;
-    let group = fields.get(key);
+    if (lifetime.closed || !state.top.hasfield(key) || (!port && (!owner || typeof callback !== 'string')))
+      return false;
+    let group = lifetime.groups.get(fields.get(key));
     if (!group) {
       group = { subscriptions: new Set(), active: false };
-      fields.set(key, group);
-      state.observers.observeField(key, event => {
-        if (group.active) return;
-        group.active = true;
-        try {
-          // Freeze additions, check removals immediately before each call.
-          const data = copyField(event.getData());
-          for (const entry of [...group.subscriptions]) {
-            if (!group.subscriptions.has(entry)) continue;
-            const details = entry.info && state.top.getfields(entry.info);
-            const message = aa({
-              [ro]: 'roSGNodeEvent',
-              getdata: () => copyField(data),
-              getfield: () => entry.field,
-              getnode: () => event.getNode(),
-              getrosgnode: () => state.top,
-              getinfo: () => copyField(details),
-            });
-            if (entry.port) entry.callback.pushMessage(message);
-            else entry.owner(entry.callback, message);
-          }
-        } finally {
-          group.active = false;
-        }
-      });
+      const listener = listen(key);
+      fields.set(key, listener);
+      lifetime.groups.set(listener, group);
+      state.observers.observeField(key, listener);
     }
-    group.subscriptions.add({ field, owner, callback, info, port, scoped, internal });
+    // Ports registered by init() may later move to a Task. Subscriptions
+    // made inside a running Task always end with that run.
+    let cleanup = context?.job?.cleanup;
+    if (port && !cleanup) {
+      cleanup = lifetime.ports.get(callback);
+      if (!cleanup) lifetime.ports.set(callback, (cleanup = new Set()));
+    }
+    function remove() {
+      group.subscriptions.delete(entry);
+      cleanup?.delete(remove);
+      release(key, group);
+    }
+    const entry = { field, owner, callback, info, port, scoped, internal, remove };
+    group.subscriptions.add(entry);
+    cleanup?.add(remove);
     return true;
   }
   function remove(field, scoped) {
-    const entries = fields.get(field.toLowerCase())?.subscriptions;
+    const entries = lifetime.groups?.get(fields.get(field.toLowerCase()))?.subscriptions;
     if (!entries) return false;
     const before = entries.size;
     for (const entry of entries) {
-      if (!entry.internal && entry.scoped === scoped && (!scoped || entry.owner === currentCall()))
-        entries.delete(entry);
+      if (!entry.internal && entry.scoped === scoped && (!scoped || entry.owner === current()?.call)) entry.remove();
     }
     return entries.size !== before;
   }
   state.observeChange = (key, callback) => observe(key, callback, undefined, false, true);
-  state.removeFieldObservers = key => fields.get(key)?.subscriptions.clear();
+  state.removeFieldObservers = key =>
+    lifetime.groups?.get(fields.get(key))?.subscriptions.forEach(entry => entry.remove());
   return {
     observefield: (key, callback, info) => observe(key, callback, info, false),
     observefieldscoped: (key, callback, info) => observe(key, callback, info, true),

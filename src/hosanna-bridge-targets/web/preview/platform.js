@@ -1,12 +1,29 @@
 import { WebRoAudioResource } from '@hs-src/hosanna-bridge-targets/web/brs/WebRoAudioResource';
 import { unzipSync, strFromU8 } from 'fflate';
-import { WebRoScreen, WebRoBitmap, WebRoCompositor, WebRoRegion, WebRoMessagePort, WebRoFont } from './draw.js';
+import { cloneForTask } from './scripts.js';
+import {
+  portBinding,
+  WebRoScreen,
+  WebRoBitmap,
+  WebRoCompositor,
+  WebRoRegion,
+  WebRoMessagePort,
+  WebRoFont,
+} from './draw.js';
 import { sceneGraph } from './scene.js';
 import { bitmapSet, controlEventCodes } from './sprites.js';
-import { runtime, ro } from './values.js';
+import { aa, runtime, ro } from './values.js';
 const noop = () => {},
   yes = () => true,
   no = () => false;
+function urlEvent(code, body) {
+  return aa({
+    [ro]: 'roUrlEvent',
+    getresponsecode: () => code,
+    getstring: () => body,
+  });
+}
+
 export async function platform(canvas, components) {
   const zip = unzipSync(new Uint8Array(await (await fetch('/assets.zip')).arrayBuffer()));
   const paths = Object.keys(zip).filter(k => !k.endsWith('/') && !/^https?:/i.test(k));
@@ -91,6 +108,9 @@ export async function platform(canvas, components) {
       case 'rosgnode':
         graph ??= sceneGraph(canvas, components, environment, {
           resolution,
+          onClose() {
+            graph = undefined;
+          },
           bytes,
           bitmap: uri => ready.get(resolve(uri)),
           font: uri => fonts.get('/' + resolve(uri).toLowerCase()),
@@ -133,6 +153,8 @@ export async function platform(canvas, components) {
             new WebRoFont(fonts.get(fontKey(name)) ?? fonts.get(fontKey(name) + 'bold') ?? name, ...args),
           getdefaultfont: (...args) => new WebRoFont('Arial', ...args),
         });
+      case 'roinvalid':
+        return undefined;
       case 'romessageport':
         return new WebRoMessagePort();
       case 'rotexturemanager':
@@ -142,19 +164,21 @@ export async function platform(canvas, components) {
       case 'roarray':
         return [];
       case 'rotimespan': {
-        let time = performance.now();
-        return obj({
-          mark() {
-            time = performance.now();
-          },
-          totalmilliseconds: () => Math.floor(performance.now() - time),
-          totalseconds: () => Math.floor((performance.now() - time) / 1000),
-        });
+        const span = (time = performance.now()) =>
+          obj({
+            [cloneForTask]: () => span(time),
+            mark() {
+              time = performance.now();
+            },
+            totalmilliseconds: () => Math.floor(performance.now() - time),
+            totalseconds: () => Math.floor((performance.now() - time) / 1000),
+          });
+        return span();
       }
       case 'roremoteinfo':
         return obj({ hasfeature: no });
       case 'rodeviceinfo':
-        return obj(device);
+        return obj({ ...device, ...portBinding() });
       case 'rofilesystem':
         return obj({
           exists: p => !!bytes(p),
@@ -174,12 +198,12 @@ export async function platform(canvas, components) {
         });
       }
       case 'roinput':
-        return obj({ setmessageport: noop });
+        return obj(portBinding());
       case 'roregistrysection':
         return obj(registry(a));
       case 'roaudioplayer':
         return obj({
-          setmessageport: noop,
+          ...portBinding(),
           setcertificatesfile: noop,
           initclientcertificates: noop,
           stop: noop,
@@ -220,7 +244,30 @@ export async function platform(canvas, components) {
       case 'rourltransfer': {
         let uri,
           status = 0;
+        const binding = portBinding();
+        let pending;
         return obj({
+          ...binding,
+          setport: binding.setmessageport,
+          asyncgettostring() {
+            if (pending || !uri) return false;
+            const owner = graph;
+            const task = graph?.activeTask;
+            const request = { uri, port: binding.getmessageport() };
+            pending = request;
+            queueMicrotask(() => {
+              if (pending !== request) return;
+              pending = undefined;
+              if (owner?.closed || task?.stopped) return;
+              status = bytes(request.uri) ? 200 : 404;
+              if (request.port && binding.getmessageport() === request.port)
+                request.port.pushMessage(urlEvent(status, text(request.uri)));
+            });
+            return true;
+          },
+          asynccancel() {
+            pending = undefined;
+          },
           seturl(value) {
             uri = value;
           },

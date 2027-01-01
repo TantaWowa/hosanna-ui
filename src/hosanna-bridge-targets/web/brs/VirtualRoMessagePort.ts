@@ -21,6 +21,7 @@ export class VirtualRoMessagePort extends VirtualBrsComponent implements ISGIMes
    * Queue for storing event messages.
    */
   private messageQueue: any[];
+  private head = 0;
 
   /**
    * Creates a new instance of `VirtualRoMessagePort`.
@@ -53,10 +54,19 @@ export class VirtualRoMessagePort extends VirtualBrsComponent implements ISGIMes
    * @returns The first message in the queue, or `null` if the queue is empty.
    */
   GetMessage(): any {
-    if (this.messageQueue.length > 0) {
-      return this.messageQueue.shift();
+    if (this.head === this.messageQueue.length) return null;
+    // A Task can receive a large burst before its first wait. Release each
+    // event immediately without shifting the entire backlog on every read.
+    const message = this.messageQueue[this.head];
+    this.messageQueue[this.head++] = undefined;
+    if (this.head === this.messageQueue.length) {
+      this.messageQueue.length = 0;
+      this.head = 0;
+    } else if (this.head >= 1024 && this.head * 2 >= this.messageQueue.length) {
+      this.messageQueue = this.messageQueue.slice(this.head);
+      this.head = 0;
     }
-    return null; // Equivalent to BrsInvalid.Instance
+    return message;
   }
 
   /**
@@ -64,9 +74,6 @@ export class VirtualRoMessagePort extends VirtualBrsComponent implements ISGIMes
    * @returns The first message in the queue, or `null` if the queue is empty.
    */
   PeekMessage(): any {
-    if (this.messageQueue.length > 0) {
-      return this.messageQueue[0];
-    }
-    return null; // Equivalent to BrsInvalid.Instance
+    return this.head < this.messageQueue.length ? this.messageQueue[this.head] : null;
   }
 }

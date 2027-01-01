@@ -4,11 +4,31 @@ import { WebRoRegion } from '@hs-src/hosanna-bridge-targets/web/brs/WebRoRegion'
 import { WebRoCompositor } from '@hs-src/hosanna-bridge-targets/web/brs/WebRoCompositor';
 import { WebRoSprite } from '@hs-src/hosanna-bridge-targets/web/brs/WebRoSprite';
 import { WebRoFont } from '@hs-src/hosanna-bridge-targets/web/brs/WebRoFont';
-import { WebRoMessagePort } from '@hs-src/hosanna-bridge-targets/web/brs/WebRoMessagePort';
+import { WebRoMessagePort as BridgeMessagePort } from '@hs-src/hosanna-bridge-targets/web/brs/WebRoMessagePort';
 
-export { WebRoBitmap, WebRoRegion, WebRoScreen, WebRoCompositor, WebRoFont, WebRoMessagePort };
+export { WebRoBitmap, WebRoRegion, WebRoScreen, WebRoCompositor, WebRoFont };
 import { VirtualBrsComponent } from '../brs/VirtualBrsComponent';
 import { WebRoUniversalControlEvent } from '../brs/WebRoUniversalControlEvent';
+
+// A timed wait may resume a frame after its deadline. Remember when the
+// empty queue became readable so that an on-time event still wins.
+export class WebRoMessagePort extends BridgeMessagePort {
+  pushMessage(message) {
+    if (this.PeekMessage() === null) this.readyAt = performance.now();
+    super.pushMessage(message);
+  }
+}
+
+// An invalid or non-port argument detaches a previous port.
+export function portBinding() {
+  let port;
+  return {
+    setmessageport(value) {
+      port = value instanceof WebRoMessagePort ? value : undefined;
+    },
+    getmessageport: () => port,
+  };
+}
 
 // Keep the emulator's native prototypes intact. Only BRS calls use these aliases.
 const methods = new Map();
@@ -263,23 +283,34 @@ Object.assign(methods.get(WebRoUniversalControlEvent), {
 // input and rendering a turn after repeated empty reads in the same slice.
 // A normal poll is still synchronous, including calls from SG callbacks.
 let emptyPollsLeft = Infinity;
-export function resumeScript(program) {
-  emptyPollsLeft = 16;
+let taskDeadline = Infinity;
+export function resumeScript(program, mode) {
+  const previous = emptyPollsLeft;
+  const deadline = taskDeadline;
+  emptyPollsLeft = mode === 'callback' ? Infinity : 16;
+  taskDeadline = mode === 'task' ? performance.now() + 4 : Infinity;
   try {
     return program.next();
   } finally {
-    emptyPollsLeft = Infinity;
+    emptyPollsLeft = previous;
+    taskDeadline = deadline;
   }
 }
-function* pollNextFrame(port) {
-  yield;
-  return port.GetMessage() ?? undefined;
+// A deep burst can otherwise monopolize the UI even though it calls wait().
+export function taskSliceExpired() {
+  return taskDeadline !== Infinity && performance.now() >= taskDeadline;
 }
-methods.get(WebRoMessagePort).getmessage = function () {
-  const message = this.GetMessage();
-  if (message != null) return message;
-  if (--emptyPollsLeft === 0) return pollNextFrame(this);
-};
+function* pollNextFrame(port, read) {
+  yield;
+  return read.call(port) ?? undefined;
+}
+for (const method of ['GetMessage', 'PeekMessage']) {
+  const read = WebRoMessagePort.prototype[method];
+  methods.get(WebRoMessagePort)[method.toLowerCase()] = function () {
+    if (taskSliceExpired() || (this.PeekMessage() === null && --emptyPollsLeft === 0)) return pollNextFrame(this, read);
+    return read.call(this) ?? undefined;
+  };
+}
 methods.get(WebRoScreen).swapbuffers = function* () {
   yield this;
 };

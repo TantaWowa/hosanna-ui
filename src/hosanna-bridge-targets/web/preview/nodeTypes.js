@@ -6,6 +6,8 @@ import { WebSGNode } from '../sg/WebSGNode';
 // Roku OS 16 device results for group-subtype-hierarchy-probe.
 const parents = {
   ...SGComponentHierarchy,
+  task: 'TaskNode',
+  tasknode: 'Node',
   renderablenode: 'Node',
   zoomrowlist: 'ItemScrollerBase',
   itemscrollerbase: 'Group',
@@ -26,7 +28,7 @@ const parents = {
   parentalcontrolpinpad: 'SceneGraph::RenderableNode',
 };
 const spellings = new Map(
-  `Node Group RenderableNode Scene OverhangPanelSetScene ContentNode Task Label Rectangle Poster BusySpinner
+  `Node Group RenderableNode Scene OverhangPanelSetScene ContentNode Task Font Label Rectangle Poster BusySpinner
   LayoutGroup MaskGroup MultiStyleLabel ScrollingLabel ScrollableText Timer Animation ParallelAnimation
   SequentialAnimation ColorFieldInterpolator FloatFieldInterpolator Vector2DFieldInterpolator
   MarkupList MarkupGrid PosterGrid RowList ZoomRowList TimeGrid LabelList CheckList RadioButtonList

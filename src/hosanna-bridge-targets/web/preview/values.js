@@ -1,4 +1,4 @@
-import { componentType, invokeComponent } from './draw.js';
+import { componentType, invokeComponent, taskSliceExpired } from './draw.js';
 const sensitive = new WeakSet(),
   names = new WeakMap();
 export const ro = Symbol('component');
@@ -177,11 +177,12 @@ function method(o, key, ...args) {
 // Wait cooperatively so the same thread can deliver input and field changes.
 function* wait(ms, port) {
   const deadline = ms > 0 ? performance.now() + ms : Infinity;
+  if (taskSliceExpired()) yield;
   do {
-    const message = port.GetMessage();
-    if (message != null) return message;
+    if (port.PeekMessage() !== null && port.readyAt <= deadline) return port.GetMessage();
+    if (performance.now() >= deadline) return;
     yield;
-  } while (performance.now() < deadline);
+  } while (true);
 }
 export function runtime(createobject, readasciifile, matchfiles) {
   const global = aa();

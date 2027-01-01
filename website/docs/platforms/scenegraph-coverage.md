@@ -58,15 +58,35 @@ BrightScript fields, events and XML before a ZIP can use it.
 Each XML instance owns its `m` and script functions. Its ancestors share
 that instance. Base initialization runs first and calls can reach derived
 overrides. Separate instances share `m.global` through the screen.
-Keep blocking work out of field callbacks. Tasks yield at waits and sleeps
-on the browser event loop. Repeated empty message-port polls in the main
-loop also yield. Other busy loops can freeze the preview.
+Keep blocking work out of field callbacks. [Tasks](#task-behavior) yield at
+waits, sleeps and message-port polls on the browser event loop. A busy
+loop without these calls can freeze the preview.
 
 Tools resolves a component script by its exact package path first. A
 case-insensitive match works when only one file matches. For example,
 `AdvancedRowList` refers to `content/content.brs` in a `Content` directory.
 Ambiguous imports fail at compile time. XML text accepts numeric character
 references such as `&#xA;` for line breaks.
+
+## Task behavior
+
+Each run starts with a copy of the component's `m`. Arrays and associative
+arrays keep their internal aliases, and node handles still reach the same
+nodes. A message port created in `init()` moves into the first run. The
+render callbacks and later runs see `invalid` there. Create a fresh port in
+the Task function if each run needs one.
+
+On a Roku Ultra 4850X with OS 16.0.4, both `state` and `control` started at
+`init`. The observer for `state` ran before the observer for `control`, with
+both fields already set to `run` or `stop`. The preview follows this order
+and stops a pending wait or sleep when the screen closes. Function observers
+and XML `onChange` handlers use the render instance's `m`.
+
+The [Task checks](./contribute-scenegraph.md#check-task-messages-and-cancellation)
+cover concurrent runs, restarts and shared node identity. They do not model
+independent OS threads, debugger rendezvous timing or large-string limits.
+In `SimpleTask`, both Edge previews advance every two seconds. At 720p the
+Hosanna counter is heavier and about two pixels lower than on the Ultra.
 
 ## Provide offline responses
 
@@ -82,8 +102,9 @@ npx hst preview channel.zip --resources responses.zip
 
 Match the full URL, including case. Only include data you can share with the
 local preview. A missing image reports `loadStatus = "failed"`. A missing
-offline transfer returns an empty string and response code 404. The emulator
-doesn't fetch live feeds. A sample may show an empty list if it ignores errors.
+offline transfer returns an empty string and response code 404.
+`AsyncGetToString()` delivers an offline `roUrlEvent` to the attached port.
+`SetPort(invalid)` detaches it. The emulator doesn't fetch live feeds. A sample may show an empty list if it ignores errors.
 
 ## Try the samples
 
@@ -286,7 +307,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | Effect | Missing | Browser bridge class exists. ZIP binding needed. |
 | FloatArrayFieldInterpolator | Missing | No ZIP binding. |
 | FloatFieldInterpolator | Tested | Poster opacity in PosterAnimation. |
-| Font | Partial | System font values on labels. No standalone font node. |
+| Font | Partial | Label font names and XML font children with a system face and size. Custom font URI selection is incomplete. |
 | GridPanel | Partial | Grid keys stay in the panel until the grid yields. Header layout is approximate. |
 | Group | Tested | Nested transforms, opacity and custom XML children. |
 | InfoPane | Missing | No ZIP binding. Additional catalog entry. |
@@ -351,7 +372,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | TargetGroup | Partial | Interpolated movement and wrap navigation with XML target sets. |
 | TargetList | Partial | Remote direction keys, focused and unfocused sets and item callbacks. More complex layouts need checks. |
 | TargetSet | Tested | Shared rectangle arrays, focus index and live layout updates. |
-| Task | Partial | Cooperative execution and field results. No worker thread. |
+| Task | Partial | Cooperative waits, render callbacks, port delivery and restart. No independent worker thread. |
 | TextEditBox | Partial | Text and hint display. No voice input. |
 | TimeGrid | Missing | No ZIP binding. |
 | Timer | Tested | Repeat, observer notification and stop. |
