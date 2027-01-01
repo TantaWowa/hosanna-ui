@@ -29,6 +29,7 @@ const builtins = {
   color: 'color',
   bitmapwidth: 'float',
   bitmapheight: 'float',
+  currfocusitemindex: 'float',
   uri: 'uri',
   failedbitmapuri: 'uri',
   horizalign: 'string',

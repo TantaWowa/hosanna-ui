@@ -29,7 +29,7 @@ import { WebSGEntry } from './entry';
 import { WebPreviewDialog } from './dialog';
 import { WebSGTextEditBox } from '../sg/WebSGTextEditBox';
 import { rectMethods, layout } from './geometry.js';
-import { aa, invoke, ro, type as valueType } from './values.js';
+import { aa, ro, type as valueType } from './values.js';
 import { callResult, callType, fieldType } from './valueTypes.js';
 import { baseView, nodeType } from './nodeTypes.js';
 import { nodeObservers, observerLifetime } from './nodeObservers.js';
@@ -357,7 +357,7 @@ export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, fo
         const name = key.toLowerCase();
         if (lifetime.closed || state.disposed || !component?.methods.includes(name) || !component.functions[name])
           return [undefined];
-        return callResult(finish(invoke(component.functions[name], scope, ...args), key));
+        return callResult(finish(environment.invoke(component.functions[name], scope, ...args), key));
       },
     });
     const top = nodeFields(state, target, node, (key, value, notify) => {

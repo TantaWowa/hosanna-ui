@@ -130,6 +130,8 @@ export async function checkTargets(sceneCheck) {
          row.easeFunction = "linear"
          row.content = data
        end for
+       if m.a.getFieldTypes().currFocusItemIndex <> "float" then throw "focus index field type"
+       if type(m.a.currFocusItemIndex) <> "roFloat" then throw "whole focus index"
        m.a.observeField("itemSelected", "selection")
        m.a.observeField("itemFocused", "arrived")
        m.a.observeField("currFocusItemIndex", "progress")
@@ -146,6 +148,7 @@ export async function checkTargets(sceneCheck) {
        end if
      end sub
      sub progress()
+       if type(m.a.getField("currFocusItemIndex"),3) <> "Float" then throw "fractional focus index"
        print "tick"
        m.top.findNode("progress").text = m.a.currFocusItemIndex.toStr()
      end sub

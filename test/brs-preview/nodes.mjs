@@ -32,6 +32,9 @@ export async function checkNodes(sceneCheck) {
       if type(value,3) <> "roFloat" or value <> 3 then throw "stale scalar snapshot"
       if type(n.getField("amount")) <> "roFloat" or type(n.getFields().amount) <> "roFloat" then throw "scalar type"
       if type(n.amount,3) <> "Float" or type(-n.amount) <> "Float" then throw "field to arithmetic"
+      n.amount = 1.234567
+      if n.amount.toStr() <> "1.23457" then throw "float precision"
+      n.amount = 4
       n.addField("price","double",false)
       n.price = 4
       if type(n.price / 2) <> "Double" or type(4 / 2) <> "Float" then throw "division"

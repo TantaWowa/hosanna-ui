@@ -376,7 +376,7 @@ class Frame {
     this.args = args;
   }
 }
-export function* invoke(fn, receiver, ...pairs) {
+function* invoke(fn, receiver, ...pairs) {
   const args = pairs.map(pair => pair[0]);
   if (fn?.brs) {
     const frame = new Frame(pairs);
