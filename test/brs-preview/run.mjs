@@ -79,10 +79,12 @@ const browser = await chromium.launch({
   channel: 'msedge',
   env: { ...process.env, HOME: userInfo().homedir },
 });
-async function check(file, contents, verify, controlClock = false) {
+async function check(file, contents, verify, controlClock = false, resources) {
   const path = join(dir, file);
   writeFileSync(path, contents);
-  const server = await servePreview(path, 0);
+  const responses = join(dir, 'offline.zip');
+  if (resources) writeFileSync(responses, zipSync(resources));
+  const server = await servePreview(path, 0, resources ? responses : undefined);
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     page.setDefaultTimeout(5000);
@@ -104,10 +106,17 @@ async function check(file, contents, verify, controlClock = false) {
     server.close();
   }
 }
-function sceneCheck(name, children, script, verify, { initialFocus = '', controlClock = false } = {}) {
+function sceneCheck(
+  name,
+  children,
+  script,
+  verify,
+  { initialFocus = '', controlClock = false, files = {}, resources } = {}
+) {
   return check(
     name + '.zip',
     zipSync({
+      ...files,
       'source/main.brs': strToU8(source),
       'components/ScopeScene.xml':
         strToU8(`<component name="ScopeScene" extends="Scene" initialFocus="${initialFocus}">
@@ -116,11 +125,186 @@ function sceneCheck(name, children, script, verify, { initialFocus = '', control
     </component>`),
     }),
     verify,
-    controlClock
+    controlClock,
+    resources
   );
 }
 
 try {
+  await sceneCheck(
+    'inherited-grid',
+    '<MarkupGrid id="grid" numRows="1" numColumns="2" itemSize="[150,80]" itemComponentName="Tile"/>',
+    `sub init()
+      m.grid = m.top.findNode("grid")
+      m.grid.observeField("itemFocused","focus")
+      m.grid.observeField("itemSelected","selected")
+      data = CreateObject("roSGNode","ContentNode")
+      for each title in ["One", "Two", "Three"]
+        item = data.createChild("ContentNode")
+        item.title = title
+      end for
+      m.grid.content = data
+      m.grid.setFocus(true)
+    end sub
+    sub focus(event)
+      print "moved " + event.getData().toStr()
+    end sub
+    sub selected(event)
+      print "picked " + event.getData().toStr()
+    end sub`,
+    async (page, logs) => {
+      await page.getByText('One:1').waitFor();
+      await page.getByText('Two:1').waitFor();
+      assert.equal(await page.getByText('Three:1').isVisible(), false);
+      for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'Enter', 'Enter'])
+        await page.keyboard.press(key);
+      await page.getByText('Three:1').waitFor();
+      assert.equal(await page.getByText('One:1').isVisible(), false);
+      assert.deepEqual(
+        logs.filter(line => /^(moved|picked)/.test(line)),
+        ['moved 0', 'moved 1', 'moved 2', 'picked 2', 'picked 2']
+      );
+    },
+    {
+      files: {
+        'components/Base.xml': strToU8(`<component name="Base" extends="Group">
+        <interface><field id="itemContent" type="node" onChange="update"/></interface>
+        <children><Label id="caption"/></children>
+        <script type="text/brightscript"><![CDATA[
+          sub init()
+            m.count = 0
+            m.caption = m.top.findNode("caption")
+            configure()
+          end sub
+          sub configure()
+            throw "missing override"
+          end sub
+          sub update()
+            m.caption.text = m.top.itemContent.title + ":" + m.count.toStr()
+          end sub
+        ]]></script></component>`),
+        'components/Tile.xml': strToU8(`<component name="Tile" extends="Base">
+        <script type="text/brightscript"><![CDATA[
+          sub configure()
+            m.configured = true
+          end sub
+          sub init()
+            if not m.configured then throw "init order"
+            if not m.top.isSubtype("Base") or not m.top.isSubtype("Node") then throw "ancestry"
+            if m.top.parentSubtype("Tile") <> "Base" then throw "wrong parent"
+            m.count++
+          end sub
+        ]]></script></component>`),
+      },
+    }
+  );
+  await sceneCheck(
+    'task',
+    '<Loader id="task"/>',
+    `sub init()
+    m.task = m.top.findNode("task")
+    m.task.observeField("state","stateChanged")
+    m.task.observeField("result","show")
+    m.task.control = "RUN"
+  end sub
+  sub stateChanged(event)
+    print "task-" + event.getData()
+  end sub
+  sub show(event)
+    print "result-" + event.getData()
+  end sub
+  function onKeyEvent(key,press)
+    if press and key = "OK"
+      m.task.control = "run"
+      return true
+    end if
+    return false
+  end function`,
+    async (page, logs) => {
+      await page.waitForSelector('body > div[style*="opacity: 1"]', { state: 'attached' });
+      await page.clock.runFor(50);
+      const events = () => logs.filter(s => /^(task|result)-/.test(s));
+      assert.deepEqual(events(), ['task-run']);
+      await page.clock.runFor(150);
+      assert.deepEqual(events(), ['task-run', 'result-First', 'task-stop']);
+      await page.keyboard.press('Enter');
+      await page.clock.runFor(50);
+      await page.keyboard.press('Escape');
+      await page.clock.runFor(200);
+      assert.deepEqual(events(), ['task-run', 'result-First', 'task-stop', 'task-run']);
+      assert.ok(logs.includes('closed'));
+    },
+    {
+      controlClock: true,
+      files: {
+        'components/Loader.xml': strToU8(`<component name="Loader" extends="Task">
+      <interface><field id="result" type="string"/></interface>
+      <script type="text/brightscript"><![CDATA[
+        sub init()
+          m.top.functionName = "read"
+        end sub
+        sub read()
+          sleep(100)
+          transfer = CreateObject("roUrlTransfer")
+          transfer.setUrl("https://example.invalid/missing")
+          if transfer.getToString() <> "" or transfer.getResponseCode() <> 404 then throw "expected offline miss"
+          transfer.setUrl("https://example.invalid/catalog")
+          xml = CreateObject("roXmlElement")
+          if not xml.parse(transfer.getToString()) then throw "invalid XML"
+          m.top.result = xml.getNamedElements("item")[0].getAttributes().title
+        end sub
+      ]]></script></component>`),
+      },
+      resources: { 'https/example.invalid/catalog': strToU8('<list><item title="First"/></list>') },
+    }
+  );
+  const pixelImage = new Uint8Array(
+    Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      'base64'
+    )
+  );
+  await sceneCheck(
+    'posters',
+    `<Poster id="art" width="40" height="20" translation="[10,20]"/>
+    <BusySpinner id="busy"/>
+    <Fade id="fade" duration="1"><FloatFieldInterpolator key="[0,1]" keyValue="[1,0]" fieldToInterp="art.opacity"/></Fade>`,
+    `sub init()
+      m.image = m.top.findNode("art")
+      m.image.observeField("loadStatus","loaded")
+      m.image.uri = "pkg:/missing.png"
+      m.image.uri = "pkg:/pixel.png"
+      m.top.findNode("busy").poster.uri = m.image.uri
+      m.top.findNode("fade").control = "start"
+    end sub
+    sub loaded(event)
+      print "poster-" + event.getData()
+    end sub`,
+    async (page, logs) => {
+      await page.waitForSelector('#art', { state: 'attached' });
+      const art = page.locator('#art');
+      await page.clock.runFor(50);
+      assert.deepEqual(await art.boundingBox(), { x: 10, y: 20, width: 40, height: 20 });
+      assert.ok(logs.includes('poster-failed'));
+      assert.ok(logs.includes('poster-ready'));
+      const transform = () =>
+        page
+          .locator('#busy')
+          .evaluate(el => Array.from(el.querySelectorAll('div'), d => d.style.transform).join(' '));
+      const start = await transform();
+      await page.clock.runFor(450);
+      assert.notEqual(await transform(), start);
+      assert.ok(Math.abs(Number(await art.evaluate(el => el.style.opacity)) - 0.5) < 0.03);
+    },
+    {
+      controlClock: true,
+      files: {
+        'pixel.png': pixelImage,
+        'components/Fade.xml': strToU8('<component name="Fade" extends="Animation"/>'),
+      },
+    }
+  );
+
   for (const kind of ['Keyboard', 'MiniKeyboard', 'PinPad']) {
     const pin = kind === 'PinPad';
     await sceneCheck(
@@ -143,8 +327,10 @@ try {
         const text = await page.getByRole('textbox').textContent();
         assert.equal(text, pin ? '••' : 'abB');
         assert.equal(await page.getByRole('textbox').evaluate(el => el.clientHeight), height);
-        assert.deepEqual(logs.filter(v => v.startsWith('value-')),
-          pin ? ['value-1', 'value-12'] : ['value-a', 'value-ab', 'value-abB']);
+        assert.deepEqual(
+          logs.filter(v => v.startsWith('value-')),
+          pin ? ['value-1', 'value-12'] : ['value-a', 'value-ab', 'value-abB']
+        );
       },
       { initialFocus: 'entry' }
     );
@@ -185,8 +371,10 @@ try {
       }
       await page.keyboard.press('Enter');
       assert.equal(await page.getByRole('textbox').textContent(), 'a');
-      assert.deepEqual(logs.filter(s => s === 'returned' || s.startsWith('dialog-')),
-        ['dialog-a', 'returned', 'dialog-a', 'returned']);
+      assert.deepEqual(
+        logs.filter(s => s === 'returned' || s.startsWith('dialog-')),
+        ['dialog-a', 'returned', 'dialog-a', 'returned']
+      );
     },
     { initialFocus: 'keys' }
   );
@@ -221,7 +409,10 @@ try {
         await page.keyboard.press(dismissal);
         assert.equal(await dialog.count(), 0);
       }
-      assert.deepEqual(logs.filter(s => s === 'dismissed'), ['dismissed', 'dismissed']);
+      assert.deepEqual(
+        logs.filter(s => s === 'dismissed'),
+        ['dismissed', 'dismissed']
+      );
     }
   );
   await sceneCheck(
@@ -458,17 +649,33 @@ end sub`,
         const ctx = document.querySelector('canvas').getContext('2d');
         const at = (x, y) => Array.from(ctx.getImageData(x, y, 1, 1).data);
         return [
-          at(2, 5), at(3, 3), at(6, 6), at(7, 5),
-          at(9, 10), at(11, 11), at(20, 20), at(20, 21),
-          at(23, 23), at(24, 25), at(25, 24),
+          at(2, 5),
+          at(3, 3),
+          at(6, 6),
+          at(7, 5),
+          at(9, 10),
+          at(11, 11),
+          at(20, 20),
+          at(20, 21),
+          at(23, 23),
+          at(24, 25),
+          at(25, 24),
         ];
       });
       const black = [0, 0, 0, 255];
       const red = [255, 0, 0, 255];
       assert.deepEqual(pixels, [
-        black, red, red, black,
-        black, [0, 255, 0, 255], [0, 0, 255, 255], black,
-        red, red, black,
+        black,
+        red,
+        red,
+        black,
+        black,
+        [0, 255, 0, 255],
+        [0, 0, 255, 255],
+        black,
+        red,
+        red,
+        black,
       ]);
     }
   );

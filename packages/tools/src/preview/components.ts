@@ -21,6 +21,7 @@ function element(node: SGNode): ElementSpec {
 export function compileComponents(files: Unzipped, compiler: PreviewCompiler) {
   const components = new Map<string, string>();
 
+  const bases = new Map<string, string>();
   for (const [path, data] of Object.entries(files)) {
     if (!/^components\/.*\.xml$/i.test(path)) continue;
     const parser = new SGParser();
@@ -58,7 +59,15 @@ export function compileComponents(files: Unzipped, compiler: PreviewCompiler) {
         })) ?? [],
       methods: c.api?.functions.map(f => f.name.toLowerCase()) ?? [],
     };
+    bases.set(name, c.extends.toLowerCase());
     components.set(name, '{spec:' + JSON.stringify(spec) + ',bind:' + space.code + '}');
+  }
+  for (const name of bases.keys()) {
+    const visited = new Set<string>();
+    for (let current = name; bases.has(current); current = bases.get(current)!) {
+      if (visited.has(current)) throw Error('Cyclic component inheritance: ' + current);
+      visited.add(current);
+    }
   }
   return {
     code: '{' + Array.from(components, ([k, v]) => '[' + JSON.stringify(k) + ']:' + v).join(',') + '}',

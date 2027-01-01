@@ -1,4 +1,10 @@
+import { WebSGCollection } from '../sg/WebSGCollection';
+import { collectionRows } from './collection.js';
 import { HOSANNA_DEFAULT_DESIGN_HEIGHT } from '@hs-src/hosanna-bridge-core/api';
+import { componentSpace, taskRunner } from './scripts.js';
+import { WebSGPoster } from '../sg/WebSGPoster';
+import { WebSGBusySpinner } from '../sg/WebSGBusySpinner';
+import { WebSGTask } from '../sg/WebSGTask';
 import { WebSGGroup } from '../sg/WebSGGroup';
 import { WebSGLabel } from '../sg/WebSGLabel';
 import { WebSGRectangle } from '../sg/WebSGRectangle';
@@ -15,6 +21,13 @@ import { aa, ro } from './values.js';
 
 const types = {
   ...motionTypes,
+  markuplist: WebSGCollection,
+  markupgrid: WebSGCollection,
+  postergrid: WebSGCollection,
+  rowlist: WebSGCollection,
+  task: WebSGTask,
+  poster: WebSGPoster,
+  busyspinner: WebSGBusySpinner,
   keyboard: WebSGEntry,
   minikeyboard: WebSGEntry,
   pinpad: WebSGEntry,
@@ -58,9 +71,28 @@ const fields = [
   'numLines',
   'maxLines',
   'hintText',
+  'loadDisplayMode',
+  'spinInterval',
+  'clockwise',
   'maxTextLength',
   'cursorPosition',
   'active',
+  'itemComponentName',
+  'itemSize',
+  'basePosterSize',
+  'itemSpacing',
+  'rowItemSize',
+  'rowItemSpacing',
+  'rowHeights',
+  'rowLabelOffset',
+  'showRowLabel',
+  'rowLabelColor',
+  'caption1NumLines',
+  'numColumns',
+  'numRows',
+  'drawFocusFeedback',
+  'rowFocusAnimationStyle',
+  'vertFocusAnimationStyle',
 ];
 const keys = {
   Enter: 'OK',
@@ -75,6 +107,9 @@ const keys = {
 };
 function parse(value, type) {
   switch (type?.toLowerCase()) {
+    case 'node':
+      return undefined;
+    case 'int':
     case 'integer':
     case 'float':
     case 'number':
@@ -82,8 +117,10 @@ function parse(value, type) {
     case 'boolean':
       return value === 'true';
     case 'array':
-    case 'vector2d':
-      return JSON.parse(value ?? '[]');
+    case 'vector2d': {
+      const items = JSON.parse(value ?? '[]');
+      return Array.isArray(items) ? items : [items];
+    }
     default:
       return value ?? '';
   }
@@ -106,6 +143,13 @@ export function sceneGraph(canvas, components, environment, bytes) {
   const nodes = new WeakMap();
   let focused, activeCall, background, modal;
   const clock = motionClock();
+  const tasks = taskRunner();
+  const cleanup = new Map();
+  function dispose(view) {
+    for (const child of view.children) dispose(child);
+    cleanup.get(view)?.();
+    cleanup.delete(view);
+  }
   const stage = document.createElement('div');
   stage.style.cssText =
     'position:absolute;left:50%;top:50%;width:1280px;height:720px;overflow:hidden;opacity:0;background-size:cover';
@@ -144,10 +188,16 @@ export function sceneGraph(canvas, components, environment, bytes) {
 
   function node(name, attributes = {}, parent, children = []) {
     const type = name.toLowerCase();
-    const component = components[type];
-    const base = component?.spec.base.toLowerCase() ?? type;
+    const scope = aa({ global });
+    const component = Object.hasOwn(components, type)
+      ? componentSpace(components, type, { ...environment, global: scope, getglobalaa: () => scope })
+      : undefined;
+    const base = component?.base ?? type;
     const Owner = Object.hasOwn(types, base) ? types[base] : undefined;
-    if (!Owner) throw Error('Unsupported SceneGraph node ' + name);
+    if (!Owner)
+      throw Error(
+        'Unsupported SceneGraph node ' + (component ? component.base + ' extended by ' : '') + name
+      );
     const view = new Owner(base);
     if (attributes.id) view.id = attributes.id;
     // The bridge's system font sizes are in FHD units. XML dimensions here are HD.
@@ -158,20 +208,34 @@ export function sceneGraph(canvas, components, environment, bytes) {
     view.mount();
     if (parent) parent.view.appendChild(view);
     else if (base === 'scene') stage.appendChild(view.div);
-    const scope = aa({ global });
-    const functions = component?.bind({ ...environment, global: scope, getglobalaa: () => scope });
+    function create(key, ...args) {
+      const fn = component?.functions[key?.toLowerCase()];
+      if (!fn) throw Error('Missing component function ' + key);
+      return fn.apply(scope, args);
+    }
     function call(key, ...args) {
-      const fn = functions?.[key.toLowerCase()];
-      if (!fn) return;
+      if (!component?.functions[key.toLowerCase()]) return;
+      return finish(create(key, ...args), key);
+    }
+    function finish(program, name) {
+      const result = resume(program);
+      if (!result.done) throw Error('Blocking call in SceneGraph callback ' + name);
+      return result.value;
+    }
+    function resume(program) {
       const previous = activeCall;
       activeCall = call;
       try {
-        const result = fn.apply(scope, args).next();
-        if (!result.done) throw Error('Blocking call in SceneGraph callback ' + key);
-        return result.value;
+        return program.next();
       } finally {
         activeCall = previous;
       }
+    }
+    function parentSubtype(name) {
+      const key = name.toLowerCase();
+      if (Object.hasOwn(components, key)) return components[key].spec.base;
+      const parent = view.parentSubtype(key);
+      return typeof parent === 'string' ? parent : '';
     }
     const state = { view, parent, call };
     // The observed value is the script field, including fields without
@@ -179,7 +243,21 @@ export function sceneGraph(canvas, components, environment, bytes) {
     const observers = new WebNodeFieldObserverManager(view);
     const target = aa({
       [ro]: 'roSGNode',
-      subtype: () => base,
+      subtype: () => type,
+      parentsubtype: parentSubtype,
+      issubtype(name) {
+        const expected = name.toLowerCase();
+        const seen = new Set();
+        for (let current = type; current && !seen.has(current); current = parentSubtype(current)) {
+          seen.add(current);
+          if (current.toLowerCase() === expected) return true;
+        }
+        return false;
+      },
+      setfields(values) {
+        for (const [key, value] of Object.entries(values)) top[key.toLowerCase()] = value;
+        return true;
+      },
       observefield(field, callback) {
         const dispatch = activeCall;
         if (!dispatch || typeof callback !== 'string') return false;
@@ -203,7 +281,7 @@ export function sceneGraph(canvas, components, environment, bytes) {
       getchildcount: () => view.getChildCount(),
       getchild: index => nodes.get(view.getChild(index))?.top,
       setfocus(on) {
-        const initial = component?.spec.initialFocus;
+        const initial = component?.initialFocus;
         if (on && initial) {
           const child = top.findnode(initial);
           if (!child) throw Error('Missing initialFocus node ' + initial);
@@ -223,8 +301,7 @@ export function sceneGraph(canvas, components, environment, bytes) {
       },
       createchild: kind => node(kind, {}, state),
       callfunc(key, ...args) {
-        if (!component?.spec.methods.includes(key.toLowerCase()))
-          throw Error('Unknown interface function ' + key);
+        if (!component?.methods.includes(key.toLowerCase())) throw Error('Unknown interface function ' + key);
         return call(key, ...args);
       },
     });
@@ -232,11 +309,17 @@ export function sceneGraph(canvas, components, environment, bytes) {
       set(obj, key, value) {
         const changed = obj[key] !== value;
         obj[key] = value;
+        if (view instanceof WebSGCollection && key === 'content') {
+          for (const child of view.children) dispose(child);
+          view.removeChildrenIndex(view.getChildCount(), 0);
+          view.setRows(collectionRows(state, value, node, nodes));
+        }
         if (changed || ['fire', 'selected', 'itemselected', 'buttonselected', 'wasclosed'].includes(key)) {
           observers.notifyChange(key, value);
         }
         if (view instanceof WebSGChoice || view instanceof WebSGEntry || view instanceof WebPreviewDialog)
           view.refresh(key);
+        if (view instanceof WebSGTask && key === 'control') tasks.control(top, value, create, resume);
         if (base === 'scene' && key === 'dialog') showDialog(value);
         if (view instanceof WebPreviewDialog) {
           if (key === 'close' && modal === state) showDialog(undefined);
@@ -246,7 +329,7 @@ export function sceneGraph(canvas, components, environment, bytes) {
       },
     });
     state.root = component ? top : parent?.root;
-    if (Object.hasOwn(motionTypes, base)) clock.bind(top, state.root);
+    if (Object.hasOwn(motionTypes, base)) clock.bind(top, parent?.root ?? state.root, base);
     if (view instanceof WebSGChoice || view instanceof WebSGEntry) view.bind(top);
     if (view instanceof WebSGTextEditBox) {
       view.width = 500;
@@ -281,6 +364,66 @@ export function sceneGraph(canvas, components, environment, bytes) {
         },
       });
     }
+    if (view instanceof WebSGCollection) {
+      for (const field of [
+        'itemFocused',
+        'itemUnfocused',
+        'itemSelected',
+        'rowItemFocused',
+        'rowItemSelected',
+      ]) {
+        const key = field.toLowerCase();
+        Object.defineProperty(target, key, { get: () => view[field] });
+        view.observeField(field, event => observers.notifyChange(key, event.getData()));
+      }
+    }
+    if (view instanceof WebSGPoster) {
+      let uri = '';
+      view.observeField('loadStatus', event => observers.notifyChange('loadstatus', event.getData()));
+      Object.defineProperties(top, {
+        bitmapwidth: { get: () => view.bitmapWidth },
+        bitmapheight: { get: () => view.bitmapHeight },
+        loadstatus: { get: () => view.loadStatus },
+        uri: {
+          get: () => uri,
+          set: value => {
+            if (value === uri) return;
+            if (view.uri) URL.revokeObjectURL(view.uri);
+            uri = value;
+            const data = value && bytes(value);
+            view.uri = data ? URL.createObjectURL(new Blob([data])) : '';
+            if (uri && !data) view.loadStatus = 'failed';
+          },
+        },
+      });
+      cleanup.set(view, () => {
+        if (view.uri) URL.revokeObjectURL(view.uri);
+        view.uri = '';
+        view.unmount();
+      });
+    }
+    if (view instanceof WebSGBusySpinner) {
+      target.poster = node('Poster', {}, state);
+      view.setPoster(nodes.get(target.poster).view);
+      Object.defineProperty(top, 'control', {
+        get: () => view.control,
+        set: value => {
+          view.control = value;
+        },
+      });
+      cleanup.set(view, () => view.unmount());
+    }
+    if (view instanceof WebSGTask) {
+      for (const field of ['functionName', 'state', 'control']) {
+        Object.defineProperty(top, field.toLowerCase(), {
+          get: () => view[field],
+          set: value => {
+            view[field] = value;
+          },
+        });
+      }
+      view.state = 'stop';
+    }
     if (base === 'contentnode') {
       Object.defineProperty(top, 'title', {
         get: () => view.title ?? '',
@@ -306,7 +449,7 @@ export function sceneGraph(canvas, components, environment, bytes) {
         },
       });
     }
-    for (const field of component?.spec.fields ?? []) {
+    for (const field of component?.fields.values() ?? []) {
       let value = parse(field.value, field.type);
       Object.defineProperty(top, field.name, {
         get: () => value,
@@ -317,11 +460,11 @@ export function sceneGraph(canvas, components, environment, bytes) {
         },
       });
     }
-    for (const child of [...(component?.spec.children ?? []), ...children]) {
+    for (const child of [...(component?.children ?? []), ...children]) {
       const item = node(child.type, child.attributes, state, child.children);
       if (child.attributes.role) top[child.attributes.role.toLowerCase()] = item;
     }
-    call('init');
+    for (const init of component?.initializers ?? []) finish(init.call(scope), 'init');
     for (const [key, value] of Object.entries(attributes)) {
       const kind = Array.isArray(top[key]) ? 'array' : typeof top[key];
       const source =
@@ -358,7 +501,10 @@ export function sceneGraph(canvas, components, environment, bytes) {
       if (!action) return;
       for (let target = focused ?? nodes.get(scene); target; target = target.parent) {
         if (
-          (pressed && (target.view instanceof WebSGChoice || target.view instanceof WebSGEntry) &&
+          (pressed &&
+            (target.view instanceof WebSGCollection ||
+              target.view instanceof WebSGChoice ||
+              target.view instanceof WebSGEntry) &&
             target.view.handleKey(action)) ||
           target.call('onKeyEvent', action, pressed)
         ) {
@@ -373,6 +519,9 @@ export function sceneGraph(canvas, components, environment, bytes) {
       window.removeEventListener('keyup', key, true);
       window.removeEventListener('resize', resize);
       clock.close();
+      tasks.close();
+      for (const dispose of cleanup.values()) dispose();
+      cleanup.clear();
       modal?.view.hide();
       modal = undefined;
       if (background) URL.revokeObjectURL(background);

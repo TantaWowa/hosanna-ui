@@ -7,6 +7,7 @@ export const motionTypes = {
   parallelanimation: WebSGNode,
   sequentialanimation: WebSGNode,
   colorfieldinterpolator: WebSGNode,
+  floatfieldinterpolator: WebSGNode,
   vector2dfieldinterpolator: WebSGNode,
 };
 
@@ -18,25 +19,30 @@ function interpolator(node, root) {
     throw Error('Unknown animation target ' + fieldtointerp);
   if (key.length < 2 || key.length !== keyvalue.length || key.some((value, i) => i && value <= key[i - 1]))
     throw Error('Invalid animation keys');
-  const vector = node.subtype() === 'vector2dfieldinterpolator';
-  const values = vector
-    ? keyvalue
-    : keyvalue.map(color => [24, 16, 8, 0].map(shift => (color >>> shift) & 255));
+  const vector = node.issubtype('vector2dfieldinterpolator');
+  const scalar = node.issubtype('floatfieldinterpolator');
+  const values = scalar
+    ? keyvalue.map(n => [n])
+    : vector
+      ? keyvalue
+      : keyvalue.map(color => [24, 16, 8, 0].map(shift => (color >>> shift) & 255));
   return fraction => {
     let end = 1;
     while (end < key.length - 1 && fraction > key[end]) end++;
     const start = end - 1;
     const t = Math.max(0, Math.min(1, (fraction - key[start]) / (key[end] - key[start])));
     const result = values[start].map((a, i) => a + (values[end][i] - a) * t);
-    target[field.toLowerCase()] = vector
-      ? result
-      : '0x' + result.map(n => Math.round(n).toString(16).padStart(2, '0')).join('');
+    target[field.toLowerCase()] = scalar
+      ? result[0]
+      : vector
+        ? result
+        : '0x' + result.map(n => Math.round(n).toString(16).padStart(2, '0')).join('');
   };
 }
 
 function timeline(node, root) {
   const children = Array.from({ length: node.getchildcount() }, (_, i) => node.getchild(i));
-  if (node.subtype() === 'animation') {
+  if (node.issubtype('animation')) {
     if (node.easefunction !== 'linear') throw Error('Unsupported easeFunction ' + node.easefunction);
     const tracks = children.map(child => interpolator(child, root));
     const duration = node.duration * 1000;
@@ -45,7 +51,7 @@ function timeline(node, root) {
   }
   // A late frame can cross multiple sequence boundaries. Apply each
   // missed endpoint once, in order, before drawing the active segment.
-  const sequential = node.subtype() === 'sequentialanimation';
+  const sequential = node.issubtype('sequentialanimation');
   let duration = 0;
   const tracks = children.map(child => {
     const track = timeline(child, root);
@@ -84,7 +90,7 @@ export function motionClock() {
         task.start = now - time;
         task.previous = -1;
       }
-      if (node.subtype() !== 'timer') task.draw(time, task.previous);
+      if (!node.issubtype('timer')) task.draw(time, task.previous);
       task.previous = time;
     }
     schedule();
@@ -92,8 +98,8 @@ export function motionClock() {
   function schedule() {
     if (running.size && frame === undefined) frame = requestAnimationFrame(tick);
   }
-  function bind(node, root) {
-    if (node.subtype().endsWith('interpolator')) {
+  function bind(node, root, base) {
+    if (base.endsWith('interpolator')) {
       Object.assign(node, { key: [], keyvalue: [], fieldtointerp: '' });
       return;
     }
@@ -107,7 +113,7 @@ export function motionClock() {
         }
         if (command !== 'start') throw Error('Unsupported control ' + command);
         const track =
-          node.subtype() === 'timer'
+          node.issubtype('timer')
             ? {
                 duration: node.duration * 1000,
                 draw() {

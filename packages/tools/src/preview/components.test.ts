@@ -52,3 +52,15 @@ describe('SceneGraph script spaces', () => {
     ).toThrow(/Duplicate function init/);
   });
 });
+
+it('reports a component cycle before binding any instances', () => {
+  expect(() =>
+    compileComponents(
+      {
+        'components/a.xml': strToU8('<component name="A" extends="B"/>'),
+        'components/b.xml': strToU8('<component name="B" extends="a"/>'),
+      },
+      new PreviewCompiler()
+    )
+  ).toThrow(/Cyclic component inheritance: a/);
+});

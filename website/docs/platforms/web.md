@@ -10,6 +10,9 @@ The browser emulator runs your Roku app on your computer. Use it to try
 changes to layout, focus, navigation and app state before you sideload a
 device build.
 
+For a standalone BrightScript ZIP, [check SceneGraph support](./scenegraph-coverage.md)
+or [contribute a missing node or behavior](./contribute-scenegraph.md).
+
 From a [starter app](../environment-setup-getting-started.md), set up the
 SDK and start the development server.
 

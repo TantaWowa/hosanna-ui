@@ -52,7 +52,7 @@ export class PreviewCompiler {
       }
       calls.push(script.id + '(R,F);');
     }
-    return { code: 'function(R){const F={...R};' + calls.join('') + 'return F;}', names };
+    return { code: 'function(R,F={...R}){' + calls.join('') + 'return F;}', names };
   }
 }
 
@@ -98,7 +98,7 @@ function compileFile(script: Script, index: number) {
   const jsstr = t => JSON.stringify(t.slice(1, -1).replaceAll('""', '"'));
   const key = t => (t.startsWith('"') ? JSON.parse(jsstr(t)) : t);
   const ref = k =>
-    locals.has(k) ? '$' + k : k === 'm' ? '$self' : functions.has(k) ? 'F_' + k : '(0,F.' + k + ')';
+    locals.has(k) ? '$' + k : k === 'm' ? '$self' : '(0,F.' + k + ')';
   function fn(n, name = '') {
     // Each function gets fresh locals. Unbound calls see the script space's m,
     // while methods called through an associative array retain that receiver.
