@@ -67,6 +67,29 @@ still exceeded the 2% limit in at least one region.
 These comparisons cover selected checks. The totals above keep the
 original build and all 64 packages together.
 
+### Stock input rerun
+
+We replayed the [stock keyboard and text entry examples](./scenegraph-coverage.md#stock-keyboard-and-text-entry)
+in Edge on [Hosanna `8c956583e2`](https://github.com/TantaWowa/hosanna-ui/commit/8c956583e2b16f5a286ba48087b3d915879a6ef1) and pinned brs-engine using the same 24
+Ultra checkpoints. The table shows the largest percentage of changed
+pixels in each sample’s scored foreground region. Hosanna was closer
+on this measure at every checkpoint. **Both previews still missed the
+2% limit on all four samples.**
+
+| Sample | Stills | Hosanna baseline | Hosanna rerun | brs-engine rerun |
+| --- | ---: | ---: | ---: | ---: |
+| Keyboard | 9 | 73.90% | 4.07% | 7.43% |
+| MiniKeyboard | 9 | 80.57% | 2.84% | 10.76% |
+| PinPad | 4 | 90.00% | 3.02% | 6.28% |
+| TextEditBox | 2 | 99.96% | 6.68% | 18.54% |
+
+Both previews now reach the same focused keys and produce the same
+visible input as the Ultra. The full keyboard enters `h a` and the mini
+keyboard enters `hgb`. The PIN stays masked. Neither keyboard sample
+nor the PIN sample logs field callbacks, so all three remain unmeasured
+for behavior. Only TextEditBox passes behavior in both previews. No
+sample in this rerun passes all applicable checks.
+
 ## Scoring rules
 
 We scored each simulator against the device. **Combined** requires every
@@ -136,8 +159,10 @@ from #182 shows the passing square, CheckList and FloatingFocusWrap.
 - **Scoring** used `875c7ab18856d47c6616d48aa992a71938247dfa` and 118
   inspections bound to the replay. The reviewed report’s SHA-256 was
   `35e53c58b0eadd14da9ead51bcb51385c5b17cb0ca75e9558c107ad79b1fcd33`.
-- **The six later checks** used
+- **The button, list and mask rerun** used
   `3ce7ac85fddbd3f7a19b3cdf0ab5d6e0548c0ff4`.
+- **The stock input rerun** used
+  `8c956583e2b16f5a286ba48087b3d915879a6ef1`.
 
 To verify a change, [refresh the sample comparison](./contribute-scenegraph.md#refresh-the-sample-scorecard).
 For individual node types, see [the 72-node replay](./scenegraph-scenarios.md).
