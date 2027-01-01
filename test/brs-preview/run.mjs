@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { zipSync, strToU8 } from 'fflate';
 import { chromium } from 'playwright';
 import { servePreview } from '../../packages/tools/dist/preview/server.js';
+import { checkDiagnostics } from './diagnostics.mjs';
 import { checkSprites } from './sprites.mjs';
 import { checkPresentation } from './presentation.mjs';
 import { checkTargets } from './targets.mjs';
@@ -145,6 +146,7 @@ function sceneCheck(
 try {
   await checkBreakpoints(check);
   await checkSourceMaps(check);
+  await checkDiagnostics(browser, dir, check);
   await checkLibraries(sceneCheck, check);
   await checkTasks(check, sceneCheck);
   await checkFocus(sceneCheck);
@@ -669,6 +671,7 @@ end sub`,
   }
   await check('module.js', 'export function main(args,canvas){canvas.title=args.id}', async page => {
     assert.equal(await page.locator('canvas').getAttribute('title'), 'Edge');
+    assert.equal(await page.locator('#brs-error').count(), 0);
   });
   await check(
     'bytes.brs',

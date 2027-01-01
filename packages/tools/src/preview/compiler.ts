@@ -2,6 +2,7 @@ import { Lexer, Parser, TokenKind, WalkMode, type Token, type FunctionStatement 
 import { getBsConst } from 'brighterscript/dist/preprocessor/Manifest';
 import { Preprocessor } from 'brighterscript/dist/preprocessor/Preprocessor';
 import { PreprocessorParser } from 'brighterscript/dist/preprocessor/PreprocessorParser';
+import { PreviewCompileError, type ScriptScope } from './diagnostics';
 import type { PreviewSourceMap } from './source-map';
 
 export interface Script {
@@ -92,11 +93,11 @@ function compileFile(
   sourceMap?: PreviewSourceMap
 ) {
   const debug = sourceMap?.debug;
-  const at = sourceMap?.addScript(script) ?? ((_node, code: string) => code);
+  const scopes: ScriptScope[] = [];
   const functions = new Map<string, FunctionStatement>();
   const file = script.path;
   const fail = (node, message: string): never => {
-    throw Error(file + ':' + (node.range.start.line + 1) + ': ' + message);
+    throw new PreviewCompileError(script, message, node.range, scopes);
   };
 
   const lex = Lexer.scan(script.source.replace(/\r\n?/g, '\n'));
@@ -128,7 +129,11 @@ function compileFile(
     }
   }
   const parser = Parser.parse(tokensFor(tokens));
+  for (const fn of parser.references.functionExpressions) {
+    scopes.push({ range: fn.range, name: fn.functionStatement?.name?.text });
+  }
   for (const d of parser.diagnostics) fail(d, d.message);
+  const at = sourceMap?.addScript(script, scopes) ?? ((_node, code: string) => code);
   for (const stmt of parser.ast.statements) {
     if (stmt.constructor.name === 'CommentStatement' || stmt.constructor.name === 'LibraryStatement') continue;
     if (stmt.constructor.name !== 'FunctionStatement') fail(stmt, 'Unsupported ' + stmt.constructor.name);
@@ -616,9 +621,7 @@ function compileFile(
         return (
           'catch(' +
           ref(lower(n.exceptionVariable)) +
-          '){R.caught(' +
-          ref(lower(n.exceptionVariable)) +
-          ');' +
+          '){' +
           clearType(lower(n.exceptionVariable)) +
           emit(n.catchBranch) +
           '}'

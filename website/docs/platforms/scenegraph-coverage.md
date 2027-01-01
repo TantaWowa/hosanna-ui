@@ -114,6 +114,35 @@ case-insensitive match works when only one file matches. For example,
 Ambiguous imports fail at compile time. XML text accepts numeric character
 references such as `&#xA;` for line breaks.
 
+## Trace a preview error
+
+For a compile error, read the terminal first. The command exits before it
+starts a server. Fix the indicated source and rerun the command. Add
+`--verbose` to see the JavaScript compiler stack.
+
+For an uncaught runtime error, the terminal, Edge console and preview show
+the same report. Start with the first frame, then follow its callers. Both
+line and column numbers start at one. For example, this failure is in the
+original component XML, including its markup.
+
+```text
+Error: roArray.missing
+
+  at FetchRows (pkg:/components/Scene.xml:12:11)
+     print items.Missing()
+           ^
+```
+
+Expand **JavaScript stack** for the generated frames. A resumed Task may
+only have callers inside the Task. If the server stopped or no map is
+available, use the generated locations and restart the preview. Reload
+the page from the new URL.
+
+The browser sends uncaught errors to the same loopback preview server.
+Reports can contain source excerpts and local paths. Review them before
+sharing. This command runs independently of the Hosanna debugger and MCP.
+Use its terminal or Edge console to collect the report.
+
 ## Task behavior
 
 Each run starts with a copy of the component's `m`. Arrays and associative

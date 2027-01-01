@@ -89,7 +89,9 @@ describe('SceneGraph script spaces', () => {
         ]]></script></component>`.replaceAll('\n', '\r')
       ),
     };
-    expect(() => compileComponents(files, new PreviewCompiler())).toThrow('components/Flags.xml:5: #error active');
+    expect(() => compileComponents(files, new PreviewCompiler())).toThrow(
+      'components/Flags.xml:5:11\n     #error active'
+    );
   });
   it('preserves the declared component name and alwaysNotify when normalizing lookup keys', () => {
     const compiler = new PreviewCompiler();
@@ -148,4 +150,16 @@ it('reports a component cycle before binding any instances', () => {
       new PreviewCompiler()
     )
   ).toThrow(/Cyclic component inheritance: a/);
+});
+
+it('shows malformed XML and inline script locations without inventing a line for an unknown token', () => {
+  const compile = (text: string) => compileComponents({ 'components/Bad.xml': strToU8(text) }, new PreviewCompiler());
+  const start = '<component name="Demo" extends="Scene">\r\n';
+  expect(() =>
+    compile(start + '<script><![CDATA[sub Failure()\r\n    value = )\r\nend sub]]></script></component>')
+  ).toThrow('Failure (pkg:/components/Bad.xml:3:13)\n     value = )');
+  expect(() => compile(start + ' <children>\r\n  <List attr/>\r\n </children></component>')).toThrow(
+    'pkg:/components/Bad.xml:3:13\n     <List attr/>'
+  );
+  expect(() => compile(start + '</component')).toThrow(/Syntax error:.*\n\npkg:\/components\/Bad.xml$/);
 });

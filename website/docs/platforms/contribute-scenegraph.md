@@ -54,6 +54,32 @@ updates after resume. If you change the generated call sequence, also
 check `STOP`, disabled breakpoints and two scripts with the same filename.
 To inspect an unexpected location, [open the original source in Edge](./scenegraph-coverage.md#find-the-original-source-in-edge).
 
+### Verify an error report
+
+Run `node test/brs-preview/run.mjs` after rebuilding Tools. The diagnostics
+cases run the CLI and compare its error stream with Edge's console and
+overlay. They exercise a shared observer script, an inline Task after
+`sleep()`, and a nested failure after `wait()`.
+
+To check a change by hand, save this as `failure.brs` outside Git.
+
+```brightscript
+sub Main()
+  ReadRows()
+end sub
+
+sub ReadRows()
+  items = []
+  print items.Missing()
+end sub
+```
+
+Run `npx hst preview /path/to/failure.brs` and open its URL in Edge.
+[Check the error report](./scenegraph-coverage.md#trace-a-preview-error).
+The first frame should point to `ReadRows` at line 7, column 9. Its caller
+is `Main` at line 2, column 3. Replace `Missing` with `Count`, restart the
+preview and check the console for zero.
+
 ## Replay a probe
 
 A probe is a small Roku package with a known sequence of observations.

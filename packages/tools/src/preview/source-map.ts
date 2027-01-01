@@ -1,5 +1,6 @@
 import { SourceMapConsumer, SourceMapGenerator, SourceNode, type Mapping } from 'source-map';
 import type { Script } from './compiler';
+import type { ScriptScope } from './diagnostics';
 
 const helper = 'hst:/preview-runtime.js';
 const internal = 'hst:/preview-internal';
@@ -28,12 +29,15 @@ export class PreviewSourceMap {
     return '\0' + (this.fragments.push(fragment) - 1) + '\0';
   }
 
-  addScript(script: Script) {
+  readonly scopes = new Map<string, ScriptScope[]>();
+
+  addScript(script: Script, scopes: ScriptScope[] = []) {
     const source = 'hst-preview:/' + this.sources.size;
     const parts = script.path.split('/');
     if (!script.url && parts.some(p => !p || p === '.' || p === '..'))
       throw Error('Invalid package path: ' + script.path);
     const url = script.url ?? 'pkg:/' + parts.map(encodeURIComponent).join('/');
+    this.scopes.set(url, [...(this.scopes.get(url) ?? []), ...scopes]);
     this.sources.set(source, { url, text: script.original ?? script.source });
     return (node: { range: { start: { line: number; character: number } } }, code: string, name?: string) => {
       const { line, character } = node.range.start;

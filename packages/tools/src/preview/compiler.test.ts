@@ -147,7 +147,7 @@ describe('direct BrightScript generation', () => {
   it('rejects invalid constants, undeclared flags and unbalanced directives with source context', () => {
     expect(() => new PreviewCompiler('bs_const=Debug=maybe')).toThrow(/bs_const.*Debug/i);
     expect(() => compile('sub Main()\n#if absent\n#end if\nend sub')).toThrow('source/start.brs:2:');
-    expect(() => compile('sub Main()\n#if true\nend sub')).toThrow(/source\/start.brs:\d+:.*#if/);
+    expect(() => compile('sub Main()\n#if true\nend sub')).toThrow(/#if[\s\S]*source\/start.brs:3:8/);
     expect(() => compile('#if false\nsub Main()\nend sub\n#end if\n#else\n')).toThrow('source/start.brs:5:');
   });
   it('reports source context', () => {
