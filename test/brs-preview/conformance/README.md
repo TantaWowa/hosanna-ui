@@ -119,7 +119,7 @@ to run unreviewed cases. The tests also exercise a forced one-pixel shift,
 missing evidence, two concurrent replays and a separate Play key on the
 reference engine that captures pages 1 and 2.
 
-For reviewed local refreshes, add `--references "$accepted"` when selecting
+For [reviewed local refreshes](refresh.md), add `--references "$accepted"` when selecting
 `setfocus-return-probe`. The runner validates the revision, source, profile,
 resolution, key sequence and full case order of
 `$accepted/setfocus-return-probe/{device,engine}.json`. At least one source
