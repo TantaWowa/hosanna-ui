@@ -1,0 +1,198 @@
+// Standalone, offline test runner. Keep external apps, traces and captures out of Git.
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { parseArgs } from 'node:util';
+import sharp from 'sharp';
+import { readCatalog } from './catalog.mjs';
+import { compareLines, engineVersion, prepareProbe, readOverrides, sceneGraphVersion } from './probes.mjs';
+import { runSimulator } from './simulators.mjs';
+
+export function outputDirectory(root) {
+  const path = realpathSync(root);
+  for (let dir = path; dirname(dir) !== dir; dir = dirname(dir)) {
+    if (existsSync(join(dir, '.git'))) throw new Error('Choose an output directory outside Git');
+  }
+  return mkdtempSync(join(path, 'sg-replay-'));
+}
+
+export function traceResult(id, expected, actual) {
+  if (!expected?.length || !actual?.length) return { status: 'missing' };
+  // Page 1 ends before the Play key. Never truncate the observed side.
+  const pageOne = id === 'text-fitting-probe';
+  const normalize = line => {
+    if (pageOne) return line.replace(/^PROBE\|page\| 1$/, 'PROBE|page|1');
+    if (id === 'observer-dispatch-mutation-probe') {
+      return line.replace(/^PROBE\|boot\|device\|model=.+ os=\d+(\.\d+)+$/, 'PROBE|boot|device');
+    }
+    return line;
+  };
+  const rows = (pageOne ? expected.slice(0, 1) : expected).map(normalize);
+  const received = actual.map(normalize);
+  const first = compareLines(rows, received);
+  return {
+    status: first ? 'mismatch' : 'pass',
+    first,
+    expected: rows.length,
+    observed: received.length,
+    matching: rows.filter((line, i) => line === received[i]).length,
+    skipped: expected.length - rows.length,
+  };
+}
+
+// JPEG changes the marker colour slightly. Use long blue runs to isolate bars from text.
+// All inputs must be native FHD so [x, y, width, height] can be compared with zero scaling.
+export async function blueBars(input) {
+  const {
+    data,
+    info: { width, height },
+  } = await sharp(input).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  if (width !== 1920 || height !== 1080) throw new Error('Expected an FHD frame');
+  const bars = [];
+  for (let y = 0; y < height; y++) {
+    let start = -1;
+    for (let x = 0; x <= width; x++) {
+      const i = (y * width + x) * 3;
+      const blue = data[i + 2];
+      if (x < width && blue > 120 && data[i] < 110 && blue - data[i] > 65 && data[i + 1] < 178) {
+        if (start < 0) start = x;
+        continue;
+      }
+      if (start < 0) continue;
+      const length = x - start;
+      if (length >= 86) {
+        const previous = bars.find(([left, top, w, h]) => top + h === y && start < left + w && x > left);
+        if (previous) {
+          const right = Math.max(previous[0] + previous[2], x);
+          previous[0] = Math.min(start, previous[0]);
+          previous[2] = right - previous[0];
+          previous[3]++;
+        } else bars.push([start, y, length, 1]);
+      }
+      start = -1;
+    }
+  }
+  return bars;
+}
+
+export function geometryResult(expected, actual) {
+  if (expected?.length !== 6 || !actual) return { status: 'missing' };
+  const first = compareLines(expected.map(String), actual.map(String));
+  return { status: first ? 'mismatch' : 'pass', first, expected, actual, tolerancePx: 0 };
+}
+
+function problem(error) {
+  if (['unsupported', 'error', 'missing', 'timeout'].includes(error.status)) {
+    return { status: error.status, reason: error.message };
+  }
+  if (error.code === 'ENOENT') return { status: 'missing', reason: 'Required file unavailable' };
+  if (/^Missing /.test(error.message)) return { status: 'missing', reason: error.message };
+  if (/^Inventory only/.test(error.message)) return { status: 'skipped', reason: error.message };
+  if (/^(Expected |Mismatched |Malformed |Incomplete )/.test(error.message)) {
+    return { status: 'error', reason: error.message };
+  }
+  return { status: 'error', reason: 'Check the local tools build, pinned inputs and Edge installation' };
+}
+
+async function runCase(id, options, directory, catalog) {
+  const probe = prepareProbe(options.checkout, id, catalog);
+  const { resolution, keys, skipped } = probe;
+  const output = join(directory, id);
+  mkdirSync(output);
+  const overrides = options.references ? readOverrides(probe, options.references) : {};
+  if (options.references && id === 'setfocus-return-probe' && !Object.keys(overrides).length) {
+    throw new Error('Missing accepted reference for ' + id);
+  }
+  const references = { ...probe.references, ...overrides };
+  const expected = probe.image && (await blueBars(probe.image.bytes));
+  const results = await Promise.all(
+    ['hosanna', 'engine'].map(async simulator => {
+      try {
+        const run = await runSimulator({ probe, simulator, modules: options.modules, output });
+        writeFileSync(join(output, simulator + '.txt'), run.lines.join('\n') + '\n');
+        const device = traceResult(id, references.device.lines, run.lines);
+        const baseline = simulator === 'engine' ? traceResult(id, references.engine.lines, run.lines) : undefined;
+        const geometry = expected && geometryResult(expected, await blueBars(run.screenshot));
+        const status = [device, geometry, baseline].find(r => r && r.status !== 'pass')?.status ?? 'pass';
+        return { simulator, status, port: run.port, frames: run.frames, device, geometry, baseline };
+      } catch (error) {
+        return { simulator, ...problem(error) };
+      }
+    })
+  );
+  const provenance = Object.values(references).map(({ lines, ...reference }) => ({
+    ...reference,
+    accepted: Boolean(overrides[reference.source]),
+    rows: lines.length,
+  }));
+  return { id, resolution, keys, skipped, provenance, image: probe.image?.path, results };
+}
+
+export async function replay(options, ids) {
+  const catalog = readCatalog(options.checkout);
+  const directory = outputDirectory(options.out);
+  const selected = new Set(ids);
+  const report = {
+    directory,
+    revision: catalog.revision,
+    license: catalog.license,
+    engineVersion,
+    sceneGraphVersion,
+    tolerances:
+      'Exact ordered events. Ignore only page 1 number padding and observer boot model/OS. Exact marker bounds.',
+    skipped: catalog.probes.map(p => p.id).filter(id => !selected.has(id)),
+    cases: [],
+  };
+  for (const id of selected) {
+    let result;
+    try {
+      result = await runCase(id, options, directory, catalog);
+    } catch (error) {
+      result = { id, results: [problem(error)] };
+    }
+    report.cases.push(result);
+    for (const row of result.results) {
+      const target = [id, row.simulator, row.status, row.reason].filter(Boolean).join(' ');
+      const events = row.device?.expected
+        ? ' (' + row.device.matching + '/' + row.device.expected + ' matching trace rows)'
+        : '';
+      console.log(target + events);
+      for (const [name, comparison] of [
+        ['device trace', row.device],
+        ['device bars', row.geometry],
+        ['engine trace', row.baseline],
+      ]) {
+        if (!comparison) continue;
+        const first = comparison.first;
+        if (first)
+          console.log(' ', name, first.line, 'expected', first.expected ?? '<end>', 'got', first.actual ?? '<end>');
+        else if (name === 'device bars')
+          console.log(' ', name, comparison.status, comparison.actual?.length ?? 0, 'bars');
+      }
+    }
+    if (result.skipped?.length) console.log('Skipped:', result.skipped.join(', '));
+  }
+  writeFileSync(join(directory, 'report.json'), JSON.stringify(report, undefined, 2) + '\n');
+  console.log(report.tolerances, report.skipped.length, 'unselected. Report:', join(directory, 'report.json'));
+  return report;
+}
+
+if (import.meta.main) {
+  const string = { type: 'string' };
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: { checkout: string, modules: string, out: string, references: string },
+  });
+  if (
+    !values.checkout ||
+    !values.modules ||
+    !values.out ||
+    !positionals.length ||
+    (values.references && !positionals.includes('setfocus-return-probe'))
+  ) {
+    throw new Error(
+      'Usage: node replay.mjs --checkout <checkout> --modules <node_modules> --out <dir> [--references <accepted>] <probe> ...'
+    );
+  }
+  const report = await replay(values, positionals);
+  if (report.cases.some(c => c.results.some(r => r.status !== 'pass'))) process.exitCode = 1;
+}
