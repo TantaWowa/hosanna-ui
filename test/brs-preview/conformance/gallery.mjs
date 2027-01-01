@@ -214,7 +214,7 @@ export function readGallery({ checkout, packages: archives, resources: fixture }
   return { ...catalog, counts, source, responses, rows };
 }
 
-const catalog = {
+export const catalog = {
   firstCheckpointMs: 4950,
   launch: {},
   repository: 'https://github.com/rokudev/samples',

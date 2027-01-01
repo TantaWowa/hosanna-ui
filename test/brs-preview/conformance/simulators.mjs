@@ -8,7 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import { engineVersion, sceneGraphVersion } from './probes.mjs';
 
-function secureInput() {
+export function secureInput() {
   return (
     process.platform === 'darwin' &&
     execFileSync('ioreg', ['-n', 'Root', '-d', '1'], { encoding: 'utf8' }).includes('kCGSSessionSecureInputPID')
@@ -19,7 +19,7 @@ function failure(status, message) {
   return Object.assign(new Error(message), { status });
 }
 
-async function serveEngine(modules, zip, { width, height }) {
+export async function serveEngine(modules, zip, { width, height, displayHeight = height }) {
   const file = (pkg, path) => readFileSync(join(modules, pkg, path));
   for (const [name, version] of [
     ['brs-engine', engineVersion],
@@ -35,8 +35,9 @@ async function serveEngine(modules, zip, { width, height }) {
       (async () => {
         brs.subscribe('replay', (event, data) => {
           if (event === 'error') console.error(String(data));
+          if (event === 'started' || event === 'closed') document.body.dataset.engine = event;
         });
-        await brs.initialize({displayMode:'${height}p',
+        await brs.initialize({displayMode:'${displayHeight}p',
           extensions: new Map([[brs.SupportedExtension.SceneGraph, '/brs-sg.js']])}, {debugToConsole:true});
         brs.redraw(true, ${width}, ${height}, 1);
         brs.execute('probe.zip', await (await fetch('/probe.zip')).arrayBuffer(),
@@ -88,9 +89,13 @@ const buttons = new Map([
   ['right', 'ArrowRight'],
   ['select', 'Enter'],
   ['fastforward', 'PageDown'],
+  ['fwd', 'PageDown'],
+  ['rev', 'PageUp'],
+  ['info', '*'],
+  ['back', 'Escape'],
 ]);
 
-async function press(page, simulator, { key, holdMs = 100 }) {
+export async function press(page, simulator, { key, holdMs = 100 }) {
   if (!buttons.has(key)) throw failure('unsupported', 'Unknown Roku key');
   if (simulator === 'hosanna') return page.keyboard.press(buttons.get(key), { delay: holdMs });
   if (key === 'fastforward') key = 'fwd';
