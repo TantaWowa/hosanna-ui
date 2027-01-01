@@ -337,11 +337,16 @@ returned to item 0. We did this ten times per control on a Roku Ultra
 | Ordered grid notifications and edit results | 93/93 | 72/93 |
 | Ordered cell focus notifications | 93/93 | 49/93 |
 | Expected poster, badge and selection marker on return | 360/360 | 360/360 |
+| Checkpoints with all three regions matching in every cell | 108/108 | 89/108 |
 
 Each control contributed 31 event groups, including startup. The 10
 matching first-focus reads in brs-engine came from RowList. MarkupList
 and MarkupGrid left the cell's `rowIndex` at −1 on Roku and in Hosanna.
-The image checks used selected regions. Fonts and border edges still differ.
+The 108 checkpoints cover 1,296 visible cells, including the 360 on
+return. In the 19 differing checkpoints, brs-engine placed the focused
+MarkupGrid item in the first or second visible row. Roku and Hosanna
+placed it in the fourth. The checks cover selected regions. Fonts and
+border edges still differ.
 
 **Live cells and memory.** In Edge 159 on macOS 27.3.1, we counted distinct
 cell markers in V8 snapshots at startup and after trips 5 and 10. Heap
