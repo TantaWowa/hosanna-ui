@@ -1,0 +1,132 @@
+# Validate the 64 gallery inputs
+
+From the Hosanna UI root, use the Node version in `.nvmrc` and run `npm ci`.
+Use a local, clean [Roku samples checkout](https://github.com/rokudev/samples/tree/35f8dcb7a1e0840f950920e7a635e45542c94d01/ux%20components)
+at `35f8dcb7a1e0840f950920e7a635e45542c94d01` with the selected folders present.
+Keep it, all ZIPs, responses, reports and captures outside this repository.
+
+```sh
+suite=test/brs-preview/conformance
+out=$(mktemp -d)
+node "$suite/gallery.mjs" --plan > "$out/plan.json"
+export ROKU_SAMPLES_CHECKOUT=/path/to/samples
+export ROKU_GALLERY_ZIPS=/path/to/original-archives
+export ROKU_GALLERY_RESOURCES=/path/to/offline/resources.zip
+node "$suite/gallery.mjs" --checkout "$ROKU_SAMPLES_CHECKOUT" \
+  --packages "$ROKU_GALLERY_ZIPS" --resources "$ROKU_GALLERY_RESOURCES" > "$out/inputs.json"
+node --test "$suite/gallery.node-test.mjs"
+```
+
+`--plan` works without these external inputs. The second command checks
+the revision, original ZIP SHA-256, each extracted file in memory against
+its local source and the offline response archive. It neither launches the
+samples nor accesses the network. The original set has **64 ZIPs and 827
+files**. Read `counts`, `source`, `responses` and each row's `original` and
+`status`. Missing or changed inputs cause exit 1 and retain all rows.
+`verified` describes input identity only. Without the three environment
+variables the tests omit the external file comparison.
+
+## Reconstruct a missing archive set
+
+Prefer the exact gallery originals. To reproduce them from the clean
+checkout, use Python 3 with zlib 1.2.12. The two original ZIP timestamps,
+sort order, Unix modes and compressor matter. This optional step writes
+to a new folder, checks every digest and leaves the checkout untouched.
+Rerun validation above with the resulting `ROKU_GALLERY_ZIPS`.
+
+```sh
+export ROKU_GALLERY_ZIPS="$out/originals"
+python3 - "$out/plan.json" <<'PY'
+import hashlib, io, json, os, pathlib, sys, zipfile
+root = pathlib.Path(os.environ["ROKU_SAMPLES_CHECKOUT"])
+out = pathlib.Path(os.environ["ROKU_GALLERY_ZIPS"])
+out.mkdir()
+late = {"AdvancedRowList", "variableWidthRowList", "zoomRowListDefaultLayoutTest"}
+for row in json.loads(pathlib.Path(sys.argv[1]).read_text())["rows"]:
+    folder = root / row["path"]
+    stamp = (2026, 12, 31, 18, 39, 8) if row["id"] in late else (2026, 12, 31, 18, 6, 20)
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w") as archive:
+        for file in sorted(folder.rglob("*")):
+            if not file.is_file() or file.is_symlink():
+                continue
+            entry = zipfile.ZipInfo(file.relative_to(folder).as_posix(), stamp)
+            entry.create_system = 3
+            entry.external_attr = (0o100755 if file.stat().st_mode & 0o111 else 0o100644) << 16
+            archive.writestr(entry, file.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
+    if hashlib.sha256(data.getvalue()).hexdigest() != row["sha"]:
+        raise ValueError("ZIP drift for " + row["id"])
+    (out / (row["id"] + ".zip")).write_bytes(data.getvalue())
+PY
+```
+
+## Keep all inputs offline
+
+49 rows are self-contained. The 15 `external` rows reference historical
+URLs. Both Edge sessions must use the same local response archive and
+block all outgoing requests. The archive is an external test fixture with
+replacement images and generated feeds. Its SHA-256 is
+`a138d685aa80904af4d396e845a08161327861355b0b2c1356c6174bf9726641`.
+All 57 referenced paths are present, including the four MarkupList icons,
+both generated series of 12 images and the paths inside XML feeds.
+Four additional grid XML aliases at the host root are unused by those
+inputs. XML namespace and schema declarations do not fetch resources.
+Record actual requests, missing responses and errors during replay.
+Static references alone cannot prove a request occurred.
+
+Never send these 15 originals to hardware that could reach the live hosts.
+If the pinned responses cannot be served offline to the identical package,
+leave the original device comparison unmeasured. Any substituted URI or
+other edited channel is a separate control. Keep its own ZIP digest and
+label. `assertOriginalCapture` rejects controls and requires the recorded
+source revision, original ZIP hash, external fixture hash where applicable,
+scene resolution and exact scheduled checkpoints. Record actual timings
+separately. Check the bytes again at launch. Use the [Device Deck lease and
+cleanup path](refresh.md) for all physical runs.
+
+## Apply the checks
+
+[Package identities](gallery-inputs.mjs) and [per-sample journeys](gallery-cases.mjs)
+expand into the JSON plan. Retain one row per sample. Run both declared
+modes for `RectangleExample`. An implicit manifest uses the HD test case.
+Record actual scene and display dimensions separately. Compare HD at
+1280 × 720 and FHD at 1920 × 1080. Never stretch one resolution to score
+another or turn a missing variant into a pass.
+
+- Use the same package bytes, empty launch arguments, local responses,
+  viewport and key schedule on Roku and both simulators. Capture startup
+  and confirm the active app. Allow 4950 ms to reach the first checkpoint,
+  recording any additional startup delay. Each `atMs` is relative to that
+  initial frame. A `press` sends one ECP key at `pressAtMs` and samples
+  875 ms later. A `wait` advances time with no input. Checkpoints are
+  2200 ms apart. Keep the original 64 rows even when a session ends early.
+- Compare the named foreground and all visible text, geometry and crops
+  independently at every applicable checkpoint. Require exact strings,
+  wrapping, truncation, glyph presence and style. Allow 3 scene pixels per
+  edge and 2 per baseline. In each foreground region allow at most 2% of
+  pixels with any RGB channel differing by more than 24 on the 0–255 scale.
+  A missing item, wrong overlap or incorrect clipping fails even if its
+  area is small. Only changing clock digits may be excluded where listed.
+  Measure the clock bounds and the rest of the header.
+- Use `isBlankFrame` on the app viewport. An almost uniform frame has at most
+  12 levels of variation per channel after trimming 0.01% of extreme pixels
+  at each end. Reject missing, blank, stale, background-only and unrelated
+  output. A fully masked or faded interval is meaningful only when matched
+  between verified visible phases in a continuous recording. A blank still
+  cannot supply the foreground check.
+- For motion, record at least 15 fps through the stated cycle or key
+  transition. Align the first common event once. Compare starts, intermediate
+  frames at 25%, 50% and 75%, extrema, holds, reversals and completion.
+  Allow 6 scene pixels of displacement and 134 ms for timing differences
+  (two frames at 15 fps). Do not realign individual frames. More than 100 ms
+  of key skew makes that comparison unmeasured.
+- Check actual focus, selection, state and callback values, counts and
+  order. Require the device sequence exactly. Capture press and release,
+  transitions and settled state. For static scenes require the named
+  foreground and state to persist through the second checkpoint. A missing
+  observable or inaccessible callback is unmeasured. Use only the listed
+  `inapplicable` reasons. Do not infer event parity from a screenshot.
+- Score each simulator independently against Roku. Record mismatch,
+  unsupported, unmeasured and inapplicable separately. Combined parity
+  requires **every applicable** visual and behavioral check in every
+  required mode. A working launch or a control result cannot count.
