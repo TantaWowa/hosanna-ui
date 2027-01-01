@@ -84,7 +84,7 @@ the manifest. These checks used the same ZIP and key sequence in Edge with
 Hosanna and [Lv Cabral's simulator](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158)
 (`brs-engine` 2.7.4 and `brs-scenegraph` 0.7.4).
 
-We also ran six packages with local assets on a Roku Ultra 4850X, OS
+We also ran seven packages with local assets on a Roku Ultra 4850X, OS
 16.0.4 build 853. We checked the header, both scrolling controls, styled
 text, focus targets and sprite frames against device screenshots. The
 other three cases used offline replacement data in both simulators.
@@ -100,6 +100,14 @@ other three cases used offline replacement data in both simulators.
   and progress text. The Ultra and Hosanna showed a blue focus rectangle
   and an updated index. The reference build moved the items but left the
   color and index unchanged in our run.
+- **FloatingFocusWrap** loads five target sets through an XML `nodearray`.
+  Press Right twice, Down, Up, Left three times and Right. The focus index
+  starts at 0, then reads 1, 2, 2, 2, 1, 0, 24 and 0. At 1280 × 720, the
+  blue 300 × 376 rectangle wraps to item 24 at x = 28. Right returns to
+  item 0 at x = 220. All 69 visible rectangle bounds, including clipped
+  neighbors, matched the Ultra across these nine states. Browser text was
+  heavier. The reference build kept the index label at 0 and showed no
+  blue highlight.
 - **GridPanelExample** uses a replacement `rendergridps.xml` feed and local
   images. Move the outline between grid captions. **OverhangExample** shows
   the supplied title, Options hint and clock using browser text.
@@ -170,6 +178,17 @@ trace came from a 3930X.
   The poster status changes and fallback rectangles matched.
 - Both previews matched the six text markers with zero pixels of error.
   Text still cut off at different characters.
+
+### Typed arrays
+
+Fields declared in XML or with `addField()` copy the array on write and
+read. A `nodearray` retains the original nodes. A `rect2darray` accepts
+rectangles as four numbers or as objects with `x`, `y`, `width` and `height`.
+Assigning `invalid` leaves one invalid slot in a node array, preserves a
+rectangle array and clears `LayoutGroup.itemSpacings`. The unchanged
+[invalid field probe](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/invalid-field-probe)
+now reports one notification for that spacing reset. The sweep still
+stops at `MaskGroup.maskSize`.
 
 ### Focus and panel movement
 
@@ -267,7 +286,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | Label | Tested | Text, system fonts and alignment. |
 | LabelBase | Base | Basic text via Label. |
 | LabelList | Tested | Focus and selection on short lists. |
-| LayoutGroup | Partial | Initial placement and item layout. No general live reflow. |
+| LayoutGroup | Partial | Initial placement and float array spacing. No general live reflow. |
 | ListPanel | Partial | Initial detail requests, fixed list focus and return from a grid. Highlight artwork differs. |
 | MarkupGrid | Partial | Custom items and focus endpoints. No item recycling. |
 | MarkupList | Partial | Custom items and focus endpoints. No item recycling. |
@@ -320,9 +339,9 @@ memory, media playback and services on Roku. No row promises complete API covera
 | StdDlgSideCardArea | Missing | No ZIP binding. |
 | StdDlgTextItem | Missing | No ZIP binding. |
 | StdDlgTitleArea | Missing | No ZIP binding. |
-| TargetGroup | Partial | Maps visible items into target rectangles and interpolates position. |
+| TargetGroup | Partial | Interpolated movement and wrap navigation with XML target sets. |
 | TargetList | Partial | Remote direction keys, focused and unfocused sets and item callbacks. More complex layouts need checks. |
-| TargetSet | Tested | Shared rectangles, focus index and live layout updates. |
+| TargetSet | Tested | Shared rectangle arrays, focus index and live layout updates. |
 | Task | Partial | Cooperative execution and field results. No worker thread. |
 | TextEditBox | Partial | Text and hint display. No voice input. |
 | TimeGrid | Missing | No ZIP binding. |

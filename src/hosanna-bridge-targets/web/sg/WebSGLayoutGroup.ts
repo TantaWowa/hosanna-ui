@@ -35,7 +35,7 @@ export class WebSGLayoutGroup extends WebSGGroup implements ISGNLayoutGroup {
       this.div.style.flexDirection = 'row'; // Or 'column' for VGroup
       this.div.style.justifyContent = this.horizAlignment;
       this.div.style.alignItems = this.vertAlignment;
-      this.div.style.gap = this.itemSpacings[0] * d + 'px';
+      this.div.style.gap = (this.itemSpacings[0] ?? 0) * d + 'px';
       // Ensure the container itself is positioned correctly if needed
       this.div.style.position = 'relative';
     }

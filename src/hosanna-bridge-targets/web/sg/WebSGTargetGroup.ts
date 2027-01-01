@@ -267,7 +267,7 @@ export class WebSGTargetGroup extends WebSGGroup {
 export class WebSGTargetList extends WebSGTargetGroup {
   @sgField advanceKey = 'down';
   @sgField reverseKey = 'up';
-  focusedTargetSet: WebSGTargetSet[] = [];
+  focusedTargetSet: (WebSGTargetSet | undefined)[] = [];
   unfocusedTargetSet?: WebSGTargetSet;
   private slot = 0;
 

@@ -472,6 +472,8 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
         },
       });
     }
+    if (view instanceof WebSGLayoutGroup)
+      state.fields.declare({ name: 'itemspacings', type: 'floatarray', value: [] });
     if (Object.hasOwn(targetTypes, base)) bindTarget(state, node, nodes, dispose, cleanup);
     if (view instanceof WebSGScrollingLabel) cleanup.set(view, () => view.unmount());
     if (view instanceof WebSGMultiStyleLabel) {

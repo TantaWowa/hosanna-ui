@@ -2,6 +2,104 @@ import { strict as assert } from 'node:assert';
 import { strToU8 } from 'fflate';
 
 export async function checkTargets(sceneCheck) {
+  // Roku Ultra 4850X, OS 16.0.4. Invalid means a retained slot for nodes,
+  // a rejected write for rectangles, and an empty list for spacing.
+  await sceneCheck(
+    'target-arrays',
+    '<WrapRow id="row"/><LayoutGroup id="flow"/><Label id="result"/>',
+    `sub init()
+       row = m.top.findNode("row")
+       fields = createObject("roSGNode","Node")
+       if not fields.addField("focusedTargetSet","nodearray",false) then throw "add nodearray"
+       if not fields.addField("rects","rect2darray",false) then throw "add rect2darray"
+       if row.rects[0].width <> 12 then throw "XML rectangle"
+       first = createObject("roSGNode","TargetSet")
+       last = createObject("roSGNode","TargetSet")
+       for each n in [row,fields]
+         if n.getFieldTypes().focusedTargetSet <> "nodearray" then throw "type"
+         if n.focusedTargetSet.count() <> 0 then throw "default"
+         m.calls = 0
+         n.observeField("focusedTargetSet","changed")
+         sets = [first,last]
+         n.focusedTargetSet = sets
+         sets.clear()
+         snapshot = n.focusedTargetSet
+         snapshot[0] = invalid
+         n.getField("focusedTargetSet").clear()
+         if not n.focusedTargetSet[0].isSameNode(first) then throw "node identity"
+         if not m.data[1].isSameNode(last) then throw "event identity"
+         m.data.clear()
+         if n.focusedTargetSet.count() <> 2 then throw "event mutated field"
+         n.focusedTargetSet = [first,last]
+         if n.setField("focusedTargetSet",[first,1]) or m.calls <> 1 then throw "bad node write"
+         n.focusedTargetSet = invalid
+         n.focusedTargetSet = [invalid]
+         if m.calls <> 2 or m.data.count() <> 1 or m.data[0] <> invalid then throw "invalid node"
+         n.focusedTargetSet = first
+         if not n.focusedTargetSet[0].isSameNode(first) then throw "single node"
+       end for
+       row.targetSet = row.focusedTargetSet[0]
+       first.color = "0x00202020AA"
+       if row.currTargetSet.color <> &h202020AA then throw "target color"
+       for each n in [row,fields,first]
+         key = "rects"
+         if n.isSubtype("TargetSet") then key = "targetRects"
+         if n.getFieldTypes()[key] <> "rect2darray" then throw "rectangle type"
+         m.calls = 0
+         n.observeField(key,"changed")
+         rect = {x:-2,y:4,width:8,height:16}
+         n[key] = [rect]
+         rect.x = 99
+         snapshot = n[key]
+         snapshot[0].width = 33
+         n[key] = [[-2,4,8,16]]
+         if n.setField(key,invalid) or n.setField(key,[[1,2,3,4],invalid]) then throw "bad rectangle"
+         if n[key][0].width <> 8 or m.data[0].x <> -2 or m.calls <> 1 then throw "rectangle copy"
+         n[key] = [1,2,3,4]
+         if n[key][0].height <> 4 or m.calls <> 2 then throw "single rectangle"
+       end for
+       row.focusedTargetSet = [first,last]
+       row.animateToTargetSet = row.focusedTargetSet[1]
+       if not row.currTargetSet.isSameNode(last) then throw "switch XML target"
+       list = createObject("roSGNode","TargetList")
+       m.calls = 0
+       list.observeField("focusedTargetSet","changed")
+       list.focusedTargetSet = [first,row,last]
+       if m.data[1] <> invalid or not list.focusedTargetSet[2].isSameNode(last) then throw "typed slot"
+       list.focusedTargetSet = [first,invalid,last]
+       if m.calls <> 1 then throw "unchanged typed slots"
+       flow = m.top.findNode("flow")
+       if flow.getFieldTypes().itemSpacings <> "floatarray" or flow.itemSpacings.count() <> 0 then throw "spacing default"
+       m.calls = 0
+       flow.observeField("itemSpacings","changed")
+       flow.itemSpacings = [1.5,2.5]
+       flow.itemSpacings.clear()
+       if flow.itemSpacings[0] <> 1.5 or flow.setField("itemSpacings","bad") then throw "spacing"
+       flow.itemSpacings = invalid
+       flow.itemSpacings = invalid
+       if flow.itemSpacings.count() <> 0 or m.calls <> 2 then throw "spacing reset"
+       m.top.findNode("result").text = "arrays passed"
+     end sub
+     sub changed(event)
+       m.calls++
+       m.data = event.getData()
+     end sub`,
+    async page => {
+      await page.getByText('arrays passed').waitFor();
+      assert.equal(await page.locator('#flow').evaluate(el => el.style.gap), '0px');
+    },
+    {
+      files: {
+        'components/WrapRow.xml': strToU8(`<component name="WrapRow" extends="TargetGroup">
+          <interface>
+            <field id="focusedTargetSet" type="nodearray"/>
+            <field id="rects" type="rect2darray" value="[[0,0,12,8]]"/>
+          </interface>
+        </component>`),
+      },
+    }
+  );
+
   await sceneCheck(
     'target-lists',
     `<TargetList id="first" defaultTargetSetFocusIndex="1" advanceKey="right" reverseKey="left"/>

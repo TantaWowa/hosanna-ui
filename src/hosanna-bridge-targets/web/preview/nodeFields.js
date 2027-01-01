@@ -88,9 +88,10 @@ export function nodeFields(state, target, create, afterWrite) {
       const allowed = key === 'horizalign' ? ['left', 'center', 'right'] : ['top', 'center', 'bottom'];
       value = allowed.includes(String(value).toLowerCase()) ? String(value).toLowerCase() : '';
     }
-    value = convertField(type, value);
+    const field = declarations.get(key);
+    value = convertField(type, value, field?.subtype);
     if (value === rejected) return false;
-    const notify = always.has(key) || declarations.get(key)?.alwaysNotify || !equalField(type, before, value);
+    const notify = always.has(key) || field?.alwaysNotify || !equalField(type, before, value);
     target[key] = value;
     afterWrite(key, value, notify);
     return true;
@@ -171,7 +172,7 @@ export function nodeFields(state, target, create, afterWrite) {
         const value = defaultValue(type);
         target[key] = value === rejected ? undefined : value;
       }
-      declarations.set(key, { type, alwaysNotify: field.alwaysNotify });
+      declarations.set(key, { type, subtype: field.subtype, alwaysNotify: field.alwaysNotify });
       if (field.value !== undefined) write(key, field.value);
     },
     finish() {
