@@ -34,11 +34,14 @@ const channel = {
     screen.show()
   end sub`,
   'components/Demo.xml': `<component name="Demo" extends="Scene">
+    <interface><field id="content" type="node"/></interface>
     <script uri="pkg:/components/mixed Case/sub/Shared.brs"/>
     <script uri="pkg:/components/Other/Shared.brs"/>
     <script><![CDATA[
       sub init()
         m.top.id = "card"
+        m.top.content = CreateObject("roSGNode", "ContentNode")
+        m.top.content.title = "North pier"
         m.count = 1
         m.top.setFocus(true)
       end sub
@@ -59,7 +62,7 @@ end sub`
 };
 
 async function launch() {
-  const { zipSync, strToU8 } = require('fflate');
+  const { zipSync, unzipSync, strToU8 } = require('fflate');
   const { servePreview } = require('../../../packages/tools/dist/preview/server.js');
   const home = os.userInfo().homedir;
   const code = process.env.VSCODE_EXECUTABLE || [path.join(home, 'Applications'), '/Applications']
@@ -92,6 +95,7 @@ async function launch() {
     }
     fs.writeFileSync(project, JSON.stringify({
       folders: [{ path: workspace }, { path: staged }],
+      launch: { configurations: [{ name: 'Existing launch', type: 'pwa-node', request: 'launch' }] },
       settings: { 'vsc-hosanna-ui.previewLaunchArguments': { key: 'right' } }
     }));
     const zip = zipSync(Object.fromEntries(Object.entries(channel).map(([k, v]) => [k, strToU8(v)])));
@@ -102,8 +106,17 @@ async function launch() {
     const { callbackChannel, scene, shared, task } = await import('../../../test/brs-preview/callback-channel.mjs');
     const callbacks = await start('Callbacks.zip', callbackChannel());
     const rebuilt = await start('Callbacks.zip', callbackChannel(true));
-    async function runHost(restricted) {
-      const profile = path.join(dir, restricted ? 'restricted' : 'profile');
+    const board = path.join(workspace, 'Board');
+    for (const [file, contents] of Object.entries({ manifest: 'title=Board', ...unzipSync(callbackChannel()) })) {
+      const target = path.join(board, file);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, contents);
+    }
+    fs.cpSync(staged, path.join(workspace, 'Channel'), { recursive: true });
+    async function runHost(mode) {
+      const restricted = mode === 'restricted';
+      const fresh = mode === 'fresh';
+      const profile = path.join(dir, mode);
       fs.mkdirSync(path.join(profile, 'User'), { recursive: true });
       fs.writeFileSync(path.join(profile, 'User/settings.json'), JSON.stringify({
         'telemetry.telemetryLevel': 'off', 'git.enabled': false, 'vsc-hosanna-ui.showWelcomeScreen': false,
@@ -114,10 +127,10 @@ async function launch() {
         '--user-data-dir=' + profile, '--extensions-dir=' + path.join(dir, 'extensions'),
         '--extensionDevelopmentPath=' + path.resolve(__dirname, '..'), '--extensionTestsPath=' + __filename,
         '--skip-welcome', '--skip-release-notes', '--disable-updates',
-        ...(restricted ? [] : ['--disable-workspace-trust']), project
+        ...(restricted ? [] : ['--disable-workspace-trust']), fresh ? workspace : project
       ], {
         env: { ...process.env, HOME: home, HST_EDITOR_TEST: JSON.stringify({
-          dir, restricted, workspace, staged, zipURL, brsURL, changedURL, callbacks, rebuilt, scene, shared, task
+          dir, restricted, fresh, workspace, staged, board, zipURL, brsURL, changedURL, callbacks, rebuilt, scene, shared, task
         }) },
         stdio: 'ignore', timeout: 120000
       });
@@ -129,8 +142,11 @@ async function launch() {
       assert.equal(exit, 0);
       console.log(result);
     }
-    await runHost(true);
-    await runHost(false);
+    await runHost('restricted');
+    await runHost('fresh');
+    assert.ok(!fs.existsSync(path.join(workspace, '.vscode')));
+    assert.equal(fs.readFileSync(path.join(workspace, 'Launch Case.brs'), 'utf8'), main);
+    await runHost('configured');
     assert.deepEqual(fs.readFileSync(path.join(workspace, 'channel.zip')), Buffer.from(zip));
     assert.equal(fs.readFileSync(path.join(workspace, 'Launch Case.brs'), 'utf8'), changed);
     assert.deepEqual(fs.readFileSync(path.join(workspace, 'Callbacks.zip')), Buffer.from(callbackChannel(true)));
@@ -154,9 +170,9 @@ async function until(condition) {
 // Executed by VS Code through --extensionTestsPath.
 exports.run = async () => {
   const vscode = require('vscode');
-  const { dir, restricted, workspace, staged, brsURL, zipURL, changedURL, callbacks, rebuilt, scene, shared, task } = JSON.parse(process.env.HST_EDITOR_TEST);
+  const { dir, restricted, fresh, workspace, staged, board, brsURL, zipURL, changedURL, callbacks, rebuilt, scene, shared, task } = JSON.parse(process.env.HST_EDITOR_TEST);
   assert.equal(vscode.workspace.workspaceFolders[0].uri.fsPath, workspace);
-  const result = { code: vscode.version, trusted: vscode.workspace.isTrusted, stops: [] };
+  const result = { code: vscode.version, trusted: vscode.workspace.isTrusted, fresh, stops: [] };
   const disposables = [];
   const paused = [];
   const bindings = [];
@@ -209,10 +225,15 @@ exports.run = async () => {
   }
 
   try {
-    await vscode.extensions.getExtension('tantawowa.vsc-hosanna-ui').activate();
+    const extension = vscode.extensions.getExtension('tantawowa.vsc-hosanna-ui');
+    await extension.activate();
+    assert.ok(!extension.packageJSON.contributes.keybindings.some(binding => /^f5$/i.test(binding.key)));
     assert.equal(vscode.workspace.isTrusted, !restricted);
     if (restricted) {
       const uri = vscode.Uri.file(path.join(workspace, 'Launch Case.brs'));
+      await vscode.window.showTextDocument(uri);
+      await command('vsc-hosanna-ui.debugActiveInSimulator');
+      assert.equal(vscode.debug.activeDebugSession, undefined);
       await assert.rejects(command('vsc-hosanna-ui.debugInSimulator', uri), /trusted workspace/);
       await assert.rejects(command('vsc-hosanna-ui.debugPreview', brsURL), /trusted workspace/);
       return;
@@ -265,6 +286,79 @@ exports.run = async () => {
     const stagedFile = path.join(staged, source);
     await vscode.window.showTextDocument(vscode.Uri.file(file));
     bind(vscode.Uri.file(file), 4);
+
+    if (fresh) {
+      // Use VS Code's F5 action with no launch configuration or simulator command.
+      assert.ok(!vscode.workspace.workspaceFile);
+      await step('start');
+      await check(file, 4, 'Main', { amount: '4' });
+      assert.equal(session.type, 'pwa-msedge');
+      const firstUrl = session.configuration.url;
+      await step('continue');
+      await stop();
+      await assert.rejects(fetch(firstUrl));
+      cancelLaunch = true;
+      await assert.rejects(command('vsc-hosanna-ui.debugActiveInSimulator'), /Microsoft Edge debugger/);
+      assert.ok(!fs.existsSync(path.dirname(cancelled.userDataDir)));
+      await assert.rejects(fetch(cancelled.url));
+
+      const script = vscode.Uri.file(path.join(workspace, 'Channel', source));
+      await vscode.window.showTextDocument(script);
+      bind(script, 5);
+      await step('start');
+      const page = await attach(session.configuration.url);
+      await page.waitForLoadState('networkidle');
+      const right = page.keyboard.press('ArrowRight');
+      await check(script.fsPath, 5, 'onKeyEvent', {
+        key: "'right'", press: 'true', handled: 'true', 'm.count': '1', 'm.top.id': "'card'", 'm.top.content.title': "'North pier'"
+      });
+      await step('stepInto');
+      const second = path.join(workspace, 'Channel', other);
+      await check(second, 2, 'advance', { 'm.count': '1' });
+      await step('stepOver');
+      await check(second, 3, 'advance', { result: '2' });
+      await step('stepOut');
+      await check(script.fsPath, 6, 'onKeyEvent', { 'm.count': '2' });
+      await step('continue');
+      await right;
+      const edit = new vscode.WorkspaceEdit();
+      edit.insert(script, new vscode.Position(2, 0), "    ' move breakpoint\n");
+      assert.ok(await vscode.workspace.applyEdit(edit));
+      await assert.rejects(command(reload), /saved/);
+      assert.ok(await vscode.window.activeTextEditor.document.save());
+      await until(() => vscode.debug.breakpoints.some(bp =>
+        bp.location?.uri.fsPath === script.fsPath && bp.location.range.start.line === 5));
+      const old = session.configuration.url;
+      await command(reload);
+      await assert.rejects(fetch(old));
+      const rebuilt = await attach(session.configuration.url);
+      await rebuilt.waitForLoadState('networkidle');
+      const repeated = rebuilt.keyboard.press('ArrowRight');
+      await check(script.fsPath, 6, 'onKeyEvent', { key: "'right'", 'm.top.content.title': "'North pier'" });
+      await step('continue');
+      await repeated;
+      await stop();
+
+      const original = name => vscode.Uri.file(path.join(board, name));
+      await vscode.window.showTextDocument(original(task));
+      bind(original(task), 15);
+      bind(original(scene), 21);
+      bind(original(shared), 8);
+      await step('start');
+      await runCycle(session.configuration.url, 8, 0, original);
+      await stop();
+      assert.equal(vscode.debug.breakpoints.length, 5);
+      return;
+    }
+
+    // An existing launch configuration wins even with a BrightScript editor active.
+    let selected;
+    disposables.push(vscode.debug.registerDebugConfigurationProvider('pwa-node', {
+      resolveDebugConfiguration(_, config) { selected = config.name; return undefined; }
+    }));
+    await step('start');
+    assert.equal(selected, 'Existing launch');
+    assert.equal(session, undefined);
     cancelLaunch = true;
     await assert.rejects(simulator(file), /Microsoft Edge debugger/);
     assert.equal(fs.existsSync(path.dirname(cancelled.userDataDir)), false);
@@ -399,8 +493,8 @@ exports.run = async () => {
     assert.equal(vscode.debug.breakpoints.length, 0);
     assert.equal(fs.existsSync(first.fsPath), false);
 
-    async function runCycle(url, expectedLine, offset) {
-      const sceneFile = await open(scene), taskFile = await open(task), card = await open(shared);
+    async function runCycle(url, expectedLine, offset, sourceFor = open) {
+      const sceneFile = await sourceFor(scene), taskFile = await sourceFor(task), card = await sourceFor(shared);
       const page = await attach(url);
       await page.getByText('Ready').first().waitFor();
       await until(() => bindings.some(group => group.some(bp =>

@@ -134,16 +134,13 @@ If the npm `hst` is unavailable on PATH, set **Preview Tools Path** in
 VS Code User Settings to the absolute path of the built `packages/tools`
 folder.
 
-1. Open a trusted local workspace. Save your edits and set a gutter
-   breakpoint in the original source. In Explorer, right-click a
-   standalone `.brs` file, a ZIP or a staged channel folder. For a folder
-   with multiple project types, right-click its `manifest`.
-2. Choose **Hosanna UI: Debug in Simulator**. From the Command Palette,
-   the same command offers a target picker. HST builds the selected input
-   with local maps and VS Code launches Edge. To pass launch arguments,
-   set `vsc-hosanna-ui.previewLaunchArguments` to an object of strings
-   such as `{"id":"42"}` before starting.
-3. Staged sources open at their original paths. For a ZIP, choose a
+1. Open a trusted local folder, select a saved `.brs` file and set a
+   gutter breakpoint on an executable statement.
+2. Press **F5** or select **Debug in Simulator** in the Run and Debug
+   start view. HST builds the app with local maps and VS Code launches
+   Edge. A fresh workspace needs no `launch.json`, terminal or URL.
+3. Staged sources open at their original paths. For a ZIP, right-click
+   it in Explorer, select **Hosanna UI: Debug in Simulator** and choose a
    read-only package source. **Hosanna UI: Open Preview Source** opens
    another file in the same session. For example, choose
    `pkg:/components/movingFocusRowWithWrap.xml` to follow the
@@ -151,6 +148,19 @@ folder.
 4. Press Right in Edge or refresh the page to run startup code again.
    Check **Variables** and **Watch** in VS Code. Use Step Into, Step
    Over, Step Out and Continue.
+
+F5 runs the enclosing staged channel for `.brs` files in `source/` or
+`components/` and XML files in `components/`. Keep the channel's
+`manifest` and `source/` inside the workspace. A standalone `.brs` file
+runs by itself. If a launch configuration is already selected, F5 keeps
+using it. With multiple BrightScript debuggers, choose **Hosanna UI:
+Debug in Simulator** when prompted.
+
+Use the same command in the Command Palette to pick a different target.
+For a folder with multiple project types, right-click the staged
+`manifest` in Explorer. To pass launch arguments, set
+`vsc-hosanna-ui.previewLaunchArguments` to an object of strings such as
+`{"id":"42"}` before starting.
 
 Set a breakpoint on the first statement after a Task's `wait()` or
 `sleep()`. Continue and trigger the message or let the timer expire. In
@@ -160,6 +170,8 @@ in `SimpleTask.xml` and on the first line of `onIndexChanged` in
 Its observer reads 1. Step Over visits the nested `stri()` call and then
 the label assignment. A BrightScript `STOP` still pauses with the
 debugger attached, even after you clear the gutter breakpoints.
+Step Into can pause more than once on the same call. To go straight to
+the function body, set a breakpoint there and continue.
 
 ### Reload after editing
 
@@ -362,13 +374,97 @@ other three cases used offline replacement data in both simulators.
   the console for two false ellipsis flags. The first line ends with
   “create” on the Ultra and in Hosanna. The HD scroll step measured 32
   pixels in this example. Glyph shapes and the thumb artwork still differ.
-- **MaskGroupExample** uses a replacement poster for `videopg.jpg`. Watch
+- **[MaskGroup](#maskgroup-motion)** reveals a packaged poster with exponential easing.
+  **MaskGroupExample** uses a replacement poster for `videopg.jpg`. Watch
   the repeating fade across the translated image.
 - **SimpleAnimatedSprite** draws on `roScreen` through `roCompositor`.
   Right speeds up the four-frame cycle and Left slows it down. This tests
   bitmap sets and remote input separately from SceneGraph. The preview
   supports the file-backed regions and animations used here, with a subset
   of the BrightScript library helpers.
+
+### MaskGroup motion
+
+Run the original HD `control/MaskGroup` from the [Roku samples](#try-the-samples)
+with no keys. Every three seconds the mask reveals the field image, then
+hides it again. The preview applies `inOutExpo` to the whole animation
+before looking up the vector keys. At 1,200 ms the eased fraction is
+0.125 and the horizontal offset is −50 px. It reaches +300 px, reverses
+and passes −50 px again at 1,800 ms. Only the offset holds between
+**eased** fractions 0.3 and 0.7. The separate `MaskGroupExample` uses
+linear motion and the offline replacement for `videopg.jpg`.
+
+On the preview’s FHD display, an HD channel draws the decoded mask at
+two-thirds of its FHD dimensions. Each zero size axis uses the bitmap’s
+intrinsic size before scaling. The offset stays in scene coordinates.
+The bitmap width and height fields still report the original pixel count.
+
+#### Sample scorecard
+
+In Hosanna `65316686`, scene creation stopped at `Main` line 7. In the
+comparison with Hosanna `38133d2e59`, both previews revealed and hid
+the poster five times. **Both remain partial**. Neither earns a
+combined pass for this sample in the set of 64.
+
+| Original MaskGroup, 1280 × 720 | Roku Ultra 4850X | Hosanna | brs-engine 2.7.4 |
+| --- | --- | --- | --- |
+| Visible duration | 600 ms | 520 ms | 680–720 ms |
+| Opening / closing | 67–200 / 67–200 ms | 80–120 / 120 ms | 160–200 / 120–160 ms |
+| Time at or above 90% of peak | 267–333 ms | 280–320 ms | 360 ms |
+| Start-to-start interval | 2,933–3,067 ms | 3,000 ms | 3,000 ms |
+| Hidden interval | 2,333–2,467 ms | 2,480 ms | 2,280–2,320 ms |
+| Largest hidden-interval error | Reference | 147 ms | 187 ms |
+| Peak warm pixels out of 15,000 | 9,479–9,516 | 8,833–8,849 | 8,817–8,836 |
+| Warm area at peak, inclusive x relative to poster | 16–299 | 24–299 | 20–299 to 24–299 |
+| Largest right-edge error in paired visible frames | Reference | 80 px | 124 px |
+
+The same ZIP (SHA-256 prefix `9a83434394b8`) ran on Roku OS 16.0.4 and
+in Edge 159.0.4402.72. Five 2,200 ms waits followed the first checkpoint.
+All targets used a 1080p display profile. The HD package drew a 1280 × 720
+scene. We checked the brs-engine scene buffer and canvas at every checkpoint.
+The Ultra HDMI capture ran at 15 fps and both Edge recordings at 25 fps.
+One frame from each spans 107 ms.
+Align the first reveal once and sample every cycle at 0, 150, 300, 450
+and 600 ms, then check the hidden interval at 750, 1,500 and 2,250 ms.
+Both previews exceeded the gallery’s 134 ms timing limit and 6 px
+movement limit. The largest hidden-interval error for Hosanna was
+107 ms in a previous run and 147 ms here, a difference of one Edge frame.
+
+Count a reveal when the 300 × 200 poster at (60, 30), reduced to
+150 × 100, has at least 950 pixels with red above 110, green above 65
+and red more than 42 above blue. Opening and closing span that threshold
+to 90% of each peak and back. A blank frame alone cannot prove a match.
+
+A longer recording showed two freezes in the Ultra feed at 7.2–7.6 s and
+39.6–41.0 s. Across all 15 cycles the largest hidden-interval errors were
+1,387 ms and 1,547 ms for Hosanna and brs-engine. Within the ten continuous
+cycles between freezes (4–13), both previews missed by up to 147 ms.
+The recording cannot distinguish dropped capture frames from a device stall.
+
+**Direct screenshot comparison.** The Ultra took 1,044–1,051 ms to return
+each screenshot. Browser requests took 15–42 ms. The fourth checkpoint
+caught the fully revealed poster on Roku, a hidden one in Hosanna and a
+partial one in brs-engine. Respectively 98.39% and 80.20% of poster pixels
+differed from Roku by more than 24 in any RGB channel. These checkpoints
+sample different phases, so use stationary controls to isolate rendering.
+
+| Separate stationary controls | Ultra | Hosanna | brs-engine |
+| --- | --- | --- | --- |
+| Mask extents within 3 px across HD and FHD | 48 cases | 48 / 48 | 23 / 48 |
+| Pixels differing at x = 0 | Reference | 0.06% | 43.13% |
+| Pixels differing at x = +300 | Reference | 2.52% | 10.61% |
+
+The RGB limit is 2%. Before scaling the mask, Hosanna differed on 42.46%
+at x = 0. At +300, Hosanna and Roku now both show 8,909 warm pixels, with
+residual color differences. These controls do not count as sample passes.
+
+A separate offline probe ran linear and exponential tracks together.
+All three targets reported running, paused, running and stopped, with
+no position change across the pause. The linear track predicted the offset to
+within 0.004 px across 286 readings each on the Ultra and Hosanna. The
+largest error in brs-engine was below 0.195 px across 285 readings.
+The original sample logs no animation state. Run `node test/brs-preview/run.mjs` in a bootstrapped
+checkout to check mask sizes, both directions, repeat, pause, resume and stop.
 
 ## Display and scene coordinates
 
@@ -662,7 +758,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | Node | Status | Behavior or next gap |
 | --- | --- | --- |
 | AnimatedImage | Missing | Browser bridge class exists. ZIP binding needed. |
-| Animation | Partial | Linear interpolation, start, stop and top-level repeat. |
+| Animation | Partial | Linear and `inOutExpo` easing, start, stop, pause, resume and top-level repeat. |
 | AnimationBase | Base | Basic playback via concrete animations. |
 | ArrayGrid | Base | Slot rectangles, focus and selection through concrete collections. |
 | Audio | Missing | Browser bridge class exists. ZIP binding needed. |
@@ -699,7 +795,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | ListPanel | Partial | Initial detail requests, fixed list focus and return from a grid. Highlight artwork differs. |
 | MarkupGrid | Partial | Custom items, row and column sizes, jumps, animated keys, early OK and [recycling after page edits](#returning-to-a-replaced-page). |
 | MarkupList | Partial | Custom items, row sizes, animated focus, held keys, jumps and [recycling after page edits](#returning-to-a-replaced-page). |
-| MaskGroup | Partial | Package alpha masks, scaled edges and animated offsets. External mask images remain open. |
+| MaskGroup | Partial | Package alpha masks, scaled edges and [animated offsets](#maskgroup-motion). External mask images remain open. |
 | MiniKeyboard | Partial | Shared keyboard layout. No device preferences. |
 | MonospaceLabel | Missing | Browser bridge class exists. ZIP binding needed. Additional catalog entry. |
 | MultiStyleLabel | Partial | Inline styles, colors, sizes and packaged fonts. Complex markup and truncation remain open. |
@@ -756,7 +852,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | TimeGrid | Partial | Fixed-focus channel wrap, program movement, gaps, time scrolling and selection. Custom channel renderers, alternate focus styles and live schedule updates remain unverified. |
 | Timer | Tested | Repeat, observer notification and stop. |
 | TrickPlayBar | Missing | No ZIP binding. Additional catalog entry. |
-| Vector2DFieldInterpolator | Tested | Position changes in AnimationV2DExample. |
+| Vector2DFieldInterpolator | Tested | Position in AnimationV2DExample and eased offsets in MaskGroup. |
 | Video | Missing | Browser bridge class exists. ZIP binding needed. |
 | VoiceTextEditBox | Missing | Browser bridge class exists. ZIP binding needed. |
 | ZoomRowList | Partial | Row zoom, custom items and decorations, empty rows, clipping, jumps and remembered columns. Exact easing, long holds and edits in observer callbacks remain open. |
@@ -770,7 +866,7 @@ check that only the focused poster brightens. In `SimpleTask`, watch the
 iteration count advance and close the screen during a sleep.
 
 Remaining gaps include held-key repeats, `InfoPane`,
-nonlinear animation easing and more complete Task and transfer APIs.
+easing curves beyond `linear` and `inOutExpo`, and more complete Task and transfer APIs.
 The compiler accepts a subset of BrightScript. BrighterScript namespace
 syntax and unrestricted Roku services remain outside this preview.
 

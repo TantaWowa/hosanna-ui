@@ -1,13 +1,32 @@
 import { fork } from 'node:child_process';
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { userInfo } from 'node:os';
-import { delimiter, dirname, isAbsolute, join } from 'node:path';
+import { delimiter, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { previewURL } from './previewSources';
 
 export interface PreviewTarget {
   input: string;
   workspace: string;
   launch: Record<string, string>;
+}
+
+// Pick the same Explorer item the user would debug. HST validates the
+// selected directory, including ambiguous project roots and symbolic links.
+export function previewInputForEditor(file: string, workspace: string) {
+  const script = /\.brs$/i.test(file);
+  if (!script && !/\.xml$/i.test(file)) { return; }
+  const path = relative(workspace, file);
+  if (isAbsolute(path) || path === '..' || path.startsWith('..' + sep)) { return; }
+  const folders = path.split(sep).slice(0, -1);
+  while (folders.length) {
+    const name = folders.pop();
+    if (name === 'components' || (script && name === 'source')) {
+      const root = join(workspace, ...folders);
+      if (lstatSync(join(root, 'manifest'), { throwIfNoEntry: false })?.isFile() &&
+        lstatSync(join(root, 'source'), { throwIfNoEntry: false })?.isDirectory()) { return root; }
+    }
+  }
+  return script ? file : undefined;
 }
 
 // Use a user-selected installation or the npm hst on PATH. In particular,

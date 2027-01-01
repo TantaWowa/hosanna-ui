@@ -16,6 +16,8 @@
   "main": "./out/extension.js",
   "activationEvents": [
     "onStartupFinished",
+    "onLanguage:brightscript",
+    "onDebugResolve:hosanna-simulator",
     "onLanguage:typescript",
     "onLanguage:typescriptreact",
     "onLanguage:javascript",
@@ -46,6 +48,21 @@
       { "language": "brightscript" },
       { "language": "brighterscript" },
       { "language": "xml" }
+    ],
+    "debuggers": [
+      {
+        "type": "hosanna-simulator",
+        "label": "Hosanna UI: Debug in Simulator",
+        "languages": ["brightscript", "xml"],
+        "when": "vsc-hosanna-ui.previewTarget"
+      }
+    ],
+    "viewsWelcome": [
+      {
+        "view": "workbench.debug.welcome",
+        "contents": "[Debug in Simulator](command:vsc-hosanna-ui.debugActiveInSimulator)",
+        "when": "vsc-hosanna-ui.previewTarget"
+      }
     ],
     "commands": [
       {

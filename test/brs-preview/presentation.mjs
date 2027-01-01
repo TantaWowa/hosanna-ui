@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { strToU8 } from 'fflate';
+import sharp from 'sharp';
 
 export async function checkPresentation(sceneCheck) {
   await sceneCheck(
@@ -107,6 +108,67 @@ export async function checkPresentation(sceneCheck) {
     }
   );
 
+  // A quarter-opaque mask over white exposes both visible edges. In an HD
+  // channel on an FHD display the bitmap scales, but its offset does not.
+  const white = () => sharp({ create: { width: 48, height: 33, channels: 4, background: '#fff' } });
+  const corner = await white().extend({ right: 48, bottom: 33, background: '#00000000' }).png().toBuffer();
+  for (const [resolution, extents] of [
+    [
+      'hd',
+      [
+        [78, 51],
+        [50, 31],
+        [50, 51],
+      ],
+    ],
+    [
+      'fhd',
+      [
+        [108, 72],
+        [66, 42],
+        [66, 72],
+      ],
+    ],
+  ]) {
+    await sceneCheck(
+      'mask-size-' + resolution,
+      ['180,126', '0,0', '0,126']
+        .map(
+          (size, index) =>
+            `<MaskGroup id="corner${index}" translation="[${index * 210},0]" maskUri="pkg:/corner.png"
+          maskOffset="[18,9]" maskSize="[${size}]">
+          <Poster width="204" height="154" uri="pkg:/white.png"/>
+        </MaskGroup>`
+        )
+        .join(''),
+      `sub init()
+        m.top.backgroundColor = "0x000000ff"
+        mask = m.top.findNode("corner0")
+        if mask.maskBitmapWidth <> 96 or mask.maskBitmapHeight <> 66 then throw "wrong bitmap dimensions"
+      end sub`,
+      async page => {
+        if (resolution === 'fhd') await page.setViewportSize({ width: 1920, height: 1080 });
+        await page.locator('#corner2').waitFor();
+        const png = await page.screenshot({ clip: { x: 0, y: 0, width: 630, height: 160 } });
+        const pixels = await sharp(png).greyscale().raw().toBuffer();
+        for (const [index, [width, height]] of extents.entries()) {
+          const visible = (x, y) => pixels[y * 630 + 210 * index + x] > 127;
+          for (const x of [width - 2, width + 1])
+            assert.equal(visible(x, 15), x < width, `${resolution} mask ${index} at x=${x}`);
+          for (const y of [height - 2, height + 1])
+            assert.equal(visible(25, y), y < height, `${resolution} mask ${index} at y=${y}`);
+        }
+      },
+      {
+        files: {
+          manifest: strToU8('title=Mask test\nui_resolutions=' + resolution + '\n'),
+          'white.png': await white().png().toBuffer(),
+          'corner.png': corner,
+        },
+      }
+    );
+  }
+
   // The child sits outside the mask's size on both axes. A transparent right
   // edge and an opaque left edge must extend past the source image.
   await sceneCheck(
@@ -161,6 +223,62 @@ export async function checkPresentation(sceneCheck) {
         ),
       },
     }
+  );
+
+  await sceneCheck(
+    'exponential-mask',
+    `<MaskGroup id="mask" maskOffset="[-300,0]"/>
+    <Animation id="sweep" duration="3" repeat="true" easeFunction="inOutExpo">
+      <Vector2DFieldInterpolator fieldToInterp="mask.maskOffset" key="[0,0.3,0.7,1]"
+        keyValue="[[-300,0],[300,0],[300,0],[-300,0]]"/>
+    </Animation>
+    <Label id="offset"/>`,
+    `sub init()
+      m.sweep = m.top.findNode("sweep")
+      m.sweep.observeField("state", "changed")
+      m.top.findNode("mask").observeField("maskOffset", "moved")
+      m.top.setFocus(true)
+      m.sweep.control = "start"
+    end sub
+    sub changed(event)
+      print "state-" + event.getData()
+    end sub
+    sub moved(event)
+      m.top.findNode("offset").text = event.getData()[0].toStr()
+    end sub
+    function onKeyEvent(key, press)
+      if not press then return false
+      if key = "right" then m.sweep.control = "pause"
+      if key = "left" then m.sweep.control = "resume"
+      if key = "OK" then m.sweep.control = "stop"
+      return false
+    end function`,
+    async (page, logs) => {
+      const offset = page.locator('#offset');
+      await offset.waitFor({ state: 'attached' });
+      async function advance(ms, x) {
+        await page.clock.fastForward(ms);
+        assert.equal(Number(await offset.textContent()), x);
+      }
+      // At 40% elapsed, the eased fraction is 1/8 of the whole timeline.
+      await advance(1200, -50);
+      await page.keyboard.press('ArrowRight');
+      await advance(1000, -50);
+      await page.keyboard.press('ArrowLeft');
+      await advance(150, 200);
+      await advance(150, 300);
+      await advance(150, 200);
+      await advance(150, -50);
+      await advance(1200, -300);
+      await advance(1200, -50);
+      await page.keyboard.press('Enter');
+      await advance(300, -50);
+      assert.deepEqual(
+        logs.filter(line => line.startsWith('state-')),
+        ['state-running', 'state-paused', 'state-running', 'state-stopped']
+      );
+    },
+    { controlClock: true }
   );
 
   await sceneCheck(

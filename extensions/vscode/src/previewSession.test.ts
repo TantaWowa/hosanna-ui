@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { findPreviewWorker, startPreviewSession, type PreviewTarget } from './previewSession';
+import { findPreviewWorker, previewInputForEditor, startPreviewSession, type PreviewTarget } from './previewSession';
 
 let root: string;
 let worker: string;
@@ -17,6 +17,26 @@ beforeEach(() => {
 });
 
 afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+it('runs an active BrightScript file or its nearest staged channel within this workspace', () => {
+  const app = join(root, 'Roku app');
+  mkdirSync(join(app, 'components', 'Pages'), { recursive: true });
+  const script = join(app, 'components', 'Pages', 'Card.brs');
+  const component = join(app, 'components', 'Pages', 'Card.xml');
+  expect(previewInputForEditor(script, root)).toBe(script);
+  expect(previewInputForEditor(component, root)).toBeUndefined();
+  writeFileSync(join(app, 'manifest'), 'title=Roku');
+  expect(previewInputForEditor(component, root)).toBeUndefined();
+  mkdirSync(join(app, 'source'));
+  expect(previewInputForEditor(script, root)).toBe(app);
+  expect(previewInputForEditor(component, root)).toBe(app);
+  expect(previewInputForEditor(join(app, 'source', 'Main.BRS'), app)).toBe(app);
+  expect(previewInputForEditor(script, join(app, 'components'))).toBe(script);
+  expect(previewInputForEditor(component, join(app, 'components'))).toBeUndefined();
+  expect(previewInputForEditor(join(app, 'feed.xml'), root)).toBeUndefined();
+  expect(previewInputForEditor(join(app, 'source', 'main.js'), root)).toBeUndefined();
+  expect(previewInputForEditor(join(app, 'source', 'Main.brs'), root + '-elsewhere')).toBeUndefined();
+});
 
 it('resolves the installed HST worker without executing a channel script', () => {
   writeFileSync(worker, 'throw Error("unexpected invocation")');
