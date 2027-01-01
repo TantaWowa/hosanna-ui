@@ -1,17 +1,21 @@
 // Standalone, offline test runner. Keep external apps, traces and captures out of Git.
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import sharp from 'sharp';
 import { readCatalog } from './catalog.mjs';
-import { compareLines, engineVersion, prepareProbe, readOverrides, sceneGraphVersion } from './probes.mjs';
+import {
+  compareLines,
+  engineVersion,
+  externalDirectory,
+  prepareProbe,
+  readOverrides,
+  sceneGraphVersion,
+} from './probes.mjs';
 import { runSimulator } from './simulators.mjs';
 
 export function outputDirectory(root) {
-  const path = realpathSync(root);
-  for (let dir = path; dirname(dir) !== dir; dir = dirname(dir)) {
-    if (existsSync(join(dir, '.git'))) throw new Error('Choose an output directory outside Git');
-  }
+  const path = externalDirectory(root);
   return mkdtempSync(join(path, 'sg-replay-'));
 }
 

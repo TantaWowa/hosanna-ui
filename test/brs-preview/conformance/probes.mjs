@@ -1,7 +1,7 @@
 // Only reviewed, offline cases are executable. Never run the upstream drivers.
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { zipSync } from 'fflate';
 import { readCatalog, REVISION } from './catalog.mjs';
 
@@ -133,6 +133,14 @@ export function validateOverride(probe, source, value) {
     throw new Error('Incomplete or malformed ' + source + ' trace');
   }
   return value;
+}
+
+export function externalDirectory(root) {
+  const path = realpathSync(root);
+  for (let dir = path; dirname(dir) !== dir; dir = dirname(dir)) {
+    if (existsSync(join(dir, '.git'))) throw new Error('Choose an output directory outside Git');
+  }
+  return path;
 }
 
 export function readOverrides(probe, directory) {
