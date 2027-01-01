@@ -48,28 +48,42 @@ set **Preview Tools Path** in User Settings to the absolute folder containing
 the Tools `package.json` and `dist/`, such as a built checkout's
 `packages/tools`. Development extension hosts try that sibling build first.
 
-1. Open a trusted local folder. Save your edits and set any startup
-   breakpoints. In Explorer, right-click a standalone `.brs`, a ZIP or a
-   staged channel folder with `manifest` and `source/`. If the folder also
-   has a build configuration, select the staged `manifest` explicitly.
-2. Select **Hosanna UI: Debug in Simulator**. The Command Palette also
-   offers this command with a target picker. HST builds the selected input
-   with local maps, and VS Code launches Edge using a disposable profile.
-   To pass launch values, set `vsc-hosanna-ui.previewLaunchArguments` to
-   an object of strings such as `{"lane": "East Bay", "day": "07"}`.
-3. For a ZIP, pick a full `pkg:/` path. Use **Hosanna UI: Open Preview Source**
-   to open another script or XML file in the same session. ZIP and embedded
-   sources are read-only copies. Staged files open at their saved paths.
-4. Set a breakpoint on a statement and trigger it in Edge. Reload the tab
-   to catch startup code. Inspect arguments and locals in **Variables**.
-   For a SceneGraph callback, try `m.top.id` and a component field in **Watch**.
-   Use VS Code’s usual stepping and Continue controls.
+1. Open a trusted local folder and select a saved `.brs` file. Set a
+   breakpoint in the gutter before an executable statement.
+2. Press **F5** or select **Debug in Simulator** in the Run and Debug
+   start view. HST builds the app with local maps. VS Code starts Edge in
+   a disposable profile. A fresh folder needs no `launch.json`, terminal
+   command or URL.
+3. At a pause, inspect arguments and locals in **Variables**. For a
+   SceneGraph callback, try `m.top.id` and a component field in **Watch**.
+   Use VS Code’s usual Step Into, Step Over, Step Out and Continue controls.
+
+F5 uses the enclosing staged channel for BrightScript under `source/` or
+`components/` and XML under `components/`. Open the folder containing
+`manifest` and `source/`, or a parent folder. A standalone `.brs` runs
+by itself. Existing launch configurations retain priority. If VS Code
+offers multiple BrightScript debuggers, choose **Hosanna UI: Debug in
+Simulator**. Other languages keep their usual debugger.
+
+To pick a different target, use **Hosanna UI: Debug in Simulator** from
+the Command Palette or right-click a file, folder or ZIP in Explorer.
+When a folder also has a build configuration, right-click the staged
+`manifest` explicitly. To pass launch values, set
+`vsc-hosanna-ui.previewLaunchArguments` to an object of strings such as
+`{"lane": "East Bay", "day": "07"}`.
+
+For a ZIP, pick a full `pkg:/` path. Use **Hosanna UI: Open Preview Source**
+to open another script or XML file in the same session. ZIP and embedded
+sources are read-only copies. Set a breakpoint and restart the session
+to catch startup code. Staged files open at their saved paths.
 
 A hollow breakpoint can mean a comment, an inactive conditional branch,
 or a line mapped to the original `.bs`, `.ts` or `.tsx` file. To follow a
 Task, set a breakpoint on the statement after `wait()` and trigger the
 message. Check `m.top.id` when the same script runs on multiple components.
 An explicit `STOP` still pauses after you remove the gutter breakpoints.
+Step Into can pause more than once on a call before entering its body.
+For a direct stop, set a breakpoint inside the function and continue.
 
 ### Reload a rebuilt preview
 
@@ -111,10 +125,13 @@ From the monorepo root, install root dependencies with `npm ci`, run
 VS Code in `~/Applications` or `/Applications`. For a different installation,
 set `VSCODE_EXECUTABLE` to the desktop executable inside the app.
 
-The test uses disposable VS Code and Edge profiles, two workspace folders
-and local ZIPs. It rejects launches in restricted mode and checks cancellation,
-session reuse, workspace isolation, failed builds, restart and shutdown. It checks real stops, stepping across files, watch values,
-Task and observer callbacks, an edited workspace file and a rebuilt ZIP.
+The test uses disposable VS Code and Edge profiles. In a fresh folder it
+sets breakpoints and invokes VS Code's F5 action for a standalone file, a
+nested component and Task XML. It checks that an existing Node launch
+configuration still wins in a separate workspace. It rejects launches in
+restricted mode and checks cancellation, session reuse, workspace isolation,
+failed builds, restart and shutdown. It checks real stops, stepping across
+files, watch values, Task and observer callbacks, edits and a rebuilt ZIP.
 It verifies that clearing breakpoints lets the UI update and that stopping
 the session removes its read-only copies and breakpoints.
 
