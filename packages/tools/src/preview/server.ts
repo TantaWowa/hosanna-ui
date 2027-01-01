@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import { build } from 'esbuild';
 import { type Unzipped, strFromU8, unzipSync, zipSync } from 'fflate';
 import { compileComponents } from './components';
+import { compileLibraries } from './libraries';
 import { PreviewCompiler } from './compiler';
 
 function sdkSource() {
@@ -34,7 +35,8 @@ export function previewAssets(files: Unzipped, resources?: string) {
       data[path.replace('/', '://')] = bytes;
     }
   }
-  return zipSync(data, { level: 0 });
+  const libraries = compileLibraries(data);
+  return { assets: zipSync(data, { level: 0 }), libraries };
 }
 
 export async function previewFiles(input: string, resources?: string) {
@@ -51,6 +53,7 @@ export async function previewFiles(input: string, resources?: string) {
   const compiler = new PreviewCompiler(files.manifest && strFromU8(files.manifest));
   const program = compiler.bind(scripts);
   const components = compileComponents(files, compiler);
+  const { assets, libraries } = previewAssets(files, resources);
   const hasUI = program.names.has('runuserinterface');
   if (!js && !hasUI && !program.names.has('main'))
     throw Error('Expected RunUserInterface or Main in source/*.brs in ' + basename(input));
@@ -63,7 +66,7 @@ export async function previewFiles(input: string, resources?: string) {
    if(typeof main==="function") await main(Object.fromEntries(new URLSearchParams(location.search)),document.querySelector("canvas"));`
     : `import {start} from "@hs-src/hosanna-bridge-targets/web/preview/start.js";
    ${compiler.code}
-   start({bind:${bind},components:${components.code}}).catch(error=>{
+   start({bind:${bind},components:${components.code},libraries:${libraries.code}}).catch(error=>{
      document.querySelector("output").textContent=error.message;
      console.error(error);
    });`;
@@ -81,7 +84,6 @@ export async function previewFiles(input: string, resources?: string) {
     define: { __ROKU__: 'false', __DEV__: 'true', __PROD__: 'false', __TELEMETRY__: 'false' },
     tsconfigRaw: { compilerOptions: { experimentalDecorators: true, useDefineForClassFields: false } },
   });
-  const assets = previewAssets(files, resources);
   const code = bundle.outputFiles.find(file => file.path.endsWith('.js'))!;
   const css = bundle.outputFiles.find(file => file.path.endsWith('.css'));
   const html = `<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><title>Hosanna UI Roku preview</title>
@@ -100,7 +102,7 @@ ${css ? '<link rel="stylesheet" href="/app.css">' : ''}
   if (css) routes.set('/app.css', ['text/css', css.contents]);
   return {
     scripts: Object.keys(files).filter(k => /\.brs$/i.test(k)).length,
-    functions: compiler.functions,
+    functions: compiler.functions + libraries.functions,
     inputs: Object.keys(bundle.metafile.inputs),
     routes,
   };

@@ -90,6 +90,12 @@ git -C "$reference" sparse-checkout add --stdin <<'PATTERNS'
 /test/simulator/probes/group-subtype-hierarchy-probe/components/
 /test/simulator/probes/move-child-probe/source/
 /test/simulator/probes/move-child-probe/components/
+/test/simulator/probes/alias-component-scope-probe/source/
+/test/simulator/probes/alias-component-scope-probe/components/
+/test/simulator/probes/component-m-probe/source/
+/test/simulator/probes/component-m-probe/components/
+/test/simulator/probes/callfunc-result-type-probe/source/
+/test/simulator/probes/callfunc-result-type-probe/components/
 /test/simulator/probes/task-fanout-batch-probe/*/source/
 /test/simulator/probes/task-fanout-batch-probe/*/components/
 /test/simulator/probes/task-mref-probe/source/
@@ -199,6 +205,38 @@ The PanelSet test reports ordered matches against Roku, total records,
 completed intervals and the first x coordinate of panel C. A missing
 checkpoint fails the test. Use the [scenario results](../../../website/docs/platforms/scenegraph-scenarios.md)
 for the separate event, still and motion measurements.
+
+### Component libraries and script scopes
+
+Build Tools and use the checkout and external modules from the Edge setup.
+
+```sh
+node test/brs-preview/run.mjs
+BRS_ENGINE_CHECKOUT="$reference" node --test "$suite/components.node-test.mjs"
+node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --out "$out" \
+  alias-component-scope-probe component-m-probe callfunc-result-type-probe
+```
+
+The first command builds small local ZIPs in memory. Check that different
+providers can share component and script names, that two loaders can use
+the same provider and that removing the last loader drops the registration.
+The test closes a screen with a pending load and repeats three times.
+It also covers aliases, default values, nested XML, overrides, shared
+`m.global` and missing or conflicting imports.
+
+The second command checks both complete scope traces and the immediate
+and assigned `callFunc` types on render and Task. The last command compares
+**all** rows in both simulators and exits nonzero on remaining differences.
+
+| Probe | Device reference | Input and comparison |
+| --- | --- | --- |
+| `alias-component-scope-probe` | HD, OS 16.0.4 | All 24 rows including internal and supplied children and deep clones. |
+| `component-m-probe` | FHD, OS 16.1.4 | Press Right at each of four prompts. Compare the 18 recorded rows. Both stored traces omit the start, key requests and done markers. |
+| `callfunc-result-type-probe` | FHD, OS 16.1.4 | Compare 152 rows including values passed to other functions, containers, print and JSON. |
+
+For the unchanged Roku package and response ZIP layout, see
+[Load a component library](../../../website/docs/platforms/scenegraph-coverage.md#load-a-component-library).
+Keep the sample and response archive outside the checkout.
 
 ### Task delivery and cancellation
 

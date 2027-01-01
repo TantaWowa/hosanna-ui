@@ -71,6 +71,8 @@ export function nodeFields(state, target, create, afterWrite) {
   }
   function write(key, value, update = false) {
     if (bound && !touch(key)) return false;
+    const alias = declarations.get(key)?.alias;
+    if (alias) return alias.node.setfield(alias.key, value);
     const descriptor = Object.getOwnPropertyDescriptor(target, key);
     if (descriptor && !descriptor.set && !descriptor.writable) return false;
     const type = kind(key);
@@ -167,13 +169,27 @@ export function nodeFields(state, target, create, afterWrite) {
   state.fields = {
     declare(field) {
       const key = field.name;
-      const type = field.type?.toLowerCase() === 'int' ? 'integer' : field.type?.toLowerCase();
+      const declared = field.type?.toLowerCase();
+      const type = declared === 'int' ? 'integer' : declared === 'bool' ? 'boolean' : declared;
       if (!Object.hasOwn(target, key)) {
         const value = defaultValue(type);
         target[key] = value === rejected ? undefined : value;
       }
       declarations.set(key, { type, subtype: field.subtype, alwaysNotify: field.alwaysNotify });
-      if (field.value !== undefined) write(key, field.value);
+      if (!field.alias && field.value !== undefined) write(key, field.value);
+    },
+    bindAlias(field, nodes, clone) {
+      const { name, alias, value } = field;
+      const [id, key] = alias.split('.');
+      const node = state.top.findnode(id);
+      if (!key || !node?.hasfield(key)) throw Error('Missing alias target ' + alias + ' for ' + name);
+      const targetKey = lower(key);
+      declarations.get(name).alias = { node, key: targetKey };
+      Object.defineProperty(target, name, { get: () => node[targetKey] });
+      if (!clone && value !== undefined) node.setfield(targetKey, value);
+      nodes.get(node).observers.observeField(targetKey, event => {
+        if (!state.disposed) state.observers.notifyChange(name, event.getData());
+      });
     },
     finish() {
       bound = true;

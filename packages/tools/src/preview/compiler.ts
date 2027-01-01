@@ -1,4 +1,13 @@
-import { Lexer, Parser, TokenKind, WalkMode, type Token, type FunctionStatement } from 'brighterscript';
+import {
+  isLiteralExpression,
+  isReturnStatement,
+  Lexer,
+  Parser,
+  TokenKind,
+  WalkMode,
+  type Token,
+  type FunctionStatement,
+} from 'brighterscript';
 import { getBsConst } from 'brighterscript/dist/preprocessor/Manifest';
 import { Preprocessor } from 'brighterscript/dist/preprocessor/Preprocessor';
 import { PreprocessorParser } from 'brighterscript/dist/preprocessor/PreprocessorParser';
@@ -135,15 +144,23 @@ function compileFile(script: Script, index: number, constants: Map<string, boole
     typed: Set<string>,
     uid = 0;
   const isFieldRead = value => kind(value) === 'DottedGetExpression' || kind(value) === 'IndexedGetExpression';
+  const isCallFunc = value =>
+    kind(value) === 'CallExpression' &&
+    kind(value.callee) === 'DottedGetExpression' &&
+    lower(value.callee.name) === 'callfunc';
   const isTypeCall = call =>
-    kind(call.callee) === 'VariableExpression' && lower(call.callee.name) === 'type' && call.args.length === 1;
+    kind(call.callee) === 'VariableExpression' &&
+    lower(call.callee.name) === 'type' &&
+    (call.args.length === 1 || call.args.length === 2);
   const clearType = key => (typed.has(key) ? '_type_' + key + '=undefined;' : '');
-  const readField = field =>
-    'R.readField(' +
-    emit(field.obj) +
-    ',' +
-    (field.index ? emit(field.index) : JSON.stringify(lower(field.name))) +
-    ')';
+  const readTyped = field =>
+    isCallFunc(field)
+      ? '(yield* R.readCall(' + emit(field.callee.obj) + ',' + list(field.args) + '))'
+      : 'R.readField(' +
+        emit(field.obj) +
+        ',' +
+        (field.index ? emit(field.index) : JSON.stringify(lower(field.name))) +
+        ')';
   const jsstr = t => JSON.stringify(t.slice(1, -1).replaceAll('""', '"'));
   const key = t => (t.startsWith('"') ? JSON.parse(jsstr(t)) : t);
   const ref = k =>
@@ -153,7 +170,7 @@ function compileFile(script: Script, index: number, constants: Map<string, boole
     // while methods called through an associative array retain that receiver.
     const outer = locals,
       outerTyped = typed;
-    // Only keep a companion type slot for a field-derived local whose
+    // Only keep a companion type slot for an assigned local whose
     // Type is queried in this function. Other reads stay plain JS.
     const assigned = new Set<string>();
     const queried = new Set<string>();
@@ -162,7 +179,7 @@ function compileFile(script: Script, index: number, constants: Map<string, boole
       s => {
         if (kind(s) === 'AssignmentStatement') {
           locals.add(lower(s.name));
-          if (isFieldRead(s.value)) assigned.add(lower(s.name));
+          assigned.add(lower(s.name));
         }
         if (kind(s) === 'CallExpression' && isTypeCall(s) && kind(s.args[0]) === 'VariableExpression')
           queried.add(lower(s.args[0].name));
@@ -198,7 +215,7 @@ function compileFile(script: Script, index: number, constants: Map<string, boole
       params.join(',') +
       '){\nconst $self=this??R.global;let _left' +
       vars.map(k => ',$' + k).join('') +
-      [...typed].map(k => ',_type_' + k).join('') +
+      [...typed].map(k => ',_type_' + k + (vars.includes(k) ? '="<uninitialized>"' : '')).join('') +
       ';\n' +
       defaults +
       body +
@@ -242,8 +259,8 @@ function compileFile(script: Script, index: number, constants: Map<string, boole
         return '[' + list(n.elements) + ']';
       case 'AssignmentStatement': {
         const key = lower(n.name);
-        if (typed.has(key) && isFieldRead(n.value)) {
-          return '[$' + key + ',_type_' + key + ']=' + readField(n.value) + ';';
+        if (typed.has(key) && (isFieldRead(n.value) || isCallFunc(n.value))) {
+          return '[$' + key + ',_type_' + key + ']=' + readTyped(n.value) + ';';
         }
         return '$' + key + '=' + emit(n.value) + ';' + clearType(key);
       }
@@ -259,9 +276,11 @@ function compileFile(script: Script, index: number, constants: Map<string, boole
         const c = n.callee;
         if (isTypeCall(n) && !locals.has('type')) {
           const arg = n.args[0];
-          if (isFieldRead(arg)) return '(yield* R.result(R.typed(F.type,...' + readField(arg) + ')))';
+          const version = n.args[1] ? ',' + emit(n.args[1]) : '';
+          if (isFieldRead(arg) || isCallFunc(arg))
+            return '(yield* R.result(R.typed(F.type,...' + readTyped(arg) + version + ')))';
           if (kind(arg) === 'VariableExpression' && typed.has(lower(arg.name))) {
-            return '(yield* R.result(R.typed(F.type,' + emit(arg) + ',_type_' + lower(arg.name) + ')))';
+            return '(yield* R.result(R.typed(F.type,' + emit(arg) + ',_type_' + lower(arg.name) + version + ')))';
           }
         }
         const args = list(n.args);
@@ -403,7 +422,23 @@ function compileFile(script: Script, index: number, constants: Map<string, boole
 
   const declarations = Array.from(functions, ([name, f]) => fn(f.func, name));
   const names = Array.from(functions.keys());
-  const assignments = names.map(name => 'F.' + name + '=F_' + name + ';');
+  const assignments = names.map(name => {
+    const fn = functions.get(name)!.func;
+    const declared = fn.returnTypeToken?.text.toLowerCase();
+    // Whole floats and wide numbers are indistinguishable after conversion
+    // to JavaScript Number. Retain their return kind for SceneGraph Type().
+    const statement = fn.body.statements.length === 1 ? fn.body.statements[0] : undefined;
+    const literal = isReturnStatement(statement) && isLiteralExpression(statement.value) && statement.value.token.kind;
+    const numeric = ['float', 'double', 'longinteger'].includes(declared)
+      ? declared
+      : literal === TokenKind.DoubleLiteral
+        ? 'double'
+        : literal === TokenKind.LongIntegerLiteral
+          ? 'longinteger'
+          : undefined;
+    const metadata = numeric ? 'F_' + name + '.numericType=' + JSON.stringify(numeric) + ';' : '';
+    return metadata + 'F.' + name + '=F_' + name + ';';
+  });
   const id = 'script' + index;
   return {
     id,

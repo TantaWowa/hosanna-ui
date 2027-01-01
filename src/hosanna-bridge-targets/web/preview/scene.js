@@ -29,13 +29,14 @@ import { WebSGEntry } from './entry';
 import { WebPreviewDialog } from './dialog';
 import { WebSGTextEditBox } from '../sg/WebSGTextEditBox';
 import { rectMethods, layout } from './geometry.js';
-import { aa, ro } from './values.js';
+import { aa, callType, fieldType, returnedArrays, returnType, ro, type as valueType } from './values.js';
 import { baseView, nodeType } from './nodeTypes.js';
 import { nodeObservers, observerLifetime } from './nodeObservers.js';
 import { nodeChildren } from './nodeChildren.js';
 import { nodeFields } from './nodeFields.js';
 import { convertField } from './nodeValues.js';
 import { bindPoster } from './poster.js';
+import { libraryRegistry } from './libraries.js';
 
 const types = {
   ...targetTypes,
@@ -183,7 +184,8 @@ function parse(value, type) {
   }
 }
 
-export function sceneGraph(canvas, components, environment, { bytes, bitmap, font, resolution, onClose }) {
+export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, font, resolution, onClose, libraries }) {
+  const components = aa(definitions);
   const host = { __hs_design_width: resolution.width, __hs_design_height: resolution.height };
   globalThis.GetGlobalAA = () => host;
   let global;
@@ -194,6 +196,7 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
   const lifetime = observerLifetime();
   const tasks = taskRunner(lifetime);
   const cleanup = new Map();
+  const loaders = libraryRegistry(libraries, components, cleanup);
   function dispose(view) {
     const state = nodes.get(view);
     if (state) state.disposed = true;
@@ -238,16 +241,26 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
     if (current) current.top.wasclosed = true;
   }
 
+  function createNode(name, ...args) {
+    const local = activeCall?.namespace && activeCall.namespace + ':' + name;
+    return node(local && Object.hasOwn(components, local.toLowerCase()) ? local : name, ...args);
+  }
+
   function node(name, attributes = {}, parent, children = [], clone) {
     const type = name.toLowerCase();
     const scope = aa({ global });
+    Object.defineProperty(scope, fieldType, {
+      value: (_, value) => (valueType(value) === 'Integer' ? 'roInteger' : undefined),
+    });
     const bindSpace = (receiver, job) =>
       componentSpace(components, type, { ...environment, global: receiver, getglobalaa: () => receiver }, job);
-    const component = Object.hasOwn(components, type) ? bindSpace(scope) : undefined;
+    const definition = components[type];
+    const component = definition ? bindSpace(scope) : undefined;
     const base = component?.base ?? type;
     const isScene = base === 'scene' || base === 'overhangpanelsetscene';
     if (base === 'arraygrid') return undefined; // abstract on Roku
     const Owner = Object.hasOwn(types, base) ? types[base] : baseView(base);
+    if (!Owner && !component && loaders.isLibraryName(type)) return;
     if (!Owner)
       throw Error('Unsupported SceneGraph node ' + (component ? component.base + ' extended by ' : '') + name);
     const view = new Owner(base);
@@ -281,7 +294,7 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
     }
     function resume(program, job) {
       const previous = activeCall;
-      activeCall = { call, job };
+      activeCall = { call, job, namespace: definition?.spec.namespace };
       try {
         return resumeScript(program, job ? 'task' : 'callback');
       } finally {
@@ -292,10 +305,11 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
     observers.observers = aa();
     const isList = view instanceof WebSGCollection || ['labellist', 'checklist', 'radiobuttonlist'].includes(base);
     const state = { view, parent, call, observers, base, isScene, isList, initialFocus: component?.initialFocus };
+    state.internal = clone?.source.internal;
     const target = aa({
       [ro]: 'roSGNode',
       ...nodeType(components, type),
-      ...nodeChildren(state, nodes, node, focus),
+      ...nodeChildren(state, nodes, createNode, focus),
       ...nodeObservers(state, () => activeCall, lifetime),
       change: undefined,
       issamenode: other => nodes.get(other) === state,
@@ -305,7 +319,6 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
           deep,
           bare: !!component && base === 'node',
         }),
-      findnode: id => nodes.get(view.findNode(id))?.top,
       ...rectMethods(state, nodes),
       setfocus(on) {
         if (!on) return focus.set(state, false);
@@ -329,8 +342,14 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
       hasfocus: () => state.link === state,
       isinfocuschain: () => focus.contains(state),
       callfunc(key, ...args) {
-        if (!component?.methods.includes(key.toLowerCase())) return undefined;
-        return call(key, ...args);
+        if (!component?.methods.includes(key.toLowerCase())) return;
+        const value = call(key, ...args);
+        if (Array.isArray(value)) returnedArrays.add(value);
+        return value;
+      },
+      [callType](key, value) {
+        const name = key.toLowerCase();
+        if (component?.methods.includes(name)) return returnType(value, component.functions[name]?.numericType);
       },
     });
     const top = nodeFields(state, target, node, (key, value, notify) => {
@@ -412,7 +431,7 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
       };
     }
     for (const field of fields) {
-      if (!(field in view)) continue;
+      if (!(field in view) || component?.fields.get(field.toLowerCase())?.alias) continue;
       Object.defineProperty(top, field.toLowerCase(), {
         get: () => {
           if (field === 'font') return nodes.get(view.font)?.top ?? view.font;
@@ -421,6 +440,11 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
           return view[field];
         },
         set: v => {
+          if (field === 'font' && base === 'label')
+            view.div.classList.toggle(
+              'hs-hd-small-bold',
+              resolution.height === 720 && v === 'font:SmallBoldSystemFont'
+            );
           if (field === 'font' && nodes.get(v)?.view instanceof WebSGFont) {
             view.font = nodes.get(v).view;
             return;
@@ -488,6 +512,7 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
         },
       });
     }
+    if (base === 'componentlibrary') loaders.bind(state);
     if (view instanceof WebSGPoster) bindPoster(state, bytes, bitmap, cleanup);
     if (view instanceof WebSGBusySpinner) {
       target.poster = node('Poster', {}, state);
@@ -554,12 +579,17 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
     }
     // Clones have a fresh script scope. Their XML children are copied only
     // by clone(true), and construction never replays init or onChange.
-    for (const field of component?.fields.values() ?? []) {
-      if (field.onChange) state.observeChange(field.name, field.onChange);
+    if (!clone) {
+      const own = component?.children ?? [];
+      for (const [index, child] of [...own, ...children].entries()) {
+        const item = node(child.type, child.attributes, state, child.children);
+        if (item && index < own.length) nodes.get(item).internal = true;
+        if (child.attributes.role) top[child.attributes.role.toLowerCase()] = item;
+      }
     }
-    for (const child of clone ? [] : [...(component?.children ?? []), ...children]) {
-      const item = node(child.type, child.attributes, state, child.children);
-      if (child.attributes.role) top[child.attributes.role.toLowerCase()] = item;
+    for (const field of component?.fields.values() ?? []) {
+      if (field.alias && (!clone || clone.deep)) state.fields.bindAlias(field, nodes, clone);
+      if (field.onChange) state.observeChange(field.name, field.onChange);
     }
     state.initializing = true;
     if (!clone) for (const init of component?.initializers ?? []) finish(init.call(scope), 'init');
@@ -570,7 +600,7 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
         base === 'colorfieldinterpolator' && key === 'keyvalue'
           ? value.replace(/0x[0-9a-f]{8}/gi, hex => String(Number(hex)))
           : value;
-      top[key] = key === 'color' ? source : parse(source, kind);
+      top[key] = key === 'color' || component?.fields.get(key)?.alias ? source : parse(source, kind);
     }
     view.render();
     if (view instanceof WebSGPanel) parent?.addPanel?.(state);
@@ -645,7 +675,22 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
   global = node('Node');
   return {
     screen,
-    node,
+    node: createNode,
+    renderQueue() {
+      const handlers = new Map();
+      return aa({
+        [ro]: 'roRenderThreadQueue',
+        addmessagehandler(name, key) {
+          if (!activeCall || activeCall.job) return;
+          const owner = activeCall.call;
+          handlers.set(name, data => owner(key, data, aa()));
+        },
+        postmessage(name, data) {
+          const handler = handlers.get(name);
+          if (handler) queueMicrotask(() => handler(data));
+        },
+      });
+    },
     get closed() {
       return lifetime.closed;
     },

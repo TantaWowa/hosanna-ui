@@ -26,15 +26,15 @@ function attribute(value: string): string {
   });
 }
 
-function element(node: SGNode): ElementSpec {
+function element(node: SGNode, qualify: (name: string) => string): ElementSpec {
   return {
-    type: node.tag.text,
+    type: qualify(node.tag.text),
     attributes: Object.fromEntries(node.attributes.map(a => [a.key.text.toLowerCase(), attribute(a.value.text)])),
-    children: node.children.map(element),
+    children: node.children.map(child => element(child, qualify)),
   };
 }
 
-export function compileComponents(files: Unzipped, compiler: PreviewCompiler) {
+export function compileComponents(files: Unzipped, compiler: PreviewCompiler, namespace?: string) {
   const components = new Map<string, string>();
   const paths = new Map<string, string | undefined>();
   for (const path of Object.keys(files)) {
@@ -42,7 +42,7 @@ export function compileComponents(files: Unzipped, compiler: PreviewCompiler) {
     paths.set(lower, paths.has(lower) ? undefined : path);
   }
 
-  const bases = new Map<string, string>();
+  const declarations = new Map<string, { path: string; component: SGParser['ast']['component'] }>();
   for (const [path, data] of Object.entries(files)) {
     if (!/^components\/.*\.xml$/i.test(path)) continue;
     const parser = new SGParser();
@@ -52,7 +52,13 @@ export function compileComponents(files: Unzipped, compiler: PreviewCompiler) {
     if (!c?.name || parser.diagnostics.length)
       throw Error(path + ': ' + (parser.diagnostics[0]?.message ?? 'Missing component'));
     const name = c.name.toLowerCase();
-    if (components.has(name)) throw Error(path + ': Duplicate component ' + name);
+    if (declarations.has(name)) throw Error(path + ': Duplicate component ' + name);
+    declarations.set(name, { path, component: c });
+  }
+  const qualify = (name: string) => (namespace && declarations.has(name.toLowerCase()) ? namespace + ':' + name : name);
+  const bases = new Map<string, string>();
+  for (const { path, component: c } of declarations.values()) {
+    const name = qualify(c.name).toLowerCase();
     const scripts: Script[] = [];
     for (const script of c.scripts) {
       if (script.uri) {
@@ -74,20 +80,22 @@ export function compileComponents(files: Unzipped, compiler: PreviewCompiler) {
     const space = compiler.bind(scripts);
     const spec = {
       name: c.name,
-      base: c.extends,
+      base: qualify(c.extends),
+      namespace,
       initialFocus: c.getAttributeValue('initialFocus'),
-      children: c.children?.children.map(element) ?? [],
+      children: c.children?.children.map(child => element(child, qualify)) ?? [],
       fields:
         c.api?.fields.map(f => ({
           name: f.id.toLowerCase(),
           type: f.type,
+          alias: f.alias,
           value: f.value === undefined ? undefined : attribute(f.value),
           onChange: f.onChange,
           alwaysNotify: f.alwaysNotify?.toLowerCase() === 'true',
         })) ?? [],
       methods: c.api?.functions.map(f => f.name.toLowerCase()) ?? [],
     };
-    bases.set(name, c.extends.toLowerCase());
+    bases.set(name, spec.base.toLowerCase());
     components.set(name, '{spec:' + JSON.stringify(spec) + ',bind:' + space.code + '}');
   }
   for (const name of bases.keys()) {
@@ -98,6 +106,7 @@ export function compileComponents(files: Unzipped, compiler: PreviewCompiler) {
     }
   }
   return {
+    count: components.size,
     code: '{' + Array.from(components, ([k, v]) => '[' + JSON.stringify(k) + ']:' + v).join(',') + '}',
   };
 }

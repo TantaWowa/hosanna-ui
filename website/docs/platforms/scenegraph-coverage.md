@@ -106,6 +106,42 @@ offline transfer returns an empty string and response code 404.
 `AsyncGetToString()` delivers an offline `roUrlEvent` to the attached port.
 `SetPort(invalid)` detaches it. The emulator doesn't fetch live feeds. A sample may show an empty list if it ignores errors.
 
+## Load a component library
+
+Use a trusted local library ZIP with a single provider name in the
+`sg_component_libs_provided` manifest entry. Point `ComponentLibrary.uri`
+to a `pkg:/` ZIP or map its URL with `--resources`. The preview resolves
+library script paths and manifest flags inside that package. A missing
+package sets `loadStatus` to `failed` and logs a diagnostic.
+
+For the [Roku component library example](https://github.com/rokudev/samples/tree/35f8dcb7a1e0840f950920e7a635e45542c94d01/utilities/ComponentLibrary),
+zip the library contents with the manifest at the root. Put that ZIP at
+`https/devtools.web.roku.com/SampleComponentLib.zip` inside `resources.zip`.
+Zip the contents of the [original channel](https://github.com/rokudev/samples/tree/35f8dcb7a1e0840f950920e7a635e45542c94d01/ux%20components/control/ComponentLibraryTestChannel)
+as `ComponentLibraryTestChannel.zip`, again with its manifest at the root.
+
+```bash
+npx hst preview ComponentLibraryTestChannel.zip --resources resources.zip
+```
+
+At `ready`, create `SampleComponentLib:LoadingIndicator` using the provider
+name. The loader's XML `id` only identifies the loader. The preview shows
+the gray panel, icon and buffering message. Library instances have separate
+`m` values and share the screen's `m.global`. An XML field alias follows
+the child field in both directions.
+
+We checked the same library in a separate offline host on a Roku Ultra
+4850X with OS 16.0.4. In the HD design, the loading group measured
+280 × 144 at (710, 278) in Hosanna and on the Ultra. The reference simulator
+measured 280 × 142. Browser glyphs still differ. A second host checked
+two loaders and a missing ZIP. Hosanna matched all 60 device records.
+The reference simulator skipped the first `loading` event and returned a
+qualified subtype. The Ultra returned `LoadingIndicator`.
+
+See [Check component scopes](./contribute-scenegraph.md#check-component-scopes)
+for the full type comparison. Encrypted libraries, live downloads and
+general library asset resolution remain outside these checks.
+
 ## Try the samples
 
 Use the [original Roku UX packages](https://github.com/rokudev/samples/tree/35f8dcb7a1e0840f950920e7a635e45542c94d01/ux%20components)
@@ -328,7 +364,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | ChannelStore | Missing | Browser bridge class exists. ZIP binding needed. |
 | CheckList | Tested | Check toggles and single selection. |
 | ColorFieldInterpolator | Tested | Color changes and return to the initial color. |
-| ComponentLibrary | Missing | Browser bridge class exists. ZIP binding needed. |
+| ComponentLibrary | Partial | [Local ZIPs](#load-a-component-library), provider names, load events and replacement. No live downloads. |
 | ContentNode | Tested | Children, titles and field updates. |
 | Dialog | Partial | Opening, input and dismissal. No arbitrary button layouts. |
 | DialogBase | Missing | No ZIP binding. Additional catalog entry. |

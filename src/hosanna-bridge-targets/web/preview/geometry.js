@@ -1,4 +1,5 @@
 import { WebSGCollection } from '../sg/WebSGCollection';
+import { WebSGLabel } from '../sg/WebSGLabel';
 
 function transform(view) {
   const [x, y] = view.translation;
@@ -39,6 +40,18 @@ function extent(rects, matrix) {
 // detail, and the grid's own extent already includes the reported outset.
 export function bounds(view, local = false) {
   const own = view.localBoundingRect();
+  // A component can measure its label in init or onChange before appendChild.
+  // Detached elements have zero client dimensions. Measure the rendered
+  // text and styles without moving the actual node or its children.
+  if (view instanceof WebSGLabel && view.div && !view.div.isConnected) {
+    const label = view.div.cloneNode(false);
+    label.textContent = view.div.textContent;
+    label.style.visibility = 'hidden';
+    document.body.appendChild(label);
+    own.width = label.clientWidth;
+    own.height = label.clientHeight;
+    label.remove();
+  }
   const rects = own.width || own.height ? [own] : [];
   if (!(view instanceof WebSGCollection)) {
     for (const child of view.children) {

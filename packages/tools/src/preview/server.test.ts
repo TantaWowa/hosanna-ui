@@ -40,7 +40,7 @@ it('keeps offline responses separate from package scripts and data', async () =>
     };
     const feed = strToU8('<response/>');
     writeFileSync(responses, zipSync({ 'https/test.invalid/feed.xml': feed }));
-    expect(unzipSync(previewAssets(files, responses))).toEqual({
+    expect(unzipSync(previewAssets(files, responses).assets)).toEqual({
       'feeds/list.xml': files['feeds/list.xml'],
       'https://test.invalid/feed.xml': feed,
     });

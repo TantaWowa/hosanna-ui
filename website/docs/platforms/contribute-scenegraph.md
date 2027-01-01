@@ -112,6 +112,31 @@ To reproduce a failure, inspect the launch mode and key offsets in
 `test/brs-preview/conformance/focus-cases.mjs`. Check the live
 `focusedChild` links and the next key recipient separately.
 
+### Check component scopes
+
+Use the same pinned checkout and run these commands from the repository root.
+
+```bash
+node test/brs-preview/run.mjs
+BRS_ENGINE_CHECKOUT="$reference" node --test "$suite/components.node-test.mjs"
+node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --out "$out" \
+  alias-component-scope-probe component-m-probe callfunc-result-type-probe
+```
+
+The first command checks local ZIPs, instance isolation, inherited methods
+and three screen lifetimes. The second checks the recorded scope traces
+and direct `callFunc` result types. The full replay reports gaps and exits
+nonzero when either preview differs from the device.
+
+Both previews matched all 24 HD alias records and all 18 FHD component
+`m` records. The latter uses four Right presses at the recorded prompts.
+For `callFunc` at FHD, Hosanna matched 114 of 152 rows and the pinned
+simulator matched 137. Hosanna matched all 31 direct and assigned return
+checks in each of the render and Task scopes. Check the remaining rows
+for type changes after copying or passing values, interface names, JSON
+and print formatting. See the [offline library example](./scenegraph-coverage.md#load-a-component-library)
+for a visual check.
+
 ### Check Task messages and cancellation
 
 Use the same pinned checkout. The Task tests read the app files from Git.

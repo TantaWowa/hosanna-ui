@@ -97,7 +97,7 @@ test('replay all 72 HD constructors in both Edge previews', { skip: !modules, ti
       counts[source][status] = (counts[source][status] ?? 0) + 1;
     }
     if (baseOnly.has(name)) assert.ok(['Match', 'Base'].includes(hosanna), name + ' ' + hosanna);
-    if (previous === 'Partial' || name === 'ZoomRowList') {
+    if (previous === 'Partial' || name === 'ZoomRowList' || name === 'ComponentLibrary') {
       assert.equal(hosanna, 'Match', name);
     }
   }
