@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { strToU8, zipSync } from 'fflate';
-import { SourceMapConsumer } from 'source-map';
+import { SourceMapConsumer, SourceMapGenerator } from 'source-map';
 
 // DevTools consumes the source map. A raw CDP client has to translate the
 // requested source position and apply the same ignore list itself.
@@ -123,6 +123,27 @@ end sub`;
         [0, 255, 0, 255]
       );
       assert.equal(readFileSync(path, 'utf8'), standalone);
+    });
+  });
+
+  const original = 'pkg:/source/ui/Counter.bs';
+  const sidecar = new SourceMapGenerator({ file: 'Counter.brs' });
+  sidecar.setSourceContent('Counter.bs', 'sub Main()\n    count = 42\n    print count\nend sub');
+  sidecar.addMapping({ source: 'Counter.bs', generated: { line: 3, column: 2 }, original: { line: 3, column: 4 } });
+  const counter = zipSync({
+    'source/ui/Counter.brs': strToU8('sub Main()\n  count = 42\n  print count\nend sub'),
+    'source/ui/Counter.brs.map': strToU8(sidecar.toString()),
+  });
+  await checkDebug('Counter.zip', counter, async (page, logs) => {
+    await debug(page, async (send, bind, paused) => {
+      const id = await bind(original, 3);
+      assert.ok(id);
+      logs.length = 0;
+      const hit = await paused(() => page.reload({ waitUntil: 'commit' }), original, 3, 'Main', 'count', 42);
+      assert.deepEqual(hit.hits, [id]);
+      await send('resume');
+      await Promise.all([hit.done, page.waitForLoadState('networkidle')]);
+      assert.equal(logs.at(-1), ' 42');
     });
   });
 

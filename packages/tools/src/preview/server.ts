@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createServer } from 'node:http';
@@ -42,7 +42,7 @@ function sdkSource() {
 export function previewAssets(files: Unzipped, resources?: string) {
   const data = Object.fromEntries(
     Object.entries(files).filter(
-      ([path]) => !path.endsWith('/') && !/\.(?:brs|map)$/i.test(path) && !/^components\/.*\.xml$/i.test(path)
+      ([path]) => !path.endsWith('/') && !/\.(?:brs|bs|tsx|map)$/i.test(path) && !/^components\/.*\.xml$/i.test(path)
     )
   );
   // Only explicitly supplied responses are available. No requests leave loopback.
@@ -55,7 +55,15 @@ export function previewAssets(files: Unzipped, resources?: string) {
     }
   }
   const libraries = compileLibraries(data);
-  return { assets: zipSync(data, { level: 0 }), libraries };
+  // .ts is also used for MPEG transport streams. Exclude only the TypeScript
+  // files identified as debug sources once the map has been composed.
+  function pack(sources: Iterable<string> = []) {
+    for (const url of sources) {
+      if (url.startsWith('pkg:/') && /\.ts$/i.test(url)) delete data[decodeURIComponent(url.slice(5))];
+    }
+    return zipSync(data, { level: 0 });
+  }
+  return { pack, libraries };
 }
 
 export async function previewFiles(input: string, resources?: string, debug = false) {
@@ -67,6 +75,16 @@ export async function previewFiles(input: string, resources?: string, debug = fa
     : standalone
       ? { 'source/main.brs': readFileSync(input) }
       : unzipSync(readFileSync(input));
+  // Only an explicitly selected standalone script can have a host sidecar.
+  // Nothing inside a package or map can select another local file.
+  if (standalone) {
+    const sidecar = input + '.map';
+    try {
+      if (lstatSync(sidecar, { throwIfNoEntry: false })?.isFile()) files[basename(sidecar)] = readFileSync(sidecar);
+    } catch {
+      // An unreadable or disappearing map must not prevent the selected script from running.
+    }
+  }
   const scripts = Object.entries(files)
     .filter(([path]) => /^source\/.*\.brs$/i.test(path))
     .map(([path, data]) => ({
@@ -83,7 +101,7 @@ export async function previewFiles(input: string, resources?: string, debug = fa
   const compiler = new PreviewCompiler(files.manifest && strFromU8(files.manifest), sceneGraph, sourceMap);
   const program = compiler.bind(scripts);
   const components = compileComponents(files, compiler);
-  const { assets, libraries } = previewAssets(files, resources);
+  const { pack, libraries } = previewAssets(files, resources);
   const hasUI = program.names.has('runuserinterface');
   if (!js && !hasUI && !program.names.has('main'))
     throw Error('Expected RunUserInterface or Main in source/*.brs in ' + basename(input));
@@ -131,13 +149,13 @@ ${css ? '<link rel="stylesheet" href="/app.css">' : ''}
     }),
     ['/', ['text/html', html]],
     ['/app.js', ['text/javascript', code.contents]],
-    ['/assets.zip', ['application/zip', assets]],
   ]);
   if (css) routes.set('/app.css', ['text/css', css.contents]);
   if (sourceMap) {
     const map = bundle.outputFiles.find(file => file.path.endsWith('app.js.map'));
-    if (map) routes.set('/app.js.map', ['application/json', await sourceMap.bundle(map.text)]);
+    if (map) routes.set('/app.js.map', ['application/json', await sourceMap.bundle(map.text, files)]);
   }
+  routes.set('/assets.zip', ['application/zip', pack(sourceMap?.scopes.keys())]);
   return {
     scripts: Object.keys(files).filter(k => /\.brs$/i.test(k)).length,
     functions: compiler.functions + libraries.functions,

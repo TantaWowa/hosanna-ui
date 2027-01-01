@@ -83,6 +83,27 @@ those frames intentionally, select **Show ignore-listed frames** in
 **Call Stack**. Watches evaluate JavaScript. Use the local spelling shown
 in **Scope** for type suffixes and reserved JavaScript names.
 
+### Generated BrightScript
+
+For a local debug build, keep each compiler map beside its generated file.
+For example, include `source/Main.brs.map` next to `source/Main.brs`.
+A ZIP can supply original source text in the map’s `sourcesContent` or
+as a file at the path named by the map. For standalone `Main.brs`, use
+`Main.brs.map` with embedded source text. Preview never opens a host file
+or contacts a server named by a map.
+
+Search **Sources** for the mapped `.bs`, `.ts` or `.tsx` file. For example,
+an HSC map can point to `pkg:/src/logic/SceneLogic.ts`. If a generated
+TypeScript file also has a map to a Solid component, preview follows it
+to TSX. Without that second link, the debugger shows TypeScript. A
+BrighterScript build that records only an absolute path to the original
+file keeps its BrightScript locations.
+
+Keep source files and maps in a private debug build. The regular Solid
+catalog ZIP omits compiler maps. Rebuild the code and maps together after
+edits. Preview rejects mismatched filenames and out-of-range positions,
+but a map cannot reliably identify every edit to a file of the same size.
+
 The local `/app.js.map` response includes original source text. Keep it
 private. Stop the preview server with Ctrl+C when you finish.
 
