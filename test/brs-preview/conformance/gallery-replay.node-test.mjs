@@ -341,3 +341,19 @@ test('retry transient identity and Home requests only, never a launch or journey
     assert.equal(attempts, 1);
   }
 });
+
+test(
+  'observes mapped poster requests inside the Hosanna asset bundle',
+  { skip: !paths.packages || !paths.resources || !process.env.BRS_ENGINE_MODULES, timeout: 25000 },
+  async t => {
+    const { withEdge } = await import('./gallery-edge.mjs');
+    const out = folder(t);
+    const [item] = cases(['PosterExample']);
+    const run = await withEdge(process.env.BRS_ENGINE_MODULES, driver =>
+      capture({ ...paths, out }, { ...item, target: 'hosanna' }, driver)
+    );
+    assert.deepEqual(run.gaps, []);
+    assert.deepEqual(run.requests, { hits: ['http/sdktestinglab.com/Tutorial/images/videopg.jpg'], missing: 0 });
+    assert.equal(run.status, 'captured');
+  }
+);

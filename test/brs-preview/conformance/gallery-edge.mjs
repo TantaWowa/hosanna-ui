@@ -30,8 +30,9 @@ async function watchLookups(page, origin, paths, run) {
   const url = origin + '/app.js';
   const response = await page.request.get(url);
   const lines = (await response.text()).split('\n');
-  const expression = 'zip[resolve(p)]';
-  const lineNumber = lines.findIndex(line => line.includes('const bytes = (p) => ' + expression));
+  // packageAssets checks mapped HTTP URLs here, before reading the blob.
+  const expression = 'Object.hasOwn(zip, uri)';
+  const lineNumber = lines.findIndex(line => line.includes(expression));
   if (lineNumber < 0) {
     run.gaps.push('Fixture lookup logpoint unavailable');
     return;
@@ -41,10 +42,7 @@ async function watchLookups(page, origin, paths, run) {
     url,
     lineNumber,
     columnNumber: lines[lineNumber].indexOf(expression),
-    condition:
-      'typeof p==="string" && /^https?:/.test(p) && (console.debug("GalleryRequest", ' +
-      JSON.stringify(urls) +
-      '.indexOf(p)), false)',
+    condition: '(console.debug("GalleryRequest", ' + JSON.stringify(urls) + '.indexOf(uri)), false)',
   });
 }
 
