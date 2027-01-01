@@ -19,7 +19,7 @@ function failure(status, message) {
   return Object.assign(new Error(message), { status });
 }
 
-export async function serveEngine(modules, zip, { width, height }) {
+export async function serveEngine(modules, zip, { width, height, displayHeight = height }) {
   const file = (pkg, path) => readFileSync(join(modules, pkg, path));
   for (const [name, version] of [
     ['brs-engine', engineVersion],
@@ -37,7 +37,7 @@ export async function serveEngine(modules, zip, { width, height }) {
           if (event === 'error') console.error(String(data));
           if (event === 'started' || event === 'closed') document.body.dataset.engine = event;
         });
-        await brs.initialize({displayMode:'${height}p',
+        await brs.initialize({displayMode:'${displayHeight}p',
           extensions: new Map([[brs.SupportedExtension.SceneGraph, '/brs-sg.js']])}, {debugToConsole:true});
         brs.redraw(true, ${width}, ${height}, 1);
         brs.execute('probe.zip', await (await fetch('/probe.zip')).arrayBuffer(),

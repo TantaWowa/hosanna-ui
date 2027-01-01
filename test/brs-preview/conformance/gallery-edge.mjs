@@ -3,7 +3,7 @@ import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { unzipSync } from 'fflate';
-import { dimensions, journey, recordLine, videoMetadata } from './gallery-capture.mjs';
+import { digest, dimensions, journey, recordLine, videoMetadata } from './gallery-capture.mjs';
 import { mime } from './gallery-controls.mjs';
 import { engineVersion, sceneGraphVersion } from './probes.mjs';
 import { press, secureInput, serveEngine } from './simulators.mjs';
@@ -99,13 +99,49 @@ function observeConsole(page, run, paths, now) {
   });
 }
 
+export function engineDisplay({ mode, scene, canvas }, expected) {
+  const sceneResolution = scene.join('x');
+  const canvasResolution = canvas.join('x');
+  const gaps = [];
+  if (mode !== '1080p') gaps.push('Display mode mismatch');
+  if (sceneResolution !== expected) gaps.push('Scene resolution mismatch');
+  if (canvasResolution !== expected) gaps.push('Canvas resolution mismatch');
+  return { profile: { displayMode: mode, sceneResolution, canvasResolution }, gaps };
+}
+
+// Starting the reference engine can reset the presentation canvas to HD.
+// Request a fresh native redraw only when its actual buffer is already FHD.
+// Never scale an HD-only buffer to supply a missing FHD result.
+async function presentNativeFrame(page, viewport) {
+  try {
+    await page.waitForFunction(
+      ({ width, height }) => {
+        if (document.body.dataset.engine !== 'started') return false;
+        const buffer = brs.getDisplayBuffer();
+        return buffer?.width === width && buffer.height === height;
+      },
+      viewport,
+      { timeout: 3600 }
+    );
+    await page.evaluate(({ width, height }) => brs.redraw(true, width, height, 1), viewport);
+  } catch (error) {
+    // The actual buffer, canvas and display are checked on every observation.
+    if (error.name !== 'TimeoutError') throw error;
+  }
+}
+
 async function edgeCapture(browser, modules, signal, input, folder, run) {
   const engine = run.target === 'engine';
   const viewport = dimensions(run.resolution);
   run.browser = browser.version();
-  run.displayResolution = viewport.width + 'x' + viewport.height;
+  // Match the physical Ultra and Hosanna's GetUIResolution even when
+  // the channel uses a 720p design buffer. The viewport follows the scene.
+  run.displayResolution = '1920x1080';
+  run.viewport = viewport.width + 'x' + viewport.height;
   if (engine) Object.assign(run, { engineVersion, sceneGraphVersion });
-  const server = engine ? await serveEngine(modules, input.zip, viewport) : await preview(input, folder);
+  const server = engine
+    ? await serveEngine(modules, input.zip, { ...viewport, displayHeight: 1080 })
+    : await preview(input, folder);
   let context, page, video;
   try {
     const origin = 'http://127.0.0.1:' + server.address().port;
@@ -126,24 +162,33 @@ async function edgeCapture(browser, modules, signal, input, folder, run) {
     observeConsole(page, run, paths, now);
     await page.goto(origin + '/', { waitUntil: 'domcontentloaded', timeout: 10000 });
     run.loadedMs = now();
+    if (engine && run.resolution === 'fhd') await presentNativeFrame(page, viewport);
     const active = async () => {
       if (page.url() !== origin + '/') return false;
       if (engine) {
-        const canvas = await page.evaluate(() => {
+        const display = await page.evaluate(() => {
           const element = document.querySelector('#display');
           if (document.body.dataset.engine !== 'started' || !element) return;
-          return element.width + 'x' + element.height;
+          const buffer = brs.getDisplayBuffer();
+          if (!buffer) return;
+          return {
+            mode: brs.getDisplayMode(),
+            scene: [buffer.width, buffer.height],
+            canvas: [element.width, element.height],
+          };
         });
-        run.canvasResolution = canvas;
-        if (canvas && canvas !== run.displayResolution) run.gaps.push('Canvas resolution mismatch');
-        return Boolean(canvas);
+        if (!display) return false;
+        const { profile, gaps } = engineDisplay(display, run.viewport);
+        Object.assign(run, profile);
+        run.gaps.push(...gaps);
+        return true;
       }
       const stage = await page.evaluate(() => {
         const element = document.querySelector('body > div');
         if (!element || getComputedStyle(element).opacity !== '1') return;
         return element.offsetWidth + 'x' + element.offsetHeight;
       });
-      if (stage && stage !== run.displayResolution) run.gaps.push('Scene resolution mismatch');
+      if (stage && stage !== run.viewport) run.gaps.push('Scene resolution mismatch');
       run.sceneResolution = stage;
       return Boolean(stage);
     };
@@ -161,6 +206,11 @@ async function edgeCapture(browser, modules, signal, input, folder, run) {
     if (!engine && (await page.locator('#brs-error:visible').count())) {
       run.failure ??= 'error';
       run.errors.push('BrightScript error overlay');
+    }
+    if (run.failure && !run.frames.length) {
+      const file = 'diagnostic.png';
+      const image = await page.screenshot({ path: join(folder, file) });
+      run.diagnostic = { file, sha: digest(image) };
     }
   } finally {
     try {

@@ -65,7 +65,7 @@ export function readCapture(root, item) {
     assert.equal(run.engineVersion, engineVersion);
     assert.equal(run.sceneGraphVersion, sceneGraphVersion);
   }
-  for (const asset of [...run.frames, ...(run.video ? [run.video] : [])]) {
+  for (const asset of [...run.frames, run.video, run.diagnostic].filter(Boolean)) {
     verifiedFile(localPath(folder, asset.file), asset.sha);
   }
   return run;

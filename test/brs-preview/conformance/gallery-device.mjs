@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
-import { unlinkSync, writeFileSync } from 'node:fs';
+import { rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createConnection } from 'node:net';
 import { basename, join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -26,7 +26,11 @@ function consoleStream(socket, run, now) {
 }
 
 async function observe(host, signal, record, options, run, title) {
-  const request = path => ecp(host, path, signal);
+  const request = path => {
+    run.phase = path;
+    return ecp(host, path, signal);
+  };
+  run.phase = 'console connection';
   const socket = createConnection({ host, port: 8085, signal }).setEncoding('utf8');
   socket.on('error', () => {});
   let recording;
@@ -57,6 +61,7 @@ async function observe(host, signal, record, options, run, title) {
     try {
       if (run.recordMotion) {
         run.recordRequestedMs = now();
+        run.phase = 'HDMI start';
         record('start');
         recording = true;
         run.recordReadyMs = now();
@@ -66,13 +71,19 @@ async function observe(host, signal, record, options, run, title) {
         signal,
         active,
         press: key => request('keypress/' + key),
-        screenshot: async i => basename(await rokuDeploy.takeScreenshot({ ...options, outFile: 'frame-' + i })),
+        screenshot: async i => {
+          run.phase = 'screenshot ' + i;
+          return basename(await rokuDeploy.takeScreenshot({ ...options, outFile: 'frame-' + i }));
+        },
       });
       if (socket.destroyed) run.gaps.push('Console disconnected');
     } finally {
       if (recording) {
         run.recordStopMs = now();
+        const phase = run.phase;
+        run.phase = 'HDMI stop';
         const result = record('stop');
+        run.phase = phase;
         const id = result.capture?.id ?? result.video?.id ?? result.recording?.captureId ?? result.id;
         if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{5,160}$/.test(id)) throw Error('Missing capture ID');
         recording = id;
@@ -134,20 +145,29 @@ export async function captureDevice(input, folder, run) {
       return await (control ? withControl(host, signal, input, run.requests, launch) : launch(input));
     } catch {
       signal.throwIfAborted();
-      throw Error(run.installed ? 'Roku capture failed' : 'Roku sideload or fixture setup failed');
+      const phase = run.phase ?? 'sideload or fixture setup';
+      throw Error('Roku ' + run.id + ' failed at ' + phase);
     }
   });
+  delete run.phase;
   Object.assign(run, profile, { homeAndRelease: true });
   if (videoId) {
+    downloadVideo(videoId, folder);
+    run.video = videoMetadata(folder, 'hdmi.mp4');
+  }
+}
+
+// A remote Deck may finish publishing just after stop. Retry only the
+// transfer of this exact capture after cleanup, never a new recording.
+export function downloadVideo(id, folder, transfer = execFileSync) {
+  const file = join(folder, 'hdmi.mp4');
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const name = 'hdmi.mp4';
-      execFileSync('devdeck', ['download', videoId, '--output', join(folder, name), '--deck', 'ms'], {
-        stdio: 'ignore',
-        timeout: 50000,
-      });
-      run.video = videoMetadata(folder, name);
+      transfer('devdeck', ['download', id, '--output', file, '--deck', 'ms'], { stdio: 'ignore', timeout: 50000 });
+      return;
     } catch {
-      throw Error('Unable to download or inspect Device Deck video');
+      rmSync(file, { force: true });
     }
   }
+  throw Error('Unable to download Device Deck recording');
 }

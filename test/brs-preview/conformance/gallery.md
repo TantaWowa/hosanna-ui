@@ -130,3 +130,99 @@ another or turn a missing variant into a pass.
   unsupported, unmeasured and inapplicable separately. Combined parity
   requires **every applicable** visual and behavioral check in every
   required mode. A working launch or a control result cannot count.
+
+## Capture matching journeys
+
+Build the local preview server and install the two pinned test dependencies
+using [Replay in Microsoft Edge](README.md#replay-in-microsoft-edge). Install
+`ffprobe` on PATH for recording checks. Set the three gallery variables above
+and `BRS_ENGINE_MODULES` to the external `node_modules` directory containing
+`brs-engine@2.7.4` and `brs-scenegraph@0.7.4`. Run from a clean, built
+revision. Keep the capture directory private, outside any Git checkout.
+
+```sh
+suite=test/brs-preview/conformance
+evidence=$(mktemp -d)
+capture_gallery() {
+  node "$suite/gallery-replay.mjs" --out "$evidence" \
+    --checkout "$ROKU_SAMPLES_CHECKOUT" --packages "$ROKU_GALLERY_ZIPS" \
+    --resources "$ROKU_GALLERY_RESOURCES" "$@"
+}
+capture_gallery --source edge --modules "$BRS_ENGINE_MODULES" FloatingFocusWrap
+capture_gallery --source edge --modules "$BRS_ENGINE_MODULES"
+```
+
+The first command selects one example. The second covers all 65 requested
+resolution cases across 64 examples, including the first result. Each
+session uses a fresh browser context on a disposable loopback origin. The
+two Edge processes use the login home. Both block outgoing network access.
+The reference receives only exact fixture responses. Hosanna reads those
+bytes from its normal preview asset bundle. A non-pausing Edge logpoint
+counts those lookups. If that binding changes, check the recorded gaps.
+
+### Collect device evidence
+
+Follow [Device Deck setup](refresh.md#capture). These commands replace the
+developer channel. Each run takes its own exclusive lease on a physical
+non-CI Roku on `ms`, confirms its identity, then sends Home and confirms
+release on exit. Supply no device address. The script checks the active
+developer channel and title before keys and around screenshots. The lab
+needs HDMI recording for timed journeys. Leave display settings unchanged.
+The test profile is a 1080p UI on Roku Ultra. Both simulators expose
+that display profile even to a 720p app. The viewport follows the scene.
+The command records still dimensions and device UI resolution separately.
+For the reference it checks both the app's display buffer and the visible
+canvas, redrawing native FHD content after startup if required. A requested
+mode that the app does not enter stays unmatched.
+
+```sh
+capture_gallery --source device
+```
+
+The 15 external originals have an explicit unmeasured device result. For
+supplemental comparisons only, run the following in this order.
+
+```sh
+capture_gallery --source device --control
+capture_gallery --source edge --control --modules "$BRS_ENGINE_MODULES"
+```
+
+The hardware control substitutes only the reviewed URL prefixes in the
+package and its nested feeds. A temporary fixture server accepts only the
+leased Roku and exact fixture paths on its private network. The Edge pair
+rebuilds that same control and response bundle locally and checks both
+hashes against the device run. Keep the private `endpoint` file with the
+local evidence, never in shared reports. No control fills a missing original.
+
+### Inspect or resume
+
+```sh
+node "$suite/gallery-replay.mjs" --source report --out "$evidence" > "$evidence/index.json"
+node --test "$suite"/gallery*.node-test.mjs
+```
+
+The index retains all 64 rows even during an interrupted refresh. Follow
+each relative `report` path to its `run.json`. Frame and video filenames
+are relative to that report. Inspect `commands` (actual send and return
+times), `frames` (request and receipt times, dimensions, blank flags and
+digests), ordered `events`, resource hits, errors and gaps. Times use
+milliseconds since that target's launch, with `originMs` marking the
+scheduled first still. Device keypress acknowledgements do not establish
+the instant of physical release. Match transitions using actual input
+skew and one shared visible event. Record unavailable callbacks as
+unmeasured. Never infer them from a focus highlight.
+
+`captured` means the expected observations were collected. It says nothing
+about parity. Inspect `partial`, `blank`, `unsupported`, `error` and
+`unmeasured` separately. A capture can include both blank and nonblank
+frames. Review the named foreground even if the whole image is nonblank.
+An error panel, splash, wrong resolution or stale content cannot establish
+a match.
+
+Repeat the same command to verify saved digests and resume missing cases.
+A normal interrupt closes active sessions, drops only the unfinished case
+and preserves all complete reports. If a crash left a `.lock` directory,
+check the process and lease before moving that directory aside. Use a fresh
+directory for a different build or deliberate recapture. Never publish
+raw reports, endpoint files, originals or unreviewed footage. Link only
+reviewed, privacy-checked stills and comparison video.

@@ -202,3 +202,39 @@ test('treats a missing required video or unresolved fixture as incomplete eviden
   assert.equal(await classify(run, out), 'partial');
   assert.deepEqual(run.gaps, ['No mapped resource observed', 'Missing recording']);
 });
+
+test('keeps an HD backing buffer unmeasured even inside an FHD viewport', async () => {
+  const { engineDisplay } = await import('./gallery-edge.mjs');
+  const read = (mode, sceneWidth, canvasWidth) =>
+    engineDisplay(
+      { mode, scene: [sceneWidth, (sceneWidth * 9) / 16], canvas: [canvasWidth, (canvasWidth * 9) / 16] },
+      '1920x1080'
+    );
+  assert.deepEqual(read('1080p', 1920, 1920).gaps, []);
+  assert.deepEqual(read('1080p', 1280, 1920).gaps, ['Scene resolution mismatch']);
+  assert.deepEqual(read('1080p', 1920, 1280).gaps, ['Canvas resolution mismatch']);
+  assert.deepEqual(read('720p', 1920, 1920).gaps, ['Display mode mismatch']);
+});
+
+test('retains the Ultra 1080p device profile for HD scene buffers', async () => {
+  const { engineDisplay } = await import('./gallery-edge.mjs');
+  const profile = { mode: '1080p', scene: [1280, 720], canvas: [1280, 720] };
+  assert.deepEqual(engineDisplay(profile, '1280x720').gaps, []);
+  assert.deepEqual(engineDisplay({ ...profile, mode: '720p' }, '1280x720').gaps, ['Display mode mismatch']);
+});
+
+test('transient Deck transfer retries the same completed video without a new lease', async t => {
+  const { downloadVideo } = await import('./gallery-device.mjs');
+  const destination = folder(t),
+    attempts = [];
+  const deliver = (_command, args) => {
+    attempts.push(args);
+    writeFileSync(args[3], 'incomplete');
+    if (attempts.length === 1) throw Error('transient');
+    writeFileSync(args[3], 'complete');
+  };
+  downloadVideo('video-id', destination, deliver);
+  assert.equal(attempts.length, 2);
+  assert.deepEqual(attempts[1], attempts[0]);
+  assert.equal(readFileSync(join(destination, 'hdmi.mp4'), 'utf8'), 'complete');
+});

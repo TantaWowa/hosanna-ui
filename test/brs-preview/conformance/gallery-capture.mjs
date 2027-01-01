@@ -20,7 +20,7 @@ export function recordLine(run, line, ms) {
   )
     return;
   if (
-    !/^(?:inside |leaving init|in [a-z]|start(?:ing)? (?:of |init)|finished init|mslb|current|currtarget|focu|scroll|moving|item|label|row|col |child|currItemIndex|\+\+\+|--- child|right |left |down |up |active |target|setup |on[a-z]+|width|height|\d+ :|got up|yellow lbr|animating |gotContent|(?:not )?all content|contentupdate|updating content|root content|data model|-- selected item|(?:after )?setting (?:the focus|list))/i.test(
+    !/^(?:inside |leaving init|in [a-z]|thelist focusedchildchanged|tlist.*(?:lbr|is :|focusedchildchanged)|new translations|button pressed|screen closed|invalid readertask|start(?:ing)? (?:of |init)|finished init|mslb|current|currtarget|focu|scroll|moving|item|label|row|col |child|currItemIndex|\+\+\+|--- child|right |left |down |up |active |target|setup |on[a-z]+|width|height|\d+ :|got up|yellow lbr|animating |gotContent|(?:not )?all content|contentupdate|updating content|root content|data model|-- selected item|(?:after )?setting (?:the focus|list))/i.test(
       line
     )
   )
@@ -97,6 +97,7 @@ export async function classify(run, folder) {
     if (run.target === 'device') run.sceneResolution = width + 'x' + height;
     if (width !== target.width || height !== target.height) run.gaps.push('Frame resolution mismatch');
   }
+  if (run.displayResolution && run.displayResolution !== '1920x1080') run.gaps.push('Display mode mismatch');
   if (run.commands.some(c => Math.abs(c.skewMs) > tolerances.maxKeySkewMs))
     run.gaps.push('Key timing outside tolerance');
   if (run.frames.some(c => Math.abs(c.skewMs) > tolerances.maxTimingDeltaMs)) run.gaps.push('Late checkpoint');
@@ -112,7 +113,8 @@ export async function classify(run, folder) {
   if (run.video && !(run.video.fps >= tolerances.minVideoFps)) run.gaps.push('Low video frame rate');
   run.gaps = [...new Set(run.gaps)];
   if (run.failure) return run.failure;
-  if (!run.frames.length) return 'unmeasured';
+  if (!run.frames.length || run.gaps.some(reason => /resolution mismatch|Display mode mismatch/.test(reason)))
+    return 'unmeasured';
   if (run.frames.every(frame => frame.blank)) return 'blank';
   return run.gaps.length || run.frames.length !== run.checkpoints.length ? 'partial' : 'captured';
 }
