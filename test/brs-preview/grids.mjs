@@ -254,6 +254,7 @@ async function checkReturn(sceneCheck, kind) {
     `sub init()
        m.list = m.top.findNode("list")
        m.global.addField("first", "node", false)
+       m.global.addField("distant", "node", false)
        data = createObject("roSGNode", "ContentNode")
        for i = 0 to 63
          data.appendChild(entry(i.toStr()))
@@ -288,6 +289,12 @@ async function checkReturn(sceneCheck, kind) {
          ${jump(0)}
          if not cell.itemHasFocus or cell.index <> 0 or cell.rowIndex <> ${rows ? 0 : -1} then throw "wrong cell"
        else if key = "fastforward"
+         ${jump(27)}
+         ${jump(30)}
+         ${jump(31)}
+         ${jump(21)}
+         ${jump(24)}
+         if not m.global.distant.itemHasFocus then throw "lost distant focus"
          for i = 1 to 31
            ${jump('i')}
          end for
@@ -321,14 +328,16 @@ async function checkReturn(sceneCheck, kind) {
         ...(rows ? ['rowItemFocused=[25,0]', 'rowItemSelected=[25,0]'] : []),
         'itemSelected=' + 25 * cols,
         'replaced',
-        ...(rows ? ['rowItemFocused=[0,0]'] : ['itemUnfocused=' + 25 * cols, 'itemFocused=0']),
+        ...(rows
+          ? ['rowItemFocused=[0,0]', 'replacement focused']
+          : ['itemUnfocused=' + 25 * cols, 'replacement focused', 'itemFocused=0']),
       ]);
       assert.deepEqual(
         logs.filter(line => line.startsWith('bind ')),
         ['bind 0 ' + !rows, 'bind replacement false']
       );
-      // Visit enough pages to evict and reuse the first item, then return
-      // through the restored lazy slot. The pool must stay bounded.
+      // Revisit the distant item under pressure. Then visit enough pages
+      // to evict the first item and return through its restored lazy slot.
       await page.keyboard.press('PageDown');
       const names = page.locator('#list [id="name"]');
       assert.ok((await names.count()) <= cols * 3 * 5);
@@ -343,7 +352,7 @@ async function checkReturn(sceneCheck, kind) {
           <interface>
             <field id="index" type="integer" value="-1"/>
             <field id="rowIndex" type="integer" value="-1"/>
-            <field id="itemHasFocus" type="boolean"/>
+            <field id="itemHasFocus" type="boolean" onChange="focus"/>
             <field id="itemContent" type="node" onChange="bind"/>
           </interface>
           <children><Label id="name"/></children>
@@ -351,10 +360,16 @@ async function checkReturn(sceneCheck, kind) {
             sub init()
               m.binds = 0
             end sub
+            sub focus()
+              if m.top.itemHasFocus and m.top.itemContent <> invalid
+                if m.top.itemContent.title = "replacement" then print "order replacement focused"
+              end if
+            end sub
             sub bind()
               m.binds++
               title = m.top.itemContent.title
               if title = "0" then m.global.first = m.top
+              if title = "${24 * cols}" and m.global.distant = invalid then m.global.distant = m.top
               if m.top.isSameNode(m.global.first) then print "bind " + title + " " + m.top.itemHasFocus.toStr()
               m.top.findNode("name").text = title + ":" + m.binds.toStr()
             end sub

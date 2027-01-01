@@ -89,7 +89,7 @@ export class WebSGCollection extends WebSGGroup {
   onPanelResize?: () => void;
   private displayed = new Map<WebSGGroup, CollectionCell>();
   private headings = new Set<WebSGGroup>();
-  private readonly realized = new Map<CollectionCell, () => void>();
+  private readonly realized = new Map<CollectionCell, { reset(): void; visited: boolean }>();
   private windowSize = 0;
   private pendingContent = false;
 
@@ -689,24 +689,32 @@ export class WebSGCollection extends WebSGGroup {
     return this.windowSize > 0 && this.realized.size >= 5 * this.windowSize;
   }
 
-  // The oldest hidden XML component can serve a new slot. Restore its old
-  // lazy factory first so a return never paints the other item's content.
-  private realize(r: number, c: number, slot: CellFactory, active: boolean) {
-    const row = this.rows[r];
-    let recycled;
-    if (this.cacheFull) {
-      for (const [cell, reset] of this.realized) {
-        if (cell.view.visible || this.displayed.has(cell.view)) continue;
-        reset();
-        this.realized.delete(cell);
-        if (this.rowCells.delete(cell)) cell.focus(false, false);
-        recycled = cell.view;
+  // Keep the jump target and prefer recycling items that never received
+  // focus. If every hidden item has been visited, reuse the oldest one.
+  private recycle() {
+    const target = this.rows[this.current]?.cells[this.columns[this.current]];
+    let candidate: CollectionCell | undefined;
+    for (const [cell, entry] of this.realized) {
+      if (cell === target || cell.view.visible || this.displayed.has(cell.view)) continue;
+      if (!entry.visited) {
+        candidate = cell;
         break;
       }
+      candidate ??= cell;
     }
+    if (!candidate) return;
+    this.realized.get(candidate)!.reset();
+    this.realized.delete(candidate);
+    if (this.rowCells.delete(candidate)) candidate.focus(false, false);
+    return candidate.view;
+  }
+
+  private realize(r: number, c: number, slot: CellFactory, active: boolean) {
+    const row = this.rows[r];
+    const recycled = this.cacheFull ? this.recycle() : undefined;
     const cell = slot(this.layout.tracks[r].size(c), this.layout.itemHeight(r), active, recycled);
     row.cells[c] = cell;
-    if (this.customCells) this.realized.set(cell, () => (row.cells[c] = slot));
+    if (this.customCells) this.realized.set(cell, { reset: () => (row.cells[c] = slot), visited: false });
     return cell;
   }
 
@@ -814,13 +822,14 @@ export class WebSGCollection extends WebSGGroup {
         this.displayed.set(cell.view, cell);
         const [oldX, oldY] = cell.view.translation;
         if (oldX !== x || oldY !== y) cell.view.translation = [x, y];
-        if (!cell.view.visible) {
-          const reset = this.realized.get(cell);
-          if (reset) {
+        if (active || !cell.view.visible) {
+          const entry = this.realized.get(cell);
+          if (entry && active) entry.visited = true;
+          if (entry && !cell.view.visible) {
             this.realized.delete(cell);
-            this.realized.set(cell, reset);
+            this.realized.set(cell, entry);
           }
-          cell.view.visible = true;
+          if (!cell.view.visible) cell.view.visible = true;
         }
         if (cell.view.div) {
           const z = active || this.isList ? '1' : '';
