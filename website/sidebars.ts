@@ -30,6 +30,7 @@ const sidebars: SidebarsConfig = {
       'roku-hermes',
       'platforms/platforms-roku-simulator-runtime',
       'platforms/platforms-scenegraph-coverage',
+      'platforms/platforms-scenegraph-scenarios',
       'platforms/platforms-contribute-scenegraph',
       'platforms/platforms-roku',
       'platforms/platforms-web',

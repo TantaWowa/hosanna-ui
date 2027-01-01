@@ -175,20 +175,23 @@ Resizing the browser scales the stage and preserves scene coordinates.
 
 The [shared checks](./contribute-scenegraph.md#replay-a-probe) ran on
 January 1, 2027 in Microsoft Edge with Hosanna and brs-engine 2.7.4
-plus brs-scenegraph 0.7.4. Both previews used the same unchanged packages
-from [Lv Cabral’s probes](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes).
+plus brs-scenegraph 0.7.4. Both previews used the same packages. We
+built the [constructor probes](./scenegraph-scenarios.md#constructor-packages)
+and ran the other checks unchanged from [Lv Cabral’s probes](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes).
 The recorded device behavior takes precedence when the two previews disagree.
 
 ### Tested at launch
 
-The fractions count ordered log entries matching Roku, except for the last
-row, which measures six blue bars on page 1. The scene size describes the
-browser run. The recorded resolution is unknown for the observer, subtype,
-child and field checks. Most traces came from an Express 4K+. The subtype
+The first row compares construction for a fixed set of 72 names. It includes
+one unmeasured case in both denominators. Other rows count ordered log
+entries matching Roku, except for the last row, which measures six blue bars
+on page 1. The scene size describes the browser run. The recorded
+resolution is unknown for the observer, subtype, child and field checks. Most traces came from an Express 4K+. The subtype
 trace came from a 3930X.
 
 | Probe | Scene | Roku OS | Hosanna | brs-engine |
 | --- | --- | --- | ---: | ---: |
+| [Tracked constructors](./scenegraph-scenarios.md#constructor-results) | HD | 16.0.4 | 29 matches + 14 base / 72 | 39/72 |
 | [Focus return](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/setfocus-return-probe) | HD | 16.0 | 13/13 | 12/13 |
 | [Focus chain](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/focus-flag-probe) | HD | 16.0 | 20/20 | 11/20 |
 | [Observer changes](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/observer-dispatch-mutation-probe) | HD | 16.1 | 16/16 | 16/16 |
@@ -303,7 +306,9 @@ The keyboard definition file is a resource. Use browser Find to locate a class.
 
 - **Tested** means the named behavior was observed in an Edge example or contract.
 - **Partial** means the binding has a significant known restriction, even when the example works.
-- **Missing** means raw BrightScript cannot create this type in the preview.
+- **Missing** means the preview lacks a dedicated binding. Some types
+  still construct with [base behavior](./scenegraph-scenarios.md#constructor-results)
+  and a warning.
 - **Base** describes inherited behavior. These rows do not imply standalone construction.
 
 Most inventory checks used HD. Validate device timing, fonts,

@@ -70,6 +70,31 @@ Expect the page 1 event and six matching bars in each preview. Replace
 `observer-dispatch-mutation-probe` to check callbacks. The command exits
 zero only when every selected comparison passes.
 
+### Compare the 72 nodes
+
+Use the same Edge setup and module directory. No Roku or sample checkout
+is needed for this constructor check.
+
+```bash
+BRS_ENGINE_MODULES="$engine_modules" \
+  node --test --test-reporter=tap "$suite/constructors.node-test.mjs"
+```
+
+Compare the rows starting with `# |` against the
+[recorded results](./scenegraph-scenarios.md#constructor-results).
+Check the node, its original classification, the input and both preview
+results. A base warning means only the ancestry matched. To report an
+improvement, keep the original 72 names and record the tested commit.
+Leave `ChannelStore` in simulation only.
+
+For a visual change, [package the original sample](#reproduce-the-gap)
+and use the same ZIP in both previews. Repeat the
+[listed inputs](./scenegraph-scenarios.md#sample-results) at HD.
+For the two focus sequences use 90 ms presses, 1.2 seconds apart.
+Capture the initial frame, intermediate frames and each settled state.
+Check the callback log separately. On a physical device, follow the
+[reservation and release instructions](#refresh-a-local-reference).
+
 ### Check focus during input
 
 Use the same checkout and module directory. These tests create disposable
