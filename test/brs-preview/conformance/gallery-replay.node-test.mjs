@@ -1,0 +1,359 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { unzipSync, zipSync } from 'fflate';
+import sharp from 'sharp';
+import { assertOriginalCapture } from './gallery.mjs';
+import { classify, journey, recordLine } from './gallery-capture.mjs';
+import { makeControl } from './gallery-controls.mjs';
+import { capture, cases, readCapture, report } from './gallery-replay.mjs';
+
+function folder(t) {
+  const path = mkdtempSync(join(tmpdir(), 'sg-capture-'));
+  t.after(() => rmSync(path, { recursive: true, force: true }));
+  return path;
+}
+const paths = {
+  checkout: process.env.ROKU_SAMPLES_CHECKOUT,
+  packages: process.env.ROKU_GALLERY_ZIPS,
+  resources: process.env.ROKU_GALLERY_RESOURCES,
+  launch: {},
+  firstCheckpointMs: 4950,
+  head: 'test',
+};
+
+test('keeps 64 gallery rows, both resolution cases and missing targets separate from controls', t => {
+  assert.equal(cases().length, 65);
+  assert.equal(cases([], true).length, 15);
+  assert.throws(() => cases(['ButtonExample'], true));
+  assert.throws(() => cases(['../elsewhere']));
+  for (const item of cases()) assertOriginalCapture(item);
+  for (const item of cases([], true)) assert.throws(() => assertOriginalCapture(item));
+  const { rows } = report(folder(t));
+  assert.equal(rows.length, 64);
+  assert.equal(rows.find(r => r.id === 'RectangleExample').original.length, 2);
+  assert.equal(rows.flatMap(r => r.controls).length, 15);
+  assert.deepEqual(
+    Object.values(rows[0].original[0].results).map(r => r.status),
+    Array(3).fill('unmeasured')
+  );
+});
+
+test('sends keys once at absolute times and never presses Wait or continues past app exit', async () => {
+  for (const id of ['DialogExample', 'ProgressDialogExample', 'KeyboardExample']) {
+    const [item] = cases([id]);
+    const run = { ...item, frames: [], commands: [], gaps: [], events: [], firstCheckpointMs: 4950 };
+    let current = 1700;
+    const actual = [];
+    await journey(run, {
+      now: () => current,
+      signal: new AbortController().signal,
+      active: () => id !== 'KeyboardExample' || run.frames.length < 2,
+      sleep: ms => {
+        current += ms;
+      },
+      press: key => {
+        actual.push([key, current]);
+        current += 75;
+      },
+      screenshot: i => {
+        current += 1060;
+        return 'frame-' + i + '.png';
+      },
+    });
+    const expected = id === 'KeyboardExample' ? item.checkpoints.slice(0, 2) : item.checkpoints;
+    assert.deepEqual(
+      actual,
+      expected.filter(p => p.type === 'press').map(p => [p.key, 4950 + p.pressAtMs])
+    );
+    assert.deepEqual(
+      run.frames.map(f => f.requested),
+      expected.map(p => 4950 + p.atMs)
+    );
+    assert.equal(Boolean(run.gaps.length), id === 'KeyboardExample');
+  }
+});
+
+test('classifies absent, blank, stale, unsupported and error observations without inventing a pass', async t => {
+  const out = folder(t);
+  const run = { resolution: 'hd', commands: [], checkpoints: [{}], frames: [], events: [], requests: {}, gaps: [] };
+  assert.equal(await classify(run, out), 'unmeasured');
+  await sharp({ create: { width: 1280, height: 720, channels: 3, background: '#0f0f0f' } })
+    .png()
+    .toFile(join(out, 'frame.png'));
+  run.frames.push({ file: 'frame.png', skewMs: 0 });
+  assert.equal(await classify(run, out), 'blank');
+  await sharp({ create: { width: 1280, height: 720, channels: 3, background: 'black' } })
+    .composite([{ input: { create: { width: 100, height: 100, channels: 3, background: 'red' } } }])
+    .png()
+    .toFile(join(out, 'frame.png'));
+  assert.equal(await classify(run, out), 'captured');
+  run.commands.push({ skewMs: -101 });
+  assert.equal(await classify(run, out), 'partial');
+  assert.match(run.gaps[0], /timing/);
+  for (const failure of ['unsupported', 'error']) assert.equal(await classify({ ...run, failure }, out), failure);
+});
+
+test('records only reviewed application messages in order', () => {
+  const run = { events: [] };
+  recordLine(run, 'Inside Init', 1);
+  recordLine(run, 'in pkg:/source/main.brs', 2);
+  recordLine(run, 'item serial=private', 3);
+  recordLine(run, 'itemFocused changed to: 1', 4);
+  recordLine(run, 'itemFocused changed to: 1', 5);
+  recordLine(run, 'x: -0.5', 6);
+  recordLine(run, 'y: 12', 7);
+  recordLine(run, 'x: unrelated', 8);
+  assert.deepEqual(
+    run.events.map(e => e.ms),
+    [1, 4, 5, 6, 7]
+  );
+});
+
+test('control rewrites nested feeds and known resources only and preserves input bytes', () => {
+  const url = 'http://192.168.1.1:55555/offline-00112233445566778899/';
+  const bytes = text => Buffer.from(text);
+  const zip = zipSync({ 'source/main.brs': bytes('url="http://fixture.example/feed.xml"') });
+  const fixture = zipSync({
+    'http/fixture.example/feed.xml': bytes('<img src="http://fixture.example/photo.png"/>'),
+    'http/fixture.example/photo.png': bytes('pixel'),
+  });
+  const control = makeControl(zip, fixture, url);
+  assert.deepEqual(control.edits, ['source/main.brs']);
+  assert.ok(Buffer.from(unzipSync(control.zip)['source/main.brs']).toString().includes(url));
+  assert.ok(Buffer.from(control.files['http/fixture.example/feed.xml']).toString().includes(url));
+  assert.deepEqual(makeControl(zip, fixture, url).zip, control.zip);
+  assert.notDeepEqual(zip, control.zip);
+  assert.throws(() => makeControl(zip, fixture, 'http://public.example/'), /endpoint/);
+  assert.throws(() => makeControl(zip, zipSync({ 'http/unknown.example/feed.xml': bytes('') }), url), /Unmapped/);
+});
+
+test(
+  'interrupt and resume skip completed work, preserve staged ownership and detect evidence drift',
+  { skip: !paths.packages || !paths.resources },
+  async t => {
+    const options = { ...paths, out: folder(t) };
+    const item = { ...cases(['ExtendingCustomComponents'])[0], target: 'hosanna' };
+    const take = driver => capture(options, item, driver);
+    await assert.rejects(
+      take(async () => {
+        await assert.rejects(take(assert.fail), { code: 'EEXIST' });
+        throw Error('interrupted');
+      }),
+      /interrupted/
+    );
+    assert.deepEqual(readdirSync(options.out), []);
+    const saved = await take(async (_, path, run) => {
+      await sharp({ create: { width: 1280, height: 720, channels: 3, background: 'white' } })
+        .png()
+        .toFile(join(path, 'frame.png'));
+      run.frames.push({ file: 'frame.png', index: 0 });
+    });
+    assert.equal((await take(assert.fail)).capturedAt, saved.capturedAt);
+    await assert.rejects(capture({ ...options, head: 'other' }, item, assert.fail), /new build/);
+    writeFileSync(join(options.out, readdirSync(options.out)[0], 'frame.png'), 'changed');
+    assert.throws(() => readCapture(options.out, item), /digest/);
+  }
+);
+
+test(
+  'every mapped original is withheld from hardware and every substituted control is reproducible',
+  { skip: !paths.packages || !paths.resources },
+  async t => {
+    const out = folder(t);
+    const fixture = readFileSync(paths.resources);
+    for (const item of cases([], true)) {
+      const original = await capture(
+        { ...paths, out },
+        { ...item, variant: 'original', target: 'device' },
+        assert.fail
+      );
+      assert.equal(original.status, 'unmeasured');
+      const zip = readFileSync(join(paths.packages, item.id + '.zip'));
+      const control = makeControl(zip, fixture, 'http://192.168.1.1:55555/offline-00112233445566778899/');
+      assert.ok(control.edits.length > 0);
+    }
+  }
+);
+
+test('declines a changed script before opening the hardware driver', async () => {
+  const { captureDevice } = await import('./gallery-device.mjs');
+  const [item] = cases(['PosterExample']);
+  const input = { zip: Buffer.from('changed'), fixture: Buffer.from('changed') };
+  await assert.rejects(captureDevice(input, '.', { ...item, variant: 'control' }), /input drift/);
+});
+
+test('treats a missing required video or unresolved fixture as incomplete evidence', async t => {
+  const out = folder(t);
+  const run = {
+    resolution: 'hd',
+    commands: [],
+    checkpoints: [{}],
+    frames: [{ file: 'sample.png' }],
+    events: [],
+    requests: { hits: [], missing: 0 },
+    gaps: [],
+    recordMotion: true,
+    resourcesSha: 'fixture',
+  };
+  await sharp({ create: { width: 1280, height: 720, channels: 3, background: 'black' } })
+    .composite([{ input: { create: { width: 450, height: 180, channels: 3, background: 'red' } } }])
+    .png()
+    .toFile(join(out, 'sample.png'));
+  assert.equal(await classify(run, out), 'partial');
+  assert.deepEqual(run.gaps, ['No mapped resource observed', 'Missing recording']);
+});
+
+test('keeps an HD backing buffer unmeasured even inside an FHD viewport', async () => {
+  const { engineDisplay } = await import('./gallery-edge.mjs');
+  const read = (mode, sceneWidth, canvasWidth) =>
+    engineDisplay(
+      { mode, scene: [sceneWidth, (sceneWidth * 9) / 16], canvas: [canvasWidth, (canvasWidth * 9) / 16] },
+      '1920x1080'
+    );
+  assert.deepEqual(read('1080p', 1920, 1920).gaps, []);
+  assert.deepEqual(read('1080p', 1280, 1920).gaps, ['Scene resolution mismatch']);
+  assert.deepEqual(read('1080p', 1920, 1280).gaps, ['Canvas resolution mismatch']);
+  assert.deepEqual(read('720p', 1920, 1920).gaps, ['Display mode mismatch']);
+});
+
+test('retains the Ultra 1080p device profile for HD scene buffers', async () => {
+  const { engineDisplay } = await import('./gallery-edge.mjs');
+  const profile = { mode: '1080p', scene: [1280, 720], canvas: [1280, 720] };
+  assert.deepEqual(engineDisplay(profile, '1280x720').gaps, []);
+  assert.deepEqual(engineDisplay({ ...profile, mode: '720p' }, '1280x720').gaps, ['Display mode mismatch']);
+});
+
+test('transient Deck transfer retries the same completed video without a new lease', async t => {
+  const { downloadVideo } = await import('./gallery-device.mjs');
+  const destination = folder(t),
+    attempts = [];
+  const deliver = (_command, args) => {
+    attempts.push(args);
+    writeFileSync(args[3], 'incomplete');
+    if (attempts.length === 1) throw Error('transient');
+    writeFileSync(args[3], 'complete');
+  };
+  downloadVideo('video-id', destination, deliver);
+  assert.equal(attempts.length, 2);
+  assert.deepEqual(attempts[1], attempts[0]);
+  assert.equal(readFileSync(join(destination, 'hdmi.mp4'), 'utf8'), 'complete');
+});
+
+test('rejects stale profile and timing records and mixed device and Edge control inputs', t => {
+  const root = folder(t);
+  const [item] = cases(['PosterExample'], true);
+  const control = {
+    ...item,
+    firstCheckpointMs: paths.firstCheckpointMs,
+    launch: paths.launch,
+    frames: [],
+    events: [],
+    originalSha: item.sha,
+    originalResourcesSha: item.resourcesSha,
+    sha: 'a'.repeat(64),
+    resourcesSha: 'b'.repeat(64),
+    status: 'unmeasured',
+  };
+  function save(target, values = {}) {
+    const dir = join(root, 'PosterExample-hd-control-' + target);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...control, target, ...values }));
+  }
+  save('device');
+  save('hosanna');
+  assert.doesNotThrow(() => report(root));
+  for (const field of ['sha', 'resourcesSha']) {
+    save('hosanna', { [field]: 'c'.repeat(64) });
+    assert.throws(() => report(root), /Control input drift/);
+  }
+  save('hosanna', { firstCheckpointMs: 100 });
+  assert.throws(() => report(root), /checkpoint time/);
+  save('hosanna', { launch: { altered: 'yes' } });
+  assert.throws(() => report(root), /launch arguments/);
+  save('hosanna', { status: 'captured', displayResolution: '1280x720', sceneResolution: '1280x720' });
+  assert.throws(() => report(root), /display profile/);
+});
+
+test('a playable but truncated device recording cannot cover the last checkpoint', async t => {
+  const out = folder(t);
+  const run = {
+    target: 'device',
+    resolution: 'hd',
+    commands: [],
+    checkpoints: [{}],
+    frames: [{ file: 'sample.png', requested: 9350 }],
+    requests: {},
+    gaps: [],
+    recordMotion: true,
+    recordReadyMs: 2653,
+    video: { fps: 15, durationMs: 3067 },
+  };
+  await sharp({ create: { width: 1280, height: 720, channels: 3, background: 'black' } })
+    .composite([{ input: { create: { width: 450, height: 180, channels: 3, background: 'red' } } }])
+    .png()
+    .toFile(join(out, 'sample.png'));
+  assert.equal(await classify(run, out), 'partial');
+  assert.deepEqual(run.gaps, ['Recording ends before last checkpoint']);
+  run.gaps = [];
+  run.video.durationMs = 7400;
+  assert.equal(await classify(run, out), 'captured');
+});
+
+test(
+  'the original roScreen sprite presents a native canvas and receives all four keys in Edge',
+  { skip: !paths.packages || !process.env.BRS_ENGINE_MODULES, timeout: 40000 },
+  async t => {
+    const { withEdge } = await import('./gallery-edge.mjs');
+    const out = folder(t);
+    const [item] = cases(['SimpleAnimatedSprite']);
+    const run = await withEdge(process.env.BRS_ENGINE_MODULES, driver =>
+      capture({ ...paths, out }, { ...item, target: 'hosanna' }, driver)
+    );
+    assert.equal(run.canvasResolution, '1280x720');
+    assert.equal(run.frames.length, 5);
+    assert.ok(run.frames.every(frame => !frame.blank));
+    assert.deepEqual(
+      run.commands.map(c => c.key),
+      ['Right', 'Right', 'Left', 'Left']
+    );
+    assert.deepEqual(run.errors, []);
+  }
+);
+
+test('retry transient identity and Home requests only, never a launch or journey key', async t => {
+  const { ecp } = await import('./device.mjs');
+  let attempts;
+  t.mock.method(globalThis, 'fetch', async () => {
+    if (++attempts === 1) return new Response('', { status: 503 });
+    return new Response('ready');
+  });
+  for (const path of ['query/device-info', 'keypress/Home']) {
+    attempts = 0;
+    assert.equal(await ecp('127.0.0.1', path), 'ready');
+    assert.equal(attempts, 2);
+  }
+  for (const path of ['launch/dev', 'keypress/Right', 'query/active-app']) {
+    attempts = 0;
+    await assert.rejects(ecp('127.0.0.1', path), { status: 503 });
+    assert.equal(attempts, 1);
+  }
+});
+
+test(
+  'observes mapped poster requests inside the Hosanna asset bundle',
+  { skip: !paths.packages || !paths.resources || !process.env.BRS_ENGINE_MODULES, timeout: 25000 },
+  async t => {
+    const { withEdge } = await import('./gallery-edge.mjs');
+    const out = folder(t);
+    const [item] = cases(['PosterExample']);
+    const run = await withEdge(process.env.BRS_ENGINE_MODULES, driver =>
+      capture({ ...paths, out }, { ...item, target: 'hosanna' }, driver)
+    );
+    assert.deepEqual(run.gaps, []);
+    assert.deepEqual(run.requests, { hits: ['http/sdktestinglab.com/Tutorial/images/videopg.jpg'], missing: 0 });
+    assert.equal(run.status, 'captured');
+  }
+);
