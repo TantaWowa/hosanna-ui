@@ -247,6 +247,26 @@ node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" \
    The [list measurements](./scenegraph-coverage.md#list-and-grid-motion)
    show why the original observations stay separate.
 
+### Check a replaced page
+
+Run `node test/brs-preview/run.mjs` from the bootstrapped root. The
+`checkReturn` cases in `test/brs-preview/grids.mjs` exercise MarkupGrid,
+MarkupList and RowList. They replace content while item 0 is offscreen,
+revisit a distant item, force reuse and clear the feed.
+
+For a [longer comparison](./scenegraph-coverage.md#returning-to-a-replaced-page),
+use the same ZIP on all three targets. Keep a serial in each cell's `m`.
+Record the serial, index, row, title and focus flag inside each
+`itemContent` and `itemHasFocus` callback. Compare the order with
+`itemFocused` and both selection fields. On a flat grid, the first
+`itemContent` callback can see focus already set. On RowList the
+content callback comes first.
+
+Check the poster, badge and highlight in the captured image too.
+Count live cells after garbage collection separately from total
+initializations. The number of visible elements alone misses detached
+cells that still have font listeners.
+
 ## Refresh a local reference
 
 Refresh `setfocus-return-probe` at HD with no keys.

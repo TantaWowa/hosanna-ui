@@ -135,8 +135,44 @@ engine emitted 76. Both browsers created 22 cells before the first move,
 Across 371 animation frame intervals per list run, the median was
 16.7 ms in both browsers. The 95th percentile was 16.7–16.8 ms in
 Hosanna and 16.7 ms in the reference engine. These intervals measure
-browser frame cadence only. Content replacement and long-distance
-recycling need separate checks.
+browser frame cadence only.
+
+## Replace a page while away
+
+Run `node test/brs-preview/run.mjs` for a small offline regression. Each
+custom grid in `checkReturn` verifies the XML identity of a distant item
+under pressure, the new content of the first hidden item, event order
+and the visible labels after a return. The final clear should leave no
+item labels. Run `npx vitest run WebSGLabel.test.ts` for font listeners
+after unmount and reuse.
+
+The separate FHD comparison uses three local 48-row packages with four
+rows visible. Each row holds four items in MarkupGrid, one in MarkupList
+and twelve in RowList. Only four columns are visible in RowList. Use
+**Play, Down, OK, Play, Play, Down, Up** ten times per package. The first
+Play jumps to row 32, 35, 38, 41 or 29 in turn, then repeats the sequence.
+The second replaces rows 0 and 1 with the same number of items. The third
+returns to item 0. Check the title version, indices and identity inside
+the focus callback, then the poster number, badge and selected marker in
+the settled frame. Record 31 groups per control, one for launch and one
+per Play, including the keys that follow it.
+
+Use the same bytes for hardware and both previews. The SHA-256 digests
+identify the external packages used for the recorded run.
+
+| Package | SHA-256 |
+| --- | --- |
+| ReturnMarkupGrid | `aac3323fc939c335383ba8b82438479c978c5ff02161b19b4217e3bff8bf1a93` |
+| ReturnMarkupList | `65ab64afe5dcc5d084f7545fecc2f8eac5e7762a7fe6ed29dbb1c026aba0e4fa` |
+| ReturnRowList | `95222017c7cfe85901be2c19ac70e6a5ba6c118d2d796025d879e4cca405a687` |
+
+In Edge, hold each key for 75 ms and wait 635 ms after release before
+capture. Sample animation frame intervals for 545 ms after keydown.
+Take V8 snapshots of the page and its workers at startup and after
+trips 1, 5 and 10. Count distinct per-instance markers. Keep snapshots
+in memory and save only aggregate counts outside Git. On the Ultra,
+report creations separately because the device log cannot measure
+retention. See [the results](../../../website/docs/platforms/scenegraph-coverage.md#returning-to-a-replaced-page).
 
 ## Settled geometry in Hosanna
 

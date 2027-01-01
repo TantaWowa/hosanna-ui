@@ -1,11 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, it, beforeEach, expect, beforeAll, vi } from 'vitest';
 import { WebSGLabel } from './WebSGLabel';
+import { WebSGScrollingLabel } from './WebSGScrollingLabel';
 import { SGFHorizontalAlignment, SGFVerticalAlignment, SGHorizontalAlignment, SGVerticalAlignment, ISGNFont } from '../../common/sg-api';
 import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
 import { addWebGlobals } from './sg-global-functions-web';
 import { WebSGFont } from './WebSGFont';
-import { SystemDefaultRegularFontUri } from '../lib/WebFontService';
+import { SystemDefaultRegularFontUri, __test__ as fontService } from '../lib/WebFontService';
 import { _resetCachedDpiScale } from '../lib/web-design-resolution';
 
 describe('WebSGLabel', () => {
@@ -41,7 +42,9 @@ describe('WebSGLabel', () => {
       const element = {
         tagName,
         style: {},
+        scrollWidth: 70,
         appendChild: vi.fn(),
+        replaceChildren: vi.fn(),
         remove: vi.fn(),
         setAttribute: vi.fn(),
       };
@@ -105,6 +108,33 @@ describe('WebSGLabel', () => {
   });
 
   describe('Rendering', () => {
+    it.each(['Label', 'ScrollingLabel'])('scopes %s font callbacks to mounted labels with a host for errors', kind => {
+      if (kind === 'ScrollingLabel') label = new WebSGScrollingLabel();
+      label.mount();
+      const before = fontService.fontLoadCallbacks.length;
+      const font = new WebSGFont();
+      font.uri = SystemDefaultRegularFontUri;
+      const watch = vi.spyOn(font, 'addOnChangeCallback');
+      label.font = font;
+      label.render();
+      expect(fontService.fontLoadCallbacks).toHaveLength(before);
+      expect(watch).toHaveBeenCalledTimes(1);
+      label.boundView = { registerControlWithKnownError: vi.fn() };
+      label.render();
+      label.render();
+      expect(fontService.fontLoadCallbacks).toHaveLength(before + 1);
+      label.unmount();
+      expect(fontService.fontLoadCallbacks).toHaveLength(before);
+      label.mount();
+      label.render();
+      expect(watch).toHaveBeenCalledTimes(2);
+      const render = vi.spyOn(label, 'render');
+      font.size = 42;
+      expect(render).toHaveBeenCalledTimes(1);
+      label.unmount();
+      expect(fontService.fontLoadCallbacks).toHaveLength(before);
+    });
+
     it('updates paint and transform fields without rerunning text measurement', () => {
       label.render();
       const renderSpy = vi.spyOn(label, 'render');

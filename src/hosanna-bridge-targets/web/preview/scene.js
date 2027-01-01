@@ -203,6 +203,9 @@ export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, fo
     if (state) state.disposed = true;
     for (const child of view.children) dispose(child);
     cleanup.get(view)?.();
+    // An item label can share an application font. Drop only this label's
+    // listener, without registering every detached label in the cleanup map.
+    if (view instanceof WebSGLabel && view.div) view.unmount();
     cleanup.delete(view);
   }
   const stage = document.createElement('div');
@@ -529,6 +532,10 @@ export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, fo
       for (const field of outputs) {
         const key = field.toLowerCase();
         Object.defineProperty(target, key, { get: () => view[field] });
+        // Roku exposes these coordinates as integerarray. Reads and event
+        // snapshots both carry roInt members through the field declaration.
+        if (view.isRowList && (field === 'rowItemFocused' || field === 'rowItemSelected'))
+          state.fields.declare({ name: key, type: 'integerarray' });
         view.observeField(field, event => {
           if (!view.isRowList && !view.hasFocus() && (field === 'itemFocused' || field === 'itemUnfocused')) return;
           if (field === 'itemFocused' && base === 'labellist') {

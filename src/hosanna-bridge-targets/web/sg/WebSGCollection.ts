@@ -12,8 +12,9 @@ export interface CollectionCell {
   progress?(percent: number, rowPercent: number): void;
   focus(active: boolean, rowActive: boolean): void;
 }
+type CellFactory = (width: number, height: number, initialFocus: boolean, recycled?: WebSGGroup) => CollectionCell;
 export interface CollectionRow {
-  cells: (CollectionCell | ((width: number, height: number, initialFocus: boolean) => CollectionCell))[];
+  cells: (CollectionCell | CellFactory)[];
   key?: object;
   widths?: number[];
   label?: WebSGGroup;
@@ -88,6 +89,9 @@ export class WebSGCollection extends WebSGGroup {
   onPanelResize?: () => void;
   private displayed = new Map<WebSGGroup, CollectionCell>();
   private headings = new Set<WebSGGroup>();
+  private readonly realized = new Map<CollectionCell, { reset(): void; visited: boolean }>();
+  private windowSize = 0;
+  private pendingContent = false;
 
   override mount() {
     super.mount();
@@ -142,6 +146,11 @@ export class WebSGCollection extends WebSGGroup {
   get isRowList() {
     return this.kind === 'rowlist' || this.kind === 'zoomrowlist';
   }
+  get customCells() {
+    return (
+      !!this.itemComponentName && (this.kind === 'markupgrid' || this.kind === 'markuplist' || this.kind === 'rowlist')
+    );
+  }
   get implicitPanel() {
     return this.panelWidth !== undefined && !this.explicitSize;
   }
@@ -189,16 +198,23 @@ export class WebSGCollection extends WebSGGroup {
       if (row.counter) row.counter.visible = false;
     }
     this.rowCells.clear();
+    this.realized.clear();
+    this.windowSize = 0;
+    this.pendingContent = defer && !edit && !!rows.length && this.customCells;
     this.rows = rows;
     if (!edit) this.first = 0;
     this.layout = new WebSGGridLayout(this, rows);
-    this.positionItems(false, defer, edit && !resize);
+    this.positionItems({ defer, edit: edit && !resize });
   }
 
   override setFocus(on: boolean) {
     const changed = this.isFocused !== on;
     const result = super.setFocus(on);
     if (!changed) return result;
+    if (on && this.pendingContent) {
+      if (!this.isRowList) this.itemFocused = this.index;
+      return result;
+    }
     if (!on) {
       this.releaseKey();
       if (this.isRowList) this.blurRow(true);
@@ -207,8 +223,16 @@ export class WebSGCollection extends WebSGGroup {
       this.motion.regained = on;
       this.paint();
       if (on) this.itemFocused = this.index;
-    } else this.positionItems(on);
+    } else this.positionItems({ entering: on });
     return result;
+  }
+
+  // When content and focus arrive in one script turn, Roku publishes the
+  // initial index first. It announces the bound item after the turn returns.
+  finishContent() {
+    if (!this.pendingContent) return;
+    this.pendingContent = false;
+    if (this.isFocused) this.positionItems({ entering: true, binding: true });
   }
 
   override unmount() {
@@ -232,6 +256,7 @@ export class WebSGCollection extends WebSGGroup {
   }
 
   jump(value: number | Pair) {
+    this.finishContent();
     const target = this.target(value);
     if (!target) return;
     const [row, col] = target;
@@ -246,16 +271,21 @@ export class WebSGCollection extends WebSGGroup {
     this.cancelMotion();
     if (this.isRowList) this.blurRow(row !== this.current);
     else if (this.isFocused && !interrupted) this.depart();
+    const forward = row > this.current;
     this.current = row;
     this.columns[row] = col;
     this.place();
     this.axes(row, col);
     if (this.isRowList) this.rowItemFocused = [row, col];
-    this.paint();
-    if (!this.isRowList) this.itemFocused = this.index;
+    const cold = !this.isRowList && typeof this.rows[row].cells[col] === 'function' && this.customCells;
+    if (cold) this.itemFocused = this.index;
+    this.paint(cold);
+    if (!this.isRowList && !cold) this.itemFocused = this.index;
+    if (this.customCells && !this.isRowList && this.isFocused) this.warmNextPage(forward);
   }
 
   animate(value: number | Pair) {
+    this.finishContent();
     const target = this.target(value);
     if (!target) return;
     const [row, column] = target;
@@ -546,13 +576,15 @@ export class WebSGCollection extends WebSGGroup {
   }
 
   handleKey(key: string, pressed = false): boolean {
+    this.finishContent();
     if (this.current < 0) return false;
     if (key === 'OK') {
       this.settle(true);
       const col = this.columns[this.current];
       if (!(col >= 0)) return false;
-      if (this.isRowList) this.rowItemSelected = [this.current, col];
-      else this.itemSelected = this.itemFocused;
+      const selected = this.isRowList ? this.current : this.itemFocused;
+      if (this.isRowList) this.rowItemSelected = [selected, col];
+      if (this.kind !== 'zoomrowlist') this.itemSelected = selected;
       return true;
     }
     if (this.held?.key === key) return true;
@@ -627,11 +659,11 @@ export class WebSGCollection extends WebSGGroup {
     if (this.height !== height) this.height = height;
   }
 
-  private positionItems(entering = false, defer = false, edit = false) {
+  private positionItems({ entering = false, defer = false, edit = false, binding = false } = {}) {
     this.place();
     const index = this.index;
     const cold = entering && !this.displayed.size;
-    if (cold) this.itemFocused = index;
+    if (cold && !(binding && this.isRowList)) this.itemFocused = index;
     if (!this.motion && this.current >= 0)
       this.axes(this.current, this.isRowList ? this.currFocusColumn : this.columns[this.current]);
     if (entering && this.isRowList && this.current >= 0) {
@@ -643,10 +675,60 @@ export class WebSGCollection extends WebSGGroup {
 
     if (!entering && index !== this.itemFocused && this.itemFocused >= 0) this.itemUnfocused = this.itemFocused;
     if (!cold && (index !== this.itemFocused || (!this.isRowList && (entering || edit)))) this.itemFocused = index;
-    if (this.isRowList) {
+    if (binding && this.isRowList) this.itemFocused = index;
+    if (this.isRowList && !this.pendingContent) {
       const column = this.columns[this.current] ?? -1;
       if (this.rowItemFocused[0] !== this.current || this.rowItemFocused[1] !== column)
         this.rowItemFocused = [this.current, column];
+    }
+  }
+
+  // Allow five windows of recent items. This is a browser memory budget,
+  // independent of the device's speculative creation count.
+  private get cacheFull() {
+    return this.windowSize > 0 && this.realized.size >= 5 * this.windowSize;
+  }
+
+  // Keep the jump target and prefer recycling items that never received
+  // focus. If every hidden item has been visited, reuse the oldest one.
+  private recycle() {
+    const target = this.rows[this.current]?.cells[this.columns[this.current]];
+    let candidate: CollectionCell | undefined;
+    for (const [cell, entry] of this.realized) {
+      if (cell === target || cell.view.visible || this.displayed.has(cell.view)) continue;
+      if (!entry.visited) {
+        candidate = cell;
+        break;
+      }
+      candidate ??= cell;
+    }
+    if (!candidate) return;
+    this.realized.get(candidate)!.reset();
+    this.realized.delete(candidate);
+    if (this.rowCells.delete(candidate)) candidate.focus(false, false);
+    return candidate.view;
+  }
+
+  private realize(r: number, c: number, slot: CellFactory, active: boolean) {
+    const row = this.rows[r];
+    const recycled = this.cacheFull ? this.recycle() : undefined;
+    const cell = slot(this.layout.tracks[r].size(c), this.layout.itemHeight(r), active, recycled);
+    row.cells[c] = cell;
+    if (this.customCells) this.realized.set(cell, { reset: () => (row.cells[c] = slot), visited: false });
+    return cell;
+  }
+
+  private warmNextPage(forward: boolean) {
+    const { maxRows } = this.layout;
+    const start = this.first + (forward ? maxRows : -maxRows);
+    for (let r = Math.max(0, start); r < Math.min(this.rows.length, start + maxRows); r++) {
+      const row = this.rows[r];
+      for (let c = 0; c < row.cells.length; c++) {
+        // Speculative work must never displace an existing item.
+        if (this.cacheFull) return;
+        const slot = row.cells[c];
+        if (typeof slot === 'function') this.realize(r, c, slot, false).view.visible = false;
+      }
     }
   }
 
@@ -729,7 +811,6 @@ export class WebSGCollection extends WebSGGroup {
       const rowWeight = this.isFocused ? weight(r, cursor, this.rows.length) : 0;
       const track = tracks[r];
       const wrap = wrapColumns && !this.layout.fits(r);
-      const height = this.layout.itemHeight(r);
       const scrolling = r === this.current && this.motion?.horizontal;
       const left = scrolling ? frame?.left : undefined;
       const focus = frame && (scrolling || !this.isRowList) ? wrapIndex(frame.column, track.count) : col;
@@ -737,12 +818,19 @@ export class WebSGCollection extends WebSGGroup {
         const slot = row.cells[c];
         if (!slot) break;
         const active = !deferItemFocus && this.isFocused && !moving && r === this.current && c === col;
-        const cell =
-          typeof slot === 'function' ? (row.cells[c] = slot(track.size(c), height, entering && active)) : slot;
+        const cell = typeof slot === 'function' ? this.realize(r, c, slot, entering && active) : slot;
         this.displayed.set(cell.view, cell);
         const [oldX, oldY] = cell.view.translation;
         if (oldX !== x || oldY !== y) cell.view.translation = [x, y];
-        if (!cell.view.visible) cell.view.visible = true;
+        if (active || !cell.view.visible) {
+          const entry = this.realized.get(cell);
+          if (entry && active) entry.visited = true;
+          if (entry && !cell.view.visible) {
+            this.realized.delete(cell);
+            this.realized.set(cell, entry);
+          }
+          if (!cell.view.visible) cell.view.visible = true;
+        }
         if (cell.view.div) {
           const z = active || this.isList ? '1' : '';
           if (cell.view.div.style.zIndex !== z) cell.view.div.style.zIndex = z;
@@ -762,6 +850,7 @@ export class WebSGCollection extends WebSGGroup {
         cell.focus(this.kind === 'labellist' ? percent > 0.5 : active, rowActive);
       }
     }
+    if (!this.motion && this.customCells) this.windowSize = Math.max(this.windowSize, this.displayed.size);
     for (const heading of headings) if (!this.headings.has(heading)) heading.visible = false;
     for (const [view, cell] of previous) {
       if (this.displayed.has(view)) continue;
