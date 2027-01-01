@@ -8,6 +8,7 @@ import { zipSync, strToU8 } from 'fflate';
 import { chromium } from 'playwright';
 import { servePreview } from '../../packages/tools/dist/preview/server.js';
 import { checkDiagnostics } from './diagnostics.mjs';
+import { checkPackageAssets } from './package-assets.mjs';
 import { checkSprites } from './sprites.mjs';
 import { checkPresentation } from './presentation.mjs';
 import { checkTargets } from './targets.mjs';
@@ -162,6 +163,7 @@ try {
   await checkFocus(sceneCheck);
   await checkNodes(sceneCheck);
   await checkGrids(sceneCheck);
+  await checkPackageAssets(sceneCheck);
   await checkSprites(check);
   await checkPresentation(sceneCheck);
   await checkTargets(sceneCheck);

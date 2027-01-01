@@ -1,3 +1,9 @@
+// Image.src starts fetching at a microtask checkpoint. When a row rebuilds
+// in the same turn, retain the old blob until that request has begun.
+function release(url) {
+  if (url) queueMicrotask(() => URL.revokeObjectURL(url));
+}
+
 // Script URIs remain package paths. Only locally resolved blobs reach the
 // browser, even for fallback images and missing external resources.
 export function bindPoster(state, bytes, bitmap, cleanup, pixelScale) {
@@ -17,7 +23,7 @@ export function bindPoster(state, bytes, bitmap, cleanup, pixelScale) {
     if (uri === value) return;
     pending?.();
     uri = value;
-    if (view.uri) URL.revokeObjectURL(view.uri);
+    release(view.uri);
     const data = value && bytes(value);
     const image = view.loadSync && value && bitmap(value);
     if (image) {
@@ -50,15 +56,15 @@ export function bindPoster(state, bytes, bitmap, cleanup, pixelScale) {
       set(value) {
         if (failed === value) return;
         failed = value;
-        if (view.failedBitmapUri) URL.revokeObjectURL(view.failedBitmapUri);
+        release(view.failedBitmapUri);
         view.failedBitmapUri = local(value && bytes(value));
       },
     },
   });
   cleanup.set(view, () => {
     pending = undefined;
-    if (view.uri) URL.revokeObjectURL(view.uri);
-    if (view.failedBitmapUri) URL.revokeObjectURL(view.failedBitmapUri);
+    release(view.uri);
+    release(view.failedBitmapUri);
     view.uri = view.failedBitmapUri = '';
     view.unmount();
   });

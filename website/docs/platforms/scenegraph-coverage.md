@@ -29,8 +29,10 @@ Inside the channel folder, `"$HST" preview` uses the current directory.
 Check the selected input and path in the terminal. Keep `manifest`,
 `source/` and any `components/` at the root of the directory or ZIP.
 Keep assets at their package paths. For example, `pkg:/images/icon.png`
-resolves to `images/icon.png` inside that directory. Use a dedicated
-staging directory with no private files or symbolic links.
+resolves to `images/icon.png` inside that directory. The preview checks
+the exact spelling first, then tries a [case-insensitive package lookup](#packaged-posters).
+Mapped HTTP and HTTPS responses still require the exact URL. Use a
+dedicated staging directory with no private files or symbolic links.
 
 ### Build an existing Roku project
 
@@ -747,6 +749,35 @@ stop before content replacement. These counts exclude the clock, glyph
 shapes, exact animation timing, internal row ancestry and edits from
 inside an observer. Check those separately on a device.
 
+### Packaged posters
+
+The original [zoomRowListDefaultLayoutTest](https://github.com/rokudev/samples/tree/35f8dcb7a1e0840f950920e7a635e45542c94d01/ux%20components/lists%20and%20grids/zoomRowListDefaultLayoutTest)
+requests `images/16x9`. Its ZIP stores `images/16X9`. We ran the unchanged FHD
+sample on an Ultra 4850X with Roku OS 16.0.4 and in both simulators in
+Edge 159. Hosanna gave the same results for the ZIP and its extracted
+files at the [seven checkpoints](./contribute-scenegraph.md#check-packaged-posters).
+
+| Comparison with Roku | Hosanna `6081685631` | Hosanna `8f09a0dd9b` | brs-engine 2.7.4 |
+| --- | ---: | ---: | ---: |
+| Correct image in a visible slot | 0/90 | 90/90 | 90/90 |
+| Image regions within the pixel tolerance | 0/90 | 50/90 | 0/90 |
+| Matching settled row and item | 7/7 | 7/7 | 7/7 |
+
+One more slot requested `15.jpeg`, which the ZIP lacks. Roku and both
+previews left it empty. Both previews still differ from Roku in text
+rendering. On Right and Left, Hosanna jumps to the next item while Roku
+and brs-engine slide the row. The scrolling status label first updates
+on Down in Hosanna and on Right in the other two runs. OK left focus
+on row 0, item 1. The sample does not report the selected index on Roku.
+
+In three HD probes, Hosanna matched all 66 device log records for
+`Poster`, `roBitmap`, `ReadAsciiFile` and `roFileSystem`. With both
+`HEADER.xml` and `Header.xml` packaged, Roku and Hosanna listed both names
+and read each exact match. A request for `header.XML` read `HEADER.xml`
+regardless of ZIP order. The preview uses the first spelling in ASCII
+order as a fallback. The comparison engine returned the last entry
+for both exact names.
+
 ### Outside this replay
 
 Of the 132 probe directories, 85 have both device and engine traces,
@@ -832,7 +863,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | ParentalControlPinPad | Missing | No ZIP binding. Additional catalog entry. |
 | PinDialog | Partial | Opening, input and dismissal. No arbitrary button layouts. |
 | PinPad | Partial | Digit limit and immediate masking. |
-| Poster | Partial | Local and offline images with load status. No live downloads. |
+| Poster | Partial | Local and offline images with load status and [package path lookup](#packaged-posters). No live downloads. |
 | PosterGrid | Partial | Poster and first caption heights, row spacing, jumps and animated arrow navigation. Custom caption metrics remain open. |
 | ProgressBar | Missing | No ZIP binding. Additional catalog entry. |
 | ProgressDialog | Partial | Spinner and dismissal by timer. |
@@ -879,7 +910,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | Vector2DFieldInterpolator | Tested | Position in AnimationV2DExample and eased offsets in MaskGroup. |
 | Video | Missing | Browser bridge class exists. ZIP binding needed. |
 | VoiceTextEditBox | Missing | Browser bridge class exists. ZIP binding needed. |
-| ZoomRowList | Partial | Row zoom, custom items and decorations, empty rows, clipping, jumps and remembered columns. Exact easing, long holds and edits in observer callbacks remain open. |
+| ZoomRowList | Partial | Row zoom, [packaged posters](#packaged-posters), custom items, decorations, empty rows, clipping and remembered columns. Horizontal movement jumps. Easing, long holds and edits in observer callbacks remain open. |
 
 ## How to check a change
 

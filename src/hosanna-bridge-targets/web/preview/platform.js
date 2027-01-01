@@ -11,6 +11,7 @@ import {
   WebRoMessagePort,
   WebRoFont,
 } from './draw.js';
+import { packageAssets } from './packageAssets.js';
 import { sceneGraph } from './scene.js';
 import { bitmapSet, controlEventCodes } from './sprites.js';
 import { aa, runtime, ro } from './values.js';
@@ -53,15 +54,11 @@ function dateTime(source) {
 
 export async function platform(canvas, components, libraries, debug) {
   const zip = unzipSync(new Uint8Array(await (await fetch('/assets.zip')).arrayBuffer()));
-  const paths = Object.keys(zip).filter(k => !k.endsWith('/') && !/^https?:/i.test(k));
-  const resolve = p => p.replace(/^pkg:\/*/i, '').replaceAll('/./', '/');
-  const bytes = p => zip[resolve(p)];
-  const text = p => (bytes(p) ? strFromU8(bytes(p)) : '');
-  const listing = (dir, pat = '.*') =>
-    paths
-      .filter(p => p.startsWith(resolve(dir)))
-      .map(p => p.slice(resolve(dir).length).replace(/^\//, ''))
-      .filter(p => new RegExp(pat, 'i').test(p));
+  const { paths, resolve, bytes, filesystem } = packageAssets(zip);
+  function text(uri) {
+    const data = bytes(uri);
+    return data ? strFromU8(data) : '';
+  }
   const fonts = new Map();
   const fontKey = name => name.toLowerCase().replace(/[^a-z0-9]/g, '');
   const ready = new Map();
@@ -79,7 +76,7 @@ export async function platform(canvas, components, libraries, debug) {
         try {
           document.fonts.add(await new FontFace(family, data).load());
           fonts.set(fontKey(name), family);
-          fonts.set('/' + p.toLowerCase(), family);
+          fonts.set('/' + p, family);
         } catch {
           console.warn('Cannot load package font ' + p);
         }
@@ -142,7 +139,7 @@ export async function platform(canvas, components, libraries, debug) {
           },
           bytes,
           bitmap: uri => ready.get(resolve(uri)),
-          font: uri => fonts.get('/' + resolve(uri).toLowerCase()),
+          font: uri => fonts.get('/' + resolve(uri)),
         });
         return t.toLowerCase() === 'rosgscreen' ? graph.screen() : graph.node(a);
       case 'ropath':
@@ -157,7 +154,7 @@ export async function platform(canvas, components, libraries, debug) {
         if (typeof a === 'string') {
           const p = resolve(a);
           if (!ready.has(p)) {
-            console.warn('missing bitmap', p);
+            console.warn('missing bitmap', a);
             return;
           }
           return new WebRoBitmap(p);
@@ -213,12 +210,7 @@ export async function platform(canvas, components, libraries, debug) {
       case 'rodeviceinfo':
         return obj({ ...device, ...portBinding() });
       case 'rofilesystem':
-        return obj({
-          exists: p => !!bytes(p),
-          findrecurse: listing,
-          getdirectorylisting: listing,
-          stat: p => (bytes(p) ? { size: bytes(p).length, type: 'file' } : undefined),
-        });
+        return obj(filesystem);
       case 'roregex': {
         const re = new RegExp(a, b?.replace('g', '') || '');
         return obj({
@@ -335,7 +327,7 @@ export async function platform(canvas, components, libraries, debug) {
         throw Error('Unsupported platform object ' + t);
     }
   }
-  const environment = runtime(make, text, listing);
+  const environment = runtime(make, text, filesystem.findrecurse);
   environment.dfnewbitmapset = xml => bitmapSet(xml, make);
   environment.bsluniversalcontroleventcodes = controlEventCodes;
   return environment;
