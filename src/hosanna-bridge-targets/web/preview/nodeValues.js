@@ -33,6 +33,8 @@ const elements = {
   colorarray: 'color',
   timearray: 'time',
   vector2darray: 'vector2d',
+  rect2darray: 'rect2d',
+  nodearray: 'node',
 };
 export const boxed = {
   integer: 'roInt',
@@ -95,7 +97,9 @@ function numeric(value, kind) {
     const number = parseInt(digits || '0', 16);
     if (kind === 'color') {
       if (!digits && hex[1] === '#') return NaN;
-      return digits.length === 8 ? number | 0 : (number << 8) | 255;
+      // TargetSet colors can include leading zeroes before the RGBA bytes.
+      if (number > 0xffffffff) return hex[1].toLowerCase() === '0x' ? 0 : NaN;
+      return digits.length > 6 ? number | 0 : (number << 8) | 255;
     }
     return kind === 'integer' ? number | 0 : number;
   }
@@ -113,15 +117,19 @@ function asColor(value) {
   return Number.isNaN(number) ? rejected : number | 0;
 }
 
-export function convertField(kind, value) {
+export function convertField(kind, value, subtype) {
   if (!kind) return value;
   if (value === undefined) {
-    if (['uri', 'vector2d', 'rect2d', 'vector2darray'].includes(kind)) return rejected;
+    if (['uri', 'vector2d', 'rect2d', 'vector2darray', 'rect2darray'].includes(kind)) return rejected;
+    if (kind === 'nodearray') return [undefined];
     if (kind === 'colorarray') return [-1];
     if (kind === 'timearray') return [0];
     return defaultValue(kind);
   }
-  if (kind === 'node') return value?.[ro] === 'roSGNode' ? value : rejected;
+  if (kind === 'node') {
+    if (value?.[ro] !== 'roSGNode') return rejected;
+    return !subtype || value.issubtype(subtype) ? value : undefined;
+  }
   if (kind === 'color') return asColor(value);
   if (kind === 'uri') return typeof value === 'string' && Number.isNaN(numeric(value)) ? value : rejected;
   if (kind === 'string') {
@@ -167,15 +175,19 @@ export function convertField(kind, value) {
   if (kind === 'assocarray') return type(value) === 'roAssociativeArray' ? copyField(value) : rejected;
   if (kind === 'array') return Array.isArray(value) ? copyField(value) : rejected;
   if (kind === 'vector2d' || kind === 'rect2d') {
-    if (kind === 'rect2d' && !Array.isArray(value)) value = [value.x, value.y, value.width, value.height];
+    if (kind === 'rect2d' && type(value) === 'roAssociativeArray')
+      value = [value.x, value.y, value.width, value.height];
     if (!Array.isArray(value) || value.length !== (kind === 'rect2d' ? 4 : 2) || !value.every(Number.isFinite))
       return rejected;
     const [x, y, width, height] = value;
     return kind === 'rect2d' ? aa({ x, y, width, height }) : [x, y];
   }
   if (!Object.hasOwn(elements, kind)) return rejected;
-  const array = Array.isArray(value) ? value : [value];
-  const converted = array.map(item => convertField(elements[kind], item));
+  // Four numbers also describe one rectangle, just like a single AA.
+  const singleRect =
+    kind === 'rect2darray' && Array.isArray(value) && value.length === 4 && value.every(Number.isFinite);
+  const array = Array.isArray(value) && !singleRect ? value : [value];
+  const converted = Array.from(array, item => convertField(elements[kind], item, subtype));
   return converted.includes(rejected) ? rejected : converted;
 }
 

@@ -21,6 +21,8 @@ export function bindTarget(state, node, nodes, dispose, cleanup) {
   }
   if (view instanceof WebSGTargetSet) {
     bind(['targetRects', 'focusIndex']);
+    state.fields.declare({ name: 'targetrects', type: 'rect2darray' });
+    state.fields.declare({ name: 'focusindex', type: 'integer' });
     return;
   }
 
@@ -62,11 +64,7 @@ export function bindTarget(state, node, nodes, dispose, cleanup) {
     });
   }
   view.observeField('itemComponentName', rebuild);
-  const target = value => {
-    const set = nodes.get(value)?.view;
-    if (value && !(set instanceof WebSGTargetSet)) throw Error('Expected a TargetSet node');
-    return set;
-  };
+  const target = value => nodes.get(value)?.view;
   Object.defineProperties(top, {
     content: {
       get: () => content,
@@ -83,13 +81,16 @@ export function bindTarget(state, node, nodes, dispose, cleanup) {
     jumptoitem: { set: value => view.jump(value) },
     animatetoitem: { set: value => view.jump(value, true) },
   });
+  for (const name of ['targetset', 'animatetotargetset']) {
+    state.fields.declare({ name, type: 'node', subtype: 'TargetSet' });
+  }
   if (view instanceof WebSGTargetList) {
     bind(['advanceKey', 'reverseKey']);
     Object.defineProperties(top, {
       focusedtargetset: {
-        get: () => view.focusedTargetSet.map(set => nodes.get(set).top),
+        get: () => view.focusedTargetSet.map(set => nodes.get(set)?.top),
         set: value => {
-          view.focusedTargetSet = (Array.isArray(value) ? value : [value]).map(target).filter(Boolean);
+          view.focusedTargetSet = value.map(target);
         },
       },
       unfocusedtargetset: {
@@ -99,5 +100,7 @@ export function bindTarget(state, node, nodes, dispose, cleanup) {
         },
       },
     });
+    state.fields.declare({ name: 'focusedtargetset', type: 'nodearray', subtype: 'TargetSet' });
+    state.fields.declare({ name: 'unfocusedtargetset', type: 'node', subtype: 'TargetSet' });
   }
 }

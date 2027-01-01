@@ -267,7 +267,7 @@ export class WebSGTargetGroup extends WebSGGroup {
 export class WebSGTargetList extends WebSGTargetGroup {
   @sgField advanceKey = 'down';
   @sgField reverseKey = 'up';
-  focusedTargetSet: WebSGTargetSet[] = [];
+  focusedTargetSet: (WebSGTargetSet | undefined)[] = [];
   unfocusedTargetSet?: WebSGTargetSet;
   private slot = 0;
 
@@ -276,7 +276,7 @@ export class WebSGTargetList extends WebSGTargetGroup {
   }
 
   protected override get fallbackFocus(): number {
-    const last = this.focusedTargetSet[this.slot]?.focusIndex;
+    const last = this.focusedTargetSet[this.slot]?.focusIndex ?? -1;
     if (this.currTargetSet === this.unfocusedTargetSet && last >= 0) return last;
     return super.fallbackFocus;
   }
