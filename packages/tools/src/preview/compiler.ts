@@ -94,7 +94,18 @@ function compileFile(script: Script, index: number) {
     '^': '**',
   };
   let locals: Set<string>,
+    typed: Set<string>,
     uid = 0;
+  const isFieldRead = value => kind(value) === 'DottedGetExpression' || kind(value) === 'IndexedGetExpression';
+  const isTypeCall = call =>
+    kind(call.callee) === 'VariableExpression' && lower(call.callee.name) === 'type' && call.args.length === 1;
+  const clearType = key => (typed.has(key) ? '_type_' + key + '=undefined;' : '');
+  const readField = field =>
+    'R.readField(' +
+    emit(field.obj) +
+    ',' +
+    (field.index ? emit(field.index) : JSON.stringify(lower(field.name))) +
+    ')';
   const jsstr = t => JSON.stringify(t.slice(1, -1).replaceAll('""', '"'));
   const key = t => (t.startsWith('"') ? JSON.parse(jsstr(t)) : t);
   const ref = k =>
@@ -102,17 +113,28 @@ function compileFile(script: Script, index: number) {
   function fn(n, name = '') {
     // Each function gets fresh locals. Unbound calls see the script space's m,
     // while methods called through an associative array retain that receiver.
-    const outer = locals;
+    const outer = locals,
+      outerTyped = typed;
+    // Only keep a companion type slot for a field-derived local whose
+    // Type is queried in this function. Other reads stay plain JS.
+    const assigned = new Set<string>();
+    const queried = new Set<string>();
     locals = new Set<string>(n.parameters.map(p => lower(p.name)));
     n.body.walk(
       s => {
-        if (kind(s) === 'AssignmentStatement') locals.add(lower(s.name));
+        if (kind(s) === 'AssignmentStatement') {
+          locals.add(lower(s.name));
+          if (isFieldRead(s.value)) assigned.add(lower(s.name));
+        }
+        if (kind(s) === 'CallExpression' && isTypeCall(s) && kind(s.args[0]) === 'VariableExpression')
+          queried.add(lower(s.args[0].name));
         if (kind(s) === 'ForEachStatement') locals.add(lower(s.item));
         if (kind(s) === 'DimStatement') locals.add(lower(s.identifier));
         if (kind(s) === 'CatchStatement') locals.add(lower(s.exceptionVariable));
       },
-      { walkMode: WalkMode.visitStatements }
+      { walkMode: WalkMode.visitAll }
     );
+    typed = new Set([...assigned].filter(key => !locals.has('type') && queried.has(key)));
     const params = n.parameters.map(p => '$' + lower(p.name));
     const defaults = n.parameters
       .filter(p => p.defaultValue)
@@ -138,11 +160,13 @@ function compileFile(script: Script, index: number) {
       params.join(',') +
       '){\nconst $self=this??R.global;let _left' +
       vars.map(k => ',$' + k).join('') +
+      [...typed].map(k => ',_type_' + k).join('') +
       ';\n' +
       defaults +
       body +
       '\n}';
     locals = outer;
+    typed = outerTyped;
     return output;
   }
   const list = a =>
@@ -178,8 +202,13 @@ function compileFile(script: Script, index: number) {
         return '[' + JSON.stringify(key(n.keyToken.text).toLowerCase()) + ']:' + emit(n.value);
       case 'ArrayLiteralExpression':
         return '[' + list(n.elements) + ']';
-      case 'AssignmentStatement':
-        return '$' + lower(n.name) + '=' + emit(n.value) + ';';
+      case 'AssignmentStatement': {
+        const key = lower(n.name);
+        if (typed.has(key) && isFieldRead(n.value)) {
+          return '[$' + key + ',_type_' + key + ']=' + readField(n.value) + ';';
+        }
+        return '$' + key + '=' + emit(n.value) + ';' + clearType(key);
+      }
       case 'IndexedSetStatement':
         return 'R.set(' + emit(n.obj) + ',' + emit(n.index) + ',' + emit(n.value) + ');';
       case 'IndexedGetExpression':
@@ -189,8 +218,15 @@ function compileFile(script: Script, index: number) {
       case 'DottedSetStatement':
         return 'R.set(' + emit(n.obj) + ',' + JSON.stringify(lower(n.name)) + ',' + emit(n.value) + ');';
       case 'CallExpression': {
-        const c = n.callee,
-          args = list(n.args);
+        const c = n.callee;
+        if (isTypeCall(n) && !locals.has('type')) {
+          const arg = n.args[0];
+          if (isFieldRead(arg)) return '(yield* R.result(R.typed(F.type,...' + readField(arg) + ')))';
+          if (kind(arg) === 'VariableExpression' && typed.has(lower(arg.name))) {
+            return '(yield* R.result(R.typed(F.type,' + emit(arg) + ',_type_' + lower(arg.name) + ')))';
+          }
+        }
+        const args = list(n.args);
         const tail = args ? ',' + args : '';
         if (kind(c) === 'DottedGetExpression' || kind(c) === 'IndexedGetExpression') {
           const key = c.index ? emit(c.index) : JSON.stringify(lower(c.name));
@@ -234,7 +270,7 @@ function compileFile(script: Script, index: number) {
           return (
             'R.bump(' + emit(v.obj) + ',' + emit(v.index) + ',' + (n.operator.text === '++' ? 1 : -1) + ');'
           );
-        return emit(v) + n.operator.text + ';';
+        return emit(v) + n.operator.text + ';' + (kind(v) === 'VariableExpression' ? clearType(lower(v.name)) : '');
       }
       case 'IfStatement':
         return (
@@ -246,7 +282,16 @@ function compileFile(script: Script, index: number) {
           (n.elseBranch ? 'else{\n' + emit(n.elseBranch) + '\n}' : '')
         );
       case 'ForEachStatement':
-        return 'for($' + lower(n.item) + ' of R.each(' + emit(n.target) + ')){\n' + emit(n.body) + '\n}';
+        return (
+          'for($' +
+          lower(n.item) +
+          ' of R.each(' +
+          emit(n.target) +
+          ')){\n' +
+          clearType(lower(n.item)) +
+          emit(n.body) +
+          '\n}'
+        );
       case 'ForStatement': {
         const v = ref(lower(n.counterDeclaration.name)),
           id = uid++,
@@ -277,6 +322,9 @@ function compileFile(script: Script, index: number) {
           v +
           '+=' +
           step +
+          (typed.has(lower(n.counterDeclaration.name))
+            ? ',_type_' + lower(n.counterDeclaration.name) + '=undefined'
+            : '') +
           '){\n' +
           emit(n.body) +
           '\n}}'
@@ -293,7 +341,7 @@ function compileFile(script: Script, index: number) {
       case 'ReturnStatement':
         return 'return ' + emit(n.value) + ';';
       case 'DimStatement':
-        return ref(lower(n.identifier)) + '=R.dim([' + list(n.dimensions) + ']);';
+        return ref(lower(n.identifier)) + '=R.dim([' + list(n.dimensions) + ']);' + clearType(lower(n.identifier));
       case 'TryCatchStatement':
         return 'try{' + emit(n.tryBranch) + '}' + emit(n.catchStatement);
       case 'CatchStatement':
@@ -303,6 +351,7 @@ function compileFile(script: Script, index: number) {
           '){R.caught($' +
           lower(n.exceptionVariable) +
           ');' +
+          clearType(lower(n.exceptionVariable)) +
           emit(n.catchBranch) +
           '}'
         );

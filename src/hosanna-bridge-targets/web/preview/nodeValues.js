@@ -1,0 +1,189 @@
+import { aa, ro, type } from './values.js';
+
+// SceneGraph copies containers at the field boundary but keeps references
+// to nodes inside them. BrightScript associative arrays have no prototype.
+export function copyField(value, seen) {
+  if (!value || typeof value !== 'object' || value[ro]) return value;
+  const array = Array.isArray(value);
+  const proto = Object.getPrototypeOf(value);
+  if (!array && proto !== null && proto !== Object.prototype) return value;
+  seen ??= new Map();
+  if (seen.has(value)) return seen.get(value);
+  const result = array ? new Array(value.length) : aa();
+  seen.set(value, result);
+  for (const key of Object.keys(value)) {
+    const item = value[key];
+    // Roku OS 15.3, node-container-copy S11: unsupported handles drop
+    // their AA key, while arrays retain an invalid slot at that index.
+    if (
+      typeof item === 'function' ||
+      (item && typeof item === 'object' && !['roSGNode', 'roArray', 'roAssociativeArray'].includes(type(item)))
+    ) {
+      if (array) result[key] = undefined;
+    } else result[key] = copyField(item, seen);
+  }
+  return result;
+}
+
+const elements = {
+  intarray: 'integer',
+  floatarray: 'float',
+  stringarray: 'string',
+  boolarray: 'boolean',
+  colorarray: 'color',
+  timearray: 'time',
+  vector2darray: 'vector2d',
+};
+export const boxed = {
+  integer: 'roInt',
+  longinteger: 'LongInteger',
+  float: 'roFloat',
+  double: 'Double',
+  time: 'Double',
+  boolean: 'roBoolean',
+  color: 'roInt',
+  string: 'roString',
+  uri: 'roString',
+};
+export const rejected = Symbol('field type mismatch');
+export function defaultValue(kind) {
+  switch (kind) {
+    case 'string':
+    case 'uri':
+      return '';
+    case 'boolean':
+      return false;
+    case 'color':
+      return -1;
+    case 'vector2d':
+      return [0, 0];
+    case 'rect2d':
+      return aa({ x: 2147483647, y: 2147483647, width: 0, height: 0 });
+    case 'assocarray':
+    case 'array':
+    case 'node':
+      return undefined;
+    default:
+      if (Object.hasOwn(elements, kind)) return [];
+      return Object.hasOwn(boxed, kind) ? 0 : rejected;
+  }
+}
+
+export function inferredType(value) {
+  switch (type(value)) {
+    case 'roSGNode':
+      return 'node';
+    case 'roArray':
+      return 'array';
+    case 'roAssociativeArray':
+      return 'assocarray';
+    default:
+      return type(value).toLowerCase();
+  }
+}
+
+// Roku accepts a numeric prefix but not preceding whitespace. Hexadecimal
+// strings used as colors get an opaque alpha byte unless RGBA is explicit.
+function numeric(value, kind) {
+  if (typeof value === 'number') return value;
+  if (typeof value === 'boolean') return kind === 'color' || kind === 'time' ? NaN : Number(value);
+  if (typeof value !== 'string') return NaN;
+  if (kind === 'time' && !value) return 0;
+  const hex = /^(0x|&h|#)([a-f\d]*)/i.exec(value);
+  if (hex) {
+    const digits = hex[2];
+    const number = parseInt(digits || '0', 16);
+    if (kind === 'color') {
+      if (!digits && hex[1] === '#') return NaN;
+      return digits.length === 8 ? number | 0 : (number << 8) | 255;
+    }
+    return kind === 'integer' ? number | 0 : number;
+  }
+  if (kind !== 'color' && /^(?:true|false)/i.test(value)) return Number(/^true/i.test(value));
+  return /^[-+.\d]/.test(value) ? parseFloat(value) : NaN;
+}
+
+function asColor(value) {
+  if (type(value) === 'roAssociativeArray') value = [value.r, value.g, value.b, value.a];
+  if (Array.isArray(value)) {
+    const [r = 0, g = 0, b = 0, a = 255] = value;
+    return (r << 24) | ((g & 255) << 16) | ((b & 255) << 8) | (a & 255);
+  }
+  const number = numeric(value, 'color');
+  return Number.isNaN(number) ? rejected : number | 0;
+}
+
+export function convertField(kind, value) {
+  if (!kind) return value;
+  if (value === undefined) {
+    if (['uri', 'vector2d', 'rect2d', 'vector2darray'].includes(kind)) return rejected;
+    if (kind === 'colorarray') return [-1];
+    if (kind === 'timearray') return [0];
+    return defaultValue(kind);
+  }
+  if (kind === 'node') return value?.[ro] === 'roSGNode' ? value : rejected;
+  if (kind === 'color') return asColor(value);
+  if (kind === 'uri') return typeof value === 'string' && Number.isNaN(numeric(value)) ? value : rejected;
+  if (kind === 'string') {
+    if (typeof value === 'boolean') return value ? '1' : '0';
+    return typeof value === 'number' || typeof value === 'string' ? String(value) : rejected;
+  }
+  if (Object.hasOwn(boxed, kind)) {
+    const number = numeric(value, kind);
+    if (Number.isNaN(number)) return rejected;
+    switch (kind) {
+      case 'boolean':
+        return number !== 0;
+      case 'integer':
+        return Math.trunc(Math.min(2147483647, Math.max(-2147483648, number)));
+      case 'longinteger':
+        return Math.trunc(number);
+      case 'float':
+        return Math.fround(number);
+      case 'time': {
+        const max = 2 ** 64 / 1000;
+        if (Number.isInteger(value) && value < 0) return max + value;
+        return Math.min(max, Math.max(0, number));
+      }
+      default:
+        return number;
+    }
+  }
+
+  if (typeof value === 'string') {
+    if (value.startsWith('[') || value.startsWith('{')) {
+      try {
+        value = JSON.parse(value);
+      } catch {
+        return rejected;
+      }
+      if (kind === 'array' && !Array.isArray(value)) value = [value];
+    } else {
+      const number = numeric(value);
+      if (Number.isNaN(number)) return rejected;
+      value = [kind === 'array' && /^(?:true|false)/i.test(value) ? !!number : number];
+    }
+  }
+  if (kind === 'assocarray') return type(value) === 'roAssociativeArray' ? copyField(value) : rejected;
+  if (kind === 'array') return Array.isArray(value) ? copyField(value) : rejected;
+  if (kind === 'vector2d' || kind === 'rect2d') {
+    if (kind === 'rect2d' && !Array.isArray(value)) value = [value.x, value.y, value.width, value.height];
+    if (!Array.isArray(value) || value.length !== (kind === 'rect2d' ? 4 : 2) || !value.every(Number.isFinite))
+      return rejected;
+    const [x, y, width, height] = value;
+    return kind === 'rect2d' ? aa({ x, y, width, height }) : [x, y];
+  }
+  if (!Object.hasOwn(elements, kind)) return rejected;
+  const array = Array.isArray(value) ? value : [value];
+  const converted = array.map(item => convertField(elements[kind], item));
+  return converted.includes(rejected) ? rejected : converted;
+}
+
+export function equalField(kind, before, after) {
+  if (before === after) return true;
+  if (kind === 'rect2d' && before && after)
+    return ['x', 'y', 'width', 'height'].every(key => before[key] === after[key]);
+  if (kind === 'vector2d' || Object.hasOwn(elements, kind))
+    return before?.length === after?.length && before.every((item, i) => equalField(elements[kind], item, after[i]));
+  return false;
+}

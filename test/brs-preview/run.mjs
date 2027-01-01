@@ -10,6 +10,7 @@ import { servePreview } from '../../packages/tools/dist/preview/server.js';
 import { checkSprites } from './sprites.mjs';
 import { checkPresentation } from './presentation.mjs';
 import { checkTargets } from './targets.mjs';
+import { checkNodes } from './nodes.mjs';
 
 const source = `sub Main()
   m.privateValue = 99
@@ -99,7 +100,12 @@ async function check(file, contents, verify, controlClock = false, resources) {
       await page.clock.pauseAt(new Date(2026, 0, 1, 0, 0, 10));
     }
     await page.goto('http://127.0.0.1:' + server.address().port + '/?id=Edge');
-    await verify(page, logs);
+    try {
+      await verify(page, logs);
+    } catch (error) {
+      if (errors.length) throw new Error(file + ': ' + errors.join('\n'), { cause: error });
+      throw error;
+    }
     assert.deepEqual(errors, []);
     await page.close();
   } finally {
@@ -131,6 +137,7 @@ function sceneCheck(
 }
 
 try {
+  await checkNodes(sceneCheck);
   await checkSprites(check);
   await checkPresentation(sceneCheck);
   await checkTargets(sceneCheck);

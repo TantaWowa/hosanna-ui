@@ -41,6 +41,82 @@ describe('direct BrightScript generation', () => {
     const { main: second } = bind(testRuntime());
     expect(second({}).next().value[2]).toBe(1);
   });
+  it('evaluates receivers and indexes once when querying a field type', () => {
+    const code = compile(`function Main()
+      return [type(nextNode().Value), type(nextNode()[key()])]
+    end function`);
+    let calls = 0,
+      indexes = 0;
+    const runtime = {
+      nextnode: () => ({ value: ++calls }),
+      key: () => {
+        indexes++;
+        return 'value';
+      },
+      type: value => typeof value,
+      readField: (owner, field) => [owner[field]],
+      typed: (type, value) => [type(value), value],
+      *result(value) {
+        return value;
+      },
+    };
+    const { main } = new Function('"use strict"; ' + code)()(runtime);
+    expect(main().next().value).toEqual([
+      ['number', 1],
+      ['number', 2],
+    ]);
+    expect([calls, indexes]).toEqual([2, 1]);
+  });
+  it('tracks only queried locals and forgets the old tag when the value changes', () => {
+    const code = compile(`function Main(branch)
+      if branch
+        current = source().amount
+      else
+        current = source()[key()]
+      end if
+      first = type(current)
+      current++
+      second = type(current)
+      current = source().amount
+      current = "plain"
+      third = type(current)
+      current = source().amount
+      for each current in ["item"]
+        fourth = type(current)
+      end for
+      return [first, second, third, fourth]
+    end function`);
+    const bind = new Function('"use strict"; ' + code)();
+    let reads = 0,
+      indexes = 0;
+    const runtime = {
+      source: () => ({
+        get amount() {
+          reads++;
+          return 5;
+        },
+      }),
+      key: () => {
+        indexes++;
+        return 'amount';
+      },
+      type: value => typeof value,
+      each: values => values,
+      readField: (owner, key) => [owner[key], 'roFloat'],
+      typed: (fn, value, tag) => (fn === runtime.type && tag ? tag : fn(value)),
+      *result(value) {
+        return value;
+      },
+    };
+    const functions = bind(runtime);
+    for (const branch of [true, false])
+      expect(functions.main(branch).next().value).toEqual(['roFloat', 'number', 'string', 'string']);
+    expect([reads, indexes]).toEqual([6, 1]);
+    functions.type = () => 'override';
+    expect(functions.main(false).next().value).toEqual(Array(4).fill('override'));
+    const direct = compile('function Main(o)\n x = o.a\n y = o[0]\n return [x,y]\nend function');
+    expect(direct).not.toMatch(/_type_|R\.readField/);
+  });
   it('reports source context', () => {
     expect(() => compile('sub main()\n a =\nend sub')).toThrow('source/start.brs:2');
     expect(() => compile('sub main()\nend sub\nsub MAIN()\nend sub')).toThrow('source/start.brs:3');

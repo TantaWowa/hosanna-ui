@@ -32,7 +32,7 @@ test('compares observer order and values, retaining the first difference includi
   assert.equal(traceResult(focus, expected, undefined).status, 'missing');
 });
 
-test('restricts exclusions to the selected page and observer boot metadata', () => {
+test('restricts exclusions to the selected page and observer and subtype boot metadata', () => {
   const page = ['PROBE|page| 1', 'PROBE|widths|x', 'PROBE|page| 2'];
   const result = traceResult(text, page, ['PROBE|page|1']);
   assert.equal(result.status, 'pass');
@@ -43,6 +43,10 @@ test('restricts exclusions to the selected page and observer boot metadata', () 
   const simulator = ['PROBE|boot|device|model=TV os=16.0', 'PROBE|c1|calls=2'];
   assert.equal(traceResult('observer-dispatch-mutation-probe', device, simulator).first.line, 2);
   assert.equal(traceResult(focus, device, simulator).first.line, 1);
+  const subtype = 'group-subtype-hierarchy-probe';
+  const env = ['PROBE|env|model=3930X os=16.0'];
+  assert.equal(traceResult(subtype, env, ['PROBE|env|model=4850X os=16.1.4']).status, 'pass');
+  assert.equal(traceResult(subtype, env, ['PROBE|env|model=4850X os=bad']).status, 'mismatch');
 });
 
 test('measures connected bar bounds including antialiased corners and catches one-pixel shifts', async () => {

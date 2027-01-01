@@ -25,6 +25,9 @@ export function traceResult(id, expected, actual) {
   const pageOne = id === 'text-fitting-probe';
   const normalize = line => {
     if (pageOne) return line.replace(/^PROBE\|page\| 1$/, 'PROBE|page|1');
+    if (id === 'group-subtype-hierarchy-probe') {
+      return line.replace(/^PROBE\|env\|model=\w+ os=\d+(\.\d+)+$/, 'PROBE|env');
+    }
     if (id === 'observer-dispatch-mutation-probe') {
       return line.replace(/^PROBE\|boot\|device\|model=.+ os=\d+(\.\d+)+$/, 'PROBE|boot|device');
     }
@@ -142,7 +145,7 @@ export async function replay(options, ids) {
     engineVersion,
     sceneGraphVersion,
     tolerances:
-      'Exact ordered events. Ignore only page 1 number padding and observer boot model/OS. Exact marker bounds.',
+      'Exact ordered events. Ignore only page 1 number padding and observer and subtype boot model/OS. Exact marker bounds.',
     skipped: catalog.probes.map(p => p.id).filter(id => !selected.has(id)),
     cases: [],
   };
