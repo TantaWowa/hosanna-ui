@@ -86,8 +86,15 @@ cancellation, restart, recovery from a broken build and port cleanup.
 The separate manual URL case verifies that the external HST listener
 survives debugger shutdown.
 
-The extension host
-and the Edge protocol tests share `test/brs-preview/callback-channel.mjs`.
+Both debugger checks pause at the print statement on line 5 of
+`test/brs-preview/locals.brs`. Before and after reload, verify that
+`key`, `scale`, `layout` and `color` are `"right"`, `11`, `22` and `33`.
+The expression `scale + layout + color` should return `66`. Check the
+actual Edge frame too. VS Code can recover names from the source map
+even when the bundle has renamed them.
+
+The extension host and the Edge protocol tests also share
+`test/brs-preview/callback-channel.mjs`.
 They check the Task after a port wait, an inline XML observer and two
 instances of the same script. The rebuilt fixture moves the breakpoint
 from line 8 to line 9. Verify West and East report 111 and 121, then
