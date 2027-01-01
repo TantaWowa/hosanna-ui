@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -118,6 +119,38 @@ test('rejects a cropped swap even when the first and last frames fill the HD vie
   const out = folder(t);
   await assert.rejects(encodeVideo(clock, 120, out, { viewport: '1280x720' }), /1272x636/);
   assert.deepEqual(readdirSync(out), []);
+});
+
+test('preserves a dark flat field through the Edge JPEG to WebM round trip', async t => {
+  for (const tool of ['ffmpeg', 'ffprobe']) {
+    if (spawnSync(tool, ['-version'], { stdio: 'ignore' }).error?.code === 'ENOENT') return t.skip(tool + ' missing');
+  }
+  const out = folder(t);
+  const run = { viewport: '128x72' };
+  const jpeg = await sharp({ create: { width: 128, height: 72, channels: 3, background: '#153242' } })
+    .jpeg({ quality: 90 })
+    .toBuffer();
+  const clock = sampleSwaps(0, jpeg);
+  clock.onFrame({ timestamp: 16, data: jpeg });
+  await encodeVideo(clock, 120, out, run);
+  const decoded = execFileSync('ffmpeg', [
+    '-nostdin',
+    '-v',
+    'error',
+    '-i',
+    join(out, run.video.file),
+    '-frames:v',
+    '1',
+    '-pix_fmt',
+    'rgb24',
+    '-f',
+    'rawvideo',
+    '-',
+  ]);
+  const expected = await sharp(jpeg).raw().toBuffer();
+  assert.equal(decoded.length, expected.length);
+  for (let i = 0; i < 3; i++) assert.ok(Math.abs(decoded[i] - expected[i]) <= 4, 'RGB ' + [...decoded.subarray(0, 3)]);
+  assert.equal(run.frameClock.colorRange, 'tv');
 });
 
 test('classifies absent, blank, stale, unsupported and error observations without inventing a pass', async t => {

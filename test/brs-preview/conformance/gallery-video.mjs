@@ -77,6 +77,12 @@ export async function encodeVideo(clock, duration, folder, run) {
         '8',
         '-threads',
         '2',
+        // The compositor delivers full-range JPEGs. Convert and tag
+        // the VP8 stream explicitly so dark fields keep their levels.
+        '-vf',
+        'scale=in_range=full:out_range=tv',
+        '-color_range',
+        'tv',
         '-pix_fmt',
         'yuv420p',
         '-b:v',
@@ -90,5 +96,5 @@ export async function encodeVideo(clock, duration, folder, run) {
   }
   run.video = videoMetadata(folder, name);
   if (run.video.frames !== frames.length || run.video.fps !== fps) throw Error('Unexpected encoded Edge cadence');
-  run.frameClock = { source: 'edge-frame-swap', periodMs, swapsMs: clock.swapsMs };
+  run.frameClock = { source: 'edge-frame-swap', periodMs, swapsMs: clock.swapsMs, colorRange: 'tv' };
 }
