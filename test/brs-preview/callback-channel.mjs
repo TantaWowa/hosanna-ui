@@ -69,6 +69,7 @@ end sub`,
     <field id="amount" type="integer" onChange="update" />
   </interface>
   <script type="text/brightscript" uri="shared.brs" />
+  <script type="text/brightscript" uri="pkg:/components/shared.brs" />
   <children><Label id="label" text="Ready" /></children>
 </component>`,
     [shared]: `sub init()
