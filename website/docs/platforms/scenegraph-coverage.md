@@ -231,7 +231,8 @@ The [shared checks](./contribute-scenegraph.md#replay-a-probe) ran on
 January 1, 2027 in Microsoft Edge with Hosanna and brs-engine 2.7.4
 plus brs-scenegraph 0.7.4. Both previews used the same packages. We
 built the [constructor probes](./scenegraph-scenarios.md#constructor-packages)
-and ran the other checks unchanged from [Lv Cabral’s probes](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes).
+and [page replacement tests](#returning-to-a-replaced-page). We also ran
+unchanged packages from [Lv Cabral’s probes](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes).
 The recorded device behavior takes precedence when the two previews disagree.
 
 ### Tested at launch
@@ -351,6 +352,53 @@ across the two narrower items. In a separate offline PosterGrid check,
 a 512 × 288 poster with one default caption line occupied a 512 × 332
 slot at HD and 512 × 342 at FHD.
 
+### Returning to a replaced page
+
+A custom cell can show the right poster while its focus callback still
+reads the old content. In [three 48-row tests](./contribute-scenegraph.md#check-a-replaced-page),
+we replaced the first two rows while focus was far down the feed, then
+returned to item 0. We did this ten times per control on a Roku Ultra
+4850X running OS 16.0.4 and in both previews at 1920 × 1080.
+
+| What matched Roku | Hosanna | brs-engine |
+| --- | ---: | ---: |
+| Same XML instance on return | 30/30 | 30/30 |
+| New content bound to that instance before the jump back | 30/30 | 0/30 |
+| Correct title, index and row at first focus on return | 30/30 | 10/30 |
+| Ordered grid notifications and edit results | 93/93 | 72/93 |
+| Ordered cell focus notifications | 93/93 | 49/93 |
+| Expected poster, badge and selection marker on return | 360/360 | 360/360 |
+| Checkpoints with all three regions matching in every cell | 108/108 | 89/108 |
+
+Each control contributed 31 event groups, including startup. The 10
+matching first-focus reads in brs-engine came from RowList. MarkupList
+and MarkupGrid left the cell's `rowIndex` at −1 on Roku and in Hosanna.
+The 108 checkpoints cover 1,296 visible cells, including the 360 on
+return. In the 19 differing checkpoints, brs-engine placed the focused
+MarkupGrid item in the first or second visible row. Roku and Hosanna
+placed it in the fourth. The checks cover selected regions. Fonts and
+border edges still differ.
+
+**Live cells and memory.** In Edge 159 on macOS 27.3.1, we counted distinct
+cell markers in V8 snapshots at startup and after trips 5 and 10. Heap
+growth covers the page and its workers over the final five trips. The
+frame column shows the 95th percentile between animation callbacks.
+
+| Control | Preview | Live cells | Heap growth | Frame interval |
+| --- | --- | ---: | ---: | ---: |
+| MarkupGrid | Hosanna | 16 → 80 → 80 | +96 KiB | 16.8 ms |
+| MarkupGrid | brs-engine | 16 → 80 → 80 | +164 KiB | 16.7 ms |
+| MarkupList | Hosanna | 4 → 20 → 20 | +56 KiB | 16.7 ms |
+| MarkupList | brs-engine | 4 → 21 → 21 | +228 KiB | 16.7 ms |
+| RowList | Hosanna | 16 → 80 → 80 | +80 KiB | 16.8 ms |
+| RowList | brs-engine | 20 → 115 → 115 | −26 KiB | 16.7 ms |
+
+These figures describe one run at `65d721cea0`. They exclude GPU memory,
+screenshot pauses and input latency. Hosanna budgets five windows of
+custom cells and reuses hidden items under pressure. The device creates
+more items ahead of time. An app should refresh every badge and image
+on `itemContent` changes.
+
 ### List and grid motion
 
 In `LabelListExample`, press Down twice and Up. The labels scroll under a
@@ -451,8 +499,8 @@ memory, media playback and services on Roku. No row promises complete API covera
 | LabelList | Tested | Floating focus, fixed wrap, held keys, reversal, selection and focus fonts. |
 | LayoutGroup | Partial | Initial placement and float array spacing. No general live reflow. |
 | ListPanel | Partial | Initial detail requests, fixed list focus and return from a grid. Highlight artwork differs. |
-| MarkupGrid | Partial | Custom items, row and column sizes, jumps, offscreen slots, animated keys and early OK. No item recycling. |
-| MarkupList | Partial | Custom items, row sizes, animated focus, held keys and jumps. No item recycling. |
+| MarkupGrid | Partial | Custom items, row and column sizes, jumps, animated keys, early OK and [recycling after page edits](#returning-to-a-replaced-page). |
+| MarkupList | Partial | Custom items, row sizes, animated focus, held keys, jumps and [recycling after page edits](#returning-to-a-replaced-page). |
 | MaskGroup | Partial | Package alpha masks, scaled edges and animated offsets. External mask images remain open. |
 | MiniKeyboard | Partial | Shared keyboard layout. No device preferences. |
 | MonospaceLabel | Missing | Browser bridge class exists. ZIP binding needed. Additional catalog entry. |
@@ -472,7 +520,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | ProgressDialog | Partial | Spinner and dismissal by timer. |
 | RadioButtonList | Tested | Check toggles and single selection. |
 | Rectangle | Tested | Color, bounds, rotation and stacking. |
-| RowList | Partial | Custom cells, posters, labels, counters, variable widths, per-row offsets and navigation across uneven rows. Cells are created on first display. Some focus callbacks differ during holds. |
+| RowList | Partial | Custom cells, posters, labels, counters, variable widths, per-row offsets and navigation across uneven rows. [Equal-size page edits](#returning-to-a-replaced-page) reuse cells. Some focus callbacks differ during holds. |
 | RSGPalette | Missing | No ZIP binding. Additional catalog entry. |
 | Scene | Tested | Screen creation, background, initial focus and Back. |
 | ScrollableText | Tested | Line and page movement, focus, scroll thumb and boundaries. |

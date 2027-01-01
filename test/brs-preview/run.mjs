@@ -186,7 +186,7 @@ try {
       assert.ok(Math.abs(first.y + second.y - 40) < 2);
       assert.deepEqual(
         logs.filter(line => line.startsWith('moved')),
-        ['moved 0']
+        ['moved 0', 'moved 0']
       );
       await page.clock.runFor(320);
       for (const key of ['ArrowRight', 'ArrowDown', 'Enter', 'Enter']) {
@@ -197,7 +197,7 @@ try {
       assert.equal(await page.getByText('One:1').isVisible(), false);
       assert.deepEqual(
         logs.filter(line => /^(moved|picked)/.test(line)),
-        ['moved 0', 'moved 1', 'moved 2', 'picked 2', 'picked 2']
+        ['moved 0', 'moved 0', 'moved 1', 'moved 2', 'picked 2', 'picked 2']
       );
     },
     {
