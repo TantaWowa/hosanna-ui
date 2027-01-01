@@ -37,7 +37,7 @@ export function entrySize(kind: EntryKind, fhd: boolean) {
   return fhd ? [584, 704] : [390, 470];
 }
 
-const pages = {
+const entryPages = {
   letters: ['abcdefghijklmnopqrstuvwxyz-_123456789@.0', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ-_123456789@.0'],
   symbols: ['!?*#$%^&,:;`\'"(){}[]~¡¿<>|\\/´ˆ˜¨¯¸=+×÷±‰', '•·¢£¥€§®©™«»‹›†‡ƒ¶¹²³º°ª…¼½¾“”„‘’‚–—'],
   accents: ['àáâãäåæèéêëìíîïòóôõöøœùúûüçñýÿšžðþß', 'ÀÁÂÃÄÅÆÈÉÊËÌÍÎÏÒÓÔÕÖØŒÙÚÛÜÇÑÝŸŠŽÐÞ'],
@@ -51,11 +51,12 @@ export interface EntryKey {
   focusWidth: number;
 }
 
-function key(name: string, left: number, width: number, focusLeft: number, focusWidth: number): EntryKey {
-  return { name, left, width, focusLeft, focusWidth };
-}
-
 export function entryRows(kind: EntryKind, page: Page, upper: boolean) {
+  // A module-level key binding shadows the original onKeyEvent argument in the debugger.
+  function key(name: string, left: number, width: number, focusLeft: number, focusWidth: number): EntryKey {
+    return { name, left, width, focusLeft, focusWidth };
+  }
+
   if (kind === 'pinpad') {
     return [[...'123'], [...'456'], [...'789'], ['clear', '0', 'backspace']].map(row =>
       row.map((name, i) => key(name, 15 + i * 80.5, 80.5, 5 + i * 80, 102))
@@ -68,7 +69,7 @@ export function entryRows(kind: EntryKind, page: Page, upper: boolean) {
     rows.push(['clear', 'space', 'backspace'].map((name, i) => key(name, 12 + i * 122, 122, 4 + i * 120, 140)));
     return rows;
   }
-  const chars = pages[page][upper ? 1 : 0].padEnd(40);
+  const chars = entryPages[page][upper ? 1 : 0].padEnd(40);
   return ['caps', 'letters', 'symbols', 'accents'].map((right, row) => [
     ...(row === 3
       ? [key('cursor-left', 13, 61, 4, 82), key('cursor-right', 74, 61, 64, 82)]

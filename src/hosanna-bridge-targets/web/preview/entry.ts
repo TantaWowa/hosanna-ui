@@ -4,8 +4,8 @@ import { getWebDesignHeightFromGlobalAa } from '../lib/web-design-resolution';
 import { WebSGGroup } from '../sg/WebSGGroup';
 import { entryRows, entrySize, type EntryKind, type Page } from './entryLayout';
 
-const scale = () => getWebDesignHeightFromGlobalAa() / 720;
-const color = (rgba: number) => '#' + (rgba >>> 0).toString(16).padStart(8, '0');
+const entryScale = () => getWebDesignHeightFromGlobalAa() / 720;
+const entryColor = (rgba: number) => '#' + (rgba >>> 0).toString(16).padStart(8, '0');
 
 interface EditFields {
   text: string;
@@ -29,15 +29,15 @@ export class WebPreviewTextEditBox extends WebSGGroup {
   private readonly before = document.createElement('span');
   private readonly after = document.createElement('span');
   private compact = false;
-  private defaultWidth = 370 * scale();
+  private defaultWidth = 370 * entryScale();
 
   // The compact edit box has a centered vertical anchor in SG coordinates.
   // Its parent still paints the strip flush with the top of the keyboard.
   attach(compact: boolean, host: HTMLDivElement) {
     this.compact = compact;
-    const fhd = scale() === 1.5;
+    const fhd = entryScale() === 1.5;
     if (compact) {
-      host.style.transform = 'translate(' + this.toCssPx(10 * scale()) + 'px, 0)';
+      host.style.transform = 'translate(' + this.toCssPx(10 * entryScale()) + 'px, 0)';
     } else {
       this.defaultWidth = fhd ? 1372 : 912;
       this.translation = [fhd ? 22 : 15, 0];
@@ -66,7 +66,7 @@ export class WebPreviewTextEditBox extends WebSGGroup {
     this.display.className = 'hs-entry-edit';
     this.display.setAttribute('role', 'textbox');
     this.display.setAttribute('aria-readonly', 'true');
-    this.display.style.setProperty('--unit', this.toCssPx(scale()) + 'px');
+    this.display.style.setProperty('--unit', this.toCssPx(entryScale()) + 'px');
     this.display.append(this.before, this.after);
     this.div!.append(this.display);
     this.refresh();
@@ -88,11 +88,11 @@ export class WebPreviewTextEditBox extends WebSGGroup {
     if (!f) return;
     if (!field || field === 'width' || field === 'height') {
       this.width = f.width > 0 ? f.width : this.defaultWidth;
-      this.height = f.height > 0 ? f.height : 48 * scale();
+      this.height = f.height > 0 ? f.height : 48 * entryScale();
     }
-    if (field === 'textcolor') this.display.style.color = color(f.textcolor);
+    if (field === 'textcolor') this.display.style.color = entryColor(f.textcolor);
     if (field === 'hinttextcolor')
-      this.display.style.setProperty('--hint', f.hinttextcolor === -1 ? '' : color(f.hinttextcolor));
+      this.display.style.setProperty('--hint', f.hinttextcolor === -1 ? '' : entryColor(f.hinttextcolor));
     if (field && !['text', 'hinttext', 'securemode', 'cursorposition', 'active', 'width'].includes(field)) return;
     const text = f.securemode ? '•'.repeat(f.text.length) : f.text;
     this.display.setAttribute('aria-placeholder', f.hinttext);
@@ -103,7 +103,7 @@ export class WebPreviewTextEditBox extends WebSGGroup {
     this.after.textContent = text.slice(index);
     if (f.active) {
       const start = this.before.offsetWidth;
-      const width = this.display.clientWidth - 48 * this.toCssPx(scale());
+      const width = this.display.clientWidth - 48 * this.toCssPx(entryScale());
       this.display.scrollLeft = Math.max(0, Math.min(this.display.scrollLeft, start), start - width);
     }
   }
@@ -123,7 +123,7 @@ interface EntryFields {
   showtexteditbox: boolean;
 }
 
-const legends: Record<string, string> = {
+const entryLegends: Record<string, string> = {
   letters: 'ABC123',
   symbols: '!?#$%&',
   accents: 'åéåøØ¡',
@@ -151,7 +151,7 @@ export class WebSGEntry extends WebSGGroup {
   }
 
   bind(fields: EntryFields, edit?: WebPreviewTextEditBox) {
-    const unit = scale();
+    const unit = entryScale();
     this.width = entrySize(this.kind, unit === 1.5)[0];
     this.grid.className = 'hs-entry-keys hs-' + this.kind;
     this.grid.style.transform = 'scale(' + this.toCssPx(unit) + ')';
@@ -306,8 +306,8 @@ export class WebSGEntry extends WebSGGroup {
           if (this.kind !== 'pinpad' && /[0-9]/.test(name)) label.className = 'hs-key-digit';
         } else {
           label.className = 'hs-key-' + name;
-          label.textContent = legends[name] ?? '';
-          if (legends[name]) button.setAttribute('aria-pressed', String(name === this.page));
+          label.textContent = entryLegends[name] ?? '';
+          if (entryLegends[name]) button.setAttribute('aria-pressed', String(name === this.page));
           if (name === 'caps') button.setAttribute('aria-pressed', String(this.caps));
         }
         button.append(label);
@@ -338,16 +338,16 @@ export class WebSGEntry extends WebSGGroup {
     if (!field || field === 'showtexteditbox' || field === 'showpindisplay') {
       this.display.hidden = !(f.showtexteditbox ?? f.showpindisplay);
       const offset = this.display.hidden ? 48 : 0;
-      this.height = entrySize(this.kind, scale() === 1.5)[1] - offset * scale();
-      this.grid.style.top = this.toCssPx((63 - offset) * scale()) + 'px';
+      this.height = entrySize(this.kind, entryScale() === 1.5)[1] - offset * entryScale();
+      this.grid.style.top = this.toCssPx((63 - offset) * entryScale()) + 'px';
     }
     if (field === 'text' && f.texteditbox && f.texteditbox.text !== f.text) {
       if (this.kind === 'minikeyboard') f.texteditbox.cursorposition = f.text.length;
       f.texteditbox.text = f.text;
     }
-    if (field === 'keycolor') this.grid.style.setProperty('--key-color', color(f.keycolor));
+    if (field === 'keycolor') this.grid.style.setProperty('--key-color', entryColor(f.keycolor));
     if (field === 'focusedkeycolor')
-      this.grid.style.setProperty('--focus-color', f.focusedkeycolor === -1 ? '' : color(f.focusedkeycolor));
+      this.grid.style.setProperty('--focus-color', f.focusedkeycolor === -1 ? '' : entryColor(f.focusedkeycolor));
     if (field === 'itemfocused' || field === 'focusvisible') {
       if (field === 'itemfocused' && f.itemfocused >= 0 && f.itemfocused < 12) {
         this.row = Math.floor(f.itemfocused / 3);
