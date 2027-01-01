@@ -214,3 +214,33 @@ it.each([false, true])('keeps original frame names separate from JS bindings wit
   const functions = new Function('_inspect', '"use strict";' + code)((value: unknown) => value)({ global: {} });
   names.forEach((name, i) => expect(functions[name.toLowerCase()]().next().value).toBe(i));
 });
+
+it.each([false, true])('keeps callbacks distinct with dynamic receivers and local defaults with debug=%s', debug => {
+  const source = `function Main()
+    items = ["outer"]
+    obj = {
+      Caption: function(items)
+        return [m, items]
+      end function
+    }
+    obj.Other = function(items = ["default"])
+      return [m, items]
+    end function
+    return obj
+  end function`;
+  const map = new PreviewSourceMap(debug);
+  const compiler = new PreviewCompiler('', false, map);
+  const script = compiler.bind([{ path: 'source/Main.brs', source }]);
+  const code = map.entry(compiler.code + '\nreturn ' + script.code);
+  const { main } = new Function('_inspect', '"use strict";' + code)(() => ({}))({
+    global: {},
+    aa: value => value,
+    set: (obj, key, value) => (obj[key] = value),
+  });
+  const first = main().next().value;
+  const second = main().next().value;
+  expect(first.caption).not.toBe(second.caption);
+  expect(first.other).not.toBe(second.other);
+  expect(first.caption(['hello']).next().value).toEqual([first, ['hello']]);
+  expect(first.other.call(second).next().value).toEqual([second, ['default']]);
+});

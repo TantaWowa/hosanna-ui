@@ -14,6 +14,13 @@ const main = `sub Main(launch)
     print launch.key, amount
     amount = amount + 1
     print amount
+    module = { title: "Scene" }
+    items = ["outer"]
+    module.Caption = function(items = ["hello"])
+        index = 0
+        print m.title, items[index]
+    end function
+    module.Caption(["hello"])
 end sub`;
 
 const source = 'components/Mixed Case/Sub/Shared.brs';
@@ -127,8 +134,8 @@ exports.run = async () => {
   const open = name => command('vsc-hosanna-ui.openPreviewSource', 'pkg:/' + name);
   const step = name => command('workbench.action.debug.' + name);
   let session, browser;
-  function bind(uri, line) {
-    vscode.debug.addBreakpoints([line - 1, line].map(n =>
+  function bind(uri, ...lines) {
+    vscode.debug.addBreakpoints(lines.map(n =>
       new vscode.SourceBreakpoint(new vscode.Location(uri, new vscode.Position(n - 1, 0)))));
   }
 
@@ -189,14 +196,16 @@ exports.run = async () => {
 
     const file = path.join(workspace, 'Launch Case.brs');
     await vscode.window.showTextDocument(vscode.Uri.file(file));
-    bind(vscode.Uri.file(file), 4);
+    bind(vscode.Uri.file(file), 3, 4, 11);
     await command('vsc-hosanna-ui.debugPreview', brsURL);
     await check(file, 4, 'Main', { 'launch.key': "'right'", amount: '4' });
     await step('stepOver');
     await check(file, 5, 'Main', { amount: '4' });
     await step('continue');
+    await check(file, 11, 'Caption', { 'items[0]': "'hello'", 'm.title': "'Scene'", index: '0' });
+    await step('continue');
     await stop();
-    assert.equal(vscode.debug.breakpoints.length, 2);
+    assert.equal(vscode.debug.breakpoints.length, 3);
     vscode.debug.removeBreakpoints(vscode.debug.breakpoints);
 
     const first = await command('vsc-hosanna-ui.debugPreview', zipURL, 'pkg:/' + source);
@@ -206,7 +215,7 @@ exports.run = async () => {
     assert.equal(vscode.window.activeTextEditor.document.getText(), channel[source]);
     await command('type', { text: '!' });
     assert.equal(vscode.window.activeTextEditor.document.isDirty, false);
-    bind(first, 5);
+    bind(first, 4, 5);
     await until(() => bindings.some(([empty, bound]) => !empty?.verified && bound?.verified &&
       bound.source.path === first.fsPath && bound.line === 5));
     const port = fs.readFileSync(path.join(session.configuration.userDataDir, 'DevToolsActivePort'), 'utf8').split('\n')[0];

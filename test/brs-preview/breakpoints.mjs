@@ -126,6 +126,38 @@ end sub`;
     });
   });
 
+  const callback = `sub Main()
+  items = ["outer"]
+  card = {
+    id: "sample"
+    Caption: function(items)
+      index = 0
+      return m.id + items[index]
+    end function
+  }
+  print card.Caption(["!"])
+end sub`;
+  await checkDebug('Methods.brs', callback, async (page, logs, path) => {
+    await debug(page, async (send, bind, paused) => {
+      const source = pathToFileURL(path).href;
+      const id = await bind(source, 7);
+      assert.ok(id);
+      logs.length = 0;
+      const hit = await paused(
+        () => page.reload({ waitUntil: 'commit' }),
+        source,
+        7,
+        'Caption',
+        '[m.id,items[index]]',
+        ['sample', '!']
+      );
+      assert.deepEqual(hit.hits, [id]);
+      await send('resume');
+      await Promise.all([hit.done, page.waitForLoadState('networkidle')]);
+      assert.equal(logs.at(-1), 'sample!');
+    });
+  });
+
   const original = 'pkg:/source/ui/Counter.bs';
   const sidecar = new SourceMapGenerator({ file: 'Counter.brs' });
   sidecar.setSourceContent('Counter.bs', 'sub Main()\n    count = 42\n    print count\nend sub');
