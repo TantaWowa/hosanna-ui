@@ -202,6 +202,9 @@ export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, fo
     if (state) state.disposed = true;
     for (const child of view.children) dispose(child);
     cleanup.get(view)?.();
+    // An item label can share an application font. Drop only this label's
+    // listener, without registering every detached label in the cleanup map.
+    if (view instanceof WebSGLabel && view.div) view.unmount();
     cleanup.delete(view);
   }
   const stage = document.createElement('div');

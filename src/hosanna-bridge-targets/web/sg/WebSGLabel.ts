@@ -4,7 +4,7 @@ import { ISGNLabel, SGHorizontalAlignment, SGVerticalAlignment, ISGNFont, FontLo
 import { DebugErrorFieldOwner } from '../../common/debug/debug-utils-api';
 import { WebSGGroup } from './WebSGGroup';
 import { getResolvableFont, WebSGFont } from './WebSGFont';
-import { SystemDefaultBoldFontUri, SystemDefaultRegularFontUri, onFontLoad, getFontStatus } from '../lib/WebFontService';
+import { SystemDefaultBoldFontUri, SystemDefaultRegularFontUri, onFontLoad, removeFontLoadListener, getFontStatus } from '../lib/WebFontService';
 import { normalizePkgUri } from '@hs-src/hosanna-ui/lib/image-utils';
 
 export class WebSGLabel extends WebSGGroup implements ISGNLabel {
@@ -33,30 +33,7 @@ export class WebSGLabel extends WebSGGroup implements ISGNLabel {
   }
 
   set font(newVal: ISGNFont | string | undefined) {
-    // Remove the callback from the previous font to avoid memory leaks
-    // This only removes THIS label's callback, not callbacks from other labels sharing the font
-    if (this._fontChangeCallbackRemover) {
-      this._fontChangeCallbackRemover();
-      this._fontChangeCallbackRemover = undefined;
-    }
-
-    if (typeof newVal === 'string') {
-      this._font = getResolvableFont(newVal);
-    } else {
-      this._font = newVal as unknown as ISGNFont;
-    }
-
-    // Register callback on the new font to trigger re-render when font properties change
-    // Multiple labels can share the same font, so we add (not replace) the callback
-    if (this._font instanceof WebSGFont) {
-      this._fontChangeCallbackRemover = this._font.addOnChangeCallback(() => {
-        // Only call render if div exists to prevent early mount during construction
-        // This matches the guard in the font setter itself (line 58)
-        if (this.render && this.div) {
-          this.render();
-        }
-      });
-    }
+    this.setLabelFont(typeof newVal === 'string' ? getResolvableFont(newVal) : (newVal as ISGNFont));
 
     const usesRenderBarrier = this.constructor === WebSGLabel;
     if (usesRenderBarrier) {
@@ -83,7 +60,7 @@ export class WebSGLabel extends WebSGGroup implements ISGNLabel {
   private _height: number | undefined = undefined; //calculated height of the label (equal to undefined if height = 0)
   private _text: string = ''; // text content of the label (modified by wordBreakChars if any)
   private _letterSpacing: string = 'normal'; // letter spacing of the label
-  private _fontLoadListenerSetup = false; // whether font load listener has been set up
+  private fontLoadListener?: (fontUrl: string, success: boolean) => void;
   private _lastFontUri: string | undefined = undefined; // track font URI for error handling
   private hasPendingFullRender = false;
 
@@ -104,9 +81,19 @@ export class WebSGLabel extends WebSGGroup implements ISGNLabel {
   override mount(): void {
     const createsVisualBacking = !this.div;
     super.mount();
+    if (createsVisualBacking) this.watchFont();
     if (createsVisualBacking && this.constructor === WebSGLabel) {
       this.hasPendingFullRender = true;
     }
+  }
+
+  override unmount(): void {
+    this._fontChangeCallbackRemover?.();
+    this._fontChangeCallbackRemover = undefined;
+    if (this.fontLoadListener) removeFontLoadListener(this.fontLoadListener);
+    this.fontLoadListener = undefined;
+    this._lastFontUri = undefined;
+    super.unmount();
   }
 
   /**
@@ -391,29 +378,24 @@ export class WebSGLabel extends WebSGGroup implements ISGNLabel {
     }
   }
 
-  private resolveFont() {
-    const resolvedFont = getResolvableFont(this.font);
-
-    // If resolveFont returns a different font object, we need to maintain the callback chain
-    if (resolvedFont !== this._font) {
-      // Remove callback from old font
-      if (this._fontChangeCallbackRemover) {
-        this._fontChangeCallbackRemover();
-        this._fontChangeCallbackRemover = undefined;
-      }
-
-      // Update to new font
-      this._font = resolvedFont;
-
-      // Register callback on new font to trigger re-render when font properties change
-      if (this._font instanceof WebSGFont) {
-        this._fontChangeCallbackRemover = this._font.addOnChangeCallback(() => {
-          if (this.render && this.div) {
-            this.render();
-          }
-        });
-      }
+  private watchFont(): void {
+    if (this.div && this._font instanceof WebSGFont) {
+      this._fontChangeCallbackRemover = this._font.addOnChangeCallback(() => {
+        if (this.div) this.render();
+      });
     }
+  }
+
+  private setLabelFont(font: ISGNFont): void {
+    if (this._font === font) return;
+    this._fontChangeCallbackRemover?.();
+    this._fontChangeCallbackRemover = undefined;
+    this._font = font;
+    this.watchFont();
+  }
+
+  private resolveFont() {
+    this.setLabelFont(getResolvableFont(this.font));
   }
 
   private getAlignItemsValue(vertAlign: string): string {
@@ -588,16 +570,14 @@ export class WebSGLabel extends WebSGGroup implements ISGNLabel {
    * This is an unobtrusive approach - the SG node handles error reporting, not the Label view.
    */
   private setupFontErrorMonitoring(): void {
-    if (this._fontLoadListenerSetup) return;
-    this._fontLoadListenerSetup = true;
-
-    onFontLoad((fontUrl: string, success: boolean) => {
-      if (!success) {
-        this.handleFontLoadError(fontUrl);
-      } else {
-        this.clearFontError(fontUrl);
-      }
-    });
+    // Script-created labels have no Hosanna error owner. A global service
+    // callback here would keep the label's whole component scope alive.
+    if (!this.boundView || this.fontLoadListener) return;
+    this.fontLoadListener = (fontUrl, success) => {
+      if (success) this.clearFontError(fontUrl);
+      else this.handleFontLoadError(fontUrl);
+    };
+    onFontLoad(this.fontLoadListener);
   }
 
   /**

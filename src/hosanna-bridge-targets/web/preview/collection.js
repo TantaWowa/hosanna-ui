@@ -111,15 +111,27 @@ function labelCell(state, data, width, height, node, nodes) {
   };
 }
 
+function bindRowTitle(label, data, nodes, cleanup) {
+  cleanup.get(label)?.();
+  const { observers } = nodes.get(data);
+  const refresh = () => {
+    nodes.get(label).top.text = data.title;
+  };
+  refresh();
+  observers.observeField('title', refresh);
+  cleanup.set(label, () => observers.unobserveField('title', refresh));
+}
+
 // Instantiate each item through the regular XML component path so callbacks,
 // inherited scripts and child lookups belong to the individual item.
 function collectionRows(state, content, node, nodes, cleanup, reusable) {
   const { view } = state;
-  function cell(data, row, column, width, height, initialFocus = false) {
+  function cell(data, row, column, width, height, initialFocus, recycled) {
     if (view.kind === 'labellist') return labelCell(state, data, width, height, node, nodes);
     const poster = view.kind === 'postergrid' || (view.isRowList && !view.itemComponentName);
     const previous = reusable.get(data);
-    const item = previous?.top ?? node(poster ? 'Group' : view.itemComponentName, {}, state);
+    const item =
+      previous?.top ?? nodes.get(recycled)?.top ?? node(poster ? 'Group' : view.itemComponentName, {}, state);
     const record = nodes.get(item);
     if (view.isRowList && !poster) {
       record.rowItem = { data, row, column };
@@ -166,15 +178,15 @@ function collectionRows(state, content, node, nodes, cleanup, reusable) {
       }
     } else {
       item.index = view.isRowList ? column : row * view.numColumns + column;
-      item.rowindex = row;
+      if (view.isRowList) item.rowindex = row;
       if (!previous) {
         // A newly realized, already-focused grid item sees the focus
-        // edge before its content callback. Reused cells keep their data.
-        if (initialFocus && !view.isRowList) item.itemhasfocus = true;
+        // edge before its content callback. A recycled cell binds first.
+        if (initialFocus && !view.isRowList && !recycled) item.itemhasfocus = true;
         item.itemcontent = data;
         relayout(record.view);
         // LayoutGroup centers its cross axis around the supplied translation.
-        for (const child of record.view.children) {
+        for (const child of recycled ? [] : record.view.children) {
           if (
             child instanceof WebSGLayoutGroup &&
             child.vertAlignment === 'center' &&
@@ -215,7 +227,7 @@ function collectionRows(state, content, node, nodes, cleanup, reusable) {
       const data = content.getchild(r);
       const cells = Array.from(
         { length: data.getchildcount() },
-        (_, c) => (w, h) => cell(data.getchild(c), r, c, w, h)
+        (_, c) => (w, h, active, recycled) => cell(rows[r].key.getchild(c), r, c, w, h, active, recycled)
       );
       const widths = perRow(variable, r, false)
         ? cells.map((_, c) => data.getchild(c)[fhd ? 'fhditemwidth' : 'hditemwidth'])
@@ -235,17 +247,10 @@ function collectionRows(state, content, node, nodes, cleanup, reusable) {
           state
         );
       }
-      const label = heading(view.showRowLabel, data.title, 'left');
+      const label = nodes.get(heading(view.showRowLabel, data.title, 'left'))?.view;
       const counter = heading(view.showRowCounter, '', 'right');
-      if (label) {
-        const { observers } = nodes.get(data);
-        const refresh = () => {
-          label.text = data.title;
-        };
-        observers.observeField('title', refresh);
-        cleanup.set(nodes.get(label).view, () => observers.unobserveField('title', refresh));
-      }
-      rows.push({ cells, widths, key: data, label: nodes.get(label)?.view, counter: nodes.get(counter)?.view });
+      if (label) bindRowTitle(label, data, nodes, cleanup);
+      rows.push({ cells, widths, key: data, label, counter: nodes.get(counter)?.view });
     }
   } else {
     const cols = view.numColumns;
@@ -253,7 +258,9 @@ function collectionRows(state, content, node, nodes, cleanup, reusable) {
     for (let i = 0; i < count; i++) {
       if (i % cols === 0) rows.push({ cells: [] });
       const row = rows.length - 1;
-      rows[row].cells.push((w, h, active) => cell(content.getchild(i), row, i % cols, w, h, active));
+      rows[row].cells.push((w, h, active, recycled) =>
+        cell(content.getchild(i), row, i % cols, w, h, active, recycled)
+      );
     }
   }
   return rows;
@@ -265,6 +272,7 @@ export function bindCollection(state, value, { node, nodes, cleanup, dispose, fo
   const content = nodes.get(value);
   let paintPending = false;
   let attached = true;
+  let rows;
   function refresh(edit = false, field) {
     paintPending = false;
     // A surviving item keeps its XML component and script scope when a
@@ -279,7 +287,7 @@ export function bindCollection(state, value, { node, nodes, cleanup, dispose, fo
       }
     }
     const defer = !view.hasFocus() && (!edit || !view.isRowList);
-    const rows = collectionRows(state, value, node, nodes, cleanup, reusable);
+    rows = collectionRows(state, value, node, nodes, cleanup, reusable);
     view.setRows(rows, { edit, defer, resize: !!field });
     for (const child of stale) {
       const record = nodes.get(child);
@@ -297,6 +305,7 @@ export function bindCollection(state, value, { node, nodes, cleanup, dispose, fo
     if (paintPending) return;
     paintPending = true;
     queueMicrotask(() => {
+      if (paintPending) view.finishContent();
       if (paintPending && view.visible && !view.hasFocus()) view.paint();
       paintPending = false;
     });
@@ -305,9 +314,33 @@ export function bindCollection(state, value, { node, nodes, cleanup, dispose, fo
   // flat grid exposes its first index immediately. Focused grids notify
   // only after the edit has settled, including a same-index refill.
   let pending = false;
-  function changed() {
-    if (!view.isRowList && !view.hasFocus() && view.itemFocused < 0 && value.getchildcount()) refresh(true);
-    if (!pending) {
+  // A same-shape replacement updates realized XML cells before replaceChildren
+  // returns, even offscreen. Untouched slots still read lazily from the new row.
+  function replace(index) {
+    if (!view.customCells) return false;
+    const row = rows[view.isRowList ? index : Math.floor(index / view.numColumns)];
+    const data = value.getchild(index);
+    if (!row || !data) return false;
+    function bind(slot, column) {
+      if (typeof slot === 'function') return;
+      const item = view.isRowList ? data.getchild(column) : data;
+      const record = nodes.get(slot.view);
+      if (record.rowItem) record.rowItem.data = item;
+      record.top.itemcontent = item;
+      relayout(record.view);
+    }
+    if (view.isRowList) {
+      if (row.widths || row.cells.length !== data.getchildcount()) return false;
+      row.key = data;
+      if (row.label) bindRowTitle(row.label, data, nodes, cleanup);
+      row.cells.forEach(bind);
+    } else bind(row.cells[index % view.numColumns]);
+    return true;
+  }
+  function changed(event) {
+    const change = event.getData();
+    if (!pending && !(change?.operation === 'set' && replace(change.index1))) {
+      if (!view.isRowList && !view.hasFocus() && view.itemFocused < 0 && value.getchildcount()) refresh(true);
       pending = true;
       queueMicrotask(() => {
         if (pending) refresh(true);

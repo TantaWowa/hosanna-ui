@@ -3,6 +3,8 @@ import { strToU8 } from 'fflate';
 import sharp from 'sharp';
 
 export async function checkGrids(sceneCheck) {
+  for (const kind of ['MarkupGrid', 'MarkupList', 'RowList']) await checkReturn(sceneCheck, kind);
+
   await sceneCheck(
     'grid-coordinates',
     `<Group id="outer" translation="[100,50]">
@@ -231,6 +233,130 @@ export async function checkGrids(sceneCheck) {
               tile = m.top.findNode("tile")
               tile.width = m.top.width
               tile.height = m.top.height
+            end sub
+          ]]></script>
+        </component>`),
+      },
+    }
+  );
+}
+
+// Ultra 4850X, OS 16.0.4. Replace the first page synchronously during an
+// excursion, then verify both the original component and its painted state.
+async function checkReturn(sceneCheck, kind) {
+  const rows = kind === 'RowList';
+  const cols = kind === 'MarkupGrid' ? 2 : 1;
+  const jump = i => (rows ? 'm.list.jumpToRowItem = [' + i + ',0]' : 'm.list.jumpToItem = ' + i + ' * ' + cols);
+  await sceneCheck(
+    'return-' + kind,
+    `<${kind} id="list" itemComponentName="Badge" numRows="3" numColumns="${cols}" itemSize="[280,90]"
+      vertFocusAnimationStyle="floatingFocus" ${rows ? 'rowItemSize="[[160,90]]" showRowLabel="[true]"' : ''}/>`,
+    `sub init()
+       m.list = m.top.findNode("list")
+       m.global.addField("first", "node", false)
+       data = createObject("roSGNode", "ContentNode")
+       for i = 0 to 63
+         data.appendChild(entry(i.toStr()))
+       end for
+       for each name in ["itemFocused","itemUnfocused","itemSelected"${rows ? ',"rowItemFocused","rowItemSelected"' : ''}]
+         m.list.observeField(name, "report")
+       end for
+       m.list.content = data
+       m.list.setFocus(true)
+       print "order ready"
+     end sub
+     function entry(title)
+       item = createObject("roSGNode", "ContentNode")
+       item.title = title
+       ${rows ? 'row = createObject("roSGNode", "ContentNode") : row.title = "Section " + title : row.appendChild(item) : return row' : 'return item'}
+     end function
+     sub report(event)
+       print "order " + event.getField() + "=" + formatJson(event.getData())
+     end sub
+     function onKeyEvent(key, down)
+       if not down then return false
+       if key = "play"
+         ${jump(24)}
+       else if key = "options"
+         cell = m.global.first
+         if cell.itemHasFocus then throw "still focused"
+         old = m.list.content.getChild(0)
+         m.list.content.replaceChildren([entry("replacement"),entry("next")],0)
+         old.title = "stale"
+         if cell.itemContent.title <> "replacement" then throw "did not update offscreen"
+         print "order replaced"
+         ${jump(0)}
+         if not cell.itemHasFocus or cell.index <> 0 or cell.rowIndex <> ${rows ? 0 : -1} then throw "wrong cell"
+       else if key = "fastforward"
+         for i = 1 to 31
+           ${jump('i')}
+         end for
+         ${jump(0)}
+       else if key = "rewind"
+         m.list.content = createObject("roSGNode","ContentNode")
+       else
+         return false
+       end if
+       return true
+     end function`,
+    async (page, logs) => {
+      await page.getByText('0:1', { exact: true }).waitFor();
+      await page.keyboard.press('Space');
+      await page.keyboard.press('ArrowDown');
+      await page.clock.runFor(400);
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('*');
+      await page.getByText('replacement:2', { exact: true }).waitFor();
+      if (rows) await page.getByText('Section replacement').waitFor();
+      const order = logs.filter(line => line.startsWith('order ')).map(line => line.slice(6));
+      assert.deepEqual(order, [
+        'itemFocused=0',
+        'ready',
+        ...(rows ? ['rowItemFocused=[0,0]'] : []),
+        'itemFocused=0',
+        ...(rows
+          ? ['rowItemFocused=[24,0]', 'itemUnfocused=0']
+          : ['itemUnfocused=0', 'itemFocused=' + 24 * cols, 'itemUnfocused=' + 24 * cols]),
+        'itemFocused=' + 25 * cols,
+        ...(rows ? ['rowItemFocused=[25,0]', 'rowItemSelected=[25,0]'] : []),
+        'itemSelected=' + 25 * cols,
+        'replaced',
+        ...(rows ? ['rowItemFocused=[0,0]'] : ['itemUnfocused=' + 25 * cols, 'itemFocused=0']),
+      ]);
+      assert.deepEqual(
+        logs.filter(line => line.startsWith('bind ')),
+        ['bind 0 ' + !rows, 'bind replacement false']
+      );
+      // Visit enough pages to evict and reuse the first item, then return
+      // through the restored lazy slot. The pool must stay bounded.
+      await page.keyboard.press('PageDown');
+      const names = page.locator('#list [id="name"]');
+      assert.ok((await names.count()) <= cols * 3 * 5);
+      await page.getByText(/^replacement:\d+$/).filter({ visible: true }).waitFor();
+      await page.keyboard.press('PageUp');
+      assert.equal(await names.count(), 0);
+    },
+    {
+      controlClock: true,
+      files: {
+        'components/Badge.xml': strToU8(`<component name="Badge" extends="Group">
+          <interface>
+            <field id="index" type="integer" value="-1"/>
+            <field id="rowIndex" type="integer" value="-1"/>
+            <field id="itemHasFocus" type="boolean"/>
+            <field id="itemContent" type="node" onChange="bind"/>
+          </interface>
+          <children><Label id="name"/></children>
+          <script type="text/brightscript"><![CDATA[
+            sub init()
+              m.binds = 0
+            end sub
+            sub bind()
+              m.binds++
+              title = m.top.itemContent.title
+              if title = "0" then m.global.first = m.top
+              if m.top.isSameNode(m.global.first) then print "bind " + title + " " + m.top.itemHasFocus.toStr()
+              m.top.findNode("name").text = title + ":" + m.binds.toStr()
             end sub
           ]]></script>
         </component>`),
