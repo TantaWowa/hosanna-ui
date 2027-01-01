@@ -118,7 +118,9 @@ export async function withRoku(run, { command = deck, request = ecp } = {}) {
         throw new Error('Lease target changed');
       }
       const { host, serial } = target.connection;
-      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(90_000)]);
+      // The longest reviewed grid takes at least 71.6 s after launch. Allow
+      // time to publish it and still leave half the five-minute lease for cleanup.
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(150_000)]);
       const metadata = profile(await request(host, 'query/device-info', signal), serial);
       try {
         signal.throwIfAborted();

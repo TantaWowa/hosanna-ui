@@ -62,7 +62,7 @@ a trace in the directory. They may cover different cases or inputs.
 Start from the pinned checkout and `out` directory above. Install Microsoft
 Edge locally. Prepare the two test-only packages outside Hosanna UI and build
 the same preview server used by `hst preview`. The sparse additions fetch
-only the reviewed apps and one Roku image. Skip setup on subsequent runs.
+the reviewed apps, a local poster and one Roku frame. Skip setup on subsequent runs.
 
 ```sh
 npm ci
@@ -80,6 +80,9 @@ git -C "$reference" sparse-checkout add --stdin <<'PATTERNS'
 /test/simulator/probes/text-fitting-probe/source/
 /test/simulator/probes/text-fitting-probe/components/
 /test/simulator/probes/text-fitting-probe/device-page1.jpg
+/test/simulator/probes/grid-rect-probe/source/
+/test/simulator/probes/grid-rect-probe/components/
+/test/simulator/probes/grid-rect-probe/images/poster_grey.png
 PATTERNS
 ```
 
@@ -102,6 +105,7 @@ node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --o
 | `setfocus-return-probe` | HD focus return, final node and focus chain, through the done event. |
 | `focus-flag-probe` | HD nested `focusedChild` callbacks, field values and focus flags through the done event. Allow the eight-second startup delay. |
 | `observer-dispatch-mutation-probe` | Seven field observer cases. Both previews use HD. The recorded display resolution is unknown. |
+| `grid-rect-probe-hd`, `grid-rect-probe-fhd` | The [same grid probe](arraygrid.md) using each original manifest. All 861 records through completion. Allow at least 72 seconds per variant. |
 
 Each run writes a fresh `sg-replay-*/report.json`, filtered traces and
 frames outside Git. Read `device` first. The engine's `baseline` separately
@@ -119,12 +123,12 @@ to run unreviewed cases. The tests also exercise a forced one-pixel shift,
 missing evidence, two concurrent replays and a separate Play key on the
 reference engine that captures pages 1 and 2.
 
-For [reviewed local refreshes](refresh.md), add `--references "$accepted"` when selecting
-`setfocus-return-probe`. The runner validates the revision, source, profile,
-resolution, key sequence and full case order of
-`$accepted/setfocus-return-probe/{device,engine}.json`. At least one source
-must be present. An absent counterpart still uses its pinned trace. Invalid
-files fail the run. The report marks each accepted source.
+For [reviewed local refreshes](refresh.md), add `--references "$accepted"` when
+selecting `setfocus-return-probe` or either grid variant. The runner validates
+the revision, source, profile, resolution, key sequence and full case order
+of `$accepted/<run-id>/{device,engine}.json`. At least one source must be
+present per selected refreshable case. An absent counterpart still uses its
+pinned trace. Invalid files fail the run. The report marks each accepted source.
 
 To extend coverage, review the script and its dependencies first. Register
 the explicit resolution, trace variants, component files and stop marker in

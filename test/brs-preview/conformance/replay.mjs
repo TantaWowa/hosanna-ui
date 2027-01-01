@@ -5,12 +5,14 @@ import { parseArgs } from 'node:util';
 import sharp from 'sharp';
 import { readCatalog } from './catalog.mjs';
 import {
+  catalogId,
   compareLines,
   engineVersion,
   externalDirectory,
   prepareProbe,
   readOverrides,
   sceneGraphVersion,
+  supportsRefresh,
 } from './probes.mjs';
 import { runSimulator } from './simulators.mjs';
 
@@ -103,7 +105,7 @@ async function runCase(id, options, directory, catalog) {
   const output = join(directory, id);
   mkdirSync(output);
   const overrides = options.references ? readOverrides(probe, options.references) : {};
-  if (options.references && id === 'setfocus-return-probe' && !Object.keys(overrides).length) {
+  if (options.references && supportsRefresh(id) && !Object.keys(overrides).length) {
     throw new Error('Missing accepted reference for ' + id);
   }
   const references = { ...probe.references, ...overrides };
@@ -135,6 +137,7 @@ export async function replay(options, ids) {
   const catalog = readCatalog(options.checkout);
   const directory = outputDirectory(options.out);
   const selected = new Set(ids);
+  const entries = new Set([...selected].map(catalogId));
   const report = {
     directory,
     revision: catalog.revision,
@@ -143,7 +146,7 @@ export async function replay(options, ids) {
     sceneGraphVersion,
     tolerances:
       'Exact ordered events. Ignore only page 1 number padding and observer boot model/OS. Exact marker bounds.',
-    skipped: catalog.probes.map(p => p.id).filter(id => !selected.has(id)),
+    skipped: catalog.probes.map(p => p.id).filter(id => !entries.has(id)),
     cases: [],
   };
   for (const id of selected) {
@@ -191,7 +194,7 @@ if (import.meta.main) {
     !values.modules ||
     !values.out ||
     !positionals.length ||
-    (values.references && !positionals.includes('setfocus-return-probe'))
+    (values.references && !positionals.some(supportsRefresh))
   ) {
     throw new Error(
       'Usage: node replay.mjs --checkout <checkout> --modules <node_modules> --out <dir> [--references <accepted>] <probe> ...'
