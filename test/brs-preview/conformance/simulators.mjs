@@ -146,7 +146,13 @@ export async function runSimulator({ probe, simulator, modules, output }) {
       if (problem) throw problem;
       frames.push(path);
     }
-    return { port, lines, frames, screenshot: frames.at(-1) };
+    return {
+      port,
+      lines,
+      frames,
+      screenshot: frames.at(-1),
+      displayResolution: viewport.width + 'x' + viewport.height,
+    };
   } finally {
     try {
       if (engine && page && !page.isClosed()) await page.evaluate(() => brs.terminate()).catch(() => {});

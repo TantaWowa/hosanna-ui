@@ -54,9 +54,10 @@ launch, rendering and logging overhead.
 | `x_float/s2/g/item5_9` | 264 | 34.4 s | Two jumps, row memory and off-window geometry |
 | `done` | 861 | 71.6 s | All states including ZoomRowList, transforms and LayoutGroup |
 
-Extend the [reviewed refresh path](refresh.md) per variant before capture.
-Keep source, OS, display size, scene size, keys and stop marker with each
-external reference. In [both Edge previews](README.md#replay-in-microsoft-edge),
+Use the [reviewed refresh path](refresh.md#grid-rectangles) for
+`grid-rect-probe-hd` and `grid-rect-probe-fhd`. The shorter stops above help
+diagnose a failed run. Only the full trace through `done` can become a
+reference. In [both Edge previews](README.md#replay-in-microsoft-edge),
 report unvisited states and unsupported calls such as `sceneBoundingRect`.
 
 ## [Grid focus motion][focus] · HD, Roku OS 16.0

@@ -62,7 +62,8 @@ a trace in the directory. They may cover different cases or inputs.
 Start from the pinned checkout and `out` directory above. Install Microsoft
 Edge locally. Prepare the two test-only packages outside Hosanna UI and build
 the same preview server used by `hst preview`. The sparse additions fetch
-only the reviewed apps, two package images and one Roku screenshot. Skip setup on subsequent runs.
+the reviewed apps, three package images and one Roku screenshot. Skip setup
+on subsequent runs.
 
 ```sh
 npm ci
@@ -90,6 +91,9 @@ git -C "$reference" sparse-checkout add --stdin <<'PATTERNS'
 /test/simulator/probes/text-fitting-probe/source/
 /test/simulator/probes/text-fitting-probe/components/
 /test/simulator/probes/text-fitting-probe/device-page1.jpg
+/test/simulator/probes/grid-rect-probe/source/
+/test/simulator/probes/grid-rect-probe/components/
+/test/simulator/probes/grid-rect-probe/images/poster_grey.png
 PATTERNS
 ```
 
@@ -114,6 +118,7 @@ node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --o
 | `setfocus-return-probe` | HD focus return, final node and focus chain, through the done event. |
 | `focus-flag-probe` | HD nested `focusedChild` callbacks, field values and focus flags through the done event. Allow the eight-second startup delay. |
 | `observer-dispatch-mutation-probe` | Seven field observer cases. Both previews use HD. The recorded display resolution is unknown. |
+| `grid-rect-probe-hd`, `grid-rect-probe-fhd` | The [same grid probe](arraygrid.md) using each original manifest. All 861 records through completion. Allow at least 72 seconds per variant. |
 | `group-subtype-hierarchy-probe` | FHD creation and ancestry through the final custom component. Some built-ins only implement their base node and report a warning. |
 | `move-child-probe` | FHD single and batch reparenting, observer order, duplicate children, focus and PanelSet cases. |
 | `field-coercion-probe` | HD field conversion, return values and notification counts across four write paths, plus local Poster status transitions. |
@@ -142,12 +147,12 @@ to run unreviewed cases. The tests also exercise a forced one-pixel shift,
 missing evidence, two concurrent replays and a separate Play key on the
 reference engine that captures pages 1 and 2.
 
-For [reviewed local refreshes](refresh.md), add `--references "$accepted"` when selecting
-`setfocus-return-probe`. The runner validates the revision, source, profile,
-resolution, key sequence and full case order of
-`$accepted/setfocus-return-probe/{device,engine}.json`. At least one source
-must be present. An absent counterpart still uses its pinned trace. Invalid
-files fail the run. The report marks each accepted source.
+For [reviewed local refreshes](refresh.md), add `--references "$accepted"` when
+selecting `setfocus-return-probe` or either grid variant. The runner validates
+the revision, source, profile, resolution, key sequence and full case order
+of `$accepted/<run-id>/{device,engine}.json`. At least one source must be
+present per selected refreshable case. An absent counterpart still uses its
+pinned trace. Invalid files fail the run. The report marks each accepted source.
 
 To extend coverage, review the script and its dependencies first. Register
 the explicit resolution, trace variants, component files and stop marker in

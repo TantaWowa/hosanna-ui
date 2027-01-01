@@ -4,12 +4,18 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { zipSync } from 'fflate';
 import { PROBE_ROOT, readCatalog, REVISION } from './catalog.mjs';
+import { gridInput, gridRect, validGridTrace } from './grid-rect.mjs';
 
 export const engineVersion = '2.7.4';
 export const sceneGraphVersion = '0.7.4';
 const focus = { resolution: 'hd', deviceVariant: 'os16.0', components: ['ProbeScene.xml'] };
-const cases = new Map([
+const refreshCases = new Map([
   ['setfocus-return-probe', focus],
+  ['grid-rect-probe-hd', gridRect('hd')],
+  ['grid-rect-probe-fhd', gridRect('fhd')],
+]);
+const cases = new Map([
+  ...refreshCases,
   ['focus-flag-probe', { ...focus, timeout: 25_000 }],
   [
     'observer-dispatch-mutation-probe',
@@ -51,6 +57,28 @@ const cases = new Map([
   ],
 ]);
 
+export function catalogId(id) {
+  return cases.get(id)?.catalogId ?? id;
+}
+
+export function supportsRefresh(id) {
+  return refreshCases.has(id);
+}
+
+export function referenceInput(probe) {
+  const plan = refreshCases.get(probe.id);
+  if (!plan || plan.resolution !== probe.resolution || probe.keys.length) {
+    throw new Error('Expected a reviewed no-key refresh plan');
+  }
+  if (plan.catalogId !== 'grid-rect-probe') return {};
+  // Refuse a package swapped after preparation before even requesting a lease.
+  const input = gridInput(plan, probe.zip);
+  if (probe.input?.manifest !== input.manifest || probe.input.packageSha256 !== input.packageSha256) {
+    throw new Error('Mismatched grid package provenance');
+  }
+  return input;
+}
+
 function readBlob(checkout, path) {
   try {
     return execFileSync(
@@ -64,13 +92,9 @@ function readBlob(checkout, path) {
 }
 
 function packageProbe(root, plan, blob) {
-  const paths = [
-    'manifest',
-    'source/main.brs',
-    ...plan.components.map(file => 'components/' + file),
-    ...(plan.assets ?? []),
-  ];
-  const files = Object.fromEntries(paths.map(file => [file, blob(root + '/' + file)]));
+  const paths = ['source/main.brs', ...plan.components.map(file => 'components/' + file), ...(plan.assets ?? [])];
+  const files = { manifest: blob(root + '/' + (plan.manifest ?? 'manifest')) };
+  for (const file of paths) files[file] = blob(root + '/' + file);
   return Buffer.from(zipSync(files, { mtime: new Date(2000, 0, 1) }));
 }
 
@@ -103,7 +127,7 @@ export function prepareProbe(checkout, id, catalog) {
   const plan = cases.get(id);
   if (!plan) throw new Error('Inventory only. Select a reviewed probe.');
   catalog ??= readCatalog(checkout);
-  const entry = catalog.probes.find(p => p.id === id);
+  const entry = catalog.probes.find(p => p.id === catalogId(id));
   const blob = path => readBlob(checkout, path);
   const references = {};
   for (const source of ['device', 'engine']) {
@@ -121,6 +145,7 @@ export function prepareProbe(checkout, id, catalog) {
   }
   const image = plan.image && entry.images.find(i => i.path === entry.path + '/' + plan.image);
   if (plan.image && !image) throw new Error('Missing device image for ' + id);
+  const zip = packageProbe(entry.path, plan, blob);
   return {
     id,
     revision: REVISION,
@@ -130,7 +155,8 @@ export function prepareProbe(checkout, id, catalog) {
     stop: plan.stop ?? /^PROBE\|done$/,
     timeout: plan.timeout ?? 12_000,
     skipped: plan.skipped ?? [],
-    zip: packageProbe(entry.path, plan, blob),
+    zip,
+    input: plan.catalogId === 'grid-rect-probe' ? gridInput(plan, zip) : undefined,
     references,
     image: image && { ...image, bytes: blob(image.path) },
     license: catalog.license.notice,
@@ -143,49 +169,64 @@ export function compareLines(expected, actual) {
   }
 }
 
-// Refresh currently accepts only the complete, no-key setFocus experiment.
+function validFocusTrace(lines, required) {
+  return lines
+    .slice(0, -1)
+    .every(
+      (line, i) =>
+        typeof line === 'string' &&
+        /^PROBE\|[A-G]2?\|ret=(true|false) hasFocus=(true|false) inChain=(true|false) chain=[/\w]*$/.test(line) &&
+        line.split('|')[1] === required[i].split('|')[1]
+    );
+}
+
 // Reject truncated, duplicated and reordered cases, even with a valid end marker.
 export function validateOverride(probe, source, value) {
+  const input = referenceInput(probe);
   const profile = source === 'device' ? ['model', 'os'] : ['engineVersion', 'sceneGraphVersion'];
-  const fields = [...profile, 'id', 'source', 'revision', 'keys', 'resolution', 'displayResolution', 'lines'];
+  const fields = [
+    ...profile,
+    ...Object.keys(input),
+    'id',
+    'source',
+    'revision',
+    'keys',
+    'resolution',
+    'displayResolution',
+    'lines',
+  ];
   const validProfile =
     source === 'device'
       ? typeof value?.model === 'string' &&
         /^\d{4}[A-Z]+$/.test(value.model) &&
         typeof value.os === 'string' &&
         /^\d+\.\d+(\.\d+)*$/.test(value.os) &&
-        ['1280x720', '1920x1080', '3840x2160'].includes(value.displayResolution)
+        ['1280x720', '1920x1080', '3840x2160'].includes(value.displayResolution) &&
+        (probe.resolution !== 'fhd' || value.displayResolution !== '1280x720')
       : source === 'engine' &&
         value?.engineVersion === engineVersion &&
         value.sceneGraphVersion === sceneGraphVersion &&
-        value.displayResolution === '1280x720';
+        value.displayResolution === (probe.resolution === 'fhd' ? '1920x1080' : '1280x720');
   if (
     !validProfile ||
     Object.keys(value).some(key => !fields.includes(key)) ||
-    probe.id !== 'setfocus-return-probe' ||
+    Object.entries(input).some(([key, expected]) => value[key] !== expected) ||
     value.source !== source ||
     value.id !== probe.id ||
     value.revision !== REVISION ||
     value.resolution !== probe.resolution ||
     !Array.isArray(value.keys) ||
-    value.keys.length ||
-    probe.keys.length
+    value.keys.length
   ) {
     throw new Error('Mismatched ' + source + ' reference provenance');
   }
   const required = probe.references[source].lines;
+  const validTrace = input.manifest ? validGridTrace : validFocusTrace;
   if (
     !Array.isArray(value.lines) ||
     value.lines.length !== required.length ||
     value.lines.at(-1) !== 'PROBE|done' ||
-    !value.lines
-      .slice(0, -1)
-      .every(
-        (line, i) =>
-          typeof line === 'string' &&
-          /^PROBE\|[A-G]2?\|ret=(true|false) hasFocus=(true|false) inChain=(true|false) chain=[/\w]*$/.test(line) &&
-          line.split('|')[1] === required[i].split('|')[1]
-      )
+    !validTrace(value.lines, required, probe.resolution)
   ) {
     throw new Error('Incomplete or malformed ' + source + ' trace');
   }

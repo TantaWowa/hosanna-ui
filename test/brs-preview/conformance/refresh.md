@@ -2,8 +2,9 @@
 
 Follow the [replay setup](README.md#replay-in-microsoft-edge) first. Use the
 same local checkout of [Lv Cabral's MIT-licensed probes](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes).
-The refresh command reads the pinned Git blobs and runs only
-`setfocus-return-probe` at HD, with no keys, through the completion marker.
+The refresh command reads the pinned Git blobs and runs the HD
+`setfocus-return-probe` or [grid rectangles](#grid-rectangles) at HD or FHD.
+All three run without keys through the completion marker.
 It uses the same package, trace validation and reference files as replay.
 It never edits the upstream checkout. Keep all captures outside Git.
 
@@ -86,3 +87,48 @@ The tests use a fake lease. Set both `BRS_ENGINE_CHECKOUT` and
 After an interruption, check for an active capture and lease before
 touching a leftover `refresh.lock` directory. The tool never takes over
 someone else's session.
+
+## Grid rectangles
+
+Use the same setup, Device Deck requirements and private output directories
+as above. Choose one ID per run. Repeat with the other ID to capture both.
+
+| Run ID | Original manifest | Required scene | Edge viewport |
+| --- | --- | --- | --- |
+| `grid-rect-probe-hd` | `manifest-hd` | HD | 1280×720 |
+| `grid-rect-probe-fhd` | `manifest` | FHD | 1920×1080 |
+
+```sh
+id=grid-rect-probe-hd
+refresh_grid() {
+  node "$suite/refresh.mjs" --checkout "$reference" --references "$accepted" \
+    --probe "$id" "$@"
+}
+refresh_grid capture --source device
+refresh_grid review --source device
+# Check the profile, package digest and changed measurements before accepting.
+refresh_grid accept --source device --confirm '<device review digest>'
+
+refresh_grid capture --source engine --modules "$engine_modules"
+refresh_grid review --source engine
+# Use reject in place of accept to discard only this pending capture.
+refresh_grid accept --source engine --confirm '<engine review digest>'
+node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" \
+  --out "$out" --references "$accepted" "$id"
+```
+
+The runner packages only the selected manifest, main script, three component
+files and local poster. A Roku with 1080p UI can report either design size.
+Use an FHD-capable device for FHD. The boot record must confirm the scene.
+Each source under `$accepted/$id/` requires the same package SHA-256, scripted
+waits, 859 ordered measurements and final marker. A change to the accepted
+device profile invalidates a pending engine review even if all coordinates
+match. Review it again before accepting or rejecting.
+
+Allow at least 71.6 seconds per capture. The app waits 2 seconds at launch
+and 1.2 seconds after each of 58 state changes. Sideloading, scheduling,
+layout and console delivery add unmeasured time. These are settled rectangle
+queries. They cannot establish frame timing, interpolation or painted bounds.
+Inspect [the checkpoints](arraygrid.md#refresh-targets), especially row 264
+after jumps to [0,5] and [3,7]. Expect a nonzero replay exit on unsupported
+calls or device differences, even when the engine repeats its own trace.

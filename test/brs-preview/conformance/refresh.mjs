@@ -10,6 +10,7 @@ import {
   externalDirectory,
   prepareProbe,
   readOverrides,
+  referenceInput,
   sceneGraphVersion,
   validateOverride,
 } from './probes.mjs';
@@ -34,8 +35,8 @@ function referenceFolder(references, id) {
 
 async function capture(probe, source, output, modules) {
   if (source === 'device') return captureDevice(probe, output);
-  const { lines } = await runSimulator({ simulator: 'engine', probe, modules, output });
-  return { lines, engineVersion, sceneGraphVersion, displayResolution: '1280x720' };
+  const { lines, displayResolution } = await runSimulator({ simulator: 'engine', probe, modules, output });
+  return { lines, engineVersion, sceneGraphVersion, displayResolution };
 }
 
 function diff(before, after) {
@@ -54,9 +55,8 @@ function diff(before, after) {
 
 export async function refresh({ action, probe, source, references, modules, confirm }, run = capture) {
   const { id, revision, resolution, keys } = probe;
-  if (id !== 'setfocus-return-probe' || revision !== REVISION || resolution !== 'hd' || keys.length) {
-    throw new Error('Only the reviewed no-key HD setFocus capture is supported');
-  }
+  if (revision !== REVISION) throw new Error('Expected the reviewed revision');
+  const input = referenceInput(probe);
   if (!sources.includes(source) || !actions.includes(action)) throw new Error('Unknown refresh source or action');
   const folder = referenceFolder(references, id);
   const pending = join(folder, source + '.pending.json');
@@ -71,7 +71,7 @@ export async function refresh({ action, probe, source, references, modules, conf
     if (action === 'capture') {
       if (existsSync(pending)) throw new Error('Review the pending capture first');
       const result = await run(probe, source, output, modules);
-      after = validateOverride(probe, source, { id, revision, resolution, keys, source, ...result });
+      after = validateOverride(probe, source, { id, revision, resolution, keys, source, ...input, ...result });
       const staged = join(output, 'candidate.json');
       writeFileSync(staged, JSON.stringify(after, undefined, 2) + '\n', { flag: 'wx', mode: 0o600 });
       renameSync(staged, pending);
@@ -89,14 +89,13 @@ export async function refresh({ action, probe, source, references, modules, conf
       else unlinkSync(pending);
       return { id, source, action, review };
     }
+    // Always expose the verified profile, including fields unchanged from the
+    // baseline (such as the same OS on two different Roku models).
+    const { lines, ...profile } = after;
     return {
-      id,
-      source,
-      revision,
-      resolution,
-      keys,
+      ...profile,
       baseline: accepted[source] ? 'accepted' : 'pinned',
-      records: after.lines.length,
+      records: lines.length,
       changes: diff(before, after),
       firstDeviceDifference: device && compareLines(device.lines, after.lines),
       review,
