@@ -20,16 +20,20 @@ export class WebSGScrollableText extends WebSGLabel {
     body.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;width:100%;max-height:100%;overflow:hidden';
     const dpi = this.getDpiScale();
     const unit = (dpi * getWebDesignHeightFromGlobalAa()) / 720;
+    const content = document.createElement('div');
+    content.textContent = this.text;
+    body.appendChild(content);
     if (this._font.uri === SystemDefaultBoldFontUri && this._font.size) {
       // HD SmallBoldSystemFont measured 24px high on the Ultra. The
       // bundled condensed substitute needs less tracking for bold runs.
       body.style.letterSpacing = '0.045em';
-      body.style.setProperty('text-box', 'trim-start cap alphabetic');
-      body.style.paddingTop = 2 * unit + 'px';
-      body.style.boxSizing = 'border-box';
+      // Keep trimmed font overflow inside the text run. Otherwise Edge
+      // includes it in the scroll range and accepts negative offsets.
+      content.style.setProperty('text-box', 'trim-start cap alphabetic');
+      content.style.paddingTop = 2 * unit + 'px';
+      content.style.overflow = 'clip';
       body.style.lineHeight = (this._font.size + this.lineSpacing) * dpi + 2 * unit + 'px';
     }
-    body.textContent = this.text;
     this.div.replaceChildren(body);
     this.lineHeight = parseFloat(body.style.lineHeight || this.div.style.lineHeight);
     this.isTextEllipsized = false;
@@ -52,7 +56,7 @@ export class WebSGScrollableText extends WebSGLabel {
   private scrollTo(offset: number): boolean {
     if (!this.body || !this.thumb) return false;
     const previous = this.body.scrollTop;
-    this.body.scrollTop = offset;
+    this.body.scrollTop = Math.max(0, Math.min(offset, this.body.scrollHeight - this.body.clientHeight));
     this.thumb.style.transform = 'translateY(' + (100 * this.body.scrollTop) / this.body.clientHeight + '%)';
     return this.body.scrollTop !== previous;
   }

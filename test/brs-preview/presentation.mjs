@@ -71,6 +71,7 @@ export async function checkPresentation(sceneCheck) {
       assert.ok((await body.textContent()).startsWith('A&B\n\u2003Line 2\n'));
       assert.equal(await offset(), 0);
       await page.keyboard.press('ArrowUp');
+      assert.equal(await offset(), 0);
       assert.ok(logs.includes('edge up'));
       await page.keyboard.press('ArrowDown');
       const step = await offset();
@@ -84,6 +85,8 @@ export async function checkPresentation(sceneCheck) {
       assert.ok(Math.abs((await offset()) - step) <= 1);
       for (let i = 0; i < 15; i++) await page.keyboard.press('PageDown');
       assert.equal(await offset(), await body.evaluate(e => e.scrollHeight - e.clientHeight));
+      await page.keyboard.press('ArrowDown');
+      assert.ok(logs.includes('edge down'));
       await page.keyboard.press('Escape');
       assert.equal(await motion.evaluate(animation => animation.playState), 'idle');
       await motion.dispose();
