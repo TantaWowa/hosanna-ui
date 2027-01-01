@@ -1,0 +1,90 @@
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { unzipSync } from 'fflate';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { readStagedChannel, resolvePreviewInput } from './input';
+import { previewAssets, previewFiles } from './server';
+
+let root: string;
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'Native #1 '));
+});
+afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+function write(name: string, text: string) {
+  const path = join(root, name);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, text);
+  return path;
+}
+
+function stage(prefix = '') {
+  write(prefix + 'manifest', 'title=Test\nbs_const=enabled=true');
+  write(prefix + 'source/nested/main.brs', 'sub Main(args)\n  print args.id\nend sub');
+}
+
+it('identifies nested roots without guessing which channel to start', () => {
+  stage('one/');
+  stage('two/');
+  expect(() => resolvePreviewInput(root)).toThrow(/Ambiguous.*one.*two/);
+  expect(resolvePreviewInput(join(root, 'two'))).toEqual({ kind: 'staged', path: join(root, 'two') });
+  write('two/bsconfig.json', '{}');
+  expect(() => resolvePreviewInput(join(root, 'two'))).toThrow(/Ambiguous.*BrighterScript.*manifest/);
+  expect(resolvePreviewInput(join(root, 'two/manifest'))).toEqual({ kind: 'staged', path: join(root, 'two') });
+});
+
+it.each([
+  ['bsconfig.json', '{"plugins":["./touch.js"]}', 'BrighterScript'],
+  ['platforms/hsconfig-roku.json', '{}', 'Hosanna'],
+  ['hosanna.json', '{"solid-entry":"src/Screen.tsx"}', 'Hosanna with Solid'],
+  ['package.json', '{"devDependencies":{"@tantawowa/hosanna-ui":"*"}}', 'Hosanna'],
+  ['package.json', '{"dependencies":{"@roku-sdk/solid":"*"}}', 'Solid'],
+  ['roku-config.ts', 'throw Error("Do not load")', 'Solid'],
+])('recognizes %s with %s without loading code', (marker, text, kind) => {
+  write('touch.js', 'throw Error("Do not load")');
+  const file = write(marker, text);
+  const expected = new RegExp(kind + '.*staged');
+  expect(() => resolvePreviewInput(root)).toThrow(expected);
+  if (marker === 'bsconfig.json') expect(() => resolvePreviewInput(file)).toThrow(expected);
+});
+
+it('rejects malformed build metadata without treating that folder as a channel', () => {
+  stage();
+  write('package.json', '{');
+  expect(() => resolvePreviewInput(root)).toThrow(/Invalid package.json/);
+  expect(resolvePreviewInput(join(root, 'manifest'))).toEqual({ kind: 'staged', path: root });
+});
+
+it('diagnoses incomplete channels and incompatible file inputs', () => {
+  write('source/main.brs', '');
+  expect(() => resolvePreviewInput(root)).toThrow(/manifest/);
+  expect(() => resolvePreviewInput(write('nothing.ts', ''))).toThrow(/Unsupported/);
+  write('manifest', 'title=Test');
+  write('components', 'wrong type');
+  expect(() => resolvePreviewInput(root)).toThrow(/components/);
+});
+
+it('does not follow staged links or include hidden files, dependencies or build scripts', async () => {
+  stage();
+  write('package.json', '{"scripts":{"build":"node touch.js"}}');
+  write('touch.js', 'throw Error("Do not load")');
+  write('node_modules/demo/index.json', 'private');
+  write('.git/config', 'private');
+  write('data/.env', 'private');
+  write('data/schedule.json', '{}');
+  const files = previewAssets(readStagedChannel(root).files).pack();
+  expect(Object.keys(unzipSync(files)).sort()).toEqual(['data/schedule.json', 'manifest']);
+  symlinkSync(join(root, '.git'), join(root, 'data/escape'), 'dir');
+  await expect(previewFiles(root)).rejects.toThrow(/escape/);
+});
+
+it('diagnoses a broken component at its editable workspace location', async () => {
+  stage();
+  const script = write(
+    'components/View.xml',
+    '<component name="A" extends="Scene"><script><![CDATA[sub init()\n  x = )\nend sub]]></script></component>'
+  );
+  await expect(previewFiles(root)).rejects.toThrow(pathToFileURL(script).href + ':2:7');
+});

@@ -35,7 +35,12 @@ function element(node: SGNode, qualify: (name: string) => string): ElementSpec {
   };
 }
 
-export function compileComponents(files: Unzipped, compiler: PreviewCompiler, namespace?: string) {
+export function compileComponents(
+  files: Unzipped,
+  compiler: PreviewCompiler,
+  namespace?: string,
+  workspace?: ReadonlyMap<string, string>
+) {
   const components = new Map<string, string>();
   const paths = new Map<string, string | undefined>();
   for (const path of Object.keys(files)) {
@@ -53,7 +58,11 @@ export function compileComponents(files: Unzipped, compiler: PreviewCompiler, na
     const c = parser.ast.component;
     if (!c?.name || parser.diagnostics.length) {
       const issue = parser.diagnostics[0];
-      throw new PreviewCompileError({ path, source: original }, issue?.message ?? 'Missing component', issue?.range);
+      throw new PreviewCompileError(
+        { path, source: original, url: workspace?.get(path) },
+        issue?.message ?? 'Missing component',
+        issue?.range
+      );
     }
     const name = c.name.toLowerCase();
     if (declarations.has(name)) throw Error(path + ': Duplicate component ' + name);
@@ -74,13 +83,13 @@ export function compileComponents(files: Unzipped, compiler: PreviewCompiler, na
           const issue = paths.has(key.toLowerCase()) ? 'Ambiguous script ' : 'Missing script ';
           throw Error(path + ': ' + issue + key);
         }
-        scripts.push({ path: resolved, source: strFromU8(files[resolved]) });
+        scripts.push({ path: resolved, source: strFromU8(files[resolved]), url: workspace?.get(resolved) });
       }
       if (script.cdata) {
         const source = script.cdata.text.replace(/^<!\[CDATA\[/, '').replace(/\]\]>$/, '');
         const { line, character } = script.cdata.range.start;
         const prefix = '\n'.repeat(line) + ' '.repeat(character + '<![CDATA['.length);
-        scripts.push({ path, original, source: prefix + source });
+        scripts.push({ path, original, source: prefix + source, url: workspace?.get(path) });
       }
     }
     const space = compiler.bind(scripts);
