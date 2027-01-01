@@ -90,11 +90,12 @@ export async function previewFiles(
   const input = selected.path;
   const js = selected.kind === 'JavaScript';
   const standalone = selected.kind === 'BrightScript';
+  const responses = resources && resolve(resources);
   const project =
     selected.kind === 'BrighterScript' || selected.kind === 'Roku project'
-      ? await (await import('./project')).buildProject(input)
+      ? await (await import('./project')).buildProject(input, responses)
       : undefined;
-  const staged = selected.kind === 'staged' ? readStagedChannel(input) : project;
+  const staged = selected.kind === 'staged' ? readStagedChannel(input, responses) : project;
   if (js && resources) throw Error('Offline resources require BrightScript input');
   const archive = selected.kind === 'ZIP' ? readFileSync(input) : undefined;
   const files: Unzipped = js

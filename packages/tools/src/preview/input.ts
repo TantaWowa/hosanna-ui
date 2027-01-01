@@ -127,11 +127,12 @@ export function* channelFiles(root: string, prefix = ''): Generator<string> {
   }
 }
 
-export function readStagedChannel(root: string) {
+export function readStagedChannel(root: string, resources?: string) {
   const files: Unzipped = Object.create(null);
   const workspace = new Map<string, string>();
   for (const path of channelFiles(root)) {
     const file = join(root, path);
+    if (file === resources) continue;
     files[path] = readFileSync(file);
     if (/\.(?:brs|bs|xml|tsx?)$/i.test(path)) workspace.set(path, pathToFileURL(file).href);
   }

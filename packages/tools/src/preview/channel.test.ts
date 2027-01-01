@@ -184,3 +184,29 @@ it('rejects missing manifests and changed bytes before device access', async () 
   await expect(launchRokuChannel({ ...original, zip: () => archive({}, 0) }, lease)).rejects.toThrow(/changed/);
   expect(publish).not.toHaveBeenCalled();
 });
+
+it.each(['manifest', 'rokudeploy.json'])('keeps a response ZIP inside %s out of package inputs', async selection => {
+  write('manifest', manifest);
+  write('source/main.brs', code);
+  write('rokudeploy.json', '{"files":["manifest","source/**/*",{"src":"offline.zip","dest":"data/other.zip"}]}');
+  const responses = write('offline.zip', zipSync({ 'https/test.invalid/value': strToU8('offline') }));
+  const { channel, routes } = await previewFiles(join(root, selection), responses);
+  expect(channel.paths).toEqual(['manifest', 'source/main.brs']);
+  expect(Object.keys(unzipSync(routes.get('/assets.zip')[1] as Uint8Array)).sort()).toEqual([
+    'https://test.invalid/value',
+    'manifest',
+  ]);
+});
+
+it('omits local map directives from staged output without editing the script or a supplied ZIP', async () => {
+  write('manifest', manifest);
+  const text = code + "\n'//# sourceMappingURL=file:///private/main.brs.map";
+  const source = write('source/main.brs', text);
+  const { channel } = await previewFiles(root);
+  expect(strFromU8(unzipSync(channel.zip())['source/main.brs'])).toBe(code);
+  expect(readFileSync(source, 'utf8')).toBe(text);
+  const zip = archive({ 'source/main.brs': strToU8(text) });
+  const original = (await previewFiles(write('original.zip', zip))).channel;
+  expect(original.sha256).toBe(hash(zip));
+  expect(original.containsDebugFiles).toBe(true);
+});

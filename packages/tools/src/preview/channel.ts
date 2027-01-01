@@ -18,6 +18,17 @@ export function isDebugFile(path: string, sources?: ReadonlySet<string>, workspa
   );
 }
 
+// Source map links can expose a local path or inline map. Leave the originals
+// available for composition and remove only the final generated comment from
+// built channels. Latin-1 makes the match index a byte offset even after UTF-8.
+function deviceSource(bytes: Uint8Array) {
+  const buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const link = /(?:\r\n?|\n)[ \t]*(?:'|<!--)(?:\/\/)?[#@][ \t]*sourceMappingURL=[^<\r\n]+[\r\n]*$/i.exec(
+    buffer.toString('latin1')
+  );
+  return link ? bytes.subarray(0, link.index) : bytes;
+}
+
 interface ChannelBuild {
   selected: PreviewInput;
   files: Unzipped;
@@ -41,12 +52,14 @@ export function channelSnapshot(build: ChannelBuild) {
     .sort();
   const packaged = entries.filter(path => !isDebugFile(path, originals, workspace));
   const paths = archive ? entries : packaged;
-  const zip =
-    archive ??
-    zipSync(Object.fromEntries(paths.map(path => [path, files[path]])), {
-      level: 1,
-      mtime: new Date(2000, 0, 1),
-    });
+  let containsDebugFiles = paths.length !== packaged.length;
+  const output: Unzipped = Object.create(null);
+  for (const path of packaged) {
+    const bytes = files[path];
+    output[path] = isChannelSource(path) ? deviceSource(bytes) : bytes;
+    if (archive && output[path] !== bytes) containsDebugFiles = true;
+  }
+  const zip = archive ?? zipSync(output, { level: 1, mtime: new Date(2000, 0, 1) });
   const sources = packaged
     .filter(isChannelSource)
     .map(path => [path, maps?.get(path)?.source.url ?? workspace?.get(path) ?? packageUrl(path)] as const);
@@ -67,7 +80,7 @@ export function channelSnapshot(build: ChannelBuild) {
     maps: Object.freeze(localMaps),
     sourceMap: build.sourceMap,
     diagnostics: Object.freeze(build.diagnostics),
-    containsDebugFiles: paths.length !== packaged.length,
+    containsDebugFiles,
     search: build.search,
     // Buffer.slice() aliases memory for supplied ZIPs.
     zip: () => Uint8Array.from(zip),

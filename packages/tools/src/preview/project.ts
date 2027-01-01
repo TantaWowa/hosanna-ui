@@ -169,11 +169,7 @@ async function transpile(program: Program, selected: Map<string, string>, projec
     if (/\.brs$/i.test(path) && !file.needsTranspiled) continue;
     const dest = path.replace(/\.bs$/i, '.brs');
     if (dest !== path && Object.hasOwn(files, dest)) throw new PreviewInputError('Duplicate project output: ' + dest);
-    const emitted = emit(program, path);
-    // Only HST needs the generated map. Drop the emitter's trailing reference
-    // without shifting a single program location or touching supplied ZIPs.
-    const code = emitted.code.replace(/\r?\n(?:'|<!--)\/\/# sourceMappingURL=\.\/[^\r\n]+$/, '');
-    const map = emitted.map;
+    const { code, map } = emit(program, path);
     if (isXmlFile(file)) {
       // XML emission may reformat tags and auto-import scripts. Preserve the
       // original CDATA ranges instead of the emitter's line-only mapping.
@@ -200,14 +196,16 @@ async function transpile(program: Program, selected: Map<string, string>, projec
   }
 }
 
-export async function buildProject(path: string) {
+export async function buildProject(path: string, resources?: string) {
   try {
     const root = dirname(path);
-    const configs = new Set<string>();
-    const config = configFor(root, path, configs);
+    const excluded = new Set<string>();
+    const config = configFor(root, path, excluded);
     const rootDir = config.rootDir ?? config.cwd ?? root;
     if (config.bslibDestinationDir) packagePath(config.bslibDestinationDir);
-    const selected = mappedFiles(root, rootDir, config, configs);
+    // Exclude the selected response archive even if a glob remaps its name.
+    if (resources) excluded.add(resources);
+    const selected = mappedFiles(root, rootDir, config, excluded);
     const project: Project = {
       files: Object.create(null),
       workspace: new Map(),
