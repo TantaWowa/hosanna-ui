@@ -295,6 +295,24 @@ measurements.
   Activity counts alone never prove motion or callback parity. Compare
   geometry only on native-resolution captures.
 
+### Check sensitivity to JPEG edges
+
+Keep the original pixel score when investigating recording artifacts.
+For example, on the [60816856 replay](https://github.com/TantaWowa/hosanna-ui/pull/178)
+the Ultra stills used 4:2:0 JPEG and both Edge images were PNG. At
+checkpoint 0 in `ZORectanglesExample`, both simulators had identical RGB
+pixels in the 180 × 60 crop at (190, 195). Each differed from Roku on
+874 of 10,800 pixels. All 874 were within 2 px of a known rectangle edge.
+The same crop in `PCRectanglesInheritExample` had 820 such differences.
+
+To test sensitivity, encode the unmodified full HD-scene PNG (1280 × 720)
+with Sharp `.jpeg({ quality: 85, chromaSubsampling: '4:2:0' })`, decode
+back to RGB and compare the crop with the original PNG. This reproduced
+874 changed pixels in the first sample and 759 in the second. The
+experiment shows how easily JPEG can affect thin colored edges. It
+cannot isolate every cause of the difference. Keep both mismatches,
+include every edge pixel and apply the original 2% threshold.
+
 ### Record a visual or behavioral inspection
 
 Review each applicable check against the frame pair, video and ordered
