@@ -119,6 +119,28 @@ or the [LabelExample and RectangleExample](https://github.com/rokudev/samples/tr
 directories individually. Expect OK to toggle the label in the first sample
 and centered content in the others.
 
+### Inspect BrightScript source in Edge
+
+Open the preview URL and use **Sources** in Edge DevTools. Search for the
+original filename with **Open file**. For a ZIP, check the full path, such
+as `pkg:/components/Card.xml`. Inline BrightScript maps to the CDATA in that
+XML file. A standalone script uses its absolute `file:` URL. Set a breakpoint
+on an executable line and reload to catch startup code.
+
+For BrightScript inputs, the preview serves a version 3 source map at
+`/app.js.map` on the same loopback origin. It includes the original text and
+can contain private code and local paths. The preview keeps this map in
+memory and excludes it from `/assets.zip`. Stop the server when done.
+JavaScript input follows its existing module path.
+
+To check the mapping after changing the compiler, run
+`npm --prefix packages/tools test -- src/preview` and rebuild Tools. From
+the repository root run `node test/brs-preview/run.mjs` to verify actual
+Edge pauses and resumed output. Source-map lookups use one-based lines and
+zero-based columns. Reverse the lookup and check the original source and
+line before binding a breakpoint. Readers can otherwise select a nearby
+statement for a skipped conditional branch.
+
 ### SceneGraph sample checks
 
 The following checks passed in Edge with unedited packages from

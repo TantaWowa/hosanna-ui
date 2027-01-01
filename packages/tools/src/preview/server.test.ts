@@ -14,6 +14,8 @@ it('serves a stylesheet only when the preview imports CSS', async () => {
     const plain = await previewFiles(entry);
     expect(plain.routes.get('/')?.[1]).not.toContain('/app.css');
     expect(plain.routes.has('/app.css')).toBe(false);
+    expect(plain.routes.has('/app.js.map')).toBe(false);
+    expect(new TextDecoder().decode(plain.routes.get('/app.js')?.[1] as Uint8Array)).not.toContain('sourceMappingURL');
 
     writeFileSync(join(folder, 'input.css'), '.keyboard { display: grid }');
     writeFileSync(entry, "import './input.css';\n" + script);
@@ -35,11 +37,15 @@ it('keeps offline responses separate from package scripts and data', async () =>
     const responses = join(folder, 'offline.zip');
     const files = {
       'source/main.brs': strToU8('sub Main()\nend sub'),
+      'source/main.brs.map': strToU8('private map'),
       'components/view.xml': strToU8('<component/>'),
       'feeds/list.xml': strToU8('<list/>'),
     };
     const feed = strToU8('<response/>');
-    writeFileSync(responses, zipSync({ 'https/test.invalid/feed.xml': feed }));
+    writeFileSync(
+      responses,
+      zipSync({ 'https/test.invalid/feed.xml': feed, 'https/test.invalid/file.brs.map?rev=2': strToU8('private map') })
+    );
     expect(unzipSync(previewAssets(files, responses).assets)).toEqual({
       'feeds/list.xml': files['feeds/list.xml'],
       'https://test.invalid/feed.xml': feed,

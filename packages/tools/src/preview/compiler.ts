@@ -2,10 +2,13 @@ import { Lexer, Parser, TokenKind, WalkMode, type Token, type FunctionStatement 
 import { getBsConst } from 'brighterscript/dist/preprocessor/Manifest';
 import { Preprocessor } from 'brighterscript/dist/preprocessor/Preprocessor';
 import { PreprocessorParser } from 'brighterscript/dist/preprocessor/PreprocessorParser';
+import type { PreviewSourceMap } from './source-map';
 
 export interface Script {
   path: string;
   source: string;
+  url?: string;
+  original?: string;
 }
 
 // The lexer consumes the member dot in 42.toStr() as a trailing decimal point.
@@ -37,7 +40,8 @@ export class PreviewCompiler {
 
   constructor(
     manifest = '',
-    private readonly sceneGraph = false
+    private readonly sceneGraph = false,
+    private readonly sourceMap?: PreviewSourceMap
   ) {
     // Legacy Roku manifests contain apostrophe comments the full manifest parser rejects.
     const flags = /^bs_const=([^\r\n]*)/im.exec(manifest)?.[1] ?? '';
@@ -54,10 +58,10 @@ export class PreviewCompiler {
     const names = new Set<string>();
     const calls = [];
     for (const file of files) {
-      const key = file.path.endsWith('.xml') ? file.path + '#' + file.source : file.path;
+      const key = /\.xml$/i.test(file.path) ? file.path + '#' + file.source : file.path;
       let script = this.scripts.get(key);
       if (!script) {
-        script = compileFile(file, this.scripts.size, this.constants, this.sceneGraph);
+        script = compileFile(file, this.scripts.size, this.constants, this.sceneGraph, this.sourceMap);
         this.scripts.set(key, script);
       }
       for (const name of script.names) {
@@ -70,7 +74,14 @@ export class PreviewCompiler {
   }
 }
 
-function compileFile(script: Script, index: number, constants: Map<string, boolean>, sceneGraph: boolean) {
+function compileFile(
+  script: Script,
+  index: number,
+  constants: Map<string, boolean>,
+  sceneGraph: boolean,
+  sourceMap?: PreviewSourceMap
+) {
+  const at = sourceMap?.addScript(script) ?? ((_node, code: string) => code);
   const functions = new Map<string, FunctionStatement>();
   const file = script.path;
   const fail = (node, message: string): never => {
@@ -144,8 +155,9 @@ function compileFile(script: Script, index: number, constants: Map<string, boole
     lower(call.callee.name) === 'type' &&
     (call.args.length === 1 || call.args.length === 2);
   const clearType = key => (typed.has(key) ? '_type_' + key + '=undefined;' : '');
-  const fieldKey = field => (field.index ? emit(field.index) : JSON.stringify(lower(field.name)));
-  const readTyped = field => 'R.readField(' + emit(field.obj) + ',' + fieldKey(field) + ')';
+  const fieldKey = field =>
+    field.index ? emit(field.index) : at(field.name, JSON.stringify(lower(field.name)), field.name.text);
+  const readTyped = field => at(field, 'R.readField(' + emit(field.obj) + ',' + fieldKey(field) + ')');
   // While discovering typed locals, only trace the sources of tags. When
   // emitting arithmetic, save each dynamic leaf once in evaluation order.
   // Pure numeric loops therefore need neither pairs nor a second evaluation.
@@ -164,7 +176,10 @@ function compileFile(script: Script, index: number, constants: Map<string, boole
       case 'UnaryExpression':
         if (lower(node.operator) !== 'not') {
           const right = scalar(node.right, generate);
-          return { value: '(' + node.operator.text + '(' + right.value + '))', tag: arithmeticTag(right.tag) };
+          return {
+            value: generate ? at(node, '(' + node.operator.text + '(' + right.value + '))') : '',
+            tag: arithmeticTag(right.tag),
+          };
         }
         break;
       case 'BinaryExpression': {
@@ -173,7 +188,7 @@ function compileFile(script: Script, index: number, constants: Map<string, boole
         const left = scalar(node.left, generate),
           right = scalar(node.right, generate);
         return {
-          value: '((' + left.value + ') ' + op[operator] + ' (' + right.value + '))',
+          value: generate ? at(node, '((' + left.value + ') ' + op[operator] + ' (' + right.value + '))') : '',
           tag: arithmeticTag(left.tag, right.tag, operator === '/'),
         };
       }
@@ -219,12 +234,12 @@ function compileFile(script: Script, index: number, constants: Map<string, boole
     const target = isFieldRead(c)
       ? 'R.readMethod(' + pair(c.obj) + ',' + fieldKey(c)
       : 'R.invoke(' + emit(c) + ',undefined';
-    return '(yield* ' + target + args + '))';
+    return at(n, '(yield* ' + target + args + '))');
   }
   const jsstr = t => JSON.stringify(t.slice(1, -1).replaceAll('""', '"'));
   const key = t => (t.startsWith('"') ? JSON.parse(jsstr(t)) : t);
-  const ref = k => (locals.has(k) ? '$' + k : k === 'm' ? '$self' : '(0,F.' + k + ')');
-  function fn(n, name = '') {
+  const ref = k => (locals.has(k) ? '$' + k : k === 'm' ? 'm' : '(0,F.' + k + ')');
+  function fn(n, name?: Token) {
     // Each function gets fresh locals. Unbound calls see the script space's m,
     // while methods called through an associative array retain that receiver.
     const outer = locals,
@@ -311,13 +326,15 @@ function compileFile(script: Script, index: number, constants: Map<string, boole
     const vars = [...locals].filter(k => !n.parameters.some(p => lower(p.name) === k));
 
     const body = emit(n.body);
+    const signature = params.map((param, i) => at(n.parameters[i].name, param, n.parameters[i].name.text));
+    if (sceneGraph) signature.push('_frame=undefined');
     const output =
-      'function*' +
+      at(n, 'function*', name?.text) +
       ' ' +
-      (name ? 'F_' + name : '') +
+      (name ? at(name, 'F_' + name.text.toLowerCase(), name.text) : '') +
       '(' +
-      (sceneGraph ? [...params, '_frame=undefined'] : params).join(',') +
-      '){\nconst $self=this??R.global;let _left' +
+      signature.join(',') +
+      '){\nconst m=this??R.global;let _left' +
       vars.map(k => ',$' + k).join('') +
       temporaries.map(t => ',' + t).join('') +
       [...typed].map(k => ',_type_' + k + (vars.includes(k) ? '="<uninitialized>"' : '')).join('') +
@@ -339,6 +356,12 @@ function compileFile(script: Script, index: number, constants: Map<string, boole
       .join(',');
   function emit(n): string {
     if (!n) return '';
+    const code = emitNode(n);
+    if (!code || kind(n) === 'Block') return code;
+    const identifier = kind(n) === 'VariableExpression' || kind(n) === 'AssignmentStatement';
+    return at(n, code, identifier ? n.name.text : undefined);
+  }
+  function emitNode(n): string {
     switch (kind(n)) {
       case 'Block':
         return n.statements.map(emit).join('\n');
@@ -396,7 +419,7 @@ function compileFile(script: Script, index: number, constants: Map<string, boole
       case 'IndexedGetExpression':
         return 'R.get(' + emit(n.obj) + ',' + emit(n.index) + ')';
       case 'DottedGetExpression':
-        return '(' + emit(n.obj) + ').' + lower(n.name);
+        return '(' + emit(n.obj) + ').' + at(n.name, lower(n.name), n.name.text);
       case 'CallExpression': {
         const c = n.callee;
         if (isTypeCall(n) && !locals.has('type')) {
@@ -412,7 +435,7 @@ function compileFile(script: Script, index: number, constants: Map<string, boole
         const args = list(n.args);
         const tail = args ? ',' + args : '';
         if (kind(c) === 'DottedGetExpression' || kind(c) === 'IndexedGetExpression') {
-          const key = c.index ? emit(c.index) : JSON.stringify(lower(c.name));
+          const key = fieldKey(c);
           return '(yield* R.result(R.method(' + emit(c.obj) + ',' + key + tail + ')))';
         }
         const call = emit(c) + '(' + args + ')';
@@ -563,7 +586,7 @@ function compileFile(script: Script, index: number, constants: Map<string, boole
     return fail(n, 'Unsupported ' + kind(n));
   }
 
-  const declarations = Array.from(functions, ([name, f]) => fn(f.func, name));
+  const declarations = Array.from(functions.values(), f => fn(f.func, f.name));
   const names = Array.from(functions.keys());
   const assignments = names.map(
     name => (sceneGraph ? 'F_' + name + '.brs=true;' : '') + 'F.' + name + '=F_' + name + ';'

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { build } from 'esbuild';
@@ -7,6 +8,7 @@ import { type Unzipped, strFromU8, unzipSync, zipSync } from 'fflate';
 import { compileComponents } from './components';
 import { compileLibraries } from './libraries';
 import { PreviewCompiler } from './compiler';
+import { PreviewSourceMap } from './source-map';
 
 function sdkSource() {
   const entry = 'hosanna-bridge-targets/web/preview/start.js';
@@ -23,7 +25,7 @@ function sdkSource() {
 export function previewAssets(files: Unzipped, resources?: string) {
   const data = Object.fromEntries(
     Object.entries(files).filter(
-      ([path]) => !path.endsWith('/') && !/\.brs$/i.test(path) && !/^components\/.*\.xml$/i.test(path)
+      ([path]) => !path.endsWith('/') && !/\.(?:brs|map)$/i.test(path) && !/^components\/.*\.xml$/i.test(path)
     )
   );
   // Only explicitly supplied responses are available. No requests leave loopback.
@@ -32,7 +34,7 @@ export function previewAssets(files: Unzipped, resources?: string) {
       if (path.endsWith('/')) continue;
       if (!/^https?\/[^/]+\//.test(path))
         throw Error('Expected http/host/path or https/host/path in resources: ' + path);
-      data[path.replace('/', '://')] = bytes;
+      if (!/\.map(?:[?#].*)?$/i.test(path)) data[path.replace('/', '://')] = bytes;
     }
   }
   const libraries = compileLibraries(data);
@@ -41,21 +43,27 @@ export function previewAssets(files: Unzipped, resources?: string) {
 
 export async function previewFiles(input: string, resources?: string) {
   const js = /\.m?js$/i.test(input);
+  const standalone = /\.brs$/i.test(input);
   if (js && resources) throw Error('Offline resources require BrightScript input');
   const files: Unzipped = js
     ? {}
-    : /\.brs$/i.test(input)
+    : standalone
       ? { 'source/main.brs': readFileSync(input) }
       : unzipSync(readFileSync(input));
   const scripts = Object.entries(files)
     .filter(([path]) => /^source\/.*\.brs$/i.test(path))
-    .map(([path, data]) => ({ path, source: strFromU8(data) }));
+    .map(([path, data]) => ({
+      path: standalone ? resolve(input) : path,
+      url: standalone ? pathToFileURL(input).href : undefined,
+      source: strFromU8(data),
+    }));
   // SceneGraph fields and component interfaces carry numeric type metadata.
   // Plain roScreen scripts need only direct JS values in their frame loops.
   const sceneGraph =
     Object.keys(files).some(path => /^components\/.*\.xml$/i.test(path)) ||
     scripts.some(script => /\broSG(Node|Screen)\b/i.test(script.source));
-  const compiler = new PreviewCompiler(files.manifest && strFromU8(files.manifest), sceneGraph);
+  const sourceMap = js ? undefined : new PreviewSourceMap();
+  const compiler = new PreviewCompiler(files.manifest && strFromU8(files.manifest), sceneGraph, sourceMap);
   const program = compiler.bind(scripts);
   const components = compileComponents(files, compiler);
   const { assets, libraries } = previewAssets(files, resources);
@@ -76,7 +84,9 @@ export async function previewFiles(input: string, resources?: string) {
      console.error(error);
    });`;
   const bundle = await build({
-    stdin: { contents: entry, resolveDir: process.cwd() },
+    stdin: { contents: sourceMap ? sourceMap.entry(entry) : entry, resolveDir: process.cwd() },
+    sourcemap: sourceMap ? 'linked' : false,
+    sourcesContent: false,
     // Package assets come from the ZIP. There is no Vite project asset glob here.
     banner: js ? undefined : { js: 'import.meta.glob=()=>({});' },
     write: false,
@@ -105,6 +115,10 @@ ${css ? '<link rel="stylesheet" href="/app.css">' : ''}
     ['/assets.zip', ['application/zip', assets]],
   ]);
   if (css) routes.set('/app.css', ['text/css', css.contents]);
+  if (sourceMap) {
+    const map = bundle.outputFiles.find(file => file.path.endsWith('app.js.map'))!;
+    routes.set('/app.js.map', ['application/json', await sourceMap.bundle(map.text)]);
+  }
   return {
     scripts: Object.keys(files).filter(k => /\.brs$/i.test(k)).length,
     functions: compiler.functions + libraries.functions,

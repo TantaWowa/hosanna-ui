@@ -42,6 +42,22 @@ component's color function. In the preview it measures 200 × 200 at
 (860, 440). The sample calculates its position from the Full HD display
 size and draws it in an [HD scene](#display-and-scene-coordinates).
 
+## Find the original source in Edge
+
+In Edge DevTools, open **Sources**, choose **Open file** and search for
+the BrightScript filename. A standalone file uses its local `file:` URL.
+A ZIP keeps package paths such as `pkg:/source/main.brs`. For inline
+BrightScript, open the component XML and find the statement inside
+`<![CDATA[`. Set a breakpoint on an executable line and reload the
+preview to catch startup code.
+
+A shared script has one source entry even when two components import it.
+Inspect `m.top` while paused to identify the component instance. Only the
+active branch of a manifest conditional has executable locations.
+
+The local `/app.js.map` response includes original source text. Keep it
+private. Stop the preview server with Ctrl+C when you finish.
+
 ## How it runs
 
 Tools parses BrightScript and XML with BrighterScript and emits JavaScript.

@@ -1,0 +1,70 @@
+import { SourceMapConsumer, SourceMapGenerator, SourceNode, type Mapping } from 'source-map';
+import type { Script } from './compiler';
+
+// A file URL passed through esbuild becomes relative to the output directory.
+// Give each input a build-local identity and restore its exact URL after bundling.
+export class PreviewSourceMap {
+  private readonly sources = new Map<string, { url: string; text: string }>();
+  private readonly fragments: SourceNode[] = [];
+
+  // The direct compiler composes strings, including nested calls and tagged
+  // values. Hold each mapped fragment in a SourceNode until its parent is
+  // assembled. A NUL cannot occur in an identifier or a JSON-escaped literal.
+  private expand(code: string) {
+    if (!code.includes('\0')) return code;
+    return code.split('\0').map((part, i) => (i % 2 ? this.fragments[Number(part)] : part));
+  }
+
+  addScript(script: Script) {
+    const source = 'hst-preview:/' + this.sources.size;
+    const parts = script.path.split('/');
+    if (!script.url && parts.some(p => !p || p === '.' || p === '..'))
+      throw Error('Invalid package path: ' + script.path);
+    const url = script.url ?? 'pkg:/' + parts.map(encodeURIComponent).join('/');
+    this.sources.set(source, { url, text: script.original ?? script.source });
+    return (node: { range: { start: { line: number; character: number } } }, code: string, name?: string) => {
+      const { line, character } = node.range.start;
+      const fragment = new SourceNode(line + 1, character, source, this.expand(code), name);
+      return '\0' + (this.fragments.push(fragment) - 1) + '\0';
+    };
+  }
+
+  entry(contents: string) {
+    const entry = new SourceNode().add(this.expand(contents));
+    this.fragments.length = 0;
+    const { code, map } = entry.toStringWithSourceMap();
+    return code + '\n//# sourceMappingURL=data:application/json;base64,' + Buffer.from(map.toString()).toString('base64');
+  }
+
+  // Only expose the original preview inputs. The SDK, generated launch
+  // wrapper and local dependency tree are not BrightScript source files.
+  async bundle(map: string) {
+    return SourceMapConsumer.with(map, undefined, consumer => {
+      const output = new SourceMapGenerator({ file: 'app.js' });
+      for (const { url, text } of this.sources.values()) output.setSourceContent(url, text);
+      // esbuild can repeat a source position on every helper token, even
+      // after its arguments. Some consumers bind the last hit (e.g. the
+      // closing parenthesis) and Edge advances to the next statement. Each
+      // script is emitted once, so retain the first token and its source name.
+      const locations = new Map<string, Mapping>();
+      consumer.eachMapping(m => {
+        const source = this.sources.get(m.source);
+        if (!source) return;
+        const key = m.source + ':' + m.originalLine + ':' + m.originalColumn;
+        const first = locations.get(key);
+        if (first) {
+          first.name ??= m.name;
+          return;
+        }
+        locations.set(key, {
+          source: source.url,
+          original: { line: m.originalLine, column: m.originalColumn },
+          generated: { line: m.generatedLine, column: m.generatedColumn },
+          name: m.name,
+        });
+      });
+      for (const location of locations.values()) output.addMapping(location);
+      return output.toString();
+    });
+  }
+}
