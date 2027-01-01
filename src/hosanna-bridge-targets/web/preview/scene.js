@@ -27,6 +27,12 @@ import { WebPreviewDialog } from './dialog';
 import { WebSGTextEditBox } from '../sg/WebSGTextEditBox';
 import { bounds, layout } from './geometry.js';
 import { aa, ro } from './values.js';
+import { baseView, nodeType } from './nodeTypes.js';
+import { nodeObservers } from './nodeObservers.js';
+import { nodeChildren } from './nodeChildren.js';
+import { nodeFields } from './nodeFields.js';
+import { convertField } from './nodeValues.js';
+import { bindPoster } from './poster.js';
 
 const types = {
   ...targetTypes,
@@ -66,6 +72,21 @@ const types = {
 const fields = [
   'id',
   'focusable',
+  'childRenderOrder',
+  'clippingRect',
+  'enableRenderTracking',
+  'inheritParentOpacity',
+  'inheritParentTransform',
+  'muteAudioGuide',
+  'renderPass',
+  'renderTracking',
+  'displayPartialLines',
+  'ellipsisText',
+  'ellipsizeOnBoundary',
+  'leadingEllipsis',
+  'monospacedDigits',
+  'truncateOnDelimiter',
+  'wordBreakChars',
   'panelSize',
   'leftPosition',
   'slideDuration',
@@ -174,17 +195,7 @@ function parse(value, type) {
 export function sceneGraph(canvas, components, environment, { bytes, bitmap, font, resolution }) {
   const host = { __hs_design_width: resolution.width, __hs_design_height: resolution.height };
   globalThis.GetGlobalAA = () => host;
-  const global = aa({
-    [ro]: 'roSGNode',
-    addfields(values) {
-      Object.assign(global, values);
-      return true;
-    },
-    addfield(key, type) {
-      global[key.toLowerCase()] = parse(undefined, type);
-      return true;
-    },
-  });
+  let global;
   const nodes = new WeakMap();
   const focus = focusChain();
   let activeCall, background, modal;
@@ -236,7 +247,7 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
     if (current) current.top.wasclosed = true;
   }
 
-  function node(name, attributes = {}, parent, children = []) {
+  function node(name, attributes = {}, parent, children = [], clone) {
     const type = name.toLowerCase();
     const scope = aa({ global });
     const component = Object.hasOwn(components, type)
@@ -244,16 +255,19 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
       : undefined;
     const base = component?.base ?? type;
     const isScene = base === 'scene' || base === 'overhangpanelsetscene';
-    const Owner = Object.hasOwn(types, base) ? types[base] : undefined;
+    if (base === 'arraygrid') return undefined; // abstract on Roku
+    const Owner = Object.hasOwn(types, base) ? types[base] : baseView(base);
     if (!Owner)
       throw Error('Unsupported SceneGraph node ' + (component ? component.base + ' extended by ' : '') + name);
     const view = new Owner(base);
     if (attributes.id) view.id = attributes.id;
+    if (['node', 'group', 'renderablenode', 'contentnode'].includes(base)) view.focusable = false;
     // The bridge's system font sizes are in FHD units.
     const scaleFont = () => {
       view.font.size = Math.round((view.font.size * resolution.height) / HOSANNA_DEFAULT_DESIGN_HEIGHT);
     };
     if (view instanceof WebSGLabel) {
+      view.color = '#fefefeff';
       view.lineSpacing = Math.round((12 * resolution.height) / HOSANNA_DEFAULT_DESIGN_HEIGHT);
       scaleFont();
     }
@@ -283,56 +297,25 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
         activeCall = previous;
       }
     }
-    function parentSubtype(name) {
-      const key = name.toLowerCase();
-      if (Object.hasOwn(components, key)) return components[key].spec.base;
-      const parent = view.parentSubtype(key);
-      return typeof parent === 'string' ? parent : '';
-    }
-    const state = { view, parent, call };
-    // The observed value is the script field, including fields without
-    // a decorated view property. Capture the registering component's scope.
     const observers = new WebNodeFieldObserverManager(view);
+    observers.observers = aa();
+    const state = { view, parent, call, observers, base, isScene };
     const target = aa({
       [ro]: 'roSGNode',
-      subtype: () => type,
+      ...nodeType(components, type),
+      ...nodeChildren(state, nodes, node, focus),
+      ...nodeObservers(state, () => activeCall),
+      change: undefined,
       issamenode: other => nodes.get(other) === state,
-      parentsubtype: parentSubtype,
-      issubtype(name) {
-        const expected = name.toLowerCase();
-        const seen = new Set();
-        for (let current = type; current && !seen.has(current); current = parentSubtype(current)) {
-          seen.add(current);
-          if (current.toLowerCase() === expected) return true;
-        }
-        return false;
-      },
-      setfields(values) {
-        for (const [key, value] of Object.entries(values)) top[key.toLowerCase()] = value;
-        return true;
-      },
-      observefield(field, callback) {
-        const dispatch = activeCall;
-        if (!dispatch || typeof callback !== 'string') return false;
-        return observers.observeField(field.toLowerCase(), event =>
-          dispatch(
-            callback,
-            aa({
-              [ro]: 'roSGNodeEvent',
-              getdata: () => event.getData(),
-              getfield: () => event.getField(),
-              getnode: () => event.getNode(),
-              getrosgnode: () => top,
-            })
-          )
-        );
-      },
-      unobservefield: field => observers.unobserveField(field.toLowerCase()),
+      clone: deep =>
+        node(component && base === 'node' ? 'Node' : name, {}, undefined, [], {
+          source: state,
+          deep,
+          bare: !!component && base === 'node',
+        }),
       findnode: id => nodes.get(view.findNode(id))?.top,
       boundingrect: () => bounds(view),
       localboundingrect: () => bounds(view, true),
-      getchildcount: () => view.getChildCount(),
-      getchild: index => nodes.get(view.getChild(index))?.top,
       setfocus(on) {
         const initial = component?.initialFocus;
         if (on && initial) {
@@ -347,43 +330,54 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
       },
       hasfocus: () => focus.current === state,
       isinfocuschain: () => focus.contains(state),
-      appendchild(child) {
-        const record = nodes.get(child);
-        record.parent = state;
-        const appended = view.appendChild(record.view);
-        if (appended) state.addPanel?.(record);
-        return appended;
-      },
-      createchild: kind => node(kind, {}, state),
       callfunc(key, ...args) {
-        if (!component?.methods.includes(key.toLowerCase())) throw Error('Unknown interface function ' + key);
+        if (!component?.methods.includes(key.toLowerCase())) return undefined;
         return call(key, ...args);
       },
     });
-    const top = new Proxy(target, {
-      set(obj, key, value) {
-        const changed = obj[key] !== value;
-        obj[key] = value;
-        if (view instanceof WebSGCollection && key === 'content') {
-          for (const child of view.children) dispose(child);
-          view.removeChildrenIndex(view.getChildCount(), 0);
-          view.setRows(collectionRows(state, value, node, nodes, cleanup));
-        }
-        if (changed || ['fire', 'selected', 'itemselected', 'buttonselected', 'wasclosed'].includes(key)) {
-          observers.notifyChange(key, value);
-        }
-        if (view instanceof WebSGChoice || view instanceof WebSGEntry || view instanceof WebPreviewDialog)
-          view.refresh(key);
-        if (view instanceof WebSGTask && key === 'control') tasks.control(top, value, create, resume);
-        if (isScene && key === 'dialog') showDialog(value);
-        if (view instanceof WebPreviewDialog) {
-          if (key === 'close' && modal === state) showDialog(undefined);
-          if (state.input && (key === 'pin' || key === 'text')) state.input[key] = value;
-        }
-        return true;
-      },
+    const top = nodeFields(state, target, node, (key, value, notify) => {
+      if (view instanceof WebSGCollection && key === 'content') bindContent(value);
+      if (notify) observers.notifyChange(key, value);
+      if (view instanceof WebSGChoice || view instanceof WebSGEntry || view instanceof WebPreviewDialog)
+        view.refresh(key);
+      if (view instanceof WebSGTask && key === 'control') tasks.control(top, value, create, resume);
+      if (isScene && key === 'dialog') showDialog(value);
+      if (view instanceof WebPreviewDialog) {
+        if (key === 'close' && modal === state) showDialog(undefined);
+        if (state.input && (key === 'pin' || key === 'text')) state.input[key] = value;
+      }
     });
+    function bindContent(value) {
+      cleanup.get(view)?.();
+      const content = nodes.get(value);
+      const refresh = () => {
+        for (const child of view.children) dispose(child);
+        view.removeChildrenIndex(view.getChildCount(), 0);
+        view.setRows(collectionRows(state, value, node, nodes, cleanup));
+      };
+      // A Task can replace several rows in one turn. Deliver each field
+      // change synchronously but build cells only for the settled content.
+      let pending = false;
+      const changed = () => {
+        if (!pending) {
+          pending = true;
+          queueMicrotask(() => {
+            if (pending) refresh();
+            pending = false;
+          });
+        }
+        observers.notifyChange('content', value);
+      };
+      content?.observers.observeField('change', changed);
+      cleanup.set(view, () => {
+        pending = false;
+        content?.observers.unobserveField('change', changed);
+      });
+      refresh();
+    }
     state.root = component ? top : parent?.root;
+    if (base === 'timer') target.fire = false;
+    if (view instanceof WebSGChoice || view instanceof WebSGCollection) target.content = undefined;
     if (Object.hasOwn(motionTypes, base)) clock.bind(top, parent?.root ?? state.root, base);
     if (view instanceof WebSGChoice || view instanceof WebSGEntry) view.bind(top);
     if (view instanceof WebSGTextEditBox) {
@@ -396,7 +390,6 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
     nodes.set(top, state);
     nodes.set(view, state);
     state.top = scope.top = top;
-    state.observers = observers;
     Object.defineProperty(top, 'focusedchild', { get: () => focus.child(state) });
     if (view instanceof WebSGPanel || view instanceof WebSGPanelSet) bindPanel(state, nodes, dispose);
     if (view instanceof WebSGPanel || view instanceof WebSGOverhang) cleanup.set(view, () => view.unmount());
@@ -409,6 +402,7 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
       });
     }
     if (view instanceof WebPreviewDialog) {
+      Object.assign(target, { close: false, wasclosed: false, backgrounduri: '' });
       const kind = base === 'keyboarddialog' ? 'keyboard' : base === 'pindialog' ? 'pinpad' : undefined;
       if (kind) {
         const key = kind === 'keyboard' ? 'text' : 'pin';
@@ -423,9 +417,22 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
     for (const field of fields) {
       if (!(field in view)) continue;
       Object.defineProperty(top, field.toLowerCase(), {
-        get: () => view[field],
+        get: () => {
+          if (field === 'color') return convertField('color', view.color);
+          if (field === 'clippingRect') return convertField('rect2d', view.clippingRect);
+          return view[field];
+        },
         set: v => {
-          const value = /color$/i.test(field) ? String(v).replace(/^0x/i, '#') : v;
+          if (field === 'clippingRect') {
+            view.clippingRect = [v.x, v.y, v.width, v.height];
+            return;
+          }
+          const value =
+            field === 'color'
+              ? '#' + (v >>> 0).toString(16).padStart(8, '0')
+              : /color$/i.test(field)
+                ? String(v).replace(/^0x/i, '#')
+                : v;
           view[field] = view instanceof WebSGCollection ? collectionField(field, value) : value;
           if (field === 'font' && typeof v === 'string') scaleFont();
         },
@@ -470,36 +477,7 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
         },
       });
     }
-    if (view instanceof WebSGPoster) {
-      let uri = '';
-      view.observeField('loadStatus', event => observers.notifyChange('loadstatus', event.getData()));
-      Object.defineProperties(top, {
-        bitmapwidth: { get: () => view.bitmapWidth },
-        bitmapheight: { get: () => view.bitmapHeight },
-        loadstatus: { get: () => view.loadStatus },
-        uri: {
-          get: () => uri,
-          set: value => {
-            if (value === uri) return;
-            if (view.uri) URL.revokeObjectURL(view.uri);
-            uri = value;
-            const data = value && bytes(value);
-            const image = view.loadSync && uri && bitmap(uri);
-            if (image) {
-              if (!view.width) view.width = image.width;
-              if (!view.height) view.height = image.height;
-            }
-            view.uri = data ? URL.createObjectURL(new Blob([data])) : '';
-            if (uri && !data) view.loadStatus = 'failed';
-          },
-        },
-      });
-      cleanup.set(view, () => {
-        if (view.uri) URL.revokeObjectURL(view.uri);
-        view.uri = '';
-        view.unmount();
-      });
-    }
+    if (view instanceof WebSGPoster) bindPoster(state, bytes, bitmap, cleanup);
     if (view instanceof WebSGBusySpinner) {
       target.poster = node('Poster', {}, state);
       view.setPoster(nodes.get(target.poster).view);
@@ -522,13 +500,11 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
       }
       view.state = 'stop';
     }
-    if (base === 'contentnode') {
-      Object.defineProperty(top, 'title', {
-        get: () => view.title ?? '',
-        set: value => view.setTitle(value),
-      });
+    if (view instanceof WebSGLabel) {
+      Object.defineProperty(target, 'numwrappedlines', { get: () => view.numWrappedLines });
     }
     if (isScene) {
+      target.dialog = undefined;
       view.width = resolution.width;
       view.height = resolution.height;
       if (base === 'overhangpanelsetscene') {
@@ -555,34 +531,31 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
         },
       });
     }
-    for (const field of component?.fields.values() ?? []) {
-      let value = parse(field.value, field.type);
-      if (Object.hasOwn(target, field.name)) {
-        if (field.value !== undefined) top[field.name] = value;
-        if (field.onChange) observers.observeField(field.name, () => call(field.onChange));
-        continue;
+    for (const field of component?.fields.values() ?? []) state.fields.declare(field);
+    state.fields.finish();
+    if (clone) {
+      clone.source.fields.copyTo(state, clone.bare);
+      if (clone.deep) {
+        for (const child of clone.source.view.children) top.appendchild(nodes.get(child).top.clone(true));
       }
-      Object.defineProperty(top, field.name, {
-        get: () => value,
-        set: next => {
-          if (value === next) return;
-          value = next;
-          if (field.onChange) call(field.onChange);
-        },
-      });
     }
-    for (const child of [...(component?.children ?? []), ...children]) {
+    // Clones have a fresh script scope. Their XML children are copied only
+    // by clone(true), and construction never replays init or onChange.
+    for (const field of component?.fields.values() ?? []) {
+      if (field.onChange) state.observeChange(field.name, field.onChange);
+    }
+    for (const child of clone ? [] : [...(component?.children ?? []), ...children]) {
       const item = node(child.type, child.attributes, state, child.children);
       if (child.attributes.role) top[child.attributes.role.toLowerCase()] = item;
     }
-    for (const init of component?.initializers ?? []) finish(init.call(scope), 'init');
+    if (!clone) for (const init of component?.initializers ?? []) finish(init.call(scope), 'init');
     for (const [key, value] of Object.entries(attributes)) {
       const kind = Array.isArray(top[key]) ? 'array' : typeof top[key];
       const source =
         base === 'colorfieldinterpolator' && key === 'keyvalue'
           ? value.replace(/0x[0-9a-f]{8}/gi, hex => String(Number(hex)))
           : value;
-      top[key] = parse(source, kind);
+      top[key] = key === 'color' ? source : parse(source, kind);
     }
     view.render();
     if (view instanceof WebSGPanel) parent?.addPanel?.(state);
@@ -649,5 +622,6 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
       },
     });
   }
+  global = node('Node');
   return { screen, node };
 }

@@ -62,7 +62,8 @@ a trace in the directory. They may cover different cases or inputs.
 Start from the pinned checkout and `out` directory above. Install Microsoft
 Edge locally. Prepare the two test-only packages outside Hosanna UI and build
 the same preview server used by `hst preview`. The sparse additions fetch
-the reviewed apps, a local poster and one Roku frame. Skip setup on subsequent runs.
+the reviewed apps, three package images and one Roku screenshot. Skip setup
+on subsequent runs.
 
 ```sh
 npm ci
@@ -77,6 +78,16 @@ git -C "$reference" sparse-checkout add --stdin <<'PATTERNS'
 /test/simulator/probes/focus-flag-probe/components/
 /test/simulator/probes/observer-dispatch-mutation-probe/source/
 /test/simulator/probes/observer-dispatch-mutation-probe/components/
+/test/simulator/probes/group-subtype-hierarchy-probe/source/
+/test/simulator/probes/group-subtype-hierarchy-probe/components/
+/test/simulator/probes/move-child-probe/source/
+/test/simulator/probes/move-child-probe/components/
+/test/simulator/probes/clone-basetype-probe/source/
+/test/simulator/probes/clone-basetype-probe/components/
+/test/simulator/probes/field-coercion-probe/source/
+/test/simulator/probes/field-coercion-probe/components/
+/test/simulator/probes/field-coercion-probe/images/poster.png
+/test/simulator/probes/field-coercion-probe/images/failed.png
 /test/simulator/probes/text-fitting-probe/source/
 /test/simulator/probes/text-fitting-probe/components/
 /test/simulator/probes/text-fitting-probe/device-page1.jpg
@@ -97,6 +108,8 @@ BRS_ENGINE_CHECKOUT="$reference" BRS_ENGINE_MODULES="$engine_modules" node --tes
 node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --out "$out" text-fitting-probe
 node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --out "$out" \
   setfocus-return-probe focus-flag-probe observer-dispatch-mutation-probe
+node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --out "$out" \
+  group-subtype-hierarchy-probe move-child-probe field-coercion-probe
 ```
 
 | Selected case | Scope at launch, before any keys |
@@ -106,12 +119,23 @@ node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --o
 | `focus-flag-probe` | HD nested `focusedChild` callbacks, field values and focus flags through the done event. Allow the eight-second startup delay. |
 | `observer-dispatch-mutation-probe` | Seven field observer cases. Both previews use HD. The recorded display resolution is unknown. |
 | `grid-rect-probe-hd`, `grid-rect-probe-fhd` | The [same grid probe](arraygrid.md) using each original manifest. All 861 records through completion. Allow at least 72 seconds per variant. |
+| `group-subtype-hierarchy-probe` | FHD creation and ancestry through the final custom component. Some built-ins only implement their base node and report a warning. |
+| `move-child-probe` | FHD single and batch reparenting, observer order, duplicate children, focus and PanelSet cases. |
+| `field-coercion-probe` | HD field conversion, return values and notification counts across four write paths, plus local Poster status transitions. |
+
+`nodes.node-test.mjs` also runs `clone-basetype-probe` in FHD. It checks
+subtype, fields, callback scope and shallow and deep children against the
+D0–D6 verdict in that probe’s pinned README. No raw trace exists for this
+verdict, so it stays separate from the replay CLI. The field regression
+test checks 2,339 exact rows and the poster status and fallback rectangles.
+Full replay keeps all 2,400 rows, including differences in large number
+formatting, LongInteger literal handling and reported bitmap sizes.
 
 Each run writes a fresh `sg-replay-*/report.json`, filtered traces and
 frames outside Git. Read `device` first. The engine's `baseline` separately
 checks its saved trace, even when that trace disagrees with Roku. The first
 difference uses one-based row or marker numbers. Event order and values are
-exact, ignoring only the space before page 1 and the observer boot model/OS
+exact, ignoring only the space before page 1 and the observer and subtype boot model/OS
 profile. The marker check compares connected blue bounds at 1920×1080 with
 zero pixel tolerance. Different glyph breaks can coexist with matching bars.
 

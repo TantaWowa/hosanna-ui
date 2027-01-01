@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { zipSync } from 'fflate';
-import { readCatalog, REVISION } from './catalog.mjs';
+import { PROBE_ROOT, readCatalog, REVISION } from './catalog.mjs';
 import { gridInput, gridRect, validGridTrace } from './grid-rect.mjs';
 
 export const engineVersion = '2.7.4';
@@ -22,6 +22,27 @@ const cases = new Map([
     {
       resolution: 'hd',
       components: ['MutationProbeScene.xml', 'MutationProbeScene.brs'],
+    },
+  ],
+  [
+    'group-subtype-hierarchy-probe',
+    {
+      resolution: 'fhd',
+      components: ['MainScene.xml', 'MyRowList.xml', 'MyRenderable.xml'],
+      stop: /^PROBE\|MyRenderable\|/,
+    },
+  ],
+  [
+    'move-child-probe',
+    { resolution: 'fhd', components: ['ProbeScene.xml', 'ProbeScene.brs'], timeout: 50_000 },
+  ],
+  [
+    'field-coercion-probe',
+    {
+      resolution: 'hd',
+      components: ['MainScene.xml', 'MainScene.brs'],
+      assets: ['images/poster.png', 'images/failed.png'],
+      timeout: 35_000,
     },
   ],
   [
@@ -58,25 +79,56 @@ export function referenceInput(probe) {
   return input;
 }
 
+function readBlob(checkout, path) {
+  try {
+    return execFileSync(
+      'git',
+      ['--no-replace-objects', '--no-lazy-fetch', '-C', checkout, 'cat-file', 'blob', REVISION + ':' + path],
+      { stdio: ['ignore', 'pipe', 'pipe'] }
+    );
+  } catch {
+    throw new Error('Missing pinned blob for ' + path);
+  }
+}
+
+function packageProbe(root, plan, blob) {
+  const paths = ['source/main.brs', ...plan.components.map(file => 'components/' + file), ...(plan.assets ?? [])];
+  const files = { manifest: blob(root + '/' + (plan.manifest ?? 'manifest')) };
+  for (const file of paths) files[file] = blob(root + '/' + file);
+  return Buffer.from(zipSync(files, { mtime: new Date(2000, 0, 1) }));
+}
+
+// The upstream verdict is in the README only, without a device-trace file.
+// Keep its assertions separate from the raw trace replay and refresh path.
+export function prepareCloneProbe(checkout) {
+  const id = 'clone-basetype-probe';
+  const components = [
+    'MainScene.xml',
+    'agentlib.brs',
+    'NodeAgent.xml',
+    'GroupAgent.xml',
+    'LabelAgent.xml',
+    'DataAgent.xml',
+    'DerivedAgent.xml',
+  ];
+  return {
+    id,
+    revision: REVISION,
+    resolution: 'fhd',
+    steps: [],
+    capture: /^\s*D\d\.\d+\s/,
+    stop: /^\s*D6\.6\s/,
+    timeout: 12_000,
+    zip: packageProbe(PROBE_ROOT + '/' + id, { components }, path => readBlob(checkout, path)),
+  };
+}
+
 export function prepareProbe(checkout, id, catalog) {
   const plan = cases.get(id);
   if (!plan) throw new Error('Inventory only. Select a reviewed probe.');
   catalog ??= readCatalog(checkout);
   const entry = catalog.probes.find(p => p.id === catalogId(id));
-  const blob = path => {
-    try {
-      return execFileSync(
-        'git',
-        ['--no-replace-objects', '--no-lazy-fetch', '-C', checkout, 'cat-file', 'blob', REVISION + ':' + path],
-        { stdio: ['ignore', 'pipe', 'pipe'] }
-      );
-    } catch {
-      throw new Error('Missing pinned blob for ' + path);
-    }
-  };
-  const paths = ['source/main.brs', ...plan.components.map(file => 'components/' + file), ...(plan.assets ?? [])];
-  const files = { manifest: blob(entry.path + '/' + (plan.manifest ?? 'manifest')) };
-  for (const file of paths) files[file] = blob(entry.path + '/' + file);
+  const blob = path => readBlob(checkout, path);
   const references = {};
   for (const source of ['device', 'engine']) {
     const variant = plan[source + 'Variant'] ?? 'default';
@@ -93,7 +145,7 @@ export function prepareProbe(checkout, id, catalog) {
   }
   const image = plan.image && entry.images.find(i => i.path === entry.path + '/' + plan.image);
   if (plan.image && !image) throw new Error('Missing device image for ' + id);
-  const zip = Buffer.from(zipSync(files, { mtime: new Date(2000, 0, 1) }));
+  const zip = packageProbe(entry.path, plan, blob);
   return {
     id,
     revision: REVISION,

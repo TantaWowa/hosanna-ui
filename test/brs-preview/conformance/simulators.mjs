@@ -127,7 +127,7 @@ export async function runSimulator({ probe, simulator, modules, output }) {
     page.on('console', message => {
       if (message.type() === 'error') return error(message.text());
       for (const line of message.text().split(/\r?\n/)) {
-        if (line.startsWith('PROBE|')) lines.push(line);
+        if (probe.capture ? probe.capture.test(line) : line.startsWith('PROBE|')) lines.push(line);
       }
     });
     await page.goto(origin);

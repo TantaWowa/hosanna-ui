@@ -14,6 +14,10 @@ export const panelTypes = {
 export function bindPanel(state, nodes, dispose) {
   const { view, top, observers } = state;
   if (view instanceof WebSGPanelSet) {
+    Object.defineProperties(top, {
+      numpanels: { get: () => view.panels.length },
+      leftpanelindex: { get: () => Math.max(0, view.panels.length - 2) },
+    });
     view.enter = panel => nodes.get(panel).top.setfocus(true);
     state.focusChanged = child => {
       if (child?.view instanceof WebSGPanel) view.activate(child.view);
