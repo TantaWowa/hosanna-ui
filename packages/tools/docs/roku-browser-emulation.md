@@ -144,7 +144,7 @@ run `npx hst preview /tmp/channel.zip`. Use a separate archive per example.
 | DialogExample | Press Enter, then `*` to dismiss. Enter opens the dialog again. |
 | KeyboardDialogExample, PinDialogExample | Enter opens the dialog. Arrows move focus, Enter selects and Escape returns to the scene. |
 | ProgressDialogExample | Enter shows the spinner. The sample timer closes it after three seconds. |
-| ExtendingCustomComponents | A derived color override produces a red square in the center. |
+| ExtendingCustomComponents | The base initializer calls the derived color override. The 200 × 200 red square appears at (860, 440) because the HD scene uses the Full HD display size to position it. |
 | SimpleTask, TaskExample | A counter advances every two seconds. OK moves between titles in the XML feed. |
 | PosterExample, PosterGridExample | A centered poster loads. Arrow keys move the grid outline between captions. |
 | RowListExample, SimpleRowList | Focus moves between custom items. Floating focus keeps the column on Down. |

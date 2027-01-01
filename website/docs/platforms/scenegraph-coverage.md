@@ -37,8 +37,10 @@ function, for example `sub Main(launch as Object)`.
 
 For a first check, zip the contents of `ExtendingCustomComponents` in the
 [Roku samples](https://github.com/rokudev/samples/tree/35f8dcb7a1e0840f950920e7a635e45542c94d01/ux%20components).
-A red square in the center shows that the inherited initializer called
-the derived component's color function.
+A red square shows that the inherited initializer called the derived
+component's color function. In the preview it measures 200 × 200 at
+(860, 440). The sample calculates its position from the Full HD display
+size and draws it in an [HD scene](#display-and-scene-coordinates).
 
 ## How it runs
 
