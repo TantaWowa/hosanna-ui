@@ -542,6 +542,10 @@ and [page replacement tests](#returning-to-a-replaced-page). We also ran
 unchanged packages from [Lv Cabral’s probes](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes).
 The recorded device behavior takes precedence when the two previews disagree.
 
+For original Roku packages, open the [64-sample scorecard](./roku-sample-scorecard.md).
+It compares visual results, behavior and timing with a physical Ultra and
+keeps [later measurements](./roku-sample-scorecard.md#later-measurements) separate.
+
 ### Tested at launch
 
 The first row compares construction for a fixed set of 72 names. It includes

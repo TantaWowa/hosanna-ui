@@ -25,7 +25,7 @@
     "diagrams:test-references": "node --test scripts/diagram-references.test.mjs scripts/diagram-source-revisions.test.mjs",
     "diagrams:validate": "npm run diagrams:test-references && node scripts/generate-diagrams.mjs --check --validate-references",
     "diagrams:verify-sources": "npm run diagrams:test-references && node scripts/generate-diagrams.mjs --check --validate-references --require-sources",
-    "docs:validate": "npm run snippets:test && node scripts/generate-code-snippets.js --check-snapshot && npm run diagrams:validate && node scripts/validate-docs.js"
+    "docs:validate": "npm run snippets:test && node scripts/generate-code-snippets.js --check-snapshot && npm run diagrams:validate && node scripts/validate-docs.js && node scripts/sample-scorecard.mjs"
   },
   "dependencies": {
     "@docusaurus/core": "^3.8.0",

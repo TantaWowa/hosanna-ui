@@ -1,0 +1,126 @@
+{
+  "counts": {
+    "hosanna": {
+      "visual": {
+        "pass": 1,
+        "mismatch": 39,
+        "unsupported": 2,
+        "unmeasured": 22,
+        "inapplicable": 0
+      },
+      "behavior": {
+        "pass": 19,
+        "mismatch": 14,
+        "unsupported": 2,
+        "unmeasured": 29,
+        "inapplicable": 0
+      },
+      "combined": {
+        "pass": 1,
+        "mismatch": 39,
+        "unsupported": 2,
+        "unmeasured": 22,
+        "inapplicable": 0
+      }
+    },
+    "engine": {
+      "visual": {
+        "pass": 1,
+        "mismatch": 38,
+        "unsupported": 0,
+        "unmeasured": 25,
+        "inapplicable": 0
+      },
+      "behavior": {
+        "pass": 20,
+        "mismatch": 8,
+        "unsupported": 0,
+        "unmeasured": 36,
+        "inapplicable": 0
+      },
+      "combined": {
+        "pass": 1,
+        "mismatch": 38,
+        "unsupported": 0,
+        "unmeasured": 25,
+        "inapplicable": 0
+      }
+    }
+  },
+  "sheets": [
+    "https://github.com/user-attachments/assets/bb236a77-ae7f-4d84-8b4d-ebdc6b55098f",
+    "https://github.com/user-attachments/assets/95d6f48d-a0c8-42de-bf5b-456ba22f80f5",
+    "https://github.com/user-attachments/assets/e6edeb2c-b890-4acf-88ea-179b7b7a0b63",
+    "https://github.com/user-attachments/assets/9e0c4f46-d551-4fc9-af05-913d52e4935c",
+    "https://github.com/user-attachments/assets/01555bcf-4d7b-410b-b6f4-8c370d3ba66f",
+    "https://github.com/user-attachments/assets/032aeaa3-28a7-4c07-b25b-55e5b4ca3759",
+    "https://github.com/user-attachments/assets/df9cbaa5-3999-43e8-8ff8-1b403355d79a",
+    "https://github.com/user-attachments/assets/a4a1de16-893d-472f-be1e-e92fa31b6e12"
+  ],
+  "samples": {
+    "AdvancedRowList": {"checkpoint":4,"note":"The original needs an external host. Its offline control changed the URL and cannot establish device parity."},
+    "AnimationColorExample": {"checkpoint":1,"note":"The color cycle lasted 5,000 ms on all three targets. Recording color conversion prevents exact level checks."},
+    "AnimationFloatExample": {"checkpoint":1,"note":"The original needs an external host. Its offline control changed the URL and cannot establish device parity."},
+    "AnimationParallelExample": {"checkpoint":1,"note":"The two previews missed the corner positions by up to 7 and 8 px. Roku finished a cycle in 4,933 ms and both previews in 5,000 ms."},
+    "AnimationSequentialExample": {"checkpoint":2,"note":"Across four legs, peak position errors were 13 and 10 px. Roku took 12,133 ms, Hosanna 12,000 ms and brs-engine 12,080 ms."},
+    "AnimationV2DExample": {"checkpoint":1,"note":"All three took 5,000 ms per cycle. Hosanna stayed within 5 px. The 7 px error in brs-engine exceeded the 6 px limit."},
+    "BusySpinnerExample": {"checkpoint":2,"note":"The arc swept 85 × 86 px on Roku, 128 × 128 in Hosanna and 80 × 80 in brs-engine. No readiness callback was available."},
+    "ButtonExample": {"checkpoint":1,"note":"The button kept focus after OK. Hosanna omitted the bullet. The sample exposed no selection callback."},
+    "ButtonGroupExample": {"checkpoint":2,"note":"Focus moved from OK to Cancel and back. Hosanna omitted the bullets and darkened the inactive button."},
+    "CheckListExample": {"checkpoint":4,"note":"All three toggled the same items. Roku held focus at y=244, Hosanna moved from y=240 to 360 and brs-engine held at y=250. The last Up settled 267 ms late in brs-engine."},
+    "ContentNodeExample": {"checkpoint":2,"note":"Three presses of OK advanced through the same four titles. Only one transition could be paired reliably."},
+    "DialogExample": {"checkpoint":1,"note":"The dialog opened, closed with Options and reopened. The largest aligned timing differences were 40 ms in Hosanna and 80 ms in brs-engine."},
+    "EventObserverExample": {"checkpoint":2,"note":"The text changed every 5 seconds on all three targets. Peak differences in the moving text position were 9 px in Hosanna and 15 px in brs-engine."},
+    "ExtendingCustomComponents": {"checkpoint":0,"note":"At both checkpoints all three drew a 200 × 200 square at (860, 440). Init preceded SetColor. Each preview differed from Roku on 796 of 40,000 pixels (1.99%)."},
+    "FloatingFocusWrap": {"checkpoint":3,"note":"At checkpoint 3 Roku and Hosanna reached item 24. The other preview reached 23 and skipped four directional transitions. Hosanna omitted the initial callback for item 0."},
+    "GridPanelExample": {"checkpoint":1,"note":"The original needs an external host. Its offline control changed the URL and cannot establish device parity."},
+    "InfoPaneExample": {"checkpoint":1,"note":"Hosanna lacked InfoPane. The other preview showed both paragraphs but the text ended 22 px too far left."},
+    "KeyEventsExample": {"checkpoint":2,"note":"Two presses of OK hid and restored the prompt. The visible transitions were 2,200 ms apart on all three targets."},
+    "KeyboardDialogExample": {"checkpoint":3,"note":"Hosanna opened on a while Roku opened on Shift. Back dismissed all three dialogs. Timing in brs-engine remains incomplete."},
+    "KeyboardExample": {"checkpoint":8,"note":"Hosanna entered hgb. Roku and brs-engine entered h, a space and a. Release callbacks were unavailable."},
+    "LabelExample": {"checkpoint":0,"note":"All three showed the full line. The text spanned 366 px on Roku, 389 in Hosanna and 374 in brs-engine."},
+    "LabelListExample": {"checkpoint":2,"note":"Focus stayed in one slot while the index followed 0, 1, 2, 2, 1. No verified OK callback."},
+    "LabelListFocusFontExample": {"checkpoint":2,"note":"The enlarged yellow focus followed 0, 1, 2, 2, 1. No verified OK callback."},
+    "LabelListFocusStyleExample": {"checkpoint":2,"note":"Focus followed the titles. Both previews skipped an intermediate frame on each move."},
+    "LayoutGroupColorsExample": {"checkpoint":0,"note":"Six rows of six and the final pair stayed visible. Swatches and lettering differed."},
+    "ListPanelExample": {"checkpoint":1,"note":"The focused index followed 0, 1, 0, 0 in the top slot. The highlight in brs-engine was narrower. No verified OK callback."},
+    "MarkupGridExample": {"checkpoint":2,"note":"The original needs an external host. Its offline control changed the URL and cannot establish device parity."},
+    "MarkupListExample": {"checkpoint":2,"note":"The original needs an external host. Its offline control changed the URL and cannot establish device parity."},
+    "MaskGroup": {"checkpoint":3,"note":"Hosanna lacked inOutExpo. Blank phases could not be aligned for the brs-engine comparison."},
+    "MaskGroupExample": {"checkpoint":3,"note":"The original needs an external host. Its offline control changed the URL and cannot establish device parity."},
+    "MiniKeyboardExample": {"checkpoint":8,"note":"All three entered hgb. Both previews jumped over the first two highlight transitions."},
+    "MultiStyleLabelExample": {"checkpoint":1,"note":"All four ellipsis reports matched. The second caption overlapped in brs-engine."},
+    "OverhangExample": {"checkpoint":0,"note":"The title ended at x=511 on Roku, 479 in Hosanna and 507 in brs-engine. Hosanna omitted pm. Only the changing digits were excluded."},
+    "OverhangPanelSetSceneExample": {"checkpoint":3,"note":"The original needs an external host. Its offline control changed the URL and cannot establish device parity."},
+    "PCRectanglesInheritExample": {"checkpoint":0,"note":"Nested offsets and overlap order held. The exposed strips exceeded the pixel limit."},
+    "PCRenderablesExample": {"checkpoint":0,"note":"The original needs an external host. Its offline control changed the URL and cannot establish device parity."},
+    "PanelExample": {"checkpoint":0,"note":"The title ended at x=280 on Roku, 286 in Hosanna and 284 in brs-engine. There was no active-panel signal."},
+    "PanelSetExample": {"checkpoint":3,"note":"The original needs an external host. Its offline control changed the URL and cannot establish device parity."},
+    "PinDialogExample": {"checkpoint":1,"note":"Both previews followed three focus positions and one masked entry. Hosanna omitted the clear-all key."},
+    "PinPadExample": {"checkpoint":2,"note":"One masked entry persisted. Hosanna omitted the clear-all key. No release callbacks were available."},
+    "PosterAnimation": {"checkpoint":1,"note":"A cycle took 10,000 ms on Roku and Hosanna and 10,040 ms on brs-engine. The exact opacity remains unverified."},
+    "PosterExample": {"checkpoint":0,"note":"The original needs an external host. Its offline control changed the URL and cannot establish device parity."},
+    "PosterGridExample": {"checkpoint":2,"note":"The original needs an external host. Its offline control changed the URL and cannot establish device parity."},
+    "ProgressDialogExample": {"checkpoint":1,"note":"The busy dialog closed automatically after 3,067 ms on Roku and 3,080 ms on each preview."},
+    "RadioButtonListExample": {"checkpoint":4,"note":"The checked index moved from 2 to 1 and back. Hosanna skipped all intermediate frames on three moves. The brs-engine focus slot was smaller than Roku’s."},
+    "RectangleAnimation": {"checkpoint":1,"note":"A cycle took 10,000 ms on Roku and brs-engine and 10,040 ms on Hosanna. Exact fill levels remain unverified."},
+    "RectangleExample": {"checkpoint":0,"note":"Both previews passed HD. The FHD attempt returned HD on all three targets, leaving the second resolution unmeasured."},
+    "RectangleRotatedExample": {"checkpoint":0,"note":"The device returned HTTP 503 on launch. Neither preview had a matching Roku checkpoint."},
+    "RowListExample": {"checkpoint":3,"note":"The original needs an external host. Its offline control changed the URL and cannot establish device parity."},
+    "ScrollableTextExample": {"checkpoint":4,"note":"Both previews paged forward and back but wrapped text differently and showed different lines."},
+    "ScrollingLabelExample": {"checkpoint":2,"note":"All three scrolled the same phrases to the left. The initial pause had no common start time."},
+    "SimpleAnimatedSprite": {"checkpoint":2,"note":"Hosanna cycled through four sprite positions. The Roku recording had late gaps. The brs-engine buffer resolution differed from its canvas."},
+    "SimpleBusySpinner": {"checkpoint":1,"note":"Across a full sweep the white arc spanned 85 × 85 px on Roku, 128 × 128 in Hosanna and 80 × 80 in brs-engine."},
+    "SimpleMarkupList": {"checkpoint":5,"note":"The original needs an external host. Its offline control changed the URL and cannot establish device parity."},
+    "SimpleRowList": {"checkpoint":3,"note":"The original needs an external host. Its offline control changed the URL and cannot establish device parity."},
+    "SimpleTask": {"checkpoint":2,"note":"Iterations 1–5 appeared in order. Peak timing differences were 40 ms in Hosanna and 94 ms in brs-engine."},
+    "TaskExample": {"checkpoint":2,"note":"The original needs an external host. Its offline control changed the URL and cannot establish device parity."},
+    "TextEditBoxExample": {"checkpoint":0,"note":"The hint persisted. Hosanna drew a bright caret on a dark field. The other preview showed a light hint."},
+    "TimerExample": {"checkpoint":2,"note":"All three alternated five times. Both previews differed in timing by up to 67 ms."},
+    "TwoRowFixedFocus": {"checkpoint":3,"note":"Both previews omitted the initial focus message and the messages on row changes. The blue marker was missing in brs-engine."},
+    "ZORectanglesExample": {"checkpoint":0,"note":"Sibling order and exposed strips held. The foreground differed by more than the pixel limit."},
+    "boundingRecttest": {"checkpoint":1,"note":"Hosanna omitted four fields. After the second Up, brs-engine reported 243.8084 where Roku reported 243.8085."},
+    "variableWidthRowList": {"checkpoint":3,"note":"Roku and Hosanna landed on item 1 of 3, brs-engine on 2 of 3. Roku and brs-engine logged 29 entries each, Hosanna 74."},
+    "zoomRowListDefaultLayoutTest": {"checkpoint":3,"note":"Of 90 visible posters on Roku, Hosanna showed none and brs-engine showed all 90. A later replay checks restored artwork."}
+  }
+}
