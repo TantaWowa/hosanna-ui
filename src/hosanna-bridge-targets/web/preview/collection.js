@@ -66,6 +66,7 @@ export function bindListStyle(state, target, nodes) {
   }
   for (const key of ['font', 'focusedfont']) {
     let font = systemFont(key === 'font' ? 'font:MediumSystemFont' : 'font:MediumBoldSystemFont');
+    state.defaultListFonts?.set(font, font.size);
     Object.defineProperty(target, key, {
       get: () => nodes.get(font)?.top ?? font,
       set(value) {
@@ -77,7 +78,7 @@ export function bindListStyle(state, target, nodes) {
   Object.assign(target, { color: -1, focusedcolor: 255, texthorizalign: 'left' });
 }
 
-function labelCell(state, data, width, height, node, nodes) {
+function labelCell(state, data, width, height, node, nodes, index) {
   const { top, view } = state;
   const label = node('Label', { text: data.title, width, height, vertalign: 'center' }, state);
   const item = nodes.get(label).view;
@@ -90,6 +91,10 @@ function labelCell(state, data, width, height, node, nodes) {
       if (item.font !== (nodes.get(font)?.view ?? font)) label.font = font;
       if (label.color !== color) label.color = color;
       if (item.horizAlign !== top.texthorizalign) label.horizalign = top.texthorizalign;
+      if (state.defaultListFonts) {
+        view.paintChoice(item.div, index);
+        item.div.classList.toggle('hs-default-face', state.defaultListFonts.get(font) === font.size);
+      }
       if (item.div.dataset.focused !== String(active)) item.div.dataset.focused = String(active);
     },
   };
@@ -111,7 +116,7 @@ function bindRowTitle(label, data, nodes, cleanup) {
 function collectionRows(state, content, node, nodes, cleanup, reusable) {
   const { view } = state;
   function cell(data, row, column, width, height, initialFocus, recycled) {
-    if (view.kind === 'labellist') return labelCell(state, data, width, height, node, nodes);
+    if (view.kind === 'labellist') return labelCell(state, data, width, height, node, nodes, row);
     const poster = view.kind === 'postergrid' || (view.isRowList && !view.itemComponentName);
     const previous = reusable.get(data);
     const item =
