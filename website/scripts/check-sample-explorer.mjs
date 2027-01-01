@@ -1,0 +1,121 @@
+// Optional live check after replacing public attachments. Standard docs validation stays offline.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { userInfo } from 'node:os';
+import { chromium } from 'playwright';
+
+const base = new URL(process.argv[2]);
+assert.equal(base.hostname, '127.0.0.1', 'Serve the website build on loopback');
+const gallery = JSON.parse(readFileSync(new URL('../src/components/SampleExplorer/gallery.json', import.meta.url)));
+const secureInput = () =>
+  process.platform === 'darwin' &&
+  execFileSync('ioreg', ['-n', 'Root', '-d', '1'], { encoding: 'utf8' }).includes('kCGSSessionSecureInputPID');
+const before = secureInput();
+const browser = await chromium.launch({ channel: 'msedge', env: { ...process.env, HOME: userInfo().homedir } });
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 940 } });
+  const button = name => page.getByRole('button', { name, exact: true });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const url = new URL('roku-comparisons', base);
+  await page.goto(url + '?sample=GridPanelExample');
+  const samples = page.getByLabel(/^Sample \(/);
+  await samples.waitFor();
+  assert.equal(await samples.locator('option:enabled').count(), 64);
+  const find = page.getByRole('searchbox', { name: 'Search samples' });
+  await find.fill('gridpanel');
+  assert.equal(await samples.locator('option:enabled').count(), 1);
+  await find.press('ArrowRight');
+  assert.equal(await button('Start').getAttribute('aria-current'), 'step');
+  await find.fill('');
+  await button('Start').focus();
+  await page.keyboard.press('ArrowRight');
+  await page.locator('button[aria-current=step]').filter({ hasText: 'Right' }).waitFor();
+  await button('Wipe').click();
+  await page.getByRole('slider').press('ArrowLeft');
+  await page.getByLabel('Right target').selectOption('2');
+  // Docusaurus updates the share link after applying the new query string.
+  await page.locator('a[href*="pair=02"][href*="amount=49"]').waitFor();
+  const link = await page.getByRole('link', { name: 'Link to this view' }).getAttribute('href');
+  await page.goto(new URL(link, base).href);
+  assert.equal(await page.getByRole('slider').inputValue(), '49');
+  assert.equal(await page.getByLabel('Right target').inputValue(), '2');
+  await button('Difference').click();
+  await page.locator('[data-mode=difference]').waitFor();
+  await page.getByRole('link', { name: 'Sample scorecard' }).click();
+  await page.locator('details#GridPanelExample[open]').getByText('Compare checkpoints').click();
+  await page.getByRole('heading', { name: 'GridPanelExample', exact: true }).waitFor();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button('Opacity').click();
+  assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
+  await page.setViewportSize({ width: 1440, height: 940 });
+
+  for (const entry of gallery) {
+    const { id, resolution, head, keys, stills, video, at } = entry;
+    await page.goto(url + '?' + new URLSearchParams({ sample: id, resolution, head }));
+    await page.locator('main figure img').first().waitFor();
+    const image = page.locator('main figure img');
+    assert.equal(await image.count(), 3, id);
+    await image.evaluateAll(images => Promise.all(images.map(img => img.decode())));
+    const [src, width, height] = await image.first().evaluate(img => [img.src, img.naturalWidth, img.naturalHeight]);
+    assert.equal(src, stills, id);
+    assert.equal(width * 9 * (keys.length + 1), height * 3 * 16, id);
+    assert.equal(await page.locator('video').count(), 0, id);
+    if (!video) continue;
+    await button('Video').click();
+    await page.getByText(/cannot establish precise duration or latency/).waitFor();
+    const player = page.locator('video');
+    await page.waitForFunction(() => document.querySelector('video')?.readyState >= 1);
+    assert.equal(await player.getAttribute('src'), video, id);
+    assert.ok(await player.evaluate(v => v.paused), id);
+    await page.getByLabel('Playback speed').selectOption('0.5');
+    await button('Play').click();
+    await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0.06);
+    await button('Pause').click();
+    assert.equal(await player.evaluate(v => v.playbackRate), 0.5, id);
+    if (at) {
+      await button('Next checkpoint').click();
+      await page.waitForFunction(t => Math.abs(document.querySelector('video').currentTime - t) < 0.001, at[1]);
+      assert.ok((await player.evaluate(v => v.duration)) > at.at(-1), id);
+    } else assert.ok(await button('Next checkpoint').isDisabled(), id);
+    const previous = await player.evaluate(v => v.currentTime);
+    await button('Next frame').click();
+    await page.waitForFunction(t => {
+      const video = document.querySelector('video');
+      return !video.seeking && video.currentTime > t;
+    }, previous);
+    const after = await player.evaluate(v => v.currentTime);
+    assert.ok(Math.abs(after - (Math.floor(previous * 30 + 0.001) + 1) / 30) < 0.001, id);
+    await button('Previous frame').click();
+    await page.waitForFunction(t => Math.abs(document.querySelector('video').currentTime + 1 / 30 - t) < 0.001, after);
+    console.log('Verified paused load, playback and stepping', id);
+  }
+
+  await samples.selectOption('RectangleRotatedExample');
+  await page.getByText(/No verified recording/).waitFor();
+  await samples.selectOption('RectangleExample');
+  await page.getByLabel('Resolution').selectOption('fhd');
+  await page.getByText(/No verified recording/).waitFor();
+  const pending = Promise.withResolvers();
+  const assets = 'https://github.com/user-attachments/**';
+  await page.route(assets, async route => {
+    if (route.request().resourceType() === 'media') await pending.promise;
+    await route.abort();
+  });
+  await page.goto(url + '?sample=GridPanelExample');
+  await page.getByRole('alert').filter({ hasText: 'stills could not load' }).waitFor();
+  await button('Video').click();
+  await button('Play').click();
+  pending.resolve();
+  await page.getByRole('alert').filter({ hasText: 'video could not load' }).waitFor();
+  assert.ok(await button('Next checkpoint').isDisabled());
+  await page.unroute(assets);
+  await button('Retry').click();
+  await page.waitForFunction(() => document.querySelector('video')?.readyState >= 1);
+  assert.deepEqual(errors, []);
+  console.log('Verified', gallery.length, 'still sets and', gallery.filter(c => c.video).length, 'videos');
+} finally {
+  await browser.close();
+  assert.ok(!secureInput() || before, 'Edge changed Secure Input');
+}

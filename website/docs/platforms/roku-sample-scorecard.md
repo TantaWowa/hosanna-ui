@@ -21,6 +21,13 @@ See [what improved since this run](#later-measurements) or check the
 
 ## Inspect a sample
 
+Watch the focus outline move in [GridPanel](/roku-comparisons?sample=GridPanelExample&view=video)
+or [RowList](/roku-comparisons?sample=RowListExample&view=video). Both use
+offline controls. For any sample, choose **Compare checkpoints** in its row
+to step through the recorded inputs. Drag the wipe across a pair or use
+**Difference** to see where the displayed pixels differ. Those previews
+include scaling and compression. The table uses the original measurements.
+
 Each preview shows **visual**, **behavior** and **combined** results in that
 order. Open a row for the inputs, individual checks, original source and
 recorded checkpoint. Checkpoint 0 is the first still. A question mark means
@@ -118,8 +125,14 @@ those gaps.
   Allow 6 scene pixels of displacement and 134 ms of timing difference.
   Require at least 15 fps and no more than 100 ms between matched key
   sends. The largest paired difference was 12 ms. The [checklist video](https://github.com/user-attachments/assets/1cceda36-b39e-4021-a15a-af27c5fdaf82)
-  pairs 15 fps HDMI with 25 fps Edge footage. It cannot establish
-  absolute input latency.
+  pairs 15 fps HDMI with 25 fps Edge footage.
+
+**Timing limit on the recorded baseline.** In a later Edge 159 test,
+350–367 ms of `requestAnimationFrame` updates occupied 440 ms in the
+25 fps Playwright recording. Even at normal playback speed, these clips
+can stretch short movements. Use them to compare geometry, sequence and
+direction. The historical scores remain unchanged. Verify precise duration
+or latency with new captures that retain compositor timestamps.
 
 ### What the evidence leaves open
 
