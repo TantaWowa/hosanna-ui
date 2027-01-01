@@ -359,16 +359,22 @@ function compileFile(
     const signature = params.map((param, i) => at(n.parameters[i].name, param, n.parameters[i].name.text));
     const id = name ? 'F_' + name.text.toLowerCase() : debug ? 'F_$' : '';
     const header = at(n, 'function*', name?.text) + ' ' + (name ? at(name, id, name.text) : id);
-    const declarations = ['_left', ...vars.map(ref), ...temporaries];
-    const tags = [...typed].map(k => '_type_' + k + (vars.includes(k) ? '="<uninitialized>"' : ''));
+    // Reassigning m changes only this invocation. Start with the method's
+    // actual receiver, including when evaluating default arguments.
+    const receiverLocal = vars.includes('m') ? ref('m') : undefined;
+    const declarations = ['_left', ...vars.filter(k => k !== 'm').map(ref), ...temporaries];
+    const tags = [...typed].map(k => '_type_' + k + (k !== 'm' && vars.includes(k) ? '="<uninitialized>"' : ''));
     const paramsFor = (names: string[]) => (sceneGraph ? [...names, '_frame=undefined'] : names).join(',');
-    const setup = 'const m=this??R.global;let ' + [...declarations, ...tags].join(',') + ';\n' + frame + defaults;
+    const initial = receiverLocal ? receiverLocal + '=m,' : '';
+    const setup =
+      'const m=this??R.global;let ' + initial + [...declarations, ...tags].join(',') + ';\n' + frame + defaults;
     let output: string;
     if (debug) {
       // V8 steps through each generated initializer, even inside an ignored
       // source range. Put all setup in its own frame and let the first
       // executable statement in the script body be the user's first line.
       const internal = [...(sceneGraph ? ['_frame'] : []), ...[...typed].map(k => '_type_' + k)];
+      if (receiverLocal) internal.push(receiverLocal);
       // A default expression can itself call a suspending function.
       const suspend = n.parameters.some(p => p.defaultValue && kind(p.defaultValue) !== 'LiteralExpression');
       const prepare = `function${suspend ? '*' : ''} _${id}(${paramsFor(params)}){
@@ -468,6 +474,15 @@ function compileFile(
         return '[' + list(n.elements) + ']';
       case 'AssignmentStatement': {
         const key = lower(n.name);
+        // The debug frame exposes a case-insensitive view. Refresh it in
+        // the same statement without feeding the proxy back into BRS.
+        if (debug && key === 'm') {
+          const raw = ref(key);
+          const value = typed.has(key)
+            ? '([' + raw + ',_type_m]=' + pair(n.value) + ')[0]'
+            : raw + '=' + emit(n.value);
+          return 'm=_inspect(' + value + ');';
+        }
         if (sceneGraph && typed.has(key)) {
           // A second statement for the inferred type creates an extra V8
           // stop with no BRS location. In debug mode assign both together.
