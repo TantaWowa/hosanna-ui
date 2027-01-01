@@ -23,6 +23,8 @@ const main = `sub Main(launch)
     module.Caption(["hello"])
 end sub`;
 
+const changed = main.replace('amount = 4', "' edited upstream\n    amount = 6");
+
 const source = 'components/Mixed Case/Sub/Shared.brs';
 const other = 'components/Other/Shared.brs';
 const channel = {
@@ -81,8 +83,13 @@ async function launch() {
     process.chdir(path.resolve(__dirname, '../../..'));
     fs.mkdirSync(workspace);
     const zip = zipSync(Object.fromEntries(Object.entries(channel).map(([k, v]) => [k, strToU8(v)])));
+    // HST serves immutable snapshots. Both maps name the same workspace file.
+    const changedURL = await start('Launch Case.brs', changed);
     const brsURL = await start('Launch Case.brs', main);
     const zipURL = await start('channel.zip', zip);
+    const { callbackChannel, scene, shared, task } = await import('../../../test/brs-preview/callback-channel.mjs');
+    const callbacks = await start('Callbacks.zip', callbackChannel());
+    const rebuilt = await start('Callbacks.zip', callbackChannel(true));
     const profile = path.join(dir, 'profile');
     fs.mkdirSync(path.join(profile, 'User'), { recursive: true });
     fs.writeFileSync(path.join(profile, 'User/settings.json'), JSON.stringify({
@@ -94,7 +101,7 @@ async function launch() {
       '--extensionDevelopmentPath=' + path.resolve(__dirname, '..'), '--extensionTestsPath=' + __filename,
       '--skip-welcome', '--skip-release-notes', '--disable-updates', '--disable-workspace-trust', workspace
     ], {
-      env: { ...process.env, HOME: home, HST_EDITOR_TEST: JSON.stringify({ dir, workspace, zipURL, brsURL }) },
+      env: { ...process.env, HOME: home, HST_EDITOR_TEST: JSON.stringify({ dir, workspace, zipURL, brsURL, changedURL, callbacks, rebuilt, scene, shared, task }) },
       stdio: 'ignore', timeout: 90000
     });
     const [exit] = await once(child, 'exit');
@@ -102,7 +109,8 @@ async function launch() {
     assert.equal(result.error, undefined, result.error);
     assert.equal(exit, 0);
     assert.deepEqual(fs.readFileSync(path.join(workspace, 'channel.zip')), Buffer.from(zip));
-    assert.equal(fs.readFileSync(path.join(workspace, 'Launch Case.brs'), 'utf8'), main);
+    assert.equal(fs.readFileSync(path.join(workspace, 'Launch Case.brs'), 'utf8'), changed);
+    assert.deepEqual(fs.readFileSync(path.join(workspace, 'Callbacks.zip')), Buffer.from(callbackChannel(true)));
     console.log(result);
   } finally {
     for (const server of servers) { server.closeAllConnections(); server.close(); }
@@ -124,28 +132,32 @@ async function until(condition) {
 // Executed by VS Code through --extensionTestsPath.
 exports.run = async () => {
   const vscode = require('vscode');
-  const { dir, workspace, brsURL, zipURL } = JSON.parse(process.env.HST_EDITOR_TEST);
+  const { dir, workspace, brsURL, zipURL, changedURL, callbacks, rebuilt, scene, shared, task } = JSON.parse(process.env.HST_EDITOR_TEST);
   assert.equal(vscode.workspace.workspaceFolders[0].uri.fsPath, workspace);
   const result = { code: vscode.version, stops: [] };
   const disposables = [];
   const paused = [];
   const bindings = [];
+  const cleared = new Set();
   const command = (name, ...args) => vscode.commands.executeCommand(name, ...args);
+  const reload = 'vsc-hosanna-ui.reloadPreview';
   const open = name => command('vsc-hosanna-ui.openPreviewSource', 'pkg:/' + name);
   const step = name => command('workbench.action.debug.' + name);
-  let session, browser;
+  let session, browser, activeAdapter;
   function bind(uri, ...lines) {
     vscode.debug.addBreakpoints(lines.map(n =>
       new vscode.SourceBreakpoint(new vscode.Location(uri, new vscode.Position(n - 1, 0)))));
   }
 
-  async function check(file, line, name, values) {
+  async function check(file, line, name, values, column) {
     await until(() => paused.length);
     const { adapter, threadId } = paused.shift();
+    activeAdapter = adapter;
     const frames = (await adapter.customRequest('stackTrace', { threadId })).stackFrames;
     const frame = frames[0];
     assert.equal(frame.source.path, file);
     assert.equal(frame.line, line);
+    if (column) { assert.equal(frame.column, column); }
     assert.equal(frame.name.split('.').at(-1), name);
     await until(() => vscode.window.activeTextEditor?.document.fileName === file &&
       vscode.window.activeTextEditor.selection.start.line + 1 === line);
@@ -154,6 +166,16 @@ exports.run = async () => {
       assert.equal(actual.result, expected, expression);
     }
     result.stops.push(name + ':' + line);
+  }
+
+  async function attach(url) {
+    const file = path.join(session.configuration.userDataDir, 'DevToolsActivePort');
+    await until(() => fs.existsSync(file));
+    const port = fs.readFileSync(file, 'utf8').split('\n')[0];
+    browser = await require('playwright').chromium.connectOverCDP('http://127.0.0.1:' + port);
+    const target = () => browser.contexts().flatMap(c => c.pages()).find(page => page.url() === url);
+    await until(target);
+    return target();
   }
 
   async function stop() {
@@ -176,7 +198,7 @@ exports.run = async () => {
             assert.equal(config.env.HOME, os.userInfo().homedir);
             config.runtimeArgs = ['--headless=new', '--disable-background-networking',
               '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'];
-            if (config.url === zipURL) { config.runtimeArgs.push('--remote-debugging-port=0'); }
+            if ([zipURL, callbacks, rebuilt].includes(config.url)) { config.runtimeArgs.push('--remote-debugging-port=0'); }
           }
           return config;
         }
@@ -184,9 +206,19 @@ exports.run = async () => {
       vscode.debug.onDidStartDebugSession(s => { if (!s.parentSession) { session = s; } }),
       vscode.debug.registerDebugAdapterTrackerFactory('pwa-msedge', {
         createDebugAdapterTracker(adapter) {
+          const clearing = new Map();
           return {
+            onWillReceiveMessage(message) {
+              if (message.command === 'setBreakpoints' && !message.arguments.breakpoints?.length) {
+                clearing.set(message.seq, message.arguments.source.path);
+              }
+            },
             onDidSendMessage(message) {
+              if (adapter === activeAdapter && message.success && clearing.has(message.request_seq)) {
+                cleared.add(clearing.get(message.request_seq));
+              }
               if (message.event === 'stopped') { paused.push({ adapter, threadId: message.body.threadId }); }
+              if (message.event === 'breakpoint') { bindings.push([message.body.breakpoint]); }
               if (message.command === 'setBreakpoints' && message.success) { bindings.push(message.body.breakpoints); }
             }
           };
@@ -204,8 +236,24 @@ exports.run = async () => {
     await step('continue');
     await check(file, 11, 'Caption', { 'items[0]': "'hello'", 'm.title': "'Scene'", index: '0' });
     await step('continue');
+    const doc = await vscode.workspace.openTextDocument(file);
+    const edit = new vscode.WorkspaceEdit();
+    edit.replace(doc.uri, doc.lineAt(1).range, "    ' edited upstream\n    amount = 6");
+    assert.ok(await vscode.workspace.applyEdit(edit));
+    assert.ok(await doc.save());
+    // VS Code publishes gutter movements asynchronously after the edit.
+    function workspacePoints() {
+      return vscode.debug.breakpoints.filter(bp => bp.location?.uri.fsPath === file).map(bp => bp.location.range.start.line + 1);
+    }
+    await until(() => workspacePoints().includes(5) && workspacePoints().includes(12));
+    await assert.rejects(command(reload, brsURL), /saved/);
+    await command(reload, changedURL);
+    await check(file, 5, 'Main', { 'launch.key': "'right'", amount: '6' });
+    await step('continue');
+    await check(file, 12, 'Caption', { 'items[0]': "'hello'" });
+    await step('continue');
     await stop();
-    assert.equal(vscode.debug.breakpoints.length, 3);
+    assert.deepEqual(workspacePoints().sort((a, b) => a - b), [4, 5, 12]);
     vscode.debug.removeBreakpoints(vscode.debug.breakpoints);
 
     const first = await command('vsc-hosanna-ui.debugPreview', zipURL, 'pkg:/' + source);
@@ -218,9 +266,7 @@ exports.run = async () => {
     bind(first, 4, 5);
     await until(() => bindings.some(([empty, bound]) => !empty?.verified && bound?.verified &&
       bound.source.path === first.fsPath && bound.line === 5));
-    const port = fs.readFileSync(path.join(session.configuration.userDataDir, 'DevToolsActivePort'), 'utf8').split('\n')[0];
-    browser = await require('playwright').chromium.connectOverCDP('http://127.0.0.1:' + port);
-    const page = browser.contexts().flatMap(c => c.pages()).find(page => page.url() === zipURL);
+    const page = await attach(zipURL);
     const right = () => page.keyboard.press('ArrowRight');
     const input = right();
     await check(first.fsPath, 5, 'onKeyEvent', { key: "'right'", press: 'true', handled: 'true', 'm.top.id': "'card'", 'm.count': '1' });
@@ -236,11 +282,86 @@ exports.run = async () => {
     await check(first.fsPath, 5, 'onKeyEvent', { 'm.count': '2' });
     await step('continue');
     await next;
+    await page.reload({ waitUntil: 'networkidle' });
+    const again = right();
+    await check(first.fsPath, 5, 'onKeyEvent', { 'm.count': '1' });
+    await step('continue');
+    await again;
     await stop();
     assert.equal(vscode.debug.breakpoints.length, 0);
     assert.equal(fs.existsSync(first.fsPath), false);
+
+    async function runCycle(url, expectedLine, offset) {
+      const sceneFile = await open(scene), taskFile = await open(task), card = await open(shared);
+      const page = await attach(url);
+      await page.getByText('Ready').first().waitFor();
+      await until(() => bindings.some(group => group.some(bp =>
+        bp.verified && bp.source?.path === card.fsPath && bp.line === expectedLine)));
+      const input = page.keyboard.press('ArrowRight');
+      await check(taskFile.fsPath, 15, 'work', { 'm.top.request': '1', 'm.top.result': '0' });
+      await step('stepOver');
+      await check(taskFile.fsPath, 16, 'work', { value: '1' });
+      await step('continue');
+      await check(taskFile.fsPath, 17, 'work', { value: '1', 'm.top.state': "'run'" });
+      await step('stepOver');
+      await check(taskFile.fsPath, 19, 'work', { value: '1' });
+      await step('continue');
+      await check(sceneFile.fsPath, 21, 'showResult', { amount: '1', 'm.worker.result': '1' }, 7);
+      await step('stepOver');
+      await check(sceneFile.fsPath, 21, 'showResult', { amount: '1' }, 28);
+      await step('stepOver');
+      await check(sceneFile.fsPath, 22, 'showResult', { caption: "'Round  1'" });
+      await step('continue');
+      for (const [id, bias] of [['West', 10], ['East', 20]]) {
+        await check(card.fsPath, expectedLine, 'update', {
+          'm.top.id': "'" + id + "'", 'm.top.bias': String(bias), 'm.count': '0', total: String(offset + bias + 1)
+        });
+        await step('stepOver');
+        await check(card.fsPath, expectedLine + 1, 'update', { 'm.top.id': "'" + id + "'", 'm.count': '1' });
+        await step('continue');
+      }
+      await input;
+      await page.getByText('West ' + (offset + 11)).waitFor();
+      await page.getByText('East ' + (offset + 21)).waitFor();
+      assert.equal(paused.length, 0);
+      return page;
+    }
+
+    const original = await command('vsc-hosanna-ui.debugPreview', callbacks, 'pkg:/' + shared);
+    bind(await open(task), 15);
+    bind(await open(scene), 21);
+    bind(original, 8);
+    await runCycle(callbacks, 8, 0);
+    bind(original, 7); // Replaced by an unrelated statement. Do not rebind it.
+    const disabled = new vscode.Location(original, new vscode.Position(2, 0));
+    vscode.debug.addBreakpoints([new vscode.SourceBreakpoint(disabled, false, 'm.count > 0')]);
+    await assert.rejects(command(reload, 'http://example.invalid/'), /127.0.0.1/);
+    assert.ok(fs.existsSync(original.fsPath));
+    const updated = await command(reload, rebuilt);
+    assert.equal(fs.existsSync(original.fsPath), false);
+    assert.notEqual(updated.fsPath, original.fsPath);
+    assert.equal(updated.fsPath, (await open(shared)).fsPath);
+    assert.equal(vscode.window.activeTextEditor.document.lineAt(8).text.trim(), 'm.count = m.count + 1');
+    assert.equal(vscode.debug.breakpoints.length, 4);
+    const preserved = vscode.debug.breakpoints.find(bp => !bp.enabled);
+    assert.equal(preserved.location.uri.fsPath, updated.fsPath);
+    assert.equal(preserved.location.range.start.line, 2);
+    assert.equal(preserved.condition, 'm.count > 0');
+    const reloaded = await runCycle(rebuilt, 9, 100);
+    // The editor updates the gutter before the Edge target acknowledges the
+    // removals. Send the next key only once all three files are clear.
+    const removed = vscode.debug.breakpoints.map(bp => bp.location.uri.fsPath);
+    vscode.debug.removeBreakpoints(vscode.debug.breakpoints);
+    await until(() => removed.every(file => cleared.has(file)));
+    assert.equal(vscode.debug.breakpoints.length, 0);
+    await reloaded.keyboard.press('ArrowRight');
+    await reloaded.getByText('West 112').waitFor({ timeout: 5000 });
+    await reloaded.getByText('East 122').waitFor({ timeout: 5000 });
+    assert.equal(paused.length, 0);
+    await stop();
+    assert.equal(fs.existsSync(updated.fsPath), false);
   } catch (error) {
-    result.error = error.stack;
+    result.error = error.stack + ' after ' + result.stops.join(', ');
   } finally {
     await stop().catch(error => { result.error ??= error.stack; });
     await browser?.close();

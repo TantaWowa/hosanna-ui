@@ -2,12 +2,14 @@ import * as fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { RawSourceMap } from 'source-map';
+import { SourceMapConsumer, type RawSourceMap } from 'source-map';
 
 interface PreviewSource {
   name: string;
   path: string;
   packaged: boolean;
+  source: string;
+  content: string;
 }
 
 interface SavedFile {
@@ -44,7 +46,7 @@ export async function fetchPreviewMap(url: URL) {
   if (!response.ok || !response.headers.get('content-type')?.startsWith('application/json')) {
     throw new Error('Missing BrightScript source map. Start hst preview with --debug.');
   }
-  return response.json();
+  return await response.json() as RawSourceMap;
 }
 
 // The Edge adapter needs local paths to bind gutter breakpoints and open frames
@@ -83,7 +85,7 @@ export async function preparePreview(input: unknown, saved: SavedFile[]) {
         if (!match || match.getText().replace(/\r\n?/g, '\n') !== content.replace(/\r\n?/g, '\n')) {
           throw new Error('Open the saved .brs file in VS Code and restart hst preview after any edits.');
         }
-        files.push({ name: source, path: match.fileName, packaged: false });
+        files.push({ name: source, path: match.fileName, packaged: false, source, content });
       } else {
         const parts = packagePath(source);
         const path = join(webRoot, ...parts);
@@ -109,7 +111,7 @@ export async function preparePreview(input: unknown, saved: SavedFile[]) {
         if (name !== source) {
           overrides[source] = overrides[source.replace('pkg:/', 'pkg:///')] = path;
         }
-        files.push({ name, path, packaged: true });
+        files.push({ name, path, packaged: true, source, content });
       }
     }
     if (!files.length) { throw new Error('No original BrightScript sources in this preview.'); }
@@ -118,4 +120,41 @@ export async function preparePreview(input: unknown, saved: SavedFile[]) {
     await dispose();
     throw error;
   }
+}
+
+// Only relocate package copies. VS Code already tracks edits and breakpoint
+// settings in saved workspace files. Never match a basename or guess which of
+// several identical statements the user meant after a rebuild.
+export async function rebindLocations(
+  previous: PreviewSource[], next: PreviewSource[], map: RawSourceMap,
+  points: { path: string; line: number; column: number }[]
+) {
+  if (!points.length) { return []; }
+  const before = new Map(previous.filter(file => file.packaged).map(file => [file.path, file]));
+  const after = new Map(next.filter(file => file.packaged).map(file => [file.name, file]));
+  return SourceMapConsumer.with(map, undefined, consumer => points.map(point => {
+    const old = before.get(point.path);
+    const current = old && after.get(old.name);
+    if (!old || !current) { return; }
+    const lines = old.content.split(/\r\n?|\n/);
+    const text = lines[point.line];
+    if (!text?.trim() || point.column > text.length) { return; }
+    let line = point.line;
+    if (old.content !== current.content) {
+      const revised = current.content.split(/\r\n?|\n/);
+      line = revised.indexOf(text);
+      if (line < 0 || revised.lastIndexOf(text) !== line || lines.indexOf(text) !== lines.lastIndexOf(text)) {
+        return;
+      }
+    }
+    // An unchanged line might now be excluded by a manifest flag. A reverse
+    // map lookup alone can silently advance to the next executable statement.
+    const target = consumer.generatedPositionFor({
+      source: current.source, line: line + 1, column: 0, bias: SourceMapConsumer.LEAST_UPPER_BOUND
+    });
+    if (!target.line || target.column == null) { return; }
+    const at = consumer.originalPositionFor({ line: target.line, column: target.column });
+    if (at.source !== current.source || at.line !== line + 1) { return; }
+    return { path: current.path, line, column: point.column };
+  }));
 }

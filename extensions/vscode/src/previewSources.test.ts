@@ -4,7 +4,8 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { fetchPreviewMap, preparePreview, previewURL } from './previewSources';
+import { SourceMapGenerator } from 'source-map';
+import { fetchPreviewMap, preparePreview, previewURL, rebindLocations } from './previewSources';
 
 function sourceMap(...sources: string[]) {
   return {
@@ -65,7 +66,7 @@ describe('HST preview sources', () => {
     await expect(preparePreview(map, [{ fileName: file, getText: () => 'stale' }])).rejects.toThrow(/saved/);
     const session = await preparePreview(map, [{ fileName: file, getText: () => 'text 0' }]);
     opened.push(session);
-    expect(session.files).toEqual([{ name: map.sources[1], path: file, packaged: false }]);
+    expect(session.files).toMatchObject([{ name: map.sources[1], path: file, packaged: false }]);
   });
 
   it('keeps nested names, casing and decoded package filenames separate and read-only', async () => {
@@ -90,6 +91,35 @@ describe('HST preview sources', () => {
     'rejects an unsafe source %s', async source => {
       await expect(preparePreview(sourceMap(source), [])).rejects.toThrow();
     });
+
+  it('rebinds only unique, still-mapped package statements at the full original path', async () => {
+    const source = 'pkg:/components/One%20Card/shared.brs';
+    const other = 'pkg:/components/Other/shared.brs';
+    async function prepare(content: string, files: string[]) {
+      const map = new SourceMapGenerator({ file: 'app.js' });
+      for (const name of ['hst:/preview-runtime.js', ...files]) {
+        const lines = name === source ? [1, 2, 3, 5, 6] : [1];
+        for (const line of lines) {
+          map.addMapping({ source: name, original: { line, column: 0 },
+            generated: { line: line + files.indexOf(name) * 10 + 20, column: 0 } });
+        }
+        map.setSourceContent(name, content);
+      }
+      const raw = JSON.parse(map.toString());
+      raw.ignoreList = [raw.sources.indexOf('hst:/preview-runtime.js')];
+      const preview = await preparePreview(raw, []);
+      opened.push(preview);
+      return { ...preview, map: raw };
+    }
+    const old = await prepare('changed\n  moved\nexcluded\nduplicate\nduplicate', [source, other]);
+    const next = await prepare('inserted\nchanged again\n  moved\nexcluded\nduplicate\nduplicate', [source]);
+    const path = old.files[0].path;
+    const points = [0, 1, 2, 3, 4].map(line => ({ path, line, column: 2 }));
+    points.push({ path: old.files[1].path, line: 1, column: 0 });
+    expect(await rebindLocations(old.files, next.files, next.map, points)).toEqual([
+      undefined, { path: next.files[0].path, line: 2, column: 2 }, undefined, undefined, undefined, undefined
+    ]);
+  });
 
   it('rejects ambiguous package aliases and non-debug maps', async () => {
     await expect(preparePreview(sourceMap('pkg:/Demo.xml', 'pkg:/DEMO.xml'), [])).rejects.toThrow(/Ambiguous/);

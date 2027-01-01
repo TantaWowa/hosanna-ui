@@ -62,10 +62,25 @@ npx hst preview ./main.brs --debug
    Use VS Code’s usual stepping and Continue controls.
 
 A hollow breakpoint can mean a comment, an inactive conditional branch,
-or a line mapped to the original `.bs`, `.ts` or `.tsx` file. For a stale
-standalone file, save, stop the debugger, restart HST and launch again.
-**Reload Source Maps** reloads the separate TypeScript-to-Roku navigation maps.
-It does not rebuild a preview.
+or a line mapped to the original `.bs`, `.ts` or `.tsx` file. To follow a
+Task, set a breakpoint on the statement after `wait()` and trigger the
+message. Check `m.top.id` when the same script runs on multiple components.
+An explicit `STOP` still pauses after you remove the gutter breakpoints.
+
+### Reload a rebuilt preview
+
+Save the standalone file or rebuild the ZIP. Restart `hst preview` with
+`--debug`, leaving VS Code's debugger open. Run **Hosanna UI: Reload
+BrightScript Preview** and confirm the new URL, including the launch
+arguments. The extension checks the new map and saved file before replacing
+its Edge session. A page refresh alone reruns the current build.
+
+VS Code tracks breakpoints in editable workspace files. For a ZIP, the
+extension follows the exact package path. When the file changes, it moves
+a breakpoint only if the same line occurs once in each version and has
+an original mapping in the new build. Set skipped breakpoints again in
+the new read-only tab. **Reload Source Maps** is for the separate
+TypeScript-to-Roku navigation maps.
 
 Stop the debugger to close its Edge window and remove the session’s temporary
 package files and breakpoints. Your original ZIP and workspace breakpoints
@@ -81,8 +96,10 @@ VS Code in `~/Applications` or `/Applications`. For a different installation,
 set `VSCODE_EXECUTABLE` to the desktop executable inside the app.
 
 The test uses disposable VS Code and Edge profiles, a generated workspace
-and a local ZIP. It checks real stops, stepping across two files with the
-same name, watch values, unbound lines, read-only package tabs and cleanup.
+and local ZIPs. It checks real stops, stepping across files, watch values,
+Task and observer callbacks, an edited workspace file and a rebuilt ZIP.
+It verifies that clearing breakpoints lets the UI update and that stopping
+the session removes its read-only copies and breakpoints.
 
 ## Features
 
@@ -112,6 +129,7 @@ When go-to-definition would land in a generated file (files matching patterns li
 This extension contributes the following commands, accessible via the Command Palette (`Cmd+Shift+P` or `Ctrl+Shift+P`):
 
 - **`vsc-hosanna-ui.debugPreview`** launches Edge for a local HST preview.
+- **`vsc-hosanna-ui.reloadPreview`** rebinds breakpoints to a rebuilt preview.
 - **`vsc-hosanna-ui.openPreviewSource`** opens a source from the running preview.
 - **`vsc-hosanna-ui.navigateToRokuCode`**: Navigate to Roku Code
   Jumps to the corresponding Roku code from your current context.
