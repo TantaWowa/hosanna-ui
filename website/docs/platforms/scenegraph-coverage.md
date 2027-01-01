@@ -343,13 +343,95 @@ other three cases used offline replacement data in both simulators.
   the console for two false ellipsis flags. The first line ends with
   “create” on the Ultra and in Hosanna. The HD scroll step measured 32
   pixels in this example. Glyph shapes and the thumb artwork still differ.
-- **MaskGroupExample** uses a replacement poster for `videopg.jpg`. Watch
+- **[MaskGroup](#maskgroup-motion)** reveals a packaged poster with exponential easing.
+  **MaskGroupExample** uses a replacement poster for `videopg.jpg`. Watch
   the repeating fade across the translated image.
 - **SimpleAnimatedSprite** draws on `roScreen` through `roCompositor`.
   Right speeds up the four-frame cycle and Left slows it down. This tests
   bitmap sets and remote input separately from SceneGraph. The preview
   supports the file-backed regions and animations used here, with a subset
   of the BrightScript library helpers.
+
+### MaskGroup motion
+
+Run the original HD `control/MaskGroup` from the [Roku samples](#try-the-samples)
+with no keys. Every three seconds the mask reveals the field image, then
+hides it again. The preview applies `inOutExpo` to the whole animation
+before looking up the vector keys. At 1,200 ms the eased fraction is
+0.125 and the horizontal offset is −50 px. It reaches +300 px, reverses
+and passes −50 px again at 1,800 ms. Only the offset holds between
+**eased** fractions 0.3 and 0.7. The separate `MaskGroupExample` uses
+linear motion and the offline replacement for `videopg.jpg`.
+
+On the preview’s FHD display, an HD channel draws the decoded mask at
+two-thirds of its FHD dimensions. Each zero size axis uses the bitmap’s
+intrinsic size before scaling. The offset stays in scene coordinates.
+The bitmap width and height fields still report the original pixel count.
+
+#### Sample scorecard
+
+[Before the change](https://github.com/TantaWowa/hosanna-ui/commit/65316686e347312909243308ccd27d74c7ce2a33),
+scene creation stopped at `Main` line 7. With
+[the corrected animation and mask scale](https://github.com/TantaWowa/hosanna-ui/commit/7b789231b1e1bd65365ad527ea00b205883d75ef),
+both previews revealed and hid the poster five times. **Both remain
+partial**. Neither earns a combined pass for this sample in the set of 64.
+
+| Original MaskGroup, 1280 × 720 | Roku Ultra 4850X | Hosanna | brs-engine 2.7.4 |
+| --- | --- | --- | --- |
+| Visible duration | 600 ms | 520–560 ms | 680–720 ms |
+| Opening / closing | 67–200 / 67–200 ms | 80–120 / 120 ms | 160–200 / 120–200 ms |
+| Time at or above 90% of peak | 267–333 ms | 320 ms | 320–360 ms |
+| Start-to-start interval | 2,933–3,067 ms | 2,960–3,000 ms | 3,000 ms |
+| Hidden interval | 2,333–2,467 ms | 2,440 ms | 2,320 ms |
+| Largest hidden-interval error | Reference | 107 ms | 147 ms |
+| Peak warm pixels out of 15,000 | 9,479–9,516 | 8,853–8,874 | 8,827–8,854 |
+| Warm area at peak, inclusive x relative to poster | 16–299 | 24–299 | 20–299 to 24–299 |
+| Largest right-edge error in paired visible frames | Reference | 76 px | 124 px |
+
+The same ZIP (SHA-256 prefix `9a83434394b8`) ran on Roku OS 16.0.4 and
+in Edge 159.0.4402.72. Five 2,200 ms waits followed the first checkpoint.
+The Ultra used a 1920 × 1080 UI and 720p HDMI capture at 15 fps. Both
+browser recordings used 25 fps. One frame from each spans 107 ms.
+Align the first reveal once and sample every cycle at 0, 150, 300, 450
+and 600 ms, then check the hidden interval at 750, 1,500 and 2,250 ms.
+Hosanna met the [134 ms timing limit](https://github.com/TantaWowa/hosanna-ui/blob/4d48bece07552e2c48962a3228dd99121551df1a/test/brs-preview/conformance/gallery.md#apply-the-checks)
+over five cycles. Both previews exceeded the 6 px movement limit.
+
+Count a reveal when the 300 × 200 poster at (60, 30), reduced to
+150 × 100, has at least 950 pixels with red above 110, green above 65
+and red more than 42 above blue. Opening and closing span that threshold
+to 90% of each peak and back. A blank frame alone cannot prove a match.
+
+A longer recording showed two freezes in the Ultra feed at 7.2–7.6 s and
+39.6–41.0 s. Across all 15 cycles the largest hidden-interval errors were
+1,427 ms and 1,587 ms for Hosanna and brs-engine. Within the ten continuous
+cycles between freezes (4–13), the largest errors were 107 ms and 187 ms.
+The recording cannot distinguish dropped capture frames from a device stall.
+
+**Direct screenshot comparison.** The Ultra took 1,044–1,051 ms to return
+each screenshot. Browser requests took 12–51 ms. The fourth checkpoint
+caught the fully revealed poster on Roku, a hidden one in Hosanna and a
+partial one in brs-engine. Respectively 98.39% and 79.76% of poster pixels
+differed from Roku by more than 24 in any RGB channel. These checkpoints
+sample different phases, so use stationary controls to isolate rendering.
+
+| Separate stationary controls | Ultra | Hosanna | brs-engine |
+| --- | --- | --- | --- |
+| Mask extents within 3 px across HD and FHD | 48 cases | 48 / 48 | 23 / 48 |
+| Pixels differing at x = 0 | Reference | 0.06% | 43.13% |
+| Pixels differing at x = +300 | Reference | 2.52% | 10.61% |
+
+The RGB limit is 2%. Before scaling the mask, Hosanna differed on 42.46%
+at x = 0. At +300, Hosanna and Roku now both show 8,909 warm pixels, with
+residual color differences. These controls do not count as sample passes.
+
+A separate offline probe ran linear and exponential tracks together.
+All three targets reported running, paused, running and stopped, with
+no position change across the pause. The maximum error against the curve
+predicted by the linear track was below 0.004 px across 286 Ultra readings,
+0.003 px in Hosanna and 0.146 px in brs-engine. The original sample logs
+no animation state. Run `node test/brs-preview/run.mjs` in a bootstrapped
+checkout to check mask sizes, both directions, repeat, pause, resume and stop.
 
 ## Display and scene coordinates
 
@@ -643,7 +725,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | Node | Status | Behavior or next gap |
 | --- | --- | --- |
 | AnimatedImage | Missing | Browser bridge class exists. ZIP binding needed. |
-| Animation | Partial | Linear interpolation, start, stop and top-level repeat. |
+| Animation | Partial | Linear and `inOutExpo` easing, start, stop, pause, resume and top-level repeat. |
 | AnimationBase | Base | Basic playback via concrete animations. |
 | ArrayGrid | Base | Slot rectangles, focus and selection through concrete collections. |
 | Audio | Missing | Browser bridge class exists. ZIP binding needed. |
@@ -680,7 +762,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | ListPanel | Partial | Initial detail requests, fixed list focus and return from a grid. Highlight artwork differs. |
 | MarkupGrid | Partial | Custom items, row and column sizes, jumps, animated keys, early OK and [recycling after page edits](#returning-to-a-replaced-page). |
 | MarkupList | Partial | Custom items, row sizes, animated focus, held keys, jumps and [recycling after page edits](#returning-to-a-replaced-page). |
-| MaskGroup | Partial | Package alpha masks, scaled edges and animated offsets. External mask images remain open. |
+| MaskGroup | Partial | Package alpha masks, scaled edges and [animated offsets](#maskgroup-motion). External mask images remain open. |
 | MiniKeyboard | Partial | Shared keyboard layout. No device preferences. |
 | MonospaceLabel | Missing | Browser bridge class exists. ZIP binding needed. Additional catalog entry. |
 | MultiStyleLabel | Partial | Inline styles, colors, sizes and packaged fonts. Complex markup and truncation remain open. |
@@ -737,7 +819,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | TimeGrid | Partial | Fixed-focus channel wrap, program movement, gaps, time scrolling and selection. Custom channel renderers, alternate focus styles and live schedule updates remain unverified. |
 | Timer | Tested | Repeat, observer notification and stop. |
 | TrickPlayBar | Missing | No ZIP binding. Additional catalog entry. |
-| Vector2DFieldInterpolator | Tested | Position changes in AnimationV2DExample. |
+| Vector2DFieldInterpolator | Tested | Position in AnimationV2DExample and eased offsets in MaskGroup. |
 | Video | Missing | Browser bridge class exists. ZIP binding needed. |
 | VoiceTextEditBox | Missing | Browser bridge class exists. ZIP binding needed. |
 | ZoomRowList | Partial | Row zoom, custom items and decorations, empty rows, clipping, jumps and remembered columns. Exact easing, long holds and edits in observer callbacks remain open. |
@@ -751,7 +833,7 @@ check that only the focused poster brightens. In `SimpleTask`, watch the
 iteration count advance and close the screen during a sleep.
 
 Remaining gaps include held-key repeats, `InfoPane`,
-nonlinear animation easing and more complete Task and transfer APIs.
+easing curves beyond `linear` and `inOutExpo`, and more complete Task and transfer APIs.
 The compiler accepts a subset of BrightScript. BrighterScript namespace
 syntax and unrestricted Roku services remain outside this preview.
 
