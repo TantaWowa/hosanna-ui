@@ -74,6 +74,33 @@ still exceeded the 2% limit in at least one region.
 These comparisons cover selected checks. The totals above keep the
 original build and all 64 packages together.
 
+### LabelList rerun
+
+All three original HD packages ran on the Ultra and both Edge previews.
+The first two numeric columns show the mean absolute error in focused
+title width across launch, Down, Down, OK and Up. The range in parentheses
+covers those five observations. The last two columns show the worst
+foreground pixel difference from the Ultra across the same checkpoints.
+
+| Original package | Hosanna width error | brs-engine width error | Hosanna pixels | brs-engine pixels |
+| --- | ---: | ---: | ---: | ---: |
+| [LabelListExample](/roku-comparisons?sample=LabelListExample) | 0.4 px (0–1) | 2.8 px (2–4) | 8.36% | 13.05% |
+| [LabelListFocusStyleExample](/roku-comparisons?sample=LabelListFocusStyleExample) | 1.8 px (1–3) | 3.8 px (3–5) | 6.81% | 10.12% |
+| [LabelListFocusFontExample](/roku-comparisons?sample=LabelListFocusFontExample) | 1.0 px (1–1) | 3.8 px (0–8) | 8.23% | 11.33% |
+
+In that order, Hosanna averaged 7.2, 7.8 and 1.6 px at `f8bc796a91`.
+The first shared font measurements at `491d4d7217` brought default and
+floating errors down to their current values but increased the enlarged
+error to 5.8 px. The [new run](./scenegraph-coverage.md#labellist-text-and-focus)
+at `d9ee665fca` includes the HD font rounding fix. The regular title
+immediately below focus averaged 1.2 px of width error in each sample
+in Hosanna and 2.6, 2.6 and 2.4 px in brs-engine.
+
+Both previews still exceeded the 2% pixel limit in all three samples.
+The original channels expose no selection log, so the separate callback
+control cannot give them a combined pass. The 64-package totals remain
+on the original revision.
+
 ### Stock input rerun
 
 We replayed the [stock keyboard and text entry examples](./scenegraph-coverage.md#stock-keyboard-and-text-entry)
