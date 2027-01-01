@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import sharp from 'sharp';
+import { arrayGridCases, arrayGridTrace, shortRowRing } from './arraygrid.mjs';
 import { readCatalog } from './catalog.mjs';
 import {
   catalogId,
@@ -23,6 +24,13 @@ export function outputDirectory(root) {
 
 export function traceResult(id, expected, actual) {
   if (!expected?.length || !actual?.length) return { status: 'missing' };
+  if (arrayGridCases.has(id)) {
+    const target = arrayGridTrace(id, expected);
+    const run = arrayGridTrace(id, actual);
+    const events = compareRows(target.events, run.events);
+    const outcomes = compareRows(target.outcomes, run.outcomes);
+    return { ...events, status: events.status === 'pass' ? outcomes.status : events.status, outcomes };
+  }
   // Page 1 ends before the Play key. Never truncate the observed side.
   const pageOne = id === 'text-fitting-probe';
   const normalize = line => {
@@ -37,6 +45,11 @@ export function traceResult(id, expected, actual) {
   };
   const rows = (pageOne ? expected.slice(0, 1) : expected).map(normalize);
   const received = actual.map(normalize);
+  return { ...compareRows(rows, received), skipped: expected.length - rows.length };
+}
+
+function compareRows(rows, received) {
+  if (!rows.length) return { status: 'missing' };
   const first = compareLines(rows, received);
   return {
     status: first ? 'mismatch' : 'pass',
@@ -44,7 +57,6 @@ export function traceResult(id, expected, actual) {
     expected: rows.length,
     observed: received.length,
     matching: rows.filter((line, i) => line === received[i]).length,
-    skipped: expected.length - rows.length,
   };
 }
 
@@ -89,6 +101,14 @@ export function geometryResult(expected, actual) {
   return { status: first ? 'mismatch' : 'pass', first, expected, actual, tolerancePx: 0 };
 }
 
+export async function ringResult(reference, frame) {
+  const expected = await shortRowRing(reference);
+  const actual = frame && (await shortRowRing(frame));
+  if (!expected || !actual) return { status: 'missing', expected, actual };
+  const first = compareLines(expected, actual);
+  return { status: first ? 'mismatch' : 'pass', first, expected, actual, tolerancePx: 0 };
+}
+
 function problem(error) {
   if (['unsupported', 'error', 'missing', 'timeout'].includes(error.status)) {
     return { status: error.status, reason: error.message };
@@ -112,15 +132,19 @@ async function runCase(id, options, directory, catalog) {
     throw new Error('Missing accepted reference for ' + id);
   }
   const references = { ...probe.references, ...overrides };
-  const expected = probe.image && (await blueBars(probe.image.bytes));
+  const focusFrame = arrayGridCases.get(id)?.focusFrame;
+  const expected = !focusFrame && probe.image && (await blueBars(probe.image.bytes));
   const results = await Promise.all(
     ['hosanna', 'engine'].map(async simulator => {
       try {
         const run = await runSimulator({ probe, simulator, modules: options.modules, output });
         writeFileSync(join(output, simulator + '.txt'), run.lines.join('\n') + '\n');
         const device = traceResult(id, references.device.lines, run.lines);
-        const baseline = simulator === 'engine' ? traceResult(id, references.engine.lines, run.lines) : undefined;
-        const geometry = expected && geometryResult(expected, await blueBars(run.screenshot));
+        const baseline =
+          simulator === 'engine' && references.engine ? traceResult(id, references.engine.lines, run.lines) : undefined;
+        const geometry = focusFrame
+          ? await ringResult(probe.image.bytes, run.frames[focusFrame - 1])
+          : expected && geometryResult(expected, await blueBars(run.screenshot));
         const status = [device, geometry, baseline].find(r => r && r.status !== 'pass')?.status ?? 'pass';
         return { simulator, status, port: run.port, frames: run.frames, device, geometry, baseline };
       } catch (error) {
@@ -133,7 +157,19 @@ async function runCase(id, options, directory, catalog) {
     accepted: Boolean(overrides[reference.source]),
     rows: lines.length,
   }));
-  return { id, resolution, keys, skipped, provenance, image: probe.image?.path, results };
+  const inputs = arrayGridCases.has(id) ? probe.steps.map(step => step.inputs ?? [{ key: step.key }]) : undefined;
+  return {
+    id,
+    resolution,
+    launch: probe.launch,
+    keys,
+    inputs,
+    skipped,
+    provenance,
+    image: probe.image?.path,
+    focusFrame,
+    results,
+  };
 }
 
 export async function replay(options, ids) {
@@ -148,7 +184,7 @@ export async function replay(options, ids) {
     engineVersion,
     sceneGraphVersion,
     tolerances:
-      'Exact ordered events. Ignore only page 1 number padding and observer and subtype boot model/OS. Exact marker bounds.',
+      'Exact ordered events and bounds. Ignore page 1 number padding and observer and subtype boot profiles. ArrayGrid compares selected fields and destinations as documented in arraygrid.md.',
     skipped: catalog.probes.map(p => p.id).filter(id => !entries.has(id)),
     cases: [],
   };
@@ -168,15 +204,19 @@ export async function replay(options, ids) {
       console.log(target + events);
       for (const [name, comparison] of [
         ['device trace', row.device],
-        ['device bars', row.geometry],
+        ['device outcomes', row.device?.outcomes],
+        [result.focusFrame ? 'device ring' : 'device bars', row.geometry],
         ['engine trace', row.baseline],
       ]) {
         if (!comparison) continue;
         const first = comparison.first;
+        if (name === 'device outcomes' && comparison.expected)
+          console.log(' ', name, comparison.matching + '/' + comparison.expected);
         if (first)
           console.log(' ', name, first.line, 'expected', first.expected ?? '<end>', 'got', first.actual ?? '<end>');
         else if (name === 'device bars')
           console.log(' ', name, comparison.status, comparison.actual?.length ?? 0, 'bars');
+        else if (name === 'device ring') console.log(' ', name, comparison.status, comparison.actual);
       }
     }
     if (result.skipped?.length) console.log('Skipped:', result.skipped.join(', '));

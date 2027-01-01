@@ -62,8 +62,8 @@ a trace in the directory. They may cover different cases or inputs.
 Start from the pinned checkout and `out` directory above. Install Microsoft
 Edge locally. Prepare the two test-only packages outside Hosanna UI and build
 the same preview server used by `hst preview`. The sparse additions fetch
-the reviewed apps, three package images and one Roku screenshot. Skip setup
-on subsequent runs.
+the reviewed apps, their package images and the measured Roku screenshots.
+Skip setup on subsequent runs.
 
 ```sh
 npm ci
@@ -102,6 +102,20 @@ git -C "$reference" sparse-checkout add --stdin <<'PATTERNS'
 /test/simulator/probes/grid-rect-probe/source/
 /test/simulator/probes/grid-rect-probe/components/
 /test/simulator/probes/grid-rect-probe/images/poster_grey.png
+/test/simulator/probes/grid-focus-motion-probe/source/
+/test/simulator/probes/grid-focus-motion-probe/components/
+/test/simulator/probes/grid-ok-midmotion-probe/source/
+/test/simulator/probes/grid-ok-midmotion-probe/components/
+/test/simulator/probes/rowlist-short-row-probe/source/
+/test/simulator/probes/rowlist-short-row-probe/components/
+/test/simulator/probes/rowlist-short-row-probe/device-wrap-short-row-right.jpg
+/test/simulator/probes/rowlist-short-row-probe/device-fixed-back-to-short-row.jpg
+/test/simulator/probes/rowlist-empty-row-probe/source/
+/test/simulator/probes/rowlist-empty-row-probe/components/
+/test/simulator/probes/rowlist-row-removal-probe/source/
+/test/simulator/probes/rowlist-row-removal-probe/components/
+/test/simulator/probes/focus-populate-buttons-probe/source/
+/test/simulator/probes/focus-populate-buttons-probe/components/
 PATTERNS
 ```
 
@@ -120,13 +134,14 @@ node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --o
   group-subtype-hierarchy-probe move-child-probe field-coercion-probe
 ```
 
-| Selected case | Scope at launch, before any keys |
+| Selected case | Checkpoints |
 | --- | --- |
 | `text-fitting-probe` | FHD page 1 event and six blue marker bounds. Excludes text fidelity and the four trace rows for later pages. |
 | `setfocus-return-probe` | HD focus return, final node and focus chain, through the done event. |
 | `focus-flag-probe` | HD nested `focusedChild` callbacks, field values and focus flags through the done event. Allow the eight-second startup delay. |
 | `observer-dispatch-mutation-probe` | Seven field observer cases. Both previews use HD. The recorded display resolution is unknown. |
 | `grid-rect-probe-hd`, `grid-rect-probe-fhd` | The [same grid probe](arraygrid.md) using each original manifest. All 861 records through completion. Allow at least 72 seconds per variant. |
+| [ArrayGrid navigation](arraygrid.md#replay-arraygrid-navigation) | Compare 72 actions, OK during movement and at rest, three short row styles, empty rows and content removal. Device-only traces still run in both previews. |
 | `group-subtype-hierarchy-probe` | FHD creation and ancestry through the final custom component. Some built-ins only implement their base node and report a warning. |
 | `move-child-probe` | FHD single and batch reparenting, observer order, duplicate children, focus and PanelSet cases. |
 | `field-coercion-probe` | HD field conversion, return values and notification counts across four write paths, plus local Poster status transitions. |
@@ -155,12 +170,14 @@ Full replay keeps all 2,400 rows, including differences in large number
 formatting, LongInteger literal handling and reported bitmap sizes.
 
 Each run writes a fresh `sg-replay-*/report.json`, filtered traces and
-frames outside Git. Read `device` first. The engine's `baseline` separately
-checks its saved trace, even when that trace disagrees with Roku. The first
-difference uses one-based row or marker numbers. Event order and values are
-exact, ignoring only the space before page 1 and the observer and subtype boot model/OS
-profile. The marker check compares connected blue bounds at 1920×1080 with
-zero pixel tolerance. Different glyph breaks can coexist with matching bars.
+frames outside Git. Read `device` first. Where a saved engine trace exists,
+`baseline` checks it separately, even when it disagrees with Roku. The first
+difference uses one-based row or marker numbers. Most cases compare exact
+events in order, ignoring page 1 number padding and the observer and subtype
+boot profiles. [ArrayGrid navigation](arraygrid.md#replay-arraygrid-navigation)
+compares selected fields and focus destinations at matched inputs. The text
+marker check measures connected blue bounds at 1920×1080 with zero pixel
+tolerance. Different glyph breaks can coexist with matching bars.
 
 Only a pass on every selected comparison exits zero. The reference engine still differs
 from Roku in the focus cases, and an unsupported API can stop a probe before its final

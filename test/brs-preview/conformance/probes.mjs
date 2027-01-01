@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { zipSync } from 'fflate';
+import { arrayGridCases } from './arraygrid.mjs';
 import { PROBE_ROOT, readCatalog, REVISION } from './catalog.mjs';
 import { focusCases } from './focus-cases.mjs';
 import { gridInput, gridRect, validGridTrace } from './grid-rect.mjs';
@@ -16,6 +17,7 @@ const refreshCases = new Map([
   ['grid-rect-probe-fhd', gridRect('fhd')],
 ]);
 const cases = new Map([
+  ...arrayGridCases,
   ...refreshCases,
   ['focus-flag-probe', { ...focus, timeout: 25_000 }],
   [
@@ -138,7 +140,7 @@ function prepare(checkout, id, catalog, plan) {
   const entry = catalog.probes.find(p => p.id === (plan.catalogId ?? id));
   const blob = path => readBlob(checkout, path);
   const references = {};
-  for (const source of ['device', 'engine']) {
+  for (const source of plan.deviceOnly ? ['device'] : ['device', 'engine']) {
     const variant = plan[source + 'Variant'] ?? 'default';
     const trace = entry.traces.find(t => !t.derived && t.source === source && t.variant === variant);
     if (!trace || (trace.resolution && trace.resolution !== plan.resolution)) {
