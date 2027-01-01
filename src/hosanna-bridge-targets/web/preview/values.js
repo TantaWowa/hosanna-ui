@@ -143,7 +143,8 @@ function method(o, key, ...args) {
                 : (o >>> 0).toString(16)
           ).padStart(+pad, '0')
         );
-      return String(o);
+      // Vector components can contain a signed floating-point zero.
+      return Object.is(o, -0) ? '-0' : String(o);
     case 'toint':
       return parseInt(o, 10) || 0;
     case 'tofloat':

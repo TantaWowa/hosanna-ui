@@ -123,9 +123,13 @@ its own `baseline` on all 13 focus records and differed from Roku on line 6.
 ### Compare events, layout and pixels
 
 1. **Events.** Keep callbacks in order, including duplicates and their
-   field values. Replay ignores only the space before page number 1 and
-   the observer and subtype boot model and OS. The panel tests also
-   separate run IDs and frame timing from ordered events.
+   field values. The text test ignores page 1 number padding. Observer
+   and subtype checks ignore the boot profile. Panel tests separate run
+   IDs and frame timing from ordered events. ArrayGrid checks select
+   fields per probe. The short-row and OK cases group consecutive
+   fractional values on one axis into a movement event. They keep
+   integer landings and duplicate callbacks. Compare `device.outcomes`
+   separately to see whether focus reached the right item.
 2. **Layout.** Match the scene size and coordinate space. Compare rectangles
    at the same animation progress and again at rest. For a worked example,
    see `test/brs-preview/conformance/arraygrid.md` and the
@@ -133,6 +137,22 @@ its own `baseline` on all 13 focus records and differed from Roku on line 6.
 3. **Pixels.** Inspect the saved frames at matching inputs. Check the visible
    focus ring, crop and text cuts. The automated text check measures only
    the blue bars in a 1920 × 1080 frame, with zero pixel tolerance.
+   The short-row checks measure the outer white border in HD. Look at
+   frame 8 for fixed wrap and frame 10 for fixed focus. A matching
+   `rowItemFocused` value can still have a misplaced border.
+
+For the [grid comparisons](./scenegraph-coverage.md#arraygrid-coordinates-and-navigation),
+use the same shell as the first replay. Each resolution has 861 ordered
+records, including the start and end markers.
+
+```bash
+node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" \
+  --out "$out" grid-rect-probe-hd grid-rect-probe-fhd
+```
+
+See **Replay ArrayGrid navigation** in `test/brs-preview/conformance/arraygrid.md`
+for the input sequences and local reference option. Inspect both previews
+in the report. A difference in either one makes the command exit 1.
 
 ## Refresh a local reference
 
@@ -209,7 +229,9 @@ conversion. An emulator gap belongs below the Hosanna controls. Keep the Roku
 runtime, app code, rigs and shared framework behavior unchanged.
 
 For an ArrayGrid descendant, start in `web/sg/WebSGCollection.ts`.
-It owns focus and layout. The adapter in `web/preview/collection.js` creates
+It owns focus and painting. `web/sg/WebSGGridLayout.ts` calculates the
+slots even when a component has never been drawn. The adapter in
+`web/preview/collection.js` creates
 XML instances and supplies fields such as `itemContent`. Keep this dependency
 direction so a raw package can run without a Hosanna app or CollectionView.
 Target-based lists use `WebSGTargetGroup.ts` and `web/preview/targets.js`.

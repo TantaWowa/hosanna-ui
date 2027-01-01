@@ -13,6 +13,7 @@ import { checkTargets } from './targets.mjs';
 import { checkFocus } from './focus.mjs';
 import { checkTasks } from './tasks.mjs';
 import { checkNodes } from './nodes.mjs';
+import { checkGrids } from './grids.mjs';
 
 const source = `sub Main()
   m.privateValue = 99
@@ -142,6 +143,7 @@ try {
   await checkTasks(check, sceneCheck);
   await checkFocus(sceneCheck);
   await checkNodes(sceneCheck);
+  await checkGrids(sceneCheck);
   await checkSprites(check);
   await checkPresentation(sceneCheck);
   await checkTargets(sceneCheck);

@@ -1,5 +1,5 @@
 import { WebSGCollection } from '../sg/WebSGCollection';
-import { collectionField, collectionRows } from './collection.js';
+import { bindCollection, collectionField, collectionFields } from './collection.js';
 import { HOSANNA_DEFAULT_DESIGN_HEIGHT } from '@hs-src/hosanna-bridge-core/api';
 import { componentSpace, taskRunner } from './scripts.js';
 import { resumeScript, portBinding } from './draw.js';
@@ -28,7 +28,7 @@ import { WebSGChoice } from './choices';
 import { WebSGEntry } from './entry';
 import { WebPreviewDialog } from './dialog';
 import { WebSGTextEditBox } from '../sg/WebSGTextEditBox';
-import { bounds, layout } from './geometry.js';
+import { rectMethods, layout } from './geometry.js';
 import { aa, ro } from './values.js';
 import { baseView, nodeType } from './nodeTypes.js';
 import { nodeObservers, observerLifetime } from './nodeObservers.js';
@@ -45,6 +45,7 @@ const types = {
   markupgrid: WebSGCollection,
   postergrid: WebSGCollection,
   rowlist: WebSGCollection,
+  zoomrowlist: WebSGCollection,
   task: WebSGTask,
   font: WebSGFont,
   poster: WebSGPoster,
@@ -146,23 +147,7 @@ const fields = [
   'maxTextLength',
   'cursorPosition',
   'active',
-  'itemComponentName',
-  'itemSize',
-  'basePosterSize',
-  'itemSpacing',
-  'rowItemSize',
-  'rowItemSpacing',
-  'rowHeights',
-  'rowLabelOffset',
-  'showRowLabel',
-  'showRowCounter',
-  'rowLabelColor',
-  'caption1NumLines',
-  'numColumns',
-  'numRows',
-  'drawFocusFeedback',
-  'rowFocusAnimationStyle',
-  'vertFocusAnimationStyle',
+  ...collectionFields,
 ];
 const keys = {
   Enter: 'OK',
@@ -321,8 +306,7 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
           bare: !!component && base === 'node',
         }),
       findnode: id => nodes.get(view.findNode(id))?.top,
-      boundingrect: () => bounds(view),
-      localboundingrect: () => bounds(view, true),
+      ...rectMethods(state, nodes),
       setfocus(on) {
         if (!on) return focus.set(state, false);
         const initial = state.initialFocus;
@@ -351,7 +335,10 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
     });
     const top = nodeFields(state, target, node, (key, value, notify) => {
       if (lifetime.closed || (view instanceof WebSGTask && key === 'control')) return;
-      if (view instanceof WebSGCollection && key === 'content') bindContent(value);
+      if (view instanceof WebSGLayoutGroup && key === 'change') layout(view);
+      if (view instanceof WebSGCollection && key === 'content') {
+        bindCollection(state, value, { node, nodes, cleanup, dispose, focus });
+      }
       if (isList && key === 'content') focus.mounted(state);
       if (key === 'buttons' || key === 'buttonfocused') state.syncButton?.();
       if (notify && key === 'itemfocused' && isList) focus.restateList(state);
@@ -364,35 +351,6 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
         if (state.input && (key === 'pin' || key === 'text')) state.input[key] = value;
       }
     });
-    function bindContent(value) {
-      cleanup.get(view)?.();
-      const content = nodes.get(value);
-      const refresh = () => {
-        for (const child of view.children) dispose(child);
-        view.removeChildrenIndex(view.getChildCount(), 0);
-        view.setRows(collectionRows(state, value, node, nodes, cleanup));
-        focus.mounted(state);
-      };
-      // A Task can replace several rows in one turn. Deliver each field
-      // change synchronously but build cells only for the settled content.
-      let pending = false;
-      const changed = () => {
-        if (!pending) {
-          pending = true;
-          queueMicrotask(() => {
-            if (pending) refresh();
-            pending = false;
-          });
-        }
-        observers.notifyChange('content', value);
-      };
-      content?.observers.observeField('change', changed);
-      cleanup.set(view, () => {
-        pending = false;
-        content?.observers.unobserveField('change', changed);
-      });
-      refresh();
-    }
     state.root = component ? top : parent?.root;
     if (base === 'timer') target.fire = false;
     if (view instanceof WebSGChoice || view instanceof WebSGCollection) target.content = undefined;
@@ -478,6 +436,7 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
                 ? String(v).replace(/^0x/i, '#')
                 : v;
           view[field] = view instanceof WebSGCollection ? collectionField(field, value) : value;
+          if (state.refreshCollection && collectionFields.includes(field)) state.refreshCollection(field);
           if (field === 'font' && typeof v === 'string') scaleFont();
         },
       });
@@ -506,10 +465,16 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
       });
     }
     if (view instanceof WebSGCollection) {
+      for (const key of ['jumptoitem', 'jumptorowitem', 'animatetoitem', 'animatetorowitem']) {
+        Object.defineProperty(target, key, { set: value => view.jump(value) });
+      }
       for (const field of ['itemFocused', 'itemUnfocused', 'itemSelected', 'rowItemFocused', 'rowItemSelected']) {
         const key = field.toLowerCase();
         Object.defineProperty(target, key, { get: () => view[field] });
-        view.observeField(field, event => observers.notifyChange(key, event.getData()));
+        view.observeField(field, event => {
+          if (!view.isRowList && !view.hasFocus() && (field === 'itemFocused' || field === 'itemUnfocused')) return;
+          observers.notifyChange(key, event.getData());
+        });
       }
     }
     if (view instanceof WebSGMaskGroup) {

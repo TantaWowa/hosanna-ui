@@ -142,10 +142,11 @@ export function convertField(kind, value, subtype) {
     switch (kind) {
       case 'boolean':
         return number !== 0;
+      // Integer fields do not keep the sign of a zero after truncation.
       case 'integer':
-        return Math.trunc(Math.min(2147483647, Math.max(-2147483648, number)));
+        return Math.trunc(Math.min(2147483647, Math.max(-2147483648, number))) || 0;
       case 'longinteger':
-        return Math.trunc(number);
+        return Math.trunc(number) || 0;
       case 'float':
         return Math.fround(number);
       case 'time': {

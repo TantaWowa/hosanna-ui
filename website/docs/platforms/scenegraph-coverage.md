@@ -250,6 +250,35 @@ dialog lets the list handle the next key.
   fill at x 109, y 161, width 512 and height 52 in HD coordinates through
   Down, Down and Up. Fonts, highlight artwork and grid scrolling still differ.
 
+### ArrayGrid coordinates and navigation
+
+An item's rectangle describes the space reserved for it. A 100 × 100
+custom component in a 200 × 50 grid slot still reports a 200 × 50 slot.
+Check `subBoundingRect("focusItem")` on the collection. Use
+`ancestorSubBoundingRect("item1", group)` to include transforms up to
+a particular parent, or `sceneSubBoundingRect("item1")` for scene coordinates.
+These queries also work for slots outside the visible rows.
+
+| Device observation | Scene | Roku OS | Hosanna | brs-engine |
+| --- | --- | --- | ---: | ---: |
+| [Grid rectangles](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/grid-rect-probe), each resolution | HD and FHD | 16.0.4 | 861/861 | 819/861 |
+| Empty RowList rows | FHD | 16.0.4 | 25/25 | 25/25 |
+| Remove a banner and move Down | FHD | 16.0.4 | 26/26 | 18/26 |
+| Clear and refill a grid, cases A1–A6 | FHD | 16.0 | 38/38 | 38/38 |
+
+These counts use [selected records](./contribute-scenegraph.md#compare-events-layout-and-pixels)
+from the Express 4K+ traces. The banner trace omits the display resolution.
+Both previews reached the expected destinations in all 29 short-row
+checks. The HD fixed-wrap border measured 190 × 130 at (245,105) on Roku
+and in Hosanna. Ordered motion events still differ.
+
+On an Ultra 4850X running OS 16.0.4, we also checked the unchanged
+`variableWidthRowList` sample at FHD. Press Right and Down. The counter
+on row two reads **1 of 3** in Hosanna and on Roku. Right twice moves
+across the two narrower items. In a separate offline PosterGrid check,
+a 512 × 288 poster with one default caption line occupied a 512 × 332
+slot at HD and 512 × 342 at FHD.
+
 ### Outside this replay
 
 Of the 132 probe directories, 85 have both device and engine traces,
@@ -285,7 +314,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | AnimatedImage | Missing | Browser bridge class exists. ZIP binding needed. |
 | Animation | Partial | Linear interpolation, start, stop and top-level repeat. |
 | AnimationBase | Base | Basic playback via concrete animations. |
-| ArrayGrid | Base | Focus and selection through concrete collections. |
+| ArrayGrid | Base | Slot rectangles, focus and selection through concrete collections. |
 | Audio | Missing | Browser bridge class exists. ZIP binding needed. |
 | BifDisplay | Missing | No ZIP binding. Additional catalog entry. |
 | BusySpinner | Tested | Poster rotation and visibility after image load. |
@@ -318,8 +347,8 @@ memory, media playback and services on Roku. No row promises complete API covera
 | LabelList | Tested | Focus and selection on short lists. |
 | LayoutGroup | Partial | Initial placement and float array spacing. No general live reflow. |
 | ListPanel | Partial | Initial detail requests, fixed list focus and return from a grid. Highlight artwork differs. |
-| MarkupGrid | Partial | Custom items and focus endpoints. No item recycling. |
-| MarkupList | Partial | Custom items and focus endpoints. No item recycling. |
+| MarkupGrid | Partial | Custom items, row and column sizes, jumps, offscreen slots and focus endpoints. No item recycling. |
+| MarkupList | Partial | Custom items, row sizes, slot rectangles and jumps. No item recycling. |
 | MaskGroup | Partial | Package alpha masks, scaled edges and animated offsets. External mask images remain open. |
 | MiniKeyboard | Partial | Shared keyboard layout. No device preferences. |
 | MonospaceLabel | Missing | Browser bridge class exists. ZIP binding needed. Additional catalog entry. |
@@ -334,12 +363,12 @@ memory, media playback and services on Roku. No row promises complete API covera
 | PinDialog | Partial | Opening, input and dismissal. No arbitrary button layouts. |
 | PinPad | Partial | Digit limit and immediate masking. |
 | Poster | Partial | Local and offline images with load status. No live downloads. |
-| PosterGrid | Partial | Fixed poster size, one caption and arrow navigation. |
+| PosterGrid | Partial | Poster and first caption heights, row spacing, jumps and arrow navigation. Custom caption metrics remain open. |
 | ProgressBar | Missing | No ZIP binding. Additional catalog entry. |
 | ProgressDialog | Partial | Spinner and dismissal by timer. |
 | RadioButtonList | Tested | Check toggles and single selection. |
 | Rectangle | Tested | Color, bounds, rotation and stacking. |
-| RowList | Partial | Default posters, custom cells, labels, counters and mixed row sizes. Cells are created on first display. Variable widths within one row remain open. |
+| RowList | Partial | Custom cells, posters, labels, counters, variable widths, per-row offsets and navigation across uneven rows. Cells are created on first display. |
 | RSGPalette | Missing | No ZIP binding. Additional catalog entry. |
 | Scene | Tested | Screen creation, background, initial focus and Back. |
 | ScrollableText | Tested | Line and page movement, focus, scroll thumb and boundaries. |
@@ -380,7 +409,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | Vector2DFieldInterpolator | Tested | Position changes in AnimationV2DExample. |
 | Video | Missing | Browser bridge class exists. ZIP binding needed. |
 | VoiceTextEditBox | Missing | Browser bridge class exists. ZIP binding needed. |
-| ZoomRowList | Missing | No ZIP binding. |
+| ZoomRowList | Partial | Basic row and slot rectangles under ItemScrollerBase. Zoom effects and advanced navigation remain open. |
 
 ## How to check a change
 
@@ -390,7 +419,7 @@ The focus observer should report row 1, column 2. In `MarkupGridExample`,
 check that only the focused poster brightens. In `SimpleTask`, watch the
 iteration count advance and close the screen during a sleep.
 
-Remaining gaps include `ZoomRowList`, `InfoPane`, per-item widths,
+Remaining gaps include held-key repeats, `InfoPane`,
 nonlinear animation easing and more complete Task and transfer APIs.
 The compiler accepts a subset of BrightScript. BrighterScript namespace
 syntax and unrestricted Roku services remain outside this preview.
