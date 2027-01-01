@@ -39,6 +39,58 @@ describe('SceneGraph script spaces', () => {
     }
     expect(states).toEqual([{ value: 1 }, { value: 2 }, { value: 1 }]);
   });
+  it.each([false, true])('uses bs_const=%s in inline and imported scripts with legacy line endings', enabled => {
+    const compiler = new PreviewCompiler("' Legacy comment\r\nbs_const=Active=" + enabled + ';Other=false');
+    const output = compileComponents(
+      {
+        'components/Flags.xml': strToU8(
+          `<component name="Flags" extends="Group">
+          <script uri="flags.brs"/>
+          <script type="text/brightscript"><![CDATA[
+          function inlineValue()
+            #if ACTIVE
+              return "enabled"
+            #else
+              return "disabled"
+            #end if
+          end function
+          ]]></script>
+          </component>`.replaceAll('\n', '\r')
+        ),
+        'components/flags.brs': strToU8(
+          `function imported()
+            #if other
+              #error unused
+            #else if active
+              return 1
+            #else
+              return 0
+            #end if
+          end function`.replaceAll('\n', '\r\n')
+        ),
+      },
+      compiler
+    );
+    const components = new Function('"use strict";' + compiler.code + '\nreturn ' + output.code)();
+    const { inlinevalue, imported } = components.flags.bind({});
+    expect(inlinevalue().next().value).toBe(enabled ? 'enabled' : 'disabled');
+    expect(imported().next().value).toBe(enabled ? 1 : 0);
+    expect(compiler.code).not.toContain(enabled ? 'disabled' : 'enabled');
+  });
+  it('reports the original XML line for an active conditional error after a CR-only comment', () => {
+    const files = {
+      'components/Flags.xml': strToU8(
+        `<component name="Flags" extends="Group">
+        <script><![CDATA[
+          ' note
+          #if true
+          #error active
+          #end if
+        ]]></script></component>`.replaceAll('\n', '\r')
+      ),
+    };
+    expect(() => compileComponents(files, new PreviewCompiler())).toThrow('components/Flags.xml:5: #error active');
+  });
   it('preserves the declared component name and alwaysNotify when normalizing lookup keys', () => {
     const compiler = new PreviewCompiler();
     const output = compileComponents(

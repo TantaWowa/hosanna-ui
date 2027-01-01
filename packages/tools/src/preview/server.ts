@@ -40,8 +40,7 @@ export function previewAssets(files: Unzipped, resources?: string) {
 export async function previewFiles(input: string, resources?: string) {
   const js = /\.m?js$/i.test(input);
   if (js && resources) throw Error('Offline resources require BrightScript input');
-  const src = js ? undefined : sdkSource();
-  const files = js
+  const files: Unzipped = js
     ? {}
     : /\.brs$/i.test(input)
       ? { 'source/main.brs': readFileSync(input) }
@@ -49,17 +48,22 @@ export async function previewFiles(input: string, resources?: string) {
   const scripts = Object.entries(files)
     .filter(([path]) => /^source\/.*\.brs$/i.test(path))
     .map(([path, data]) => ({ path, source: strFromU8(data) }));
-  const compiler = new PreviewCompiler();
+  const compiler = new PreviewCompiler(files.manifest && strFromU8(files.manifest));
   const program = compiler.bind(scripts);
   const components = compileComponents(files, compiler);
-  if (!js && !program.names.has('main')) throw Error('Expected Main in source/*.brs in ' + basename(input));
+  const hasUI = program.names.has('runuserinterface');
+  if (!js && !hasUI && !program.names.has('main'))
+    throw Error('Expected RunUserInterface or Main in source/*.brs in ' + basename(input));
+  // Only adapt the launch binding. Calls to Main from RunUserInterface still resolve to the declared Main.
+  const bind = hasUI ? `R=>({main:(${program.code})(R).runuserinterface})` : program.code;
+  const src = js ? undefined : sdkSource();
   const entry = js
     ? `import * as app from ${JSON.stringify(resolve(input))};
    const exports={...app}; const main=exports.main??exports.default;
    if(typeof main==="function") await main(Object.fromEntries(new URLSearchParams(location.search)),document.querySelector("canvas"));`
     : `import {start} from "@hs-src/hosanna-bridge-targets/web/preview/start.js";
    ${compiler.code}
-   start({bind:${program.code},components:${components.code}}).catch(error=>{
+   start({bind:${bind},components:${components.code}}).catch(error=>{
      document.querySelector("output").textContent=error.message;
      console.error(error);
    });`;

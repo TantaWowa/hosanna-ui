@@ -1,4 +1,7 @@
 import { Lexer, Parser, TokenKind, WalkMode, type Token, type FunctionStatement } from 'brighterscript';
+import { getBsConst } from 'brighterscript/dist/preprocessor/Manifest';
+import { Preprocessor } from 'brighterscript/dist/preprocessor/Preprocessor';
+import { PreprocessorParser } from 'brighterscript/dist/preprocessor/PreprocessorParser';
 
 export interface Script {
   path: string;
@@ -30,6 +33,14 @@ function tokensFor(tokens: Token[]): Token[] {
 // then bind a fresh receiver and function table for each component instance.
 export class PreviewCompiler {
   private scripts = new Map<string, ReturnType<typeof compileFile>>();
+  private readonly constants: Map<string, boolean>;
+
+  constructor(manifest = '') {
+    // Legacy Roku manifests contain apostrophe comments the full manifest parser rejects.
+    const flags = /^bs_const=([^\r\n]*)/im.exec(manifest)?.[1] ?? '';
+    this.constants = getBsConst(new Map([['bs_const', flags]]));
+  }
+
   get code() {
     return Array.from(this.scripts.values(), s => s.code).join('\n');
   }
@@ -43,7 +54,7 @@ export class PreviewCompiler {
       const key = file.path.endsWith('.xml') ? file.path + '#' + file.source : file.path;
       let script = this.scripts.get(key);
       if (!script) {
-        script = compileFile(file, this.scripts.size);
+        script = compileFile(file, this.scripts.size, this.constants);
         this.scripts.set(key, script);
       }
       for (const name of script.names) {
@@ -56,16 +67,43 @@ export class PreviewCompiler {
   }
 }
 
-function compileFile(script: Script, index: number) {
+function compileFile(script: Script, index: number, constants: Map<string, boolean>) {
   const functions = new Map<string, FunctionStatement>();
   const file = script.path;
   const fail = (node, message: string): never => {
     throw Error(file + ':' + (node.range.start.line + 1) + ': ' + message);
   };
 
-  const lex = Lexer.scan(script.source);
-  const parser = Parser.parse(tokensFor(lex.tokens));
-  for (const d of [...lex.diagnostics, ...parser.diagnostics]) fail(d, d.message);
+  const lex = Lexer.scan(script.source.replace(/\r\n?/g, '\n'));
+  for (const d of lex.diagnostics) fail(d, d.message);
+  let tokens = lex.tokens;
+  if (script.source.includes('#')) {
+    // Keep the original token ranges. Constants declared with #const are local to this file.
+    const directives = new PreprocessorParser();
+    const preprocessor = new Preprocessor();
+    try {
+      directives.parse(tokens);
+      tokens = preprocessor.filter(directives.chunks, constants).processedTokens;
+    } catch (error) {
+      // Malformed directives and active #error statements throw after recording a diagnostic.
+      if (!directives.diagnostics.length && !preprocessor.diagnostics.length) throw error;
+    }
+    for (const d of [...directives.diagnostics, ...preprocessor.diagnostics]) fail(d, d.message);
+    // The parser can silently stop at a stray directive. Locate it in the unfiltered source.
+    if (tokens.at(-1)?.kind !== TokenKind.Eof) {
+      let depth = 0;
+      for (const token of lex.tokens) {
+        if (token.kind === TokenKind.HashIf) depth++;
+        if ([TokenKind.HashElse, TokenKind.HashElseIf, TokenKind.HashEndIf].includes(token.kind)) {
+          if (!depth) fail(token, 'Unexpected ' + token.text);
+          if (token.kind === TokenKind.HashEndIf) depth--;
+        }
+      }
+      throw Error(file + ': Incomplete conditional compilation');
+    }
+  }
+  const parser = Parser.parse(tokensFor(tokens));
+  for (const d of parser.diagnostics) fail(d, d.message);
   for (const stmt of parser.ast.statements) {
     if (stmt.constructor.name === 'CommentStatement' || stmt.constructor.name === 'LibraryStatement')
       continue;

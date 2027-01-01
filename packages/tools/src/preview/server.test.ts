@@ -53,3 +53,22 @@ it('keeps offline responses separate from package scripts and data', async () =>
     rmSync(folder, { recursive: true, force: true });
   }
 });
+
+it('requires a source entry point even when a component defines RunUserInterface', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'preview-entry-'));
+  try {
+    const input = join(folder, 'missing.zip');
+    writeFileSync(
+      input,
+      zipSync({
+        'source/helpers.brs': strToU8('sub helper()\nend sub'),
+        'components/Item.xml': strToU8(
+          '<component name="Item" extends="Group"><script><![CDATA[sub RunUserInterface()\nend sub]]></script></component>'
+        ),
+      })
+    );
+    await expect(previewFiles(input)).rejects.toThrow('Expected RunUserInterface or Main in source/*.brs in missing.zip');
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
