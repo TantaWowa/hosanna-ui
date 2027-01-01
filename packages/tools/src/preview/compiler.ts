@@ -264,6 +264,7 @@ function compileFile(
       debug && /^[a-z][a-z0-9_]*$/i.test(text) && !reserved.has(text) && !/^(?:F_|(?:step|end)\d+$)/.test(text);
     locals.set(key, original ? text : '$' + key);
   }
+  const callbacks: string[] = [];
   function fn(n, name?: Token) {
     // Each function gets fresh locals. Unbound calls see the script space's m,
     // while methods called through an associative array retain that receiver.
@@ -353,17 +354,17 @@ function compileFile(
       .join('');
     const vars = [...locals.keys()].filter(k => !n.parameters.some(p => lower(p.name) === k));
 
-    if (debug && name) receiver = 'this';
+    if (debug) receiver = 'this';
     const body = emit(n.body);
     const signature = params.map((param, i) => at(n.parameters[i].name, param, n.parameters[i].name.text));
-    const id = name ? 'F_' + name.text.toLowerCase() : '';
-    const header = at(n, 'function*', name?.text) + ' ' + (name ? at(name, id, name.text) : '');
+    const id = name ? 'F_' + name.text.toLowerCase() : debug ? 'F_$' : '';
+    const header = at(n, 'function*', name?.text) + ' ' + (name ? at(name, id, name.text) : id);
     const declarations = ['_left', ...vars.map(ref), ...temporaries];
     const tags = [...typed].map(k => '_type_' + k + (vars.includes(k) ? '="<uninitialized>"' : ''));
     const paramsFor = (names: string[]) => (sceneGraph ? [...names, '_frame=undefined'] : names).join(',');
     const setup = 'const m=this??R.global;let ' + [...declarations, ...tags].join(',') + ';\n' + frame + defaults;
     let output: string;
-    if (debug && name) {
+    if (debug) {
       // V8 steps through each generated initializer, even inside an ignored
       // source range. Put all setup in its own frame and let the first
       // executable statement in the script body be the user's first line.
@@ -378,8 +379,13 @@ function compileFile(
       // watch view, never an input to a BrightScript operation.
       const implicit = sourceMap.generated(['m', ...internal].join(','), 'unmapped');
       const prologue = sourceMap.generated('var ' + declarations.join(',') + ';', 'unmapped');
+      // js-debug reads the V8 frame name directly. Keep the collision-safe
+      // JS binding even when the original spelling is a reserved identifier.
+      const owner = n.parent?.value === n ? n.parent : undefined;
+      const label = name?.text ?? owner?.name?.text ?? (owner?.keyToken ? key(owner.keyToken.text) : '<anonymous>');
+      const display = `Object.defineProperty(${id},"name",{value:${JSON.stringify(label)}});\n`;
       output =
-        sourceMap.generated(prepare) +
+        sourceMap.generated(prepare + display) +
         header +
         '(' +
         [implicit, ...signature].join(',') +
@@ -388,6 +394,15 @@ function compileFile(
         '\n' +
         body +
         '\n}';
+      if (!name) {
+        // BrightScript callbacks have fresh locals and a dynamic receiver.
+        // A nested JS function would let outer names shadow their debugger
+        // watches after bundling. A script-level factory also keeps identity
+        // distinct each time the expression is evaluated.
+        const factory = '_callback' + callbacks.length;
+        callbacks.push(sourceMap.generated(`function ${factory}(){\n${output}\nreturn _${id};}\n`));
+        output = factory + '()';
+      }
     } else {
       output = header + '(' + paramsFor(signature) + '){\n' + setup + body + '\n}';
     }
@@ -407,9 +422,10 @@ function compileFile(
     if (!n) return '';
     const code = emitNode(n);
     if (!code || kind(n) === 'Block') return code;
-    const identifier = kind(n) === 'VariableExpression' || kind(n) === 'AssignmentStatement';
-    // Debug watches resolve the local m. Mapping a receiver expression
-    // onto the enclosing R.set or _read temporary would rewrite m wrongly.
+    // Only map debug identifiers at their declarations. A read and its
+    // enclosing helper can share a source position, so naming both makes
+    // js-debug evaluate R instead of items for R.get(items, index).
+    const identifier = (!debug && kind(n) === 'VariableExpression') || kind(n) === 'AssignmentStatement';
     return at(n, code, identifier && !(debug && lower(n.name) === 'm') ? n.name.text : undefined);
   }
   function emitNode(n): string {
@@ -660,7 +676,7 @@ function compileFile(
       'function ' +
       id +
       '(R,F){\n' +
-      declarations.join('\n') +
+      [...declarations, ...callbacks].join('\n') +
       '\n' +
       (debug ? sourceMap.generated(bindings) : bindings) +
       '}',

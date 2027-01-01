@@ -16,6 +16,7 @@ export function areSourceMapsLoaded(): boolean {
 }
 
 export interface SourceMapSearchOptions {
+  silent?: boolean;
   hintFilePath?: string;
 }
 
@@ -341,9 +342,11 @@ export async function createSourceNodes(buildFolder: string, options?: SourceMap
     sourceMapProjectRoot = mapProjectRoot;
     setupFileWatcher(mapWatchPath);
     isSourceMapsLoaded = true;
-    vscode.window.showInformationMessage('Source map loaded successfully from: ' + mapWatchPath);
+    if (!options?.silent) { vscode.window.showInformationMessage('Source map loaded successfully from: ' + mapWatchPath); }
   } else {
-    vscode.window.showErrorMessage('No source maps found. Open a Hosanna project folder/file, or set vsc-hosanna-ui.sourceMapRoot.');
+    if (!options?.silent) {
+      vscode.window.showErrorMessage('No source maps found. Open a Hosanna project folder/file, or set vsc-hosanna-ui.sourceMapRoot.');
+    }
     cancelFileWatcher();
     isSourceMapsLoaded = false;
     sourceMapBuildPath = null;
@@ -351,9 +354,8 @@ export async function createSourceNodes(buildFolder: string, options?: SourceMap
   }
 }
 
-export interface LoadSourceMapsOptions {
+export interface LoadSourceMapsOptions extends SourceMapSearchOptions {
   forceReload?: boolean;
-  hintFilePath?: string;
 }
 
 export async function loadSourceMaps(buildFolder: string, options?: LoadSourceMapsOptions): Promise<void> {
@@ -362,12 +364,8 @@ export async function loadSourceMaps(buildFolder: string, options?: LoadSourceMa
     if (forceReload) {
       cleanupSourceMaps({ preserveSearchContext: !options?.hintFilePath });
     }
-    await createSourceNodes(buildFolder, { hintFilePath: options?.hintFilePath });
+    await createSourceNodes(buildFolder, options);
     lastSourceMapLoadTime = Date.now();
-    // Only show the message if source maps were actually loaded
-    if (isSourceMapsLoaded) {
-      vscode.window.showInformationMessage('Source maps loaded successfully.');
-    }
   }
 }
 

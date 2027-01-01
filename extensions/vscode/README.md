@@ -38,6 +38,52 @@ The `vsc-hosanna-ui` extension enhances your Visual Studio Code experience by pr
 
 These tools are designed to streamline your workflow, improve code navigation, and maintain consistency across your project.
 
+## Debug a BrightScript preview
+
+Use desktop VS Code with its built-in JavaScript debugger enabled, Microsoft
+Edge, and the matching Hosanna UI extension and HST from `brs-support`. In a
+trusted project, run one of these commands and leave the server running.
+
+```sh
+npx hst preview ./channel.zip --debug
+npx hst preview ./main.brs --debug
+```
+
+1. For a standalone script, open the exact saved `.brs` file in VS Code.
+   Set any startup breakpoints before launch.
+2. Run **Hosanna UI: Debug BrightScript Preview** from the Command Palette.
+   Paste HST’s loopback URL, including any launch arguments such as `?id=42`.
+3. For a ZIP, pick a full `pkg:/` path. Use **Hosanna UI: Open Preview Source**
+   to open another script or XML file in the same session. These tabs show
+   read-only copies of the original text from the local map.
+4. Set a breakpoint on a statement and trigger it in Edge. Reload the tab
+   to catch startup code. Inspect arguments and locals in **Variables**.
+   For a SceneGraph callback, try `m.top.id` and a component field in **Watch**.
+   Use VS Code’s usual stepping and Continue controls.
+
+A hollow breakpoint can mean a comment, an inactive conditional branch,
+or a line mapped to the original `.bs`, `.ts` or `.tsx` file. For a stale
+standalone file, save, stop the debugger, restart HST and launch again.
+**Reload Source Maps** reloads the separate TypeScript-to-Roku navigation maps.
+It does not rebuild a preview.
+
+Stop the debugger to close its Edge window and remove the session’s temporary
+package files and breakpoints. Your original ZIP and workspace breakpoints
+are preserved. Stop the HST server with Ctrl+C. Never share its local map,
+which contains original source text.
+
+### Check the integration locally
+
+From the monorepo root, install root dependencies with `npm ci`, run
+`npm run monorepo:bootstrap` and `npm --prefix extensions/vscode ci`, then run
+`npm --prefix extensions/vscode run test:preview`. On macOS the test locates
+VS Code in `~/Applications` or `/Applications`. For a different installation,
+set `VSCODE_EXECUTABLE` to the desktop executable inside the app.
+
+The test uses disposable VS Code and Edge profiles, a generated workspace
+and a local ZIP. It checks real stops, stepping across two files with the
+same name, watch values, unbound lines, read-only package tabs and cleanup.
+
 ## Features
 
 ### JSON File Navigation
@@ -65,6 +111,8 @@ When go-to-definition would land in a generated file (files matching patterns li
 
 This extension contributes the following commands, accessible via the Command Palette (`Cmd+Shift+P` or `Ctrl+Shift+P`):
 
+- **`vsc-hosanna-ui.debugPreview`** launches Edge for a local HST preview.
+- **`vsc-hosanna-ui.openPreviewSource`** opens a source from the running preview.
 - **`vsc-hosanna-ui.navigateToRokuCode`**: Navigate to Roku Code
   Jumps to the corresponding Roku code from your current context.
 - **`vsc-hosanna-ui.navigateToSourceCode`**: Navigate to Source Code

@@ -62,7 +62,7 @@ async function debug(page, verify) {
         const [event] = await Promise.race([pending, done.then(() => pending)]);
         const frame = event.callFrames[0];
         assert.equal(frame.location.scriptId, scriptId);
-        assert.equal(frame.functionName, 'F_' + name.toLowerCase());
+        assert.equal(frame.functionName, name);
         const at = original(frame.location);
         assert.equal(at.source, source);
         assert.equal(at.line, line);
@@ -123,6 +123,38 @@ end sub`;
         [0, 255, 0, 255]
       );
       assert.equal(readFileSync(path, 'utf8'), standalone);
+    });
+  });
+
+  const callback = `sub Main()
+  items = ["outer"]
+  card = {
+    id: "sample"
+    Caption: function(items)
+      index = 0
+      return m.id + items[index]
+    end function
+  }
+  print card.Caption(["!"])
+end sub`;
+  await checkDebug('Methods.brs', callback, async (page, logs, path) => {
+    await debug(page, async (send, bind, paused) => {
+      const source = pathToFileURL(path).href;
+      const id = await bind(source, 7);
+      assert.ok(id);
+      logs.length = 0;
+      const hit = await paused(
+        () => page.reload({ waitUntil: 'commit' }),
+        source,
+        7,
+        'Caption',
+        '[m.id,items[index]]',
+        ['sample', '!']
+      );
+      assert.deepEqual(hit.hits, [id]);
+      await send('resume');
+      await Promise.all([hit.done, page.waitForLoadState('networkidle')]);
+      assert.equal(logs.at(-1), 'sample!');
     });
   });
 

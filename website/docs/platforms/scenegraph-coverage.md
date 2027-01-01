@@ -107,6 +107,29 @@ but a map cannot reliably identify every edit to a file of the same size.
 The local `/app.js.map` response includes original source text. Keep it
 private. Stop the preview server with Ctrl+C when you finish.
 
+## Debug BrightScript in VS Code
+
+Use the Hosanna UI extension from the same `brs-support` checkout, desktop
+VS Code with its built-in JavaScript debugger, and Microsoft Edge.
+
+1. Run `npx hst preview ./channel.zip --debug`. For a standalone script,
+   open the saved file in VS Code and run `npx hst preview ./main.brs --debug`.
+2. Run **Hosanna UI: Debug BrightScript Preview** from the Command Palette.
+   Paste the printed `http://127.0.0.1:port/` URL, including any launch query.
+3. For a ZIP, choose the full package path. **Hosanna UI: Open Preview Source**
+   opens another read-only source in the same session. For example, choose
+   `pkg:/components/movingFocusRowWithWrap.xml` to follow the
+   [FloatingFocusWrap steps](#find-the-original-source-in-edge).
+4. Set a gutter breakpoint on a statement. Press Right in the new Edge
+   window or reload the page to run startup code again. Check **Variables**
+   and **Watch** in VS Code. Use Step Into, Step Over, Step Out and Continue.
+
+A hollow breakpoint can mean the line has no executable code or the map
+points to an [upstream source](#generated-brightscript). Stop the debugger
+before rebuilding. This closes the temporary Edge session and removes its
+package copies and breakpoints. Saved workspace files stay editable.
+Stop HST separately with Ctrl+C.
+
 ## How it runs
 
 Tools parses BrightScript and XML with BrighterScript and emits JavaScript.
