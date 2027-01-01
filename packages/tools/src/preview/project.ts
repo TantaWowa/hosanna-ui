@@ -16,6 +16,7 @@ interface Project {
   workspace: Map<string, string>;
   maps: Map<string, ProjectMap>;
   originalXml: Map<string, ComponentSource>;
+  diagnostics: string[];
 }
 
 function inside(root: string, path: string) {
@@ -144,7 +145,13 @@ async function transpile(program: Program, selected: Map<string, string>, projec
   for (const diagnostic of program.getDiagnostics()) {
     const { srcPath, fileContents } = diagnostic.file;
     const issue = util.toDiagnostic(diagnostic, srcPath);
-    if (issue.severity !== DiagnosticSeverity.Error) continue;
+    if (issue.severity !== DiagnosticSeverity.Error) {
+      const { line, character } = issue.range.start;
+      project.diagnostics.push(
+        `${pathToFileURL(srcPath).href}:${line + 1}:${character + 1} BS${issue.code}: ${issue.message}`
+      );
+      continue;
+    }
     throw new PreviewCompileError(
       { path: srcPath, url: pathToFileURL(srcPath).href, source: fileContents },
       'BS' + issue.code + ': ' + issue.message,
@@ -162,7 +169,11 @@ async function transpile(program: Program, selected: Map<string, string>, projec
     if (/\.brs$/i.test(path) && !file.needsTranspiled) continue;
     const dest = path.replace(/\.bs$/i, '.brs');
     if (dest !== path && Object.hasOwn(files, dest)) throw new PreviewInputError('Duplicate project output: ' + dest);
-    const { code, map } = emit(program, path);
+    const emitted = emit(program, path);
+    // Only HST needs the generated map. Drop the emitter's trailing reference
+    // without shifting a single program location or touching supplied ZIPs.
+    const code = emitted.code.replace(/\r?\n(?:'|<!--)\/\/# sourceMappingURL=\.\/[^\r\n]+$/, '');
+    const map = emitted.map;
     if (isXmlFile(file)) {
       // XML emission may reformat tags and auto-import scripts. Preserve the
       // original CDATA ranges instead of the emitter's line-only mapping.
@@ -202,6 +213,7 @@ export async function buildProject(path: string) {
       workspace: new Map(),
       maps: new Map(),
       originalXml: new Map(),
+      diagnostics: [],
     };
     for (const [dest, src] of selected) {
       project.files[dest] = readFileSync(src);
