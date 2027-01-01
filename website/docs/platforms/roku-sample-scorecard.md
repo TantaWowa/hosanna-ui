@@ -70,7 +70,7 @@ original build and all 64 packages together.
 ### Stock input rerun
 
 We replayed the [stock keyboard and text entry examples](./scenegraph-coverage.md#stock-keyboard-and-text-entry)
-in Edge on [Hosanna `8c956583e2`](https://github.com/TantaWowa/hosanna-ui/commit/8c956583e2b16f5a286ba48087b3d915879a6ef1) and pinned brs-engine using the same 24
+in Edge on Hosanna `8c956583e2` and pinned brs-engine using the same 24
 Ultra checkpoints. The table shows the largest percentage of changed
 pixels in each sample’s scored foreground region. Hosanna was closer
 on this measure at every checkpoint. **Both previews still missed the
