@@ -1,4 +1,5 @@
 import { WebSGGroup } from './WebSGGroup';
+import { HOSANNA_DEFAULT_DESIGN_HEIGHT } from '@hs-src/hosanna-bridge-core/api';
 import { sgField, sgFieldReadOnly } from '@hs-src/hosanna-bridge-lib/decorators';
 import { ISGNMaskGroup } from '../../common/sg-api';
 import { resolveImageUri } from '@hs-src/hosanna-ui/lib/image-utils';
@@ -59,17 +60,22 @@ export class WebSGMaskGroup extends WebSGGroup implements ISGNMaskGroup {
     const d = this.getDpiScale();
     // Chromium limits the composited layer to the element even for
     // mask-clip:no-clip. Translated children can extend past the bitmap.
-    this._style.width = getWebDesignWidthFromGlobalAa() * d + 'px';
-    this._style.height = getWebDesignHeightFromGlobalAa() * d + 'px';
+    const designWidth = getWebDesignWidthFromGlobalAa();
+    const designHeight = getWebDesignHeightFromGlobalAa();
+    this._style.width = designWidth * d + 'px';
+    this._style.height = designHeight * d + 'px';
     const [x, y] = this.maskOffset;
-    const width = this.maskSize[0] || this.maskBitmapWidth;
-    const height = this.maskSize[1] || this.maskBitmapHeight;
+    // On the preview's FHD display, Roku scales both explicit and intrinsic
+    // bitmap dimensions to the channel resolution. Offsets stay in scene units.
+    const maskScale = designHeight / HOSANNA_DEFAULT_DESIGN_HEIGHT;
+    const width = (this.maskSize[0] || this.maskBitmapWidth) * maskScale;
+    const height = (this.maskSize[1] || this.maskBitmapHeight) * maskScale;
     const regions = (offset: number, size: number, extent: number) =>
       [[offset - extent, extent], [offset, size], [offset + size, extent]];
     const positions: string[] = [];
     const sizes: string[] = [];
-    for (const [top, h] of regions(y, height, 2 * getWebDesignHeightFromGlobalAa())) {
-      for (const [left, w] of regions(x, width, 2 * getWebDesignWidthFromGlobalAa())) {
+    for (const [top, h] of regions(y, height, 2 * designHeight)) {
+      for (const [left, w] of regions(x, width, 2 * designWidth)) {
         positions.push(left * d + 'px ' + top * d + 'px');
         sizes.push(w * d + 'px ' + h * d + 'px');
       }
