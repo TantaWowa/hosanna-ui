@@ -244,3 +244,43 @@ it.each([false, true])('keeps callbacks distinct with dynamic receivers and loca
   expect(first.caption(['hello']).next().value).toEqual([first, ['hello']]);
   expect(first.other.call(second).next().value).toEqual([second, ['default']]);
 });
+
+it.each([false, true])('keeps reassignment of m local to a suspended method with debug=%s', debug => {
+  const source = `function Main()
+    owner = {name:"first", callMe: changeOwner}
+    owner.read = function()
+      if false then m = invalid
+      return m.name
+    end function
+    swapped = owner.callMe(m)
+    return [owner.read(), swapped, m = GetGlobalAA()]
+  end function
+  function changeOwner(target, original = m)
+    before = m.read()
+    M = pauseOnce(target)
+    return [before, original.read(), m.name, m = target]
+  end function`;
+  const map = new PreviewSourceMap(debug);
+  const compiler = new PreviewCompiler('', false, map);
+  const script = compiler.bind([{ path: 'source/Main.brs', source }]);
+  const code = map.entry(compiler.code + '\nreturn ' + script.code);
+  const global = { name: 'second' };
+  const { main } = new Function('_inspect', '"use strict";' + code)(value => ({ ...value }))({
+    global,
+    aa: value => value,
+    getglobalaa: () => global,
+    method: (owner, key, ...args) => owner[key](...args),
+    set: (owner, key, value) => (owner[key] = value),
+    *pauseonce(target) {
+      yield 'waiting';
+      return target;
+    },
+    *result(value) {
+      if (value?.next) return yield* value;
+      return value;
+    },
+  });
+  const program = main();
+  expect(program.next()).toEqual({ value: 'waiting', done: false });
+  expect(program.next()).toEqual({ value: ['first', ['first', 'first', 'second', true], true], done: true });
+});

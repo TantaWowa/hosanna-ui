@@ -397,6 +397,15 @@ The second command checks the recorded scope traces
 and all `callFunc` result types. The full replay reports gaps and exits
 nonzero when either preview differs from the device.
 
+For a receiver change, check `Methods.brs` and `Buttons.zip` in
+`test/brs-preview/breakpoints.mjs`. Step across the assignment and inspect
+`m` again after `sleep`. On the shared component script, confirm that
+`m.top.id` still identifies the scene and the caller keeps its own counter.
+On a Roku Ultra 4850X running OS 16.0.4, the HD probes returned `first`
+when they skipped reassignment and `second` when they executed it.
+Both previews matched all 35 trace lines across the receiver, two-instance
+and detached-call probes.
+
 Both previews matched all 24 HD alias records and all 18 FHD component
 `m` records. The latter uses four Right presses at the recorded prompts.
 For `callFunc` at FHD, Hosanna matched all 152 rows and the pinned
