@@ -228,12 +228,15 @@ end function`;
   items = ["outer"]
   card = {
     id: "sample"
-    Caption: function(items)
+    Caption: function(items, target)
       index = 0
-      return m.id + items[index]
+      before = m.id + items[index]
+      m = target
+      sleep(10)
+      return before + m.id
     end function
   }
-  print card.Caption(["!"])
+  print card.Caption(["!"], {id: "next"}) + "/" + card.id
 end sub`;
   await checkDebug('Methods.brs', callback, async (page, logs, path) => {
     await debug(page, async (send, bind, paused) => {
@@ -250,9 +253,15 @@ end sub`;
         ['sample', '!']
       );
       assert.deepEqual(hit.hits, [id]);
+      await paused(() => send('stepOver'), source, 8, 'Caption', '[before,m.id]', ['sample!', 'sample'], 7);
+      await paused(() => send('stepOver'), source, 9, 'Caption', 'm.ID', 'next');
+      const resumed = await bind(source, 10);
+      assert.ok(resumed);
+      const after = await paused(() => send('resume'), source, 10, 'Caption', 'm.id', 'next');
+      assert.deepEqual(after.hits, [resumed]);
       await send('resume');
       await Promise.all([hit.done, page.waitForLoadState('networkidle')]);
-      assert.equal(logs.at(-1), 'sample!');
+      assert.equal(logs.at(-1), 'sample!next/sample');
     });
   });
 
@@ -311,7 +320,9 @@ end sub`;
     'components/First/Shared.brs': strToU8(`sub advance()
       m.currItemIndex = m.currItemIndex + 1
       m.top.itemIndex = m.currItemIndex
-      m.top.findNode("caption").text = "Item " + m.top.itemIndex.toStr()
+      if type(m) <> "roAssociativeArray" then throw "missing component"
+      m = {top: m.top, index: m.currItemIndex}
+      m.top.findNode("caption").text = "Item " + m.index.toStr()
     end sub`),
     'components/Other.xml': strToU8(
       `<component name="Other" extends="Group"><script uri="Second/Shared.brs" /></component>`
@@ -347,7 +358,19 @@ end sub`;
       assert.deepEqual(first.hits, [id]);
       await paused(() => send('stepInto'), shared, 2, 'advance', 'm.currItemIndex', 0);
       await paused(() => send('stepOver'), shared, 3, 'advance', '[m.CurrItemIndex,m.top.itemIndex]', [1, 0]);
-      await paused(() => send('stepOut'), scene, 20, 'onKeyEvent', '[handled,m.top.itemIndex]', [false, 1]);
+      const change = await bind(shared, 5);
+      assert.ok(change);
+      const before = await paused(
+        () => send('resume'), shared, 5, 'advance', '[m.top.id,m.currItemIndex]', ['Example', 1], 7
+      );
+      assert.deepEqual(before.hits, [change]);
+      await paused(
+        () => send('stepOver'), shared, 6, 'advance', '[m.top.id,m.index,m.currItemIndex===undefined]', ['Example', 1, true]
+      );
+      await send('removeBreakpoint', { breakpointId: change });
+      await paused(
+        () => send('stepOut'), scene, 20, 'onKeyEvent', '[handled,m.top.itemIndex,m.currItemIndex]', [false, 1, 1]
+      );
       await paused(() => send('stepOver'), scene, 21, 'onKeyEvent', 'handled', true);
       await send('resume');
       await first.done;

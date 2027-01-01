@@ -274,6 +274,13 @@ Keep blocking work out of field callbacks. [Tasks](#task-behavior) yield at
 waits, sleeps and message-port polls on the browser event loop. A busy
 loop without these calls can freeze the preview.
 
+In `card.describe()`, the method starts with `m` set to `card`. If you
+detach the function with `describe = card.describe` and call `describe()`,
+it starts with the script's `m`. Assigning `m = other` changes the receiver
+for the rest of that call, even across a wait. If the assignment is skipped,
+the original receiver stays in effect. The caller keeps its own `m`, and
+`GetGlobalAA()` still returns the script's associative array.
+
 Tools resolves a component script by its exact package path first. A
 case-insensitive match works when only one file matches. For example,
 `AdvancedRowList` refers to `content/content.brs` in a `Content` directory.
