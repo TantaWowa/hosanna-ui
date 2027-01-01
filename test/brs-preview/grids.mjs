@@ -272,7 +272,15 @@ async function checkReturn(sceneCheck, kind) {
        ${rows ? 'row = createObject("roSGNode", "ContentNode") : row.title = "Section " + title : row.appendChild(item) : return row' : 'return item'}
      end function
      sub report(event)
-       print "order " + event.getField() + "=" + formatJson(event.getData())
+       field = event.getField()
+       if field = "rowItemFocused" or field = "rowItemSelected"
+         for each index in event.getData()
+           if type(index) <> "roInt" then throw "wrong RowList event member " + type(index)
+         end for
+         if m.list.getFieldTypes()[field] <> "integerarray" then throw "wrong RowList field type"
+         if type(m.list.getField(field)[0]) <> "roInt" then throw "wrong RowList field member"
+       end if
+       print "order " + field + "=" + formatJson(event.getData())
      end sub
      function onKeyEvent(key, down)
        if not down then return false

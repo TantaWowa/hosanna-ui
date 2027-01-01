@@ -532,6 +532,10 @@ export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, fo
       for (const field of outputs) {
         const key = field.toLowerCase();
         Object.defineProperty(target, key, { get: () => view[field] });
+        // Roku exposes these coordinates as integerarray. Reads and event
+        // snapshots both carry roInt members through the field declaration.
+        if (view.isRowList && (field === 'rowItemFocused' || field === 'rowItemSelected'))
+          state.fields.declare({ name: key, type: 'integerarray' });
         view.observeField(field, event => {
           if (!view.isRowList && !view.hasFocus() && (field === 'itemFocused' || field === 'itemUnfocused')) return;
           if (field === 'itemFocused' && base === 'labellist') {

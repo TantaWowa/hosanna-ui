@@ -29,6 +29,7 @@ export function copyField(value, seen) {
 
 const elements = {
   intarray: 'integer',
+  integerarray: 'integer',
   floatarray: 'float',
   stringarray: 'string',
   boolarray: 'boolean',
