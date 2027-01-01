@@ -62,24 +62,6 @@
   transform: scaleX(-1);
 }
 
-.hs-panel-label {
-  box-sizing: border-box;
-  padding-inline: 24px;
-}
-
-.hs-list-divider {
-  position: absolute;
-  pointer-events: none;
-  border-top: 1px solid #ffffff70;
-  inset-inline: 0;
-}
-
-.hs-list-indicator {
-  background: linear-gradient(#e2e2e2, #c6c6c6);
-  border-radius: 3px;
-  box-shadow: 0 0 0 1px #888;
-}
-
 .hs-info-pane::before {
   content: '';
   position: absolute;

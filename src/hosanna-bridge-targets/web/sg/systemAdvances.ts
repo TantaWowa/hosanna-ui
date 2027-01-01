@@ -104,18 +104,24 @@ const adjustments: [number, number, string][] = [
 
 // Each code point is printable ASCII. Two small shared tables avoid
 // substring allocation in the wrapping and truncation loops.
-const pairs = [new Int16Array(95 * 95), new Int16Array(95 * 95)];
-for (const [regular, bold, names] of adjustments) {
-  for (const name of names.split(' ')) {
-    const i = (name.charCodeAt(0) - 32) * 95 + name.charCodeAt(1) - 32;
-    pairs[0][i] = regular;
-    pairs[1][i] = bold;
+// Plain JS projects may never create a native label. Build the pair
+// lookup only when a system face first needs measuring.
+let pairs: Int16Array[] | undefined;
+function pairTable() {
+  const result = [new Int16Array(95 * 95), new Int16Array(95 * 95)];
+  for (const [regular, bold, names] of adjustments) {
+    for (const name of names.split(' ')) {
+      const i = (name.charCodeAt(0) - 32) * 95 + name.charCodeAt(1) - 32;
+      result[0][i] = regular;
+      result[1][i] = bold;
+    }
   }
+  return result;
 }
 
 export function systemWidth(text: string, bold: boolean, size: number, fallback: (glyph: string) => number) {
   const weights = advances[Number(bold)];
-  const deltas = pairs[Number(bold)];
+  const deltas = (pairs ??= pairTable())[Number(bold)];
   let width = 0;
   let last = -1;
   let previous = -1;

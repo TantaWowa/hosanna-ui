@@ -20,6 +20,7 @@ import { WebSGComponentLibrary } from './WebSGComponentLibrary';
 import { WebSGFont } from './WebSGFont';
 import { WebSGGroup } from './WebSGGroup';
 import { WebSGLabel } from './WebSGLabel';
+import { WebSGLabelList } from './WebSGLabelList';
 import { WebSGMonoSpaceLabel } from './WebSGMonoSpaceLabel';
 import { WebSGMultiStyleLabel } from './WebSGMultiStyleLabel';
 import { WebSGSimpleLabel } from './WebSGSimpleLabel';
@@ -79,6 +80,7 @@ export const SGFactoryFunctions: Record<string, SGNodeConstructor> = {
   node: WebSGNode,
   group: WebSGGroup,
   label: WebSGLabel,
+  labellist: WebSGLabelList,
   multistylelabel: WebSGMultiStyleLabel,
   simplelabel: WebSGSimpleLabel,
   monospacelabel: WebSGMonoSpaceLabel,

@@ -8,6 +8,109 @@ import sharp from 'sharp';
 export async function checkTypography(sceneCheck) {
   for (const hd of [true, false]) {
     await sceneCheck(
+      hd ? 'list-type-hd' : 'list-type-fhd',
+      `<LabelList id="menu" translation="[72,74]" vertFocusAnimationStyle="floatingFocus"
+          drawFocusFeedback="false" textHorizAlign="right" color="0xAAAA10FF" focusedColor="0xEBEB10FF">
+         <ContentNode role="content">
+           <ContentNode title="Morning headlines"/>
+           <ContentNode title="Markets and Weather"/>
+           <ContentNode title="This afternoon"/>
+           <ContentNode title="A longer title that extends past the end of the row"/>
+         </ContentNode>
+       </LabelList>
+       <LabelList id="plain" translation="[740,74]">
+         <ContentNode role="content"><ContentNode title="World news"/></ContentNode>
+       </LabelList>
+       <Label id="ruler" translation="[72,380]" text="Morning headlines" />`,
+      `sub init()
+        m.top.backgroundURI = ""
+        m.top.backgroundColor = "0x502A82FF"
+        menu = m.top.findNode("menu")
+        menu.font = "font:MediumSystemFont"
+        menu.focusedFont = "font:MediumSystemFont"
+        menu.focusedFont.size = menu.font.size + 5
+        ruler = m.top.findNode("ruler")
+        ruler.font = menu.focusedFont
+        rulerRect = ruler.boundingRect()
+        if rulerRect.width <> ${hd ? 241 : 346} or rulerRect.height <> ${hd ? 31 : 43} then throw "focused font metrics " + formatJson(rulerRect) + " at " + menu.focusedFont.size.toStr()
+        for each field in ["itemFocused", "itemUnfocused", "itemSelected"]
+          menu.observeField(field, "report")
+        end for
+        menu.setFocus(true)
+      end sub
+      function onKeyEvent(key, press)
+        if key <> "right" or not press then return false
+        m.top.findNode("plain").setFocus(true)
+        return true
+      end function
+      sub report(event)
+        print "title " + event.getField() + "=" + event.getData().toStr()
+      end sub`,
+      async (page, logs) => {
+        if (!hd) await page.setViewportSize({ width: 1920, height: 1080 });
+        const focused = page.locator('#menu > [data-focused=true]');
+        await focused.waitFor();
+        assert.equal(await focused.innerText(), 'Morning headlines');
+        assert.equal(await focused.evaluate(el => getComputedStyle(el).fontSize), hd ? '29px' : '41px');
+        const rows = page.locator('#menu > [data-focused]');
+        assert.equal(await rows.nth(1).evaluate(el => getComputedStyle(el).fontSize), hd ? '24px' : '36px');
+        assert.equal(await rows.last().innerText(), 'A longer title that extends pa...');
+        // Compare visible ink independently of the script-reported ruler.
+        const scale = hd ? 1 : 1.5;
+        const before = await page.screenshot();
+        const { data, info } = await sharp(before).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+        const green = (x, y) => data[3 * (y * info.width + x) + 1];
+        const columns = [];
+        for (let x = 72; x < 72 + 340 * scale; x++) {
+          for (let y = 74; y < 74 + 48 * scale; y++) {
+            if (green(x, y) > 150) {
+              columns.push(x);
+              break;
+            }
+          }
+        }
+        assert.ok(Math.abs(columns.at(-1) - columns[0] + 1 - (hd ? 241 : 346)) < 10);
+        const indicator = page.locator('#plain > .hs-list-indicator');
+        const sampleX = 740 + 320 * scale;
+        const sampleY = 74 + 40 * scale;
+        assert.ok(green(sampleX, sampleY) > 55 && green(sampleX, sampleY) < 85, 'unfocused footprint');
+        assert.equal(await page.locator('#menu > .hs-list-indicator').isVisible(), false);
+        for (const key of ['ArrowDown', 'ArrowDown', 'Enter', 'ArrowUp']) {
+          await page.keyboard.press(key);
+          await page.clock.runFor(300);
+        }
+        assert.equal(await focused.innerText(), 'Markets and Weather');
+        assert.deepEqual(
+          logs.filter(line => line.startsWith('title ')),
+          [
+            'title itemFocused=0',
+            'title itemFocused=0',
+            'title itemUnfocused=0',
+            'title itemFocused=1',
+            'title itemUnfocused=1',
+            'title itemFocused=2',
+            'title itemSelected=2',
+            'title itemUnfocused=2',
+            'title itemFocused=1',
+          ]
+        );
+        await page.keyboard.press('ArrowRight');
+        await page.clock.runFor(300);
+        assert.equal(await page.locator('#menu > .hs-list-indicator').isVisible(), false);
+        assert.equal(await indicator.getAttribute('data-footprint'), null);
+        const active = await sharp(await page.screenshot())
+          .extract({ left: sampleX, top: sampleY, width: 1, height: 1 })
+          .raw()
+          .toBuffer();
+        assert.ok(active[1] > 180, 'active highlight');
+      },
+      {
+        controlClock: true,
+        files: { manifest: strToU8('title=List typography\nui_resolutions=' + (hd ? 'hd' : 'fhd') + '\n') },
+      }
+    );
+
+    await sceneCheck(
       hd ? 'type-hd' : 'type-fhd',
       `<Label id="plain" text="Light and shade" translation="[40,40]" />
        <Label id="dim" text="Light and shade" translation="[40,120]" opacity="0.5" />

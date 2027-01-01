@@ -1,0 +1,29 @@
+.hs-panel-label {
+  box-sizing: border-box;
+  padding-inline: 24px;
+}
+
+.hs-list-divider {
+  position: absolute;
+  pointer-events: none;
+  border-top: 1px solid #ffffff70;
+  inset-inline: 0;
+}
+
+.hs-list-indicator {
+  background: linear-gradient(#e2e2e2, #c6c6c6);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #888;
+}
+
+/* The previous selection retains a translucent footprint when focus leaves. */
+.hs-list-indicator[data-footprint] {
+  background: linear-gradient(#ffffff06, #ffffff28);
+  box-shadow: inset 0 0 0 1px #0002;
+}
+
+/* In an HD scene Roku draws the focused title one pixel above its
+   centered text box. Moving just the span keeps the row and ring fixed. */
+.hs-hd-list-title[data-focused='true'] > span {
+  translate: 0 -1px;
+}

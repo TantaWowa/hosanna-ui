@@ -1,4 +1,3 @@
-import { getResolvableFont } from '../sg/WebSGFont';
 import { WebSGLayoutGroup } from '../sg/WebSGLayoutGroup';
 import { perRow } from '../sg/WebSGGridLayout';
 import { getWebDesignHeightFromGlobalAa } from '../lib/web-design-resolution';
@@ -54,52 +53,6 @@ export function collectionField(field, value) {
   return value;
 }
 
-// LabelList uses the same visible window and clock as custom lists.
-// Resolve each system font once per list, retaining script edits to size.
-export function bindListStyle(state, target, nodes) {
-  const { view } = state;
-  const scale = getWebDesignHeightFromGlobalAa() / 1080;
-  function systemFont(value) {
-    const font = getResolvableFont(value);
-    font.size = Math.round(font.size * scale);
-    return font;
-  }
-  for (const key of ['font', 'focusedfont']) {
-    let font = systemFont(key === 'font' ? 'font:MediumSystemFont' : 'font:MediumBoldSystemFont');
-    state.defaultListFonts?.set(font, font.size);
-    Object.defineProperty(target, key, {
-      get: () => nodes.get(font)?.top ?? font,
-      set(value) {
-        font = nodes.get(value)?.view ?? (typeof value === 'string' ? systemFont(value) : getResolvableFont(value));
-        view.paint();
-      },
-    });
-  }
-  Object.assign(target, { color: -1, focusedcolor: 255, texthorizalign: 'left' });
-}
-
-function labelCell(state, data, width, height, node, nodes, index) {
-  const { top, view } = state;
-  const label = node('Label', { text: data.title, width, height, vertalign: 'center' }, state);
-  const item = nodes.get(label).view;
-  if (view.implicitPanel) item.div.classList.add('hs-panel-label');
-  return {
-    view: item,
-    focus(active) {
-      const font = active ? top.focusedfont : top.font;
-      const color = active ? top.focusedcolor : top.color;
-      if (item.font !== (nodes.get(font)?.view ?? font)) label.font = font;
-      if (label.color !== color) label.color = color;
-      if (item.horizAlign !== top.texthorizalign) label.horizalign = top.texthorizalign;
-      if (state.defaultListFonts) {
-        view.paintChoice(item.div, index);
-        item.div.classList.toggle('hs-default-face', state.defaultListFonts.get(font) === font.size);
-      }
-      if (item.div.dataset.focused !== String(active)) item.div.dataset.focused = String(active);
-    },
-  };
-}
-
 function bindRowTitle(label, data, nodes, cleanup) {
   cleanup.get(label)?.();
   const { observers } = nodes.get(data);
@@ -116,7 +69,10 @@ function bindRowTitle(label, data, nodes, cleanup) {
 function collectionRows(state, content, node, nodes, cleanup, reusable) {
   const { view } = state;
   function cell(data, row, column, width, height, initialFocus, recycled) {
-    if (view.kind === 'labellist') return labelCell(state, data, width, height, node, nodes, row);
+    if (view.kind === 'labellist') {
+      const label = nodes.get(node('Label', {}, state)).view;
+      return view.labelCell(label, data.title, width, height, row);
+    }
     const poster = view.kind === 'postergrid' || (view.isRowList && !view.itemComponentName);
     const previous = reusable.get(data);
     const item =

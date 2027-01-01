@@ -725,12 +725,17 @@ export class WebSGCollection extends WebSGGroup {
     }
   }
 
+  protected get standaloneLabelList() {
+    return false;
+  }
+
   private showRing({ x, y, width, height }: I2DRectangle) {
     if (!this.drawFocusFeedback || !this.ring || width <= 0 || height <= 0) return;
     const style = this.ring.style;
     const poster = this.kind === 'postergrid';
     const { fhd } = this.layout;
     if (this.isList) {
+      if (this.kind === 'labellist') this.ring.toggleAttribute('data-footprint', !this.isFocused);
       const edge = this.implicitPanel ? -4 : fhd ? 30 : 20;
       x -= edge;
       width += edge * 2;
@@ -772,7 +777,7 @@ export class WebSGCollection extends WebSGGroup {
     const pitch = tops[start + 1] - tops[start] + (start === this.rows.length - 1 ? divider : 0);
     const scroll = tops[start] + fraction * pitch;
     const cursor = frame ? wrapIndex(frame.row, this.rows.length) : this.current;
-    const hide = !this.isFocused || !this.drawFocusFeedback || this.current < 0;
+    const hide = (!this.isFocused && !this.standaloneLabelList) || !this.drawFocusFeedback || this.current < 0;
     if (hide && this.ring) this.ring.style.display = 'none';
     if (this.divider) {
       const y = span - scroll - divider / 2;
