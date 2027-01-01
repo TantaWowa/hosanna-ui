@@ -134,16 +134,13 @@ If the npm `hst` is unavailable on PATH, set **Preview Tools Path** in
 VS Code User Settings to the absolute path of the built `packages/tools`
 folder.
 
-1. Open a trusted local workspace. Save your edits and set a gutter
-   breakpoint in the original source. In Explorer, right-click a
-   standalone `.brs` file, a ZIP or a staged channel folder. For a folder
-   with multiple project types, right-click its `manifest`.
-2. Choose **Hosanna UI: Debug in Simulator**. From the Command Palette,
-   the same command offers a target picker. HST builds the selected input
-   with local maps and VS Code launches Edge. To pass launch arguments,
-   set `vsc-hosanna-ui.previewLaunchArguments` to an object of strings
-   such as `{"id":"42"}` before starting.
-3. Staged sources open at their original paths. For a ZIP, choose a
+1. Open a trusted local folder, select a saved `.brs` file and set a
+   gutter breakpoint on an executable statement.
+2. Press **F5** or select **Debug in Simulator** in the Run and Debug
+   start view. HST builds the app with local maps and VS Code launches
+   Edge. A fresh workspace needs no `launch.json`, terminal or URL.
+3. Staged sources open at their original paths. For a ZIP, right-click
+   it in Explorer, select **Hosanna UI: Debug in Simulator** and choose a
    read-only package source. **Hosanna UI: Open Preview Source** opens
    another file in the same session. For example, choose
    `pkg:/components/movingFocusRowWithWrap.xml` to follow the
@@ -151,6 +148,19 @@ folder.
 4. Press Right in Edge or refresh the page to run startup code again.
    Check **Variables** and **Watch** in VS Code. Use Step Into, Step
    Over, Step Out and Continue.
+
+F5 runs the enclosing staged channel for `.brs` files in `source/` or
+`components/` and XML files in `components/`. Keep the channel's
+`manifest` and `source/` inside the workspace. A standalone `.brs` file
+runs by itself. If a launch configuration is already selected, F5 keeps
+using it. With multiple BrightScript debuggers, choose **Hosanna UI:
+Debug in Simulator** when prompted.
+
+Use the same command in the Command Palette to pick a different target.
+For a folder with multiple project types, right-click the staged
+`manifest` in Explorer. To pass launch arguments, set
+`vsc-hosanna-ui.previewLaunchArguments` to an object of strings such as
+`{"id":"42"}` before starting.
 
 Set a breakpoint on the first statement after a Task's `wait()` or
 `sleep()`. Continue and trigger the message or let the timer expire. In
@@ -160,6 +170,8 @@ in `SimpleTask.xml` and on the first line of `onIndexChanged` in
 Its observer reads 1. Step Over visits the nested `stri()` call and then
 the label assignment. A BrightScript `STOP` still pauses with the
 debugger attached, even after you clear the gutter breakpoints.
+Step Into can pause more than once on the same call. To go straight to
+the function body, set a breakpoint there and continue.
 
 ### Reload after editing
 

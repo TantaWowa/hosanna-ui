@@ -1,6 +1,6 @@
 import { userInfo } from 'node:os';
 import { basename, resolve } from 'node:path';
-import { findPreviewWorker, startPreviewSession, type PreviewSession, type PreviewTarget } from './previewSession';
+import { findPreviewWorker, previewInputForEditor, startPreviewSession, type PreviewSession, type PreviewTarget } from './previewSession';
 import type { RawSourceMap } from 'source-map';
 import * as vscode from 'vscode';
 import { checkSavedSource, fetchPreviewMap, preparePreview, previewURL, rebindLocations } from './previewSources';
@@ -43,6 +43,15 @@ interface RunningPreview {
   host?: PreviewSession;
   session?: vscode.DebugSession;
   closing?: Promise<void>;
+}
+
+interface PreviewLaunch {
+  target?: PreviewTarget;
+  input?: string;
+  name?: string;
+  reload?: boolean;
+  token?: vscode.CancellationToken;
+  noDebug?: boolean;
 }
 
 async function chooseTarget() {
@@ -143,7 +152,7 @@ export function registerPreviewDebugger(context: vscode.ExtensionContext) {
     return { name, edited, rebound, skipped: points.length - rebound.length };
   }
 
-  async function startHost(target: PreviewTarget, previous?: PreviewSession) {
+  async function startHost(target: PreviewTarget, previous?: PreviewSession, request?: vscode.CancellationToken) {
     const configured = vscode.workspace.getConfiguration('vsc-hosanna-ui').get<string>('previewToolsPath', '');
     const worker = findPreviewWorker(configured, context.extensionMode === vscode.ExtensionMode.Production ?
       undefined : resolve(context.extensionPath, '../../packages/tools'));
@@ -154,19 +163,21 @@ export function registerPreviewDebugger(context: vscode.ExtensionContext) {
       const cancel = () => controller.abort(new vscode.CancellationError());
       pending.signal.addEventListener('abort', cancel);
       const subscription = token.onCancellationRequested(cancel);
+      const cancelled = request?.onCancellationRequested(cancel);
       const timer = setTimeout(() => controller.abort(new Error('HST timed out building the preview.')), 90000);
       try {
-        if (pending.signal.aborted || token.isCancellationRequested) { cancel(); }
+        if (pending.signal.aborted || token.isCancellationRequested || request?.isCancellationRequested) { cancel(); }
         return await startPreviewSession(worker, target, controller.signal, previous);
       } finally {
         clearTimeout(timer);
         subscription.dispose();
+        cancelled?.dispose();
         pending.signal.removeEventListener('abort', cancel);
       }
     });
   }
 
-  async function launch(target?: PreviewTarget, input?: string, name?: string, reload = false) {
+  async function launch({ target, input, name, reload, token, noDebug }: PreviewLaunch) {
     if (!vscode.workspace.isTrusted) { throw new Error('Debug BrightScript only in a trusted workspace.'); }
     if (target && vscode.workspace.getWorkspaceFolder(vscode.Uri.file(target.input))?.uri.fsPath !== target.workspace) {
       throw new Error('Reopen the original workspace folder to start this preview.');
@@ -184,7 +195,7 @@ export function registerPreviewDebugger(context: vscode.ExtensionContext) {
     try {
       let url: URL;
       if (target) {
-        const candidate = await startHost(target, reload ? undefined : previous?.host);
+        const candidate = await startHost(target, reload ? undefined : previous?.host, token);
         if (candidate === previous?.host) {
           if (previous.closing) { throw new Error('The previous debug session ended during launch.'); }
           const saved = documents();
@@ -208,6 +219,7 @@ export function registerPreviewDebugger(context: vscode.ExtensionContext) {
       const map = await fetchPreviewMap(url);
       const preview = await preparePreview(map, documents(), host);
       next = { preview, host };
+      if (token?.isCancellationRequested) { throw new vscode.CancellationError(); }
 
       // Validate the replacement while the old session is still usable.
       if (previous) {
@@ -242,11 +254,12 @@ export function registerPreviewDebugger(context: vscode.ExtensionContext) {
           preview.files.find(file => !file.packaged && /(?:^|[\\/])source[\\/]main\.brs$/i.test(file.name))?.name;
       }
       const uri = await openSource(preview, name);
-      if (!uri || run.closing || pending.signal.aborted) { await cleanup(run); return; }
+      if (!uri || run.closing || pending.signal.aborted || token?.isCancellationRequested) { await cleanup(run); return; }
       const launched = await vscode.debug.startDebugging(undefined, launchConfiguration(preview, url), {
-        suppressSaveBeforeStart: true
+        suppressSaveBeforeStart: true, noDebug
       });
       if (!launched) { throw new Error('Failed to start the built-in Microsoft Edge debugger.'); }
+      if (token?.isCancellationRequested) { await stop(run); return; }
       return uri;
     } catch (error) {
       if (next) { await stop(next); }
@@ -257,24 +270,58 @@ export function registerPreviewDebugger(context: vscode.ExtensionContext) {
     }
   }
 
-  async function debugInSimulator(uri?: vscode.Uri, name?: string) {
+  async function debugInSimulator(uri?: vscode.Uri, name?: string, token?: vscode.CancellationToken, noDebug?: boolean) {
     if (!vscode.workspace.isTrusted) { throw new Error('Debug BrightScript only in a trusted workspace.'); }
     const target = uri ?? await chooseTarget();
     if (!target) { return; }
     const folder = vscode.workspace.getWorkspaceFolder(target);
     if (target.scheme !== 'file' || !folder) { throw new Error('Choose a file or folder in a trusted local workspace.'); }
     const launchValues = vscode.workspace.getConfiguration('vsc-hosanna-ui', target).get<Record<string, string>>('previewLaunchArguments', {});
-    return launch({ workspace: folder.uri.fsPath, input: target.fsPath, launch: launchValues }, undefined,
-      typeof name === 'string' ? name : undefined);
+    return launch({
+      target: { workspace: folder.uri.fsPath, input: target.fsPath, launch: launchValues },
+      name: typeof name === 'string' ? name : undefined, token, noDebug
+    });
   }
 
+  function editorTarget() {
+    const document = vscode.window.activeTextEditor?.document;
+    if (!vscode.workspace.isTrusted || document?.uri.scheme !== 'file' ||
+      !['brightscript', 'xml'].includes(document.languageId)) { return; }
+    const folder = vscode.workspace.getWorkspaceFolder(document.uri);
+    if (folder) { return previewInputForEditor(document.uri.fsPath, folder.uri.fsPath); }
+  }
+
+  function updatePreviewContext() {
+    void vscode.commands.executeCommand('setContext', 'vsc-hosanna-ui.previewTarget', !!editorTarget());
+  }
+
+  async function debugEditor(token?: vscode.CancellationToken, noDebug?: boolean) {
+    const input = editorTarget();
+    if (input && !token?.isCancellationRequested) {
+      await debugInSimulator(vscode.Uri.file(input), undefined, token, noDebug);
+    }
+  }
+
+  updatePreviewContext();
   context.subscriptions.push(
-    vscode.commands.registerCommand('vsc-hosanna-ui.debugInSimulator', debugInSimulator),
-    vscode.commands.registerCommand('vsc-hosanna-ui.debugPreview', (input?: string, name?: string) => launch(undefined, input, name)),
+    vscode.workspace.onDidGrantWorkspaceTrust(updatePreviewContext),
+    vscode.workspace.onDidChangeWorkspaceFolders(updatePreviewContext),
+    vscode.debug.registerDebugConfigurationProvider('hosanna-simulator', {
+      async resolveDebugConfiguration(_folder, config, token) {
+        // The existing launcher awaits Edge's acceptance and releases the
+        // worker if a downstream provider cancels. Don't start a second adapter.
+        await debugEditor(token, config.noDebug);
+        return undefined;
+      }
+    }),
+    vscode.commands.registerCommand('vsc-hosanna-ui.debugActiveInSimulator', () => debugEditor()),
+    vscode.commands.registerCommand('vsc-hosanna-ui.debugInSimulator', (uri?: vscode.Uri, name?: string) => debugInSimulator(uri, name)),
+    vscode.commands.registerCommand('vsc-hosanna-ui.debugPreview', (input?: string, name?: string) => launch({ input, name })),
     vscode.commands.registerCommand('vsc-hosanna-ui.reloadPreview', (input?: string) =>
-      launch(current().host?.target, input, undefined, true)),
+      launch({ target: current().host?.target, input, reload: true })),
     vscode.commands.registerCommand('vsc-hosanna-ui.openPreviewSource', (name?: string) => openSource(current().preview, name)),
     vscode.window.onDidChangeActiveTextEditor(editor => {
+      updatePreviewContext();
       if (editor && editor === vscode.window.activeTextEditor && editor.document.uri.scheme === 'file' &&
           Array.from(runs.values()).some(run => run.preview.files.some(file => file.packaged && file.path === editor.document.fileName))) {
         void vscode.commands.executeCommand('workbench.action.files.setActiveEditorReadonlyInSession');
