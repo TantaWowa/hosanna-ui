@@ -4,7 +4,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
-import { build } from 'esbuild';
+import { build, transform } from 'esbuild';
 import { type Unzipped, strFromU8, unzipSync, zipSync } from 'fflate';
 import { channelSnapshot, isChannelSource, isDebugFile } from './channel';
 import { compileComponents } from './components';
@@ -136,23 +136,35 @@ export async function previewFiles(
   // Only adapt the launch binding. Calls to Main from RunUserInterface still resolve to the declared Main.
   const bind = hasUI ? `R=>({main:(${program.code})(R).runuserinterface})` : program.code;
   const src = js ? undefined : sdkSource();
+  const app = `{debug:${debug},bind:${bind},components:${components.code},libraries:${libraries.code}}`;
+  // esbuild renames even nested parameters that shadow a bundled helper.
+  // Transform the debug channel separately and put it first in the same
+  // module. Its map starts at line one and ignores the following runtime.
+  const channelCode = sourceMap?.debug
+    ? await transform(sourceMap.entry(`function _channel(_inspect,_prepare){\n${compiler.code}\nreturn ${app};}`), {
+        sourcemap: 'external',
+        sourcesContent: false,
+      })
+    : undefined;
   const entry = js
     ? `import * as app from ${JSON.stringify(input)};
    const exports={...app}; const main=exports.main??exports.default;
    if(typeof main==="function") await main(Object.fromEntries(new URLSearchParams(location.search)),document.querySelector("canvas"));`
     : `import {start} from "@hs-src/hosanna-bridge-targets/web/preview/start.js";
-   ${debug ? 'import {inspectionView,prepareCall as _prepare} from "@hs-src/hosanna-bridge-targets/web/preview/values.js"; const _inspect=inspectionView();' : ''}
+   ${channelCode ? 'import {inspectionView,prepareCall} from "@hs-src/hosanna-bridge-targets/web/preview/values.js";' : ''}
    import {installDiagnostics} from "@hs-src/hosanna-bridge-targets/web/preview/diagnostics.js";
-   ${compiler.code}
+   ${channelCode ? '' : compiler.code}
    const report = installDiagnostics();
-   start({debug:${debug},bind:${bind},components:${components.code},libraries:${libraries.code}}).catch(report);`;
+   start(${channelCode ? '_channel(inspectionView(),prepareCall)' : app}).catch(report);`;
+  const inlineMap = channelCode ? undefined : sourceMap;
   const bundle = await build({
     absWorkingDir: src ?? process.cwd(),
-    stdin: { contents: sourceMap ? sourceMap.entry(entry) : entry, resolveDir: src ?? process.cwd() },
-    sourcemap: sourceMap ? 'linked' : false,
+    stdin: { contents: inlineMap?.entry(entry) ?? entry, resolveDir: src ?? process.cwd() },
+    sourcemap: inlineMap ? 'linked' : false,
     sourcesContent: false,
     // Package assets come from the channel. There is no Vite project asset glob here.
-    banner: js ? undefined : { js: 'import.meta.glob=()=>({});' },
+    banner: js ? undefined : { js: (channelCode?.code ?? '') + 'import.meta.glob=()=>({});' },
+    footer: channelCode ? { js: '//# sourceMappingURL=app.js.map' } : undefined,
     write: false,
     outfile: 'app.js',
     bundle: true,
@@ -180,9 +192,9 @@ ${css ? '<link rel="stylesheet" href="/app.css">' : ''}
     ['/app.js', ['text/javascript', code.contents]],
   ]);
   if (css) routes.set('/app.css', ['text/css', css.contents]);
-  const map = bundle.outputFiles.find(file => file.path.endsWith('app.js.map'));
+  const map = channelCode?.map ?? bundle.outputFiles.find(file => file.path.endsWith('app.js.map'))?.text;
   const localMap =
-    sourceMap && map ? await sourceMap.bundle(map.text, files, staged?.workspace, project?.maps) : undefined;
+    sourceMap && map ? await sourceMap.bundle(map, files, staged?.workspace, project?.maps) : undefined;
   if (localMap) routes.set('/app.js.map', ['application/json', localMap]);
   const originals = new Set(sourceMap?.scopes.keys());
   routes.set('/assets.zip', ['application/zip', pack(originals, staged?.workspace)]);

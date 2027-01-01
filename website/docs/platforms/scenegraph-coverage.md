@@ -138,8 +138,13 @@ A BrightScript `STOP` pauses execution when the debugger is attached.
 With the debugger closed, execution continues. If stepping shows generated
 helpers, enable automatic ignore listing in DevTools settings. To inspect
 those frames intentionally, select **Show ignore-listed frames** in
-**Call Stack**. Watches evaluate JavaScript. Use the local spelling shown
-in **Scope** for type suffixes and reserved JavaScript names.
+**Call Stack**.
+
+In a debug build, arguments and locals such as `scale` and `layout` keep
+their names even when the preview uses helpers with the same names.
+Check **Scope** in Edge or **Variables** in VS Code for the current frame.
+Watches evaluate JavaScript and spelling matters. Use the displayed name
+for a type suffix, a reserved word or a generated binding such as `R`.
 
 ### Generated BrightScript
 
