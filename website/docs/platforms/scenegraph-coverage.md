@@ -550,6 +550,43 @@ differ in the timing or presence of individual item and row focus callbacks.
 The RowList checks stop before ZoomRowList. These totals exclude exact
 frame timing and glyph shapes.
 
+### ZoomRowList and TimeGrid
+
+The [specialized grid checks](./contribute-scenegraph.md#check-a-zooming-row-or-program-guide)
+use the same four original packages in Edge and on an Ultra 4850X running
+Roku OS 16.0.4 at 1920 × 1080. The comparison preview runs brs-engine 2.7.4
+with brs-scenegraph 0.7.4.
+
+| FHD observation | Hosanna | brs-engine |
+| --- | ---: | ---: |
+| ZoomRowList default cases with all three row rectangles correct | 46/46 | 0/46 |
+| Empty-row focus destinations | 5/5 | 5/5 |
+| Row layouts with matching focus state | 44/44 | 44/44 |
+| Ordered row focus callbacks in those layouts | 69/69 | 69/69 |
+| Captures with matching focus outline | 9/9 | 9/9 |
+| Captures with every visible tile in place | 9/9 | 4/9 |
+| TimeGrid channel and program index pairs | 26/26 | 11/26 |
+| TimeGrid ordered callback groups | 26/26 | 3/26 |
+| TimeGrid selected channel and program | 6/6 | 3/6 |
+| TimeGrid highlight rectangles | 26/26 | 0/26 |
+
+ZoomRowList can land on an empty row at column zero. A jump to column
+one first reports the remembered column. Hosanna emitted all seven
+`rowItemFocused` callbacks. The comparison preview skipped the two
+intermediate callbacks. A negative clip can reveal earlier rows on a
+long list. In the five-row case the Ultra kept them hidden.
+
+TimeGrid measures its channel slots from `itemSize`. A program can remain
+focused when Right reveals its trailing half-hour. With `fillProgramGaps`
+enabled, selecting an empty part of the guide returned program index
+`-1` on channel 2.
+
+The rectangle checks use exact reported row bounds and a two-pixel
+tolerance on captured highlight and tile edges. The 44 layout states
+stop before content replacement. These counts exclude the clock, glyph
+shapes, exact animation timing, internal row ancestry and edits from
+inside an observer. Check those separately on a device.
+
 ### Outside this replay
 
 Of the 132 probe directories, 85 have both device and engine traces,
@@ -676,13 +713,13 @@ memory, media playback and services on Roku. No row promises complete API covera
 | TargetSet | Tested | Shared rectangle arrays, focus index and live layout updates. |
 | Task | Partial | Cooperative waits, render callbacks, port delivery and restart. No independent worker thread. |
 | TextEditBox | Partial | Text and hint display. No voice input. |
-| TimeGrid | Missing | No ZIP binding. |
+| TimeGrid | Partial | Fixed-focus channel wrap, program movement, gaps, time scrolling and selection. Custom channel renderers, alternate focus styles and live schedule updates remain unverified. |
 | Timer | Tested | Repeat, observer notification and stop. |
 | TrickPlayBar | Missing | No ZIP binding. Additional catalog entry. |
 | Vector2DFieldInterpolator | Tested | Position changes in AnimationV2DExample. |
 | Video | Missing | Browser bridge class exists. ZIP binding needed. |
 | VoiceTextEditBox | Missing | Browser bridge class exists. ZIP binding needed. |
-| ZoomRowList | Partial | Basic row and slot rectangles under ItemScrollerBase. Zoom effects and advanced navigation remain open. |
+| ZoomRowList | Partial | Row zoom, custom items and decorations, empty rows, clipping, jumps and remembered columns. Exact easing, long holds and edits in observer callbacks remain open. |
 
 ## How to check a change
 

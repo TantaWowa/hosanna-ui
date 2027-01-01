@@ -6,7 +6,7 @@ import { WebSGGridLayout, perRow, type Pair } from './WebSGGridLayout';
 import { GridHold, WebSGGridMotion, type GridFrame, weight, wrapIndex } from './WebSGGridMotion';
 import type { WebSGLabel } from './WebSGLabel';
 
-export type CollectionKind = 'rowlist' | 'zoomrowlist' | 'labellist' | 'markuplist' | 'markupgrid' | 'postergrid';
+export type CollectionKind = 'rowlist' | 'labellist' | 'markuplist' | 'markupgrid' | 'postergrid';
 export interface CollectionCell {
   view: WebSGGroup;
   progress?(percent: number, rowPercent: number): void;
@@ -61,14 +61,6 @@ export class WebSGCollection extends WebSGGroup {
   @sgField itemSelected = -1;
   @sgField rowItemFocused: Pair | [] = [];
   @sgField rowItemSelected: Pair = [-1, -1];
-
-  // ZoomRowList is an ItemScrollerBase, but uses the same slot arithmetic.
-  @sgField rowWidth = 0;
-  @sgField rowHeight: number[] = [];
-  @sgField rowItemHeight: number[] = [];
-  @sgField rowItemAspectRatio: number[] = [];
-  @sgField spacingAfterRowItem: number[] = [];
-  @sgField spacingAfterRow = 0;
 
   private rows: CollectionRow[] = [];
   private columns: number[] = [];
@@ -126,17 +118,12 @@ export class WebSGCollection extends WebSGGroup {
       this.vertFocusAnimationStyle = 'fixedfocus';
       this.currFocusColumn = -1;
     }
-    if (kind === 'zoomrowlist') {
-      this.focusable = false;
-      this.rowFocusAnimationStyle = 'fixedfocuswrap';
-    }
     this.layout = new WebSGGridLayout(this, []);
   }
 
   override get _subType(): string {
     return {
       rowlist: 'RowList',
-      zoomrowlist: 'ZoomRowList',
       markuplist: 'MarkupList',
       labellist: 'LabelList',
       markupgrid: 'MarkupGrid',
@@ -144,7 +131,7 @@ export class WebSGCollection extends WebSGGroup {
     }[this.kind];
   }
   get isRowList() {
-    return this.kind === 'rowlist' || this.kind === 'zoomrowlist';
+    return this.kind === 'rowlist';
   }
   get customCells() {
     return (
@@ -361,7 +348,7 @@ export class WebSGCollection extends WebSGGroup {
     const from = { ...(queued?.to ?? this.frame ?? this.cursor) };
     const vertical = prior !== row;
     const rowChange = this.isRowList && vertical;
-    const instant = (this.skipFocusAnimations && (!this.isRowList || vertical)) || this.layout.zoom;
+    const instant = this.skipFocusAnimations && (!this.isRowList || vertical);
     const now = repeat?.start ?? performance.now();
     const start = queued?.nextStep(now) ?? now;
     const opening = !previous;
@@ -411,7 +398,7 @@ export class WebSGCollection extends WebSGGroup {
       if (this.motion !== motion) return;
       this.settle();
       this.directions(horiz, vert);
-      if (this.isRowList && vertical && this.isFocused && !this.layout.zoom) this.rowItemFocused = [row, column];
+      if (this.isRowList && vertical && this.isFocused) this.rowItemFocused = [row, column];
       this.directions('none', 'none');
       return;
     }
@@ -584,7 +571,7 @@ export class WebSGCollection extends WebSGGroup {
       if (!(col >= 0)) return false;
       const selected = this.isRowList ? this.current : this.itemFocused;
       if (this.isRowList) this.rowItemSelected = [selected, col];
-      if (this.kind !== 'zoomrowlist') this.itemSelected = selected;
+      this.itemSelected = selected;
       return true;
     }
     if (this.held?.key === key) return true;
@@ -600,11 +587,8 @@ export class WebSGCollection extends WebSGGroup {
   }
 
   private rowTop(row: number) {
-    const { tops, zoom } = this.layout;
-    const wrap =
-      (zoom || (this.isList && this.wrapRows)) && row < this.first
-        ? tops[this.rows.length] + (this.isList ? this.wrapDividerHeight : 0)
-        : 0;
+    const { tops } = this.layout;
+    const wrap = this.isList && this.wrapRows && row < this.first ? tops[this.rows.length] + this.wrapDividerHeight : 0;
     return tops[row] - tops[this.first] + wrap + this.layout.heading(this.first);
   }
 
@@ -619,11 +603,10 @@ export class WebSGCollection extends WebSGGroup {
     const row = focus ? this.current : this.isRowList ? index : Math.floor(index / this.numColumns);
     if (!this.rows[row]) return { x: 0, y: 0, width: 0, height: 0 };
     if (!focus && this.isRowList && !match?.[2]) {
-      const x = this.layout.zoom ? 0 : this.cellRect(this.current, this.columns[this.current]).x;
+      const x = this.cellRect(this.current, this.columns[this.current]).x;
       return { x, y: this.rowTop(row), width: this.layout.width, height: this.layout.rowHeight(row) };
     }
     const column = focus ? this.columns[row] : this.isRowList ? Number(match?.[2]) : index % this.numColumns;
-    if (focus && this.layout.zoom) return this.layout.cell(row, column, 0, this.rowTop(row));
     return this.cellRect(row, column);
   }
 

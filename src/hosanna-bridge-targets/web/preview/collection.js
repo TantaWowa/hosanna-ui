@@ -17,12 +17,6 @@ export const collectionFields = [
   'columnSpacings',
   'variableWidthItems',
   'focusXOffset',
-  'rowWidth',
-  'rowHeight',
-  'rowItemHeight',
-  'rowItemAspectRatio',
-  'spacingAfterRowItem',
-  'spacingAfterRow',
   'rowLabelOffset',
   'showRowLabel',
   'showRowCounter',
@@ -51,19 +45,9 @@ export function collectionField(field, value) {
   if (['showRowLabel', 'showRowCounter', 'variableWidthItems'].includes(field) && typeof value === 'boolean')
     return [value];
   if (
-    [
-      'focusXOffset',
-      'focusRow',
-      'focusColumn',
-      'rowHeights',
-      'columnWidths',
-      'rowSpacings',
-      'columnSpacings',
-      'rowHeight',
-      'rowItemHeight',
-      'rowItemAspectRatio',
-      'spacingAfterRowItem',
-    ].includes(field) &&
+    ['focusXOffset', 'focusRow', 'focusColumn', 'rowHeights', 'columnWidths', 'rowSpacings', 'columnSpacings'].includes(
+      field
+    ) &&
     typeof value === 'number'
   )
     return [value];
@@ -366,7 +350,7 @@ export function bindCollection(state, value, { node, nodes, cleanup, dispose, fo
     content?.observers.unobserveField('change', changed);
   });
   refresh();
-  if (content && view.kind !== 'zoomrowlist') {
+  if (content) {
     // Content exposes the initial position after the script turn even if
     // the observer was installed immediately after assigning content.
     queueMicrotask(() => {

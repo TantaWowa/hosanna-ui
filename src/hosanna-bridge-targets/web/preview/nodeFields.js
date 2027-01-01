@@ -50,6 +50,8 @@ const contentMetadata = new Set([
   'streamformat',
   'contenttype',
   'length',
+  'playstart',
+  'playduration',
 ]);
 const always = new Set(['change', 'fire', 'selected', 'itemselected', 'buttonselected', 'wasclosed']);
 const lower = name => name.toLowerCase();
@@ -66,7 +68,7 @@ export function nodeFields(state, target, create, afterWrite) {
   };
   function touch(key) {
     if (metadata && !Object.hasOwn(target, key) && contentMetadata.has(key)) {
-      add(key, ['length', 'contenttype'].includes(key) ? 'integer' : 'string');
+      add(key, ['length', 'contenttype', 'playstart', 'playduration'].includes(key) ? 'integer' : 'string');
     }
     return isField(key);
   }
