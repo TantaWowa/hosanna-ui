@@ -4,6 +4,7 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { zipSync } from 'fflate';
 import { PROBE_ROOT, readCatalog, REVISION } from './catalog.mjs';
+import { focusCases } from './focus-cases.mjs';
 import { gridInput, gridRect, validGridTrace } from './grid-rect.mjs';
 
 export const engineVersion = '2.7.4';
@@ -124,10 +125,17 @@ export function prepareCloneProbe(checkout) {
 }
 
 export function prepareProbe(checkout, id, catalog) {
-  const plan = cases.get(id);
+  return prepare(checkout, id, catalog, cases.get(id));
+}
+
+export function prepareFocusProbe(checkout, id, catalog) {
+  return prepare(checkout, id, catalog, focusCases.get(id));
+}
+
+function prepare(checkout, id, catalog, plan) {
   if (!plan) throw new Error('Inventory only. Select a reviewed probe.');
   catalog ??= readCatalog(checkout);
-  const entry = catalog.probes.find(p => p.id === catalogId(id));
+  const entry = catalog.probes.find(p => p.id === (plan.catalogId ?? id));
   const blob = path => readBlob(checkout, path);
   const references = {};
   for (const source of ['device', 'engine']) {

@@ -1,5 +1,4 @@
 import { aa } from './values.js';
-import { WebSGPanel, WebSGPanelSet } from '../sg/WebSGPanel';
 
 // Each script handle and its view resolve to one record. A move is a
 // synchronous removal, then an insertion into the remaining children.
@@ -11,14 +10,16 @@ export function nodeChildren(state, nodes, create, focus) {
     state.top.change = aa({ operation, index1, index2 });
   };
   function detach(record) {
-    if (focus.contains(record)) focus.set(record, false);
+    focus.release(record);
     view.removeChild(record.view);
+    if (state.addPanel) view.removePanel(record.view);
     record.parent = undefined;
   }
   function remove(index, length = 1) {
     if (index < 0 || index >= count() || length < 1) return false;
     const n = Math.min(length, count() - index);
     for (let i = 0; i < n; i++) detach(child(index));
+    if (state.addPanel) view.arrange();
     change('remove', index, index + n - 1);
     return true;
   }
@@ -43,18 +44,8 @@ export function nodeChildren(state, nodes, create, focus) {
     view.insertChild(record.view, index - shift);
     if (prior >= 0) other.children.splice(prior + Number(other === view && prior >= index), 0, record.view);
     record.parent = state;
+    focus.mounted(record);
     state.addPanel?.(record);
-  }
-  function replacePanel(record, index) {
-    if (!(record.view instanceof WebSGPanel)) return false;
-    const previous = child(index);
-    const existing = view.children.indexOf(record.view);
-    if (index !== count() - 1 || previous === record || (existing >= 0 && existing < index - 2)) return true;
-    detach(previous);
-    insert(record, index);
-    // The PanelSet's change indices include its two internal slots.
-    change('set', index + 2);
-    return true;
   }
   function place(list, start, replace = false) {
     if (replace && start < 0) return true;
@@ -71,7 +62,7 @@ export function nodeChildren(state, nodes, create, focus) {
         return false;
       }
       const index = start === undefined ? count() : start + i;
-      if (replace && view instanceof WebSGPanelSet) return replacePanel(record, index);
+      if (replace && state.replacePanel) return state.replacePanel(record, index, detach, insert);
       if (record.parent || (index >= 0 && index < count())) flush();
       const inRange = index < count();
       record.parent?.removeChild(record.top);
@@ -106,6 +97,7 @@ export function nodeChildren(state, nodes, create, focus) {
     getchild: index => child(index)?.top,
     getchildren: (n, index = 0) => view.getChildren(n, index).map(item => nodes.get(item)?.top),
     getparent: () => state.parent?.top,
+    reparent: parent => nodes.get(parent)?.top.appendchild(state.top) ?? false,
     getscene() {
       for (let owner = state; owner; owner = owner.parent) if (owner.isScene) return owner.top;
     },

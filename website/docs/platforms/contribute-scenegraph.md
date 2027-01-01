@@ -70,6 +70,23 @@ Expect the page 1 event and six matching bars in each preview. Replace
 `observer-dispatch-mutation-probe` to check callbacks. The command exits
 zero only when every selected comparison passes.
 
+### Check focus during input
+
+Use the same checkout and module directory. These tests create disposable
+Edge sessions and run the reviewed packages offline.
+
+```bash
+BRS_ENGINE_CHECKOUT="$reference" BRS_ENGINE_MODULES="$engine_modules" \
+  node --test "$suite/inputs.node-test.mjs" "$suite/focus.node-test.mjs"
+```
+
+The input check sends launch arguments and a sequence of keys to both
+previews. The focus tests compare Hosanna with recorded Roku events,
+including nested callbacks, a modal dialog and mid-slide reversals.
+To reproduce a failure, inspect the launch mode and key offsets in
+`test/brs-preview/conformance/focus-cases.mjs`. Check the live
+`focusedChild` links and the next key recipient separately.
+
 ### Read the first difference
 
 Open `$out/sg-replay-*/report.json`. Check the revision, keys, scene size
@@ -88,7 +105,8 @@ its own `baseline` on all 13 focus records and differed from Roku on line 6.
 
 1. **Events.** Keep callbacks in order, including duplicates and their
    field values. Replay ignores only the space before page number 1 and
-   the observer boot model and OS.
+   the observer and subtype boot model and OS. The panel tests also
+   separate run IDs and frame timing from ordered events.
 2. **Layout.** Match the scene size and coordinate space. Compare rectangles
    at the same animation progress and again at rest. For a worked example,
    see `test/brs-preview/conformance/arraygrid.md` and the

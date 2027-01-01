@@ -93,3 +93,47 @@
     transform: rotate(360deg);
   }
 }
+
+.hs-arrow-left::after,
+.hs-arrow-right::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 3px;
+  width: 20px;
+  height: 38px;
+  background: #e3e3e3;
+  clip-path: polygon(0 50%, 82% 0, 100% 8%, 31% 50%, 100% 92%, 82% 100%);
+}
+
+.hs-arrow-right::after {
+  left: 22px;
+  transform: scaleX(-1);
+}
+
+/* ListPanel's implicit HD list has a fixed focus slot. */
+.hs-panel-wrap {
+  position: relative;
+}
+
+.hs-panel-wrap::after {
+  content: '';
+  position: absolute;
+  inset: -12px 16px auto;
+  border-top: 1px solid #ffffff70;
+}
+
+.hs-panel-list > [data-focused='true'] {
+  position: relative;
+  z-index: 1;
+}
+
+.hs-panel-list > [data-focused='true']::before {
+  content: '';
+  position: absolute;
+  inset: -1px 3px -5px;
+  z-index: -1;
+  background: linear-gradient(#e2e2e2, #c6c6c6);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px #888;
+}

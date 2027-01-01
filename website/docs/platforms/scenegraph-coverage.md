@@ -135,44 +135,79 @@ Resizing the browser scales the stage and preserves scene coordinates.
 
 ## Roku comparisons
 
-The first [shared replay](./contribute-scenegraph.md#replay-a-probe) ran on
-January 1, 2027, in Microsoft Edge. It compared Hosanna `edbd7f9` and
-brs-engine 2.7.4 with brs-scenegraph 0.7.4 against
-[Lv Cabral's recorded Roku results](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes).
-Both previews used the same ZIP from revision `1871042` with no key presses.
+The [shared checks](./contribute-scenegraph.md#replay-a-probe) ran on
+January 1, 2027 in Microsoft Edge with Hosanna and brs-engine 2.7.4
+plus brs-scenegraph 0.7.4. Both previews used the same unchanged packages
+from [Lv Cabral’s probes](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes).
+The recorded device behavior takes precedence when the two previews disagree.
 
 ### Tested at launch
 
-Each fraction shows how many checks matched the Roku Express 4K+.
-The first three rows compare log entries in order, including the end
-marker. The last row compares the pixel bounds of six blue bars on page 1.
+The fractions count ordered log entries matching Roku, except for the last
+row, which measures six blue bars on page 1. The scene size describes the
+browser run. The recorded resolution is unknown for the observer, subtype,
+child and field checks. Most traces came from an Express 4K+. The subtype
+trace came from a 3930X.
 
-| Probe | Hosanna | brs-engine |
-| --- | ---: | ---: |
-| [Focus return](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/setfocus-return-probe) | 3/13 | 12/13 |
-| [Focus chain](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/focus-flag-probe) | 1/20 | 11/20 |
-| [Observer changes](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/observer-dispatch-mutation-probe) | Unsupported | 16/16 |
-| [Text markers](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/text-fitting-probe) | 6/6 | 6/6 |
+| Probe | Scene | Roku OS | Hosanna | brs-engine |
+| --- | --- | --- | ---: | ---: |
+| [Focus return](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/setfocus-return-probe) | HD | 16.0 | 13/13 | 12/13 |
+| [Focus chain](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/focus-flag-probe) | HD | 16.0 | 20/20 | 11/20 |
+| [Observer changes](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/observer-dispatch-mutation-probe) | HD | 16.1 | 16/16 | 16/16 |
+| [Node ancestry](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/group-subtype-hierarchy-probe) | FHD | 16.0 | 58/58 | 37/58 |
+| [Child operations](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/move-child-probe) | FHD | 16.1 | 279/279 | 269/279 |
+| [Field conversions](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/field-coercion-probe) | HD | 16.1.4 | 2,339/2,400 | 2,158/2,400 |
+| [Text markers](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/text-fitting-probe) | FHD | 16.1.4 | 6/6 | 6/6 |
 
-- **Focus, HD, OS 16.0.** In case A the leaf gained focus on all three
-  systems. Hosanna returned `true` where Roku returned `false`. In F,
-  brs-engine kept focus on the group where Roku focused the button.
-  In the chain test, Hosanna missed the overlay's link to itself on line 1.
-  The engine cleared two links during the nested request on line 2.
-- **Observers, OS 16.1.** Hosanna stopped at `GetOSVersion()` before any
-  observer ran. The comparison ignores the boot model and OS values.
-  Both previews used HD. The recorded device resolution is unknown.
-- **Text, FHD, OS 16.1.4.** Both previews matched the page event and all
-  six bars with zero pixels of error. The text still cut off at different
-  characters.
+- In focus case F, Roku and Hosanna focused the selected button. The
+  reference engine focused the group. A `setFocus` return value alone
+  cannot tell you which node receives the next key.
+- The observer and subtype checks ignore the model and OS in the boot line.
+  The [clone check](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/clone-basetype-probe) separately verifies
+  66 values against the published results for cases D0 through D6.
+- The 61 differing field records in Hosanna cover 36 large-number strings,
+  eight long integer conversions and 17 bitmap size strings or dimensions.
+  The poster status changes and fallback rectangles matched.
+- Both previews matched the six text markers with zero pixels of error.
+  Text still cut off at different characters.
+
+### Focus and panel movement
+
+The HD previews ran the [nested focus](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/nested-forward-focus-probe)
+and [detached focus](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/detached-focus-adoption-probe) packages
+with the same inputs. Hosanna matched all 47 gallery events and 10 link
+checks on OS 16.0, and all 141 adoption events on OS 16.1.4. A detached
+list can gain a link to itself before it receives keys. After mounting and
+receiving content, it can take focus behind a dialog. Dismissing the
+dialog lets the list handle the next key.
+
+- The [panel handoff check](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/panelset-bounce-focus-probe) covers
+  five callbacks on a Streaming Stick+ running OS 16.0.4. All 194 Hosanna
+  events matched after removing the run identifier and model name.
+  The Roku traces for this and nested focus omit the recorded resolution.
+- The [slide check](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/panelset-slide-probe) uses an HD Express 4K+
+  trace from OS 16.0. Hosanna matched 221 ordered events and 22 layout
+  checkpoints. The test also compares 16 completed sliding intervals.
+  The first incoming panel can start farther offscreen on Roku. Frame
+  counts and intermediate coordinates vary. With a three-panel stack
+  and `slideDuration = 0`, both Roku and Hosanna retain the outgoing
+  child and leave `slidingStatus` true. Use a positive duration to let
+  the transition finish.
+- Try **SlidingPanels**, **PanelSetExample** and **OverhangPanelSetSceneExample**
+  with [offline responses](#provide-offline-responses). Check the first
+  description, then press Down, Right, Down, Left and Up. The grid should
+  receive the middle Down. Left should restore the second list row. In
+  **ListPanelExample**, the Ultra and Hosanna kept the highlight's inner
+  fill at x 109, y 161, width 512 and height 52 in HD coordinates through
+  Down, Down and Up. Fonts, highlight artwork and grid scrolling still differ.
 
 ### Outside this replay
 
-Of the 132 directories in the probe catalog, 85 have both device and engine
-traces, four have only device traces, eight have only engine traces and 35
-have neither. A pair may cover different inputs. This run left **128
-directories untested**, along with glyph shapes, wrapping and pages 2 and
-3 of the text test.
+Of the 132 probe directories, 85 have both device and engine traces,
+four have only device traces, eight have only engine traces and 35 have
+neither. A pair may cover different inputs. The checks above cover only
+the listed cases. They exclude glyph shapes, wrapping and pages 2 and 3
+of the text test.
 
 Check movement separately. In the
 [recorded RowList experiment](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/rowlist-motion-rect-probe),
@@ -206,7 +241,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | BifDisplay | Missing | No ZIP binding. Additional catalog entry. |
 | BusySpinner | Tested | Poster rotation and visibility after image load. |
 | Button | Tested | Initial focus, arrow movement and selection. |
-| ButtonGroup | Tested | Initial focus, arrow movement and selection. |
+| ButtonGroup | Tested | The selected button has its own `focusedChild` link. Up and Down move it. |
 | ChannelStore | Missing | Browser bridge class exists. ZIP binding needed. |
 | CheckList | Tested | Check toggles and single selection. |
 | ColorFieldInterpolator | Tested | Color changes and return to the initial color. |
@@ -224,7 +259,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | FloatArrayFieldInterpolator | Missing | No ZIP binding. |
 | FloatFieldInterpolator | Tested | Poster opacity in PosterAnimation. |
 | Font | Partial | System font values on labels. No standalone font node. |
-| GridPanel | Partial | Grid placement, initial focus and panel navigation. Header layout is approximate. |
+| GridPanel | Partial | Grid keys stay in the panel until the grid yields. Header layout is approximate. |
 | Group | Tested | Nested transforms, opacity and custom XML children. |
 | InfoPane | Missing | No ZIP binding. Additional catalog entry. |
 | Keyboard | Partial | Shared keyboard layout. No device preferences. |
@@ -233,18 +268,18 @@ memory, media playback and services on Roku. No row promises complete API covera
 | LabelBase | Base | Basic text via Label. |
 | LabelList | Tested | Focus and selection on short lists. |
 | LayoutGroup | Partial | Initial placement and item layout. No general live reflow. |
-| ListPanel | Partial | List focus can request a new detail panel. Advanced transitions remain open. |
+| ListPanel | Partial | Initial detail requests, fixed list focus and return from a grid. Highlight artwork differs. |
 | MarkupGrid | Partial | Custom items and focus endpoints. No item recycling. |
 | MarkupList | Partial | Custom items and focus endpoints. No item recycling. |
 | MaskGroup | Partial | Package alpha masks, scaled edges and animated offsets. External mask images remain open. |
 | MiniKeyboard | Partial | Shared keyboard layout. No device preferences. |
 | MonospaceLabel | Missing | Browser bridge class exists. ZIP binding needed. Additional catalog entry. |
 | MultiStyleLabel | Partial | Inline styles, colors, sizes and packaged fonts. Complex markup and truncation remain open. |
-| Node | Base | Selected field observers, lookup and child operations. |
+| Node | Base | Field observers, child moves, cloning and focus links. Some numeric conversions differ. |
 | Overhang | Partial | Title, options and clock. Uses text for branding. |
-| OverhangPanelSetScene | Partial | Creates the header and panel set and routes initial focus. |
+| OverhangPanelSetScene | Partial | Header updates, initial detail and focus return. Browser clock styling differs. |
 | Panel | Partial | HD sizes, left position, full-screen takeover and child focus. |
-| PanelSet | Partial | Two visible slots, detail replacement and Back navigation. Complex stacks remain open. |
+| PanelSet | Partial | Two slots, stacked panels, mid-slide reversals, replacement and removal. See the zero-duration behavior above. |
 | ParallelAnimation | Tested | Ordered and simultaneous child timelines. |
 | ParentalControlPinPad | Missing | No ZIP binding. Additional catalog entry. |
 | PinDialog | Partial | Opening, input and dismissal. No arbitrary button layouts. |
@@ -265,7 +300,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | SoundEffect | Missing | Browser bridge class exists. ZIP binding needed. |
 | StandardDialog | Missing | No ZIP binding. |
 | StandardKeyboardDialog | Missing | Browser bridge class exists. ZIP binding needed. |
-| StandardMessageDialog | Missing | Browser bridge class exists. ZIP binding needed. |
+| StandardMessageDialog | Partial | Modal key capture and dismissal. Standard button layout and actions remain open. |
 | StandardPinPadDialog | Missing | No ZIP binding. |
 | StandardProgressDialog | Missing | No ZIP binding. |
 | StdDlgActionCardItem | Missing | No ZIP binding. |

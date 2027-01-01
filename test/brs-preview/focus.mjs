@@ -1,0 +1,173 @@
+import { strict as assert } from 'node:assert';
+
+export async function checkFocus(sceneCheck) {
+  await sceneCheck(
+    'dialog-transfer',
+    '<ButtonGroup id="actions"/><LabelList id="menu"/>',
+    `sub init()
+      m.actions = m.top.findNode("actions")
+      m.actions.buttons = ["First", "Second"]
+      m.actions.setFocus(true)
+      m.first = m.actions.focusedChild
+      m.menu = m.top.findNode("menu")
+      model = createObject("roSGNode", "ContentNode")
+      for each name in ["One", "Two"]
+        item = model.createChild("ContentNode")
+        item.title = name
+      end for
+      m.menu.content = model
+    end sub
+    function onKeyEvent(key, press)
+      if key = "back" then throw "modal key escaped"
+      if press and key = "play"
+        if m.first.hasFocus() or m.actions.focusedChild.text <> "Second" then throw "stale button"
+        m.popup = createObject("roSGNode", "StandardMessageDialog")
+        m.popup.title = "First notice"
+        m.popup.buttons = ["OK"]
+        m.popup.observeField("wasClosed", "replace")
+        m.top.dialog = m.popup
+        m.menu.setFocus(true)
+        if not m.popup.isInFocusChain() or not m.menu.hasFocus() then throw "missing chain"
+      end if
+      return true
+    end function
+    sub replace()
+      if m.popup.isInFocusChain() or not m.menu.hasFocus() then throw "lost menu"
+      nextPopup = createObject("roSGNode", "Dialog")
+      nextPopup.title = "Second notice"
+      m.top.dialog = nextPopup
+    end sub`,
+    async page => {
+      const focused = page.locator('[data-focused=true]');
+      await page.getByText('First').waitFor();
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await focused.innerText(), 'Second');
+      await page.keyboard.press('Space');
+      for (const name of ['First notice', 'Second notice']) {
+        await page.getByRole('dialog', { name }).waitFor();
+        await page.keyboard.press('ArrowDown');
+        assert.equal(await focused.innerText(), 'One');
+        await page.keyboard.press('Escape');
+      }
+      assert.equal(await page.getByRole('dialog').count(), 0);
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await focused.innerText(), 'Two');
+    }
+  );
+
+  await sceneCheck(
+    'panel-geometry-and-routing',
+    `<PanelSet id="panels">
+       <ListPanel id="master" panelSize="medium"><LabelList id="menu" role="list"/></ListPanel>
+       <GridPanel id="detail"><PosterGrid role="grid" id="grid" numColumns="2" itemSize="[110,60]"/></GridPanel>
+     </PanelSet>
+     <ListPanel panelSize="wide"><LabelList id="custom" role="list" itemSize="[310,63]" focusRow="1"/></ListPanel>`,
+    `sub init()
+      m.master = m.top.findNode("master")
+      m.grid = m.top.findNode("grid")
+      model = createObject("roSGNode", "ContentNode")
+      for each name in ["One", "Two", "Three", "Four"]
+        item = model.createChild("ContentNode")
+        item.title = name
+      end for
+      m.grid.content = model
+      m.grid.observeField("itemFocused", "moved")
+      m.master.list.content = model
+      m.custom = m.top.findNode("custom")
+      m.custom.content = model
+      m.custom.observeField("itemSelected", "standalone")
+      m.master.setFocus(true)
+    end sub
+    sub standalone()
+      print "custom ok"
+    end sub
+    sub moved(event)
+      print "grid " + event.getData().toStr()
+    end sub
+    function onKeyEvent(key, press)
+      if press and key = "play" then m.master.panelSize = "wide"
+      if press and key = "options" then m.custom.setFocus(true)
+      return true
+    end function`,
+    async (page, logs) => {
+      const slot = page.locator('#menu > [data-focused=true]');
+      await slot.waitFor();
+      assert.deepEqual(await slot.boundingBox(), { x: 105, y: 161, width: 520, height: 48 });
+      const custom = page.locator('#custom > div').first();
+      assert.equal(await custom.innerText(), 'Four');
+      assert.equal((await custom.boundingBox()).width, 310);
+      assert.equal((await custom.boundingBox()).height, 63);
+      await page.keyboard.press('ArrowDown');
+      assert.equal((await slot.boundingBox()).y, 161);
+      for (const key of ['ArrowRight', 'ArrowRight', 'ArrowLeft']) await page.keyboard.press(key);
+      assert.equal(await slot.count(), 0);
+      assert.deepEqual(logs.filter(line => line.startsWith('grid ')).slice(-2), ['grid 1', 'grid 0']);
+      await page.keyboard.press('ArrowLeft');
+      assert.equal(await slot.innerText(), 'Two');
+      await page.keyboard.press('Space');
+      assert.equal((await slot.boundingBox()).width, 645);
+      await page.keyboard.press('*');
+      await page.keyboard.press('Enter');
+      assert.ok(logs.includes('custom ok'));
+    }
+  );
+
+  await sceneCheck(
+    'panel-reversal-and-replacement',
+    '<PanelSet id="stack"><Panel id="a"/><Panel id="b" panelSize="wide"/></PanelSet>',
+    `sub init()
+      m.stack = m.top.findNode("stack")
+      m.first = m.top.findNode("a")
+      m.second = m.top.findNode("b")
+      m.second.observeField("focusedChild", "appendDetail")
+      m.first.setFocus(true)
+    end sub
+    sub appendDetail()
+      if m.second.hasFocus() and m.third = invalid
+        m.third = createObject("roSGNode", "Panel")
+        m.third.id = "c"
+        m.stack.appendChild(m.third)
+      end if
+    end sub
+    function onKeyEvent(key, press)
+      if press and key = "play"
+        if m.stack.numPanels = 3
+          x = m.third.translation[0]
+          if x <= 797 or x >= 1280 then throw "no intermediate motion"
+          if x <> m.third.boundingRect().x then throw "stale bounds"
+        end if
+        print "stack " + m.stack.numPanels.toStr() + "/" + m.stack.getChildCount().toStr() + " " + m.stack.slidingStatus.toStr()
+      else if press and key = "OK"
+        if m.third.getParent() <> invalid then throw "trailing child retained"
+        if not m.second.hasFocus() then throw "expected active B"
+        fresh = createObject("roSGNode", "Panel")
+        fresh.id = "replacement"
+        if not m.stack.replaceChild(fresh, 1) then throw "replace"
+        if m.second.isInFocusChain() or m.second.getParent() <> invalid then throw "stale child"
+        if not m.stack.focusedChild.isSameNode(fresh) or not fresh.hasFocus() then throw "lost replacement"
+        if fresh.translation[0] <> 532 then throw "wrong slot"
+        print "replaced"
+      end if
+      return true
+    end function`,
+    async (page, logs) => {
+      await page.clock.runFor(800);
+      await page.keyboard.press('ArrowRight');
+      await page.clock.runFor(225);
+      await page.keyboard.press('Space');
+      await page.keyboard.press('ArrowLeft');
+      await page.keyboard.press('Space');
+      await page.clock.runFor(800);
+      await page.keyboard.press('Space');
+      assert.deepEqual(
+        logs.filter(line => line.startsWith('stack ')),
+        ['stack 3/5 true', 'stack 2/5 true', 'stack 2/4 false']
+      );
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('Enter');
+      assert.equal(await page.locator('#b').count(), 0);
+      assert.ok(logs.includes('replaced'));
+    },
+    { controlClock: true }
+  );
+}
