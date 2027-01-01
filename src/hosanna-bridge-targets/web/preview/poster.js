@@ -1,6 +1,6 @@
 // Script URIs remain package paths. Only locally resolved blobs reach the
 // browser, even for fallback images and missing external resources.
-export function bindPoster(state, bytes, bitmap, cleanup) {
+export function bindPoster(state, bytes, bitmap, cleanup, pixelScale) {
   const { top, view, observers } = state;
   let uri = '',
     failed = '',
@@ -40,8 +40,9 @@ export function bindPoster(state, bytes, bitmap, cleanup) {
     else fail();
   }
   Object.defineProperties(top, {
-    bitmapwidth: { get: () => (view.loadStatus === 'ready' ? view.bitmapWidth : 0) },
-    bitmapheight: { get: () => (view.loadStatus === 'ready' ? view.bitmapHeight : 0) },
+    // The bitmap is measured in display pixels. BrightScript reads scene units.
+    bitmapwidth: { get: () => (view.loadStatus === 'ready' ? view.bitmapWidth * pixelScale : 0) },
+    bitmapheight: { get: () => (view.loadStatus === 'ready' ? view.bitmapHeight * pixelScale : 0) },
     loadstatus: { get: () => view.loadStatus },
     uri: { get: () => uri, set: setUri },
     failedbitmapuri: {

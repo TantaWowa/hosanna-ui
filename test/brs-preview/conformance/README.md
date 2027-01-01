@@ -106,6 +106,8 @@ git -C "$reference" sparse-checkout add --stdin <<'PATTERNS'
 /test/simulator/probes/port-observer-leak-probe/components/
 /test/simulator/probes/clone-basetype-probe/source/
 /test/simulator/probes/clone-basetype-probe/components/
+/test/simulator/probes/float-field-read-paths-probe/source/
+/test/simulator/probes/float-field-read-paths-probe/components/
 /test/simulator/probes/field-coercion-probe/source/
 /test/simulator/probes/field-coercion-probe/components/
 /test/simulator/probes/field-coercion-probe/images/poster.png
@@ -152,7 +154,7 @@ node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --o
 node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --out "$out" \
   setfocus-return-probe focus-flag-probe observer-dispatch-mutation-probe
 node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --out "$out" \
-  group-subtype-hierarchy-probe move-child-probe field-coercion-probe
+  group-subtype-hierarchy-probe move-child-probe field-coercion-probe float-field-read-paths-probe
 ```
 
 | Selected case | Checkpoints |
@@ -165,6 +167,7 @@ node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --o
 | [ArrayGrid navigation](arraygrid.md#replay-arraygrid-navigation) | Compare 72 grid, 56 list and 57 RowList steps, focus recovery, OK, three short row styles, empty rows and content removal. Device-only traces still run in both previews. |
 | `group-subtype-hierarchy-probe` | FHD creation and ancestry through the final custom component. Some built-ins only implement their base node and report a warning. |
 | `move-child-probe` | FHD single and batch reparenting, observer order, duplicate children, focus and PanelSet cases. |
+| `float-field-read-paths-probe` | HD replay of whole-number coordinates and typed array members through direct reads, field APIs, observer events and Task copies. |
 | `field-coercion-probe` | HD field conversion, return values and notification counts across four write paths, plus local Poster status transitions. |
 
 `focus.node-test.mjs` runs the reviewed HD inputs in `focus-cases.mjs`.
@@ -231,8 +234,8 @@ The test closes a screen with a pending load and repeats three times.
 It also covers aliases, default values, nested XML, overrides, shared
 `m.global` and missing or conflicting imports.
 
-The second command checks both complete scope traces and the immediate
-and assigned `callFunc` types on render and Task. The last command compares
+The second command checks both complete scope traces and all 152
+`callFunc` rows on render and Task. The last command compares
 **all** rows in both simulators and exits nonzero on remaining differences.
 
 | Probe | Device reference | Input and comparison |
@@ -296,9 +299,15 @@ exercises this path with the same package and launch arguments on both previews.
 subtype, fields, callback scope and shallow and deep children against the
 D0–D6 verdict in that probe’s pinned README. No raw trace exists for this
 verdict, so it stays separate from the replay CLI. The field regression
-test checks 2,339 exact rows and the poster status and fallback rectangles.
-Full replay keeps all 2,400 rows, including differences in large number
-formatting, LongInteger literal handling and reported bitmap sizes.
+test checks all 2,400 rows, including return values, observer counts,
+large number formatting, LongInteger handling and reported bitmap sizes.
+It also checks the two fallback rectangles in the final frame.
+
+The float field trace has no start or end markers. Compare 33 render
+records (including function observers), four port records and 14 Task
+records in order within each group. Scheduling can interleave the groups.
+Do not sort or deduplicate the output. An extra callback, a repeated
+value and a missing row each affect the result.
 
 Each run writes a fresh `sg-replay-*/report.json`, filtered traces and
 frames outside Git. Read `device` first. Where a saved engine trace exists,

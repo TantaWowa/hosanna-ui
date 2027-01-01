@@ -41,6 +41,27 @@ describe('direct BrightScript generation', () => {
     const { main: second } = bind(testRuntime());
     expect(second({}).next().value[2]).toBe(1);
   });
+  it('keeps ordinary numeric loops on primitive JavaScript arithmetic in a component', () => {
+    const compiler = new PreviewCompiler('', true);
+    const scope = compiler.bind([
+      {
+        path: 'components/Counter.brs',
+        source: `function Total()
+      sum = 0
+      for i = 1 to 10000
+        sum += i mod 3
+      end for
+      return sum
+    end function`,
+      },
+    ]);
+    expect(compiler.code).not.toMatch(/_type_|R\.(?:numericType|invoke|readField)/);
+    const { total } = new Function('"use strict"; ' + compiler.code + '\nreturn ' + scope.code)()({
+      frame: () => undefined,
+      finish: (_frame, _type, value) => value,
+    });
+    expect(total().next().value).toBe(10000);
+  });
   it('evaluates receivers and indexes once when querying a field type', () => {
     const code = compile(`function Main()
       return [type(nextNode().Value), type(nextNode()[key()])]

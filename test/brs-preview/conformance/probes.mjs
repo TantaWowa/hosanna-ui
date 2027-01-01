@@ -61,6 +61,15 @@ const cases = new Map([
       timeout: 20_000,
     },
   ],
+  [
+    'float-field-read-paths-probe',
+    {
+      resolution: 'hd',
+      components: ['ProbeScene.xml', 'ProbeScene.brs', 'ProbeTask.xml'],
+      assets: ['source/types.brs'],
+      timeout: 20_000,
+    },
+  ],
   ['focus-flag-probe', { ...focus, timeout: 25_000 }],
   [
     'observer-dispatch-mutation-probe',

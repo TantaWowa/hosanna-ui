@@ -19,6 +19,7 @@ function run(t, probe) {
 }
 
 for (const [id, count] of [
+  ['float-field-read-paths-probe', 51],
   ['observer-dispatch-mutation-probe', 16],
   ['group-subtype-hierarchy-probe', 58],
   ['move-child-probe', 279],
@@ -38,20 +39,7 @@ test('field conversion, write results, notifications and poster fallback', optio
   const expected = probe.references.device.lines;
   assert.equal(expected.length, 2400);
   assert.equal(lines.length, expected.length);
-  let checked = 0;
-  for (const [i, row] of expected.entries()) {
-    // The full replay compares every byte. This contract omits the printed
-    // bitmap dimensions, large-number formatting and 7& vs 7 literal cases.
-    if (row.includes(' bitmap=')) {
-      assert.equal(lines[i].split(' bitmap=')[0], row.split(' bitmap=')[0]);
-      continue;
-    }
-    if (/(1\.67117e\+07|1\.84467e\+16|2\.14748e\+09)/.test(row)) continue;
-    if (/^PROBE\|cv\|(time|color)\|\w+\|7\|.*\|n= 0$/.test(row)) continue;
-    assert.equal(lines[i], row, 'field event ' + (i + 1));
-    checked++;
-  }
-  assert.equal(checked, 2339);
+  for (const [i, row] of expected.entries()) assert.equal(lines[i], row, 'field event ' + (i + 1));
   // Only the two posters with failedBitmapUri should paint the red swatch.
   const { data, info } = await sharp(screenshot).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   assert.equal(info.width, 1280);
