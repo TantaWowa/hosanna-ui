@@ -48,7 +48,7 @@ it('keeps offline responses separate from package scripts and data', async () =>
       responses,
       zipSync({ 'https/test.invalid/feed.xml': feed, 'https/test.invalid/file.brs.map?rev=2': strToU8('private map') })
     );
-    expect(unzipSync(previewAssets(files, responses).assets)).toEqual({
+    expect(unzipSync(previewAssets(files, responses).pack())).toEqual({
       'feeds/list.xml': files['feeds/list.xml'],
       'https://test.invalid/feed.xml': feed,
     });

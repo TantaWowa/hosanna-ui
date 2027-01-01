@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { strToU8, zipSync } from 'fflate';
+import { SourceMapGenerator } from 'source-map';
 
 const cli = ['packages/tools/dist/cli.js', 'preview'];
 const main = strToU8(
@@ -97,6 +98,32 @@ export async function checkDiagnostics(browser, dir, check) {
     ['Go (' + url + ':7:3)', 'Main (' + url + ':4:3)']
   );
   assert.match(report, /\[redacted\][\s\S]*throw key\n     \^/);
+
+  // One real throw traverses two upstream links. The caller has no map.
+  const generated = 'function ShowCard() {\n  throw "upstream";\n}';
+  const original = 'const Caption = () => {\n    const label = <label />;\n    throw "upstream";\n};';
+  const sidecar = (source, text, line, column) => {
+    const map = new SourceMapGenerator();
+    map.setSourceContent(source, text);
+    map.addMapping({ source, generated: { line: 2, column: 2 }, original: { line, column } });
+    return strToU8(map.toString());
+  };
+  const standalone = join(dir, 'Generated.brs');
+  writeFileSync(standalone + '.map', sidecar('Generated.bs', 'sub Main()\n    throw "upstream"\nend sub', 2, 4));
+  await checkFailure(browser, standalone, 'sub Main()\n  throw "upstream"\nend sub', ['Main (pkg:/Generated.bs:2:5)']);
+
+  const upstream = await checkFailure(
+    browser,
+    join(dir, 'Upstream.zip'),
+    zipSync({
+      'source/main.brs': strToU8('sub Main()\n  ShowCard()\nend sub'),
+      'source/Card.brs': strToU8('sub ShowCard()\n  throw "upstream"\nend sub'),
+      'source/Card.brs.map': sidecar('../src/Card.ts', generated, 2, 2),
+      'src/Card.ts.map': sidecar('ui/Caption.tsx', original, 3, 4),
+    }),
+    ['Caption (pkg:/src/ui/Caption.tsx:3:5)', 'Main (pkg:/source/main.brs:2:3)']
+  );
+  assert.match(upstream, /throw "upstream";\n     \^/);
 
   await checkFailure(
     browser,

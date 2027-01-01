@@ -141,6 +141,30 @@ zero-based columns. Reverse the lookup and check the original source and
 line before binding a breakpoint. Readers can otherwise select a nearby
 statement for a skipped conditional branch.
 
+### Check an upstream source map
+
+Use a private preview ZIP. Keep `source/Main.brs.map` next to the compiled
+`source/Main.brs`. A trailing `'//# sourceMappingURL=./Main.brs.map`
+also identifies the map. The version 3 map’s optional `file` must resolve
+to the generated file. Use relative paths or `pkg:/` identities and provide
+the original text in `sourcesContent` or at the corresponding package path.
+The selected standalone `.brs` file can use an adjacent `.brs.map` with
+embedded source. ZIPs never resolve map paths on the host.
+
+For a staged HSC build, a source root of `../..` can refer to the project
+above the channel. Preview uses the embedded project path, for example
+`pkg:/src/logic/SceneLogic.ts`. To follow generated TypeScript back to a
+Solid component, include a matching `src/logic/SceneLogic.ts.map` that
+names the actual TSX source. A file list alone supplies no positions.
+The current standalone Solid catalog emits generated TypeScript with no
+TSX map and excludes HSC maps from its release ZIP.
+
+Run `npx hst preview ./channel.zip --debug` and set a breakpoint on a mapped
+statement in Edge. Reload, inspect a local, then resume. Repeat without
+the last map. A missing, inconsistent or malformed link should leave the
+last verified location in the call stack. Generate maps alongside their
+outputs because positions alone cannot detect all stale builds.
+
 ### SceneGraph sample checks
 
 The following checks passed in Edge with unedited packages from

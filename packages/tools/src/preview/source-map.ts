@@ -1,6 +1,9 @@
+import { basename } from 'node:path';
+import type { Unzipped } from 'fflate';
 import { SourceMapConsumer, SourceMapGenerator, SourceNode, type Mapping } from 'source-map';
 import type { Script } from './compiler';
 import type { ScriptScope } from './diagnostics';
+import { composeUpstream, type PreviewSource } from './upstream';
 
 const helper = 'hst:/preview-runtime.js';
 const internal = 'hst:/preview-internal';
@@ -10,7 +13,7 @@ const internal = 'hst:/preview-internal';
 export class PreviewSourceMap {
   constructor(readonly debug = false) {}
 
-  private readonly sources = new Map<string, { url: string; text: string }>();
+  private readonly sources = new Map<string, PreviewSource>();
   private readonly fragments: SourceNode[] = [];
 
   // The direct compiler composes strings, including nested calls and tagged
@@ -38,7 +41,11 @@ export class PreviewSourceMap {
       throw Error('Invalid package path: ' + script.path);
     const url = script.url ?? 'pkg:/' + parts.map(encodeURIComponent).join('/');
     this.scopes.set(url, [...(this.scopes.get(url) ?? []), ...scopes]);
-    this.sources.set(source, { url, text: script.original ?? script.source });
+    this.sources.set(source, {
+      url,
+      path: script.url ? basename(script.path) : script.path,
+      text: script.original ?? script.source,
+    });
     return (node: { range: { start: { line: number; character: number } } }, code: string, name?: string) => {
       const { line, character } = node.range.start;
       const fragment = new SourceNode(line + 1, character, source, this.expand(code), name);
@@ -57,8 +64,8 @@ export class PreviewSourceMap {
 
   // Only expose the original preview inputs. The SDK, generated launch
   // wrapper and local dependency tree are not BrightScript source files.
-  async bundle(map: string) {
-    return SourceMapConsumer.with(map, undefined, consumer => {
+  async bundle(map: string, files: Unzipped = {}) {
+    return SourceMapConsumer.with(map, undefined, async consumer => {
       const output = new SourceMapGenerator({ file: 'app.js' });
       for (const { url, text } of this.sources.values()) output.setSourceContent(url, text);
       // esbuild can repeat a source position on every helper token, even
@@ -97,7 +104,21 @@ export class PreviewSourceMap {
           name: m.name,
         });
       });
-      for (const location of locations.values()) output.addMapping(location);
+      await composeUpstream(files, this.sources.values(), locations.values(), output, this.scopes);
+      // One upstream statement can cover several BRS tokens. Keep its first
+      // token for breakpoint binding, and a new mapping on each generated line.
+      let prior: Mapping | undefined;
+      for (const location of locations.values()) {
+        if (
+          prior?.generated.line === location.generated.line &&
+          prior.source === location.source &&
+          prior.original.line === location.original.line &&
+          prior.original.column === location.original.column
+        )
+          continue;
+        output.addMapping(location);
+        prior = location;
+      }
       if (!this.debug) return output.toString();
       output.setSourceContent(helper, '// Generated preview code');
       const result = JSON.parse(output.toString());
