@@ -70,6 +70,7 @@
   background: #ffffff24;
   box-shadow: inset 1px 1px #0002;
   color: var(--key-color, #f7f4fb);
+  transition: color 100ms ease-out;
   font:
     500 23px 'Helvetica Neue',
     Arial,
@@ -95,12 +96,14 @@
   box-shadow: 0 0 0 1px #0008;
   pointer-events: none;
   transition:
-    transform 170ms ease-in-out,
-    width 170ms ease-in-out;
+    transform 130ms ease-out,
+    width 130ms ease-out;
 }
 
 .hs-minikeyboard .hs-entry-focus {
   height: 76px;
+  transition-duration: 115ms;
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .hs-pinpad .hs-entry-focus {

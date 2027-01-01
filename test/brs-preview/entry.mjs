@@ -121,7 +121,26 @@ export async function checkEntries(sceneCheck) {
             ? ['b', 'h', 'h', 'g', 'g', 'h', 'b', 'b']
             : ['a', 'h', 'h', 'space', 'space', 'h', 'a', 'a'];
           for (const [i, key] of [...'RDOLORUO'].entries()) {
-            await press(page, key);
+            if (mini && i === 0) {
+              // Inspect the first Right on one browser frame. A delayed timer
+              // could miss the whole movement under CI load.
+              const positions = await page.locator('.hs-entry-focus').evaluate(tile => {
+                for (const type of ['keydown', 'keyup'])
+                  window.dispatchEvent(new KeyboardEvent(type, { key: 'ArrowRight' }));
+                const move = tile.getAnimations().find(a => a.transitionProperty === 'transform');
+                move.pause();
+                const points = [0, 33, 67].map(ms => {
+                  move.currentTime = ms;
+                  return tile.getBoundingClientRect().x;
+                });
+                move.finish();
+                return [...points, tile.getBoundingClientRect().x];
+              });
+              const [start, early, late, end] = positions;
+              assert.equal(start, 449);
+              assert.ok(early > start && early < late && late < end);
+              assert.equal(end, 509);
+            } else await press(page, key);
             assert.equal(await focus(), path[i]);
           }
           const values = mini ? ['h', 'hg', 'hgb'] : ['h', 'h ', 'h a'];
