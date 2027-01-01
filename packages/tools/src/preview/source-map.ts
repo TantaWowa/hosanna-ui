@@ -1,5 +1,6 @@
 import { SourceMapConsumer, SourceMapGenerator, SourceNode, type Mapping } from 'source-map';
 import type { Script } from './compiler';
+import type { ScriptScope } from './diagnostics';
 
 // A file URL passed through esbuild becomes relative to the output directory.
 // Give each input a build-local identity and restore its exact URL after bundling.
@@ -15,12 +16,15 @@ export class PreviewSourceMap {
     return code.split('\0').map((part, i) => (i % 2 ? this.fragments[Number(part)] : part));
   }
 
-  addScript(script: Script) {
+  readonly scopes = new Map<string, ScriptScope[]>();
+
+  addScript(script: Script, scopes: ScriptScope[] = []) {
     const source = 'hst-preview:/' + this.sources.size;
     const parts = script.path.split('/');
     if (!script.url && parts.some(p => !p || p === '.' || p === '..'))
       throw Error('Invalid package path: ' + script.path);
     const url = script.url ?? 'pkg:/' + parts.map(encodeURIComponent).join('/');
+    this.scopes.set(url, [...(this.scopes.get(url) ?? []), ...scopes]);
     this.sources.set(source, { url, text: script.original ?? script.source });
     return (node: { range: { start: { line: number; character: number } } }, code: string, name?: string) => {
       const { line, character } = node.range.start;
