@@ -140,6 +140,7 @@ export async function checkDiagnostics(browser, dir, check) {
   sub Changed()
     Notify()
   end sub]]></script>
+  <script uri="shared.brs"/>
 </component>`),
       'components/Other.xml': strToU8('<component name="Other" extends="Node"><script uri="shared.brs"/></component>'),
       'components/shared.brs': strToU8('sub Notify()\n  items = []\n  print items.Missing()\nend sub'),

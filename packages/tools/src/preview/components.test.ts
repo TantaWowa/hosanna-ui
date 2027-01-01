@@ -12,8 +12,9 @@ describe('SceneGraph script spaces', () => {
    m.value = ${initial}
  end sub
  ]]></script>
+ <script type="text/brightscript" uri="./SHARED.brs"/>
  </component>`);
-  it('shares compiled code while resolving calls within the owning component', () => {
+  it('binds repeated imports once per component and resolves calls on each instance', () => {
     const compiler = new PreviewCompiler();
     const output = compileComponents(
       {

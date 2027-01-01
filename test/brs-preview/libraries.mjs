@@ -6,6 +6,7 @@ function library(name, step) {
     manifest: strToU8('sg_component_libs_provided=' + name + '\nbs_const=IsLibrary=true'),
     'components/Counter.xml': strToU8(`<component name="Counter" extends="Base">
       <script uri="pkg:/components/shared.brs"/>
+      <script uri="shared.brs"/>
       <children><Marker id="nested"/></children>
     </component>`),
     'components/Base.xml': strToU8(`<component name="Base" extends="Group">

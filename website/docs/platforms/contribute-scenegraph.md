@@ -204,7 +204,10 @@ node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --o
 ```
 
 The first command checks local ZIPs, instance isolation, inherited methods
-and three screen lifetimes. The second checks the recorded scope traces
+and three screen lifetimes. In `callback-channel.mjs`, the card imports
+`shared.brs` by relative and package paths. A single breakpoint in `update`
+must pause once for West and once for East, with each card’s own counter.
+The second command checks the recorded scope traces
 and all `callFunc` result types. The full replay reports gaps and exits
 nonzero when either preview differs from the device.
 

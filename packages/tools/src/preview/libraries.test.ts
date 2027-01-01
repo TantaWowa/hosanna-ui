@@ -30,7 +30,7 @@ it('qualifies forward references only inside the library and keeps the declared 
   expect(Object.keys(files)).toEqual(['image.png']);
 });
 
-it('isolates malformed, missing and duplicate imports and leaves other ZIP data intact', () => {
+it('isolates malformed libraries, missing imports and conflicting declarations without changing other ZIP data', () => {
   const files = {
     'bad.zip': strToU8('broken'),
     'data.zip': zipSync({ 'other.txt': strToU8('data') }),
@@ -43,8 +43,9 @@ it('isolates malformed, missing and duplicate imports and leaves other ZIP data 
     'duplicate.zip': zipSync({
       manifest,
       'components/Widget.xml': strToU8(`<component name="Widget" extends="Node">
-        <script uri="script.brs"/><script uri="pkg:/components/script.brs"/></component>`),
+        <script uri="script.brs"/><script uri="pkg:/components/Script.brs"/></component>`),
       'components/script.brs': strToU8('sub Init()\nend sub'),
+      'components/Script.brs': strToU8('sub init()\nend sub'),
     }),
     'case.zip': zipSync({
       manifest,
@@ -56,7 +57,7 @@ it('isolates malformed, missing and duplicate imports and leaves other ZIP data 
   expect(libraries['pkg:/bad.zip'].error).toMatch(/zip/i);
   expect(libraries['pkg:/data.zip'].error).toMatch(/sg_component_libs_provided/);
   expect(libraries['pkg:/missing.zip'].error).toBe('components/Widget.xml: Missing script components/missing.brs');
-  expect(libraries['pkg:/duplicate.zip'].error).toBe('components/script.brs: Duplicate function init');
+  expect(libraries['pkg:/duplicate.zip'].error).toBe('components/Script.brs: Duplicate function init');
   expect(libraries['pkg:/case.zip'].error).toBe('components/B.xml: Duplicate component base');
   expect(files['data.zip']).toBeDefined();
 });
