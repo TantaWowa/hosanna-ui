@@ -72,16 +72,95 @@ export async function checkGrids(sceneCheck) {
       if value.index.toStr() <> "0" or value.large.toStr() <> "0" then throw "signed integer zero"
       if negative.toStr("%d") <> "0" or b.translation[1].toStr() <> "50" then throw "formatted number"
       label.text = "measured"
-    end sub`,
-    async page => page.getByText('measured').waitFor(),
+    end sub
+    function onKeyEvent(key, press)
+      if key = "play" and press
+        m.top.findNode("grid").visible = true
+        return true
+      end if
+      return false
+    end function`,
+    async page => {
+      await page.getByText('measured').waitFor();
+      const cells = page.locator('#grid [id="tile"]');
+      assert.equal(await cells.count(), 0);
+      await page.keyboard.press('Space');
+      await cells.first().waitFor();
+      assert.equal(await cells.count(), 4);
+    },
     {
       files: {
         'components/Small.xml': strToU8(`<component name="Small" extends="Group">
           <interface><field id="itemContent" type="node"/></interface>
-          <children><Rectangle width="100" height="100"/></children>
+          <children><Rectangle id="tile" width="100" height="100"/></children>
         </component>`),
       },
     }
+  );
+
+  await sceneCheck(
+    'list-motion',
+    `<LabelList id="menu" translation="[120,90]" numRows="3" itemSize="[260,50]"
+       vertFocusAnimationStyle="floatingFocus"/>`,
+    `sub init()
+      m.menu = m.top.findNode("menu")
+      m.menu.focusedFont = "font:MediumSystemFont"
+      m.menu.focusedFont.size = m.menu.font.size + 4
+      if m.menu.focusedFont.size <> 28 or m.menu.font.size <> 24 then throw "font alias"
+      items = createObject("roSGNode", "ContentNode")
+      for i = 0 to 11
+        items.createChild("ContentNode").title = "Entry " + i.toStr()
+      end for
+      m.menu.content = items
+      m.menu.setFocus(true)
+      for each field in ["itemFocused", "itemUnfocused", "scrollingStatus", "itemSelected", "vertFocusDirection"]
+        m.menu.observeField(field, "report")
+      end for
+    end sub
+    sub report(event)
+      print "menu " + event.getField() + "=" + event.getData().toStr()
+    end sub`,
+    async (page, logs) => {
+      const focused = page.locator('#menu > [data-focused=true]');
+      const top = () => page.locator('#menu > .hs-list-indicator').evaluate(el => el.getBoundingClientRect().top);
+      await page.getByText('Entry 0', { exact: true }).waitFor();
+      assert.equal(await top(), 88);
+      await page.keyboard.press('ArrowDown');
+      await page.clock.runFor(96);
+      const y = await top();
+      assert.ok(y > 118 && y < 138);
+      await page.keyboard.press('ArrowUp');
+      await page.clock.runFor(240);
+      assert.equal(await top(), 88);
+      assert.equal(await focused.innerText(), 'Entry 0');
+      assert.deepEqual(
+        logs.filter(s => s.startsWith('menu ')),
+        [
+          'menu scrollingStatus=true',
+          'menu itemUnfocused=0',
+          'menu vertFocusDirection=down',
+          'menu vertFocusDirection=up',
+          'menu itemFocused=0',
+          'menu scrollingStatus=false',
+          'menu vertFocusDirection=none',
+        ]
+      );
+      await page.keyboard.down('ArrowDown');
+      await page.clock.runFor(600);
+      // Browser autorepeat must not create a second input clock.
+      await page.keyboard.down('ArrowDown');
+      await page.clock.runFor(600);
+      await page.keyboard.up('ArrowDown');
+      await page.clock.runFor(300);
+      assert.equal(await focused.innerText(), 'Entry 5');
+      await page.keyboard.press('ArrowUp');
+      await page.clock.runFor(64);
+      await page.keyboard.press('Enter');
+      await page.clock.runFor(600);
+      assert.equal(await focused.innerText(), 'Entry 4');
+      assert.equal(logs.filter(s => s.startsWith('menu ')).at(-1), 'menu itemSelected=4');
+    },
+    { controlClock: true }
   );
 
   await sceneCheck(

@@ -3,15 +3,17 @@ import type { I2DRectangle } from '@hs-src/hosanna-bridge-core/brs-api';
 import { getWebDesignHeightFromGlobalAa } from '../lib/web-design-resolution';
 import { WebSGGroup } from './WebSGGroup';
 import { WebSGGridLayout, perRow, type Pair } from './WebSGGridLayout';
+import { GridHold, WebSGGridMotion, type GridFrame, weight, wrapIndex } from './WebSGGridMotion';
 import type { WebSGLabel } from './WebSGLabel';
 
-export type CollectionKind = 'rowlist' | 'zoomrowlist' | 'markuplist' | 'markupgrid' | 'postergrid';
+export type CollectionKind = 'rowlist' | 'zoomrowlist' | 'labellist' | 'markuplist' | 'markupgrid' | 'postergrid';
 export interface CollectionCell {
   view: WebSGGroup;
+  progress?(percent: number, rowPercent: number): void;
   focus(active: boolean, rowActive: boolean): void;
 }
 export interface CollectionRow {
-  cells: (CollectionCell | ((width: number, height: number) => CollectionCell))[];
+  cells: (CollectionCell | ((width: number, height: number, initialFocus: boolean) => CollectionCell))[];
   key?: object;
   widths?: number[];
   label?: WebSGGroup;
@@ -44,6 +46,15 @@ export class WebSGCollection extends WebSGGroup {
   @sgField horizFocusAnimationStyle = 'floatingfocus';
   @sgField rowFocusAnimationStyle = 'floatingfocus';
   @sgField vertFocusAnimationStyle = 'fixedfocuswrap';
+  @sgField skipFocusAnimations = false;
+  @sgField currFocusRow = 0;
+  @sgField currFocusColumn = 0;
+  @sgField scrollingStatus = false;
+  @sgField vertFocusDirection = 'none';
+  @sgField horizFocusDirection = 'none';
+  @sgField focusRow: number[] = [0];
+  @sgField focusColumn: number[] = [0];
+  @sgField wrapDividerHeight = 36;
   @sgField itemFocused = -1;
   @sgField itemUnfocused = -1;
   @sgField itemSelected = -1;
@@ -64,7 +75,17 @@ export class WebSGCollection extends WebSGGroup {
   private first = 0;
   private firstColumns: number[] = [];
   private layout: WebSGGridLayout;
-  private ring?: HTMLDivElement;
+  private ring?: HTMLElement;
+  private divider?: HTMLElement;
+  private motion?: WebSGGridMotion;
+  private frame?: GridFrame;
+  private request?: number;
+  private held?: GridHold;
+  private rowInFocus = -1;
+  private rowCells = new Set<CollectionCell>();
+  private panelWidth?: number;
+  private explicitSize = false;
+  onPanelResize?: () => void;
   private displayed = new Map<WebSGGroup, CollectionCell>();
   private headings = new Set<WebSGGroup>();
 
@@ -76,19 +97,31 @@ export class WebSGCollection extends WebSGGroup {
     const content = document.createElement('div');
     content.id = 'childrenDiv-' + this._hid;
     content.style.cssText = 'position:absolute;inset:0';
-    if (this.isRowList) content.style.overflow = 'hidden';
-    this.ring = document.createElement('div');
+    content.style.overflow = 'hidden';
+    this.ring = document.createElement('span');
     this.ring.style.cssText = 'position:absolute;display:none;pointer-events:none;z-index:2';
-    this.div.append(content, this.ring);
+    if (this.kind !== 'labellist') this.div.append(content);
+    if (this.isList) {
+      this.divider = document.createElement('span');
+      this.divider.className = 'hs-list-divider';
+      this.div.append(this.divider);
+      this.ring.className = 'hs-list-indicator';
+      this.ring.style.zIndex = '0';
+    }
+    this.div.append(this.ring);
   }
 
   constructor(readonly kind: CollectionKind) {
     super();
-    if (kind === 'markuplist') {
+    if (this.isList) {
+      this.wrapDividerHeight = getWebDesignHeightFromGlobalAa() === 1080 ? 36 : 24;
       this.numRows = 12;
       this.itemSize = getWebDesignHeightFromGlobalAa() === 1080 ? [510, 72] : [340, 48];
     }
-    if (kind === 'rowlist') this.vertFocusAnimationStyle = 'fixedfocus';
+    if (kind === 'rowlist') {
+      this.vertFocusAnimationStyle = 'fixedfocus';
+      this.currFocusColumn = -1;
+    }
     if (kind === 'zoomrowlist') {
       this.focusable = false;
       this.rowFocusAnimationStyle = 'fixedfocuswrap';
@@ -101,6 +134,7 @@ export class WebSGCollection extends WebSGGroup {
       rowlist: 'RowList',
       zoomrowlist: 'ZoomRowList',
       markuplist: 'MarkupList',
+      labellist: 'LabelList',
       markupgrid: 'MarkupGrid',
       postergrid: 'PosterGrid',
     }[this.kind];
@@ -108,7 +142,23 @@ export class WebSGCollection extends WebSGGroup {
   get isRowList() {
     return this.kind === 'rowlist' || this.kind === 'zoomrowlist';
   }
+  get implicitPanel() {
+    return this.panelWidth !== undefined && !this.explicitSize;
+  }
+
+  setPanelWidth(width?: number) {
+    if (this.panelWidth === width) return;
+    this.panelWidth = width;
+    if (!this.explicitSize) this.onPanelResize?.();
+  }
+
+  setItemSize(size: Pair) {
+    this.explicitSize = true;
+    this.itemSize = size;
+  }
+
   get size(): Pair {
+    if (this.implicitPanel) return [this.panelWidth!, this.itemSize[1]];
     if (this.kind !== 'postergrid') return this.itemSize;
     const [width, height] = this.basePosterSize;
     const lines = Math.max(0, this.caption1NumLines);
@@ -119,6 +169,7 @@ export class WebSGCollection extends WebSGGroup {
   }
 
   setRows(rows: CollectionRow[], { edit = false, defer = false, resize = false } = {}) {
+    this.cancelMotion();
     const prior = new Map(this.rows.map((row, i) => [row.key, i]));
     const index = (r: number) => (rows[r].key ? prior.get(rows[r].key) : r);
     const selected = this.rows[this.current]?.key;
@@ -137,6 +188,7 @@ export class WebSGCollection extends WebSGGroup {
       if (row.label) row.label.visible = false;
       if (row.counter) row.counter.visible = false;
     }
+    this.rowCells.clear();
     this.rows = rows;
     if (!edit) this.first = 0;
     this.layout = new WebSGGridLayout(this, rows);
@@ -146,18 +198,309 @@ export class WebSGCollection extends WebSGGroup {
   override setFocus(on: boolean) {
     const changed = this.isFocused !== on;
     const result = super.setFocus(on);
-    if (changed) this.positionItems(on);
+    if (!changed) return result;
+    if (!on) {
+      this.releaseKey();
+      if (this.isRowList) this.blurRow(true);
+    }
+    if (this.motion) {
+      this.motion.regained = on;
+      this.paint();
+      if (on) this.itemFocused = this.index;
+    } else this.positionItems(on);
     return result;
   }
 
-  jump(value: number | Pair) {
+  override unmount() {
+    this.cancelMotion();
+    super.unmount();
+  }
+
+  cancelMotion() {
+    if (this.request !== undefined) cancelAnimationFrame(this.request);
+    this.request = this.held = this.motion = this.frame = undefined;
+    if (this.scrollingStatus) this.scrollingStatus = false;
+    this.directions('none', 'none');
+  }
+
+  private target(value: number | Pair): Pair | undefined {
     const row = Array.isArray(value) ? value[0] : this.isRowList ? value : Math.floor(value / this.numColumns);
     const col = Array.isArray(value) ? value[1] : this.isRowList ? 0 : value % this.numColumns;
     const target = this.rows[row];
     if (!target || !Number.isInteger(col) || col < 0) return;
+    return [row, Math.min(col, target.cells.length - 1)];
+  }
+
+  jump(value: number | Pair) {
+    const target = this.target(value);
+    if (!target) return;
+    const [row, col] = target;
+    if (row === this.current && col === this.columns[row]) {
+      if (this.motion) {
+        this.axes(row, col);
+        this.settle();
+      }
+      return;
+    }
+    const interrupted = !!this.motion;
+    this.cancelMotion();
+    if (this.isRowList) this.blurRow(row !== this.current);
+    else if (this.isFocused && !interrupted) this.depart();
     this.current = row;
-    this.columns[row] = Math.min(col, target.cells.length - 1);
-    this.positionItems();
+    this.columns[row] = col;
+    this.place();
+    this.axes(row, col);
+    if (this.isRowList) this.rowItemFocused = [row, col];
+    this.paint();
+    if (!this.isRowList) this.itemFocused = this.index;
+  }
+
+  animate(value: number | Pair) {
+    const target = this.target(value);
+    if (!target) return;
+    const [row, column] = target;
+    if (row === this.current && column === this.columns[row]) return;
+    this.held = undefined;
+    this.move(row, column, this.wrapRows ? 'down' : '');
+  }
+
+  get isList() {
+    return this.kind === 'labellist' || this.kind === 'markuplist';
+  }
+
+  private get wrapRows() {
+    return (
+      this.vertFocusAnimationStyle.toLowerCase() === 'fixedfocuswrap' &&
+      (this.isList || this.rows.length > this.layout.maxRows)
+    );
+  }
+
+  private get index() {
+    if (this.current < 0) return -1;
+    return this.isRowList ? this.current : this.current * this.numColumns + this.columns[this.current];
+  }
+
+  private get cursor(): GridFrame {
+    const row = this.current;
+    const column = this.columns[row];
+    return {
+      row,
+      column,
+      first: this.first,
+      left: this.layout.tracks[row].start(this.firstColumns[row]),
+      ring: this.cellRect(row, column),
+    };
+  }
+
+  private axes(row: number, column: number) {
+    if (row !== this.currFocusRow) this.currFocusRow = row;
+    if (column !== this.currFocusColumn && !this.isList) this.currFocusColumn = column;
+  }
+
+  private directions(horizontal: string, vertical: string) {
+    if (horizontal !== this.horizFocusDirection) this.horizFocusDirection = horizontal;
+    if (vertical !== this.vertFocusDirection) this.vertFocusDirection = vertical;
+  }
+
+  private depart() {
+    const cell = this.rows[this.current]?.cells[this.columns[this.current]];
+    if (cell && typeof cell !== 'function') cell.focus(false, true);
+    if (this.itemFocused >= 0) this.itemUnfocused = this.itemFocused;
+  }
+
+  // Keep the leaving row's focus even if the last visible pixel has
+  // already scrolled offscreen. RowList publishes a row swap at settle.
+  private blurRow(changed: boolean) {
+    const old = this.rows[this.current]?.cells[this.columns[this.current]];
+    if (old && typeof old !== 'function') old.focus(false, this.current === this.rowInFocus);
+    if (changed) this.releaseRow();
+  }
+
+  private releaseRow() {
+    for (const cell of this.rowCells) cell.focus(false, false);
+    this.rowCells.clear();
+    this.rowInFocus = -1;
+  }
+
+  private move(row: number, column: number, key: string, repeat?: ReturnType<GridHold['advance']>) {
+    const prior = this.current;
+    const priorColumn = this.columns[prior];
+    const previous = this.motion;
+    const sameDirection = key === this.vertFocusDirection || key === this.horizFocusDirection;
+    const queued = !repeat && previous && sameDirection && !previous.landed ? previous : undefined;
+    const from = { ...(queued?.to ?? this.frame ?? this.cursor) };
+    const vertical = prior !== row;
+    const rowChange = this.isRowList && vertical;
+    const instant = (this.skipFocusAnimations && (!this.isRowList || vertical)) || this.layout.zoom;
+    const now = repeat?.start ?? performance.now();
+    const start = queued?.nextStep(now) ?? now;
+    const opening = !previous;
+    const old = this.rows[prior].cells[this.columns[prior]];
+    this.current = row;
+    this.columns[row] = column;
+    this.place();
+    const to = this.cursor;
+    if (rowChange) {
+      // RowList's column is local to a row. Only the indicator glides
+      // between rows, without a column observer on the way across.
+      from.column = to.column;
+      from.left = to.left;
+    }
+    if (this.wrapRows) {
+      const delta = key === 'up' && row > prior ? -1 : key === 'down' && row < prior ? 1 : 0;
+      const priorTurn = !repeat && previous ? previous.to.row - prior : 0;
+      to.row += priorTurn + delta * this.rows.length;
+      if (to.row !== from.row) to.first = from.first + to.row - from.row;
+    }
+    if (!vertical && this.isRowList && this.rowFocusAnimationStyle.toLowerCase() === 'fixedfocuswrap') {
+      const track = this.layout.tracks[row];
+      const priorTurn = !repeat && previous ? (previous.to.column - priorColumn) / track.count : 0;
+      const turn =
+        priorTurn + (key === 'left' && column > priorColumn ? -1 : key === 'right' && column < priorColumn ? 1 : 0);
+      to.column += turn * track.count;
+      to.left += turn * track.start(track.count);
+    }
+    const step = repeat?.duration ?? (this.isList ? 200 : 330);
+    const rowMs = !repeat && this.wrapRows && !this.isList ? 315 : step;
+    const pace = repeat && this.next(key) ? repeat.pace : 'step';
+    const motion = new WebSGGridMotion(from, to, start, rowMs, step, pace, queued);
+    this.motion = motion;
+    if (!queued) this.frame = from;
+    const horiz = motion.horizontal && !this.isRowList ? (to.column > from.column ? 'right' : 'left') : 'none';
+    const vert = motion.vertical ? (to.row > from.row ? 'down' : 'up') : 'none';
+    if (opening) {
+      this.scrollingStatus = true;
+      if (this.motion !== motion) return;
+      if (old && typeof old !== 'function') old.focus(false, true);
+      if (this.motion !== motion) return;
+      if (!this.isRowList || vertical) this.itemUnfocused = this.itemFocused;
+      if (this.motion !== motion) return;
+    }
+    if (instant || (!motion.vertical && !motion.horizontal)) {
+      this.axes(row, column);
+      if (this.motion !== motion) return;
+      this.settle();
+      this.directions(horiz, vert);
+      if (this.isRowList && vertical && this.isFocused && !this.layout.zoom) this.rowItemFocused = [row, column];
+      this.directions('none', 'none');
+      return;
+    }
+    this.directions(horiz, vert);
+    this.schedule();
+  }
+
+  private schedule() {
+    if (this.request === undefined && this.motion) this.request = requestAnimationFrame(this.tick);
+  }
+
+  private readonly tick = (now: number) => {
+    this.request = undefined;
+    this.repeat(now);
+    const motion = this.motion;
+    if (!motion) return;
+    if (motion.landed) {
+      if (!this.held) this.settle();
+      else if (!this.held.blocked) {
+        if (this.isRowList && !motion.regained && motion.pace === 'step') {
+          motion.regained = true;
+          this.rowItemFocused = [this.current, this.columns[this.current]];
+          this.paint();
+        }
+        this.schedule();
+      }
+      return;
+    }
+    const frame = (this.frame = motion.sample(now));
+    const row = wrapIndex(frame.row, this.rows.length);
+    const column = motion.horizontal
+      ? wrapIndex(frame.column, this.rows[this.current].cells.length)
+      : this.currFocusColumn;
+    this.axes(row, column);
+    if (this.motion !== motion) return;
+    if (!motion.landed && motion.horizontal && now - motion.start >= motion.columnMs) {
+      this.directions('none', this.vertFocusDirection);
+    }
+    if (!motion.landed && motion.vertical && now - motion.start >= motion.rowMs) {
+      this.directions(this.horizFocusDirection, 'none');
+    }
+    this.paint();
+    this.schedule();
+  };
+
+  private repeat(now: number) {
+    const held = this.held;
+    if (!held || held.blocked || now < held.next) return;
+    const next = this.next(held.key);
+    if (!next) {
+      held.blocked = true;
+      return;
+    }
+    const divider =
+      this.isList && Math.abs(next[0] - this.current) > 1 ? this.wrapDividerHeight / this.layout.labelHeight : 0;
+    if (this.isRowList && this.motion?.regained) this.blurRow(false);
+    this.frame = undefined;
+    this.move(next[0], next[1], held.key, held.advance(divider));
+  }
+
+  releaseKey(key?: string) {
+    if (!this.held || (key && key !== this.held.key)) return;
+    const now = performance.now();
+    if (key) this.repeat(now);
+    this.held = undefined;
+    const motion = this.motion;
+    if (!motion) return;
+    if (motion.landed) this.settle();
+    else {
+      if ((motion.pace === 'repeat' || motion.pace === 'ramp') && this.frame) {
+        const step = this.isList ? 200 : 315;
+        this.motion = new WebSGGridMotion(this.frame, motion.to, now, step, step, 'release');
+      }
+      this.schedule();
+    }
+  }
+
+  private settle(interrupted = false) {
+    const motion = this.motion;
+    if (!motion) return;
+    if (this.request !== undefined) cancelAnimationFrame(this.request);
+    this.request = this.motion = this.frame = this.held = undefined;
+    const row = this.current;
+    const column = this.columns[row];
+    if (this.isRowList && this.isFocused) {
+      if (motion.vertical) {
+        this.itemFocused = row;
+        if (this.motion || row !== this.current) return;
+        this.swapRow(row);
+        this.scrollingStatus = false;
+      }
+      if (this.motion || row !== this.current) return;
+      this.rowItemFocused = [row, column];
+    }
+    this.paint();
+    if (!this.isRowList && this.isFocused) this.itemFocused = this.index;
+    // Field observers run synchronously. Never close the next move if a
+    // callback has already started one or redirected the selection.
+    if (this.motion || row !== this.current || column !== this.columns[row]) return;
+    if (this.scrollingStatus) this.scrollingStatus = false;
+    if (this.motion) return;
+    this.directions('none', 'none');
+    if (interrupted) {
+      this.axes(row, column);
+      if (!this.isRowList && this.isFocused) this.itemFocused = this.index;
+    }
+  }
+
+  private swapRow(row: number) {
+    const prior = this.rowInFocus;
+    const previous = this.rowCells;
+    this.rowCells = new Set();
+    const blur = () => {
+      for (const cell of previous) cell.focus(false, false);
+    };
+    // The device walks rows in index order, including upward moves.
+    if (prior < row) blur();
+    this.paint(false, true);
+    if (prior > row) blur();
   }
 
   private destination(row: number) {
@@ -183,32 +526,38 @@ export class WebSGCollection extends WebSGGroup {
     return Math.max(first, target);
   }
 
-  handleKey(key: string): boolean {
-    if (this.current < 0) return false;
+  private next(key: string): Pair | undefined {
     const row = this.current;
     const col = this.columns[row];
-    if (key === 'OK') {
-      if (col < 0) return false;
-      if (this.isRowList) this.rowItemSelected = [row, col];
-      else this.itemSelected = this.itemFocused;
-      return true;
-    }
     const vertical = key === 'up' || key === 'down';
-    if (!vertical && key !== 'left' && key !== 'right') return false;
+    if (!vertical && key !== 'left' && key !== 'right') return;
     const step = key === 'down' || key === 'right' ? 1 : -1;
     const count = vertical ? this.rows.length : this.rows[row].cells.length;
     const horizontal = this.isRowList ? this.rowFocusAnimationStyle : this.horizFocusAnimationStyle;
     const style = vertical ? this.vertFocusAnimationStyle : horizontal;
     const wrap = style.toLowerCase().endsWith('wrap') && (vertical || !this.layout.fits(row));
-    if (count < 2) return false;
+    if (count < 2) return;
     let next = (vertical ? row : col) + step;
     if (wrap) next = (next + count) % count;
-    if (next < 0 || next >= count) return false;
-    if (vertical) {
-      this.columns[next] = this.destination(next);
-      this.current = next;
-    } else this.columns[row] = next;
-    this.positionItems();
+    if (next < 0 || next >= count) return;
+    return vertical ? [next, this.destination(next)] : [row, next];
+  }
+
+  handleKey(key: string, pressed = false): boolean {
+    if (this.current < 0) return false;
+    if (key === 'OK') {
+      this.settle(true);
+      const col = this.columns[this.current];
+      if (!(col >= 0)) return false;
+      if (this.isRowList) this.rowItemSelected = [this.current, col];
+      else this.itemSelected = this.itemFocused;
+      return true;
+    }
+    if (this.held?.key === key) return true;
+    const next = this.next(key);
+    if (!next) return false;
+    this.held = pressed ? new GridHold(key, this.isList) : undefined;
+    this.move(next[0], next[1], key);
     return true;
   }
 
@@ -218,7 +567,10 @@ export class WebSGCollection extends WebSGGroup {
 
   private rowTop(row: number) {
     const { tops, zoom } = this.layout;
-    const wrap = zoom && row < this.first ? tops[this.rows.length] : 0;
+    const wrap =
+      (zoom || (this.isList && this.wrapRows)) && row < this.first
+        ? tops[this.rows.length] + (this.isList ? this.wrapDividerHeight : 0)
+        : 0;
     return tops[row] - tops[this.first] + wrap + this.layout.heading(this.first);
   }
 
@@ -255,7 +607,7 @@ export class WebSGCollection extends WebSGGroup {
     return { ...rect, local: false };
   }
 
-  private positionItems(entering = false, defer = false, edit = false) {
+  private place() {
     const { maxRows, width, height } = this.layout;
     const style = this.vertFocusAnimationStyle.toLowerCase();
     const fixed = style.startsWith('fixed');
@@ -264,24 +616,31 @@ export class WebSGCollection extends WebSGGroup {
       fixed ? this.current : Math.min(this.current, Math.max(this.first, this.current - maxRows + 1))
     );
     if (this.current >= 0) {
+      if (this.isList && this.wrapRows)
+        this.first = wrapIndex(this.current - (this.focusRow[0] || 0), this.rows.length);
       const row = this.current;
       this.firstColumns[row] = this.layout.firstColumn(row, this.columns[row], this.firstColumns[row]);
     }
-    this.width = width;
-    this.height = height;
-    const index =
-      this.current < 0
-        ? -1
-        : this.isRowList
-          ? this.current
-          : this.current * this.numColumns + this.columns[this.current];
+    if (this.width !== width) this.width = width;
+    if (this.height !== height) this.height = height;
+  }
+
+  private positionItems(entering = false, defer = false, edit = false) {
+    this.place();
+    const index = this.index;
+    const cold = entering && !this.displayed.size;
+    if (cold) this.itemFocused = index;
+    if (!this.motion && this.current >= 0)
+      this.axes(this.current, this.isRowList ? this.currFocusColumn : this.columns[this.current]);
     if (entering && this.isRowList && this.current >= 0) {
+      // Empty rows announce [row, -1] before binding the next row's cells.
+      if (this.columns[this.current] >= 0) this.paint(false, true);
       this.rowItemFocused = [this.current, this.columns[this.current]];
     }
-    if (!defer) this.paint();
+    if (!defer) this.paint(cold);
 
-    if (index !== this.itemFocused && this.itemFocused >= 0) this.itemUnfocused = this.itemFocused;
-    if (index !== this.itemFocused || (!this.isRowList && (entering || edit))) this.itemFocused = index;
+    if (!entering && index !== this.itemFocused && this.itemFocused >= 0) this.itemUnfocused = this.itemFocused;
+    if (!cold && (index !== this.itemFocused || (!this.isRowList && (entering || edit)))) this.itemFocused = index;
     if (this.isRowList) {
       const column = this.columns[this.current] ?? -1;
       if (this.rowItemFocused[0] !== this.current || this.rowItemFocused[1] !== column)
@@ -289,37 +648,67 @@ export class WebSGCollection extends WebSGGroup {
     }
   }
 
-  private showRing(x: number, y: number, width: number, height: number) {
-    if (!this.drawFocusFeedback || !this.ring) return;
+  private showRing({ x, y, width, height }: I2DRectangle) {
+    if (!this.drawFocusFeedback || !this.ring || width <= 0 || height <= 0) return;
     const style = this.ring.style;
     const poster = this.kind === 'postergrid';
     const { fhd } = this.layout;
-    const stroke = fhd ? 8 : poster ? 5 : 10;
-    const gap = poster ? (fhd ? 3 : 2) : stroke / 2;
+    if (this.isList) {
+      const edge = this.implicitPanel ? -4 : fhd ? 30 : 20;
+      x -= edge;
+      width += edge * 2;
+      y -= this.implicitPanel ? 0 : 2;
+      height += fhd ? 6 : 4;
+    } else {
+      const stroke = fhd ? 8 : poster ? 5 : 10;
+      const gap = poster ? (fhd ? 3 : 2) : stroke / 2;
+      style.outline = stroke + 'px solid white';
+      style.outlineOffset = gap + 'px';
+    }
     style.display = 'block';
-    style.outline = stroke + 'px solid white';
-    style.outlineOffset = gap + 'px';
     style.left = this.toCssPx(x) + 'px';
     style.top = this.toCssPx(y) + 'px';
     style.width = this.toCssPx(width) + 'px';
     style.height = this.toCssPx(height) + 'px';
   }
 
-  paint() {
-    const { maxRows, width, tracks, tops, rowOffsets, labelHeight, zoom } = this.layout;
-    const wrapRows = this.vertFocusAnimationStyle.toLowerCase() === 'fixedfocuswrap' && this.rows.length > maxRows;
+  paint(entering = false, deferItemFocus = false) {
+    const { maxRows, width, tracks, tops, rowOffsets, labelHeight } = this.layout;
+    const wrapRows = this.wrapRows;
     const wrapColumns = this.isRowList && this.rowFocusAnimationStyle.toLowerCase() === 'fixedfocuswrap';
     const previous = this.displayed;
     const headings = this.headings;
     this.displayed = new Map();
     this.headings = new Set();
-    if (this.ring) this.ring.style.display = 'none';
-    for (let offset = 0; offset < maxRows; offset++) {
-      const index = this.first + offset;
+    const frame = this.frame;
+    const moving = frame && !this.motion?.regained;
+    if (this.isRowList && !this.motion) this.rowInFocus = this.isFocused ? this.current : -1;
+    const first = Math.floor(frame?.first ?? this.first);
+    const start = this.rows.length ? wrapIndex(first, this.rows.length) : 0;
+    const fraction = frame ? frame.first - first : 0;
+    const extra = fraction > 0 && maxRows < this.rows.length ? 1 : 0;
+    const divider = this.isList ? this.wrapDividerHeight : 0;
+    const span = tops[this.rows.length] + divider;
+    const pitch = tops[start + 1] - tops[start] + (start === this.rows.length - 1 ? divider : 0);
+    const scroll = tops[start] + fraction * pitch;
+    const cursor = frame ? wrapIndex(frame.row, this.rows.length) : this.current;
+    const hide = !this.isFocused || !this.drawFocusFeedback || this.current < 0;
+    if (hide && this.ring) this.ring.style.display = 'none';
+    if (this.divider) {
+      const y = span - scroll - divider / 2;
+      this.divider.hidden = !wrapRows || !divider || !start || y > this.height + divider;
+      if (!this.divider.hidden) {
+        this.divider.style.top = this.toCssPx(y) + 'px';
+        this.divider.style.insetInline = this.implicitPanel ? this.toCssPx(24) + 'px' : '';
+      }
+    }
+    const labelTop = this.layout.heading(start);
+    for (let offset = 0; offset < maxRows + extra; offset++) {
+      const index = start + offset;
       if (index >= this.rows.length && !wrapRows) break;
       const r = index % this.rows.length;
       const row = this.rows[r];
-      const y = this.rowTop(r) + (r < this.first && !zoom ? tops[this.rows.length] : 0);
+      const y = tops[r] + (r < start ? span : 0) - scroll + labelTop;
       const [inset, gap] = perRow<Pair>(rowOffsets, r, [0, 0]);
       const labelY = y - labelHeight - gap;
       if (row.label) {
@@ -334,29 +723,54 @@ export class WebSGCollection extends WebSGGroup {
         row.counter.text = col + 1 + ' of ' + row.cells.length;
         this.headings.add(row.counter);
       }
-      const rowActive = this.isFocused && r === this.current;
+      const rowActive = this.isFocused && r === (this.isRowList ? this.rowInFocus : this.current);
+      const rowWeight = this.isFocused ? weight(r, cursor, this.rows.length) : 0;
       const track = tracks[r];
       const wrap = wrapColumns && !this.layout.fits(r);
       const height = this.layout.itemHeight(r);
-      for (const { column: c, x } of track.visible(this.firstColumns[r], this.isRowList ? width : 0, wrap)) {
+      const scrolling = r === this.current && this.motion?.horizontal;
+      const left = scrolling ? frame?.left : undefined;
+      const focus = frame && (scrolling || !this.isRowList) ? wrapIndex(frame.column, track.count) : col;
+      for (const { column: c, x } of track.visible(this.firstColumns[r], this.isRowList ? width : 0, wrap, left)) {
         const slot = row.cells[c];
         if (!slot) break;
-        // A cold XML item can run arbitrary initialization script.
-        const cell = typeof slot === 'function' ? (row.cells[c] = slot(track.size(c), height)) : slot;
+        const active = !deferItemFocus && this.isFocused && !moving && r === this.current && c === col;
+        const cell =
+          typeof slot === 'function' ? (row.cells[c] = slot(track.size(c), height, entering && active)) : slot;
         this.displayed.set(cell.view, cell);
-        const active = rowActive && c === col;
-        if (cell.view.translation[0] !== x || cell.view.translation[1] !== y) cell.view.translation = [x, y];
+        const [oldX, oldY] = cell.view.translation;
+        if (oldX !== x || oldY !== y) cell.view.translation = [x, y];
         if (!cell.view.visible) cell.view.visible = true;
-        if (cell.view.div) cell.view.div.style.zIndex = active ? '1' : '';
-        if (active) this.showRing(x, y, track.size(c), height);
-        cell.focus(active, rowActive);
+        if (cell.view.div) {
+          const z = active || this.isList ? '1' : '';
+          if (cell.view.div.style.zIndex !== z) cell.view.div.style.zIndex = z;
+          if (this.kind === 'labellist') {
+            const clip = y < 0 ? 'inset(' + this.toCssPx(-y) + 'px 0 0)' : '';
+            if (cell.view.div.style.clipPath !== clip) cell.view.div.style.clipPath = clip;
+          }
+        }
+        const percent =
+          this.motion?.vertical && this.motion.horizontal && !this.isRowList
+            ? (r === this.current && c === col) || (r === this.motion.from.row && c === this.motion.from.column)
+              ? rowWeight
+              : 0
+            : rowWeight * weight(c, focus, track.count);
+        cell.progress?.(percent < 0.05 ? 0 : percent, rowWeight);
+        if (this.isRowList && rowActive) this.rowCells.add(cell);
+        cell.focus(this.kind === 'labellist' ? percent > 0.5 : active, rowActive);
       }
     }
     for (const heading of headings) if (!this.headings.has(heading)) heading.visible = false;
     for (const [view, cell] of previous) {
       if (this.displayed.has(view)) continue;
       view.visible = false;
-      cell.focus(false, false);
+      cell.progress?.(0, 0);
+      if (!this.isRowList || !this.motion) cell.focus(false, false);
+    }
+    if (!hide) {
+      const rect = frame?.ring ?? this.cellRect(this.current, this.columns[this.current]);
+      if (this.ring && (!rect.width || !rect.height)) this.ring.style.display = 'none';
+      this.showRing(rect);
     }
   }
 }

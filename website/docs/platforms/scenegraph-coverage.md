@@ -273,7 +273,7 @@ These counts use [selected records](./contribute-scenegraph.md#compare-events-la
 from the Express 4K+ traces. The banner trace omits the display resolution.
 Both previews reached the expected destinations in all 29 short-row
 checks. The HD fixed-wrap border measured 190 × 130 at (245,105) on Roku
-and in Hosanna. Ordered motion events still differ.
+and in Hosanna. Hosanna matched the three short-row event sequences.
 
 On an Ultra 4850X running OS 16.0.4, we also checked the unchanged
 `variableWidthRowList` sample at FHD. Press Right and Down. The counter
@@ -281,6 +281,36 @@ on row two reads **1 of 3** in Hosanna and on Roku. Right twice moves
 across the two narrower items. In a separate offline PosterGrid check,
 a 512 × 288 poster with one default caption line occupied a 512 × 332
 slot at HD and 512 × 342 at FHD.
+
+### List and grid motion
+
+In `LabelListExample`, press Down twice and Up. The labels scroll under a
+fixed highlight. In `LabelListFocusFontExample`, the larger type moves
+between rows. Both run from the original ZIP. The browser font still
+renders narrower than the Ultra's font.
+
+The following [Edge replays](./contribute-scenegraph.md#check-a-moving-list-or-grid)
+count ordered event groups, including any repeated callbacks within a step.
+The early OK and focus-transfer checks count individual events. All scenes
+are HD. The Ultra used a 1920 × 1080 display.
+
+| Measurement | Roku OS | Hosanna | brs-engine |
+| --- | --- | ---: | ---: |
+| Grid movement, Express 4K+ | 16.0 | 75/75 | 64/75 |
+| LabelList and MarkupList, Express 4K+ | 16.0 | 56/59 | 49/59 |
+| Same list package, Ultra 4850X | 16.0.4 | 59/59 | 52/59 |
+| Three RowList styles, Express 4K+ | 16.0 | 51/58 | 25/58 |
+| OK during movement | 16.0 | 40/40 | 4/40 |
+| Early OK followed by two settled selections | 16.0 | 22/22 | 2/22 |
+| Focus taken and restored during animation | 16.0 | 53/53 | 53/53 |
+
+The Express recorded two focus landings on three rapid doubles. The
+Ultra recorded one on each double with presses sent about 150 ms apart.
+Both previews matched the Ultra's 56 focus outcomes. Hosanna also
+matched all 72 grid steps and 57 RowList steps. Seven RowList groups
+differ in the timing or presence of individual item and row focus callbacks.
+The RowList checks stop before ZoomRowList. These totals exclude exact
+frame timing and glyph shapes.
 
 ### Outside this replay
 
@@ -349,11 +379,11 @@ memory, media playback and services on Roku. No row promises complete API covera
 | KeyboardDialog | Partial | Opening, input and dismissal. No arbitrary button layouts. |
 | Label | Tested | Text, system fonts and alignment. |
 | LabelBase | Base | Basic text via Label. |
-| LabelList | Tested | Focus and selection on short lists. |
+| LabelList | Tested | Floating focus, fixed wrap, held keys, reversal, selection and focus fonts. |
 | LayoutGroup | Partial | Initial placement and float array spacing. No general live reflow. |
 | ListPanel | Partial | Initial detail requests, fixed list focus and return from a grid. Highlight artwork differs. |
-| MarkupGrid | Partial | Custom items, row and column sizes, jumps, offscreen slots and focus endpoints. No item recycling. |
-| MarkupList | Partial | Custom items, row sizes, slot rectangles and jumps. No item recycling. |
+| MarkupGrid | Partial | Custom items, row and column sizes, jumps, offscreen slots, animated keys and early OK. No item recycling. |
+| MarkupList | Partial | Custom items, row sizes, animated focus, held keys and jumps. No item recycling. |
 | MaskGroup | Partial | Package alpha masks, scaled edges and animated offsets. External mask images remain open. |
 | MiniKeyboard | Partial | Shared keyboard layout. No device preferences. |
 | MonospaceLabel | Missing | Browser bridge class exists. ZIP binding needed. Additional catalog entry. |
@@ -368,12 +398,12 @@ memory, media playback and services on Roku. No row promises complete API covera
 | PinDialog | Partial | Opening, input and dismissal. No arbitrary button layouts. |
 | PinPad | Partial | Digit limit and immediate masking. |
 | Poster | Partial | Local and offline images with load status. No live downloads. |
-| PosterGrid | Partial | Poster and first caption heights, row spacing, jumps and arrow navigation. Custom caption metrics remain open. |
+| PosterGrid | Partial | Poster and first caption heights, row spacing, jumps and animated arrow navigation. Custom caption metrics remain open. |
 | ProgressBar | Missing | No ZIP binding. Additional catalog entry. |
 | ProgressDialog | Partial | Spinner and dismissal by timer. |
 | RadioButtonList | Tested | Check toggles and single selection. |
 | Rectangle | Tested | Color, bounds, rotation and stacking. |
-| RowList | Partial | Custom cells, posters, labels, counters, variable widths, per-row offsets and navigation across uneven rows. Cells are created on first display. |
+| RowList | Partial | Custom cells, posters, labels, counters, variable widths, per-row offsets and navigation across uneven rows. Cells are created on first display. Some focus callbacks differ during holds. |
 | RSGPalette | Missing | No ZIP binding. Additional catalog entry. |
 | Scene | Tested | Screen creation, background, initial focus and Back. |
 | ScrollableText | Tested | Line and page movement, focus, scroll thumb and boundaries. |

@@ -121,7 +121,8 @@ export function bindPanel(state, nodes, dispose, focus, node) {
     Object.defineProperty(top, key, { get: () => control, set: configure });
   }
   state.focusChanged = child => {
-    if (child.view instanceof WebSGCollection && child.top === control) select();
+    // LabelList publishes itemFocused after the panel focus path settles.
+    if (child.view instanceof WebSGCollection && child.base !== 'labellist' && child.top === control) select();
   };
   let detail;
   Object.defineProperty(top, 'nextpanel', {

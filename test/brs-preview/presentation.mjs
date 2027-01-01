@@ -168,7 +168,7 @@ export async function checkPresentation(sceneCheck) {
     `<Overhang id="header" title="Library" clockText="5:30 pm" showOptions="true" optionsAvailable="true"/>
     <PanelSet id="panels" slideDuration="0">
       <ListPanel id="master" panelSize="narrow" hasNextPanel="true">
-        <LabelList id="menu" itemSize="[350,52]"/>
+        <LabelList id="menu" itemSize="[350,52]" vertFocusAnimationStyle="floatingFocus"/>
       </ListPanel>
     </PanelSet>`,
     `sub init()

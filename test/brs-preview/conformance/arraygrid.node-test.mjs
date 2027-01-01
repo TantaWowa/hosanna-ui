@@ -143,6 +143,52 @@ test('all recorded grid prompts, boundaries, wraps and holds match their input p
   assert.equal(traceResult(motion, device.lines, engine.lines).outcomes.matching, 68);
 });
 
+test('list and RowList probes preserve rapid inputs and all held-key landings', pinned, () => {
+  for (const [id, prompts, groups, actions] of [
+    ['list-focus-motion-probe', 32, 59, 56],
+    ['rowlist-focus-motion-probe', 33, 58, 57],
+  ]) {
+    const probe = prepare(id);
+    const { lines } = probe.references.device;
+    const markers = lines.filter(line => line.startsWith('PROBE|await|')).slice(0, prompts);
+    assert.equal(probe.steps.length, prompts);
+    assert.equal(probe.keys.length, 36);
+    for (const [i, step] of probe.steps.entries()) assert.match(markers[i], step.stop);
+    const { events, outcomes } = arrayGridTrace(id, lines);
+    assert.equal(events.length, groups);
+    assert.equal(outcomes.length, actions);
+    if (id.startsWith('list-')) {
+      // The original Express log published both landings in three of
+      // four double presses. Keep that timing-sensitive difference visible.
+      assert.ok(outcomes.includes('5 key:Down_Down LF.itemFocused=5 LF.itemFocused=6'));
+      assert.ok(outcomes.includes('33 key:Down_Down MF.itemFocused=6'));
+      assert.deepEqual(
+        outcomes.filter(s => s.includes('hold:Down')).map(s => s.split('=').at(-1)),
+        ['9', '1', '9', '1']
+      );
+    } else {
+      assert.ok(outcomes.includes('9 hold:Right RF.rowItemFocused=[0,1,] RF.rowItemFocused=[0,4,]'));
+      assert.ok(outcomes.includes('11 hold:Down RF.rowItemFocused=[1,0,] RF.rowItemFocused=[3,0,]'));
+      assert.ok(!events.some(s => s.includes('list:ZR')));
+      const swap = lines.findIndex(line => line.includes('R0I0.rowHasFocus=false'));
+      assert.equal(traceResult(id, lines, lines.toSpliced(swap, 1)).status, 'mismatch');
+    }
+  }
+});
+
+test('focus transfer distinguishes a moving axis from an early landing and a lost notification', pinned, () => {
+  const id = 'focus-motion-edge-probe';
+  const { lines } = prepare(id).references.device;
+  const { events, outcomes } = arrayGridTrace(id, lines);
+  assert.equal(events.length, 53);
+  assert.equal(outcomes.length, 20);
+  const sample = lines.findIndex(line => line.includes('A2 pre|'));
+  const position = value => lines.with(sample, lines[sample].replace(/currFocusRow=[^ ]+/, 'currFocusRow=' + value));
+  assert.equal(traceResult(id, lines, position(1.5)).status, 'pass');
+  assert.equal(traceResult(id, lines, position(3)).status, 'mismatch');
+  assert.equal(traceResult(id, lines, lines.toSpliced(sample, 1)).outcomes.status, 'mismatch');
+});
+
 test('short rows use identical inputs and unchanged source with distinct device outcomes', pinned, () => {
   const wrap = prepare(short + 'fixedFocusWrap');
   for (const [style, count, back, last] of [
@@ -223,9 +269,9 @@ test(
         assert.equal(result.device.outcomes.matching, entry.id === select ? 4 : 3);
         assert.equal(result.baseline, undefined);
       }
-      // Confirm the timed pairs actually interrupt a moving grid. On Roku
-      // and the engine, early OK republishes focus, settled OK does not.
-      // Keep axis order and Hosanna's missing callbacks in the strict CLI.
+      // On Roku, early OK republishes focus, settled OK does not.
+      // Hosanna also matches the ordered axis and direction callbacks.
+      assert.equal(entry.results[0].device.status, 'pass');
       const dispatch = lines =>
         arrayGridTrace(entry.id, lines).events.filter(event =>
           /^(itemFocused|itemUnfocused|itemSelected|scrollingStatus)=/.test(event)
@@ -250,6 +296,8 @@ test(
     const report = await replay({ checkout, modules, out }, [short + 'fixedFocus']);
     const [entry] = report.cases;
     assert.equal(entry.results.length, 2);
+    assert.equal(entry.results[0].device.status, 'pass');
+    assert.equal(entry.results[0].geometry.status, 'pass');
     for (const result of entry.results) {
       assert.equal(result.device?.outcomes.matching, 10, JSON.stringify(result));
       assert.equal(result.device.outcomes.status, 'pass');

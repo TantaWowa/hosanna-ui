@@ -51,8 +51,10 @@ export async function checkFocus(sceneCheck) {
       }
       assert.equal(await page.getByRole('dialog').count(), 0);
       await page.keyboard.press('ArrowDown');
+      await page.clock.runFor(240);
       assert.equal(await focused.innerText(), 'Two');
-    }
+    },
+    { controlClock: true }
   );
 
   await sceneCheck(
@@ -60,6 +62,7 @@ export async function checkFocus(sceneCheck) {
     `<PanelSet id="panels">
        <ListPanel id="master" panelSize="medium"><LabelList id="menu" role="list"/></ListPanel>
        <GridPanel id="detail"><PosterGrid role="grid" id="grid" numColumns="2" itemSize="[110,60]"/></GridPanel>
+       <GridPanel id="last"/>
      </PanelSet>
      <ListPanel panelSize="wide"><LabelList id="custom" role="list" itemSize="[310,63]" focusRow="1"/></ListPanel>`,
     `sub init()
@@ -98,8 +101,18 @@ export async function checkFocus(sceneCheck) {
       assert.equal((await custom.boundingBox()).width, 310);
       assert.equal((await custom.boundingBox()).height, 63);
       await page.keyboard.press('ArrowDown');
+      await page.clock.runFor(240);
       assert.equal((await slot.boundingBox()).y, 161);
-      for (const key of ['ArrowRight', 'ArrowRight', 'ArrowLeft']) await page.keyboard.press(key);
+      await page.keyboard.press('Enter');
+      await page.clock.runFor(400);
+      assert.equal(await slot.count(), 0);
+      await page.keyboard.press('ArrowLeft');
+      await page.clock.runFor(400);
+      assert.equal(await slot.count(), 1);
+      for (const key of ['ArrowRight', 'ArrowRight', 'ArrowLeft']) {
+        await page.keyboard.press(key);
+        await page.clock.runFor(400);
+      }
       assert.equal(await slot.count(), 0);
       assert.deepEqual(logs.filter(line => line.startsWith('grid ')).slice(-2), ['grid 1', 'grid 0']);
       await page.keyboard.press('ArrowLeft');
@@ -109,7 +122,8 @@ export async function checkFocus(sceneCheck) {
       await page.keyboard.press('*');
       await page.keyboard.press('Enter');
       assert.ok(logs.includes('custom ok'));
-    }
+    },
+    { controlClock: true }
   );
 
   await sceneCheck(

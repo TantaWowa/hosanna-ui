@@ -1,3 +1,4 @@
+import { getResolvableFont } from '../sg/WebSGFont';
 import { WebSGLayoutGroup } from '../sg/WebSGLayoutGroup';
 import { perRow } from '../sg/WebSGGridLayout';
 import { getWebDesignHeightFromGlobalAa } from '../lib/web-design-resolution';
@@ -27,6 +28,9 @@ export const collectionFields = [
   'showRowCounter',
   'rowLabelColor',
   'caption1NumLines',
+  'focusRow',
+  'focusColumn',
+  'wrapDividerHeight',
   'numColumns',
   'numRows',
   'drawFocusFeedback',
@@ -49,6 +53,8 @@ export function collectionField(field, value) {
   if (
     [
       'focusXOffset',
+      'focusRow',
+      'focusColumn',
       'rowHeights',
       'columnWidths',
       'rowSpacings',
@@ -64,11 +70,53 @@ export function collectionField(field, value) {
   return value;
 }
 
+// LabelList uses the same visible window and clock as custom lists.
+// Resolve each system font once per list, retaining script edits to size.
+export function bindListStyle(state, target, nodes) {
+  const { view } = state;
+  const scale = getWebDesignHeightFromGlobalAa() / 1080;
+  function systemFont(value) {
+    const font = getResolvableFont(value);
+    font.size = Math.round(font.size * scale);
+    return font;
+  }
+  for (const key of ['font', 'focusedfont']) {
+    let font = systemFont(key === 'font' ? 'font:MediumSystemFont' : 'font:MediumBoldSystemFont');
+    Object.defineProperty(target, key, {
+      get: () => nodes.get(font)?.top ?? font,
+      set(value) {
+        font = nodes.get(value)?.view ?? (typeof value === 'string' ? systemFont(value) : getResolvableFont(value));
+        view.paint();
+      },
+    });
+  }
+  Object.assign(target, { color: -1, focusedcolor: 255, texthorizalign: 'left' });
+}
+
+function labelCell(state, data, width, height, node, nodes) {
+  const { top, view } = state;
+  const label = node('Label', { text: data.title, width, height, vertalign: 'center' }, state);
+  const item = nodes.get(label).view;
+  if (view.implicitPanel) item.div.classList.add('hs-panel-label');
+  return {
+    view: item,
+    focus(active) {
+      const font = active ? top.focusedfont : top.font;
+      const color = active ? top.focusedcolor : top.color;
+      if (item.font !== (nodes.get(font)?.view ?? font)) label.font = font;
+      if (label.color !== color) label.color = color;
+      if (item.horizAlign !== top.texthorizalign) label.horizalign = top.texthorizalign;
+      if (item.div.dataset.focused !== String(active)) item.div.dataset.focused = String(active);
+    },
+  };
+}
+
 // Instantiate each item through the regular XML component path so callbacks,
 // inherited scripts and child lookups belong to the individual item.
 function collectionRows(state, content, node, nodes, cleanup, reusable) {
   const { view } = state;
-  function cell(data, row, column, width, height) {
+  function cell(data, row, column, width, height, initialFocus = false) {
+    if (view.kind === 'labellist') return labelCell(state, data, width, height, node, nodes);
     const poster = view.kind === 'postergrid' || (view.isRowList && !view.itemComponentName);
     const previous = reusable.get(data);
     const item = previous?.top ?? node(poster ? 'Group' : view.itemComponentName, {}, state);
@@ -120,6 +168,9 @@ function collectionRows(state, content, node, nodes, cleanup, reusable) {
       item.index = view.isRowList ? column : row * view.numColumns + column;
       item.rowindex = row;
       if (!previous) {
+        // A newly realized, already-focused grid item sees the focus
+        // edge before its content callback. Reused cells keep their data.
+        if (initialFocus && !view.isRowList) item.itemhasfocus = true;
         item.itemcontent = data;
         relayout(record.view);
         // LayoutGroup centers its cross axis around the supplied translation.
@@ -137,15 +188,21 @@ function collectionRows(state, content, node, nodes, cleanup, reusable) {
     }
     return {
       view: record.view,
+      progress(percent, rowPercent) {
+        if (poster) return;
+        if (view.isRowList && item.rowfocuspercent !== undefined && item.rowfocuspercent !== rowPercent)
+          item.rowfocuspercent = rowPercent;
+        if (item.focuspercent !== undefined && item.focuspercent !== percent) item.focuspercent = percent;
+      },
       focus(active, rowActive) {
         if (poster) return;
-        if (view.isRowList) item.rowlisthasfocus = view.hasFocus();
-        item.focuspercent = Number(active);
-        item.itemhasfocus = active;
+        const focused = view.hasFocus();
         if (view.isRowList) {
-          item.rowfocuspercent = Number(rowActive);
+          if (item.rowlisthasfocus !== undefined && item.rowlisthasfocus !== focused) item.rowlisthasfocus = focused;
+        } else if (item.gridhasfocus !== undefined && item.gridhasfocus !== focused) item.gridhasfocus = focused;
+        if (item.itemhasfocus !== undefined && item.itemhasfocus !== active) item.itemhasfocus = active;
+        if (view.isRowList && item.rowhasfocus !== undefined && item.rowhasfocus !== rowActive)
           item.rowhasfocus = rowActive;
-        }
       },
     };
   }
@@ -196,7 +253,7 @@ function collectionRows(state, content, node, nodes, cleanup, reusable) {
     for (let i = 0; i < count; i++) {
       if (i % cols === 0) rows.push({ cells: [] });
       const row = rows.length - 1;
-      rows[row].cells.push((w, h) => cell(content.getchild(i), row, i % cols, w, h));
+      rows[row].cells.push((w, h, active) => cell(content.getchild(i), row, i % cols, w, h, active));
     }
   }
   return rows;
@@ -207,6 +264,7 @@ export function bindCollection(state, value, { node, nodes, cleanup, dispose, fo
   cleanup.get(view)?.();
   const content = nodes.get(value);
   let paintPending = false;
+  let attached = true;
   function refresh(edit = false, field) {
     paintPending = false;
     // A surviving item keeps its XML component and script scope when a
@@ -232,14 +290,16 @@ export function bindCollection(state, value, { node, nodes, cleanup, dispose, fo
       view.removeChild(child);
     }
     reusable.clear();
-    if (defer) {
-      paintPending = true;
-      queueMicrotask(() => {
-        if (paintPending && !view.hasFocus()) view.paint();
-        paintPending = false;
-      });
-    }
+    if (defer) schedulePaint();
     if (!field) focus.mounted(state);
+  }
+  function schedulePaint() {
+    if (paintPending) return;
+    paintPending = true;
+    queueMicrotask(() => {
+      if (paintPending && view.visible && !view.hasFocus()) view.paint();
+      paintPending = false;
+    });
   }
   // A Task can replace several rows in one turn. An unfocused, empty
   // flat grid exposes its first index immediately. Focused grids notify
@@ -257,14 +317,29 @@ export function bindCollection(state, value, { node, nodes, cleanup, dispose, fo
     state.observers.notifyChange('content', value);
   }
   state.refreshCollection = field => {
-    if (value) refresh(true, field);
+    if (!value) return;
+    if (field === 'visible') schedulePaint();
+    else refresh(true, field);
   };
+  if (view.kind === 'labellist') view.onPanelResize = () => refresh(true, 'itemSize');
   content?.observers.observeField('change', changed);
   cleanup.set(view, () => {
+    view.onPanelResize = undefined;
+    attached = false;
+    view.cancelMotion();
     state.refreshCollection = undefined;
     pending = false;
     paintPending = false;
     content?.observers.unobserveField('change', changed);
   });
   refresh();
+  if (content && view.kind !== 'zoomrowlist') {
+    // Content exposes the initial position after the script turn even if
+    // the observer was installed immediately after assigning content.
+    queueMicrotask(() => {
+      if (!attached || view.scrollingStatus) return;
+      state.observers.notifyChange('currfocusrow', view.currFocusRow);
+      if (!view.isList && !view.isRowList) state.observers.notifyChange('currfocuscolumn', view.currFocusColumn);
+    });
+  }
 }

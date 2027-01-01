@@ -93,7 +93,48 @@ function selection(variant) {
   };
 }
 
+const listKeys = ['Down', 'Down', 'Down', 'Down', 'Down_Down', 'HoldDown', 'Up', 'Down'];
+
+const rowKeys = ['Right', 'Right', 'Left', 'Down', 'Down', 'Up', 'Down_Down', 'HoldRight', 'HoldDown', 'Down', 'Right'];
+const zoomStart = /\|step\|57 list:ZR$/;
+
 export const arrayGridCases = new Map([
+  [
+    'rowlist-focus-motion-probe',
+    {
+      ...grid,
+      components: ['ProbeScene.xml', 'ProbeRowItem.xml'],
+      deviceVariant: 'os16.0',
+      timeout: 155_000,
+      steps: Array(3).fill(rowKeys).flat().map(gridStep),
+      stop: zoomStart,
+      skipped: [
+        'ZoomRowList starts at step 57. Compare discrete RowList callbacks separately from fractional samples.',
+      ],
+    },
+  ],
+  [
+    'list-focus-motion-probe',
+    {
+      ...grid,
+      deviceVariant: 'os16.0',
+      timeout: 165_000,
+      steps: Array(4).fill(listKeys).flat().map(gridStep),
+      skipped: ['Per-frame positions and percentages. Check discrete callbacks by numbered list step.'],
+    },
+  ],
+  [
+    'focus-motion-edge-probe',
+    {
+      ...grid,
+      components: [...grid.components, 'ProbeScene.brs'],
+      assets: ['images/circle-400x200.png'],
+      deviceVariant: 'os16.0',
+      timeout: 30_000,
+      stop: /^PROBE\|\d+\|done$/,
+      skipped: ['Poster sizes, startup timing and exact fractional progress at timer callbacks'],
+    },
+  ],
   [
     'grid-focus-motion-probe',
     {
@@ -160,23 +201,26 @@ function motionEvents(lines) {
 
 // Keep each step independent. A missed callback in one move must not shift
 // the comparison of the next 70 steps. Even rejected keys have a named step.
-function gridMotion(lines) {
+function gridMotion(lines, rows = false) {
   const steps = [['setup']];
   for (const line of lines) {
+    if (rows && zoomStart.test(line)) break;
     const [, seq, time, kind, value = ''] = line.split('|');
     if (kind === 'step') steps.push([value]);
     else if (seq === 'await') steps.at(-1).push('await ' + time);
     else if (seq === 'done') steps.push(['done']);
     else if (
       (kind === 'lf' && (steps.length === 1 || !/\.currFocus(Row|Column)=/.test(value))) ||
-      (kind === 'item' && value.includes('.itemHasFocus='))
+      (kind === 'item' && /\.(itemHasFocus|rowHasFocus)=/.test(value))
     ) {
       steps.at(-1).push(value);
     }
   }
   const outcomes = steps
     .filter(([step]) => /^\d+ (list|key|hold|act):/.test(step))
-    .map(([step, ...fields]) => [step, ...fields.filter(field => field.includes('.itemFocused='))].join(' '));
+    .map(([step, ...fields]) =>
+      [step, ...fields.filter(field => field.includes(rows ? '.rowItemFocused=' : '.itemFocused='))].join(' ')
+    );
   return { events: steps.map(fields => fields.join(' | ')), outcomes };
 }
 
@@ -184,7 +228,24 @@ function gridMotion(lines) {
 // cannot conceal an absent scroll or an out-of-order itemFocused callback.
 export function arrayGridTrace(id, lines) {
   const plan = arrayGridCases.get(id);
-  if (id === 'grid-focus-motion-probe') return gridMotion(lines);
+  if (id === 'grid-focus-motion-probe' || id === 'list-focus-motion-probe') return gridMotion(lines);
+  if (id === 'rowlist-focus-motion-probe') return gridMotion(lines, true);
+  if (id === 'focus-motion-edge-probe') {
+    const rows = lines.map(line => line.replace(/^PROBE\|(?:\d+\|)?/, ''));
+    const start = rows.indexOf('case|A focus taken mid-motion');
+    const events =
+      start < 0
+        ? []
+        : rows
+            .slice(start)
+            .filter(line => !line.startsWith('poster|'))
+            .map(line =>
+              line.replace(/currFocusRow=(\d+\.\d+)/, (match, value) =>
+                Number(value) > 0 && Number(value) < 3 ? 'currFocusRow=moving' : match
+              )
+            );
+    return { events, outcomes: events.filter(event => event.includes('|itemFocused=')) };
+  }
   if (plan.catalogId === 'rowlist-short-row-probe') {
     const start = lines.findIndex(line => line.startsWith('PROBE|ready|'));
     const events = motionEvents(start < 0 ? [] : lines.slice(start).map(line => line.slice(6)));

@@ -172,8 +172,23 @@ try {
       await page.getByText('One:1').waitFor();
       await page.getByText('Two:1').waitFor();
       assert.equal(await page.getByText('Three:1').isVisible(), false);
-      for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'Enter', 'Enter'])
+      await page.keyboard.press('ArrowLeft');
+      await page.keyboard.press('ArrowRight');
+      await page.clock.runFor(80);
+      const first = await page.getByText('One:1').boundingBox();
+      const second = await page.getByText('Two:1').boundingBox();
+      assert.ok(first.y > 10 && first.y < 24);
+      assert.ok(second.y > 16 && second.y < 30);
+      assert.ok(Math.abs(first.y + second.y - 40) < 2);
+      assert.deepEqual(
+        logs.filter(line => line.startsWith('moved')),
+        ['moved 0']
+      );
+      await page.clock.runFor(320);
+      for (const key of ['ArrowRight', 'ArrowDown', 'Enter', 'Enter']) {
         await page.keyboard.press(key);
+        await page.clock.runFor(400);
+      }
       await page.getByText('Three:1').waitFor();
       assert.equal(await page.getByText('One:1').isVisible(), false);
       assert.deepEqual(
@@ -182,9 +197,13 @@ try {
       );
     },
     {
+      controlClock: true,
       files: {
         'components/Base.xml': strToU8(`<component name="Base" extends="Group">
-        <interface><field id="itemContent" type="node" onChange="update"/></interface>
+        <interface>
+          <field id="itemContent" type="node" onChange="update"/>
+          <field id="focusPercent" type="float" onChange="moveCaption"/>
+        </interface>
         <children><Label id="caption"/></children>
         <script type="text/brightscript"><![CDATA[
           sub init()
@@ -194,6 +213,9 @@ try {
           end sub
           sub configure()
             throw "missing override"
+          end sub
+          sub moveCaption()
+            m.caption.translation = [0, m.top.focusPercent * 40]
           end sub
           sub update()
             m.caption.text = m.top.itemContent.title + ":" + m.count.toStr()
@@ -464,7 +486,7 @@ try {
     await sceneCheck(
       type,
       `
-      <${type} id="choices" ${button ? 'text="One"' : ''}>${content}</${type}>`,
+      <${type} id="choices" ${type === 'LabelList' ? 'vertFocusAnimationStyle="floatingFocus"' : ''} ${button ? 'text="One"' : ''}>${content}</${type}>`,
       `
       sub init()
         options = m.top.findNode("choices")
@@ -484,6 +506,7 @@ try {
         assert.match(await current.innerText(), /One/);
         await page.keyboard.press('ArrowDown');
         await page.keyboard.press('ArrowDown');
+        if (type === 'LabelList') await page.clock.runFor(240);
         assert.match(await current.innerText(), button ? /One/ : /Two/);
         for (const checked of [true, false]) {
           await page.keyboard.press('Enter');
@@ -493,7 +516,7 @@ try {
         }
         assert.equal(logs.filter(s => s === 'selected item').length, 2);
       },
-      { initialFocus: 'choices' }
+      { initialFocus: 'choices', controlClock: type === 'LabelList' }
     );
   }
   await sceneCheck(
