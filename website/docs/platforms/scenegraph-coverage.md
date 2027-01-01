@@ -7,7 +7,8 @@ description: Run a Roku package in Edge and check which SceneGraph nodes the bro
 # SceneGraph support in BrightScript preview
 
 Use `hst preview` to try a **trusted** Roku package on your computer.
-Check the [node table](#node-inventory) for the behavior you need.
+Check the [node table](#node-inventory) for the behavior you need or
+see [how the preview compares with Roku](#roku-comparisons).
 If a row is missing a feature, [contribute a SceneGraph fix](./contribute-scenegraph.md).
 
 ## Run a package
@@ -131,6 +132,54 @@ the following cases on that device.
 | `ui_resolutions = hd, fhd` | 1280 × 720 because the key ends with a space |
 
 Resizing the browser scales the stage and preserves scene coordinates.
+
+## Roku comparisons
+
+The first [shared replay](./contribute-scenegraph.md#replay-a-probe) ran on
+January 1, 2027, in Microsoft Edge. It compared Hosanna `edbd7f9` and
+brs-engine 2.7.4 with brs-scenegraph 0.7.4 against
+[Lv Cabral's recorded Roku results](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes).
+Both previews used the same ZIP from revision `1871042` with no key presses.
+
+### Tested at launch
+
+Each fraction shows how many checks matched the Roku Express 4K+.
+The first three rows compare log entries in order, including the end
+marker. The last row compares the pixel bounds of six blue bars on page 1.
+
+| Probe | Hosanna | brs-engine |
+| --- | ---: | ---: |
+| [Focus return](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/setfocus-return-probe) | 3/13 | 12/13 |
+| [Focus chain](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/focus-flag-probe) | 1/20 | 11/20 |
+| [Observer changes](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/observer-dispatch-mutation-probe) | Unsupported | 16/16 |
+| [Text markers](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/text-fitting-probe) | 6/6 | 6/6 |
+
+- **Focus, HD, OS 16.0.** In case A the leaf gained focus on all three
+  systems. Hosanna returned `true` where Roku returned `false`. In F,
+  brs-engine kept focus on the group where Roku focused the button.
+  In the chain test, Hosanna missed the overlay's link to itself on line 1.
+  The engine cleared two links during the nested request on line 2.
+- **Observers, OS 16.1.** Hosanna stopped at `GetOSVersion()` before any
+  observer ran. The comparison ignores the boot model and OS values.
+  Both previews used HD. The recorded device resolution is unknown.
+- **Text, FHD, OS 16.1.4.** Both previews matched the page event and all
+  six bars with zero pixels of error. The text still cut off at different
+  characters.
+
+### Outside this replay
+
+Of the 132 directories in the probe catalog, 85 have both device and engine
+traces, four have only device traces, eight have only engine traces and 35
+have neither. A pair may cover different inputs. This run left **128
+directories untested**, along with glyph shapes, wrapping and pages 2 and
+3 of the text test.
+
+Check movement separately. In the
+[recorded RowList experiment](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/rowlist-motion-rect-probe),
+Roku OS 16.0.4 and the saved engine trace agreed on all 11 final layouts.
+Six moves began with different rectangles. In the Roku screenshot the banner
+appeared 36 design units above its reported position. This comparison uses
+upstream recordings only. See [how to compare events, layout and pixels](./contribute-scenegraph.md#compare-events-layout-and-pixels).
 
 ## Node inventory
 

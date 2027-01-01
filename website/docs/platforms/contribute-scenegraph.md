@@ -8,7 +8,8 @@ description: Reproduce a gap in the BrightScript preview, extend a virtual Roku 
 
 Start with one behavior in the [SceneGraph inventory](./scenegraph-coverage.md#node-inventory).
 A useful first change gets one observable interaction working and gives the
-next contributor a test to run.
+next contributor a test to run. For a recorded case,
+[replay a probe](#replay-a-probe) before changing the preview.
 
 ## Reproduce the gap
 
@@ -37,6 +38,121 @@ The centered label should start scrolling after a pause. Repeat with the
 package that exposes your gap. Record the first failing node, field or method. If the package needs a
 feed, supply a [separate response archive](./scenegraph-coverage.md#provide-offline-responses)
 and describe its contents. Keep the application source unchanged.
+
+## Replay a probe
+
+A probe is a small Roku package with a known sequence of observations.
+Start with the [recorded comparisons](./scenegraph-coverage.md#roku-comparisons).
+Use the Node version in `.nvmrc`, Git 2.49 or newer and Microsoft Edge.
+
+In `test/brs-preview/conformance/README.md`, run the catalog setup and
+the first code block under **Replay in Microsoft Edge**. They create
+`$out` outside Git, check out
+[the pinned probes](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes)
+at `$reference` and prepare the preview and separate engine packages.
+The catalog reads Git objects without running the apps. Review the manifest,
+source, trace variant and inputs before adding a case to `probes.mjs`.
+
+From the repository root in the same shell, run one offline case. This
+opens two isolated Edge sessions without contacting a Roku.
+
+```bash
+suite=test/brs-preview/conformance
+engine_modules="$out/engine/node_modules"
+node "$suite/replay.mjs" \
+  --checkout "$reference" \
+  --modules "$engine_modules" \
+  --out "$out" text-fitting-probe
+```
+
+Expect the page 1 event and six matching bars in each preview. Replace
+`text-fitting-probe` with `setfocus-return-probe`, `focus-flag-probe` or
+`observer-dispatch-mutation-probe` to check callbacks. The command exits
+zero only when every selected comparison passes.
+
+### Read the first difference
+
+Open `$out/sg-replay-*/report.json`. Check the revision, keys, scene size
+and `provenance`. Give `device` results priority. The engine matched
+its own `baseline` on all 13 focus records and differed from Roku on line 6.
+
+| Result | What to check |
+| --- | --- |
+| `mismatch` | Compare expected and actual values at `first.line`, counting from 1. |
+| `missing` | Check pinned files, references and package versions. |
+| `unsupported` | Find the unavailable call. Later steps are untested. |
+| `timeout` or `error` | Check the stop marker and runtime errors. Repeat the full case. |
+| `skipped` | Only selected, reviewed cases run. |
+
+### Compare events, layout and pixels
+
+1. **Events.** Keep callbacks in order, including duplicates and their
+   field values. Replay ignores only the space before page number 1 and
+   the observer boot model and OS.
+2. **Layout.** Match the scene size and coordinate space. Compare rectangles
+   at the same animation progress and again at rest. For a worked example,
+   see `test/brs-preview/conformance/arraygrid.md` and the
+   [HD and FHD grid traces](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/grid-rect-probe).
+3. **Pixels.** Inspect the saved frames at matching inputs. Check the visible
+   focus ring, crop and text cuts. The automated text check measures only
+   the blue bars in a 1920 × 1080 frame, with zero pixel tolerance.
+
+## Refresh a local reference
+
+Refresh `setfocus-return-probe` at HD with no keys.
+Use a private directory outside Git. Keep its path for later runs. Start
+with the engine to review a change without a device.
+
+```bash
+accepted=$(mktemp -d)
+refresh_focus_reference() {
+  node "$suite/refresh.mjs" \
+    --checkout "$reference" \
+    --references "$accepted" \
+    --probe setfocus-return-probe "$@"
+}
+refresh_focus_reference capture \
+  --source engine \
+  --modules "$engine_modules"
+refresh_focus_reference review \
+  --source engine
+```
+
+Read `changes` and `firstDeviceDifference`. Check all 12 cases and the
+final marker, the OS or engine versions, and the app and display sizes.
+A leased Roku Ultra on OS 16.0.4 reproduced the 13 Express records with
+an HD scene on a 1920 × 1080 display.
+
+For a new device result, follow `test/brs-preview/conformance/refresh.md`.
+Device capture replaces the developer channel. The wrapper reserves a
+physical Roku exclusively through Device Deck on `ms`, checks its identity,
+returns to Home and verifies release even after a failed capture. Use
+`--source device` without `--modules` and review it separately. Never run
+upstream drivers against a configured address.
+
+For the engine capture, copy the `review` digest into the command below.
+To keep the previous result, replace `accept` with `reject`. Only the
+reviewed source changes. If either the candidate or the reference changes
+before you decide, run `review` again.
+
+```bash
+refresh_focus_reference accept \
+  --source engine \
+  --confirm '<review digest>'
+```
+
+After accepting at least one source, rerun the comparison and check
+`accepted` in `provenance`. Pending files have no effect. The other source
+still uses the pinned recording unless you accepted it separately.
+
+```bash
+node "$suite/replay.mjs" \
+  --checkout "$reference" \
+  --modules "$engine_modules" \
+  --out "$out" \
+  --references "$accepted" \
+  setfocus-return-probe
+```
 
 ## Choose the owner
 
@@ -101,6 +217,11 @@ observed behavior and the remaining limitation. Compare new classes with
 [Roku's tree](https://developer.roku.com/dev/docs/scenegraph) and update the
 catalog revision and counts when the source changes. Use **Partial** if
 the sample renders but important behavior is missing.
+
+For a changed comparison, record the date, tested commit, device model
+and OS, scene size, engine versions, inputs and first difference. Keep the
+original baseline identifiable. List skipped checks separately and update
+the [replay results](./scenegraph-coverage.md#tested-at-launch) with the test.
 
 ```bash
 npm --prefix website ci
