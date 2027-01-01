@@ -115,8 +115,9 @@ export class WebSGPanelSet extends WebSGGroup {
   private indicators() {
     if (!this.arrows) return;
     const [left, right] = this.arrows;
+    const panels = this.panels;
     left.visible = !this.slidingStatus && this.leftPanelIndex > 0 && !this.active?.suppressLeftArrow;
-    right.visible = !this.slidingStatus && this.numPanels > 1 && !!this.panels.at(-1)?.hasNextPanel;
+    right.visible = !this.slidingStatus && this.numPanels > 1 && !!panels[panels.length - 1]?.hasNextPanel;
   }
 
   removePanel(panel: WebSGPanel) {
@@ -128,7 +129,7 @@ export class WebSGPanelSet extends WebSGGroup {
   arrange(added?: WebSGPanel) {
     if (added) this.exiting.delete(added);
     const panels = this.panels;
-    const last = panels.at(-1);
+    const last = panels[panels.length - 1];
     // The initial pair is placed immediately. On Roku the arrows still
     // wait for a normal arrival pulse before becoming visible.
     if (added && panels.length === 2 && this.numPanels === 1 && this.slideDuration > 0)
