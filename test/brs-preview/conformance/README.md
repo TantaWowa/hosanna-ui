@@ -76,6 +76,14 @@ git -C "$reference" sparse-checkout add --stdin <<'PATTERNS'
 /test/simulator/probes/setfocus-return-probe/components/
 /test/simulator/probes/focus-flag-probe/source/
 /test/simulator/probes/focus-flag-probe/components/
+/test/simulator/probes/nested-forward-focus-probe/source/
+/test/simulator/probes/nested-forward-focus-probe/components/
+/test/simulator/probes/detached-focus-adoption-probe/source/
+/test/simulator/probes/detached-focus-adoption-probe/components/
+/test/simulator/probes/panelset-slide-probe/source/
+/test/simulator/probes/panelset-slide-probe/components/
+/test/simulator/probes/panelset-bounce-focus-probe/source/
+/test/simulator/probes/panelset-bounce-focus-probe/components/
 /test/simulator/probes/observer-dispatch-mutation-probe/source/
 /test/simulator/probes/observer-dispatch-mutation-probe/components/
 /test/simulator/probes/group-subtype-hierarchy-probe/source/
@@ -123,6 +131,21 @@ node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --o
 | `move-child-probe` | FHD single and batch reparenting, observer order, duplicate children, focus and PanelSet cases. |
 | `field-coercion-probe` | HD field conversion, return values and notification counts across four write paths, plus local Poster status transitions. |
 
+`focus.node-test.mjs` runs the reviewed HD inputs in `focus-cases.mjs`.
+It checks both nested focus modes, 26 Play keys through detached adoption,
+five panel handoffs and the 22 slide checkpoints. The slide test compares
+ordered events and settled geometry separately from the 16 completed
+intervals. It allows 80 ms of timing variation, or 130 ms for the reversal
+because the device driver took about 220 ms between presses. The last
+zero-second slide intentionally remains open on Roku OS 16.0. No device
+or engine reference refresh is enabled for these interactions.
+
+Use `launch` for URI parameters and `steps` for input after a log marker.
+For example, `inputs: [{ key: 'right', holdMs: 50 }, { key: 'left', atMs: 150 }]`
+reverses a move after 150 ms. Offsets start at the same captured marker.
+The default hold is 100 ms. Keys cannot overlap. `inputs.node-test.mjs`
+exercises this path with the same package and launch arguments on both previews.
+
 `nodes.node-test.mjs` also runs `clone-basetype-probe` in FHD. It checks
 subtype, fields, callback scope and shallow and deep children against the
 D0–D6 verdict in that probe’s pinned README. No raw trace exists for this
@@ -139,8 +162,8 @@ exact, ignoring only the space before page 1 and the observer and subtype boot m
 profile. The marker check compares connected blue bounds at 1920×1080 with
 zero pixel tolerance. Different glyph breaks can coexist with matching bars.
 
-Only a pass on every selected comparison exits zero. Current focus cases
-expose differences, and an unsupported API can stop a probe before its final
+Only a pass on every selected comparison exits zero. The reference engine still differs
+from Roku in the focus cases, and an unsupported API can stop a probe before its final
 event. The report distinguishes mismatches, missing evidence, unsupported
 calls, errors and timeouts. It lists unselected probes and rejects attempts
 to run unreviewed cases. The tests also exercise a forced one-pixel shift,

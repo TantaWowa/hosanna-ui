@@ -39,7 +39,8 @@ async function serveEngine(modules, zip, { width, height }) {
         await brs.initialize({displayMode:'${height}p',
           extensions: new Map([[brs.SupportedExtension.SceneGraph, '/brs-sg.js']])}, {debugToConsole:true});
         brs.redraw(true, ${width}, ${height}, 1);
-        brs.execute('probe.zip', await (await fetch('/probe.zip')).arrayBuffer(), {clearDisplayOnExit:false});
+        brs.execute('probe.zip', await (await fetch('/probe.zip')).arrayBuffer(),
+          {clearDisplayOnExit:false}, new Map(new URLSearchParams(location.search)));
       })().catch(console.error);
     </script>`;
   const routes = new Map([
@@ -86,14 +87,33 @@ const buttons = new Map([
   ['left', 'ArrowLeft'],
   ['right', 'ArrowRight'],
   ['select', 'Enter'],
+  ['fastforward', 'PageDown'],
 ]);
 
-async function press(page, simulator, key) {
+async function press(page, simulator, { key, holdMs = 100 }) {
   if (!buttons.has(key)) throw failure('unsupported', 'Unknown Roku key');
-  if (simulator === 'hosanna') return page.keyboard.press(buttons.get(key), { delay: 100 });
+  if (simulator === 'hosanna') return page.keyboard.press(buttons.get(key), { delay: holdMs });
+  if (key === 'fastforward') key = 'fwd';
   await page.evaluate(key => brs.sendKeyDown(key), key);
-  await delay(100);
+  await delay(holdMs);
   await page.evaluate(key => brs.sendKeyUp(key), key);
+}
+
+// Schedule from the marker's captured frame. Measuring each offset from
+// the same origin avoids adding the previous key hold to a reversal delay.
+async function sendInputs(page, simulator, step, deadline) {
+  const start = performance.now();
+  let end = 0;
+  for (const input of step.inputs ?? [{ key: step.key }]) {
+    const { atMs = 0, holdMs = 100 } = input;
+    if (!Number.isFinite(atMs) || !Number.isFinite(holdMs) || atMs < end || holdMs <= 0)
+      throw failure('unsupported', 'Invalid or overlapping inputs');
+    end = atMs + holdMs;
+    const wait = Math.max(0, start + atMs - performance.now());
+    if (Date.now() + wait + holdMs > deadline) throw failure('timeout', 'Input exceeds probe timeout');
+    if (wait > 0) await delay(wait);
+    await press(page, simulator, input);
+  }
 }
 
 export async function runSimulator({ probe, simulator, modules, output }) {
@@ -130,11 +150,13 @@ export async function runSimulator({ probe, simulator, modules, output }) {
         if (probe.capture ? probe.capture.test(line) : line.startsWith('PROBE|')) lines.push(line);
       }
     });
-    await page.goto(origin);
+    const url = new URL(origin);
+    url.search = new URLSearchParams(probe.launch).toString();
+    await page.goto(url.href);
     const deadline = Date.now() + probe.timeout;
     for (const [i, step] of [...probe.steps, { stop: probe.stop }].entries()) {
       const start = i ? lines.length : 0;
-      if (i) await press(page, simulator, probe.steps[i - 1].key);
+      if (i) await sendInputs(page, simulator, probe.steps[i - 1], deadline);
       while (!lines.slice(start).some(line => step.stop.test(line))) {
         if (problem) throw problem;
         if (Date.now() >= deadline) throw failure('timeout', 'No completion marker at checkpoint ' + (i + 1));
