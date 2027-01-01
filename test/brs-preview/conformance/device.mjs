@@ -21,7 +21,8 @@ function deck(...args) {
   }
 }
 
-async function ecp(host, path, signal) {
+export async function ecp(host, path, signal) {
+  let status;
   try {
     const response = await fetch('http://' + host + ':8060/' + path, {
       method: path.startsWith('query/') ? 'GET' : 'POST',
@@ -29,10 +30,11 @@ async function ecp(host, path, signal) {
       signal: AbortSignal.any([AbortSignal.timeout(5000), signal].filter(Boolean)),
     });
     if (response.ok) return await response.text();
+    status = response.status;
   } catch {
     /* Keep the ECP error private. */
   }
-  throw new Error('Roku ' + path + ' failed');
+  throw Object.assign(new Error('Roku ' + path + ' failed'), { status });
 }
 
 function profile(xml, serial) {
@@ -124,7 +126,10 @@ export async function withRoku(run, { command = deck, request = ecp } = {}) {
       const metadata = profile(await request(host, 'query/device-info', signal), serial);
       try {
         signal.throwIfAborted();
-        const lines = await run(host, signal);
+        // Only the lease owner can record the active session. Keep the
+        // credential out of capture drivers, reports and error messages.
+        const record = action => command('record', action, '--session', session.id, '--lease', leaseToken);
+        const lines = await run(host, signal, record);
         signal.throwIfAborted();
         return { ...metadata, lines };
       } finally {
