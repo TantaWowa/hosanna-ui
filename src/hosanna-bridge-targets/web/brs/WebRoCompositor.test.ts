@@ -83,4 +83,41 @@ describe('WebRoCompositor', () => {
     compositor.ChangeMatchingRegions(frameB, replacement);
     expect(sprite.GetRegion()).toBe(replacement);
   });
+
+  it('advances zero-time regions once per tick and observes the hold of each timed frame', () => {
+    const bitmap = new WebRoBitmap({ width: 48, height: 16 });
+    const frames = [0, 10, 30].map((hold, index) => {
+      const region = new WebRoRegion(bitmap, index * 16, 0, 16, 16);
+      region.SetTime(hold);
+      return region;
+    });
+    const compositor = new WebRoCompositor();
+    const sprite = compositor.NewAnimatedSprite(0, 0, frames);
+    compositor.AnimationTick(1000);
+    expect(sprite.GetRegion()).toBe(frames[1]);
+    compositor.AnimationTick(25);
+    expect(sprite.GetRegion()).toBe(frames[2]);
+    compositor.AnimationTick(14);
+    expect(sprite.GetRegion()).toBe(frames[2]);
+    compositor.AnimationTick(1);
+    expect(sprite.GetRegion()).toBe(frames[0]);
+    compositor.AnimationTick(0);
+    expect(sprite.GetRegion()).toBe(frames[1]);
+  });
+
+  it('carries partial frame time across skipped cycles without dirtying each intermediate frame', () => {
+    const bitmap = new WebRoBitmap({ width: 32, height: 16 });
+    const first = new WebRoRegion(bitmap, 0, 0, 16, 16);
+    const second = new WebRoRegion(bitmap, 16, 0, 16, 16);
+    first.SetTime(10);
+    second.SetTime(30);
+    const compositor = new WebRoCompositor();
+    const sprite = compositor.NewAnimatedSprite(0, 0, [first, second]);
+    const dirty = vi.spyOn(compositor, 'markDirty');
+    compositor.AnimationTick(40025);
+    expect(sprite.GetRegion()).toBe(second);
+    expect(dirty).toHaveBeenCalledTimes(1);
+    compositor.AnimationTick(15);
+    expect(sprite.GetRegion()).toBe(first);
+  });
 });

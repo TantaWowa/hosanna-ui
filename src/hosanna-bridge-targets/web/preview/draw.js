@@ -259,6 +259,27 @@ Object.assign(methods.get(WebRoUniversalControlEvent), {
   getchar: () => 0,
   getremoteid: () => 'IR:0',
 });
+// An app can busy-poll GetMessage() for seconds between frame swaps. Give
+// input and rendering a turn after repeated empty reads in the same slice.
+// A normal poll is still synchronous, including calls from SG callbacks.
+let emptyPollsLeft = Infinity;
+export function resumeScript(program) {
+  emptyPollsLeft = 16;
+  try {
+    return program.next();
+  } finally {
+    emptyPollsLeft = Infinity;
+  }
+}
+function* pollNextFrame(port) {
+  yield;
+  return port.GetMessage() ?? undefined;
+}
+methods.get(WebRoMessagePort).getmessage = function () {
+  const message = this.GetMessage();
+  if (message != null) return message;
+  if (--emptyPollsLeft === 0) return pollNextFrame(this);
+};
 methods.get(WebRoScreen).swapbuffers = function* () {
   yield this;
 };

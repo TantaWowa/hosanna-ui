@@ -59,6 +59,51 @@ describe('virtual SceneGraph collections', () => {
     expect(list.handleKey('right')).toBe(false);
   });
 
+  it('preserves the visible slot across scrolled mixed-width rows and creates only visited cells', () => {
+    const list = new WebSGCollection('rowlist');
+    list.itemSize = [600, 260];
+    list.rowItemSize = [
+      [200, 125],
+      [150, 200],
+    ];
+    list.numRows = 2;
+    const make = vi.fn(() => row(1).cells[0]);
+    const rows = Array.from({ length: 10 }, () => ({ cells: Array.from({ length: 12 }, () => make) }));
+    list.setRows(rows);
+    const focused: unknown[] = [];
+    list.observeField('rowItemFocused', event => focused.push(event.getData()));
+    list.setFocus(true);
+    list.setFocus(true);
+    expect(focused).toEqual([[0, 0]]);
+    expect(make).toHaveBeenCalledTimes(7);
+    expect(make.mock.results[3].value.view.translation).toEqual([0, 260]);
+    for (let i = 0; i < 4; i++) list.handleKey('right');
+    expect(list.rowItemFocused).toEqual([0, 4]);
+    expect(make).toHaveBeenCalledTimes(9);
+    list.handleKey('down');
+    expect(list.rowItemFocused).toEqual([1, 2]);
+    expect(make.mock.results[3].value.view.translation).toEqual([0, 0]);
+    list.handleKey('up');
+    expect(list.rowItemFocused).toEqual([0, 4]);
+    expect(make).toHaveBeenCalledTimes(13);
+  });
+
+  it('holds the PosterGrid focus row in place and wraps the next visible row at the boundary', () => {
+    const grid = new WebSGCollection('postergrid');
+    grid.basePosterSize = [100, 60];
+    grid.numRows = 2;
+    const rows = [row(1), row(1), row(1)];
+    grid.setRows(rows);
+    grid.handleKey('up');
+    expect(grid.itemFocused).toBe(2);
+    expect(rows[2].cells[0].view.translation).toEqual([0, 0]);
+    expect(rows[0].cells[0].view.visible).toBe(true);
+    expect(rows[0].cells[0].view.translation).toEqual([0, 60]);
+    grid.handleKey('down');
+    expect(grid.itemFocused).toBe(0);
+    expect(rows[2].cells[0].view.visible).toBe(false);
+  });
+
   it.each(['postergrid', 'markupgrid'] as const)('reports flat selection in a %s', kind => {
     const grid = new WebSGCollection(kind);
     grid.basePosterSize = grid.itemSize = [100, 50];

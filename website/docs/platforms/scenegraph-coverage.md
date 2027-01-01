@@ -23,7 +23,8 @@ npx hst preview ./main.js
 ```
 
 Open the printed loopback URL in Edge. Use the arrows to move, Enter for
-OK and Escape for Back. Stop the server with Ctrl+C. Restart it after edits.
+OK and Escape for Back. Space sends Play. In a focused `ScrollableText`,
+Page Up and Page Down move by a page. Stop the server with Ctrl+C. Restart it after edits.
 The server executes local code. Only open packages you trust.
 
 Put `manifest`, `source/` and any `components/` at the root of the ZIP.
@@ -48,7 +49,14 @@ Each XML instance owns its `m` and script functions. Its ancestors share
 that instance. Base initialization runs first and calls can reach derived
 overrides. Separate instances share `m.global` through the screen.
 Keep blocking work out of field callbacks. Tasks yield at waits and sleeps
-on the browser event loop. A busy loop can freeze the preview.
+on the browser event loop. Repeated empty message-port polls in the main
+loop also yield. Other busy loops can freeze the preview.
+
+Tools resolves a component script by its exact package path first. A
+case-insensitive match works when only one file matches. For example,
+`AdvancedRowList` refers to `content/content.brs` in a `Content` directory.
+Ambiguous imports fail at compile time. XML text accepts numeric character
+references such as `&#xA;` for line breaks.
 
 ## Provide offline responses
 
@@ -66,6 +74,39 @@ Match the full URL, including case. Only include data you can share with the
 local preview. A missing image reports `loadStatus = "failed"`. A missing
 offline transfer returns an empty string and response code 404. The emulator
 doesn't fetch live feeds. A sample may show an empty list if it ignores errors.
+
+## Try the samples
+
+Use the [original Roku UX packages](https://github.com/rokudev/samples/tree/35f8dcb7a1e0840f950920e7a635e45542c94d01/ux%20components)
+at revision `35f8dcb`. In each sample directory, zip the contents alongside
+the manifest. These checks used the same ZIP and key sequence in Edge with
+Hosanna and [Lv Cabral's simulator](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158)
+(`brs-engine` 2.7.4 and `brs-scenegraph` 0.7.4).
+
+- **AdvancedRowList** uses replacement artwork at the original 12 portrait
+  and 12 landscape URLs. From Simple Test, press Down for Mixed Aspect
+  Test, Right to enter the panel, then Right four times and Down. The
+  counter changes from 5 of 12 to 3 of 12. The next row keeps the visible
+  column. Back, Down and Right open Markup On Focus Test. Move to check
+  that the play icon and item count follow the focus.
+- **TwoRowFixedFocus** uses packaged data. Right twice, Down, Right and Up
+  should return to item 2 in the first list. Check the item size, highlight
+  and progress text. The reference build moved focus but left the sample's
+  color interpolation and progress text unchanged in our run.
+- **GridPanelExample** uses a replacement `rendergridps.xml` feed and local
+  images. Move the outline between grid captions. **OverhangExample** shows
+  the supplied title, Options hint and clock using browser text.
+- **ScrollableTextExample** uses arrows for lines and page keys for larger
+  steps. **ScrollingLabelExample** pauses, then reveals the clipped text.
+  **MultiStyleLabelExample** uses its packaged fonts. Press OK and inspect
+  the console for both ellipsis flags. Font metrics and wrapping vary.
+- **MaskGroupExample** uses a replacement poster for `videopg.jpg`. Watch
+  the repeating fade across the translated image.
+- **SimpleAnimatedSprite** draws on `roScreen` through `roCompositor`.
+  Right speeds up the four-frame cycle and Left slows it down. This tests
+  bitmap sets and remote input separately from SceneGraph. The preview
+  supports the file-backed regions and animations used here, with a subset
+  of the BrightScript library helpers.
 
 ## Node inventory
 
@@ -110,7 +151,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | FloatArrayFieldInterpolator | Missing | No ZIP binding. |
 | FloatFieldInterpolator | Tested | Poster opacity in PosterAnimation. |
 | Font | Partial | System font values on labels. No standalone font node. |
-| GridPanel | Missing | No ZIP binding. |
+| GridPanel | Partial | Grid placement, initial focus and panel navigation. Header layout is approximate. |
 | Group | Tested | Nested transforms, opacity and custom XML children. |
 | InfoPane | Missing | No ZIP binding. Additional catalog entry. |
 | Keyboard | Partial | Shared keyboard layout. No device preferences. |
@@ -119,18 +160,18 @@ memory, media playback and services on Roku. No row promises complete API covera
 | LabelBase | Base | Basic text via Label. |
 | LabelList | Tested | Focus and selection on short lists. |
 | LayoutGroup | Partial | Initial placement and item layout. No general live reflow. |
-| ListPanel | Missing | No ZIP binding. |
+| ListPanel | Partial | List focus can request a new detail panel. Advanced transitions remain open. |
 | MarkupGrid | Partial | Custom items and focus endpoints. No item recycling. |
 | MarkupList | Partial | Custom items and focus endpoints. No item recycling. |
-| MaskGroup | Missing | Browser bridge class exists. ZIP binding needed. |
+| MaskGroup | Partial | Package alpha masks, scaled edges and animated offsets. External mask images remain open. |
 | MiniKeyboard | Partial | Shared keyboard layout. No device preferences. |
 | MonospaceLabel | Missing | Browser bridge class exists. ZIP binding needed. Additional catalog entry. |
-| MultiStyleLabel | Missing | Browser bridge class exists. ZIP binding needed. |
+| MultiStyleLabel | Partial | Inline styles, colors, sizes and packaged fonts. Complex markup and truncation remain open. |
 | Node | Base | Selected field observers, lookup and child operations. |
-| Overhang | Missing | No ZIP binding. |
-| OverhangPanelSetScene | Missing | No ZIP binding. |
-| Panel | Missing | No ZIP binding. |
-| PanelSet | Missing | No ZIP binding. |
+| Overhang | Partial | Title, options and clock. Uses text for branding. |
+| OverhangPanelSetScene | Partial | Creates the header and panel set and routes initial focus. |
+| Panel | Partial | HD sizes, left position, full-screen takeover and child focus. |
+| PanelSet | Partial | Two visible slots, detail replacement and Back navigation. Complex stacks remain open. |
 | ParallelAnimation | Tested | Ordered and simultaneous child timelines. |
 | ParentalControlPinPad | Missing | No ZIP binding. Additional catalog entry. |
 | PinDialog | Partial | Opening, input and dismissal. No arbitrary button layouts. |
@@ -141,11 +182,11 @@ memory, media playback and services on Roku. No row promises complete API covera
 | ProgressDialog | Partial | Spinner and dismissal by timer. |
 | RadioButtonList | Tested | Check toggles and single selection. |
 | Rectangle | Tested | Color, bounds, rotation and stacking. |
-| RowList | Partial | Custom cells, labels and fixed or floating focus. No continuous transitions. |
+| RowList | Partial | Default posters, custom cells, labels, counters and mixed row sizes. Cells are created on first display. Variable widths within one row remain open. |
 | RSGPalette | Missing | No ZIP binding. Additional catalog entry. |
 | Scene | Tested | Screen creation, background, initial focus and Back. |
-| ScrollableText | Missing | No ZIP binding. |
-| ScrollingLabel | Missing | No ZIP binding. |
+| ScrollableText | Tested | Line and page movement, focus, scroll thumb and boundaries. |
+| ScrollingLabel | Tested | Maximum width, overflow delay, speed and repeat controls. |
 | SequentialAnimation | Tested | Ordered and simultaneous child timelines. |
 | SimpleLabel | Missing | Browser bridge class exists. ZIP binding needed. |
 | SoundEffect | Missing | Browser bridge class exists. ZIP binding needed. |
@@ -171,9 +212,9 @@ memory, media playback and services on Roku. No row promises complete API covera
 | StdDlgSideCardArea | Missing | No ZIP binding. |
 | StdDlgTextItem | Missing | No ZIP binding. |
 | StdDlgTitleArea | Missing | No ZIP binding. |
-| TargetGroup | Missing | No ZIP binding. |
-| TargetList | Missing | No ZIP binding. |
-| TargetSet | Missing | No ZIP binding. |
+| TargetGroup | Partial | Maps visible items into target rectangles and interpolates position. |
+| TargetList | Partial | Remote direction keys, focused and unfocused sets and item callbacks. More complex layouts need checks. |
+| TargetSet | Tested | Shared rectangles, focus index and live layout updates. |
 | Task | Partial | Cooperative execution and field results. No worker thread. |
 | TextEditBox | Partial | Text and hint display. No voice input. |
 | TimeGrid | Missing | No ZIP binding. |
@@ -192,8 +233,8 @@ The focus observer should report row 1, column 2. In `MarkupGridExample`,
 check that only the focused poster brightens. In `SimpleTask`, watch the
 iteration count advance and close the screen during a sleep.
 
-The next gaps are animated scrolling and variable-size rows, richer text
-and masking, then panel navigation and more complete Task and transfer APIs.
+Remaining gaps include `ZoomRowList`, `InfoPane`, per-item widths,
+nonlinear animation easing and more complete Task and transfer APIs.
 The compiler accepts a subset of BrightScript. BrighterScript namespace
 syntax and unrestricted Roku services remain outside this preview.
 

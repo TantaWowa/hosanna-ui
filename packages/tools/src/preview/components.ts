@@ -10,16 +10,40 @@ interface ElementSpec {
   children: ElementSpec[];
 }
 
+// SGParser returns the literal XML attribute token. Normalize XML whitespace
+// before expanding character references so an explicit &#xA; survives.
+function attribute(value: string): string {
+  const entities = new Map([
+    ['amp', '&'],
+    ['lt', '<'],
+    ['gt', '>'],
+    ['quot', '"'],
+    ['apos', "'"],
+  ]);
+  return value
+    .replace(/\r\n|[\r\n\t]/g, ' ')
+    .replace(/&(amp|lt|gt|quot|apos|#(?:x[\da-fA-F]+|\d+));/g, (match, name: string) => {
+      if (!name.startsWith('#')) return entities.get(name)!;
+      const code = Number(name.slice(1).replace(/^x/, '0x'));
+      return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : match;
+    });
+}
+
 function element(node: SGNode): ElementSpec {
   return {
     type: node.tag.text,
-    attributes: Object.fromEntries(node.attributes.map(a => [a.key.text.toLowerCase(), a.value.text])),
+    attributes: Object.fromEntries(node.attributes.map(a => [a.key.text.toLowerCase(), attribute(a.value.text)])),
     children: node.children.map(element),
   };
 }
 
 export function compileComponents(files: Unzipped, compiler: PreviewCompiler) {
   const components = new Map<string, string>();
+  const paths = new Map<string, string | undefined>();
+  for (const path of Object.keys(files)) {
+    const lower = path.toLowerCase();
+    paths.set(lower, paths.has(lower) ? undefined : path);
+  }
 
   const bases = new Map<string, string>();
   for (const [path, data] of Object.entries(files)) {
@@ -37,8 +61,12 @@ export function compileComponents(files: Unzipped, compiler: PreviewCompiler) {
         const key = /^pkg:\//i.test(script.uri)
           ? script.uri.replace(/^pkg:\/+/i, '')
           : posix.join(posix.dirname(path), script.uri);
-        if (!Object.hasOwn(files, key)) throw Error(path + ': Missing script ' + key);
-        scripts.push({ path: key, source: strFromU8(files[key]) });
+        const resolved = Object.hasOwn(files, key) ? key : paths.get(key.toLowerCase());
+        if (!resolved) {
+          const issue = paths.has(key.toLowerCase()) ? 'Ambiguous script ' : 'Missing script ';
+          throw Error(path + ': ' + issue + key);
+        }
+        scripts.push({ path: resolved, source: strFromU8(files[resolved]) });
       }
       if (script.cdata) {
         const source = script.cdata.text.replace(/^<!\[CDATA\[/, '').replace(/\]\]>$/, '');
@@ -54,7 +82,7 @@ export function compileComponents(files: Unzipped, compiler: PreviewCompiler) {
         c.api?.fields.map(f => ({
           name: f.id.toLowerCase(),
           type: f.type,
-          value: f.value,
+          value: f.value === undefined ? undefined : attribute(f.value),
           onChange: f.onChange,
         })) ?? [],
       methods: c.api?.functions.map(f => f.name.toLowerCase()) ?? [],

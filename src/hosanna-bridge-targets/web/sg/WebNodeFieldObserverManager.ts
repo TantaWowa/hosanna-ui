@@ -73,9 +73,19 @@ export class WebNodeFieldObserverManager
     return this.observeFieldScoped(fieldName, port, infoFields);
   }
 
-  // Removes all observers for a specific field
-  unobserveField(fieldName: string): boolean {
+  // Internal node bindings can detach their own callback without removing
+  // script observers on the same field.
+  unobserveField(fieldName: string, targetFunction?: Function): boolean {
     if (!this.observers[fieldName]) return false;
+    if (targetFunction) {
+      const previous = this.observers[fieldName];
+      const remaining = previous.filter(observer => observer.targetFunction !== targetFunction);
+      if (remaining.length === previous.length) return false;
+      if (remaining.length) {
+        this.observers[fieldName] = remaining;
+        return true;
+      }
+    }
     delete this.observers[fieldName];
     return true;
   }

@@ -153,14 +153,28 @@ export class WebRoSprite extends WebBrsComponent {
     if (this.animationRegions.length <= 1) {
       return;
     }
-    const frameDurationMs = Math.max(1, this.region.GetTime());
+    // A zero hold time means one frame per AnimationTick, independent of the
+    // tick's duration. Bitmap sets without an explicit time use this mode.
+    let hold = this.region.GetTime();
     this.animationElapsedMs += durationMs;
-    while (this.animationElapsedMs >= frameDurationMs) {
-      this.animationElapsedMs -= frameDurationMs;
+    if (this.animationElapsedMs < hold) return;
+    const first = this.animationFrameIndex;
+    let cycleMs = 0;
+    do {
       this.animationFrameIndex = (this.animationFrameIndex + 1) % this.animationRegions.length;
       this.region = this.animationRegions[this.animationFrameIndex];
-      this.host.markDirty(this);
-    }
+      if (hold <= 0) {
+        this.animationElapsedMs = 0;
+        break;
+      }
+      this.animationElapsedMs -= hold;
+      // A delayed tick (for example after a suspended tab) can span many
+      // cycles. Measure one pass with the current, mutable region timings.
+      cycleMs += hold;
+      if (this.animationFrameIndex === first) this.animationElapsedMs %= cycleMs;
+      hold = this.region.GetTime();
+    } while (hold > 0 && this.animationElapsedMs >= hold);
+    this.host.markDirty(this);
   }
 
   replaceRegion(oldRegion: WebRoRegion, newRegion: WebRoRegion): void {

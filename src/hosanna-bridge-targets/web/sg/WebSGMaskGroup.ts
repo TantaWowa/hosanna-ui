@@ -4,6 +4,7 @@ import { ISGNMaskGroup } from '../../common/sg-api';
 import { resolveImageUri } from '@hs-src/hosanna-ui/lib/image-utils';
 import { resolveShapeStyleSpec } from '@hs-src/hosanna-ui/lib/shapes/ShapeLoader';
 import { resolveShapeMaskRadii } from '@hs-src/hosanna-ui/lib/shapes/ShapeMaskResolver';
+import { getWebDesignWidthFromGlobalAa, getWebDesignHeightFromGlobalAa } from '../lib/web-design-resolution';
 
 export class WebSGMaskGroup extends WebSGGroup implements ISGNMaskGroup {
   @sgField maskUri: string = '';
@@ -26,6 +27,63 @@ export class WebSGMaskGroup extends WebSGGroup implements ISGNMaskGroup {
   }
 
   private _maskDimsUri = '';
+  private decodedMask = '';
+
+  // Package images have already been decoded by the browser preview. Slice
+  // once on source changes, leaving offset animation entirely to CSS. The
+  // eight outside regions stretch the nearest row, column or corner pixel
+  // as in Roku's MaskGroup and brs-engine's MaskGroup.applyMask.
+  setDecodedMask(bitmap?: ImageBitmap): void {
+    const layers: string[] = [];
+    if (bitmap) {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d')!;
+      const slices = (length: number) => [[0, 1], [0, length], [length - 1, 1]];
+      for (const [y, h] of slices(bitmap.height)) {
+        for (const [x, w] of slices(bitmap.width)) {
+          canvas.width = w;
+          canvas.height = h;
+          ctx.drawImage(bitmap, x, y, w, h, 0, 0, w, h);
+          layers.push('url(' + canvas.toDataURL() + ')');
+        }
+      }
+    }
+    this.maskBitmapWidth = bitmap?.width ?? 0;
+    this.maskBitmapHeight = bitmap?.height ?? 0;
+    this.decodedMask = layers.join(',');
+    this._style.maskImage = this.decodedMask;
+    this.render();
+  }
+
+  private positionDecodedMask(): void {
+    const d = this.getDpiScale();
+    // Chromium limits the composited layer to the element even for
+    // mask-clip:no-clip. Translated children can extend past the bitmap.
+    this._style.width = getWebDesignWidthFromGlobalAa() * d + 'px';
+    this._style.height = getWebDesignHeightFromGlobalAa() * d + 'px';
+    const [x, y] = this.maskOffset;
+    const width = this.maskSize[0] || this.maskBitmapWidth;
+    const height = this.maskSize[1] || this.maskBitmapHeight;
+    const regions = (offset: number, size: number, extent: number) =>
+      [[offset - extent, extent], [offset, size], [offset + size, extent]];
+    const positions: string[] = [];
+    const sizes: string[] = [];
+    for (const [top, h] of regions(y, height, 2 * getWebDesignHeightFromGlobalAa())) {
+      for (const [left, w] of regions(x, width, 2 * getWebDesignWidthFromGlobalAa())) {
+        positions.push(left * d + 'px ' + top * d + 'px');
+        sizes.push(w * d + 'px ' + h * d + 'px');
+      }
+    }
+    this._style.maskPosition = positions.join(',');
+    this._style.maskSize = sizes.join(',');
+    this._style.maskClip = 'no-clip';
+    this._style.maskRepeat = 'no-repeat';
+  }
+
+  override localBoundingRect() {
+    if (this.decodedMask) return { x: 0, y: 0, width: this._width, height: this._height };
+    return super.localBoundingRect();
+  }
 
   override render(): void {
     super.render();
@@ -37,13 +95,10 @@ export class WebSGMaskGroup extends WebSGGroup implements ISGNMaskGroup {
       return;
     }
     this._style.clipPath = '';
-    if (this.maskUri) {
-      // Note: maskOffset is not correctly supported in this implementation
-      // this works only for maskSize = posterSize
+    if (this.decodedMask) {
+      this.positionDecodedMask();
+    } else if (this.maskUri) {
       this.applyMaskViaCss();
-      // TODO: implement this if needed
-      // this will be used to apply mask via canvas and fully support maskOffset, maskSize
-      // this.applyMaskViaCanvas();
     }
   }
 
@@ -131,36 +186,4 @@ export class WebSGMaskGroup extends WebSGGroup implements ISGNMaskGroup {
     this._style.height = `${this._height * d}px`;
   }
 
-  private applyMaskViaCanvas(): void {
-    if (!this.div) return;
-
-    const maskCanvas = document.createElement('canvas');
-    const maskContext = maskCanvas.getContext('2d');
-    if (!maskContext) return;
-
-    const [maskWidth, maskHeight] = this.maskSize;
-    const [offsetX, offsetY] = this.maskOffset;
-
-    maskCanvas.width = this.div.clientWidth;
-    maskCanvas.height = this.div.clientHeight;
-
-    const image = new Image();
-    image.src = this.maskUri;
-    image.onload = () => {
-      this.maskBitmapWidth = image.naturalWidth;
-      this.maskBitmapHeight = image.naturalHeight;
-      this.setDimensions();
-      if (this.div) {
-        maskContext.drawImage(
-          image,
-          offsetX, offsetY, maskWidth, maskHeight,
-          0, 0, this.div.clientWidth, this.div.clientHeight
-        );
-
-        this.div.style.maskImage = `url(${maskCanvas.toDataURL()})`;
-        const d = this.getDpiScale();
-        this.div.style.maskSize = `${maskWidth * d}px ${maskHeight * d}px`;
-      }
-    };
-  }
 }

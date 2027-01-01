@@ -1,0 +1,193 @@
+import { strict as assert } from 'node:assert';
+import { strToU8 } from 'fflate';
+
+export async function checkPresentation(sceneCheck) {
+  await sceneCheck(
+    'text-runs',
+    `<MultiStyleLabel id="styled" width="900" wrap="true" />
+    <MultiStyleLabel id="clipped" width="50" text="A long string of text" />
+    <ScrollingLabel id="ticker" text="Scroll the long label past its clipped edge" maxWidth="130" scrollSpeed="100" />
+    <ScrollingLabel id="fits" text="Hi" maxWidth="300" />
+    <ScrollableText id="body" width="340" height="125" translation="[50,200]"
+      text="A&amp;B&#xA;&#8195;Line 2&#xA;${Array.from({ length: 24 }, (_, i) => 'Line ' + (i + 3)).join('&#10;')}"/>`,
+    `sub init()
+      label = m.top.findNode("styled")
+      label.drawingStyles = {Large: {fontSize: 38, color: "#ff0000ff"}, default: {fontSize: 16, color: "#00ff00ff"}}
+      label.text = "<Large>Big</Large> next " + chr(128250)
+      if label.isTextEllipsized then throw "unconstrained text"
+      if not m.top.findNode("clipped").isTextEllipsized then throw "expected truncation"
+      m.top.findNode("body").setFocus(true)
+    end sub
+    function onKeyEvent(key, press)
+      if press then print "edge " + key
+      return false
+    end function`,
+    async (page, logs) => {
+      await page.locator('#styled span').first().waitFor();
+      const runs = await page.locator('#styled span').evaluateAll(elements =>
+        elements.map(e => {
+          const { fontSize, color } = getComputedStyle(e);
+          return [e.textContent, fontSize, color];
+        })
+      );
+      assert.deepEqual(runs, [
+        ['Big', '38px', 'rgb(255, 0, 0)'],
+        [' next 📺', '16px', 'rgb(0, 255, 0)'],
+      ]);
+      const line = page.locator('#ticker span');
+      const motion = await line.evaluateHandle(e => e.getAnimations()[0]);
+      const position = ms =>
+        motion.evaluate((animation, time) => {
+          animation.pause();
+          animation.currentTime = time;
+          return new DOMMatrix(getComputedStyle(animation.effect.target).transform).m41;
+        }, ms);
+      assert.equal(await position(1000), 0);
+      assert.ok(Math.abs((await position(3100)) + 60) < 1);
+      assert.equal(await page.locator('#ticker').evaluate(e => e.clientWidth), 130);
+      assert.equal(await page.locator('#fits span').evaluate(e => e.getAnimations().length), 0);
+      const body = page.locator('#body > div').first();
+      const offset = () => body.evaluate(e => e.scrollTop);
+      assert.ok((await body.textContent()).startsWith('A&B\n\u2003Line 2\n'));
+      assert.equal(await offset(), 0);
+      await page.keyboard.press('ArrowUp');
+      assert.ok(logs.includes('edge up'));
+      await page.keyboard.press('ArrowDown');
+      const step = await offset();
+      assert.ok(step > 0);
+      await page.keyboard.press('PageDown');
+      assert.ok((await offset()) > 2 * step);
+      await page.keyboard.press('PageUp');
+      assert.ok(Math.abs((await offset()) - step) <= 1);
+      for (let i = 0; i < 15; i++) await page.keyboard.press('PageDown');
+      assert.equal(await offset(), await body.evaluate(e => e.scrollHeight - e.clientHeight));
+      await page.keyboard.press('Escape');
+      assert.equal(await motion.evaluate(animation => animation.playState), 'idle');
+      await motion.dispose();
+    }
+  );
+
+  // The child sits outside the mask's size on both axes. A transparent right
+  // edge and an opaque left edge must extend past the source image.
+  await sceneCheck(
+    'mask-edges',
+    `<MaskGroup id="mask" maskSize="[32,32]" maskUri="pkg:/edge.png" maskOffset="[90,0]">
+      <Rectangle translation="[160,96]" width="40" height="40" color="0xff0000ff"/>
+    </MaskGroup>
+    <Animation id="move" duration="0.4" repeat="true" easeFunction="linear">
+      <Vector2DFieldInterpolator fieldToInterp="mask.maskOffset" key="[0,0.5,1]" keyValue="[[90,0],[240,0],[90,0]]"/>
+    </Animation>`,
+    `sub init()
+      m.top.backgroundColor = "0x0000ffff"
+      mask = m.top.findNode("mask")
+      if mask.maskBitmapWidth <> 2 or mask.maskBitmapHeight <> 1 then throw "invalid mask dimensions"
+      m.top.findNode("move").control = "start"
+    end sub`,
+    async page => {
+      const mask = page.locator('#mask');
+      await mask.waitFor();
+      const color = async () => {
+        const pixels = await page.screenshot({ clip: { x: 180, y: 110, width: 1, height: 1 } });
+        return page.evaluate(
+          async source => {
+            const bitmap = await createImageBitmap(new Blob([new Uint8Array(source)], { type: 'image/png' }));
+            const ctx = document.createElement('canvas').getContext('2d');
+            ctx.drawImage(bitmap, 0, 0);
+            bitmap.close();
+            return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+          },
+          [...pixels]
+        );
+      };
+      assert.deepEqual(await color(), [0, 0, 255, 255]);
+      await page.clock.runFor(200);
+      assert.deepEqual(await color(), [255, 0, 0, 255]);
+      await page.clock.runFor(200);
+      assert.deepEqual(await color(), [0, 0, 255, 255]);
+      const node = await mask.elementHandle();
+      await page.keyboard.press('Escape');
+      const last = await node.evaluate(e => e.style.maskPosition);
+      await page.clock.runFor(200);
+      assert.equal(await node.evaluate(e => e.style.maskPosition), last);
+    },
+    {
+      controlClock: true,
+      files: {
+        'edge.png': new Uint8Array(
+          Buffer.from(
+            'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEElEQVR4nGP4////fwYgAAAZ7wP91Va7BgAAAABJRU5ErkJggg==',
+            'base64'
+          )
+        ),
+      },
+    }
+  );
+
+  await sceneCheck(
+    'panel-navigation',
+    `<Overhang id="header" title="Library" clockText="5:30 pm" showOptions="true" optionsAvailable="true"/>
+    <PanelSet id="panels" slideDuration="0">
+      <ListPanel id="master" panelSize="narrow" hasNextPanel="true">
+        <LabelList id="menu" itemSize="[350,52]"/>
+      </ListPanel>
+    </PanelSet>`,
+    `sub init()
+      m.master = m.top.findNode("master")
+      m.menu = m.top.findNode("menu")
+      m.master.list = m.menu
+      if not m.master.list.isSameNode(m.menu) or m.master.isSameNode(m.menu) then throw "identity"
+      m.master.observeField("createNextPanelIndex", "detail")
+      model = createObject("roSGNode", "ContentNode")
+      for each name in ["One", "Two"]
+        child = model.createChild("ContentNode")
+        child.title = name
+      end for
+      m.menu.content = model
+      m.master.setFocus(true)
+    end sub
+    sub detail()
+      if not m.master.isInFocusChain() or not m.master.focusedChild.hasFocus() then throw "invalid chain"
+      nextView = createObject("roSGNode", "Detail")
+      nextView.findNode("caption").text = "Panel " + m.master.createNextPanelIndex.toStr()
+      m.master.nextPanel = nextView
+    end sub`,
+    async (page, logs) => {
+      await page.getByText('Panel 0').waitFor();
+      assert.match(await page.locator('#header').innerText(), /Library[\s\S]*Options[\s\S]*5:30 pm/);
+      assert.equal((await page.locator('#caption').boundingBox()).x, 532);
+      await page.keyboard.press('ArrowUp');
+      await page.getByText('Panel 0').waitFor();
+      await page.keyboard.press('ArrowDown');
+      await page.getByText('Panel 1').waitFor();
+      assert.equal(await page.locator('#caption').count(), 1);
+      await page.keyboard.press('ArrowRight');
+      assert.equal((await page.locator('#caption').boundingBox()).x, 130);
+      assert.equal(await page.locator('[data-focused=true]').count(), 0);
+      await page.keyboard.press('Escape');
+      assert.equal((await page.locator('#caption').boundingBox()).x, 532);
+      assert.equal(await page.locator('[data-focused=true]').innerText(), 'Two');
+      assert.ok(logs.includes('detail focused'));
+      await page.keyboard.press('ArrowUp');
+      await page.getByText('Panel 0').waitFor();
+    },
+    {
+      files: {
+        'components/Detail.xml': strToU8(`<component name="Detail" extends="GridPanel">
+          <script type="text/brightscript"><![CDATA[
+            sub init()
+              m.top.isFullScreen = true
+              m.top.leftPosition = 130
+              m.top.observeField("focusedChild","redirect")
+            end sub
+            sub redirect()
+              if m.top.hasFocus()
+                m.top.findNode("caption").setFocus(true)
+                print "detail focused"
+              end if
+            end sub
+          ]]></script><children><Label id="caption"/></children>
+        </component>`),
+      },
+    }
+  );
+}

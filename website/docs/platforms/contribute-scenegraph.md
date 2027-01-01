@@ -23,7 +23,7 @@ node test/brs-preview/run.mjs
 
 Pick an example from [Roku's UX samples](https://github.com/rokudev/samples/tree/35f8dcb7a1e0840f950920e7a635e45542c94d01/ux%20components).
 Keep that checkout and your recordings outside the framework repository.
-For example, to investigate a scrolling label, open the directory containing
+For a known working baseline, open the directory containing
 the `ScrollingLabelExample` manifest and create a fresh ZIP.
 
 ```bash
@@ -33,7 +33,8 @@ zip -qr "$output/label.zip" .
 
 Return to the repository root in the same terminal and run
 `npx hst preview "$output/label.zip"`. Open the printed URL in Edge.
-Record the first failing node, field or method. If the package needs a
+The centered label should start scrolling after a pause. Repeat with the
+package that exposes your gap. Record the first failing node, field or method. If the package needs a
 feed, supply a [separate response archive](./scenegraph-coverage.md#provide-offline-responses)
 and describe its contents. Keep the application source unchanged.
 
@@ -54,14 +55,26 @@ Keep the BrightScript binding responsible for script names and value
 conversion. An emulator gap belongs below the Hosanna controls. Keep the Roku
 runtime, app code, rigs and shared framework behavior unchanged.
 
+For an ArrayGrid descendant, start in `web/sg/WebSGCollection.ts`.
+It owns focus and layout. The adapter in `web/preview/collection.js` creates
+XML instances and supplies fields such as `itemContent`. Keep this dependency
+direction so a raw package can run without a Hosanna app or CollectionView.
+Target-based lists use `WebSGTargetGroup.ts` and `web/preview/targets.js`.
+
+Check the [Roku class reference](https://developer.roku.com/dev/docs/scenegraph)
+first. Compare one input at a time with another implementation such as
+[brs-engine](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158).
+If adapting a calculation from it, preserve the revision and full MIT notice
+alongside the code, as in `web/sg/sceneGraphMotion.ts`. Keep interpreter,
+renderer and worker dependencies out of the direct JavaScript path.
+
 ## Prove the behavior
 
-For the scrolling label, start with a focused test for short and long text.
-A short string should stay put. Check the [Roku reference](https://developer.roku.com/dev/docs/scrollinglabel)
-for the focus and timing rules before implementing overflow. Add a small
-synthetic XML case to `test/brs-preview/run.mjs`. Drive focus, advance the
-controlled clock, check the visible position, then close the screen and
-verify that updates stop. Avoid conditions keyed to a package name or node ID.
+Use `test/brs-preview/presentation.mjs` as a template. Its scrolling label
+check contrasts short and overflowing text, advances the animation, checks
+the visible position and verifies cancellation on close. Its mask check
+samples rendered pixels. Add your own small XML case to the suite launched
+by `test/brs-preview/run.mjs`. Avoid conditions keyed to a package name or node ID.
 
 Run the checks for the files you changed. For a virtual node, add a sibling
 Vitest file like `WebSGCollection.test.ts` and run the framework checks.

@@ -199,8 +199,7 @@ export function runtime(createobject, readasciifile, matchfiles) {
 
     bump: (o, k, x) => set(o, k, get(o, k) + x),
     each: o => (isList(o) ? o : keys(o)),
-    dim: ([n, ...rest]) =>
-      Array.from({ length: n + 1 }, () => (rest.length ? Array(rest[0] + 1) : undefined)),
+    dim: ([n, ...rest]) => Array.from({ length: n + 1 }, () => (rest.length ? Array(rest[0] + 1) : undefined)),
     not: x => (typeof x === 'number' ? ~x : !x),
     and: (x, y) => (typeof x === 'number' ? x & y : y),
     or: (x, y) => (typeof x === 'number' ? x | y : y),
@@ -215,7 +214,10 @@ export function runtime(createobject, readasciifile, matchfiles) {
       )
         return x;
     },
-    print: (...args) => console.log(args.join('')),
+    // Script AAs and SG objects have no JavaScript prototype and may contain
+    // cycles. Printing a handle must not coerce or walk its application data.
+    print: (...args) =>
+      console.log(args.map(x => (x && typeof x === 'object' ? '<Component: ' + type(x) + '>' : x)).join('')),
     caught: e => console.warn('Caught', e.stack),
     rungarbagecollector: () => ({}),
     wait,
@@ -240,7 +242,7 @@ export function runtime(createobject, readasciifile, matchfiles) {
     fix: Math.trunc,
     rnd: n => (n > 0 ? Math.floor(Math.random() * n) + 1 : Math.random()),
     asc: s => s.charCodeAt(0) || 0,
-    chr: n => String.fromCharCode(n),
+    chr: n => String.fromCodePoint(Math.trunc(n)),
     left,
     right,
     len: s => s.length,

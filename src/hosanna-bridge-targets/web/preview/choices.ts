@@ -6,6 +6,8 @@ interface Content {
 }
 
 interface ChoiceFields {
+  itemsize: number[];
+  focusrow: number;
   text: string;
   minwidth: number;
   showfocusfootprint: boolean;
@@ -33,6 +35,8 @@ export class WebSGChoice extends WebSGGroup {
     Object.assign(fields, {
       text: '',
       minwidth: 0,
+      itemsize: [],
+      focusrow: -1,
       showfocusfootprint: false,
       buttons: [],
       checkedstate: [],
@@ -94,6 +98,8 @@ export class WebSGChoice extends WebSGGroup {
       ![
         'text',
         'minwidth',
+        'itemsize',
+        'focusrow',
         'buttons',
         'content',
         'itemfocused',
@@ -109,17 +115,25 @@ export class WebSGChoice extends WebSGGroup {
     const button = this.kind === 'button' || this.kind === 'buttongroup';
     const cursor = button ? fields.buttonfocused : fields.itemfocused;
     const spacing = button ? 10 : 0;
-    this.width = Math.max(fields.minwidth, button ? 240 : 520);
-    this.height = Math.max(0, labels.length * (60 + spacing) - spacing);
+    const [width = 520, height = 60] = fields.itemsize;
+    this.width = Math.max(fields.minwidth, button ? 240 : width);
+    this.height = Math.max(0, labels.length * (height + spacing) - spacing);
     const rows = labels.map((label, index) => {
       const row = document.createElement('div');
       const active = this.isFocused && cursor === index;
       row.dataset.focused = String(active);
-      row.style.cssText =
-        'box-sizing:border-box;height:60px;display:flex;align-items:center;padding:0 24px;font:26px sans-serif';
+      row.style.cssText = 'box-sizing:border-box;display:flex;align-items:center;padding:0 24px;font:26px sans-serif';
+      row.style.height = height + 'px';
       row.style.marginTop = index ? spacing + 'px' : '0';
       row.style.justifyContent = button ? 'center' : 'start';
-      row.style.backgroundColor = active ? '#f6f6f6' : '#15111ccc';
+      const fixed = this.kind === 'labellist' && fields.focusrow >= 0;
+      row.style.backgroundColor = active
+        ? '#f6f6f6'
+        : fixed
+          ? cursor === index
+            ? '#ffffff25'
+            : 'transparent'
+          : '#15111ccc';
       row.style.color = active ? '#20182a' : 'white';
       if (this.kind === 'checklist' || this.kind === 'radiobuttonlist') {
         const radio = this.kind === 'radiobuttonlist';
@@ -134,6 +148,10 @@ export class WebSGChoice extends WebSGGroup {
       row.append(label);
       return row;
     });
+    if (this.kind === 'labellist' && fields.focusrow >= 0 && rows.length) {
+      const first = (cursor - fields.focusrow + rows.length) % rows.length;
+      rows.push(...rows.splice(0, first));
+    }
     this.div.replaceChildren(...rows);
   }
 }
