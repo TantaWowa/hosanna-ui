@@ -8,6 +8,7 @@ import { WebRoMessagePort as BridgeMessagePort } from '@hs-src/hosanna-bridge-ta
 
 export { WebRoBitmap, WebRoRegion, WebRoScreen, WebRoCompositor, WebRoFont };
 import { VirtualBrsComponent } from '../brs/VirtualBrsComponent';
+import { WebRoByteArray } from '../brs/WebRoByteArray';
 import { WebRoUniversalControlEvent } from '../brs/WebRoUniversalControlEvent';
 
 // A timed wait may resume a frame after its deadline. Remember when the
@@ -51,13 +52,23 @@ for (const cls of [
   }
   methods.set(cls, table);
 }
+// GetPng returns a bridge byte array. Its normal hex encoder requires
+// Node's Buffer, which is absent from a browser preview.
+methods.set(WebRoByteArray, {
+  count: WebRoByteArray.prototype.Count,
+  tohexstring() {
+    return Array.from({ length: this.Count() }, (_, i) => this.GetEntry(i).toString(16).padStart(2, '0'))
+      .join('')
+      .toUpperCase();
+  },
+});
 export function invokeComponent(object, name, args) {
   const fn = methods.get(object.constructor)?.[name];
   if (!fn) throw Error('Unsupported ' + object.type + '.' + name);
   return fn.apply(object, args) ?? undefined;
 }
 export function componentType(x) {
-  return x instanceof VirtualBrsComponent ? x.type : undefined;
+  return x instanceof VirtualBrsComponent ? (x instanceof WebRoByteArray ? 'roByteArray' : x.type) : undefined;
 }
 const reg = methods.get(WebRoRegion);
 Object.assign(reg, {

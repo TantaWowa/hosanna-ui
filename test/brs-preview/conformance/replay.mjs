@@ -31,6 +31,10 @@ export function traceResult(id, expected, actual) {
     const outcomes = compareRows(target.outcomes, run.outcomes);
     return { ...events, status: events.status === 'pass' ? outcomes.status : events.status, outcomes };
   }
+  // Neither saved component-m trace includes the driver's delimiters or key requests.
+  if (id === 'component-m-probe') {
+    actual = actual.filter(line => !/^PROBE\|(?:start|await\|Right|done)$/.test(line));
+  }
   // Page 1 ends before the Play key. Never truncate the observed side.
   const pageOne = id === 'text-fitting-probe';
   const normalize = line => {

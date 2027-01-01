@@ -6,6 +6,7 @@ import { WebSGNode } from '../sg/WebSGNode';
 // Roku OS 16 device results for group-subtype-hierarchy-probe.
 const parents = {
   ...SGComponentHierarchy,
+  componentlibrary: 'Node',
   task: 'TaskNode',
   tasknode: 'Node',
   renderablenode: 'Node',
@@ -28,7 +29,7 @@ const parents = {
   parentalcontrolpinpad: 'SceneGraph::RenderableNode',
 };
 const spellings = new Map(
-  `Node Group RenderableNode Scene OverhangPanelSetScene ContentNode Task Font Label Rectangle Poster BusySpinner
+  `Node Group RenderableNode Scene OverhangPanelSetScene ContentNode ComponentLibrary Task Font Label Rectangle Poster BusySpinner
   LayoutGroup MaskGroup MultiStyleLabel ScrollingLabel ScrollableText Timer Animation ParallelAnimation
   SequentialAnimation ColorFieldInterpolator FloatFieldInterpolator Vector2DFieldInterpolator
   MarkupList MarkupGrid PosterGrid RowList ZoomRowList TimeGrid LabelList CheckList RadioButtonList
@@ -44,7 +45,7 @@ const spellings = new Map(
 // Support hierarchy and common fields for known types awaiting their
 // specialized renderer. Unknown types still fail with their actual name.
 export function baseView(base) {
-  if (base === 'node') return WebSGNode;
+  if (base === 'node' || base === 'componentlibrary') return WebSGNode;
   if (base === 'renderablenode') return WebSGGroup;
   if (spellings.has(base)) {
     console.warn('Only base SceneGraph behavior is available for ' + spellings.get(base));
@@ -58,22 +59,24 @@ export function nodeType(components, type) {
     if (Object.hasOwn(components, key)) return components[key].spec.base;
     return Object.hasOwn(parents, key) ? parents[key] : '';
   };
-  const subtype = Object.hasOwn(components, type)
-    ? components[type].spec.name
-    : type === 'renderablenode'
-      ? 'Group'
-      : spellings.get(type);
+  const definition = components[type];
+  const subtype = definition ? definition.spec.name : type === 'renderablenode' ? 'Group' : spellings.get(type);
   return {
     subtype: () => subtype,
-    parentsubtype: parentSubtype,
+    parentsubtype(name) {
+      const parent = parentSubtype(name);
+      return components[parent.toLowerCase()]?.spec.name ?? parent;
+    },
     issubtype(name) {
       const expected = name.toLowerCase();
       // Group recognizes its old RenderableNode alias, but a node created
       // via that alias identifies as Group without inheriting from it.
+      if (definition && definition !== components[type]) return false;
       const seen = new Set();
       for (let key = type; key && !seen.has(key); key = parentSubtype(key).toLowerCase()) {
         seen.add(key);
-        if (key === expected || (key === 'group' && expected === 'renderablenode')) return true;
+        const declared = components[key]?.spec.name.toLowerCase() ?? key;
+        if (declared === expected || (key === 'group' && expected === 'renderablenode')) return true;
       }
       return false;
     },

@@ -13,6 +13,7 @@ import { checkTargets } from './targets.mjs';
 import { checkFocus } from './focus.mjs';
 import { checkTasks } from './tasks.mjs';
 import { checkNodes } from './nodes.mjs';
+import { checkLibraries } from './libraries.mjs';
 import { checkGrids } from './grids.mjs';
 
 const source = `sub Main()
@@ -140,6 +141,7 @@ function sceneCheck(
 }
 
 try {
+  await checkLibraries(sceneCheck, check);
   await checkTasks(check, sceneCheck);
   await checkFocus(sceneCheck);
   await checkNodes(sceneCheck);

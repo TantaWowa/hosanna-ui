@@ -49,7 +49,7 @@ export async function start(app) {
   const args = Object.fromEntries(new URLSearchParams(location.search));
   const canvas = document.querySelector('canvas');
 
-  const R = await platform(canvas, app.components);
+  const R = await platform(canvas, app.components, app.libraries);
   const { main } = app.bind(R);
   if (!main) throw Error('Missing Main in source scripts');
   const program = main(R.fromData(args));
