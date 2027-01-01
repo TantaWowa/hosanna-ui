@@ -7,6 +7,66 @@ comparisons below use [Marcelo Lv Cabral's recordings][upstream] at
 saved brs-engine runs. Both engine motion traces use a simulated Roku TV
 OS 16.0 profile. Measure Hosanna separately.
 
+## Replay ArrayGrid navigation
+
+Follow [the Edge setup](README.md#replay-in-microsoft-edge), including
+the sparse checkout additions. Each selection runs the same pinned package
+in both previews. Keep the output and any accepted references outside Git.
+
+```sh
+suite=test/brs-preview/conformance
+engine_modules="$out/engine/node_modules"
+BRS_ENGINE_CHECKOUT="$reference" BRS_ENGINE_MODULES="$engine_modules" \
+  node --test "$suite/arraygrid.node-test.mjs"
+replay_grid() {
+  node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --out "$out" "$@"
+}
+replay_grid grid-ok-midmotion-probe grid-ok-midmotion-probe-rest
+replay_grid rowlist-short-row-probe-fixedFocusWrap rowlist-short-row-probe-fixedFocus rowlist-short-row-probe-floatingFocus
+replay_grid rowlist-empty-row-probe rowlist-row-removal-probe focus-populate-buttons-probe-grid
+replay_grid grid-focus-motion-probe
+replay_grid grid-rect-probe-hd grid-rect-probe-fhd
+```
+
+The tests check known agreements and prove the comparator catches real
+differences. The replay command is stricter. It exits 1 on any difference,
+missing measurement, unsupported call or timeout. Check `results[].device`
+for callback order and `device.outcomes` for destinations. A correct
+selection can coexist with missing scroll events. The separate `baseline`
+compares the live engine to its saved run where one exists. The OK and
+short row probes have only device recordings.
+
+The report records input groups, launch arguments, reference provenance and
+frame paths. A group follows its prompt and a 250 ms compositor wait. Key
+offsets within a group are milliseconds from its start. A press defaults to
+100 ms. The comparisons ignore timestamps, serial numbers and boot profiles.
+The short row and OK checks replace each consecutive run of fractional
+samples on one axis with one movement event, retaining integer landings,
+duplicate callbacks and field order.
+
+| Selection | What to check |
+| --- | --- |
+| `grid-ok-midmotion-probe` | Right, Right and Down with OK after 90, 180 and 90 ms. Two Left presses at 0 and 80 ms precede OK at 160 ms. Direction presses last 40 ms. On Roku, the selected items are 1, 2, 6 and 4. Check the second focus callback before each selection. |
+| `grid-ok-midmotion-probe-rest` | Repeat the first pair, then Right and OK 650 ms apart, then OK alone. The last two selections of item 2 have no extra focus callback. |
+| `rowlist-short-row-probe-*` | From ready, press Right five times, Down, Right, Down, Up, Up. The short row is re-entered at column 0 for fixed wrap and 1 for fixed and floating focus. The floating Right at the end of the row has no callback, so Down follows after 800 ms. |
+| `rowlist-empty-row-probe` | At rest and after each Down, expect [0,−1], [1,0], [2,−1]. Check the two jumps and content indices. |
+| `rowlist-row-removal-probe` | Before removal, after removal and after Down, compare the list fields and first replacement cell. The moved item becomes 1600×100 in A and retains 220×300 in B. The manifest selects FHD. The recorded display is unknown. |
+| `focus-populate-buttons-probe-grid` | Compare all A1–A6 events, ending with item 3 in the refilled eight-item grid. The button cases are excluded. |
+| `grid-focus-motion-probe` | Allow about three minutes. Each numbered step keeps the key prompt, discrete grid fields and item focus flags together. Count all 72 actions, including those with no new focus. The two Downs start 150 ms apart. Each hold lasts 1.2 s. Check steps 26–29 and 62–65 for wraps and releases. |
+
+For fixed wrap, compare the ring after the seventh key (frame 8). For fixed
+focus, compare after returning to the short row (frame 10). Each uses a
+matched HD Roku JPEG. The check measures the outer white edges as
+`[x, y, width, height]` in the first row band with zero pixel tolerance.
+Roku's wrap ring is at [245,105,190,130]. Hosanna initially reported the
+right item while painting its ring at [76,116,168,108]. The fixed control
+checks that both previews use the same center even when ring sizes differ.
+
+For a verified [local refresh](refresh.md#grid-rectangles), add
+`--references "$accepted"` to the final rectangle command. Keep the two
+resolution variants separate. The named `mg_base` controls and `mg_2x2`
+failure below also run as focused tests against the pinned recordings.
+
 ## Grid rectangles · Roku OS 16.0.4
 
 Match resolution, case, state, node and part in order. Per resolution,
