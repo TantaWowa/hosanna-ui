@@ -220,7 +220,7 @@ describe('ArrayGrid remote motion', () => {
     });
     grid.handleKey('down');
     expect(grid.itemFocused).toBe(-1);
-    expect(events.at(-1)).toBe('itemFocused=-1');
+    expect(events[events.length - 1]).toBe('itemFocused=-1');
     expect(vi.getTimerCount()).toBe(0);
   });
 
