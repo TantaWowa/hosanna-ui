@@ -4,8 +4,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { assertOriginalCapture, gallery, readGallery, resources, revision } from './gallery.mjs';
-import { classify, digest } from './gallery-capture.mjs';
+import { assertOriginalCapture, catalog, gallery, readGallery, resources, revision } from './gallery.mjs';
+import { classify, digest, dimensions } from './gallery-capture.mjs';
 import { makeControl } from './gallery-controls.mjs';
 import { captureDevice } from './gallery-device.mjs';
 import { engineVersion, externalDirectory, sceneGraphVersion } from './probes.mjs';
@@ -55,11 +55,27 @@ export function readCapture(root, item) {
   for (const key of ['id', 'target', 'variant', 'revision', 'resolution', 'checkpoints', 'recordMotion']) {
     assert.deepEqual(run[key], item[key], 'Stale replay ' + key);
   }
+  assert.equal(run.firstCheckpointMs, catalog.firstCheckpointMs, 'Stale checkpoint time');
+  assert.deepEqual(run.launch, catalog.launch, 'Stale launch arguments');
+  if (run.status === 'captured') {
+    const { width, height } = dimensions(item.resolution);
+    assert.equal(run.displayResolution, '1920x1080', 'Stale display profile');
+    assert.equal(run.sceneResolution, width + 'x' + height, 'Stale scene dimensions');
+    if (run.target === 'engine') {
+      assert.equal(run.displayMode, '1080p', 'Stale display mode');
+      assert.equal(run.canvasResolution, run.sceneResolution, 'Stale canvas dimensions');
+    }
+  }
   if (item.variant === 'original') assertOriginalCapture(run);
   else {
     assert.equal(run.originalSha, item.sha);
     assert.equal(run.originalResourcesSha, resources.sha);
     assert.notEqual(run.sha, item.sha);
+    if (item.target !== 'device') {
+      const device = readCapture(root, { ...item, target: 'device' });
+      if (device && (run.sha !== device.sha || run.resourcesSha !== device.resourcesSha))
+        throw Error('Control input drift');
+    }
   }
   if (run.target === 'engine') {
     assert.equal(run.engineVersion, engineVersion);

@@ -184,12 +184,18 @@ async function edgeCapture(browser, modules, signal, input, folder, run) {
         return true;
       }
       const stage = await page.evaluate(() => {
-        const element = document.querySelector('body > div');
-        if (!element || getComputedStyle(element).opacity !== '1') return;
-        return element.offsetWidth + 'x' + element.offsetHeight;
+        // WebRoScreen marks its canvas on construction. The empty preview
+        // page also has a canvas, so the tag by itself cannot establish launch.
+        const element = document.querySelector('body > div, body > canvas#hsGameCanvas');
+        if (!element || getComputedStyle(element).opacity !== '1' || !element.offsetWidth) return;
+        if (element instanceof HTMLCanvasElement) {
+          const size = element.width + 'x' + element.height;
+          return { sceneResolution: size, canvasResolution: size };
+        }
+        return { sceneResolution: element.offsetWidth + 'x' + element.offsetHeight };
       });
-      if (stage && stage !== run.viewport) run.gaps.push('Scene resolution mismatch');
-      run.sceneResolution = stage;
+      if (stage && stage.sceneResolution !== run.viewport) run.gaps.push('Scene resolution mismatch');
+      if (stage) Object.assign(run, stage);
       return Boolean(stage);
     };
     await journey(run, {

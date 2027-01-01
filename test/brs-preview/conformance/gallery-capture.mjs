@@ -20,7 +20,7 @@ export function recordLine(run, line, ms) {
   )
     return;
   if (
-    !/^(?:inside |leaving init|in [a-z]|thelist focusedchildchanged|tlist.*(?:lbr|is :|focusedchildchanged)|new translations|button pressed|screen closed|invalid readertask|start(?:ing)? (?:of |init)|finished init|mslb|current|currtarget|focu|scroll|moving|item|label|row|col |child|currItemIndex|\+\+\+|--- child|right |left |down |up |active |target|setup |on[a-z]+|width|height|\d+ :|got up|yellow lbr|animating |gotContent|(?:not )?all content|contentupdate|updating content|root content|data model|-- selected item|(?:after )?setting (?:the focus|list))/i.test(
+    !/^(?:inside |leaving init|in [a-z]|thelist focusedchildchanged|tlist.*(?:lbr|is :|focusedchildchanged)|new translations|button pressed|screen closed|invalid readertask|start(?:ing)? (?:of |init)|finished init|mslb|current|currtarget|focu|scroll|moving|item|label|row|col |child|currItemIndex|\+\+\+|--- child|right |left |down |up |active |target|setup |on[a-z]+|[xy]:\s*-?\d+(?:\.\d+)?$|width|height|\d+ :|got up|yellow lbr|animating |gotContent|(?:not )?all content|contentupdate|updating content|root content|data model|-- selected item|(?:after )?setting (?:the focus|list))/i.test(
       line
     )
   )
@@ -111,6 +111,15 @@ export async function classify(run, folder) {
     run.requests.hits = run.requests.hits.map(name => name.replace(/^http\/[^/]+\/offline-[a-f0-9]{20}\//, ''));
   }
   if (run.video && !(run.video.fps >= tolerances.minVideoFps)) run.gaps.push('Low video frame rate');
+  // A file can decode at the expected frame rate even if the Deck stopped
+  // early. Use the latest possible start, allowing the same sampling error.
+  if (
+    run.target === 'device' &&
+    run.video &&
+    run.frames.length &&
+    run.recordReadyMs + run.video.durationMs + tolerances.maxTimingDeltaMs < run.frames.at(-1).requested
+  )
+    run.gaps.push('Recording ends before last checkpoint');
   run.gaps = [...new Set(run.gaps)];
   if (run.failure) return run.failure;
   if (!run.frames.length || run.gaps.some(reason => /resolution mismatch|Display mode mismatch/.test(reason)))

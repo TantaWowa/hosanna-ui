@@ -170,6 +170,8 @@ developer channel and title before keys and around screenshots. The lab
 needs HDMI recording for timed journeys. Leave display settings unchanged.
 The test profile is a 1080p UI on Roku Ultra. Both simulators expose
 that display profile even to a 720p app. The viewport follows the scene.
+For a plain `roScreen` channel, the probe checks the screen that Hosanna
+created. The empty HTML canvas present before launch is insufficient.
 The command records still dimensions and device UI resolution separately.
 For the reference it checks both the app's display buffer and the visible
 canvas, redrawing native FHD content after startup if required. A requested
@@ -214,12 +216,19 @@ unmeasured. Never infer them from a focus highlight.
 
 `captured` means the expected observations were collected. It says nothing
 about parity. Inspect `partial`, `blank`, `unsupported`, `error` and
-`unmeasured` separately. A capture can include both blank and nonblank
-frames. Review the named foreground even if the whole image is nonblank.
+`unmeasured` separately. A device video that ends before the last
+checkpoint is partial. Even a full-duration video can drop intermediate
+frames. Check each required transition before comparing its timing.
+A capture can include both blank and nonblank frames. Review the named
+foreground even if the whole image is nonblank.
 An error panel, splash, wrong resolution or stale content cannot establish
 a match.
 
 Repeat the same command to verify saved digests and resume missing cases.
+Reading a report rejects stale launch arguments, checkpoint schedules and
+display profiles marked captured. A paired control must match both device
+digests, including the offline responses.
+
 A normal interrupt closes active sessions, drops only the unfinished case
 and preserves all complete reports. If a crash left a `.lock` directory,
 check the process and lease before moving that directory aside. Use a fresh

@@ -22,12 +22,27 @@ function deck(...args) {
 }
 
 export async function ecp(host, path, signal) {
+  // A busy player can briefly decline ECP. Only setup and cleanup are
+  // safe to retry. Preserve the exact launch, key order and observation times.
+  try {
+    return await sendEcp(host, path, signal);
+  } catch (error) {
+    if (path !== 'query/device-info' && path !== 'keypress/Home') throw error;
+    if (signal?.aborted || (error.status && error.status !== 503)) throw error;
+    await wait(200, undefined, { signal });
+    return sendEcp(host, path, signal);
+  }
+}
+
+async function sendEcp(host, path, signal) {
   let status;
   try {
     const response = await fetch('http://' + host + ':8060/' + path, {
       method: path.startsWith('query/') ? 'GET' : 'POST',
       redirect: 'error',
-      signal: AbortSignal.any([AbortSignal.timeout(5000), signal].filter(Boolean)),
+      // Launch can take longer than navigation to return a definitive
+      // HTTP result. Retain the enclosing lease and probe deadlines.
+      signal: AbortSignal.any([AbortSignal.timeout(path === 'launch/dev' ? 22_500 : 5000), signal].filter(Boolean)),
     });
     if (response.ok) return await response.text();
     status = response.status;

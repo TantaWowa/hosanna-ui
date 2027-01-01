@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -103,9 +103,12 @@ test('records only reviewed application messages in order', () => {
   recordLine(run, 'item serial=private', 3);
   recordLine(run, 'itemFocused changed to: 1', 4);
   recordLine(run, 'itemFocused changed to: 1', 5);
+  recordLine(run, 'x: -0.5', 6);
+  recordLine(run, 'y: 12', 7);
+  recordLine(run, 'x: unrelated', 8);
   assert.deepEqual(
     run.events.map(e => e.ms),
-    [1, 4, 5]
+    [1, 4, 5, 6, 7]
   );
 });
 
@@ -237,4 +240,104 @@ test('transient Deck transfer retries the same completed video without a new lea
   assert.equal(attempts.length, 2);
   assert.deepEqual(attempts[1], attempts[0]);
   assert.equal(readFileSync(join(destination, 'hdmi.mp4'), 'utf8'), 'complete');
+});
+
+test('rejects stale profile and timing records and mixed device and Edge control inputs', t => {
+  const root = folder(t);
+  const [item] = cases(['PosterExample'], true);
+  const control = {
+    ...item,
+    firstCheckpointMs: paths.firstCheckpointMs,
+    launch: paths.launch,
+    frames: [],
+    events: [],
+    originalSha: item.sha,
+    originalResourcesSha: item.resourcesSha,
+    sha: 'a'.repeat(64),
+    resourcesSha: 'b'.repeat(64),
+    status: 'unmeasured',
+  };
+  function save(target, values = {}) {
+    const dir = join(root, 'PosterExample-hd-control-' + target);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...control, target, ...values }));
+  }
+  save('device');
+  save('hosanna');
+  assert.doesNotThrow(() => report(root));
+  for (const field of ['sha', 'resourcesSha']) {
+    save('hosanna', { [field]: 'c'.repeat(64) });
+    assert.throws(() => report(root), /Control input drift/);
+  }
+  save('hosanna', { firstCheckpointMs: 100 });
+  assert.throws(() => report(root), /checkpoint time/);
+  save('hosanna', { launch: { altered: 'yes' } });
+  assert.throws(() => report(root), /launch arguments/);
+  save('hosanna', { status: 'captured', displayResolution: '1280x720', sceneResolution: '1280x720' });
+  assert.throws(() => report(root), /display profile/);
+});
+
+test('a playable but truncated device recording cannot cover the last checkpoint', async t => {
+  const out = folder(t);
+  const run = {
+    target: 'device',
+    resolution: 'hd',
+    commands: [],
+    checkpoints: [{}],
+    frames: [{ file: 'sample.png', requested: 9350 }],
+    requests: {},
+    gaps: [],
+    recordMotion: true,
+    recordReadyMs: 2653,
+    video: { fps: 15, durationMs: 3067 },
+  };
+  await sharp({ create: { width: 1280, height: 720, channels: 3, background: 'black' } })
+    .composite([{ input: { create: { width: 450, height: 180, channels: 3, background: 'red' } } }])
+    .png()
+    .toFile(join(out, 'sample.png'));
+  assert.equal(await classify(run, out), 'partial');
+  assert.deepEqual(run.gaps, ['Recording ends before last checkpoint']);
+  run.gaps = [];
+  run.video.durationMs = 7400;
+  assert.equal(await classify(run, out), 'captured');
+});
+
+test(
+  'the original roScreen sprite presents a native canvas and receives all four keys in Edge',
+  { skip: !paths.packages || !process.env.BRS_ENGINE_MODULES, timeout: 40000 },
+  async t => {
+    const { withEdge } = await import('./gallery-edge.mjs');
+    const out = folder(t);
+    const [item] = cases(['SimpleAnimatedSprite']);
+    const run = await withEdge(process.env.BRS_ENGINE_MODULES, driver =>
+      capture({ ...paths, out }, { ...item, target: 'hosanna' }, driver)
+    );
+    assert.equal(run.canvasResolution, '1280x720');
+    assert.equal(run.frames.length, 5);
+    assert.ok(run.frames.every(frame => !frame.blank));
+    assert.deepEqual(
+      run.commands.map(c => c.key),
+      ['Right', 'Right', 'Left', 'Left']
+    );
+    assert.deepEqual(run.errors, []);
+  }
+);
+
+test('retry transient identity and Home requests only, never a launch or journey key', async t => {
+  const { ecp } = await import('./device.mjs');
+  let attempts;
+  t.mock.method(globalThis, 'fetch', async () => {
+    if (++attempts === 1) return new Response('', { status: 503 });
+    return new Response('ready');
+  });
+  for (const path of ['query/device-info', 'keypress/Home']) {
+    attempts = 0;
+    assert.equal(await ecp('127.0.0.1', path), 'ready');
+    assert.equal(attempts, 2);
+  }
+  for (const path of ['launch/dev', 'keypress/Right', 'query/active-app']) {
+    attempts = 0;
+    await assert.rejects(ecp('127.0.0.1', path), { status: 503 });
+    assert.equal(attempts, 1);
+  }
 });
