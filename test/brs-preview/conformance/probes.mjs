@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { zipSync } from 'fflate';
-import { readCatalog, REVISION } from './catalog.mjs';
+import { PROBE_ROOT, readCatalog, REVISION } from './catalog.mjs';
 
 export const engineVersion = '2.7.4';
 export const sceneGraphVersion = '0.7.4';
@@ -19,6 +19,27 @@ const cases = new Map([
     },
   ],
   [
+    'group-subtype-hierarchy-probe',
+    {
+      resolution: 'fhd',
+      components: ['MainScene.xml', 'MyRowList.xml', 'MyRenderable.xml'],
+      stop: /^PROBE\|MyRenderable\|/,
+    },
+  ],
+  [
+    'move-child-probe',
+    { resolution: 'fhd', components: ['ProbeScene.xml', 'ProbeScene.brs'], timeout: 50_000 },
+  ],
+  [
+    'field-coercion-probe',
+    {
+      resolution: 'hd',
+      components: ['MainScene.xml', 'MainScene.brs'],
+      assets: ['images/poster.png', 'images/failed.png'],
+      timeout: 35_000,
+    },
+  ],
+  [
     'text-fitting-probe',
     {
       resolution: 'fhd',
@@ -30,24 +51,60 @@ const cases = new Map([
   ],
 ]);
 
+function readBlob(checkout, path) {
+  try {
+    return execFileSync(
+      'git',
+      ['--no-replace-objects', '--no-lazy-fetch', '-C', checkout, 'cat-file', 'blob', REVISION + ':' + path],
+      { stdio: ['ignore', 'pipe', 'pipe'] }
+    );
+  } catch {
+    throw new Error('Missing pinned blob for ' + path);
+  }
+}
+
+function packageProbe(root, plan, blob) {
+  const paths = [
+    'manifest',
+    'source/main.brs',
+    ...plan.components.map(file => 'components/' + file),
+    ...(plan.assets ?? []),
+  ];
+  const files = Object.fromEntries(paths.map(file => [file, blob(root + '/' + file)]));
+  return Buffer.from(zipSync(files, { mtime: new Date(2000, 0, 1) }));
+}
+
+// The upstream verdict is in the README only, without a device-trace file.
+// Keep its assertions separate from the raw trace replay and refresh path.
+export function prepareCloneProbe(checkout) {
+  const id = 'clone-basetype-probe';
+  const components = [
+    'MainScene.xml',
+    'agentlib.brs',
+    'NodeAgent.xml',
+    'GroupAgent.xml',
+    'LabelAgent.xml',
+    'DataAgent.xml',
+    'DerivedAgent.xml',
+  ];
+  return {
+    id,
+    revision: REVISION,
+    resolution: 'fhd',
+    steps: [],
+    capture: /^\s*D\d\.\d+\s/,
+    stop: /^\s*D6\.6\s/,
+    timeout: 12_000,
+    zip: packageProbe(PROBE_ROOT + '/' + id, { components }, path => readBlob(checkout, path)),
+  };
+}
+
 export function prepareProbe(checkout, id, catalog) {
   const plan = cases.get(id);
   if (!plan) throw new Error('Inventory only. Select a reviewed probe.');
   catalog ??= readCatalog(checkout);
   const entry = catalog.probes.find(p => p.id === id);
-  const blob = path => {
-    try {
-      return execFileSync(
-        'git',
-        ['--no-replace-objects', '--no-lazy-fetch', '-C', checkout, 'cat-file', 'blob', REVISION + ':' + path],
-        { stdio: ['ignore', 'pipe', 'pipe'] }
-      );
-    } catch {
-      throw new Error('Missing pinned blob for ' + path);
-    }
-  };
-  const paths = ['manifest', 'source/main.brs', ...plan.components.map(file => 'components/' + file)];
-  const files = Object.fromEntries(paths.map(file => [file, blob(entry.path + '/' + file)]));
+  const blob = path => readBlob(checkout, path);
   const references = {};
   for (const source of ['device', 'engine']) {
     const variant = plan[source + 'Variant'] ?? 'default';
@@ -73,7 +130,7 @@ export function prepareProbe(checkout, id, catalog) {
     stop: plan.stop ?? /^PROBE\|done$/,
     timeout: plan.timeout ?? 12_000,
     skipped: plan.skipped ?? [],
-    zip: Buffer.from(zipSync(files, { mtime: new Date(2000, 0, 1) })),
+    zip: packageProbe(entry.path, plan, blob),
     references,
     image: image && { ...image, bytes: blob(image.path) },
     license: catalog.license.notice,

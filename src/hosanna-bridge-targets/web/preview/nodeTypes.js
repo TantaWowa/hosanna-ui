@@ -1,0 +1,79 @@
+import { SGComponentHierarchy } from '../sg/VirtualNodeUtils';
+import { WebSGGroup } from '../sg/WebSGGroup';
+import { WebSGNode } from '../sg/WebSGNode';
+
+// The public hierarchy is independent of which renderer is reused. See the
+// Roku OS 16 device results for group-subtype-hierarchy-probe.
+const parents = {
+  ...SGComponentHierarchy,
+  renderablenode: 'Node',
+  zoomrowlist: 'ItemScrollerBase',
+  itemscrollerbase: 'Group',
+  timegrid: 'ArrayGrid',
+  radiobuttonlist: 'LabelList',
+  monospacelabel: 'Group',
+  palettegroup: 'Group',
+  texteditbox: 'PaletteGroup',
+  scene: 'PaletteGroup',
+  dynamickeyboardbase: 'PaletteGroup',
+  panel: 'MaskGroup',
+  arraygridpanel: 'Panel',
+  gridpanel: 'ArrayGridPanel',
+  listpanel: 'ArrayGridPanel',
+  dialogbase: 'Group',
+  dialog: 'DialogBase',
+  standarddialog: 'DialogBase',
+  parentalcontrolpinpad: 'SceneGraph::RenderableNode',
+};
+const spellings = new Map(
+  `Node Group RenderableNode Scene OverhangPanelSetScene ContentNode Task Label Rectangle Poster BusySpinner
+  LayoutGroup MaskGroup MultiStyleLabel ScrollingLabel ScrollableText Timer Animation ParallelAnimation
+  SequentialAnimation ColorFieldInterpolator FloatFieldInterpolator Vector2DFieldInterpolator
+  MarkupList MarkupGrid PosterGrid RowList ZoomRowList TimeGrid LabelList CheckList RadioButtonList
+  Button ButtonGroup TextEditBox Keyboard MiniKeyboard PinPad TargetSet TargetGroup TargetList
+  PanelSet Panel GridPanel ListPanel Overhang Dialog PinDialog ProgressDialog KeyboardDialog
+  StdDlgButtonArea MonospaceLabel VoiceTextEditBox ParentalControlPinPad StdDlgButton StandardDialog
+  StandardPinPadDialog StandardKeyboardDialog StandardMessageDialog StandardProgressDialog
+  DynamicKeyboardBase DynamicKeyboard DynamicPinPad DynamicMiniKeyboard DynamicCustomKeyboard`
+    .split(/\s+/)
+    .map(name => [name.toLowerCase(), name])
+);
+
+// Support hierarchy and common fields for known types awaiting their
+// specialized renderer. Unknown types still fail with their actual name.
+export function baseView(base) {
+  if (base === 'node') return WebSGNode;
+  if (base === 'renderablenode') return WebSGGroup;
+  if (spellings.has(base)) {
+    console.warn('Only base SceneGraph behavior is available for ' + spellings.get(base));
+    return WebSGGroup;
+  }
+}
+
+export function nodeType(components, type) {
+  const parentSubtype = name => {
+    const key = name.toLowerCase();
+    if (Object.hasOwn(components, key)) return components[key].spec.base;
+    return Object.hasOwn(parents, key) ? parents[key] : '';
+  };
+  const subtype = Object.hasOwn(components, type)
+    ? components[type].spec.name
+    : type === 'renderablenode'
+      ? 'Group'
+      : spellings.get(type);
+  return {
+    subtype: () => subtype,
+    parentsubtype: parentSubtype,
+    issubtype(name) {
+      const expected = name.toLowerCase();
+      // Group recognizes its old RenderableNode alias, but a node created
+      // via that alias identifies as Group without inheriting from it.
+      const seen = new Set();
+      for (let key = type; key && !seen.has(key); key = parentSubtype(key).toLowerCase()) {
+        seen.add(key);
+        if (key === expected || (key === 'group' && expected === 'renderablenode')) return true;
+      }
+      return false;
+    },
+  };
+}

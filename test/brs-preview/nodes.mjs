@@ -1,0 +1,225 @@
+import { strict as assert } from 'node:assert';
+import { strToU8 } from 'fflate';
+
+// Fast, self-contained contracts. The offline conformance suite separately
+// compares the complete, unmodified apps with the recorded device traces.
+export async function checkNodes(sceneCheck) {
+  await sceneCheck(
+    'field-conversion',
+    '<Label id="status"/>',
+    `sub init()
+      profile = createObject("roDeviceInfo").getOSVersion()
+      for each key in ["major","minor","revision","build"]
+        if type(profile[key]) <> "String" then throw "profile"
+      end for
+      n = createObject("roSGNode","node")
+      if n.getField("missing") <> invalid or n.hasField("missing") then throw "missing field"
+      n.missing = true
+      if n.setField("missing", 5) or n.doesExist("missing") then throw "invented field"
+      if n.observeField("missing","heard") then throw "observed missing field"
+      n.addField("amount","float",false)
+      n.observeField("amount","heard")
+      n.amount = "2.5mm"
+      if n.setField("amount", " 3") then throw "bad assignment"
+      if not n.setFields({ amount: "2.5" }) then throw "setFields"
+      n.update({amount: "&h10"})
+      v = n["AMOUNT"]
+      if type(v) <> "roFloat" or v <> 16 then throw "stored type"
+      if type(n.amount) <> "roFloat" or type(n["amount"]) <> "roFloat" then throw "immediate type"
+      obj = {amount: 16}
+      v = obj.amount
+      if type(v) <> "Integer" or type(obj["amount"]) <> "Integer" then throw "AA changed type"
+      v = n.amount
+      v = 16
+      if type(v) <> "Integer" then throw "stale type"
+      n.addFields({amount: 99, enabled: false})
+      n.append({enabled: true, words: ["one"]})
+      if n.amount <> 16 or n.enabled or n.words[0] <> "one" then throw "addFields"
+      n.addField("pos", "vector2d", false)
+      n.pos = "[1,2]"
+      if n.setField("pos", [1]) or n.pos[0] <> 1 then throw "vector coercion"
+      n.addField("color", "color", false)
+      n.color = "#112233"
+      if n.color <> &h112233ff then throw "opaque color"
+      n.addField("ref", "uri", false)
+      n.ref = "pkg:/image"
+      if n.setField("ref", "1.png") or n.ref <> "pkg:/image" then throw "uri"
+      n.removeFields(["amount"])
+      if n.hasField("amount") then throw "remove"
+      m.global.addField("countValue", "integer", true)
+      m.global.countValue = "12.8"
+      if m.global.countValue <> 12 then throw "global"
+      print "trace="; 1; ","; -2
+      m.top.findNode("status").text = "verified"
+    end sub
+    sub heard(event)
+      print "trace=" + event.getData().toStr()
+    end sub`,
+    async (page, logs) => {
+      await page.getByText('verified').waitFor();
+      assert.deepEqual(
+        logs.filter(line => line.startsWith('trace=')),
+        ['trace=2.5', 'trace=16', 'trace= 1,-2']
+      );
+    }
+  );
+  await sceneCheck(
+    'observer-scopes',
+    '<Emitter id="sender"/><Listener id="a"/><Listener id="b"/><Label id="status"/>',
+    `sub init()
+      source = m.top.findNode("sender")
+      m.top.findNode("a").callFunc("listen", source)
+      m.top.findNode("b").callFunc("listen", source)
+      port = createObject("roMessagePort")
+      source.observeField("value", port, ["id"])
+      source.ordinary = 4
+      source.unobserveField("ordinary")
+      source.ordinary = 5
+      source.value = 1
+      source.value = 1
+      msg = port.getMessage()
+      if msg.getInfo().id <> "sender" or msg.getData() <> 1 then throw "port"
+      if not msg.getRoSGNode().isSameNode(source) or msg.getNode() <> "sender" then throw "identity"
+      if msg.getField() <> "value" or port.getMessage().getData() <> 1 then throw "repeated field"
+      source.unobserveField("value")
+      source.value = 2
+      if port.getMessage() <> invalid then throw "port unsubscribe"
+      m.top.findNode("status").text = "observed"
+    end sub`,
+    async (page, logs) => {
+      await page.getByText('observed').waitFor();
+      assert.deepEqual(
+        logs.filter(line => line.startsWith('scope ')),
+        [
+          'scope a4',
+          'scope b4',
+          'scope xml1',
+          'scope a1',
+          'scope b1',
+          'scope xml1',
+          'scope b1',
+          'scope xml2',
+          'scope b2',
+        ]
+      );
+    },
+    {
+      files: {
+        'components/Emitter.xml': strToU8(`<component name="Emitter" extends="Group">
+        <interface>
+          <field id="value" type="integer" alwaysNotify="true" onChange="report"/>
+          <field id="ordinary" type="integer"/>
+        </interface>
+        <script type="text/brightscript"><![CDATA[
+        sub report()
+          print "scope xml" + m.top.value.toStr()
+        end sub
+        ]]></script></component>`),
+        'components/Listener.xml': strToU8(`<component name="Listener" extends="Group">
+        <interface><function name="listen"/></interface>
+        <script type="text/brightscript"><![CDATA[
+        sub listen(source)
+          m.owner = source
+          source.observeFieldScoped("value", "receive")
+          source.observeField("ordinary", "receive")
+        end sub
+        sub receive(event)
+          print "scope " + m.top.id + event.getData().toStr()
+          if m.top.id = "a" and event.getField() = "value" then m.owner.unobserveFieldScoped("value")
+        end sub
+        ]]></script></component>`),
+      },
+    }
+  );
+  await sceneCheck(
+    'child-lifecycle',
+    '<Widget id="original"/><Label id="status"/>',
+    `sub init()
+      w = m.top.findNode("original")
+      if not w.getScene().isSameNode(m.top) then throw "scene"
+      if w.subtype() <> "Widget" or w.parentSubtype("widget") <> "Group" then throw "subtype"
+      if not w.isSubtype("node") then throw "root"
+      if w.appendChild(m.top) or w.appendChild(w) then throw "cycle"
+      child = w.findNode("square")
+      extra = w.createChildren(2, "Group")
+      if not w.insertChild(extra[1], 0) then throw "insert"
+      if not w.getChildren(-1, 0)[1].isSameNode(child) then throw "order"
+      if not w.removeChildrenIndex(1,0) or extra[1].getParent() <> invalid then throw "detach"
+      other = createObject("roSGNode","Group")
+      other.appendChild(extra[0])
+      if not extra[0].getParent().isSameNode(other) or w.getChildCount() <> 1 then throw "reparent"
+      w.addField("bag","assocarray",false)
+      port = createObject("roMessagePort")
+      input = {nested: [1, port], link: child, device: createObject("roDeviceInfo"), callback: init}
+      input.loop = input
+      w.bag = input
+      input.nested[0] = 4
+      value = w.bag
+      if value.doesExist("device") or value.doesExist("callback") then throw "uncopyable handle"
+      if value.nested.count() <> 2 or value.nested[1] <> invalid then throw "array slot"
+      value.nested[0] = 2
+      if value.loop.nested[0] <> 2 or w.bag.nested[0] <> 1 then throw "copy"
+      shallow = w.clone(false)
+      deep = w.clone(true)
+      if shallow.getChildCount() <> 0 or deep.getChildCount() <> 1 then throw "copy depth"
+      if not deep.bag.link.isSameNode(child) then throw "reference copied"
+      if deep.findNode("square").isSameNode(child) then throw "child aliased"
+      deep.findNode("square").width = 80
+      if child.width <> 40 then throw "child mutation leaked"
+      deep.bag = {nested: [9]}
+      if w.bag.nested[0] <> 1 then throw "clone mutation leaked"
+      if deep.callFunc("token") <> invalid or w.callFunc("token") <> "original" then throw "clone scope"
+      bare = createObject("roSGNode", "Bare").clone(true)
+      if bare.subtype() <> "Node" or bare.hasField("extra") then throw "bare clone"
+      m.top.findNode("status").text = "isolated"
+    end sub`,
+    async page => {
+      await page.getByText('isolated').waitFor();
+      assert.equal(await page.locator('#square').count(), 1);
+      assert.equal((await page.locator('#square').boundingBox()).width, 40);
+    },
+    {
+      files: {
+        'components/Bare.xml': strToU8(`<component name="Bare" extends="Node">
+        <interface><field id="extra" type="string"/></interface></component>`),
+        'components/Widget.xml': strToU8(`<component name="Widget" extends="Group">
+        <interface><function name="token"/></interface>
+        <children><Rectangle id="square" width="40" height="40"/></children>
+        <script type="text/brightscript"><![CDATA[
+        sub init()
+          m.token = "original"
+        end sub
+        function token()
+          return m.token
+        end function
+        ]]></script></component>`),
+      },
+    }
+  );
+  await sceneCheck(
+    'row-replacement',
+    '<RowList id="rows" itemSize="[160,80]" rowItemSize="[[80,50]]" showRowLabel="[true]" numRows="1"/>',
+    `sub init()
+      list = m.top.findNode("rows")
+      root = createObject("roSGNode","ContentNode")
+      row = root.createChild("ContentNode")
+      row.title = "old"
+      list.content = root
+      list.observeField("content","onContent")
+      row = createObject("roSGNode","ContentNode")
+      row.title = "new row"
+      item = row.createChild("ContentNode")
+      item.addField("itemWidth", "float", false)
+      item.itemWidth = "80"
+      root.replaceChild(row,0)
+    end sub
+    sub onContent(event)
+      print "changed=" + event.getData().getChild(0).getChild(0).itemWidth.toStr()
+    end sub`,
+    async (page, logs) => {
+      await page.getByText('new row').waitFor();
+      assert.equal(await page.getByText('old').count(), 0);
+      assert.equal(logs.filter(line => line === 'changed=80').length, 1);
+    }
+  );
+}

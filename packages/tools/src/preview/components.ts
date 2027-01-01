@@ -75,6 +75,7 @@ export function compileComponents(files: Unzipped, compiler: PreviewCompiler) {
     }
     const space = compiler.bind(scripts);
     const spec = {
+      name: c.name,
       base: c.extends,
       initialFocus: c.getAttributeValue('initialFocus'),
       children: c.children?.children.map(element) ?? [],
@@ -84,6 +85,7 @@ export function compileComponents(files: Unzipped, compiler: PreviewCompiler) {
           type: f.type,
           value: f.value === undefined ? undefined : attribute(f.value),
           onChange: f.onChange,
+          alwaysNotify: f.alwaysNotify?.toLowerCase() === 'true',
         })) ?? [],
       methods: c.api?.functions.map(f => f.name.toLowerCase()) ?? [],
     };

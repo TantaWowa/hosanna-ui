@@ -1,0 +1,200 @@
+import { aa, fieldType, ro } from './values.js';
+import { boxed, convertField, copyField, defaultValue, equalField, inferredType, rejected } from './nodeValues.js';
+
+const builtins = {
+  id: 'string',
+  focusable: 'boolean',
+  focusedchild: 'node',
+  change: 'assocarray',
+  visible: 'boolean',
+  opacity: 'float',
+  translation: 'vector2d',
+  scale: 'vector2d',
+  scalerotatecenter: 'vector2d',
+  rotation: 'float',
+  width: 'float',
+  height: 'float',
+  text: 'string',
+  title: 'string',
+  color: 'color',
+  uri: 'uri',
+  failedbitmapuri: 'uri',
+  horizalign: 'string',
+  vertalign: 'string',
+  clippingrect: 'rect2d',
+};
+const contentMetadata = new Set([
+  'title',
+  'url',
+  'description',
+  'shortdescriptionline1',
+  'shortdescriptionline2',
+  'hdgridposterurl',
+  'sdgridposterurl',
+  'hdposterurl',
+  'sdposterurl',
+  'posterurl',
+  'streamformat',
+  'contenttype',
+  'length',
+]);
+const always = new Set(['change', 'fire', 'selected', 'itemselected', 'buttonselected', 'wasclosed']);
+const lower = name => name.toLowerCase();
+
+// Use the same storage for XML declarations, script field APIs and direct
+// assignments. A view-backed field retains its existing renderer accessor.
+export function nodeFields(state, target, create, afterWrite) {
+  const declarations = new Map();
+  const metadata = state.base === 'contentnode';
+  let bound = false;
+  const isField = key => {
+    const field = Object.getOwnPropertyDescriptor(target, key);
+    return field !== undefined && typeof field.value !== 'function';
+  };
+  function touch(key) {
+    if (metadata && !Object.hasOwn(target, key) && contentMetadata.has(key)) {
+      add(key, ['length', 'contenttype'].includes(key) ? 'integer' : 'string');
+    }
+    return isField(key);
+  }
+  function kind(key) {
+    return declarations.get(key)?.type ?? (Object.hasOwn(builtins, key) ? builtins[key] : undefined);
+  }
+  function add(key, type, alwaysNotify = false) {
+    if (Object.hasOwn(target, key) || !key) return false;
+    const name = type.toLowerCase();
+    const value = defaultValue(name);
+    if (value === rejected) return false;
+    declarations.set(key, { type: name, alwaysNotify, dynamic: true });
+    target[key] = value;
+    return true;
+  }
+  function write(key, value, update = false) {
+    if (bound && !touch(key)) return false;
+    const descriptor = Object.getOwnPropertyDescriptor(target, key);
+    if (descriptor && !descriptor.set && !descriptor.writable) return false;
+    const type = kind(key);
+    const before = target[key];
+    if (update && type === 'node' && value !== undefined && !value?.[ro]) {
+      if (Array.isArray(value)) return false;
+      if (typeof value === 'object') {
+        const child = create(value.subtype ?? 'Node');
+        child.update(value, true);
+        value = child;
+      } else value = undefined;
+    }
+    if (key === 'horizalign' || key === 'vertalign') {
+      if (typeof value === 'boolean' || value === undefined) return false;
+      const allowed = key === 'horizalign' ? ['left', 'center', 'right'] : ['top', 'center', 'bottom'];
+      value = allowed.includes(String(value).toLowerCase()) ? String(value).toLowerCase() : '';
+    }
+    value = convertField(type, value);
+    if (value === rejected) return false;
+    const notify = always.has(key) || declarations.get(key)?.alwaysNotify || !equalField(type, before, value);
+    target[key] = value;
+    afterWrite(key, value, notify);
+    return true;
+  }
+  function keys() {
+    return Object.getOwnPropertyNames(target).filter(
+      key =>
+        isField(key) && !(state.base === 'group' && !declarations.has(key) && (key === 'width' || key === 'height'))
+    );
+  }
+  function getFields(names = keys()) {
+    const result = aa();
+    for (const name of names) {
+      const key = lower(name);
+      if (touch(key)) result[key] = copyField(target[key]);
+    }
+    return result;
+  }
+  function setFields(values, update, addFields) {
+    for (const [name, value] of Object.entries(values)) {
+      const key = lower(name);
+      if (update && key === 'children' && Array.isArray(value)) {
+        for (const item of value) state.top.createchild(item.subtype ?? state.top.subtype()).update(item, addFields);
+        continue;
+      }
+      if (update && key === 'subtype') continue;
+      if (addFields && !touch(key)) add(key, inferredType(value));
+      write(key, value, update);
+    }
+    return true;
+  }
+  function addFields(values) {
+    if (!values || values[ro] || Array.isArray(values) || typeof values !== 'object') return false;
+    for (const [name, value] of Object.entries(values)) {
+      const key = lower(name);
+      if (value !== undefined && add(key, inferredType(value))) write(key, value);
+    }
+    return true;
+  }
+  Object.assign(target, {
+    [fieldType](key, value) {
+      const type = kind(key);
+      if (value === undefined) return type === 'node' ? 'roInvalid' : undefined;
+      return boxed[type];
+    },
+    hasfield: name => touch(lower(name)),
+    doesexist: name => touch(lower(name)),
+    getfield: name => (touch(lower(name)) ? copyField(target[lower(name)]) : undefined),
+    getfields: getFields,
+    getfieldtypes: () => aa(Object.fromEntries(keys().map(key => [key, kind(key) ?? inferredType(target[key])]))),
+    keys,
+    count: () => keys().length,
+    items: () => keys().map(key => aa({ key, value: copyField(target[key]) })),
+    addfield: (name, type, alwaysNotify) => add(lower(name), type, alwaysNotify),
+    addfields: addFields,
+    append: values => {
+      addFields(values);
+    },
+    removefields(names) {
+      for (const name of names) {
+        const key = lower(name);
+        if (!declarations.get(key)?.dynamic) continue;
+        state.removeFieldObservers(key);
+        declarations.delete(key);
+        delete target[key];
+      }
+      return true;
+    },
+    setfield: (name, value) => write(lower(name), value),
+    setfields: values => setFields(values, false, false),
+    update: (values, addFields = false) => setFields(values, true, addFields),
+  });
+  state.fields = {
+    declare(field) {
+      const key = field.name;
+      const type = field.type?.toLowerCase() === 'int' ? 'integer' : field.type?.toLowerCase();
+      if (!Object.hasOwn(target, key)) {
+        const value = defaultValue(type);
+        target[key] = value === rejected ? undefined : value;
+      }
+      declarations.set(key, { type, alwaysNotify: field.alwaysNotify });
+      if (field.value !== undefined) write(key, field.value);
+    },
+    finish() {
+      bound = true;
+    },
+    copyTo(other, bare) {
+      for (const key of keys()) {
+        if (key === 'change' || key === 'focusedchild' || key === 'control') continue;
+        const field = declarations.get(key);
+        if (!bare && field?.dynamic) other.top.addfield(key, field.type, field.alwaysNotify);
+        if (other.top.hasfield(key)) other.top.setfield(key, copyField(target[key]));
+      }
+    },
+  };
+  return new Proxy(target, {
+    get(obj, key) {
+      if (metadata && !Object.hasOwn(obj, key)) touch(key);
+      return declarations.has(key) ? copyField(obj[key]) : obj[key];
+    },
+    set(obj, key, value) {
+      // A rejected BRS assignment is a no-op, not a JS strict-mode error.
+      write(key, value);
+      return true;
+    },
+  });
+}

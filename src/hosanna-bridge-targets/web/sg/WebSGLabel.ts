@@ -87,6 +87,10 @@ export class WebSGLabel extends WebSGGroup implements ISGNLabel {
   private _lastFontUri: string | undefined = undefined; // track font URI for error handling
   private hasPendingFullRender = false;
 
+  get numWrappedLines(): number {
+    return this.text && this.wrap ? this._fullNumLines : 0;
+  }
+
   override get _subType(): string {
     return 'Label';
   }

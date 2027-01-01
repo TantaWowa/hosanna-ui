@@ -2,6 +2,7 @@ import { componentType, invokeComponent } from './draw.js';
 const sensitive = new WeakSet(),
   names = new WeakMap();
 export const ro = Symbol('component');
+export const fieldType = Symbol('SG field type');
 export function type(x) {
   if (x == null) return 'Invalid';
   if (componentType(x)) return componentType(x);
@@ -85,7 +86,7 @@ function method(o, key, ...args) {
     case 'keys':
       return keys(o);
     case 'items':
-      return keys(o).map(k => get(o, k));
+      return keys(o).map(key => aa({ key, value: get(o, key) }));
     case 'doesexist':
       return Object.hasOwn(o, norm(o, a));
     case 'lookupci':
@@ -194,6 +195,12 @@ export function runtime(createobject, readasciifile, matchfiles) {
     method,
     aa,
     type,
+    readField(owner, key) {
+      const name = norm(owner, key);
+      const value = owner[name];
+      return [value, owner[fieldType]?.(name, value)];
+    },
+    typed: (fn, value, tag) => (fn === type && tag ? tag : fn(value)),
     get,
     set,
 
@@ -217,7 +224,14 @@ export function runtime(createobject, readasciifile, matchfiles) {
     // Script AAs and SG objects have no JavaScript prototype and may contain
     // cycles. Printing a handle must not coerce or walk its application data.
     print: (...args) =>
-      console.log(args.map(x => (x && typeof x === 'object' ? '<Component: ' + type(x) + '>' : x)).join('')),
+      console.log(
+        args
+          .map(x => {
+            if (typeof x === 'number' && x >= 0) return ' ' + x;
+            return x && typeof x === 'object' ? '<Component: ' + type(x) + '>' : x;
+          })
+          .join('')
+      ),
     caught: e => console.warn('Caught', e.stack),
     rungarbagecollector: () => ({}),
     wait,

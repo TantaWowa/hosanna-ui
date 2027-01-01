@@ -39,6 +39,25 @@ describe('SceneGraph script spaces', () => {
     }
     expect(states).toEqual([{ value: 1 }, { value: 2 }, { value: 1 }]);
   });
+  it('preserves the declared component name and alwaysNotify when normalizing lookup keys', () => {
+    const compiler = new PreviewCompiler();
+    const output = compileComponents(
+      {
+        'components/item.xml': strToU8(`<component name="ListItem" extends="Group">
+          <interface><field id="MyField" type="integer" alwaysNotify="True" />
+          <field id="normal" type="boolean" /></interface></component>`),
+      },
+      compiler
+    );
+    const components = new Function('"use strict"; return ' + output.code)();
+    expect(components.listitem.spec).toMatchObject({
+      name: 'ListItem',
+      fields: [
+        { name: 'myfield', alwaysNotify: true },
+        { name: 'normal', alwaysNotify: false },
+      ],
+    });
+  });
   it('identifies missing script imports and duplicate names', () => {
     const compiler = new PreviewCompiler();
     expect(() => compileComponents({ 'components/a.xml': component('A', 1) }, compiler)).toThrow(

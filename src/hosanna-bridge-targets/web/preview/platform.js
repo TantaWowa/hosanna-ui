@@ -55,6 +55,8 @@ export async function platform(canvas, components) {
   const device = {
     getuiresolution: () => ({ ...display }),
     getmodel: () => '4850X',
+    // Emulated Ultra profile, independent of the host OS or a connected Roku.
+    getosversion: () => ({ major: '16', minor: '0', revision: '4', build: '00000' }),
     // Legacy ifDeviceInfo.GetVersion encodes a single major digit.
     getversion: () => '489.04E00000A',
     getgraphicsplatform: () => 'opengl',
