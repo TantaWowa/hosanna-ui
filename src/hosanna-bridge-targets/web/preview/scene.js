@@ -928,8 +928,15 @@ export function sceneGraph(
       show() {
         if (lifetime.closed) return;
         stage.style.opacity = '1';
-        // Showing the screen restates an already-focused LabelList once.
-        if (focus.current?.panelControl || focus.current?.base === 'labellist') focus.current.top.setfocus(true);
+        const current = focus.current;
+        if (current?.panelControl) current.top.setfocus(true);
+        // Roku restates the focused list item after show() returns, even for
+        // an observer attached just after the initial setFocus() in init().
+        else if (current?.base === 'labellist') {
+          queueMicrotask(() => {
+            if (!lifetime.closed && focus.current === current) current.top.setfocus(true);
+          });
+        }
         window.addEventListener('blur', releaseKeys);
         window.addEventListener('keydown', key, true);
         window.addEventListener('keyup', key, true);

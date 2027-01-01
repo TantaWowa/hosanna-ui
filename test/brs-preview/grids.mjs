@@ -140,6 +140,8 @@ export async function checkGrids(sceneCheck) {
       assert.deepEqual(
         logs.filter(s => s.startsWith('menu ')),
         [
+          // On the Ultra the observer misses setFocus, then sees screen.show.
+          'menu itemFocused=0',
           'menu scrollingStatus=true',
           'menu itemUnfocused=0',
           'menu vertFocusDirection=down',
