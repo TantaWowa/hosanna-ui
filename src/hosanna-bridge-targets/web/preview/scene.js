@@ -50,6 +50,7 @@ const types = {
   pinpad: WebSGEntry,
   texteditbox: WebSGTextEditBox,
   dialog: WebPreviewDialog,
+  standardmessagedialog: WebPreviewDialog,
   progressdialog: WebPreviewDialog,
   pindialog: WebPreviewDialog,
   keyboarddialog: WebPreviewDialog,
@@ -92,7 +93,8 @@ const fields = [
   'slideDuration',
   'hasNextPanel',
   'createNextPanelOnItemFocus',
-  'createNextPanelIndex',
+  'selectButtonMovesPanelForward',
+  'suppressLeftArrow',
   'isFullScreen',
   'overhangTitle',
   'titleColor',
@@ -222,8 +224,8 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
   window.addEventListener('resize', resize);
   resize();
 
-  // A dialog owns remote input until it closes. Keep the previous target so
-  // closing a dialog doesn't restart the scene's initialFocus chain.
+  // A modal intercepts keys without changing the Scene's links. If a
+  // list takes focus behind it, dismissal exposes that new live target.
   function showDialog(next) {
     const current = modal;
     const record = nodes.get(next);
@@ -232,15 +234,14 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
     if (current) {
       modal = undefined;
       current.view.hide();
-      focus.current?.top.setfocus(false);
-      current.restore?.top.setfocus(true);
-      current.restore = undefined;
+      focus.release(current);
+      if (current.input) nodes.get(current.input).view.setFocus(false);
     }
     if (record) {
       modal = record;
-      record.restore = focus.current;
       const uri = next.backgrounduri;
       record.view.show(stage, uri ? bytes(uri) : undefined);
+      if (record.input) nodes.get(record.input).view.setFocus(true);
       (record.input ?? next).setfocus(true);
     }
     // An observer may immediately show another dialog.
@@ -299,7 +300,8 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
     }
     const observers = new WebNodeFieldObserverManager(view);
     observers.observers = aa();
-    const state = { view, parent, call, observers, base, isScene };
+    const isList = view instanceof WebSGCollection || ['labellist', 'checklist', 'radiobuttonlist'].includes(base);
+    const state = { view, parent, call, observers, base, isScene, isList, initialFocus: component?.initialFocus };
     const target = aa({
       [ro]: 'roSGNode',
       ...nodeType(components, type),
@@ -317,18 +319,25 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
       boundingrect: () => bounds(view),
       localboundingrect: () => bounds(view, true),
       setfocus(on) {
-        const initial = component?.initialFocus;
-        if (on && initial) {
+        if (!on) return focus.set(state, false);
+        const initial = state.initialFocus;
+        state.initialFocus = undefined;
+        if (initial) {
           const child = top.findnode(initial);
           if (!child) throw Error('Missing initialFocus node ' + initial);
-          return child.setfocus(true);
+          child.setfocus(true);
+        } else if (view instanceof WebSGPanelSet && view.panels.length) {
+          nodes.get(view.panels[0]).top.setfocus(true);
+        } else if (view instanceof WebSGPanel && top.arraygrid) top.arraygrid.setfocus(true);
+        else if (state.button) focus.set(state.button, true);
+        else {
+          focus.set(state, true);
+          if (isList && view instanceof WebSGChoice && focus.current === state && top.content?.getchildcount())
+            observers.notifyChange('itemfocused', top.itemfocused);
         }
-        if (on && view instanceof WebSGPanelSet && view.panels.length)
-          return nodes.get(view.panels[0]).top.setfocus(true);
-        if (on && view instanceof WebSGPanel && top.arraygrid) return top.arraygrid.setfocus(true);
-        return focus.set(state, on);
+        return view.focusable;
       },
-      hasfocus: () => focus.current === state,
+      hasfocus: () => state.link === state,
       isinfocuschain: () => focus.contains(state),
       callfunc(key, ...args) {
         if (!component?.methods.includes(key.toLowerCase())) return undefined;
@@ -337,13 +346,16 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
     });
     const top = nodeFields(state, target, node, (key, value, notify) => {
       if (view instanceof WebSGCollection && key === 'content') bindContent(value);
+      if (isList && key === 'content') focus.mounted(state);
+      if (key === 'buttons' || key === 'buttonfocused') state.syncButton?.();
+      if (notify && key === 'itemfocused' && isList) focus.restateList(state);
       if (notify) observers.notifyChange(key, value);
       if (view instanceof WebSGChoice || view instanceof WebSGEntry || view instanceof WebPreviewDialog)
         view.refresh(key);
       if (view instanceof WebSGTask && key === 'control') tasks.control(top, value, create, resume);
       if (isScene && key === 'dialog') showDialog(value);
       if (view instanceof WebPreviewDialog) {
-        if (key === 'close' && modal === state) showDialog(undefined);
+        if (key === 'close' && value && modal === state) showDialog(undefined);
         if (state.input && (key === 'pin' || key === 'text')) state.input[key] = value;
       }
     });
@@ -354,6 +366,7 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
         for (const child of view.children) dispose(child);
         view.removeChildrenIndex(view.getChildCount(), 0);
         view.setRows(collectionRows(state, value, node, nodes, cleanup));
+        focus.mounted(state);
       };
       // A Task can replace several rows in one turn. Deliver each field
       // change synchronously but build cells only for the settled content.
@@ -391,8 +404,9 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
     nodes.set(view, state);
     state.top = scope.top = top;
     Object.defineProperty(top, 'focusedchild', { get: () => focus.child(state) });
-    if (view instanceof WebSGPanel || view instanceof WebSGPanelSet) bindPanel(state, nodes, dispose);
-    if (view instanceof WebSGPanel || view instanceof WebSGOverhang) cleanup.set(view, () => view.unmount());
+    if (view instanceof WebSGPanel || view instanceof WebSGPanelSet) bindPanel(state, nodes, dispose, focus, node);
+    if (view instanceof WebSGPanelSet || view instanceof WebSGPanel || view instanceof WebSGOverhang)
+      cleanup.set(view, () => view.unmount());
     if (view instanceof WebSGOverhang) {
       Object.defineProperty(top, 'title', {
         get: () => view.title,
@@ -402,17 +416,37 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
       });
     }
     if (view instanceof WebPreviewDialog) {
-      Object.assign(target, { close: false, wasclosed: false, backgrounduri: '' });
+      Object.assign(target, { close: false, wasclosed: false, backgrounduri: '', buttons: [] });
       const kind = base === 'keyboarddialog' ? 'keyboard' : base === 'pindialog' ? 'pinpad' : undefined;
       if (kind) {
         const key = kind === 'keyboard' ? 'text' : 'pin';
         state.input = target[kind] = node(kind);
         target[key] = '';
+        nodes.get(state.input).parent = state;
         nodes.get(state.input).observers.observeField(key, event => {
           if (top[key] !== event.getData()) top[key] = event.getData();
         });
       }
       view.bind(top, nodes.get(state.input)?.view);
+    }
+    if (base === 'buttongroup' || base === 'standardmessagedialog') {
+      // The composite owns rendering and key handling. Its selected button
+      // has its own script identity and a real self-link.
+      const buttons = [];
+      state.syncButton = () => {
+        const selected = top.buttonfocused ?? 0;
+        buttons.length = Array.isArray(top.buttons) ? top.buttons.length : 0;
+        const valid = Number.isInteger(selected) && selected >= 0 && selected < buttons.length;
+        if (valid && !buttons[selected]) {
+          const button = nodes.get(node('Button'));
+          button.parent = state;
+          button.delegate = state;
+          buttons[selected] = button;
+        }
+        state.button = valid ? buttons[selected] : undefined;
+        if (state.button) state.button.top.text = top.buttons[selected];
+        if (focus.contains(state)) top.setfocus(true);
+      };
     }
     for (const field of fields) {
       if (!(field in view)) continue;
@@ -548,7 +582,9 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
       const item = node(child.type, child.attributes, state, child.children);
       if (child.attributes.role) top[child.attributes.role.toLowerCase()] = item;
     }
+    state.initializing = true;
     if (!clone) for (const init of component?.initializers ?? []) finish(init.call(scope), 'init');
+    state.initializing = false;
     for (const [key, value] of Object.entries(attributes)) {
       const kind = Array.isArray(top[key]) ? 'array' : typeof top[key];
       const source =
@@ -568,7 +604,7 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
     let scene, port;
     const intercepted = new Set();
     function key(event) {
-      if (focus.current?.view instanceof WebSGTextEditBox && event.key !== 'Escape') return;
+      if (!modal && focus.current?.view instanceof WebSGTextEditBox && event.key !== 'Escape') return;
       const action = keys[event.key];
       const pressed = event.type === 'keydown';
       if (!pressed && intercepted.delete(event.key)) {
@@ -585,7 +621,8 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
         return;
       }
       if (!action) return;
-      for (let target = focus.current ?? nodes.get(scene); target; target = target.parent) {
+      const active = focus.current?.delegate ?? focus.current;
+      for (let target = focus.requested ? active : nodes.get(scene); target; target = target.parent) {
         if ((pressed && target.view.handleKey?.(action)) || target.call('onKeyEvent', action, pressed)) {
           event.preventDefault();
           return;
@@ -617,6 +654,7 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
       close,
       show() {
         stage.style.opacity = '1';
+        if (focus.current?.panelControl) focus.current.top.setfocus(true);
         window.addEventListener('keydown', key, true);
         window.addEventListener('keyup', key, true);
       },

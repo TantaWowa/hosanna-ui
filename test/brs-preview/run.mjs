@@ -10,6 +10,7 @@ import { servePreview } from '../../packages/tools/dist/preview/server.js';
 import { checkSprites } from './sprites.mjs';
 import { checkPresentation } from './presentation.mjs';
 import { checkTargets } from './targets.mjs';
+import { checkFocus } from './focus.mjs';
 import { checkNodes } from './nodes.mjs';
 
 const source = `sub Main()
@@ -137,6 +138,7 @@ function sceneCheck(
 }
 
 try {
+  await checkFocus(sceneCheck);
   await checkNodes(sceneCheck);
   await checkSprites(check);
   await checkPresentation(sceneCheck);

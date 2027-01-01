@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { zipSync } from 'fflate';
 import { arrayGridCases } from './arraygrid.mjs';
 import { PROBE_ROOT, readCatalog, REVISION } from './catalog.mjs';
+import { focusCases } from './focus-cases.mjs';
 import { gridInput, gridRect, validGridTrace } from './grid-rect.mjs';
 
 export const engineVersion = '2.7.4';
@@ -126,10 +127,17 @@ export function prepareCloneProbe(checkout) {
 }
 
 export function prepareProbe(checkout, id, catalog) {
-  const plan = cases.get(id);
+  return prepare(checkout, id, catalog, cases.get(id));
+}
+
+export function prepareFocusProbe(checkout, id, catalog) {
+  return prepare(checkout, id, catalog, focusCases.get(id));
+}
+
+function prepare(checkout, id, catalog, plan) {
   if (!plan) throw new Error('Inventory only. Select a reviewed probe.');
   catalog ??= readCatalog(checkout);
-  const entry = catalog.probes.find(p => p.id === catalogId(id));
+  const entry = catalog.probes.find(p => p.id === (plan.catalogId ?? id));
   const blob = path => readBlob(checkout, path);
   const references = {};
   for (const source of plan.deviceOnly ? ['device'] : ['device', 'engine']) {
@@ -152,8 +160,9 @@ export function prepareProbe(checkout, id, catalog) {
     id,
     revision: REVISION,
     resolution: plan.resolution,
+    launch: plan.launch,
     steps: plan.steps ?? [],
-    keys: (plan.steps ?? []).map(step => step.key),
+    keys: (plan.steps ?? []).flatMap(step => step.inputs?.map(input => input.key) ?? [step.key]),
     stop: plan.stop ?? /^PROBE\|done$/,
     timeout: plan.timeout ?? 12_000,
     skipped: plan.skipped ?? [],
