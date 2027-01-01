@@ -288,6 +288,30 @@ node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" \
    The [list measurements](./scenegraph-coverage.md#list-and-grid-motion)
    show why the original observations stay separate.
 
+### Check a zooming row or program guide
+
+After bootstrapping the checkout, run `node test/brs-preview/run.mjs`.
+The cases in `test/brs-preview/specialized-grids.mjs` use a controlled
+clock. They exercise UTC conversions, channel and program selection,
+empty rows, moving focus and pixel clipping. Keep the external FHD
+[comparison](./scenegraph-coverage.md#zoomrowlist-and-timegrid) separate
+from these small HD tests.
+
+1. Package the unchanged [upstream probes](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes)
+   outside the checkout, with each manifest at the ZIP root. Use the same
+   ZIP on every target. Check `zoomrowlist-defaults-probe` and
+   `zoomrowlist-row-layout-probe` without remote input. Capture each
+   named shot when prompted. Compare `item0`, `item1` and `item2` separately
+   from the rectangles painted by the custom cells.
+2. On `zoomrowlist-empty-row-probe`, send Down once at each Down prompt.
+   Wait for the two scripted jumps. Keep repeated and intermediate
+   notifications, even if the settled position is correct.
+3. On `timegrid-test`, record the initial state. Then send
+   `OK Right Right OK Left Down Down Right OK Right Right Right Right OK`,
+   six Downs and `OK Left Left Up OK`. Record focus, selection and the
+   white rectangle after each press. Compare program indexes and cell
+   widths independently of wall time and the moving current-time bar.
+
 ### Check a replaced page
 
 Run `node test/brs-preview/run.mjs` from the bootstrapped root. The

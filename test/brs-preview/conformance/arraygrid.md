@@ -7,6 +7,33 @@ upstream comparisons use [Marcelo Lv Cabral's recordings][upstream] at
 The replay section compares freshly captured Edge runs. Both engine motion traces use a simulated Roku TV
 OS 16.0 profile. Measure Hosanna separately.
 
+## Recheck the specialized grids
+
+Use the [contributor steps](../../../website/docs/platforms/contribute-scenegraph.md#check-a-zooming-row-or-program-guide)
+for the four external FHD packages. These are manual replays outside the
+automated selections below. Keep the source ZIP hash, OS, design resolution,
+viewport, key timings and both preview revisions with the captures.
+
+- On the Ultra 4850X running OS 16.0.4, the unset ZoomRowList row slots
+  measured 1536 × 371 at y = 0, 413 and 826. The first expanded item
+  measured 570.67 × 321 with a 50-pixel top offset. A collapsed item
+  measured 362.67 × 204 with a 38-pixel offset. `rowItem0_0` returned an
+  empty rectangle. Measure blue pixels independently of that field.
+- A separate five-row check used 42 pixels between rows and added 50
+  pixels to the focused height. Raising collapsed height from 172 to
+  173 took total content from 1078 to 1083 pixels. The reported second
+  slot moved from y = 214 to 265. The positions cycle relative to the
+  current row even with `wrap=false`. This does not enable remote wrap.
+- The FHD guide starts at (60, 150). Its 320-pixel channel column leaves
+  a scale of 320 pixels per half hour. The first white interior measures
+  318 × 76 at (381, 151). Use an 80 ms press and wait at least 780 ms
+  before the next directional press. A program callback precedes the
+  channel callback after a vertical move. Count repeated program events
+  when revealing more of the same program.
+- Align the two Edge launches at the probe's boot cue before comparing
+  inputs. Reserve the physical Roku exclusively through Device Deck on
+  `ms` using the [refresh procedure](refresh.md). Release on every exit.
+
 ## Replay ArrayGrid navigation
 
 Follow [the Edge setup](README.md#replay-in-microsoft-edge), including

@@ -28,7 +28,7 @@
  */
 
 import type { I2DRectangle } from '@hs-src/hosanna-bridge-core/brs-api';
-import { getWebDesignHeightFromGlobalAa, getWebDesignWidthFromGlobalAa } from '../lib/web-design-resolution';
+import { getWebDesignHeightFromGlobalAa } from '../lib/web-design-resolution';
 import type { CollectionRow, WebSGCollection } from './WebSGCollection';
 
 export type Pair = [number, number];
@@ -115,7 +115,6 @@ export class WebSGGridLayout {
   readonly maxRows: number;
   readonly width: number;
   readonly height: number;
-  readonly zoom: boolean;
 
   constructor(
     readonly grid: WebSGCollection,
@@ -123,27 +122,16 @@ export class WebSGGridLayout {
   ) {
     const [width, height] = grid.size;
     const [dx, dy] = grid.itemSpacing;
-    this.zoom = grid.kind === 'zoomrowlist';
     this.maxRows = Math.max(0, Math.min(grid.numRows, rows.length));
     const widths = grid.kind === 'postergrid' ? undefined : grid.columnWidths;
     const flat = new Columns(grid.numColumns, width, dx, 0, widths, grid.columnSpacings);
     // SG array fields are copied on read. Take one snapshot per layout,
     // never one copy per row or per remote event.
-    const {
-      rowHeight,
-      rowHeights,
-      rowSpacings,
-      rowItemHeight,
-      rowItemSize,
-      rowItemAspectRatio,
-      spacingAfterRowItem,
-      rowItemSpacing,
-      focusXOffset,
-    } = grid;
+    const { rowHeights, rowSpacings, rowItemSize, rowItemSpacing, focusXOffset } = grid;
     this.rowOffsets = grid.rowLabelOffset;
     this.tracks = rows.map((row, r) => {
-      const h = this.zoom ? perRow(rowHeight, r, 0) : (rowHeights[r] ?? height);
-      const gapY = this.zoom ? grid.spacingAfterRow : (rowSpacings[r] ?? dy);
+      const h = rowHeights[r] ?? height;
+      const gapY = rowSpacings[r] ?? dy;
       this.heights.push(h);
       this.tops.push(this.tops[r] + h + gapY);
       if (!grid.isRowList) {
@@ -151,19 +139,11 @@ export class WebSGGridLayout {
         return flat;
       }
       const size = perRow<Pair>(rowItemSize, r, [width, height]);
-      const itemHeight = this.zoom ? perRow(rowItemHeight, r, h) : size[1];
-      this.itemHeights.push(itemHeight);
-      const itemWidth = this.zoom ? itemHeight * perRow(rowItemAspectRatio, r, 1) : size[0];
-      const gap = this.zoom ? perRow(spacingAfterRowItem, r, 0) : perRow<Pair>(rowItemSpacing, r, [0, 0])[0];
-      return new Columns(row.cells.length, itemWidth, gap, perRow(focusXOffset, r, 0), row.widths);
+      this.itemHeights.push(size[1]);
+      const gap = perRow<Pair>(rowItemSpacing, r, [0, 0])[0];
+      return new Columns(row.cells.length, size[0], gap, perRow(focusXOffset, r, 0), row.widths);
     });
-    this.width = grid.isRowList
-      ? this.zoom
-        ? grid.rowWidth
-        : width
-      : grid.numColumns > 1
-        ? flat.start(grid.numColumns)
-        : flat.size(0);
+    this.width = grid.isRowList ? width : grid.numColumns > 1 ? flat.start(grid.numColumns) : flat.size(0);
     this.height = this.tops[this.maxRows];
   }
 
@@ -183,8 +163,6 @@ export class WebSGGridLayout {
 
   extent(): I2DRectangle {
     const { kind, numRows, numColumns } = this.grid;
-    if (this.zoom)
-      return { x: 0, y: 0, width: getWebDesignWidthFromGlobalAa(), height: getWebDesignHeightFromGlobalAa() };
     const scale = this.fhd ? 1.5 : 1;
     if (this.grid.isList) {
       const wrap = this.grid.vertFocusAnimationStyle.toLowerCase() === 'fixedfocuswrap';
@@ -203,7 +181,7 @@ export class WebSGGridLayout {
 
   fits(r: number) {
     const track = this.tracks[r];
-    return !this.zoom && track.inset + track.end(track.count - 1) <= this.width;
+    return track.inset + track.end(track.count - 1) <= this.width;
   }
 
   firstColumn(r: number, column: number, previous: number) {
