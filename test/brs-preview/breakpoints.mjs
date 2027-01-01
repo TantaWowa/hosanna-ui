@@ -1,0 +1,235 @@
+import { strict as assert } from 'node:assert';
+import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { strToU8, zipSync } from 'fflate';
+import { SourceMapConsumer } from 'source-map';
+
+// DevTools consumes the source map. A raw CDP client has to translate the
+// requested source position and apply the same ignore list itself.
+async function debug(page, verify) {
+  await page.waitForLoadState('networkidle');
+  const url = new URL('/app.js', page.url()).href;
+  const map = await (await fetch(url + '.map')).json();
+  // A wrong source-map name here would make DevTools evaluate
+  // R.currItemIndex or _read0.currItemIndex instead of the live m.
+  assert.ok(!map.names.includes('m'));
+  const session = await page.context().newCDPSession(page);
+  const send = (method, args) => session.send('Debugger.' + method, args);
+  try {
+    let scriptId;
+    session.on('Debugger.scriptParsed', script => {
+      if (script.url === url) scriptId = script.scriptId;
+    });
+    await send('enable');
+    assert.ok(scriptId);
+    await SourceMapConsumer.with(map, undefined, async consumer => {
+      const ignored = new Set(map.ignoreList.map(i => map.sources[i]));
+      const positions = [];
+      let skipping = false;
+      consumer.eachMapping(({ source, generatedLine, generatedColumn }) => {
+        if (ignored.has(source) === skipping) return;
+        skipping = !skipping;
+        positions.push({ lineNumber: generatedLine - 1, columnNumber: generatedColumn });
+      });
+      assert.ok(positions.length > 1);
+      await send('setBlackboxedRanges', { scriptId, positions });
+
+      const original = loc => consumer.originalPositionFor({ line: loc.lineNumber + 1, column: loc.columnNumber });
+      async function bind(source, line) {
+        // Reverse lookups can advance to the next active line. V8 can also
+        // move a request to a different statement. Reject both movements.
+        const pos = consumer.allGeneratedPositionsFor({ source, line })[0];
+        if (!pos || consumer.originalPositionFor(pos).line !== line) return;
+        const start = { scriptId, lineNumber: pos.line - 1, columnNumber: pos.column };
+        const end = { scriptId, lineNumber: pos.line, columnNumber: 0 };
+        const { locations } = await send('getPossibleBreakpoints', { start, end });
+        const match = locations.find(location => {
+          const target = original(location);
+          return target.source === source && target.line === line;
+        });
+        if (!match) return;
+        const { lineNumber, columnNumber } = match;
+        const result = await send('setBreakpointByUrl', { url, lineNumber, columnNumber });
+        assert.deepEqual(result.locations, [{ scriptId, lineNumber, columnNumber }]);
+        return result.breakpointId;
+      }
+      // Never auto-continue a helper frame or repeat a step request. Each
+      // original statement must be reached by a single real operation.
+      async function paused(action, source, line, name, expression, expected) {
+        const pending = once(session, 'Debugger.paused', { signal: AbortSignal.timeout(5000) });
+        const done = action();
+        const [event] = await Promise.race([pending, done.then(() => pending)]);
+        const frame = event.callFrames[0];
+        assert.equal(frame.location.scriptId, scriptId);
+        assert.equal(frame.functionName, 'F_' + name.toLowerCase());
+        const at = original(frame.location);
+        assert.equal(at.source, source);
+        assert.equal(at.line, line);
+        const { result, exceptionDetails } = await send('evaluateOnCallFrame', {
+          callFrameId: frame.callFrameId,
+          expression,
+          returnByValue: true,
+        });
+        assert.equal(exceptionDetails, undefined);
+        assert.deepEqual(result.value, expected);
+        return { hits: event.hitBreakpoints, done };
+      }
+      await verify(send, bind, paused);
+    });
+  } finally {
+    await session.detach();
+  }
+}
+
+export async function checkBreakpoints(check) {
+  const checkDebug = (name, input, verify) => check(name, input, verify, false, undefined, true);
+  const standalone = `sub Main(launchArgs)
+  m.baseCount = 40
+  ' no statement here
+  itemCount = m.baseCount + 2
+  stop
+  screen = CreateObject("roScreen",true,1280,720)
+  screen.clear(&h00ff00ff)
+  screen.swapBuffers()
+  print launchArgs.id + itemCount.toStr()
+end sub`;
+  await checkDebug('Count items.brs', standalone, async (page, logs, path) => {
+    await debug(page, async (send, bind, paused) => {
+      const source = pathToFileURL(path).href;
+      assert.equal(await bind(source, 3), undefined);
+      assert.equal(await bind('pkg:/source/main.brs', 4), undefined);
+      const id = await bind(source, 4);
+      assert.ok(id);
+      logs.length = 0;
+      const first = await paused(
+        () => page.reload({ waitUntil: 'commit' }),
+        source,
+        4,
+        'Main',
+        '[launchArgs.id, m.baseCount]',
+        ['Edge', 40]
+      );
+      assert.deepEqual(first.hits, [id]);
+      const stop = await paused(() => send('resume'), source, 5, 'Main', '[itemCount,m.BASEcount]', [42, 40]);
+      assert.deepEqual(stop.hits, []);
+      await send('resume');
+      await Promise.all([first.done, stop.done, page.waitForLoadState('networkidle')]);
+      assert.equal(logs.at(-1), 'Edge42');
+      assert.deepEqual(
+        await page.evaluate(() =>
+          Array.from(document.querySelector('canvas').getContext('2d').getImageData(5, 5, 1, 1).data)
+        ),
+        [0, 255, 0, 255]
+      );
+      assert.equal(readFileSync(path, 'utf8'), standalone);
+    });
+  });
+
+  const xml = `<component name="Demo" extends="Scene">
+  <interface><field id="itemIndex" type="integer" /></interface>
+  <children><Label id="caption" text="Ready" /><Label id="status" text="Held" /><Other /></children>
+  <script uri="First/Shared.brs" />
+  <script><![CDATA[
+  sub init()
+    m.top.id = "Example"
+    m.currItemIndex = 0
+    m.top.setFocus(true)
+  end sub
+  function onKeyEvent(key as String, press as Boolean) as Boolean
+    handled = false
+    if key <> "right" then return false
+    if not press
+      print "released"
+      m.top.findNode("status").text = "Released " + m.currItemIndex.toStr()
+      return true
+    end if
+    advance()
+    handled = true
+    return handled
+  end function
+  ]]></script>
+</component>`;
+  const input = zipSync({
+    'source/main.brs': strToU8(`sub Main()
+      screen = CreateObject("roSGScreen")
+      scene = screen.createScene("Demo")
+      screen.show()
+    end sub`),
+    'components/Demo.xml': strToU8(xml),
+    'components/First/Shared.brs': strToU8(`sub advance()
+      m.currItemIndex = m.currItemIndex + 1
+      m.top.itemIndex = m.currItemIndex
+      m.top.findNode("caption").text = "Item " + m.top.itemIndex.toStr()
+    end sub`),
+    'components/Other.xml': strToU8(
+      `<component name="Other" extends="Group"><script uri="Second/Shared.brs" /></component>`
+    ),
+    'components/Second/Shared.brs': strToU8('sub advance()\n  print "other"\nend sub'),
+  });
+  const releases = logs => logs.filter(line => line === 'released').length;
+  await check('Buttons-plain.zip', input, async (page, logs) => {
+    await page.keyboard.down('ArrowRight');
+    await page.getByText('Item 1').waitFor();
+    await page.getByText('Held').waitFor();
+    assert.equal(releases(logs), 0);
+    await page.keyboard.up('ArrowRight');
+    await page.getByText('Released 1').waitFor();
+    assert.equal(releases(logs), 1);
+  });
+  await checkDebug('Buttons.zip', input, async (page, logs, path) => {
+    const scene = 'pkg:/components/Demo.xml';
+    const shared = 'pkg:/components/First/Shared.brs';
+    await debug(page, async (send, bind, paused) => {
+      const id = await bind(scene, 19);
+      assert.ok(id);
+      const other = await bind('pkg:/components/Second/Shared.brs', 2);
+      assert.ok(other && other !== id);
+      const first = await paused(
+        () => page.keyboard.press('ArrowRight'),
+        scene,
+        19,
+        'onKeyEvent',
+        '[key,press,handled,m.currItemIndex,m.top.id,m.top.itemIndex]',
+        ['right', true, false, 0, 'Example', 0]
+      );
+      assert.deepEqual(first.hits, [id]);
+      await paused(() => send('stepInto'), shared, 2, 'advance', 'm.currItemIndex', 0);
+      await paused(() => send('stepOver'), shared, 3, 'advance', '[m.CurrItemIndex,m.top.itemIndex]', [1, 0]);
+      await paused(() => send('stepOut'), scene, 20, 'onKeyEvent', '[handled,m.top.itemIndex]', [false, 1]);
+      await paused(() => send('stepOver'), scene, 21, 'onKeyEvent', 'handled', true);
+      await send('resume');
+      await first.done;
+      await page.getByText('Item 1').waitFor();
+      await page.getByText('Released 1').waitFor();
+      assert.equal(releases(logs), 1);
+
+      await send('setBreakpointsActive', { active: false });
+      // A native repeat is another tap. A deferred real keyup must not
+      // deliver a second release for either of the two keydowns.
+      await page.keyboard.down('ArrowRight');
+      await page.getByText('Item 2').waitFor();
+      await page.getByText('Released 2').waitFor();
+      assert.equal(releases(logs), 2);
+      await page.keyboard.down('ArrowRight');
+      await page.keyboard.up('ArrowRight');
+      await page.getByText('Item 3').waitFor();
+      await page.getByText('Released 3').waitFor();
+      assert.equal(releases(logs), 3);
+      await send('setBreakpointsActive', { active: true });
+      await send('removeBreakpoint', { breakpointId: id });
+      const firstFile = await bind(shared, 2);
+      assert.ok(firstFile && firstFile !== other);
+      const next = await paused(() => page.keyboard.down('ArrowRight'), shared, 2, 'advance', 'm.top.itemIndex', 3);
+      assert.deepEqual(next.hits, [firstFile]);
+      // Edge can swallow a physical keyup sent while JS is suspended.
+      const release = page.keyboard.up('ArrowRight');
+      await send('resume');
+      await Promise.all([next.done, release]);
+      await page.getByText('Item 4').waitFor();
+      await page.getByText('Released 4').waitFor();
+      assert.equal(releases(logs), 4);
+      assert.deepEqual(new Uint8Array(readFileSync(path)), input);
+    });
+  });
+}

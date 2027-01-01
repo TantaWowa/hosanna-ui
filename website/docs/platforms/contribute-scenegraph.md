@@ -47,7 +47,11 @@ line of XML CDATA, shared files and skipped conditional branches. Rebuild
 with `npm --prefix packages/tools run build` after changing Tools.
 
 `node test/brs-preview/run.mjs` also pauses Edge in a standalone file and
-a ZIP, checks values at the paused frame and resumes to verify the output.
+a ZIP. The debugger checks bind by full source URL and line, reject an
+inactive line, verify the actual pause and inspect the live scope. They
+send one Edge protocol request per step and verify that the screen
+updates after resume. If you change the generated call sequence, also
+check `STOP`, disabled breakpoints and two scripts with the same filename.
 To inspect an unexpected location, [open the original source in Edge](./scenegraph-coverage.md#find-the-original-source-in-edge).
 
 ## Replay a probe

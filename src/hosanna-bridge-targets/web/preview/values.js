@@ -208,6 +208,27 @@ function* wait(ms, port) {
     yield;
   } while (true);
 }
+// Imported only by --debug. Watch expressions can use the source's
+// spelling without proxying any values passed to the running program.
+export function inspectionView() {
+  const views = new WeakMap();
+  function inspect(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+    if (!views.has(value)) {
+      views.set(
+        value,
+        new Proxy(value, {
+          get(target, name) {
+            return typeof name === 'string' ? inspect(get(target, name)) : target[name];
+          },
+        })
+      );
+    }
+    return views.get(value);
+  }
+  return inspect;
+}
+
 export function runtime(createobject, readasciifile, matchfiles) {
   const global = aa();
   return {

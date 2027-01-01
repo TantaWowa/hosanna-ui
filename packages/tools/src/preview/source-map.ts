@@ -1,9 +1,14 @@
 import { SourceMapConsumer, SourceMapGenerator, SourceNode, type Mapping } from 'source-map';
 import type { Script } from './compiler';
 
+const helper = 'hst:/preview-runtime.js';
+const internal = 'hst:/preview-internal';
+
 // A file URL passed through esbuild becomes relative to the output directory.
 // Give each input a build-local identity and restore its exact URL after bundling.
 export class PreviewSourceMap {
+  constructor(readonly debug = false) {}
+
   private readonly sources = new Map<string, { url: string; text: string }>();
   private readonly fragments: SourceNode[] = [];
 
@@ -13,6 +18,14 @@ export class PreviewSourceMap {
   private expand(code: string) {
     if (!code.includes('\0')) return code;
     return code.split('\0').map((part, i) => (i % 2 ? this.fragments[Number(part)] : part));
+  }
+
+  // Mark generated setup as ignored, and prevent the last mapped parameter
+  // from being displayed as the name of every generated local in DevTools.
+  generated(code: string, mode: 'ignore' | 'unmapped' = 'ignore') {
+    if (!this.debug) return code;
+    const fragment = new SourceNode(1, 0, mode === 'unmapped' ? internal : helper, this.expand(code));
+    return '\0' + (this.fragments.push(fragment) - 1) + '\0';
   }
 
   addScript(script: Script) {
@@ -33,7 +46,9 @@ export class PreviewSourceMap {
     const entry = new SourceNode().add(this.expand(contents));
     this.fragments.length = 0;
     const { code, map } = entry.toStringWithSourceMap();
-    return code + '\n//# sourceMappingURL=data:application/json;base64,' + Buffer.from(map.toString()).toString('base64');
+    return (
+      code + '\n//# sourceMappingURL=data:application/json;base64,' + Buffer.from(map.toString()).toString('base64')
+    );
   }
 
   // Only expose the original preview inputs. The SDK, generated launch
@@ -47,7 +62,22 @@ export class PreviewSourceMap {
       // closing parenthesis) and Edge advances to the next statement. Each
       // script is emitted once, so retain the first token and its source name.
       const locations = new Map<string, Mapping>();
+      const ignore = (line: number, column: number) =>
+        output.addMapping({
+          generated: { line, column },
+          original: { line: 1, column: 0 },
+          source: helper,
+        });
+      if (this.debug) ignore(1, 0);
+      let previous = helper;
       consumer.eachMapping(m => {
+        if (this.debug) {
+          const generated = { line: m.generatedLine, column: m.generatedColumn };
+          if (m.source === helper && previous !== helper) ignore(generated.line, generated.column);
+          if (m.source === internal && previous !== internal)
+            output.addMapping({ generated, original: undefined, source: undefined });
+          previous = m.source;
+        }
         const source = this.sources.get(m.source);
         if (!source) return;
         const key = m.source + ':' + m.originalLine + ':' + m.originalColumn;
@@ -64,7 +94,11 @@ export class PreviewSourceMap {
         });
       });
       for (const location of locations.values()) output.addMapping(location);
-      return output.toString();
+      if (!this.debug) return output.toString();
+      output.setSourceContent(helper, '// Generated preview code');
+      const result = JSON.parse(output.toString());
+      result.ignoreList = result.x_google_ignoreList = [result.sources.indexOf(helper)];
+      return JSON.stringify(result);
     });
   }
 }

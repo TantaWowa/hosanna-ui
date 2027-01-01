@@ -15,6 +15,7 @@ import { checkTasks } from './tasks.mjs';
 import { checkNodes } from './nodes.mjs';
 import { checkLibraries } from './libraries.mjs';
 import { checkGrids } from './grids.mjs';
+import { checkBreakpoints } from './breakpoints.mjs';
 import { checkSourceMaps } from './source-maps.mjs';
 
 const source = `sub Main()
@@ -86,12 +87,12 @@ const browser = await chromium.launch({
   channel: 'msedge',
   env: { ...process.env, HOME: userInfo().homedir },
 });
-async function check(file, contents, verify, controlClock = false, resources) {
+async function check(file, contents, verify, controlClock = false, resources, debug = false) {
   const path = join(dir, file);
   writeFileSync(path, contents);
   const responses = join(dir, 'offline.zip');
   if (resources) writeFileSync(responses, zipSync(resources));
-  const server = await servePreview(path, 0, resources ? responses : undefined);
+  const server = await servePreview(path, 0, resources ? responses : undefined, debug);
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     page.setDefaultTimeout(5000);
@@ -142,6 +143,7 @@ function sceneCheck(
 }
 
 try {
+  await checkBreakpoints(check);
   await checkSourceMaps(check);
   await checkLibraries(sceneCheck, check);
   await checkTasks(check, sceneCheck);

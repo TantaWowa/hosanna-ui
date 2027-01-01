@@ -44,6 +44,18 @@ size and draws it in an [HD scene](#display-and-scene-coordinates).
 
 ## Find the original source in Edge
 
+Add `--debug` for named locals, mixed-case field watches and stepping
+through BrightScript functions. Leave it off for timing measurements.
+Edge can lose a key release while paused. In SceneGraph debug sessions,
+each arrow keydown, including a repeat, sends one press and release before
+the next frame. Run without `--debug` to test hold and release timing.
+Plain JavaScript and `roScreen` input keep their usual behavior.
+
+```bash
+npx hst preview ./main.brs --debug
+npx hst preview ./channel.zip --debug
+```
+
 In Edge DevTools, open **Sources**, choose **Open file** and search for
 the BrightScript filename. A standalone file uses its local `file:` URL.
 A ZIP keeps package paths such as `pkg:/source/main.brs`. For inline
@@ -54,6 +66,22 @@ preview to catch startup code.
 A shared script has one source entry even when two components import it.
 Inspect `m.top` while paused to identify the component instance. Only the
 active branch of a manifest conditional has executable locations.
+
+To try it with an unchanged sample, package
+[FloatingFocusWrap](https://github.com/rokudev/samples/tree/35f8dcb7a1e0840f950920e7a635e45542c94d01/ux%20components/screen%20elements/target_group/FloatingFocusWrap)
+and run its ZIP with `--debug`. In `movingFocusRowWithWrap.xml`, set a
+breakpoint at `advance()` on line 95, then press Right in the preview.
+**Scope** shows `key` as `"right"`, `press` as `true` and `handled` as `false`.
+Add `m.top.id` and `m.currItemIndex` to **Watch**. **Step into** reaches
+line 39. **Step over** reaches line 40. **Step out** returns to line 100,
+where the index is now 1. **Resume** lets the preview repaint.
+
+A BrightScript `STOP` pauses execution when the debugger is attached.
+With the debugger closed, execution continues. If stepping shows generated
+helpers, enable automatic ignore listing in DevTools settings. To inspect
+those frames intentionally, select **Show ignore-listed frames** in
+**Call Stack**. Watches evaluate JavaScript. Use the local spelling shown
+in **Scope** for type suffixes and reserved JavaScript names.
 
 The local `/app.js.map` response includes original source text. Keep it
 private. Stop the preview server with Ctrl+C when you finish.

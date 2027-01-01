@@ -15,6 +15,8 @@ it('serves a stylesheet only when the preview imports CSS', async () => {
     expect(plain.routes.get('/')?.[1]).not.toContain('/app.css');
     expect(plain.routes.has('/app.css')).toBe(false);
     expect(plain.routes.has('/app.js.map')).toBe(false);
+    const debug = await previewFiles(entry, undefined, true);
+    expect(debug.routes).toEqual(plain.routes);
     expect(new TextDecoder().decode(plain.routes.get('/app.js')?.[1] as Uint8Array)).not.toContain('sourceMappingURL');
 
     writeFileSync(join(folder, 'input.css'), '.keyboard { display: grid }');

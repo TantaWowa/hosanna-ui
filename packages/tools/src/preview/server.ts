@@ -41,7 +41,7 @@ export function previewAssets(files: Unzipped, resources?: string) {
   return { assets: zipSync(data, { level: 0 }), libraries };
 }
 
-export async function previewFiles(input: string, resources?: string) {
+export async function previewFiles(input: string, resources?: string, debug = false) {
   const js = /\.m?js$/i.test(input);
   const standalone = /\.brs$/i.test(input);
   if (js && resources) throw Error('Offline resources require BrightScript input');
@@ -62,7 +62,7 @@ export async function previewFiles(input: string, resources?: string) {
   const sceneGraph =
     Object.keys(files).some(path => /^components\/.*\.xml$/i.test(path)) ||
     scripts.some(script => /\broSG(Node|Screen)\b/i.test(script.source));
-  const sourceMap = js ? undefined : new PreviewSourceMap();
+  const sourceMap = js ? undefined : new PreviewSourceMap(debug);
   const compiler = new PreviewCompiler(files.manifest && strFromU8(files.manifest), sceneGraph, sourceMap);
   const program = compiler.bind(scripts);
   const components = compileComponents(files, compiler);
@@ -78,8 +78,9 @@ export async function previewFiles(input: string, resources?: string) {
    const exports={...app}; const main=exports.main??exports.default;
    if(typeof main==="function") await main(Object.fromEntries(new URLSearchParams(location.search)),document.querySelector("canvas"));`
     : `import {start} from "@hs-src/hosanna-bridge-targets/web/preview/start.js";
+   ${debug ? 'import {inspectionView} from "@hs-src/hosanna-bridge-targets/web/preview/values.js"; const _inspect=inspectionView();' : ''}
    ${compiler.code}
-   start({bind:${bind},components:${components.code},libraries:${libraries.code}}).catch(error=>{
+   start({debug:${debug},bind:${bind},components:${components.code},libraries:${libraries.code}}).catch(error=>{
      document.querySelector("output").textContent=error.message;
      console.error(error);
    });`;
@@ -127,8 +128,8 @@ ${css ? '<link rel="stylesheet" href="/app.css">' : ''}
   };
 }
 
-export async function servePreview(input: string, port: number, resources?: string) {
-  const preview = await previewFiles(input, resources);
+export async function servePreview(input: string, port: number, resources?: string, debug = false) {
+  const preview = await previewFiles(input, resources, debug);
   const server = createServer((req, res) => {
     const route = preview.routes.get(req.url.split('?')[0]);
     if (!route || req.headers.host !== '127.0.0.1:' + req.socket.localPort) {

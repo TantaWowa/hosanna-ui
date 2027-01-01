@@ -384,11 +384,12 @@ yargs(hideBin(process.argv))
     'Run a trusted Roku ZIP, BRS file or JavaScript module in the browser emulator',
     yargs => yargs
       .positional('input', { type: 'string', demandOption: true })
+      .option('debug', { type: 'boolean', default: false, describe: 'Expose original BrightScript scopes and skip generated code when stepping in Edge' })
       .option('resources', { type: 'string', describe: 'Offline response ZIP with http/host/path or https/host/path entries' })
       .option('port', { type: 'number', default: 0, describe: 'Loopback port (0 selects a free port)' }),
     async args => {
       const { servePreview } = await import('./preview/server.js');
-      await servePreview(args.input, args.port, args.resources);
+      await servePreview(args.input, args.port, args.resources, args.debug);
     }
   )
   .command(
