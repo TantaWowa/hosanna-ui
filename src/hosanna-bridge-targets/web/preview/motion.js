@@ -15,8 +15,7 @@ function interpolator(node, root) {
   const { key, keyvalue, fieldtointerp } = node;
   const [id, field] = fieldtointerp.split('.');
   const target = root.findnode(id);
-  if (!target || !field || !(field.toLowerCase() in target))
-    throw Error('Unknown animation target ' + fieldtointerp);
+  if (!target || !field || !(field.toLowerCase() in target)) throw Error('Unknown animation target ' + fieldtointerp);
   if (key.length < 2 || key.length !== keyvalue.length || key.some((value, i) => i && value <= key[i - 1]))
     throw Error('Invalid animation keys');
   const vector = node.issubtype('vector2dfieldinterpolator');
@@ -101,6 +100,20 @@ export function motionClock() {
   function bind(node, root, base) {
     if (base.endsWith('interpolator')) {
       Object.assign(node, { key: [], keyvalue: [], fieldtointerp: '' });
+      // A script may drive the fraction directly (e.g. from focusPercent).
+      // Resolve once per binding, rather than traversing the tree every tick.
+      let fraction = 0,
+        track;
+      Object.defineProperty(node, 'fraction', {
+        get: () => fraction,
+        set(value) {
+          const { key, keyvalue, fieldtointerp } = node;
+          if (!track || track.key !== key || track.keyvalue !== keyvalue || track.fieldtointerp !== fieldtointerp)
+            track = { key, keyvalue, fieldtointerp, draw: interpolator(node, root) };
+          fraction = value;
+          track.draw(value);
+        },
+      });
       return;
     }
     Object.assign(node, { duration: 0, repeat: false, easefunction: 'linear', state: 'stopped' });
@@ -112,15 +125,14 @@ export function motionClock() {
           return;
         }
         if (command !== 'start') throw Error('Unsupported control ' + command);
-        const track =
-          node.issubtype('timer')
-            ? {
-                duration: node.duration * 1000,
-                draw() {
-                  node.fire = true;
-                },
-              }
-            : timeline(node, root);
+        const track = node.issubtype('timer')
+          ? {
+              duration: node.duration * 1000,
+              draw() {
+                node.fire = true;
+              },
+            }
+          : timeline(node, root);
         if (!(track.duration > 0)) throw Error('Expected positive duration');
         running.set(node, { ...track, start: performance.now(), previous: -1 });
         node.state = 'running';

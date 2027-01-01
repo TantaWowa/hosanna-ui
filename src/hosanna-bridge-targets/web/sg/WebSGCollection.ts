@@ -1,6 +1,7 @@
 import { sgField } from '@hs-src/hosanna-bridge-lib/decorators';
 import { getWebDesignWidthFromGlobalAa, getWebDesignHeightFromGlobalAa } from '../lib/web-design-resolution';
 import { WebSGGroup } from './WebSGGroup';
+import type { WebSGLabel } from './WebSGLabel';
 
 type Pair = [number, number];
 export type CollectionKind = 'rowlist' | 'markuplist' | 'markupgrid' | 'postergrid';
@@ -9,8 +10,9 @@ export interface CollectionCell {
   focus(active: boolean, rowActive: boolean): void;
 }
 export interface CollectionRow {
-  cells: CollectionCell[];
+  cells: (CollectionCell | (() => CollectionCell))[];
   label?: WebSGGroup;
+  counter?: WebSGLabel;
 }
 
 function perRow<T>(values: T[], row: number, fallback: T): T {
@@ -29,6 +31,7 @@ export class WebSGCollection extends WebSGGroup {
   @sgField rowHeights: number[] = [];
   @sgField rowLabelOffset: Pair[] = [];
   @sgField showRowLabel: boolean[] = [];
+  @sgField showRowCounter: boolean[] = [];
   @sgField rowLabelColor = '#ffffff';
   @sgField caption1NumLines = 0;
   @sgField numColumns = 1;
@@ -49,6 +52,8 @@ export class WebSGCollection extends WebSGGroup {
 
   constructor(readonly kind: CollectionKind) {
     super();
+    if (kind === 'rowlist') this.vertFocusAnimationStyle = 'fixedFocus';
+    if (kind === 'postergrid') this.vertFocusAnimationStyle = 'fixedFocusWrap';
   }
 
   override get _subType(): string {
@@ -79,7 +84,7 @@ export class WebSGCollection extends WebSGGroup {
   override setFocus(on: boolean) {
     const changed = this.isFocused !== on;
     const result = super.setFocus(on);
-    if (changed) this.positionItems();
+    if (changed) this.positionItems(on);
     return result;
   }
 
@@ -106,14 +111,18 @@ export class WebSGCollection extends WebSGGroup {
     } while (vertical && !this.rows[next].cells.length);
     if (vertical) {
       this.current = next;
-      if (!this.isRowList || this.rowFocusAnimationStyle.toLowerCase().startsWith('floating'))
-        this.columns[next] = Math.min(col, this.rows[next].cells.length - 1);
+      if (!this.isRowList || this.rowFocusAnimationStyle.toLowerCase().startsWith('floating')) {
+        // Floating focus preserves the visible slot. Each row owns its
+        // scroll offset. See brs-engine RowList and sceneGraphMotion.ts.
+        const slot = col - this.firstColumns[row];
+        this.columns[next] = Math.min(this.firstColumns[next] + slot, this.rows[next].cells.length - 1);
+      }
     } else this.columns[row] = next;
     this.positionItems();
     return true;
   }
 
-  private positionItems() {
+  private positionItems(entering = false) {
     const [width, height] = this.size;
     const [dx, dy] = this.itemSpacing;
     const maxRows = this.numRows || this.rows.length;
@@ -125,43 +134,55 @@ export class WebSGCollection extends WebSGGroup {
       )
     );
     const fixed = this.vertFocusAnimationStyle.toLowerCase().startsWith('fixed');
+    const wrapRows = this.vertFocusAnimationStyle.toLowerCase() === 'fixedfocuswrap' && this.rows.length > maxRows;
     this.first = Math.max(
       0,
       fixed ? this.current : Math.min(this.current, Math.max(this.first, this.current - visible + 1))
     );
     // Reserve a heading above the first visible row. Later headings use the row gap.
-    let y = this.rows[this.first]?.label ? 32 + perRow<Pair>(this.rowLabelOffset, this.first, [0, 0])[1] : 0;
+    const header = this.rows[this.first];
+    let y = header?.label || header?.counter ? 32 + perRow<Pair>(this.rowLabelOffset, this.first, [0, 0])[1] : 0;
     let right = 0;
-    for (const [r, row] of this.rows.entries()) {
-      const show = r >= this.first && r < this.first + maxRows;
-      const [cw, ch] = perRow(this.rowItemSize, r, this.size);
+    for (let i = 0; i < this.rows.length; i++) {
+      const r = wrapRows ? (i + this.first) % this.rows.length : i;
+      const row = this.rows[r];
+      const show = wrapRows ? i < maxRows : r >= this.first && r < this.first + maxRows;
+      const [cw] = perRow(this.rowItemSize, r, this.size);
       const gap = this.isRowList ? perRow<Pair>(this.rowItemSpacing, r, [0, 0])[0] : dx;
       const col = this.columns[r];
       const step = cw + gap;
       const capacity = Math.max(
         1,
-        Math.floor(
-          (Math.min(width, getWebDesignWidthFromGlobalAa() - this.translation[0]) + gap) / Math.max(1, step)
-        )
+        Math.floor((Math.min(width, getWebDesignWidthFromGlobalAa() - this.translation[0]) + gap) / Math.max(1, step))
       );
       if (this.isRowList) {
         this.firstColumns[r] = this.rowFocusAnimationStyle.toLowerCase().startsWith('fixed')
           ? col
           : Math.min(col, Math.max(this.firstColumns[r], col - capacity + 1));
       }
+      const [inset, offset] = perRow<Pair>(this.rowLabelOffset, r, [0, 0]);
       if (row.label) {
-        const [x, offset] = perRow<Pair>(this.rowLabelOffset, r, [0, 0]);
-        row.label.translation = [x, y - 42 - offset];
+        row.label.translation = [inset, y - 32 - offset];
         row.label.visible = show;
+      }
+      if (row.counter) {
+        row.counter.translation = [-inset, y - 32 - offset];
+        row.counter.visible = show && r === this.current && row.cells.length > 0;
+        if (row.counter.visible) row.counter.text = col + 1 + ' of ' + row.cells.length;
       }
       const rowActive = this.isFocused && r === this.current;
       const wrap = this.isRowList && this.rowFocusAnimationStyle.toLowerCase() === 'fixedfocuswrap';
-      for (const [c, cell] of row.cells.entries()) {
+      for (const [c, slot] of row.cells.entries()) {
         const position = c - this.firstColumns[r];
         const x = (wrap && position < 0 ? position + row.cells.length : position) * step;
+        const visible = show && x >= 0 && (!this.isRowList || width <= 0 || x < width);
+        // XML item creation runs arbitrary script. Defer cold cells until
+        // their slot enters the visible window, then reuse the instance.
+        if (typeof slot === 'function' && !visible) continue;
+        const cell = typeof slot === 'function' ? (row.cells[c] = slot()) : slot;
         const active = rowActive && c === col;
-        cell.view.translation = [x, y];
-        cell.view.visible = show && x >= 0;
+        if (cell.view.translation[0] !== x || cell.view.translation[1] !== y) cell.view.translation = [x, y];
+        if (cell.view.visible !== visible) cell.view.visible = visible;
         if (cell.view.div) {
           cell.view.div.style.outline = active && this.drawFocusFeedback ? '4px solid white' : '';
           cell.view.div.style.zIndex = active ? '1' : '';
@@ -169,7 +190,7 @@ export class WebSGCollection extends WebSGGroup {
         cell.focus(active, rowActive);
         right = Math.max(right, x + cw);
       }
-      if (show) y += perRow(this.rowHeights, r, ch) + dy;
+      if (show) y += (this.rowHeights[r] ?? height) + dy;
     }
     this.width = this.isRowList ? width : right;
     this.height = Math.max(0, y - dy);
@@ -185,7 +206,11 @@ export class WebSGCollection extends WebSGGroup {
     }
     if (this.isRowList) {
       const column = this.columns[this.current] ?? -1;
-      if (this.rowItemFocused[0] !== this.current || this.rowItemFocused[1] !== column)
+      if (
+        (entering && this.current >= 0) ||
+        this.rowItemFocused[0] !== this.current ||
+        this.rowItemFocused[1] !== column
+      )
         this.rowItemFocused = [this.current, column];
     }
   }

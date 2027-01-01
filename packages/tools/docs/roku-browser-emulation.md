@@ -66,7 +66,8 @@ npx hst preview ./main.js
 
 Open the printed loopback URL in Edge. Add query parameters such as
 `?id=42` to pass strings to Main. Enter sends OK, Escape sends Back and the
-arrow keys send directions. Use Ctrl+C to stop. Restart after editing.
+arrow keys send directions. Space sends Play. Page Up and Page Down send
+Rewind and Fast Forward. Use Ctrl+C to stop. Restart after editing.
 The default port is ephemeral. Use `--port` to keep the same local storage
 origin between runs. Only open trusted code. This development server executes
 JavaScript and serves the compiled program and package assets locally.
@@ -79,9 +80,12 @@ For JavaScript, use a module with top-level code or export a named or default
 main function that accepts a launch object and a canvas. Regular Hosanna
 projects continue to use `hst run browser dev emulator`.
 
-The HD preview supports roScreen drawing and input, SceneGraph content,
+The preview supports roScreen drawing and input, SceneGraph content,
 controls and animation. XML components can include inline CDATA and package or
-relative script paths. Each component instance has its own function bindings,
+relative script paths. An exact match takes precedence over a unique
+case-insensitive match. Ambiguous references fail with the component path.
+XML attributes decode escaped text and numeric character references once.
+Each component instance has its own function bindings,
 m and GetGlobalAA(). The global node is shared across the screen. The same
 function name can appear in separate components. Duplicate names inside one
 space fail compilation. This follows [Roku's script scope rules](https://developer.roku.com/dev/docs/runtime-functions).
@@ -90,6 +94,12 @@ first and use the derived overrides. Tasks run cooperatively, yielding at
 sleep or wait. Blocking render callbacks, live network services, streaming
 audio and BrighterScript namespace syntax are outside this subset. Numeric
 conversions and device APIs are approximate.
+
+The simulated Ultra has a Full HD display. Use `scene.currentDesignResolution`
+for layout. The SceneGraph stage uses 1920 × 1080 for `ui_resolutions=fhd`
+or `ui_resolutions=hd, fhd` and defaults to 1280 × 720. A space before
+`=` changes the key on the tested Ultra. The browser scales the stage to
+the viewport. Explicit `roScreen` sizes remain independent.
 
 Use `npx hst preview channel.zip --resources responses.zip` for historical
 URLs. Store the bytes for `https://example.org/data.xml` at
@@ -137,11 +147,25 @@ run `npx hst preview /tmp/channel.zip`. Use a separate archive per example.
 | MarkupGridExample, MarkupListExample, SimpleMarkupList | The focused item changes its mask or cursor. Right transfers focus to the adjacent grid. |
 | SimpleBusySpinner, BusySpinnerExample | The packaged poster rotates after loading. |
 | PosterAnimation, AnimationFloatExample | The poster fades out and back over a cycle. |
+| ScrollingLabelExample, ScrollableTextExample | Long text moves under a clip. Use Up, Down and page keys to scroll the text pane. |
+| MultiStyleLabelExample | Packaged fonts, colors, sizes and a TV glyph appear. OK prints both ellipsis flags. |
+| OverhangExample, GridPanelExample | Check the header and clock, then navigate the grid inside its panel. |
+| AdvancedRowList | Enter each panel with Right. Check the title, counter, mixed row geometry and custom item overlay. |
+| TwoRowFixedFocus | Right and Left move items across a fixed slot. Up and Down switch layouts. |
+| MaskGroupExample | The mask repeatedly fades a translated poster. |
+| SimpleAnimatedSprite | Four sprite regions cycle on roScreen. Right speeds up playback and Left slows it. |
 
 The checks used local replacement images for external URLs and a local
-sample XML feed for TaskExample, MarkupGridExample and PosterGridExample.
-Collections instantiate all items. Focus percentages jump to their endpoints.
-Variable-width layouts, recycling and native scroll timing remain open.
+sample XML feed for TaskExample, MarkupGridExample, PosterGridExample and
+GridPanelExample. RowList creates items as they enter the visible window
+and retains visited items. Row counters follow the focused row. Floating
+focus preserves the visible column between rows with separate scroll offsets.
+Per-item widths, cell recycling and native scroll timing remain open.
+
+The preview implements the file-backed subset of `dfNewBitmapSet` and the
+remote codes used by `bslUniversalControlEventCodes`. Repeated empty
+`GetMessage()` calls in the main loop yield to the browser between swaps.
+Other busy loops can still block the page.
 
 The preview uses the emulator's Roku keyboard layout for both keyboard sizes.
 It masks PINs immediately. Dialog support covers these remote input and dismissal

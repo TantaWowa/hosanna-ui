@@ -1,14 +1,23 @@
 import { WebSGCollection } from '../sg/WebSGCollection';
-import { collectionRows } from './collection.js';
+import { collectionField, collectionRows } from './collection.js';
 import { HOSANNA_DEFAULT_DESIGN_HEIGHT } from '@hs-src/hosanna-bridge-core/api';
 import { componentSpace, taskRunner } from './scripts.js';
 import { WebSGPoster } from '../sg/WebSGPoster';
 import { WebSGBusySpinner } from '../sg/WebSGBusySpinner';
 import { WebSGTask } from '../sg/WebSGTask';
 import { WebSGGroup } from '../sg/WebSGGroup';
+import { WebSGOverhang } from '../sg/WebSGOverhang';
+import { WebSGPanel, WebSGPanelSet } from '../sg/WebSGPanel';
+import { panelTypes, bindPanel } from './panels.js';
+import { focusChain } from './focus.js';
+import { targetTypes, bindTarget } from './targets.js';
 import { WebSGLabel } from '../sg/WebSGLabel';
+import { WebSGMultiStyleLabel } from '../sg/WebSGMultiStyleLabel';
+import { WebSGScrollingLabel } from '../sg/WebSGScrollingLabel';
+import { WebSGScrollableText } from '../sg/WebSGScrollableText';
 import { WebSGRectangle } from '../sg/WebSGRectangle';
 import { WebSGLayoutGroup } from '../sg/WebSGLayoutGroup';
+import { WebSGMaskGroup } from '../sg/WebSGMaskGroup';
 import { WebSGContentNode } from '../sg/WebSGContentNode';
 import { WebNodeFieldObserverManager } from '../sg/WebNodeFieldObserverManager';
 import { motionTypes, motionClock } from './motion.js';
@@ -20,6 +29,8 @@ import { bounds, layout } from './geometry.js';
 import { aa, ro } from './values.js';
 
 const types = {
+  ...targetTypes,
+  ...panelTypes,
   ...motionTypes,
   markuplist: WebSGCollection,
   markupgrid: WebSGCollection,
@@ -43,13 +54,34 @@ const types = {
   radiobuttonlist: WebSGChoice,
   contentnode: WebSGContentNode,
   layoutgroup: WebSGLayoutGroup,
+  maskgroup: WebSGMaskGroup,
   scene: WebSGGroup,
   group: WebSGGroup,
   label: WebSGLabel,
+  multistylelabel: WebSGMultiStyleLabel,
+  scrollinglabel: WebSGScrollingLabel,
+  scrollabletext: WebSGScrollableText,
   rectangle: WebSGRectangle,
 };
 const fields = [
   'id',
+  'focusable',
+  'panelSize',
+  'leftPosition',
+  'slideDuration',
+  'hasNextPanel',
+  'createNextPanelOnItemFocus',
+  'createNextPanelIndex',
+  'isFullScreen',
+  'overhangTitle',
+  'titleColor',
+  'showClock',
+  'clockText',
+  'clockColor',
+  'showOptions',
+  'optionsAvailable',
+  'optionsText',
+  'optionsColor',
   'text',
   'width',
   'height',
@@ -63,15 +95,25 @@ const fields = [
   'horizAlignment',
   'vertAlignment',
   'opacity',
+  'maskSize',
+  'maskOffset',
+  'maskBitmapWidth',
+  'maskBitmapHeight',
   'color',
   'font',
+  'lineSpacing',
   'horizAlign',
   'vertAlign',
   'wrap',
   'numLines',
   'maxLines',
+  'maxWidth',
+  'scrollSpeed',
+  'repeatCount',
+  'isTextEllipsized',
   'hintText',
   'loadDisplayMode',
+  'loadSync',
   'spinInterval',
   'clockwise',
   'maxTextLength',
@@ -86,6 +128,7 @@ const fields = [
   'rowHeights',
   'rowLabelOffset',
   'showRowLabel',
+  'showRowCounter',
   'rowLabelColor',
   'caption1NumLines',
   'numColumns',
@@ -102,6 +145,8 @@ const keys = {
   ArrowDown: 'down',
   ArrowLeft: 'left',
   ArrowRight: 'right',
+  PageUp: 'rewind',
+  PageDown: 'fastforward',
   ' ': 'play',
   '*': 'options',
 };
@@ -126,8 +171,8 @@ function parse(value, type) {
   }
 }
 
-export function sceneGraph(canvas, components, environment, bytes) {
-  const host = { __hs_design_width: 1280, __hs_design_height: 720 };
+export function sceneGraph(canvas, components, environment, { bytes, bitmap, font, resolution }) {
+  const host = { __hs_design_width: resolution.width, __hs_design_height: resolution.height };
   globalThis.GetGlobalAA = () => host;
   const global = aa({
     [ro]: 'roSGNode',
@@ -141,21 +186,26 @@ export function sceneGraph(canvas, components, environment, bytes) {
     },
   });
   const nodes = new WeakMap();
-  let focused, activeCall, background, modal;
+  const focus = focusChain();
+  let activeCall, background, modal;
   const clock = motionClock();
   const tasks = taskRunner();
   const cleanup = new Map();
   function dispose(view) {
+    const state = nodes.get(view);
+    if (state) state.disposed = true;
     for (const child of view.children) dispose(child);
     cleanup.get(view)?.();
     cleanup.delete(view);
   }
   const stage = document.createElement('div');
   stage.style.cssText =
-    'position:absolute;left:50%;top:50%;width:1280px;height:720px;overflow:hidden;opacity:0;background-size:cover';
+    'position:absolute;left:50%;top:50%;overflow:hidden;opacity:0;background-color:#30303f;background-size:cover';
+  stage.style.width = resolution.width + 'px';
+  stage.style.height = resolution.height + 'px';
   const resize = () => {
-    stage.style.transform =
-      'translate(-50%,-50%) scale(' + Math.min(innerWidth / 1280, innerHeight / 720) + ')';
+    const scale = Math.min(innerWidth / resolution.width, innerHeight / resolution.height);
+    stage.style.transform = 'translate(-50%,-50%) scale(' + scale + ')';
   };
   canvas.replaceWith(stage);
   window.addEventListener('resize', resize);
@@ -171,13 +221,13 @@ export function sceneGraph(canvas, components, environment, bytes) {
     if (current) {
       modal = undefined;
       current.view.hide();
-      focused?.top.setfocus(false);
+      focus.current?.top.setfocus(false);
       current.restore?.top.setfocus(true);
       current.restore = undefined;
     }
     if (record) {
       modal = record;
-      record.restore = focused;
+      record.restore = focus.current;
       const uri = next.backgrounduri;
       record.view.show(stage, uri ? bytes(uri) : undefined);
       (record.input ?? next).setfocus(true);
@@ -193,28 +243,30 @@ export function sceneGraph(canvas, components, environment, bytes) {
       ? componentSpace(components, type, { ...environment, global: scope, getglobalaa: () => scope })
       : undefined;
     const base = component?.base ?? type;
+    const isScene = base === 'scene' || base === 'overhangpanelsetscene';
     const Owner = Object.hasOwn(types, base) ? types[base] : undefined;
     if (!Owner)
-      throw Error(
-        'Unsupported SceneGraph node ' + (component ? component.base + ' extended by ' : '') + name
-      );
+      throw Error('Unsupported SceneGraph node ' + (component ? component.base + ' extended by ' : '') + name);
     const view = new Owner(base);
     if (attributes.id) view.id = attributes.id;
-    // The bridge's system font sizes are in FHD units. XML dimensions here are HD.
+    // The bridge's system font sizes are in FHD units.
     const scaleFont = () => {
-      view.font.size = Math.round((view.font.size * 720) / HOSANNA_DEFAULT_DESIGN_HEIGHT);
+      view.font.size = Math.round((view.font.size * resolution.height) / HOSANNA_DEFAULT_DESIGN_HEIGHT);
     };
-    if (view instanceof WebSGLabel) scaleFont();
+    if (view instanceof WebSGLabel) {
+      view.lineSpacing = Math.round((12 * resolution.height) / HOSANNA_DEFAULT_DESIGN_HEIGHT);
+      scaleFont();
+    }
     view.mount();
     if (parent) parent.view.appendChild(view);
-    else if (base === 'scene') stage.appendChild(view.div);
+    else if (isScene) stage.appendChild(view.div);
     function create(key, ...args) {
       const fn = component?.functions[key?.toLowerCase()];
       if (!fn) throw Error('Missing component function ' + key);
       return fn.apply(scope, args);
     }
     function call(key, ...args) {
-      if (!component?.functions[key.toLowerCase()]) return;
+      if (state.disposed || !component?.functions[key.toLowerCase()]) return;
       return finish(create(key, ...args), key);
     }
     function finish(program, name) {
@@ -244,6 +296,7 @@ export function sceneGraph(canvas, components, environment, bytes) {
     const target = aa({
       [ro]: 'roSGNode',
       subtype: () => type,
+      issamenode: other => nodes.get(other) === state,
       parentsubtype: parentSubtype,
       issubtype(name) {
         const expected = name.toLowerCase();
@@ -287,17 +340,19 @@ export function sceneGraph(canvas, components, environment, bytes) {
           if (!child) throw Error('Missing initialFocus node ' + initial);
           return child.setfocus(true);
         }
-        if (on) {
-          if (focused !== state) focused?.view.setFocus(false);
-          focused = state;
-        } else if (focused === state) focused = undefined;
-        return view.setFocus(on);
+        if (on && view instanceof WebSGPanelSet && view.panels.length)
+          return nodes.get(view.panels[0]).top.setfocus(true);
+        if (on && view instanceof WebSGPanel && top.arraygrid) return top.arraygrid.setfocus(true);
+        return focus.set(state, on);
       },
-      hasfocus: () => focused === state,
+      hasfocus: () => focus.current === state,
+      isinfocuschain: () => focus.contains(state),
       appendchild(child) {
         const record = nodes.get(child);
         record.parent = state;
-        return view.appendChild(record.view);
+        const appended = view.appendChild(record.view);
+        if (appended) state.addPanel?.(record);
+        return appended;
       },
       createchild: kind => node(kind, {}, state),
       callfunc(key, ...args) {
@@ -312,7 +367,7 @@ export function sceneGraph(canvas, components, environment, bytes) {
         if (view instanceof WebSGCollection && key === 'content') {
           for (const child of view.children) dispose(child);
           view.removeChildrenIndex(view.getChildCount(), 0);
-          view.setRows(collectionRows(state, value, node, nodes));
+          view.setRows(collectionRows(state, value, node, nodes, cleanup));
         }
         if (changed || ['fire', 'selected', 'itemselected', 'buttonselected', 'wasclosed'].includes(key)) {
           observers.notifyChange(key, value);
@@ -320,7 +375,7 @@ export function sceneGraph(canvas, components, environment, bytes) {
         if (view instanceof WebSGChoice || view instanceof WebSGEntry || view instanceof WebPreviewDialog)
           view.refresh(key);
         if (view instanceof WebSGTask && key === 'control') tasks.control(top, value, create, resume);
-        if (base === 'scene' && key === 'dialog') showDialog(value);
+        if (isScene && key === 'dialog') showDialog(value);
         if (view instanceof WebPreviewDialog) {
           if (key === 'close' && modal === state) showDialog(undefined);
           if (state.input && (key === 'pin' || key === 'text')) state.input[key] = value;
@@ -342,6 +397,17 @@ export function sceneGraph(canvas, components, environment, bytes) {
     nodes.set(view, state);
     state.top = scope.top = top;
     state.observers = observers;
+    Object.defineProperty(top, 'focusedchild', { get: () => focus.child(state) });
+    if (view instanceof WebSGPanel || view instanceof WebSGPanelSet) bindPanel(state, nodes, dispose);
+    if (view instanceof WebSGPanel || view instanceof WebSGOverhang) cleanup.set(view, () => view.unmount());
+    if (view instanceof WebSGOverhang) {
+      Object.defineProperty(top, 'title', {
+        get: () => view.title,
+        set: value => {
+          view.title = value;
+        },
+      });
+    }
     if (view instanceof WebPreviewDialog) {
       const kind = base === 'keyboarddialog' ? 'keyboard' : base === 'pindialog' ? 'pinpad' : undefined;
       if (kind) {
@@ -359,23 +425,50 @@ export function sceneGraph(canvas, components, environment, bytes) {
       Object.defineProperty(top, field.toLowerCase(), {
         get: () => view[field],
         set: v => {
-          view[field] = field === 'color' ? String(v).replace(/^0x/i, '#') : v;
+          const value = /color$/i.test(field) ? String(v).replace(/^0x/i, '#') : v;
+          view[field] = view instanceof WebSGCollection ? collectionField(field, value) : value;
           if (field === 'font' && typeof v === 'string') scaleFont();
         },
       });
     }
+    if (Object.hasOwn(targetTypes, base)) bindTarget(state, node, nodes, dispose, cleanup);
+    if (view instanceof WebSGScrollingLabel) cleanup.set(view, () => view.unmount());
+    if (view instanceof WebSGMultiStyleLabel) {
+      let styles;
+      Object.defineProperty(top, 'drawingstyles', {
+        get: () => styles,
+        set: value => {
+          styles = value;
+          view.drawingStyles = Object.fromEntries(
+            Object.entries(value ?? {}).map(([key, run]) => [
+              key,
+              {
+                fontUri: run.fonturi && font(run.fonturi),
+                fontSize: run.fontsize,
+                color: run.color?.replace(/^0x/i, '#'),
+              },
+            ])
+          );
+        },
+      });
+    }
     if (view instanceof WebSGCollection) {
-      for (const field of [
-        'itemFocused',
-        'itemUnfocused',
-        'itemSelected',
-        'rowItemFocused',
-        'rowItemSelected',
-      ]) {
+      for (const field of ['itemFocused', 'itemUnfocused', 'itemSelected', 'rowItemFocused', 'rowItemSelected']) {
         const key = field.toLowerCase();
         Object.defineProperty(target, key, { get: () => view[field] });
         view.observeField(field, event => observers.notifyChange(key, event.getData()));
       }
+    }
+    if (view instanceof WebSGMaskGroup) {
+      let uri = '';
+      Object.defineProperty(top, 'maskuri', {
+        get: () => uri,
+        set: value => {
+          if (uri === value) return;
+          uri = value;
+          view.setDecodedMask(uri ? bitmap(uri) : undefined);
+        },
+      });
     }
     if (view instanceof WebSGPoster) {
       let uri = '';
@@ -391,6 +484,11 @@ export function sceneGraph(canvas, components, environment, bytes) {
             if (view.uri) URL.revokeObjectURL(view.uri);
             uri = value;
             const data = value && bytes(value);
+            const image = view.loadSync && uri && bitmap(uri);
+            if (image) {
+              if (!view.width) view.width = image.width;
+              if (!view.height) view.height = image.height;
+            }
             view.uri = data ? URL.createObjectURL(new Blob([data])) : '';
             if (uri && !data) view.loadStatus = 'failed';
           },
@@ -430,10 +528,18 @@ export function sceneGraph(canvas, components, environment, bytes) {
         set: value => view.setTitle(value),
       });
     }
-    if (base === 'scene') {
-      view.width = 1280;
-      view.height = 720;
+    if (isScene) {
+      view.width = resolution.width;
+      view.height = resolution.height;
+      if (base === 'overhangpanelsetscene') {
+        target.overhang = node('Overhang', {}, state);
+        target.panelset = node('PanelSet', {}, state);
+        nodes.get(target.panelset).view.overhang = nodes.get(target.overhang).view;
+      }
       Object.defineProperties(top, {
+        currentdesignresolution: {
+          get: () => aa({ resolution: resolution.name, width: resolution.width, height: resolution.height }),
+        },
         backgroundcolor: {
           set: v => {
             stage.style.backgroundColor = String(v).replace(/^0x/i, '#');
@@ -451,6 +557,11 @@ export function sceneGraph(canvas, components, environment, bytes) {
     }
     for (const field of component?.fields.values() ?? []) {
       let value = parse(field.value, field.type);
+      if (Object.hasOwn(target, field.name)) {
+        if (field.value !== undefined) top[field.name] = value;
+        if (field.onChange) observers.observeField(field.name, () => call(field.onChange));
+        continue;
+      }
       Object.defineProperty(top, field.name, {
         get: () => value,
         set: next => {
@@ -474,6 +585,8 @@ export function sceneGraph(canvas, components, environment, bytes) {
       top[key] = parse(source, kind);
     }
     view.render();
+    if (view instanceof WebSGPanel) parent?.addPanel?.(state);
+    if (base === 'overhangpanelsetscene') top.panelset.setfocus(true);
     if (view instanceof WebSGLayoutGroup) layout(view);
     return top;
   }
@@ -482,7 +595,7 @@ export function sceneGraph(canvas, components, environment, bytes) {
     let scene, port;
     const intercepted = new Set();
     function key(event) {
-      if (focused?.view instanceof WebSGTextEditBox && event.key !== 'Escape') return;
+      if (focus.current?.view instanceof WebSGTextEditBox && event.key !== 'Escape') return;
       const action = keys[event.key];
       const pressed = event.type === 'keydown';
       if (!pressed && intercepted.delete(event.key)) {
@@ -499,15 +612,8 @@ export function sceneGraph(canvas, components, environment, bytes) {
         return;
       }
       if (!action) return;
-      for (let target = focused ?? nodes.get(scene); target; target = target.parent) {
-        if (
-          (pressed &&
-            (target.view instanceof WebSGCollection ||
-              target.view instanceof WebSGChoice ||
-              target.view instanceof WebSGEntry) &&
-            target.view.handleKey(action)) ||
-          target.call('onKeyEvent', action, pressed)
-        ) {
+      for (let target = focus.current ?? nodes.get(scene); target; target = target.parent) {
+        if ((pressed && target.view.handleKey?.(action)) || target.call('onKeyEvent', action, pressed)) {
           event.preventDefault();
           return;
         }

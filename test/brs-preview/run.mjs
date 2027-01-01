@@ -7,6 +7,9 @@ import { join } from 'node:path';
 import { zipSync, strToU8 } from 'fflate';
 import { chromium } from 'playwright';
 import { servePreview } from '../../packages/tools/dist/preview/server.js';
+import { checkSprites } from './sprites.mjs';
+import { checkPresentation } from './presentation.mjs';
+import { checkTargets } from './targets.mjs';
 
 const source = `sub Main()
   m.privateValue = 99
@@ -71,9 +74,7 @@ const app = {
 const dir = mkdtempSync(join(tmpdir(), 'hosanna-brs-'));
 const secure = () =>
   process.platform === 'darwin' &&
-  execFileSync('ioreg', ['-n', 'Root', '-d', '1'], { encoding: 'utf8' }).includes(
-    'kCGSSessionSecureInputPID'
-  );
+  execFileSync('ioreg', ['-n', 'Root', '-d', '1'], { encoding: 'utf8' }).includes('kCGSSessionSecureInputPID');
 const before = secure();
 const browser = await chromium.launch({
   channel: 'msedge',
@@ -118,8 +119,7 @@ function sceneCheck(
     zipSync({
       ...files,
       'source/main.brs': strToU8(source),
-      'components/ScopeScene.xml':
-        strToU8(`<component name="ScopeScene" extends="Scene" initialFocus="${initialFocus}">
+      'components/ScopeScene.xml': strToU8(`<component name="ScopeScene" extends="Scene" initialFocus="${initialFocus}">
       <script type="text/brightscript"><![CDATA[${script}]]></script>
       <children>${children}</children>
     </component>`),
@@ -131,6 +131,9 @@ function sceneCheck(
 }
 
 try {
+  await checkSprites(check);
+  await checkPresentation(sceneCheck);
+  await checkTargets(sceneCheck);
   await sceneCheck(
     'inherited-grid',
     '<MarkupGrid id="grid" numRows="1" numColumns="2" itemSize="[150,80]" itemComponentName="Tile"/>',
@@ -288,9 +291,7 @@ try {
       assert.ok(logs.includes('poster-failed'));
       assert.ok(logs.includes('poster-ready'));
       const transform = () =>
-        page
-          .locator('#busy')
-          .evaluate(el => Array.from(el.querySelectorAll('div'), d => d.style.transform).join(' '));
+        page.locator('#busy').evaluate(el => Array.from(el.querySelectorAll('div'), d => d.style.transform).join(' '));
       const start = await transform();
       await page.clock.runFor(450);
       assert.notEqual(await transform(), start);
@@ -474,10 +475,7 @@ try {
         for (const checked of [true, false]) {
           await page.keyboard.press('Enter');
           if (type === 'CheckList' || type === 'RadioButtonList') {
-            assert.equal(
-              await current.getAttribute('aria-checked'),
-              String(type === 'RadioButtonList' || checked)
-            );
+            assert.equal(await current.getAttribute('aria-checked'), String(type === 'RadioButtonList' || checked));
           }
         }
         assert.equal(logs.filter(s => s === 'selected item').length, 2);
@@ -702,9 +700,7 @@ end sub`,
       await pixel(0);
       await page.waitForTimeout(120);
       assert.equal(
-        await page.evaluate(
-          () => document.querySelector('canvas').getContext('2d').getImageData(5, 5, 1, 1).data[0]
-        ),
+        await page.evaluate(() => document.querySelector('canvas').getContext('2d').getImageData(5, 5, 1, 1).data[0]),
         255
       );
       await page.keyboard.press('Enter');

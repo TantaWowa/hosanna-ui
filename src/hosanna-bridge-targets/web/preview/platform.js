@@ -1,14 +1,8 @@
 import { WebRoAudioResource } from '@hs-src/hosanna-bridge-targets/web/brs/WebRoAudioResource';
 import { unzipSync, strFromU8 } from 'fflate';
-import {
-  WebRoScreen,
-  WebRoBitmap,
-  WebRoCompositor,
-  WebRoRegion,
-  WebRoMessagePort,
-  WebRoFont,
-} from './draw.js';
+import { WebRoScreen, WebRoBitmap, WebRoCompositor, WebRoRegion, WebRoMessagePort, WebRoFont } from './draw.js';
 import { sceneGraph } from './scene.js';
+import { bitmapSet, controlEventCodes } from './sprites.js';
 import { runtime, ro } from './values.js';
 const noop = () => {},
   yes = () => true,
@@ -26,26 +20,43 @@ export async function platform(canvas, components) {
       .filter(p => new RegExp(pat, 'i').test(p));
   const fonts = new Map();
   const fontKey = name => name.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const ready = new Set();
+  const ready = new Map();
   await Promise.all(
-    paths.map(async p => {
+    paths.map(async (p, index) => {
       const data = zip[p];
       if (/\.(jpg|webp|png|jpeg)$/i.test(p)) {
         const im = await createImageBitmap(new Blob([data]));
         WebRoBitmap.setPreloadedImage(p, im, im.width, im.height);
-        ready.add(p);
+        ready.set(p, im);
       }
-      if (p.endsWith('.ttf')) {
-        const family = p.split('/').pop().split('.')[0];
-        const f = new FontFace(family, data);
-        fonts.set(fontKey(family), family);
-        document.fonts.add(await f.load());
+      if (/\.(otf|ttf)$/i.test(p)) {
+        const name = p.split('/').pop().split('.')[0];
+        const family = 'pkgFont' + index;
+        try {
+          document.fonts.add(await new FontFace(family, data).load());
+          fonts.set(fontKey(name), family);
+          fonts.set('/' + p.toLowerCase(), family);
+        } catch {
+          console.warn('Cannot load package font ' + p);
+        }
       }
     })
   );
+  // GetUIResolution reports the display even for an HD Scene. The Ultra
+  // treats whitespace before '=' as part of the manifest key.
+  const display = { width: 1920, height: 1080, name: 'FHD' };
+  const resolutions = /^ui_resolutions=([^\r\n]*)/im.exec(text('manifest'))?.[1];
+  const resolution = resolutions
+    ?.toLowerCase()
+    .split(/[\s,]+/)
+    .includes('fhd')
+    ? display
+    : { width: 1280, height: 720, name: 'HD' };
   const device = {
-    getuiresolution: () => ({ width: 1280, height: 720, name: 'HD' }),
+    getuiresolution: () => ({ ...display }),
     getmodel: () => '4850X',
+    // Legacy ifDeviceInfo.GetVersion encodes a single major digit.
+    getversion: () => '489.04E00000A',
     getgraphicsplatform: () => 'opengl',
     hasfeature: k => k === 'simulation_engine',
     getdisplayaspectratio: () => '16:9',
@@ -76,7 +87,12 @@ export async function platform(canvas, components) {
     switch (t.toLowerCase()) {
       case 'rosgscreen':
       case 'rosgnode':
-        graph ??= sceneGraph(canvas, components, environment, bytes);
+        graph ??= sceneGraph(canvas, components, environment, {
+          resolution,
+          bytes,
+          bitmap: uri => ready.get(resolve(uri)),
+          font: uri => fonts.get('/' + resolve(uri).toLowerCase()),
+        });
         return t.toLowerCase() === 'rosgscreen' ? graph.screen() : graph.node(a);
       case 'ropath':
         return obj({
@@ -172,8 +188,7 @@ export async function platform(canvas, components) {
         const sound = new WebRoAudioResource(URL.createObjectURL(new Blob([data], { type: 'audio/wav' })), 2);
         return obj({
           maxsimulstreams: () => sound.MaxSimulStreams(),
-          trigger: (volume = 100, channel = 0) =>
-            sound.Trigger(Math.max(0, Math.min(1, volume / 100)), channel),
+          trigger: (volume = 100, channel = 0) => sound.Trigger(Math.max(0, Math.min(1, volume / 100)), channel),
           istriggered: () => sound.IsPlaying(),
           stop: () => sound.Stop(),
         });
@@ -239,5 +254,7 @@ export async function platform(canvas, components) {
     }
   }
   const environment = runtime(make, text, listing);
+  environment.dfnewbitmapset = xml => bitmapSet(xml, make);
+  environment.bsluniversalcontroleventcodes = controlEventCodes;
   return environment;
 }

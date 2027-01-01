@@ -6,12 +6,20 @@ function relayout(view) {
   if (view instanceof WebSGLayoutGroup) layout(view);
 }
 
+// BrightScript also accepts one value in place of a per-row array.
+export function collectionField(field, value) {
+  if (['rowItemSize', 'rowItemSpacing', 'rowLabelOffset'].includes(field) && typeof value?.[0] === 'number')
+    return [value];
+  if (['showRowLabel', 'showRowCounter'].includes(field) && typeof value === 'boolean') return [value];
+  return value;
+}
+
 // Instantiate each item through the regular XML component path so callbacks,
 // inherited scripts and child lookups belong to the individual item.
-export function collectionRows(state, content, node, nodes) {
+export function collectionRows(state, content, node, nodes, cleanup) {
   const { view } = state;
   function cell(data, row, column) {
-    const poster = view.kind === 'postergrid';
+    const poster = view.kind === 'postergrid' || (view.isRowList && !view.itemComponentName);
     const item = node(poster ? 'Group' : view.itemComponentName, {}, state);
     const record = nodes.get(item);
     const sizes = view.rowItemSize;
@@ -19,13 +27,18 @@ export function collectionRows(state, content, node, nodes) {
     item.width = width;
     item.height = height;
     if (poster) {
-      const [w, h] = view.basePosterSize;
+      const [w, h] = view.isRowList ? [width, height] : view.basePosterSize;
       node(
         'Poster',
-        { width: String(w), height: String(h), uri: data.hdgridposterurl || data.hdposterurl || '' },
+        {
+          width: String(w),
+          height: String(h),
+          ...(view.isRowList ? { loaddisplaymode: 'scaleToZoom' } : {}),
+          uri: data.hdgridposterurl || data.hdposterurl || '',
+        },
         record
       );
-      if (view.caption1NumLines) {
+      if (!view.isRowList && view.caption1NumLines) {
         node(
           'Rectangle',
           {
@@ -69,6 +82,7 @@ export function collectionRows(state, content, node, nodes) {
       view: record.view,
       focus(active, rowActive) {
         if (poster) return;
+        if (view.isRowList) item.rowlisthasfocus = view.hasFocus();
         item.focuspercent = Number(active);
         item.itemhasfocus = active;
         if (view.isRowList) {
@@ -81,23 +95,34 @@ export function collectionRows(state, content, node, nodes) {
   const rows = [];
   const count = content?.getchildcount() ?? 0;
   if (view.isRowList) {
-    const show = view.showRowLabel;
     for (let r = 0; r < count; r++) {
       const data = content.getchild(r);
-      const cells = Array.from({ length: data.getchildcount() }, (_, c) => cell(data.getchild(c), r, c));
-      const label = show[Math.min(show.length - 1, r)]
-        ? node(
-            'Label',
-            {
-              text: data.title,
-              width: String(view.itemSize[0]),
-              height: '32',
-              color: view.rowLabelColor,
-            },
-            state
-          )
-        : undefined;
-      rows.push({ cells, label: nodes.get(label)?.view });
+      const cells = Array.from({ length: data.getchildcount() }, (_, c) => () => cell(data.getchild(c), r, c));
+      function heading(show, text, horizalign) {
+        if (!show[Math.min(show.length - 1, r)]) return;
+        return node(
+          'Label',
+          {
+            text,
+            horizalign,
+            width: String(view.itemSize[0]),
+            height: '32',
+            color: view.rowLabelColor,
+          },
+          state
+        );
+      }
+      const label = heading(view.showRowLabel, data.title, 'left');
+      const counter = heading(view.showRowCounter, '', 'right');
+      if (label) {
+        const { observers } = nodes.get(data);
+        const refresh = () => {
+          label.text = data.title;
+        };
+        observers.observeField('title', refresh);
+        cleanup.set(nodes.get(label).view, () => observers.unobserveField('title', refresh));
+      }
+      rows.push({ cells, label: nodes.get(label)?.view, counter: nodes.get(counter)?.view });
     }
   } else {
     const cols = view.numColumns;

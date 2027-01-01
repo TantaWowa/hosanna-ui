@@ -2,7 +2,7 @@ import { GameRuntime } from '@hs-src/hosanna-game/runtime/GameRuntime';
 import { GameSceneRenderer, BaseSceneLayer } from '@hs-src/hosanna-game/scene/GameSceneRenderer';
 import { GameInputAdapterManager } from '@hs-src/hosanna-game/input/GameInputAdapterManager';
 import { platform } from './platform.js';
-import { WebRoScreen } from './draw.js';
+import { resumeScript, WebRoScreen } from './draw.js';
 
 // Waits yield without presenting. A swap yields the screen that owns this frame.
 function gameLoop(screen, program) {
@@ -27,7 +27,7 @@ function gameLoop(screen, program) {
   });
   class ScriptLayer extends BaseSceneLayer {
     compose() {
-      result = program.next();
+      result = resumeScript(program);
     }
   }
   scene.addLayer(new ScriptLayer('BrightScript'));
@@ -53,7 +53,7 @@ export async function start(app) {
   const { main } = app.bind(R);
   if (!main) throw Error('Missing Main in source scripts');
   const program = main(R.fromData(args));
-  let current = program.next();
+  let current = resumeScript(program);
   if (current.value instanceof WebRoScreen) current.value.SwapBuffers();
   let tick, screen;
   while (!current.done) {
@@ -65,7 +65,7 @@ export async function start(app) {
       }
       current = tick(now);
     } else {
-      current = program.next();
+      current = resumeScript(program);
       if (current.value instanceof WebRoScreen) current.value.SwapBuffers();
     }
   }

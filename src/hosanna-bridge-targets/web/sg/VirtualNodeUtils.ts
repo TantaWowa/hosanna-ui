@@ -16,6 +16,7 @@ export const SGComponentHierarchy: Record<string, string> = {
    */
   'arraygrid': 'Group',
   'gridpanel': 'Panel',
+  'listpanel': 'Panel',
   'labellist': 'ArrayGrid',
   'layoutgroup': 'Group',
   'markupgrid': 'ArrayGrid',
@@ -86,6 +87,7 @@ export const SGComponentHierarchy: Record<string, string> = {
   'overhangpanelsetscene': 'Scene',
   'targetgroup': 'Group',
   'targetlist': 'TargetGroup',
+  'targetset': 'Node',
 
   /**
    * Miscellaneous components.
