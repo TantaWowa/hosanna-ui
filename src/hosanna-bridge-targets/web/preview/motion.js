@@ -1,3 +1,4 @@
+import { inOutExpo } from '../sg/sceneGraphMotion';
 import { WebSGNode } from '../sg/WebSGNode';
 
 // These nodes participate in the SG tree, but have no visual backing.
@@ -42,11 +43,20 @@ function interpolator(node, root) {
 function timeline(node, root) {
   const children = Array.from({ length: node.getchildcount() }, (_, i) => node.getchild(i));
   if (node.issubtype('animation')) {
-    if (node.easefunction !== 'linear') throw Error('Unsupported easeFunction ' + node.easefunction);
+    const ease = node.easefunction.toLowerCase();
+    if (ease !== 'linear' && ease !== 'inoutexpo') throw Error('Unsupported easeFunction ' + node.easefunction);
     const tracks = children.map(child => interpolator(child, root));
     const duration = node.duration * 1000;
     if (!(duration > 0)) throw Error('Expected positive animation duration');
-    return { duration, draw: time => tracks.forEach(track => track(time / duration)) };
+    return {
+      duration,
+      draw(time) {
+        // Ease once across the complete animation, before locating the surrounding keys.
+        const progress = time / duration;
+        const fraction = ease === 'linear' ? progress : inOutExpo(progress);
+        for (const track of tracks) track(fraction);
+      },
+    };
   }
   // A late frame can cross multiple sequence boundaries. Apply each
   // missed endpoint once, in order, before drawing the active segment.
@@ -71,6 +81,7 @@ function timeline(node, root) {
 
 export function motionClock() {
   const running = new Map();
+  const paused = new Map();
   let frame;
   function tick(now) {
     frame = undefined;
@@ -119,12 +130,23 @@ export function motionClock() {
     Object.assign(node, { duration: 0, repeat: false, easefunction: 'linear', state: 'stopped' });
     Object.defineProperty(node, 'control', {
       set(command) {
+        if (command === 'pause' && node.issubtype('animation')) {
+          const task = running.get(node);
+          if (!task) return;
+          running.delete(node);
+          paused.set(node, task);
+          node.state = 'paused';
+          return;
+        }
         if (command === 'stop') {
+          paused.delete(node);
           running.delete(node);
           node.state = 'stopped';
           return;
         }
-        if (command !== 'start') throw Error('Unsupported control ' + command);
+        const resume = command === 'resume' && node.issubtype('animation');
+        if (command !== 'start' && !resume) throw Error('Unsupported control ' + command);
+        const suspended = resume ? paused.get(node) : undefined;
         const track = node.issubtype('timer')
           ? {
               duration: node.duration * 1000,
@@ -132,9 +154,12 @@ export function motionClock() {
                 node.fire = true;
               },
             }
-          : timeline(node, root);
+          : (suspended ?? timeline(node, root));
         if (!(track.duration > 0)) throw Error('Expected positive duration');
-        running.set(node, { ...track, start: performance.now(), previous: -1 });
+        paused.delete(node);
+        // Resume at the last presented position. Time spent paused must not skip keys.
+        const previous = suspended?.previous ?? -1;
+        running.set(node, { ...track, start: performance.now() - Math.max(0, previous), previous });
         node.state = 'running';
         schedule();
       },
@@ -144,6 +169,7 @@ export function motionClock() {
     bind,
     close() {
       running.clear();
+      paused.clear();
       if (frame !== undefined) cancelAnimationFrame(frame);
       frame = undefined;
     },

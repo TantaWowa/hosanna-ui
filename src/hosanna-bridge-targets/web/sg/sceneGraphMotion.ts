@@ -1,5 +1,5 @@
 /*!
- * Easing curves adapted from src/extensions/scenegraph/SGTransition.ts in
+ * Easing curves adapted from SGTransition.ts and SGUtil.ts under src/extensions/scenegraph in
  * https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158
  *
  * MIT License
@@ -33,4 +33,11 @@ export function panelSlide(progress: number): number {
 
 export function listFocus(progress: number): number {
   return 1 - Math.pow(1 - Math.min(1, Math.max(0, progress)), 3);
+}
+
+export function inOutExpo(progress: number): number {
+  if (progress <= 0) return 0;
+  if (progress >= 1) return 1;
+  const distance = 0.5 * 2 ** (-20 * Math.abs(progress - 0.5));
+  return progress < 0.5 ? distance : 1 - distance;
 }

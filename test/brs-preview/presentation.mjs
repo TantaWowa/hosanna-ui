@@ -164,6 +164,62 @@ export async function checkPresentation(sceneCheck) {
   );
 
   await sceneCheck(
+    'exponential-mask',
+    `<MaskGroup id="mask" maskOffset="[-300,0]"/>
+    <Animation id="sweep" duration="3" repeat="true" easeFunction="inOutExpo">
+      <Vector2DFieldInterpolator fieldToInterp="mask.maskOffset" key="[0,0.3,0.7,1]"
+        keyValue="[[-300,0],[300,0],[300,0],[-300,0]]"/>
+    </Animation>
+    <Label id="offset"/>`,
+    `sub init()
+      m.sweep = m.top.findNode("sweep")
+      m.sweep.observeField("state", "changed")
+      m.top.findNode("mask").observeField("maskOffset", "moved")
+      m.top.setFocus(true)
+      m.sweep.control = "start"
+    end sub
+    sub changed(event)
+      print "state-" + event.getData()
+    end sub
+    sub moved(event)
+      m.top.findNode("offset").text = event.getData()[0].toStr()
+    end sub
+    function onKeyEvent(key, press)
+      if not press then return false
+      if key = "right" then m.sweep.control = "pause"
+      if key = "left" then m.sweep.control = "resume"
+      if key = "OK" then m.sweep.control = "stop"
+      return false
+    end function`,
+    async (page, logs) => {
+      const offset = page.locator('#offset');
+      await offset.waitFor({ state: 'attached' });
+      async function advance(ms, x) {
+        await page.clock.fastForward(ms);
+        assert.equal(Number(await offset.textContent()), x);
+      }
+      // At 40% elapsed, the eased fraction is 1/8 of the whole timeline.
+      await advance(1200, -50);
+      await page.keyboard.press('ArrowRight');
+      await advance(1000, -50);
+      await page.keyboard.press('ArrowLeft');
+      await advance(150, 200);
+      await advance(150, 300);
+      await advance(150, 200);
+      await advance(150, -50);
+      await advance(1200, -300);
+      await advance(1200, -50);
+      await page.keyboard.press('Enter');
+      await advance(300, -50);
+      assert.deepEqual(
+        logs.filter(line => line.startsWith('state-')),
+        ['state-running', 'state-paused', 'state-running', 'state-stopped']
+      );
+    },
+    { controlClock: true }
+  );
+
+  await sceneCheck(
     'panel-navigation',
     `<Overhang id="header" title="Library" clockText="5:30 pm" showOptions="true" optionsAvailable="true"/>
     <PanelSet id="panels" slideDuration="0">
