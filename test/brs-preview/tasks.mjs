@@ -80,7 +80,7 @@ export async function checkTasks(check, sceneCheck) {
               m.port = createObject("roMessagePort")
               m.top.observeFieldScoped("request",m.port)
               m.list = [m.global]
-              m.cache = { nested: m.list }
+              m.cache = { nested: m.list, values: [7&, 2.0, 4.0#] }
               m.cache.self = m.cache
               m.count = 0
             end sub
@@ -95,6 +95,9 @@ export async function checkTasks(check, sceneCheck) {
               if GetGlobalAA().count <> 1 then throw "wrong run scope"
               if not m.cache.self.nested[0].isSameNode(m.global) then throw "lost node"
               if m.cache.nested.count() <> 2 then throw "lost alias"
+              values = m.cache.self.values
+              if type(values[0]) <> "LongInteger" or type(values[1],3) <> "Float" or type(values[2],3) <> "Double" then throw "lost numeric types"
+              values[0] = 2
             end sub
             sub work()
               n = m.top.runNo

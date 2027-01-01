@@ -1,4 +1,5 @@
 import { aa, ro, type } from './values.js';
+import { copyTypes, memberType, setType, sgMembers, typeName } from './valueTypes.js';
 
 // SceneGraph copies containers at the field boundary but keeps references
 // to nodes inside them. BrightScript associative arrays have no prototype.
@@ -11,6 +12,7 @@ export function copyField(value, seen) {
   if (seen.has(value)) return seen.get(value);
   const result = array ? new Array(value.length) : aa();
   seen.set(value, result);
+  copyTypes(value, result);
   for (const key of Object.keys(value)) {
     const item = value[key];
     // Roku OS 15.3, node-container-copy S11: unsupported handles drop
@@ -71,7 +73,28 @@ export function defaultValue(kind) {
   }
 }
 
-export function inferredType(value) {
+// A whole coordinate is still an roFloat, even for Type(member, 3).
+// Apply this to defaults and bridge-backed values as well as declarations.
+export function fieldMembers(kind, value) {
+  if (!value || typeof value !== 'object') return value;
+  if (kind === 'vector2d' || kind === 'rect2d') {
+    for (const key of Object.keys(value)) setType(value, key, 'roFloat');
+  } else if (Object.hasOwn(elements, kind)) {
+    const element = elements[kind];
+    for (let i = 0; i < value.length; i++) {
+      if (boxed[element]) setType(value, i, boxed[element]);
+      else if (element !== 'node') fieldMembers(element, value[i]);
+    }
+  }
+  return value;
+}
+
+export function inferredType(value, tag) {
+  if (typeof value === 'number') {
+    const name = typeName(tag, 3);
+    if (name === 'Float' || name === 'roFloat') return 'float';
+    if (name === 'Double' || name === 'LongInteger') return name.toLowerCase();
+  }
   switch (type(value)) {
     case 'roSGNode':
       return 'node';
@@ -117,7 +140,8 @@ function asColor(value) {
   return Number.isNaN(number) ? rejected : number | 0;
 }
 
-export function convertField(kind, value, subtype) {
+export function convertField(kind, value, subtype, tag) {
+  if (tag === 'LongInteger' && (kind === 'time' || kind === 'color')) return rejected;
   if (!kind) return value;
   if (value === undefined) {
     if (['uri', 'vector2d', 'rect2d', 'vector2darray', 'rect2darray'].includes(kind)) return rejected;
@@ -151,7 +175,8 @@ export function convertField(kind, value, subtype) {
         return Math.fround(number);
       case 'time': {
         const max = 2 ** 64 / 1000;
-        if (Number.isInteger(value) && value < 0) return max + value;
+        if (Number.isInteger(value) && value < 0 && !['Float', 'roFloat', 'Double'].includes(typeName(tag, 3)))
+          return max + value;
         return Math.min(max, Math.max(0, number));
       }
       default:
@@ -173,8 +198,8 @@ export function convertField(kind, value, subtype) {
       value = [kind === 'array' && /^(?:true|false)/i.test(value) ? !!number : number];
     }
   }
-  if (kind === 'assocarray') return type(value) === 'roAssociativeArray' ? copyField(value) : rejected;
-  if (kind === 'array') return Array.isArray(value) ? copyField(value) : rejected;
+  if (kind === 'assocarray') return type(value) === 'roAssociativeArray' ? sgMembers(copyField(value)) : rejected;
+  if (kind === 'array') return Array.isArray(value) ? sgMembers(copyField(value)) : rejected;
   if (kind === 'vector2d' || kind === 'rect2d') {
     if (kind === 'rect2d' && type(value) === 'roAssociativeArray')
       value = [value.x, value.y, value.width, value.height];
@@ -188,7 +213,9 @@ export function convertField(kind, value, subtype) {
   const singleRect =
     kind === 'rect2darray' && Array.isArray(value) && value.length === 4 && value.every(Number.isFinite);
   const array = Array.isArray(value) && !singleRect ? value : [value];
-  const converted = Array.from(array, item => convertField(elements[kind], item, subtype));
+  const converted = Array.from(array, (item, i) =>
+    convertField(elements[kind], item, subtype, array === value ? memberType(array, i, item) : tag)
+  );
   return converted.includes(rejected) ? rejected : converted;
 }
 

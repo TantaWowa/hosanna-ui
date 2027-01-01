@@ -50,7 +50,12 @@ export async function previewFiles(input: string, resources?: string) {
   const scripts = Object.entries(files)
     .filter(([path]) => /^source\/.*\.brs$/i.test(path))
     .map(([path, data]) => ({ path, source: strFromU8(data) }));
-  const compiler = new PreviewCompiler(files.manifest && strFromU8(files.manifest));
+  // SceneGraph fields and component interfaces carry numeric type metadata.
+  // Plain roScreen scripts need only direct JS values in their frame loops.
+  const sceneGraph =
+    Object.keys(files).some(path => /^components\/.*\.xml$/i.test(path)) ||
+    scripts.some(script => /\broSG(Node|Screen)\b/i.test(script.source));
+  const compiler = new PreviewCompiler(files.manifest && strFromU8(files.manifest), sceneGraph);
   const program = compiler.bind(scripts);
   const components = compileComponents(files, compiler);
   const { assets, libraries } = previewAssets(files, resources);

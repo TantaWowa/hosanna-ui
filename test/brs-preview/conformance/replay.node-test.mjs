@@ -32,6 +32,19 @@ test('compares observer order and values, retaining the first difference includi
   assert.equal(traceResult(focus, expected, undefined).status, 'missing');
 });
 
+test('float reads allow interleaving but catch missing, duplicate, mistyped and reordered deliveries', () => {
+  const id = 'float-field-read-paths-probe';
+  const [a, b, c, d] = ['fn.getData|a', 'port.getData|a', 'task.direct|a', 'task.direct|b'].map(
+    path => 'PROBE|' + path + '|roFloat'
+  );
+  const compare = rows => traceResult(id, [a, b, c, d], ['PROBE|start', ...rows, 'PROBE|done']);
+  assert.equal(compare([a, c, d, b]).status, 'pass');
+  assert.equal(compare([a, b, c]).status, 'mismatch');
+  assert.equal(compare([a, a, b, c, d]).status, 'mismatch');
+  assert.equal(compare([a, b, c, d.replace('roFloat', 'Integer')]).matching, 3);
+  assert.equal(compare([a, b, d, c]).status, 'mismatch');
+});
+
 test('restricts exclusions to the selected page and observer and subtype boot metadata', () => {
   const page = ['PROBE|page| 1', 'PROBE|widths|x', 'PROBE|page| 2'];
   const result = traceResult(text, page, ['PROBE|page|1']);

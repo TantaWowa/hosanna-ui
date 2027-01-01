@@ -29,7 +29,8 @@ import { WebSGEntry } from './entry';
 import { WebPreviewDialog } from './dialog';
 import { WebSGTextEditBox } from '../sg/WebSGTextEditBox';
 import { rectMethods, layout } from './geometry.js';
-import { aa, callType, fieldType, returnedArrays, returnType, ro, type as valueType } from './values.js';
+import { aa, invoke, ro, type as valueType } from './values.js';
+import { callResult, callType, fieldType } from './valueTypes.js';
 import { baseView, nodeType } from './nodeTypes.js';
 import { nodeObservers, observerLifetime } from './nodeObservers.js';
 import { nodeChildren } from './nodeChildren.js';
@@ -350,13 +351,13 @@ export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, fo
       isinfocuschain: () => focus.contains(state),
       callfunc(key, ...args) {
         if (!component?.methods.includes(key.toLowerCase())) return;
-        const value = call(key, ...args);
-        if (Array.isArray(value)) returnedArrays.add(value);
-        return value;
+        return call(key, ...args);
       },
-      [callType](key, value) {
+      [callType]([key], ...args) {
         const name = key.toLowerCase();
-        if (component?.methods.includes(name)) return returnType(value, component.functions[name]?.numericType);
+        if (lifetime.closed || state.disposed || !component?.methods.includes(name) || !component.functions[name])
+          return [undefined];
+        return callResult(finish(invoke(component.functions[name], scope, ...args), key));
       },
     });
     const top = nodeFields(state, target, node, (key, value, notify) => {
@@ -550,7 +551,8 @@ export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, fo
       });
     }
     if (base === 'componentlibrary') loaders.bind(state);
-    if (view instanceof WebSGPoster) bindPoster(state, bytes, bitmap, cleanup);
+    if (view instanceof WebSGPoster)
+      bindPoster(state, bytes, bitmap, cleanup, resolution.height / HOSANNA_DEFAULT_DESIGN_HEIGHT);
     if (view instanceof WebSGBusySpinner) {
       target.poster = node('Poster', {}, state);
       view.setPoster(nodes.get(target.poster).view);

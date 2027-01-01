@@ -26,7 +26,7 @@ export function compileLibraries(assets: Unzipped) {
       const manifest = files.manifest && strFromU8(files.manifest);
       const namespace = manifest && /^sg_component_libs_provided=([^\r\n]+)/im.exec(manifest)?.[1].trim();
       if (!namespace || /[:,\s]/.test(namespace)) throw Error('Expected sg_component_libs_provided in manifest');
-      const compiler = new PreviewCompiler(manifest);
+      const compiler = new PreviewCompiler(manifest, true);
       const components = compileComponents(files, compiler, namespace);
       if (!components.count) throw Error('Expected XML components under components/');
       // Two local URIs can supply the same package. Share the compiled

@@ -1,44 +1,28 @@
 import { componentType, invokeComponent, taskSliceExpired } from './draw.js';
+import {
+  boxType,
+  callType,
+  declaredType,
+  eventType,
+  fieldType,
+  memberType,
+  memberTypes,
+  numberString,
+  numericType,
+  primitiveType,
+  setType,
+  storedType,
+  typeName,
+} from './valueTypes.js';
 const sensitive = new WeakSet(),
   names = new WeakMap();
 export const ro = Symbol('component');
-export const fieldType = Symbol('SG field type');
-export const callType = Symbol('SG callFunc return type');
-export const returnedArrays = new WeakSet();
-const callTypes = {
-  Integer: 'roInt',
-  Boolean: 'roBoolean',
-  String: 'roString',
-  Float: 'roFloat',
-  Invalid: 'roInvalid',
-};
-const legacyTypes = { roFloat: 'Float', roBoolean: 'Boolean', roInvalid: 'Invalid' };
-
-export function returnType(value, numeric) {
-  if (typeof value === 'number') {
-    if (numeric === 'float') return 'roFloat';
-    if (numeric === 'longinteger') return 'LongInteger';
-    if (numeric === 'double') return 'Double';
-  }
-  return callTypes[type(value)];
-}
 export function type(x) {
   if (x == null) return 'Invalid';
   if (componentType(x)) return componentType(x);
   if (x[ro]) return x[ro];
   if (Array.isArray(x)) return 'roArray';
-  switch (typeof x) {
-    case 'number':
-      return Number.isInteger(x) ? 'Integer' : 'Float';
-    case 'string':
-      return 'String';
-    case 'boolean':
-      return 'Boolean';
-    case 'function':
-      return 'Function';
-    default:
-      return 'roAssociativeArray';
-  }
+  return primitiveType(x) ?? (typeof x === 'function' ? 'Function' : 'roAssociativeArray');
 }
 export const aa = o => Object.assign(Object.create(null), o);
 const isList = Array.isArray;
@@ -49,7 +33,7 @@ function norm(o, k) {
 function get(o, k) {
   return o[norm(o, k)];
 }
-function set(o, k, v) {
+function set(o, k, v, tag) {
   const n = norm(o, k);
   if (typeof n === 'number' && o[ro] === 'roByteArray') {
     // An indexed write grows a byte buffer with zeroes. Ordinary arrays keep holes.
@@ -63,6 +47,10 @@ function set(o, k, v) {
     names.get(o).set(n, k);
   }
   if (n === '__proto__') throw Error('Invalid property');
+  if (tag && o[ro] === 'roSGNode') return o.setfield(n, v, tag);
+  // Indexed writes retain the source type. AA members, array literals
+  // and push() box their inputs, including a Double stored as roFloat.
+  if (tag || memberTypes(o)) setType(o, n, isList(o) ? tag : v === undefined ? undefined : storedType(tag));
   o[n] = v;
 }
 function fromData(x) {
@@ -105,7 +93,11 @@ function method(o, key, ...args) {
     case 'keys':
       return keys(o);
     case 'items':
-      return keys(o).map(key => aa({ key, value: get(o, key) }));
+      return keys(o).map(key => {
+        const item = aa({ key, value: get(o, key) });
+        setType(item, 'value', memberType(o, norm(o, key), item.value));
+        return item;
+      });
     case 'doesexist':
       return Object.hasOwn(o, norm(o, a));
     case 'lookupci':
@@ -123,11 +115,14 @@ function method(o, key, ...args) {
       else {
         const k = norm(o, a);
         names.get(o)?.delete(k);
+        setType(o, k, undefined);
         return delete o[k];
       }
     case 'clear':
       if (isList(o)) o.length = 0;
       else {
+        const tags = memberTypes(o);
+        if (tags) for (const k in tags) delete tags[k];
         for (const k in o) delete o[k];
         names.delete(o);
       }
@@ -136,7 +131,10 @@ function method(o, key, ...args) {
       if (isList(o)) {
         for (const val of a) o.push(val);
       } else {
-        for (const k of keys(a)) set(o, k, get(a, k));
+        for (const k of keys(a)) {
+          const value = get(a, k);
+          set(o, k, value, memberType(a, norm(a, k), value));
+        }
       }
       return;
     case 'sort':
@@ -223,18 +221,61 @@ export function runtime(createobject, readasciifile, matchfiles) {
     aa,
     type,
     box: value => value,
-    *readCall(owner, name, ...args) {
-      const value = yield* this.result(method(owner, 'callfunc', name, ...args));
-      return [value, owner[callType]?.(name, value)];
+    numericType,
+    declaredType,
+    invoke,
+    readMethod,
+    frame: value => (value instanceof Frame ? value : undefined),
+    finish(frame, declared, value, tag) {
+      if (frame) frame.result = declaredType(declared, value, tag);
+      return convertNumber(declared, value);
     },
+    convertNumber,
     readField(owner, key) {
       const name = norm(owner, key);
       const value = owner[name];
-      return [value, returnedArrays.has(owner) ? returnType(value) : owner[fieldType]?.(name, value)];
+      return [value, memberType(owner, name, value)];
+    },
+    typedPair(fn, [value, tag], version) {
+      return this.typed(fn, value, tag, version);
     },
     typed(fn, value, tag, version) {
       if (fn !== type || !tag) return version === undefined ? fn(value) : fn(value, version);
-      return version === 3 ? (legacyTypes[tag] ?? tag) : tag;
+      return typeName(tag, version);
+    },
+    array(...items) {
+      const values = items.map(item => item[0]);
+      items.forEach(([, tag], i) => setType(values, i, storedType(tag)));
+      return values;
+    },
+    record(entries) {
+      const result = aa();
+      for (const [key, [value, tag]] of Object.entries(entries)) {
+        result[key] = value;
+        // An invalid literal is stored as an object. Assigning a returned
+        // roInvalid to an AA member instead clears its boxed type.
+        if (value !== undefined || !tag) setType(result, key, storedType(tag ?? primitiveType(value)));
+      }
+      return result;
+    },
+    *entries(owner) {
+      if (isList(owner)) {
+        for (let i = 0; i < owner.length; i++) yield this.readField(owner, i);
+      } else for (const key of keys(owner)) yield [key];
+    },
+    printValues(...items) {
+      console.log(
+        items
+          .map(([value, tag]) => {
+            if (value === undefined) return 'invalid';
+            if (typeof value === 'number') {
+              const padding = ['Float', 'Double', 'roFloat'].includes(typeName(tag, 3)) ? ' ' : '';
+              return (value >= 0 ? ' ' : '') + numberString(value, tag) + padding;
+            }
+            return typeof value === 'object' ? '<Component: ' + type(value) + '>' : value;
+          })
+          .join('')
+      );
     },
     get,
     set,
@@ -310,8 +351,114 @@ export function runtime(createobject, readasciifile, matchfiles) {
         return undefined;
       }
     },
-    formatjson: x => JSON.stringify(x),
+    formatjson: x =>
+      JSON.stringify(x, (_, value) => {
+        if (value === undefined) return null;
+        if (type(value) !== 'roAssociativeArray') return value;
+        return Object.fromEntries(keys(value).map(key => [key, get(value, key)]));
+      }),
     deletefile: () => false,
     copyfile: () => false,
   };
+}
+
+function convertNumber(declared, value) {
+  if (typeof value !== 'number') return value;
+  if (declared === 'integer' || declared === 'longinteger') return Math.trunc(value) || 0;
+  if (declared === 'float') return Math.fround(value);
+  return value;
+}
+
+// One frame per script invocation. Each suspended or nested call owns its
+// result and argument tags. Native JS methods only receive the raw values.
+class Frame {
+  constructor(args) {
+    this.args = args;
+  }
+}
+export function* invoke(fn, receiver, ...pairs) {
+  const args = pairs.map(pair => pair[0]);
+  if (fn?.brs) {
+    const frame = new Frame(pairs);
+    args.length = fn.length;
+    const value = yield* fn.apply(receiver, [...args, frame]);
+    return [value, frame.result];
+  }
+  const value = yield* this.result(fn.apply(receiver, args));
+  if (fn === this.box) return [value, boxType(value, pairs[0][1])];
+  if (fn === this.getinterface && value !== undefined) return [value, args[1]];
+  return [value];
+}
+
+function* readMethod([owner, tag], key, ...pairs) {
+  const name = norm(owner, key);
+  if (name === 'callfunc' && owner[callType]) return owner[callType](...pairs);
+  if (Object.hasOwn(owner, name) && owner[name]?.brs) return yield* this.invoke(owner[name], owner, ...pairs);
+  if (name === 'tostr' && !pairs.length && typeof owner === 'number') return [numberString(owner, tag)];
+  const args = pairs.map(pair => pair[0]);
+  if (name === 'setfield' && owner[ro] === 'roSGNode') args[2] = pairs[1]?.[1];
+  if (name === 'addreplace' && !Object.hasOwn(owner, name)) return [this.set(owner, ...args, pairs[1]?.[1])];
+  if (isList(owner) && !owner[ro]) {
+    const tags = memberTypes(owner);
+    const size = owner.length;
+    if (tags) tags.length = size;
+    switch (name) {
+      case 'push':
+        pairs.forEach(([, kind], i) => setType(owner, size + i, storedType(kind)));
+        break;
+      case 'unshift':
+        tags?.unshift(...pairs.map(() => undefined));
+        pairs.forEach(([, kind], i) => setType(owner, i, storedType(kind)));
+        break;
+      case 'insertat':
+        tags?.splice(args[0], 0, undefined);
+        setType(owner, args[0], storedType(pairs[1]?.[1]));
+        break;
+      case 'append':
+        memberTypes(args[0])?.forEach((kind, i) => setType(owner, size + i, kind));
+        break;
+      case 'delete':
+        if (args[0] >= 0) tags?.splice(args[0], 1);
+        break;
+      case 'clear':
+        if (tags) tags.length = 0;
+        break;
+      case 'reverse':
+        tags?.reverse();
+        break;
+      case 'sort':
+      case 'sortby':
+        if (tags) {
+          const ordered = owner.map((v, i) => [v, tags[i]]);
+          ordered.sort(([a], [b]) =>
+            name === 'sort' ? compare(a, b, args[0]) : compare(get(a, args[0]), get(b, args[0]), args[1])
+          );
+          ordered.forEach(([value, kind], i) => {
+            owner[i] = value;
+            tags[i] = kind;
+          });
+          return [owner];
+        }
+        break;
+      case 'slice': {
+        const value = owner.slice(...args);
+        tags?.slice(...args).forEach((kind, i) => setType(value, i, kind));
+        return [value];
+      }
+      case 'pop':
+      case 'shift':
+      case 'peek': {
+        const index = name === 'shift' ? 0 : size - 1;
+        const kind = memberType(owner, index, owner[index]);
+        if (name !== 'peek') tags?.[name]();
+        return [this.method(owner, name), kind];
+      }
+    }
+  }
+  const result = yield* this.result(this.method(owner, name, ...args));
+  if (name === 'getfield' && owner[fieldType]) return [result, owner[fieldType](norm(owner, args[0]), result)];
+  if (name === 'getdata') return [result, owner[eventType]];
+  if (name === 'lookup') return [result, memberType(owner, norm(owner, args[0]), result)];
+  if (name === 'getfloat' || name === 'tofloat') return [result, 'Float'];
+  return [result];
 }

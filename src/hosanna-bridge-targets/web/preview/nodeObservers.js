@@ -1,6 +1,7 @@
 import { WebRoMessagePort } from './draw.js';
 import { aa, ro } from './values.js';
 import { copyField } from './nodeValues.js';
+import { eventType, fieldType, typeName } from './valueTypes.js';
 
 // Weak keys let a detached node and its observers be collected together.
 // Closing a screen discards even subscriptions to nodes retained by Main.
@@ -22,6 +23,7 @@ export function observerLifetime() {
 function nodeEvent(field, data, id, node, info) {
   return aa({
     [ro]: 'roSGNodeEvent',
+    [eventType]: typeName(node[fieldType](field.toLowerCase(), data)),
     getdata: () => copyField(data),
     getfield: () => field,
     getnode: () => id,
@@ -48,7 +50,9 @@ export function nodeObservers(state, current, lifetime) {
     group.active = true;
     try {
       // Freeze additions, check removals immediately before each call.
-      const data = copyField(event.getData());
+      // Bridge events copy arrays. Reapply the declaration to that snapshot,
+      // never reread a field that could have changed before the port is drained.
+      const data = state.fields.copyValue(key, event.getData());
       for (const entry of [...group.subscriptions]) {
         if (lifetime.closed || !group.subscriptions.has(entry)) continue;
         const details = entry.info && state.top.getfields(entry.info);
