@@ -21,7 +21,7 @@ export function isDebugFile(path: string, sources?: ReadonlySet<string>, workspa
 // Source map links can expose a local path or inline map. Leave the originals
 // available for composition and remove only the final generated comment from
 // built channels. Latin-1 makes the match index a byte offset even after UTF-8.
-function deviceSource(bytes: Uint8Array) {
+function deviceSource(bytes: Unzipped[string]) {
   const buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const link = /(?:\r\n?|\n)[ \t]*(?:'|<!--)(?:\/\/)?[#@][ \t]*sourceMappingURL=[^<\r\n]+[\r\n]*$/i.exec(
     buffer.toString('latin1')
