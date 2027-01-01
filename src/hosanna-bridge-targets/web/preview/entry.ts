@@ -1,125 +1,367 @@
 import './controls.css';
+import './entry.css';
+import { getWebDesignHeightFromGlobalAa } from '../lib/web-design-resolution';
 import { WebSGGroup } from '../sg/WebSGGroup';
-import {
-  buildEmulatedKeyboardDom,
-  EmulatedKeyboardViewHandle,
-  resolveEmulatedKeyChar,
-} from '../keyboard-emulation/EmulatedKeyboardView';
-import { TvKeyboardFocusController } from '../keyboard-emulation/TvKeyboardFocusController';
-import { ROKU_LAYOUT } from '../keyboard-emulation/layouts/roku';
-import { EmulatedKeyDef, EmulatedKeyboardLayout, keys } from '../keyboard-emulation/keyboard-layout-types';
+import { entryRows, entrySize, type EntryKind, type Page } from './entryLayout';
 
-const pinLayout: EmulatedKeyboardLayout = {
-  ...ROKU_LAYOUT,
-  pages: [
-    {
-      id: 'digits',
-      rows: [
-        keys('1 2 3'),
-        keys('4 5 6'),
-        keys('7 8 9'),
-        [...keys('0'), { action: 'backspace', label: '⌫', styleClass: 'hsk-key-fn' }],
-      ],
-    },
-  ],
-};
+const scale = () => getWebDesignHeightFromGlobalAa() / 720;
+const color = (rgba: number) => '#' + (rgba >>> 0).toString(16).padStart(8, '0');
+
+interface EditFields {
+  text: string;
+  hinttext: string;
+  hinttextcolor: number;
+  textcolor: number;
+  width: number;
+  height: number;
+  securemode: boolean;
+  active: boolean;
+  maxtextlength: number;
+  cursorposition: number;
+  clearondownkey: boolean;
+}
+
+// A native SG TextEditBox displays a buffer. Focus by itself neither opens
+// an editor nor invites the browser to autofill the field.
+export class WebPreviewTextEditBox extends WebSGGroup {
+  private fields?: EditFields;
+  private readonly display = document.createElement('div');
+  private readonly before = document.createElement('span');
+  private readonly after = document.createElement('span');
+  private compact = false;
+  private defaultWidth = 370 * scale();
+
+  // The compact edit box has a centered vertical anchor in SG coordinates.
+  // Its parent still paints the strip flush with the top of the keyboard.
+  attach(compact: boolean, host: HTMLDivElement) {
+    this.compact = compact;
+    const fhd = scale() === 1.5;
+    if (compact) {
+      host.style.transform = 'translate(' + this.toCssPx(10 * scale()) + 'px, 0)';
+    } else {
+      this.defaultWidth = fhd ? 1372 : 912;
+      this.translation = [fhd ? 22 : 15, 0];
+    }
+    this.refresh();
+    host.append(this.div!);
+  }
+
+  bind(fields: EditFields) {
+    this.focusable = false;
+    Object.assign(fields, {
+      text: '',
+      hinttext: '',
+      securemode: false,
+      active: false,
+      clearondownkey: true,
+      maxtextlength: 15,
+      cursorposition: 0,
+      hinttextcolor: -1,
+      textcolor: -1,
+      backgrounduri: '',
+      width: -1,
+      height: -1,
+    });
+    this.fields = fields;
+    this.display.className = 'hs-entry-edit';
+    this.display.setAttribute('role', 'textbox');
+    this.display.setAttribute('aria-readonly', 'true');
+    this.display.style.setProperty('--unit', this.toCssPx(scale()) + 'px');
+    this.display.append(this.before, this.after);
+    this.div!.append(this.display);
+    this.refresh();
+  }
+
+  override localBoundingRect() {
+    return { x: 0, y: this.compact ? -this.height / 2 : 0, width: this.width, height: this.height };
+  }
+
+  handleKey(key: string) {
+    if (key !== 'down' || !this.fields?.clearondownkey) return false;
+    this.fields.cursorposition = 0;
+    this.fields.text = '';
+    return true;
+  }
+
+  refresh(field?: string) {
+    const f = this.fields;
+    if (!f) return;
+    if (!field || field === 'width' || field === 'height') {
+      this.width = f.width > 0 ? f.width : this.defaultWidth;
+      this.height = f.height > 0 ? f.height : 48 * scale();
+    }
+    if (field === 'textcolor') this.display.style.color = color(f.textcolor);
+    if (field === 'hinttextcolor')
+      this.display.style.setProperty('--hint', f.hinttextcolor === -1 ? '' : color(f.hinttextcolor));
+    if (field && !['text', 'hinttext', 'securemode', 'cursorposition', 'active', 'width'].includes(field)) return;
+    const text = f.securemode ? '•'.repeat(f.text.length) : f.text;
+    this.display.setAttribute('aria-placeholder', f.hinttext);
+    this.display.toggleAttribute('data-empty', !text);
+    this.before.toggleAttribute('data-caret', f.active);
+    const index = Math.max(0, Math.min(text.length, f.cursorposition));
+    this.before.textContent = text.slice(0, index);
+    this.after.textContent = text.slice(index);
+    if (f.active) {
+      const start = this.before.offsetWidth;
+      const width = this.display.clientWidth - 48 * this.toCssPx(scale());
+      this.display.scrollLeft = Math.max(0, Math.min(this.display.scrollLeft, start), start - width);
+    }
+  }
+}
 
 interface EntryFields {
   text: string;
+  texteditbox: EditFields;
   pin: string;
+  itemfocused: number;
   pinlength: number;
   securemode: boolean;
+  focusvisible: boolean;
+  keycolor: number;
+  focusedkeycolor: number;
+  showpindisplay: boolean;
   showtexteditbox: boolean;
 }
 
-// The script owns the value. Both remote and pointer input write through the
-// same node fields so the component that registered a field observer runs.
-export class WebSGEntry extends WebSGGroup {
-  private fields!: EntryFields;
-  private readonly display = document.createElement('div');
-  private grid!: EmulatedKeyboardViewHandle;
-  private cursor!: TvKeyboardFocusController;
+const legends: Record<string, string> = {
+  letters: 'ABC123',
+  symbols: '!?#$%&',
+  accents: 'åéåøØ¡',
+};
 
-  constructor(private readonly kind: string) {
+// Stock keyboards have discrete navigation rules. In particular, changing
+// rows keeps the column across the full keyboard's split cursor key.
+export class WebSGEntry extends WebSGGroup {
+  private fields?: EntryFields;
+  private readonly grid = document.createElement('div');
+  private readonly indicator = document.createElement('div');
+  private readonly display = document.createElement('div');
+  private rows: ReturnType<typeof entryRows> = [];
+  private buttons: HTMLButtonElement[][] = [];
+  private focused?: HTMLButtonElement;
+  private row = 0;
+  private col = 0;
+  private compactColumn = 0;
+  private page: Page = 'letters';
+  private shift = false;
+  private caps = false;
+
+  constructor(private readonly kind: EntryKind) {
     super();
   }
 
-  bind(fields: EntryFields) {
-    const digits = this.kind === 'pinpad';
-    const compact = this.kind === 'minikeyboard';
+  bind(fields: EntryFields, edit?: WebPreviewTextEditBox) {
+    const unit = scale();
+    this.width = entrySize(this.kind, unit === 1.5)[0];
+    this.grid.className = 'hs-entry-keys hs-' + this.kind;
+    this.grid.style.transform = 'scale(' + this.toCssPx(unit) + ')';
+    this.indicator.className = 'hs-entry-focus';
+    this.indicator.hidden = true;
+    if (edit) {
+      const compact = this.kind === 'minikeyboard';
+      Object.assign(fields, { text: '', showtexteditbox: true });
+      fields.texteditbox.maxtextlength = compact ? 25 : 75;
+      edit.attach(compact, this.display);
+    } else {
+      Object.assign(fields, {
+        pin: '',
+        pinlength: 4,
+        securemode: true,
+        showpindisplay: true,
+        itemfocused: 1,
+        focusvisible: true,
+      });
+      this.display.className = 'hs-entry-pin';
+      this.display.style.setProperty('--unit', this.toCssPx(unit) + 'px');
+      this.display.setAttribute('role', 'textbox');
+      this.display.setAttribute('aria-label', 'PIN');
+      this.display.setAttribute('aria-readonly', 'true');
+    }
     this.fields = fields;
-    Object.assign(fields, digits ? { pin: '', pinlength: 4, securemode: true } : { text: '', showtexteditbox: true });
-    this.width = digits ? 342 : compact ? 384 : 500;
-    this.height = digits ? 360 : compact ? 374 : 500;
-    const face = document.createElement('div');
-    face.className = 'hs-entry hsk-host-roku';
-    this.display.setAttribute('role', 'textbox');
-    this.display.setAttribute('aria-label', digits ? 'PIN' : 'Text');
-    if (digits) this.display.className = 'hs-digits';
-    const host = document.createElement('div');
-    host.className = 'hs-entry-keys';
-    host.style.fontSize = compact ? '13px' : '17px';
-    face.append(this.display, host);
-    this.div!.append(face);
-    this.grid = buildEmulatedKeyboardDom(host, {
-      layout: digits ? pinLayout : ROKU_LAYOUT,
-      onKey: key => this.select(key),
-    });
-    this.cursor = new TvKeyboardFocusController(() => this.grid.activePageKeys(), [], {
-      onSelectKey: key => this.select(key),
-      onSelectButton() {},
-      onExitTop: () => this.cursor.refresh(),
-    });
+    this.div!.append(this.display, this.grid);
     this.refresh();
+    this.drawKeys();
+  }
+
+  override localBoundingRect() {
+    return { x: 0, y: 0, width: this.width, height: this.height };
   }
 
   override setFocus(on: boolean) {
     const result = super.setFocus(on);
-    if (on) this.cursor.refresh();
-    else this.cursor.clearFocus();
+    const f = this.fields!;
+    if (f.texteditbox) f.texteditbox.active = on;
+    if (on && this.kind === 'pinpad') f.itemfocused = this.row * 3 + this.col;
+    this.drawFocus(on);
     return result;
   }
 
   handleKey(key: string) {
-    if (key === 'OK') this.cursor.select();
-    else if (key === 'left' || key === 'right' || key === 'up' || key === 'down') this.cursor.move(key);
-    else if (key === 'options' && this.kind !== 'pinpad') this.grid.setShiftState(!this.grid.shifted);
-    else return false;
+    if (key === 'OK') {
+      // MiniKeyboard briefly compresses the focus tile when a key is pressed.
+      if (this.kind === 'minikeyboard') this.indicator.animate({ scale: ['1', '0.94', '1'] }, 130);
+      this.select(this.rows[this.row][this.col].name);
+    } else if (key === 'options' && this.kind === 'keyboard') this.select('caps');
+    else {
+      const pin = this.kind === 'pinpad';
+      if (key === 'left' || key === 'right') {
+        if (!this.horizontal(key === 'left' ? -1 : 1)) return false;
+      } else if (key === 'up' || key === 'down') {
+        if (!this.vertical(this.row + (key === 'up' ? -1 : 1))) return false;
+      } else if (pin && (key === 'rewind' || key === 'fastforward')) {
+        if (!this.vertical(key === 'rewind' ? 0 : 3)) return false;
+      } else return false;
+      if (pin) this.fields!.itemfocused = this.row * 3 + this.col;
+      else this.drawFocus(true);
+    }
     return true;
   }
 
-  private select(key: EmulatedKeyDef) {
-    if (key.action === 'page' && key.targetPageId) {
-      this.cursor.clearFocus();
-      this.grid.setActivePage(key.targetPageId);
-      this.cursor.refresh();
-    } else if (key.action === 'shift') {
-      this.grid.setShiftState(!this.grid.shifted);
-    } else {
-      const field = this.kind === 'pinpad' ? 'pin' : 'text';
-      const value = this.fields[field];
-      if (key.action === 'backspace') this.fields[field] = value.slice(0, -1);
-      else if (field !== 'pin' || value.length < this.fields.pinlength) {
-        this.fields[field] = value + resolveEmulatedKeyChar(key, this.grid.shifted);
-      }
+  private horizontal(delta: number) {
+    const count = this.rows[this.row].length;
+    const next = this.col + delta;
+    if (this.kind !== 'keyboard' && (next < 0 || next >= count)) return false;
+    this.col = (next + count) % count;
+    if (this.kind === 'minikeyboard' && this.row === 6) this.compactColumn = [0, 2, 5][this.col];
+    return true;
+  }
+
+  private vertical(next: number) {
+    if (next === this.row || !this.rows[next]) return false;
+    if (this.kind === 'minikeyboard') {
+      // Each bottom action spans two columns. Down then Up returns to
+      // the exact original digit, including the odd-numbered columns.
+      if (next === 6) {
+        this.compactColumn = this.col;
+        this.col = Math.floor(this.col / 2);
+      } else if (this.row === 6) this.col = this.compactColumn;
+    } else if (this.kind === 'keyboard' && this.col > 0) {
+      this.col += this.rows[next].length - this.rows[this.row].length;
+    }
+    this.row = next;
+    return true;
+  }
+
+  private select(key: string) {
+    const f = this.fields!;
+    if (this.kind === 'pinpad') {
+      if (key === 'clear') f.pin = '';
+      else if (key === 'backspace') f.pin = f.pin.slice(0, -1);
+      else if (f.pin.length < f.pinlength) f.pin += key;
+      return;
+    }
+    if (key === 'shift') this.shift = !this.shift;
+    else if (key === 'caps') this.caps = !this.caps;
+    else if (key === 'letters' || key === 'symbols' || key === 'accents') this.page = key;
+    else {
+      this.edit(key);
+      if (!this.shift) return;
+      this.shift = false;
+    }
+    this.drawKeys();
+  }
+
+  private edit(key: string) {
+    const f = this.fields!;
+    const box = f.texteditbox;
+    const value = f.text;
+    const pos = Math.max(0, Math.min(value.length, box.cursorposition));
+    if (key === 'cursor-left' || key === 'cursor-right') {
+      box.cursorposition = Math.max(0, Math.min(value.length, pos + (key === 'cursor-left' ? -1 : 1)));
+      return;
+    }
+    if (key === 'clear') {
+      box.cursorposition = 0;
+      box.text = '';
+    } else if (key === 'backspace') {
+      if (pos === 0) return;
+      box.cursorposition = pos - 1;
+      box.text = value.slice(0, pos - 1) + value.slice(pos);
+    } else if (key !== ' ' && value.length < box.maxtextlength) {
+      // MiniKeyboard publishes cursor movement first. Full Keyboard
+      // publishes both text fields before moving the cursor on insertion.
+      if (this.kind === 'minikeyboard') box.cursorposition = pos + 1;
+      box.text = value.slice(0, pos) + (key === 'space' ? ' ' : key) + value.slice(pos);
+      if (this.kind === 'keyboard') box.cursorposition = pos + 1;
     }
   }
 
+  private drawKeys() {
+    this.rows = entryRows(this.kind, this.page, this.caps !== this.shift);
+    this.grid.replaceChildren(this.indicator);
+    this.buttons = this.rows.map((row, y) =>
+      row.map(({ name, left, width, focusLeft, focusWidth }) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.tabIndex = -1;
+        button.setAttribute('aria-label', name);
+        button.style.left = left + 'px';
+        button.style.top = (this.kind === 'pinpad' ? 1 + 55 * y : 56 * y) + 'px';
+        button.style.width = width + 'px';
+        const label = document.createElement('span');
+        if (name.length === 1) {
+          label.textContent = name;
+          // The label stays centered in the focus tile as the row advances.
+          if (this.kind === 'minikeyboard') label.style.left = focusLeft + focusWidth / 2 - (left + width / 2) + 'px';
+          if (this.kind !== 'pinpad' && /[0-9]/.test(name)) label.className = 'hs-key-digit';
+        } else {
+          label.className = 'hs-key-' + name;
+          label.textContent = legends[name] ?? '';
+          if (legends[name]) button.setAttribute('aria-pressed', String(name === this.page));
+          if (name === 'caps') button.setAttribute('aria-pressed', String(this.caps));
+        }
+        button.append(label);
+        button.onclick = () => this.select(name);
+        this.grid.append(button);
+        return button;
+      })
+    );
+    this.drawFocus(this.hasFocus());
+  }
+
+  private drawFocus(on: boolean) {
+    this.focused?.removeAttribute('data-focused');
+    const show = on && this.fields!.focusvisible !== false;
+    this.indicator.hidden = !show;
+    if (!show) return;
+    const { focusLeft, focusWidth } = this.rows[this.row][this.col];
+    this.focused = this.buttons[this.row][this.col];
+    this.focused.setAttribute('data-focused', '');
+    this.indicator.style.width = focusWidth + 'px';
+    const top = this.row * (this.kind === 'pinpad' ? 55 : 56);
+    this.indicator.style.transform = 'translate(' + focusLeft + 'px,' + top + 'px)';
+  }
+
   refresh(field?: string) {
-    if (!this.fields || (field && !['pin', 'pinlength', 'securemode', 'text', 'showtexteditbox'].includes(field)))
-      return;
-    const { pin, securemode, text, showtexteditbox } = this.fields;
-    if (this.kind === 'pinpad') {
-      const slots = Array.from({ length: this.fields.pinlength }, (_, i) => {
+    const f = this.fields;
+    if (!f) return;
+    if (!field || field === 'showtexteditbox' || field === 'showpindisplay') {
+      this.display.hidden = !(f.showtexteditbox ?? f.showpindisplay);
+      const offset = this.display.hidden ? 48 : 0;
+      this.height = entrySize(this.kind, scale() === 1.5)[1] - offset * scale();
+      this.grid.style.top = this.toCssPx((63 - offset) * scale()) + 'px';
+    }
+    if (field === 'text' && f.texteditbox && f.texteditbox.text !== f.text) {
+      if (this.kind === 'minikeyboard') f.texteditbox.cursorposition = f.text.length;
+      f.texteditbox.text = f.text;
+    }
+    if (field === 'keycolor') this.grid.style.setProperty('--key-color', color(f.keycolor));
+    if (field === 'focusedkeycolor')
+      this.grid.style.setProperty('--focus-color', f.focusedkeycolor === -1 ? '' : color(f.focusedkeycolor));
+    if (field === 'itemfocused' || field === 'focusvisible') {
+      if (field === 'itemfocused' && f.itemfocused >= 0 && f.itemfocused < 12) {
+        this.row = Math.floor(f.itemfocused / 3);
+        this.col = f.itemfocused % 3;
+      }
+      this.drawFocus(this.hasFocus());
+    }
+    if (this.kind === 'pinpad' && (!field || field === 'pin' || field === 'pinlength' || field === 'securemode')) {
+      const slots = Array.from({ length: Math.min(f.pinlength, this.width) }, (_, i) => {
         const slot = document.createElement('span');
-        slot.textContent = pin[i] ? (securemode ? '•' : pin[i]) : '';
+        slot.textContent = f.pin[i] ? (f.securemode ? '•' : f.pin[i]) : '';
         return slot;
       });
       this.display.replaceChildren(...slots);
-    } else {
-      this.display.hidden = !showtexteditbox;
-      this.display.textContent = text;
-      this.display.scrollLeft = this.display.scrollWidth;
     }
   }
 }
