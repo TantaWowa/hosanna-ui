@@ -153,6 +153,9 @@ async function edgeCapture(browser, modules, signal, input, folder, run) {
     await routeOffline(context, origin, engine ? responses : {}, run.requests);
     page = await context.newPage();
     page.setDefaultTimeout(6000);
+    // Edge can present a smaller initial surface (1272 × 636 for HD)
+    // until the first navigation. Establish the viewport before timing.
+    if (run.recordMotion) await page.goto('data:text/html,<body style="margin:0;background:white"></body>');
     if (!engine && input.fixture) await watchLookups(page, origin, paths, run);
     const initial = run.recordMotion && (await page.screenshot({ type: 'jpeg' }));
     const start = performance.now();
