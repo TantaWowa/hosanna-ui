@@ -235,3 +235,127 @@ check the process and lease before moving that directory aside. Use a fresh
 directory for a different build or deliberate recapture. Never publish
 raw reports, endpoint files, originals or unreviewed footage. Link only
 reviewed, privacy-checked stills and comparison video.
+
+## Score an existing replay
+
+Install `ffmpeg` and `ffprobe` on PATH. Use a private output directory and
+the full **capture** commit from the Edge sessions. The scoring checkout
+can be newer than the simulator under test. No device, browser, package
+installation or app launch takes place in this step.
+
+```sh
+suite=test/brs-preview/conformance
+head=$(node -p 'require(process.argv[1]).head' \
+  "$evidence/ExtendingCustomComponents-hd-original-hosanna/run.json")
+node "$suite/gallery-score.mjs" --out "$evidence" --head "$head" > "$out/measured.json"
+node --test "$suite/gallery-score.node-test.mjs"
+```
+
+Confirm `head` against the intended build first. A different simulator
+revision, changed digest, wrong key sequence, malformed recording or
+contradictory timestamp rejects that comparison. Inspect `rejected` and
+the exit status. Missing or incomplete evidence stays unmeasured. A blank
+checkpoint cannot earn a pass. A failed launch on Roku leaves both
+comparisons unmeasured. A simulator that reports an unsupported API gets
+its own unsupported result when Roku evidence exists.
+
+Read `rows[].cases[].results.hosanna` and `.engine` independently.
+`sources` points to each private run manifest with the ZIP digest,
+revisions, display and scene dimensions. Frame indices identify the
+corresponding files in that manifest. The CLI reports the following
+measurements.
+
+- `frames` contains native sRGB counts in the viewport and named
+  [foreground rectangles](gallery-pixels.mjs). Rectangles are
+  `[left, top, width, height]`. Ink bounds use exclusive right and bottom
+  edges. The first rectangle's white or yellow mask locates visible ink.
+  Inspect actual text, baselines and clipping separately. Only the two
+  solid rectangle cases can earn automatic visual passes. For a clock,
+  retain the raw viewport delta and check the header crops. Review the
+  clock visually, excluding just the digits.
+- `events` lists the first differing application message and the arrival
+  times in milliseconds from each key to its checkpoint. Compare both
+  global order and per-key slices. Identical empty logs cannot prove
+  observer delivery. Mark unavailable callbacks unmeasured even when the
+  screen looks right.
+- `motion` uses [decoded frames](gallery-motion.mjs). For translated
+  rectangles, align on the first rightward crossing of x=280 and sample
+  every quarter-leg on a single clock. The observer label uses the first
+  long-to-short change. The spinner envelope covers the visible sweep.
+  Ramp profiles use a 3×3 interior patch and a shared crossing direction.
+  Inspect alpha and color separately from timing because recording
+  pipelines can convert color levels.
+- For other transitions the activity trace uses 320 × 180 pixels, except
+  for the native counter crop. Pulses start at 12 changed pixels and
+  group gaps up to 145 ms. The first paired change of at least 100 pixels
+  anchors key comparisons. `shifted` includes relative start and end
+  deltas plus activity at 25%, 50% and 75% of the Roku transition.
+  Confirm that each pulse belongs to that key on the recordings. Codec
+  refreshes, caret changes and dropped frames can affect the trace.
+  Activity counts alone never prove motion or callback parity. Compare
+  geometry only on native-resolution captures.
+
+### Check sensitivity to JPEG edges
+
+Keep the original pixel score when investigating recording artifacts.
+For example, on the [60816856 replay](https://github.com/TantaWowa/hosanna-ui/pull/178)
+the Ultra stills used 4:2:0 JPEG and both Edge images were PNG. At
+checkpoint 0 in `ZORectanglesExample`, both simulators had identical RGB
+pixels in the 180 × 60 crop at (190, 195). Each differed from Roku on
+874 of 10,800 pixels. All 874 were within 2 px of a known rectangle edge.
+The same crop in `PCRectanglesInheritExample` had 820 such differences.
+
+To test sensitivity, encode the unmodified full HD-scene PNG (1280 × 720)
+with Sharp `.jpeg({ quality: 85, chromaSubsampling: '4:2:0' })`, decode
+back to RGB and compare the crop with the original PNG. This reproduced
+874 changed pixels in the first sample and 759 in the second. The
+experiment shows how easily JPEG can affect thin colored edges. It
+cannot isolate every cause of the difference. Keep both mismatches,
+include every edge pixel and apply the original 2% threshold.
+
+### Record a visual or behavioral inspection
+
+Review each applicable check against the frame pair, video and ordered
+application trace. Keep a JSON array outside Git, one entry per inspected
+simulator and mode. Copy `key` and `binding` verbatim from that result.
+The binding hashes the plan, both complete capture manifests including
+media digests, and the measurements. For each observed check give a
+status (`pass`, `mismatch` or `unmeasured`) and detail naming the
+checkpoints, actual values and applicable threshold. For example, this
+is the shape of an incomplete inspection.
+
+```json
+[
+  {
+    "key": "ButtonExample-hd-original-hosanna",
+    "binding": "<binding from the measured result>",
+    "reviewer": "<reviewer>",
+    "checks": {
+      "selection": {
+        "status": "unmeasured",
+        "detail": "CP0 and CP1 show the same focused label. The press and release could not be verified."
+      }
+    }
+  }
+]
+```
+
+```sh
+node "$suite/gallery-score.mjs" --out "$evidence" --head "$head" \
+  --review "$out/reviews.json" > "$out/scores.json"
+```
+
+Inspections can only resolve applicable, unmeasured checks on the exact
+verified replay. The scorer rejects stale, duplicate or unknown entries
+and changes to measured results. For journeys with an explicitly visible
+event sequence, inspect that sequence in the recording. A missing
+console callback cannot be signed off using the final image.
+
+`counts` always covers 64 originals. `controlCounts` covers the 15
+URI controls separately. Visual includes content, geometry, clipping,
+typography and motion. Behavior includes state, focus, navigation,
+selection, events and timing. Any mismatch wins over unsupported and
+unmeasured in the rollup. Read the individual `checks` for all remaining
+gaps and inapplicable reasons. Both categories must pass at every
+requested resolution for a combined pass. Keep each revision's results
+separate and link any later correction to its own evidence.
