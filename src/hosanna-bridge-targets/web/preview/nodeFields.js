@@ -110,6 +110,10 @@ export function nodeFields(state, target, create, afterWrite) {
         value = child;
       } else value = undefined;
     }
+    if (key === 'vertfocusanimationstyle' && (state.base === 'checklist' || state.base === 'radiobuttonlist')) {
+      if (typeof value !== 'string') return false;
+      value = value.toLowerCase();
+    }
     if (key === 'horizalign' || key === 'vertalign') {
       if (typeof value === 'boolean' || value === undefined) return false;
       const allowed = key === 'horizalign' ? ['left', 'center', 'right'] : ['top', 'center', 'bottom'];
