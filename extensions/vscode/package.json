@@ -38,7 +38,26 @@
     "directory": "extensions/vscode"
   },
   "contributes": {
+    "languages": [
+      { "id": "brightscript", "extensions": [".brs"], "aliases": ["BrightScript"] },
+      { "id": "brighterscript", "extensions": [".bs"], "aliases": ["BrighterScript"] }
+    ],
+    "breakpoints": [
+      { "language": "brightscript" },
+      { "language": "brighterscript" },
+      { "language": "xml" }
+    ],
     "commands": [
+      {
+        "command": "vsc-hosanna-ui.debugPreview",
+        "title": "Debug BrightScript Preview",
+        "category": "Hosanna UI"
+      },
+      {
+        "command": "vsc-hosanna-ui.openPreviewSource",
+        "title": "Open Preview Source",
+        "category": "Hosanna UI"
+      },
       {
         "command": "vsc-hosanna-ui.navigateToRokuCode",
         "title": "Navigate to Roku Code"
@@ -223,6 +242,7 @@
     "pretest": "npm run compile",
     "lint": "eslint src --ext ts --ignore-path .eslintignore",
     "test": "ROLLUP_WASM=1 vitest run",
+    "test:preview": "npm run compile && node scripts/test-preview.cjs",
     "test:watch": "ROLLUP_WASM=1 vitest",
     "changelog": "npx ai-changelog-generator --write",
     "changelog:dry": "npx ai-changelog-generator --dry-run",

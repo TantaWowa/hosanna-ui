@@ -62,7 +62,7 @@ async function debug(page, verify) {
         const [event] = await Promise.race([pending, done.then(() => pending)]);
         const frame = event.callFrames[0];
         assert.equal(frame.location.scriptId, scriptId);
-        assert.equal(frame.functionName, 'F_' + name.toLowerCase());
+        assert.equal(frame.functionName, name);
         const at = original(frame.location);
         assert.equal(at.source, source);
         assert.equal(at.line, line);

@@ -20,7 +20,10 @@ import { WelcomeProvider } from './webview/WelcomeProvider';
 import { JsonFilter } from './JsonFilter';
 import { goToSymbolInJson } from './JsonSymbolNavigation';
 import { jsonParseCache } from './lib/jsonParseCache';
+import { registerPreviewDebugger } from './previewDebug';
 import { EnvironmentPreflight } from './EnvironmentPreflight';
+
+let stopPreview: (() => Promise<void>) | undefined;
 
 export async function activate(context: vscode.ExtensionContext) {
   try {
@@ -33,7 +36,8 @@ export async function activate(context: vscode.ExtensionContext) {
 
   const buildFolder = vscode.workspace.getConfiguration('vsc-hosanna-ui').get('buildFolder') as string;
   const navigator = new TranspiledCodeNavigator(buildFolder, context);
-  await navigator.loadSourceMapsIfNotLoaded();
+  stopPreview = registerPreviewDebugger(context);
+  await navigator.loadSourceMapsIfNotLoaded(true);
 
   const navigateToRokuCode = vscode.commands.registerCommand('vsc-hosanna-ui.navigateToRokuCode', () => {
     navigator.navigateToRokuCode();
@@ -159,6 +163,14 @@ export async function activate(context: vscode.ExtensionContext) {
 
         <h3>📋 Available Commands</h3>
         <div class="commands-list">
+            <div class="command-item">
+                <code>vsc-hosanna-ui.debugPreview</code>
+                <span>Start Edge with the local URL from hst preview --debug</span>
+            </div>
+            <div class="command-item">
+                <code>vsc-hosanna-ui.openPreviewSource</code>
+                <span>Open another original file from the running preview</span>
+            </div>
             <div class="command-item">
                 <code>vsc-hosanna-ui.navigateToRokuCode</code>
                 <span>Navigate from TypeScript to transpiled Roku code</span>
@@ -533,4 +545,5 @@ export async function activate(context: vscode.ExtensionContext) {
 export function deactivate() {
   cleanupSourceMaps();
   cancelFileWatcher();
+  return stopPreview?.();
 }

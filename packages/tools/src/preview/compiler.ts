@@ -378,8 +378,11 @@ function compileFile(
       // watch view, never an input to a BrightScript operation.
       const implicit = sourceMap.generated(['m', ...internal].join(','), 'unmapped');
       const prologue = sourceMap.generated('var ' + declarations.join(',') + ';', 'unmapped');
+      // js-debug reads the V8 frame name directly. Keep the collision-safe
+      // JS binding even when the original spelling is a reserved identifier.
+      const display = `Object.defineProperty(${id},"name",{value:${JSON.stringify(name.text)}});\n`;
       output =
-        sourceMap.generated(prepare) +
+        sourceMap.generated(prepare + display) +
         header +
         '(' +
         [implicit, ...signature].join(',') +

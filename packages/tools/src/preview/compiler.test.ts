@@ -202,3 +202,15 @@ it.each([false, true])('preserves receiver identity, typed names and yielding de
   expect(program.next()).toEqual({ done: false, value: 'pause' });
   expect(program.next()).toEqual({ done: true, value: [true, 42] });
 });
+
+it.each([false, true])('keeps original frame names separate from JS bindings with debug=%s', debug => {
+  const names = ['Main', 'm', 'R', 'F', 'Object', 'yield', 'F_main', '_inspect', 'MixedCase'];
+  const source = names.map((name, i) => `function ${name}()\n return ${i}\nend function`).join('\n');
+  const map = new PreviewSourceMap(debug);
+  const compiler = new PreviewCompiler('', false, map);
+  const script = compiler.bind([{ path: 'source/Main.brs', source }]);
+  const code = map.entry(compiler.code + '\nreturn ' + script.code);
+  expect(code.includes('Object.defineProperty(')).toBe(debug);
+  const functions = new Function('_inspect', '"use strict";' + code)((value: unknown) => value)({ global: {} });
+  names.forEach((name, i) => expect(functions[name.toLowerCase()]().next().value).toBe(i));
+});

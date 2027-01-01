@@ -22,13 +22,14 @@ export class TranspiledCodeNavigator {
     this.syncStatusBarItem.show();
   }
 
-  async loadSourceMapsIfNotLoaded() {
+  async loadSourceMapsIfNotLoaded(silent = false) {
     const activeFilePath = this.getActiveFilePath();
     const loadedMapsDoNotCoverActiveFile = activeFilePath ? !hasSourceMapForFile(activeFilePath) : false;
 
     if (!areSourceMapsLoaded() || loadedMapsDoNotCoverActiveFile) {
       await loadSourceMaps(this.buildFolder, {
         forceReload: areSourceMapsLoaded() && loadedMapsDoNotCoverActiveFile,
+        silent,
         hintFilePath: activeFilePath
       });
     }

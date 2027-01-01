@@ -166,6 +166,15 @@ describe('sourceMapUtils', () => {
   });
 
 
+  it('keeps native preview startup quiet and reports a missing map on manual reload', async () => {
+    (vscode.workspace.workspaceFolders as any) = undefined;
+    (fs.readdir as any).mockResolvedValue([]);
+    await loadSourceMaps('src/components', { silent: true });
+    expect(vscode.window.showErrorMessage).not.toHaveBeenCalled();
+    await loadSourceMaps('src/components', { forceReload: true });
+    expect(vscode.window.showErrorMessage).toHaveBeenCalledWith(expect.stringMatching(/No source maps found/));
+  });
+
   describe('getOriginalPosition', () => {
     it('throws error when source map not found', async () => {
       cleanupSourceMaps();
