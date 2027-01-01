@@ -396,6 +396,17 @@ class Frame {
     this.args = args;
   }
 }
+
+// Only imported by --debug. A statement needs the same parameter frame as
+// invoke(), but discards the return tag. Leave native calls lazy so they
+// cannot run before the user's breakpoint on the call.
+export function prepareCall(runtime, fn, pairs) {
+  if (!fn?.brs) return runtime.invoke(fn, undefined, ...pairs);
+  const args = pairs.map(pair => pair[0]);
+  args.length = fn.length;
+  return fn(...args, new Frame(pairs));
+}
+
 function* invoke(fn, receiver, ...pairs) {
   const args = pairs.map(pair => pair[0]);
   if (fn?.brs) {
