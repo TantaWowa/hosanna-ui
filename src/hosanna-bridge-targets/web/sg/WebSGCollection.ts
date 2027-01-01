@@ -571,14 +571,18 @@ export class WebSGCollection extends WebSGGroup {
       if (!(col >= 0)) return false;
       const selected = this.isRowList ? this.current : this.itemFocused;
       if (this.isRowList) this.rowItemSelected = [selected, col];
-      this.itemSelected = selected;
-      return true;
+      return this.selectItem(selected);
     }
     if (this.held?.key === key) return true;
     const next = this.next(key);
     if (!next) return false;
     this.held = pressed ? new GridHold(key, this.isList) : undefined;
     this.move(next[0], next[1], key);
+    return true;
+  }
+
+  protected selectItem(index: number) {
+    this.itemSelected = index;
     return true;
   }
 

@@ -27,7 +27,7 @@ import { motionTypes, motionClock } from './motion.js';
 import { WebSGZoomRowList } from './zoomRowList';
 import { bindZoomRows } from './zoomRows.js';
 import { WebSGTimeGrid, guideDefaults } from './timeGrid';
-import { WebSGChoice } from './choices';
+import { WebSGButton, WebSGButtonGroup, WebSGChoiceList } from './choices';
 import { WebSGEntry } from './entry';
 import { WebPreviewDialog } from './dialog';
 import { WebSGTextEditBox } from '../sg/WebSGTextEditBox';
@@ -65,11 +65,11 @@ const types = {
   progressdialog: WebPreviewDialog,
   pindialog: WebPreviewDialog,
   keyboarddialog: WebPreviewDialog,
-  button: WebSGChoice,
-  buttongroup: WebSGChoice,
+  button: WebSGButton,
+  buttongroup: WebSGButtonGroup,
   labellist: WebSGCollection,
-  checklist: WebSGChoice,
-  radiobuttonlist: WebSGChoice,
+  checklist: WebSGChoiceList,
+  radiobuttonlist: WebSGChoiceList,
   contentnode: WebSGContentNode,
   layoutgroup: WebSGLayoutGroup,
   maskgroup: WebSGMaskGroup,
@@ -316,11 +316,8 @@ export function sceneGraph(
     }
     const observers = new WebNodeFieldObserverManager(view);
     observers.observers = aa();
-    const isList =
-      view instanceof WebSGZoomRowList ||
-      view instanceof WebSGCollection ||
-      view instanceof WebSGTimeGrid ||
-      ['checklist', 'radiobuttonlist'].includes(base);
+    const isList = view instanceof WebSGZoomRowList || view instanceof WebSGCollection || view instanceof WebSGTimeGrid;
+    const labelList = view instanceof WebSGCollection && view.kind === 'labellist';
     const state = { view, parent, call, observers, base, isScene, isList, initialFocus: component?.initialFocus };
     state.internal = clone?.source.internal;
     const target = aa({
@@ -349,7 +346,9 @@ export function sceneGraph(
           nodes.get(view.panels[0]).top.setfocus(true);
         } else if (view instanceof WebSGPanel && top.arraygrid) top.arraygrid.setfocus(true);
         else if (state.button) focus.set(state.button, true);
-        else if (isList && (base === 'labellist' || view instanceof WebSGChoice)) {
+        else if (view instanceof WebSGButtonGroup && top.getchild(top.buttonfocused)) {
+          top.getchild(top.buttonfocused).setfocus(true);
+        } else if (labelList) {
           // A list can be asked to restate an existing focus path. Publish
           // its item once, after every focusedChild in that path is ready.
           state.enteringList = true;
@@ -358,7 +357,7 @@ export function sceneGraph(
           } finally {
             state.enteringList = false;
           }
-          if (focus.current === state && top.content?.getchildcount())
+          if (focus.current === state && (view instanceof WebSGChoiceList || top.content?.getchildcount()))
             observers.notifyChange('itemfocused', top.itemfocused);
         } else focus.set(state, true);
         return view.focusable;
@@ -382,15 +381,19 @@ export function sceneGraph(
       if (view instanceof WebSGCollection && key === 'content') {
         bindCollection(state, value, { node, nodes, cleanup, dispose, focus });
       }
-      if (base === 'labellist' && ['color', 'focusedcolor', 'texthorizalign'].includes(key)) view.paint();
+      if (labelList && ['color', 'focusedcolor', 'texthorizalign', 'checkeditem', 'checkedstate'].includes(key))
+        view.paint();
       state.refreshZoom?.(key, value);
       if (view instanceof WebSGTimeGrid) view.refresh(key);
       if (isList && key === 'content') focus.mounted(state);
       if (key === 'buttons' || key === 'buttonfocused') state.syncButton?.();
       if (notify && key === 'itemfocused' && isList) focus.restateList(state);
+      if (view instanceof WebSGButton) view.refresh(key);
+      if (view instanceof WebSGButtonGroup) view.refresh(key, notify);
       if (notify) observers.notifyChange(key, value);
-      if (view instanceof WebSGChoice || view instanceof WebSGEntry || view instanceof WebPreviewDialog)
-        view.refresh(key);
+      if (notify && key === 'vertfocusanimationstyle' && view instanceof WebSGChoiceList && view.hasFocus())
+        observers.notifyChange('itemfocused', top.itemfocused);
+      if (view instanceof WebSGEntry || view instanceof WebPreviewDialog) view.refresh(key);
       if (isScene && key === 'dialog') showDialog(value);
       if (view instanceof WebPreviewDialog) {
         if (key === 'close' && value && modal === state) showDialog(undefined);
@@ -399,9 +402,32 @@ export function sceneGraph(
     });
     state.root = component ? top : parent?.root;
     if (base === 'timer') target.fire = false;
-    if (view instanceof WebSGChoice || view instanceof WebSGCollection) target.content = undefined;
+    if (view instanceof WebSGCollection) target.content = undefined;
     if (Object.hasOwn(motionTypes, base)) clock.bind(top, parent?.root ?? state.root, base);
-    if (view instanceof WebSGChoice || view instanceof WebSGEntry) view.bind(top);
+    if (view instanceof WebSGButton || view instanceof WebSGButtonGroup || view instanceof WebSGEntry) view.bind(top);
+    if (view instanceof WebSGButton || view instanceof WebSGButtonGroup) {
+      for (const name of ['minwidth', 'maxwidth']) state.fields.declare({ name, type: 'float' });
+    }
+    if (view instanceof WebSGButton) state.fields.declare({ name: 'showfocusfootprint', type: 'boolean' });
+    if (view instanceof WebSGButtonGroup) {
+      state.fields.declare({ name: 'buttonheight', type: 'float' });
+      state.fields.declare({ name: 'buttonfocused', type: 'integer', alwaysNotify: true });
+      state.fields.declare({ name: 'buttonselected', type: 'integer' });
+      state.fields.declare({ name: 'focusbutton', type: 'integer' });
+      state.fields.declare({ name: 'buttons', type: 'stringarray' });
+      state.fields.declare({ name: 'itemspacings', type: 'floatarray' });
+      state.focusChanged = child => {
+        const index = view.children.indexOf(child.view);
+        if (index >= 0 && index !== top.buttonfocused) top.buttonfocused = index;
+      };
+    }
+    if (view instanceof WebSGChoiceList) {
+      state.defaultListFonts = new Map();
+      view.bind(target, top);
+      state.fields.declare({ name: 'checkonselect', type: 'boolean' });
+      if (base === 'checklist') state.fields.declare({ name: 'checkedstate', type: 'boolarray' });
+      else state.fields.declare({ name: 'checkeditem', type: 'integer' });
+    }
     if (view instanceof WebSGTextEditBox) {
       view.width = 500;
       view.height = 60;
@@ -438,7 +464,7 @@ export function sceneGraph(
       }
       view.bind(top, nodes.get(state.input)?.view);
     }
-    if (base === 'buttongroup' || base === 'standardmessagedialog') {
+    if (base === 'standardmessagedialog') {
       // The composite owns rendering and key handling. Its selected button
       // has its own script identity and a real self-link.
       const buttons = [];
@@ -458,6 +484,12 @@ export function sceneGraph(
       };
     }
     for (const field of fields) {
+      if (field === 'width' && view instanceof WebSGButton) continue;
+      if (
+        (field === 'height' || field === 'width') &&
+        (view instanceof WebSGButtonGroup || view instanceof WebSGChoiceList)
+      )
+        continue;
       if (!(field in view) || component?.fields.get(field.toLowerCase())?.alias) continue;
       Object.defineProperty(top, field.toLowerCase(), {
         get: () => {
@@ -554,7 +586,7 @@ export function sceneGraph(
       });
     }
     if (view instanceof WebSGCollection) {
-      if (base === 'labellist') {
+      if (labelList) {
         bindListStyle(state, target, nodes);
         state.fields.declare({ name: 'focusedcolor', type: 'color' });
       }
@@ -584,13 +616,18 @@ export function sceneGraph(
       for (const field of outputs) {
         const key = field.toLowerCase();
         Object.defineProperty(target, key, { get: () => view[field] });
+        if (view instanceof WebSGChoiceList) {
+          if (['itemfocused', 'itemunfocused', 'itemselected'].includes(key))
+            state.fields.declare({ name: key, type: 'integer' });
+          if (key === 'vertfocusdirection') state.fields.declare({ name: key, type: 'string' });
+        }
         // Roku exposes these coordinates as integerarray. Reads and event
         // snapshots both carry roInt members through the field declaration.
         if (view.isRowList && (field === 'rowItemFocused' || field === 'rowItemSelected'))
           state.fields.declare({ name: key, type: 'integerarray' });
         view.observeField(field, event => {
           if (!view.isRowList && !view.hasFocus() && (field === 'itemFocused' || field === 'itemUnfocused')) return;
-          if (field === 'itemFocused' && base === 'labellist') {
+          if (field === 'itemFocused' && labelList) {
             if (state.enteringList) return;
             focus.restateList(state);
           }
@@ -759,8 +796,9 @@ export function sceneGraph(
           // Standalone grids pass OK to the component after selection. A panel
           // already advances on itemSelected, so do not advance its PanelSet twice.
           handled = target.view.handleKey(action, true);
-          if (action === 'OK') handled = handled && target.panelControl;
-          else if (handled) held.set(event.key, target.view);
+          if (action === 'OK') {
+            if (!(target.view instanceof WebSGChoiceList)) handled = handled && target.panelControl;
+          } else if (handled) held.set(event.key, target.view);
         } else if (pressed) handled = target.view.handleKey?.(action);
         if (handled || target.call('onKeyEvent', action, pressed)) {
           event.preventDefault();

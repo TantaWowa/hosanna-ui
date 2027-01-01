@@ -179,3 +179,96 @@
   height: 1px;
   background: #ffffff88;
 }
+
+.hs-choice-button {
+  box-sizing: border-box;
+  color: white;
+  padding-inline: calc(60 * var(--unit)) calc(20 * var(--unit));
+  padding-bottom: calc(5 * var(--unit));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font:
+    calc(24 * var(--unit)) 'Trebuchet MS',
+    system-ui;
+  letter-spacing: calc(0.3 * var(--unit));
+  align-content: center;
+}
+
+.hs-choice-button::before {
+  content: '';
+  position: absolute;
+  left: calc(32 * var(--unit));
+  top: calc(50% - 4 * var(--unit));
+  width: calc(8 * var(--unit));
+  height: calc(8 * var(--unit));
+  background: currentColor;
+  border-radius: 50%;
+}
+
+.hs-choice-button[data-focused='true'] {
+  color: black;
+  font:
+    bold calc(22.25 * var(--unit)) Tahoma,
+    system-ui;
+  letter-spacing: normal;
+}
+
+.hs-choice-button[data-focused='true']::after,
+.hs-button-footprint::after {
+  content: '';
+  position: absolute;
+  inset: calc(4 * var(--unit));
+  z-index: -1;
+  background: linear-gradient(#e2e2e2, #c6c6c6);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #888;
+}
+
+.hs-button-footprint:not([data-focused='true'])::after {
+  background: #ffffff20;
+  box-shadow: none;
+}
+
+.hs-choice-item {
+  box-sizing: border-box;
+  padding-left: calc(36 * var(--unit));
+  padding-bottom: calc(5 * var(--unit));
+}
+
+/* Match the HD system faces at the Roku baseline. Explicit SG fonts
+   continue through the shared Label renderer. */
+.hs-choice-item.hs-default-face {
+  font:
+    calc(24 * var(--unit)) 'Trebuchet MS',
+    system-ui !important;
+  letter-spacing: calc(0.3 * var(--unit)) !important;
+}
+
+.hs-choice-item.hs-default-face[data-focused='true'] {
+  font:
+    bold calc(22.25 * var(--unit)) Tahoma,
+    system-ui !important;
+  letter-spacing: normal !important;
+}
+
+.hs-choice-item[role='checkbox']::before,
+.hs-choice-item[aria-checked='true']::after {
+  content: '';
+  position: absolute;
+  left: var(--unit);
+  top: calc(50% - 9 * var(--unit));
+  width: calc(18 * var(--unit));
+  height: calc(18 * var(--unit));
+  box-sizing: border-box;
+  border: calc(1.5 * var(--unit)) solid currentColor;
+}
+
+.hs-choice-item[aria-checked='true']::after {
+  top: calc(50% - 8 * var(--unit));
+  left: calc(3 * var(--unit));
+  width: calc(20 * var(--unit));
+  height: calc(10 * var(--unit));
+  border-width: 0 0 calc(3 * var(--unit)) calc(3 * var(--unit));
+  transform: rotate(-45deg);
+}

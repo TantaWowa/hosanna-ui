@@ -12,6 +12,7 @@ import { checkPackageAssets } from './package-assets.mjs';
 import { checkSprites } from './sprites.mjs';
 import { checkPresentation } from './presentation.mjs';
 import { checkTargets } from './targets.mjs';
+import { checkChoices } from './choices.mjs';
 import { checkFocus } from './focus.mjs';
 import { checkTasks } from './tasks.mjs';
 import { checkNodes } from './nodes.mjs';
@@ -161,6 +162,7 @@ try {
   await checkLibraries(sceneCheck, check);
   await checkTasks(check, sceneCheck);
   await checkFocus(sceneCheck);
+  await checkChoices(sceneCheck);
   await checkNodes(sceneCheck);
   await checkGrids(sceneCheck);
   await checkPackageAssets(sceneCheck);
@@ -498,7 +500,8 @@ try {
   for (const type of ['Button', 'ButtonGroup', 'LabelList', 'CheckList', 'RadioButtonList']) {
     const button = type === 'Button';
     const group = type === 'ButtonGroup';
-    const selection = button ? 'selected' : group ? 'buttonSelected' : 'itemSelected';
+    const list = !button && !group;
+    const selection = list ? 'itemSelected' : 'buttonSelected';
     const content =
       button || group
         ? ''
@@ -506,7 +509,7 @@ try {
     await sceneCheck(
       type,
       `
-      <${type} id="choices" ${type === 'LabelList' ? 'vertFocusAnimationStyle="floatingFocus"' : ''} ${button ? 'text="One"' : ''}>${content}</${type}>`,
+      <${type} id="choices" ${list ? 'vertFocusAnimationStyle="floatingFocus"' : ''} ${button ? 'text="One"' : ''}>${content}</${type}>`,
       `
       sub init()
         options = m.top.findNode("choices")
@@ -516,7 +519,7 @@ try {
       end sub
       sub selectedItem(event)
         if event.getNode() <> "choices" then throw "bad sender"
-        if event.getData() <> ${button ? 'true' : '1'} then throw "bad selection"
+        if event.getData() <> ${button ? 'invalid' : '1'} then throw "bad selection"
         print "selected item"
       end sub`,
       async (page, logs) => {
@@ -526,7 +529,7 @@ try {
         assert.match(await current.innerText(), /One/);
         await page.keyboard.press('ArrowDown');
         await page.keyboard.press('ArrowDown');
-        if (type === 'LabelList') await page.clock.runFor(240);
+        if (list) await page.clock.runFor(240);
         assert.match(await current.innerText(), button ? /One/ : /Two/);
         for (const checked of [true, false]) {
           await page.keyboard.press('Enter');
@@ -536,7 +539,7 @@ try {
         }
         assert.equal(logs.filter(s => s === 'selected item').length, 2);
       },
-      { initialFocus: 'choices', controlClock: type === 'LabelList' }
+      { initialFocus: 'choices', controlClock: list }
     );
   }
   await sceneCheck(
