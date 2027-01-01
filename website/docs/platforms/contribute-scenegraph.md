@@ -328,6 +328,30 @@ from these small HD tests.
    white rectangle after each press. Compare program indexes and cell
    widths independently of wall time and the moving current-time bar.
 
+### Check packaged posters
+
+Run `node test/brs-preview/run.mjs` after bootstrapping. The cases in
+`test/brs-preview/package-assets.mjs` reverse the ZIP entry order, check
+exact and mixed-case names and sample the rendered colors. A rapid row
+rebuild must release each image URL after its request starts. Closing
+the screen must release the rest.
+
+For the [sample comparison](./scenegraph-coverage.md#packaged-posters),
+prepare the original `zoomRowListDefaultLayoutTest` ZIP as described in
+`test/brs-preview/conformance/gallery.md`. Repeat with its unmodified
+extracted files. At 1920 × 1080, capture startup
+and the settled state after each of **Right, Right, Down, Up, Left, OK**.
+Expect row/item pairs `0/0, 0/1, 0/2, 1/0, 0/2, 0/1, 0/1`. Record
+intermediate motion and the scrolling status separately.
+
+Compare the three visible posters in the focused row and five in each
+lower row, including clipped cells. Check artwork against the packaged
+JPEGs. For the pixel check, use the same visible rectangles on each
+target without shifting the images. A region passes when at most 2% of
+its pixels differ from Roku by more than 24 in any RGB channel.
+After Down, the second slot in the bottom row is blank on Roku.
+Keep this missing-file check separate from the 90 image comparisons.
+
 ### Check a replaced page
 
 Run `node test/brs-preview/run.mjs` from the bootstrapped root. The
