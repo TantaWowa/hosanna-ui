@@ -198,8 +198,10 @@ try {
       await page.keyboard.press('ArrowLeft');
       await page.keyboard.press('ArrowRight');
       await page.clock.runFor(80);
-      const first = await page.getByText('One:1').boundingBox();
-      const second = await page.getByText('Two:1').boundingBox();
+      // moveCaption translates the node. Each line has a separate baseline.
+      const captions = page.locator('#grid [id="caption"]');
+      const first = await captions.filter({ hasText: 'One:1' }).boundingBox();
+      const second = await captions.filter({ hasText: 'Two:1' }).boundingBox();
       assert.ok(first.y > 10 && first.y < 24);
       assert.ok(second.y > 16 && second.y < 30);
       assert.ok(Math.abs(first.y + second.y - 40) < 2);

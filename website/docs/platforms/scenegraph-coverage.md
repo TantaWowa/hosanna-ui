@@ -645,7 +645,59 @@ trace came from a 3930X.
   The pinned simulator emitted 52 records, including an extra observer
   callback. Seven Task reads through `getFields()` had the wrong types.
 - Both previews matched the six text markers with zero pixels of error.
-  Text still cut off at different characters.
+  [Check the glyphs separately](#text-size-and-wrapping).
+
+### Text size and wrapping
+
+Run the unchanged [Roku Label example](https://github.com/rokudev/samples/tree/35f8dcb7a1e0840f950920e7a635e45542c94d01/ux%20components)
+in HD. The title should be centered in a 512 by 44 box. On an Ultra 4850X
+running Roku OS 16.0.4 with a 1080p display, the first and last bright
+pixels in the HD screenshot were at x = 456 and 821, y = 348 and 365.
+Hosanna matched those four edges. With each color channel at least 170,
+Roku had 2,079 bright pixels and Hosanna had 2,284. Matching bounds can
+still hide a different stroke weight.
+
+The [four typography probes](./contribute-scenegraph.md#check-text-layout)
+compare ordered records with the Express 4K+ traces on Roku OS 16.1.4.
+Both simulators ran the original FHD packages in Edge. The comparison
+uses brs-engine 2.7.4 with brs-scenegraph 0.7.4. The earlier Hosanna
+column uses `a3ab24f1e2`. Missing records count against the total.
+
+| What the probe records | Earlier Hosanna | Hosanna | brs-engine |
+| --- | ---: | ---: | ---: |
+| Monospace cells and ellipsis state | 2/41 | 41/41 | 26/41 |
+| Font names, sizes, case and fallback | 0/80 | 80/80 | 13/80 |
+| Label and MultiStyleLabel bounds and truncation, 16 pages | 166/381 | 381/381 | 158/381 |
+| Three text-fitting pages and measured widths | 3/5 | 5/5 | 3/5 |
+
+Check the frames as well. On page 2, both Roku and Hosanna first fit
+`Café...` at 124 pixels with either spelling of the accent. The pinned
+engine needed 125. At 130 pixels on page 3, both Roku and Hosanna kept
+four accented letters before the dots on the second line.
+
+A separate Ultra test measured 432 strings across HD and FHD. Exact width
+matches rose from 17 to 411, and height matches from 144 to 432.
+Mean absolute width error fell from 8.04 to 0.05 scene pixels. The pinned
+engine matched 23 widths and 48 heights with a mean width error of 9.23.
+Only 54 strings were visible. Their mean ink-width errors in HD and FHD
+were 0.7 and 0.6 pixels in Hosanna, and 5.4 and 7.8 in the pinned engine.
+These are separate measurements from the 64-sample scorecard.
+
+- Use a named font on `Label.font`, or an XML `Font` child with
+  `role="font"`, a packaged TTF or OTF URI and an explicit size.
+  A missing file leaves the label blank. Edge uses its own system
+  face for named fonts. Glyph shapes, weight and non-Latin fallback vary.
+- The HD [invalid-font probe](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/font-invalid-probe)
+  matched 29 of the first 33 label records in Hosanna and 11 in the
+  pinned engine against a Streaming Stick on OS 15.3.4. Four Label widths
+  differed in Hosanna. The later control and Task cases remain outside
+  this comparison. The full run stops at an unsupported Video node.
+- `InfoPaneExample` wraps both paragraphs into the same eight lines
+  as the Ultra. The first bright pixel of each line was within one
+  vertical pixel. Artwork and the right edge of each line still differ.
+  Test custom backgrounds, icons and mixed bullet styles on the device.
+- `EventObserverExample` matched the vertical text bounds at seven
+  checkpoints. The horizontal animation phase differed.
 
 ### Numeric types
 
@@ -981,13 +1033,13 @@ memory, media playback and services on Roku. No row promises complete API covera
 | Effect | Missing | Browser bridge class exists. ZIP binding needed. |
 | FloatArrayFieldInterpolator | Missing | No ZIP binding. |
 | FloatFieldInterpolator | Tested | Poster opacity in PosterAnimation. |
-| Font | Partial | Label font names and XML font children with a system face and size. Custom font URI selection is incomplete. |
+| Font | Tested | [Named faces, XML roles, size changes, packaged TTF and OTF, missing files](#text-size-and-wrapping). |
 | GridPanel | Partial | Grid keys stay in the panel until the grid yields. Header layout is approximate. |
 | Group | Tested | Nested transforms, opacity and custom XML children. |
-| InfoPane | Missing | No ZIP binding. Additional catalog entry. |
+| InfoPane | Partial | InfoLabel alias, infoText, bulletText, colors and bottom-aligned infoText2. Custom decoration remains open. Additional catalog entry. |
 | Keyboard | Partial | Stock layout, Shift, cursor controls and wrapping. No device preferences. |
 | KeyboardDialog | Partial | Opening, input and dismissal. No arbitrary button layouts. |
-| Label | Tested | Text, system fonts and alignment. |
+| Label | Tested | System and packaged fonts, wrapping, alignment, opacity and grapheme-safe truncation. |
 | LabelBase | Base | Basic text via Label. |
 | LabelList | Tested | Floating focus, fixed wrap, held keys, reversal, selection and focus fonts. |
 | LayoutGroup | Partial | Initial placement and float array spacing. No general live reflow. |
@@ -996,8 +1048,8 @@ memory, media playback and services on Roku. No row promises complete API covera
 | MarkupList | Partial | Custom items, row sizes, animated focus, held keys, jumps and [recycling after page edits](#returning-to-a-replaced-page). |
 | MaskGroup | Partial | Package alpha masks, scaled edges and [animated offsets](#maskgroup-motion). External mask images remain open. |
 | MiniKeyboard | Partial | Six columns and three bottom actions. No device preferences. |
-| MonospaceLabel | Missing | Browser bridge class exists. ZIP binding needed. Additional catalog entry. |
-| MultiStyleLabel | Partial | Inline styles, colors, sizes and packaged fonts. Complex markup and truncation remain open. |
+| MonospaceLabel | Tested | characterWidth, byte-counted cells and fixed dots. Multibyte sequences take blank cells. Additional catalog entry. |
+| MultiStyleLabel | Partial | Mixed-size lines, hard breaks, named styles and packaged fonts. Complex markup and tight trailing spaces still differ. |
 | Node | Base | Field observers, child moves, cloning and focus links. See [numeric limits](#numeric-types). |
 | Overhang | Partial | Title, options and clock. Uses text for branding. |
 | OverhangPanelSetScene | Partial | Header updates, initial detail and focus return. Browser clock styling differs. |
@@ -1019,7 +1071,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | ScrollableText | Tested | Line and page movement, focus, scroll thumb and boundaries. |
 | ScrollingLabel | Tested | Maximum width, overflow delay, speed and repeat controls. |
 | SequentialAnimation | Tested | Ordered and simultaneous child timelines. |
-| SimpleLabel | Missing | Browser bridge class exists. ZIP binding needed. |
+| SimpleLabel | Tested | fontUri, fontSize, horizontal and vertical origins and local bounds. |
 | SoundEffect | Missing | Browser bridge class exists. ZIP binding needed. |
 | StandardDialog | Missing | No ZIP binding. |
 | StandardKeyboardDialog | Missing | Browser bridge class exists. ZIP binding needed. |
