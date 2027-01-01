@@ -606,6 +606,58 @@ dialog lets the list handle the next key.
   fill at x 109, y 161, width 512 and height 52 in HD coordinates through
   Down, Down and Up. Fonts, highlight artwork and grid scrolling still differ.
 
+### Buttons and choice lists
+
+Try the four [original Roku examples](#try-the-samples) in an HD scene.
+
+- In `ButtonExample`, press OK twice. A standalone `Button` reports
+  `buttonSelected` with `invalid` data each time.
+- In `ButtonGroupExample`, press Down, OK, Up. Focus moves from OK to
+  Cancel and back. The group reports index 1 before Cancel's own
+  `buttonSelected` event. Up at the first button and Down at the last
+  pass to the parent. The two buttons occupy 158 × 114 scene pixels.
+- In `CheckListExample` and `RadioButtonListExample`, press Down, OK,
+  Down, OK, Up. The labels scroll under the fixed highlight, wrapping
+  past a divider. CheckList starts on a checked row with Animations
+  also checked. The two presses add Z-Order/Parent-Child and clear
+  Animations. The radio list moves its single check from Animations to
+  Z-Order/Parent-Child and back. Up moves focus without changing selection.
+
+On Roku Ultra 4850X, OS 16.0.4, and in Hosanna `e79f757003`, the list
+highlight stayed at (426, 244), 380 × 52. In brs-engine 2.7.4 it stayed
+at (428, 250), 376 × 44. All used a 1080p display and a 1280 × 720
+scene. Both previews ran in Edge 159.0.4402.72. The table shows the
+range of pixels differing from Roku by more than 24 in any RGB channel
+within each control area. Each area lists x, y, width and height.
+
+| Control | Stills | Area | Hosanna before (`6081685631`) | Hosanna | brs-engine |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Button | 2 | 500, 320, 280, 80 | 68.21% | 12.51% | 22.41% |
+| ButtonGroup | 4 | 550, 295, 180, 130 | 97.96–98.17% | 8.35–8.67% | 22.84–23.16% |
+| CheckList | 6 | 420, 236, 400, 240 | 97.82–97.88% | 11.13–12.23% | 17.33–18.63% |
+| RadioButtonList | 6 | 420, 236, 400, 240 | 97.87–97.94% | 10.39–11.36% | 16.18–17.34% |
+
+**All four still miss the 2% visual limit in both previews.** Letter
+weights, icon edges and highlight artwork differ. In the list videos,
+the “Events and Observers” label moved up 48 px, up 48 px and back down 48 px on
+all targets. Aligning the first visible Down once and sampling nearest
+frames at quarters of each Roku move, the largest offsets were 30 px
+for CheckList and 13 px for RadioButtonList in Hosanna. In brs-engine
+the offsets were 27 px and 14 px respectively.
+The limit is 6 px. The 15 fps HDMI and 25 fps browser recordings
+sample motion differently. The Ultra recording of ButtonGroup also
+shows 5.4 s between focus changes for keys sent 4.4 s apart.
+
+The originals log no selection callbacks. Two separate offline probes
+compared the complete ordered field notifications for each key, including
+keys without a callback. Hosanna matched 53 of 53 and brs-engine matched 36 of 53.
+For example, Down in the group also triggered `focusButton` in brs-engine.
+Run `node test/brs-preview/run.mjs` to check initial selection,
+repeated OK, OK during scrolling, replacement and empty content.
+To replay the original ZIPs, follow the capture steps in
+`test/brs-preview/conformance/gallery.md` and pass the four example names
+to `capture_gallery`. Event order in those ZIPs remains unmeasured.
+
 ### ArrayGrid coordinates and navigation
 
 An item's rectangle describes the space reserved for it. A 100 × 100
@@ -819,10 +871,10 @@ memory, media playback and services on Roku. No row promises complete API covera
 | Audio | Missing | Browser bridge class exists. ZIP binding needed. |
 | BifDisplay | Missing | No ZIP binding. Additional catalog entry. |
 | BusySpinner | Tested | Poster rotation and visibility after image load. |
-| Button | Tested | Initial focus, arrow movement and selection. |
-| ButtonGroup | Tested | The selected button has its own `focusedChild` link. Up and Down move it. |
+| Button | Tested | [Single and repeated OK](#buttons-and-choice-lists) report invalid buttonSelected data. |
+| ButtonGroup | Tested | Managed buttons, focus links, end stops and group and child [selection order](#buttons-and-choice-lists). |
 | ChannelStore | Missing | Browser bridge class exists. ZIP binding needed. |
-| CheckList | Tested | Check toggles and single selection. |
+| CheckList | Tested | [Fixed focus and wrap](#buttons-and-choice-lists), initial checks and toggles before itemSelected. |
 | ColorFieldInterpolator | Tested | Color changes and return to the initial color. |
 | ComponentLibrary | Partial | [Local ZIPs](#load-a-component-library), provider names, load events and replacement. No live downloads. |
 | ContentNode | Tested | Children, titles and field updates. |
@@ -867,7 +919,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | PosterGrid | Partial | Poster and first caption heights, row spacing, jumps and animated arrow navigation. Custom caption metrics remain open. |
 | ProgressBar | Missing | No ZIP binding. Additional catalog entry. |
 | ProgressDialog | Partial | Spinner and dismissal by timer. |
-| RadioButtonList | Tested | Check toggles and single selection. |
+| RadioButtonList | Tested | [Fixed focus and wrap](#buttons-and-choice-lists), single checked item and repeated OK. |
 | Rectangle | Tested | Color, bounds, rotation and stacking. |
 | RowList | Partial | Custom cells, posters, labels, counters, variable widths, per-row offsets and navigation across uneven rows. [Equal-size page edits](#returning-to-a-replaced-page) reuse cells. Some focus callbacks differ during holds. |
 | RSGPalette | Missing | No ZIP binding. Additional catalog entry. |
