@@ -127,23 +127,30 @@ private. Stop the preview server with Ctrl+C when you finish.
 
 ## Debug BrightScript in VS Code
 
-Use the Hosanna UI extension from the same `brs-support` checkout, desktop
-VS Code with its built-in JavaScript debugger, and Microsoft Edge.
-Manual attach currently supports ZIPs and a saved, open standalone
-`.brs` file. For a staged channel with multiple workspace sources,
-use Edge DevTools or attach to the ZIP.
+Use desktop VS Code with its built-in JavaScript debugger, Microsoft Edge
+and matching builds of the Hosanna UI extension, HST and SDK from
+`brs-support`. The native Roku channel needs no Hosanna packages.
+If the npm `hst` is unavailable on PATH, set **Preview Tools Path** in
+VS Code User Settings to the absolute path of the built `packages/tools`
+folder.
 
-1. Run `npx hst preview ./channel.zip --debug`. For a standalone script,
-   open the saved file in VS Code and run `npx hst preview ./main.brs --debug`.
-2. Run **Hosanna UI: Debug BrightScript Preview** from the Command Palette.
-   Paste the printed `http://127.0.0.1:port/` URL, including any launch query.
-3. For a ZIP, choose the full package path. **Hosanna UI: Open Preview Source**
-   opens another read-only source in the same session. For example, choose
+1. Open a trusted local workspace. Save your edits and set a gutter
+   breakpoint in the original source. In Explorer, right-click a
+   standalone `.brs` file, a ZIP or a staged channel folder. For a folder
+   with multiple project types, right-click its `manifest`.
+2. Choose **Hosanna UI: Debug in Simulator**. From the Command Palette,
+   the same command offers a target picker. HST builds the selected input
+   with local maps and VS Code launches Edge. To pass launch arguments,
+   set `vsc-hosanna-ui.previewLaunchArguments` to an object of strings
+   such as `{"id":"42"}` before starting.
+3. Staged sources open at their original paths. For a ZIP, choose a
+   read-only package source. **Hosanna UI: Open Preview Source** opens
+   another file in the same session. For example, choose
    `pkg:/components/movingFocusRowWithWrap.xml` to follow the
    [FloatingFocusWrap steps](#find-the-original-source-in-edge).
-4. Set a gutter breakpoint on a statement. Press Right in the new Edge
-   window or reload the page to run startup code again. Check **Variables**
-   and **Watch** in VS Code. Use Step Into, Step Over, Step Out and Continue.
+4. Press Right in Edge or refresh the page to run startup code again.
+   Check **Variables** and **Watch** in VS Code. Use Step Into, Step
+   Over, Step Out and Continue.
 
 Set a breakpoint on the first statement after a Task's `wait()` or
 `sleep()`. Continue and trigger the message or let the timer expire. In
@@ -156,11 +163,15 @@ debugger attached, even after you clear the gutter breakpoints.
 
 ### Reload after editing
 
-Save the standalone `.brs` file or rebuild your ZIP. Keep the VS Code
-debugger open, restart `hst preview` with `--debug`, then run **Hosanna UI:
-Reload BrightScript Preview**. Confirm the new loopback URL and launch
-arguments. The extension validates the new sources before starting a fresh
-Edge session. Refreshing the browser alone reruns the current snapshot.
+Save the file or rebuild your ZIP. Run **Hosanna UI: Reload BrightScript
+Preview**. HST rebuilds the target with the same launch arguments. If
+the build fails, fix the indicated source and try again. The previous
+session stays available. Refreshing the browser reruns the current snapshot.
+
+Each workspace folder can have a separate debug session. Select it in
+Run and Debug before reloading. **Debug in Simulator** reuses a running
+session only for the same input, build and launch values. Stop it before
+switching targets in the same folder.
 
 VS Code tracks edits to workspace breakpoints. A ZIP breakpoint follows
 its full package path. In a changed file the extension moves only a unique,
@@ -168,8 +179,16 @@ unchanged line that still has a mapping. Set skipped breakpoints again
 in the new source. A hollow breakpoint can mean the line has no executable
 code or the map points to an [upstream source](#generated-brightscript).
 
-Stop the debugger to remove its temporary package copies and breakpoints.
-Saved workspace files stay editable. Stop HST separately with Ctrl+C.
+Stop the debugger to release its local HST server and remove its temporary
+package copies and breakpoints. Workspace files and breakpoints stay intact.
+
+### Connect to an existing preview
+
+If you started `npx hst preview ./channel.zip --debug` yourself, choose
+**Hosanna UI: Debug BrightScript Preview** and paste its loopback URL,
+including any launch arguments. Open any saved workspace sources first.
+For this manual connection, restart HST before reloading and confirm the new
+URL in the editor. Stop the external HST server separately with Ctrl+C.
 
 ## How it runs
 
