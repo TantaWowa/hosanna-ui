@@ -388,7 +388,14 @@ yargs(hideBin(process.argv))
       .option('port', { type: 'number', default: 0, describe: 'Loopback port (0 selects a free port)' }),
     async args => {
       const { servePreview } = await import('./preview/server.js');
-      await servePreview(args.input, args.port, args.resources);
+      const { PreviewCompileError } = await import('./preview/diagnostics.js');
+      try {
+        await servePreview(args.input, args.port, args.resources);
+      } catch (error) {
+        if (!(error instanceof PreviewCompileError) || args.verbose) throw error;
+        console.error(error.message);
+        process.exitCode = 1;
+      }
     }
   )
   .command(

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -9,6 +10,22 @@ import { compileComponents } from './components';
 import { compileLibraries } from './libraries';
 import { PreviewCompiler } from './compiler';
 import { PreviewSourceMap } from './source-map';
+import { reportError } from './diagnostics-server';
+
+function errorPanel(id: string) {
+  return `<style>
+#brs-error{position:fixed;z-index:2147483647;inset:5vh 4vw auto;max-height:90vh;overflow:auto;box-sizing:border-box;
+ padding:24px 30px;background:#10161f;color:#d3e1f3;border:1px solid #354459;border-top:4px solid #ff806c;
+ border-radius:8px;box-shadow:0 12px 36px #0008;font:16px/1.5 ui-monospace,monospace}
+#brs-error h1{font:600 15px system-ui;letter-spacing:.04em;color:#ff9282;margin:0 0 10px}
+#brs-error output,#brs-error pre{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+#brs-error output::first-line{font-size:21px;font-weight:600;color:white}
+#brs-error details{margin-top:24px;padding-top:14px;border-top:1px solid #354459;color:#adbed4;font-size:14px}
+#brs-error summary{cursor:pointer;width:fit-content}
+</style>
+<aside hidden id="brs-error" role="alert" data-preview="${id}"><h1>BrightScript runtime error</h1>
+<output></output><details><summary>JavaScript stack</summary><pre></pre></details></aside>`;
+}
 
 function sdkSource() {
   const entry = 'hosanna-bridge-targets/web/preview/start.js';
@@ -78,11 +95,10 @@ export async function previewFiles(input: string, resources?: string) {
    const exports={...app}; const main=exports.main??exports.default;
    if(typeof main==="function") await main(Object.fromEntries(new URLSearchParams(location.search)),document.querySelector("canvas"));`
     : `import {start} from "@hs-src/hosanna-bridge-targets/web/preview/start.js";
+   import {installDiagnostics} from "@hs-src/hosanna-bridge-targets/web/preview/diagnostics.js";
    ${compiler.code}
-   start({bind:${bind},components:${components.code},libraries:${libraries.code}}).catch(error=>{
-     document.querySelector("output").textContent=error.message;
-     console.error(error);
-   });`;
+   const report = installDiagnostics();
+   start({bind:${bind},components:${components.code},libraries:${libraries.code}}).catch(report);`;
   const bundle = await build({
     stdin: { contents: sourceMap ? sourceMap.entry(entry) : entry, resolveDir: process.cwd() },
     sourcemap: sourceMap ? 'linked' : false,
@@ -101,10 +117,12 @@ export async function previewFiles(input: string, resources?: string) {
   });
   const code = bundle.outputFiles.find(file => file.path.endsWith('.js'))!;
   const css = bundle.outputFiles.find(file => file.path.endsWith('.css'));
+  // A tab left open across a restart must not use a newer build's map.
+  const previewId = js ? undefined : randomUUID();
   const html = `<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><title>Hosanna UI Roku preview</title>
 ${css ? '<link rel="stylesheet" href="/app.css">' : ''}
-<style>body{margin:0;background:black;color:white}canvas{display:block;width:min(100vw,177.7778vh);margin:auto}output{position:absolute;left:1em;top:1em;font:20px monospace;white-space:pre-wrap}</style>
-<canvas width="1280" height="720"></canvas><output></output><script type="module" src="/app.js"></script>`;
+<style>body{margin:0;background:black;color:white}canvas{display:block;width:min(100vw,177.7778vh);margin:auto}body>output{position:absolute;left:1em;top:1em;font:20px monospace;white-space:pre-wrap}</style>
+<canvas width="1280" height="720"></canvas>${js ? '<output></output>' : errorPanel(previewId)}<script type="module" src="/app.js"></script>`;
   const routes = new Map<string, [string, string | Uint8Array]>([
     ...(js ? [] : ['Regular', 'Bold']).map((weight): [string, [string, Uint8Array]] => {
       const path = '/assets/fonts/NotoSans_Condensed-' + weight + '.ttf';
@@ -116,13 +134,15 @@ ${css ? '<link rel="stylesheet" href="/app.css">' : ''}
   ]);
   if (css) routes.set('/app.css', ['text/css', css.contents]);
   if (sourceMap) {
-    const map = bundle.outputFiles.find(file => file.path.endsWith('app.js.map'))!;
-    routes.set('/app.js.map', ['application/json', await sourceMap.bundle(map.text)]);
+    const map = bundle.outputFiles.find(file => file.path.endsWith('app.js.map'));
+    if (map) routes.set('/app.js.map', ['application/json', await sourceMap.bundle(map.text)]);
   }
   return {
     scripts: Object.keys(files).filter(k => /\.brs$/i.test(k)).length,
     functions: compiler.functions + libraries.functions,
     inputs: Object.keys(bundle.metafile.inputs),
+    previewId,
+    scopes: sourceMap?.scopes,
     routes,
   };
 }
@@ -130,8 +150,16 @@ ${css ? '<link rel="stylesheet" href="/app.css">' : ''}
 export async function servePreview(input: string, port: number, resources?: string) {
   const preview = await previewFiles(input, resources);
   const server = createServer((req, res) => {
+    if (req.headers.host !== '127.0.0.1:' + req.socket.localPort) {
+      res.writeHead(404).end();
+      return;
+    }
+    if (req.url === '/diagnostics' && preview.previewId && req.headers['x-preview'] === preview.previewId) {
+      const map = preview.routes.get('/app.js.map')?.[1];
+      return reportError(req, res, typeof map === 'string' ? map : undefined, preview.scopes);
+    }
     const route = preview.routes.get(req.url.split('?')[0]);
-    if (!route || req.headers.host !== '127.0.0.1:' + req.socket.localPort) {
+    if (!route) {
       res.writeHead(404).end();
       return;
     }

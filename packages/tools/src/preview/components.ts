@@ -3,6 +3,7 @@ import SGParser from 'brighterscript/dist/parser/SGParser';
 import type { SGNode } from 'brighterscript/dist/parser/SGTypes';
 import { strFromU8, type Unzipped } from 'fflate';
 import { type PreviewCompiler, type Script } from './compiler';
+import { PreviewCompileError } from './diagnostics';
 
 interface ElementSpec {
   type: string;
@@ -50,8 +51,10 @@ export function compileComponents(files: Unzipped, compiler: PreviewCompiler, na
     const original = strFromU8(data);
     parser.parse(path, original.replace(/\r\n?/g, '\n'));
     const c = parser.ast.component;
-    if (!c?.name || parser.diagnostics.length)
-      throw Error(path + ': ' + (parser.diagnostics[0]?.message ?? 'Missing component'));
+    if (!c?.name || parser.diagnostics.length) {
+      const issue = parser.diagnostics[0];
+      throw new PreviewCompileError({ path, source: original }, issue?.message ?? 'Missing component', issue?.range);
+    }
     const name = c.name.toLowerCase();
     if (declarations.has(name)) throw Error(path + ': Duplicate component ' + name);
     declarations.set(name, { path, original, component: c });

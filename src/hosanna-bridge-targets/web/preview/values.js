@@ -308,7 +308,6 @@ export function runtime(createobject, readasciifile, matchfiles) {
           })
           .join('')
       ),
-    caught: e => console.warn('Caught', e.stack),
     rungarbagecollector: () => ({}),
     wait,
     *sleep(ms) {
