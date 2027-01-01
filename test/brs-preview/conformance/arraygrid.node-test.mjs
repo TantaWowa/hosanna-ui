@@ -16,6 +16,23 @@ const refill = 'focus-populate-buttons-probe-grid';
 const removal = 'rowlist-row-removal-probe';
 const empty = 'rowlist-empty-row-probe';
 
+// ProbeScene truncates fractions to hundredths. An initial frame that
+// advances less than 0.01 can repeat the previous position. Keep the
+// strict replay intact and tolerate only that prefix in the live test.
+function okOrder(events) {
+  const previous = new Map([
+    ['currFocusRow', '0'],
+    ['currFocusColumn', '0'],
+  ]);
+  return events.filter((event, index) => {
+    const [axis, value] = event.split('=');
+    if (!previous.has(axis) || value === 'moving') return true;
+    const duplicate = previous.get(axis) === value;
+    previous.set(axis, value);
+    return !(duplicate && events[index - 1]?.startsWith('itemUnfocused=') && events[index + 1] === axis + '=moving');
+  });
+}
+
 test('OK preserves duplicate focus and callback order across different frame rates', () => {
   const events = [
     'MANUAL|press',
@@ -31,6 +48,12 @@ test('OK preserves duplicate focus and callback order across different frame rat
   const timed = (events, delay) => events.map((event, i) => 'PROBE|' + i * delay + '|' + event);
   const compare = observed => traceResult(select, timed(events, 10), timed(observed, 17));
   assert.equal(compare(events.toSpliced(3, 1, 'currFocusRow=0.1', 'currFocusRow=0.7')).status, 'pass');
+  const firstFrame = events.toSpliced(3, 0, 'currFocusRow=0');
+  const order = lines => okOrder(arrayGridTrace(select, timed(lines, 17)).events);
+  assert.equal(compare(firstFrame).status, 'mismatch');
+  assert.deepEqual(order(firstFrame), order(events));
+  assert.notDeepEqual(order(firstFrame.with(3, 'currFocusRow=2')), order(events));
+  assert.notDeepEqual(order(firstFrame.toSpliced(4, 1)), order(events));
   for (const changed of [
     events.toSpliced(3, 1),
     events.with(3, 'currFocusColumn=0.6'),
@@ -270,16 +293,16 @@ test(
         assert.equal(result.baseline, undefined);
       }
       // On Roku, early OK republishes focus, settled OK does not.
-      // Hosanna also matches the ordered axis and direction callbacks.
-      assert.equal(entry.results[0].device.status, 'pass');
-      const dispatch = lines =>
-        arrayGridTrace(entry.id, lines).events.filter(event =>
-          /^(itemFocused|itemUnfocused|itemSelected|scrollingStatus)=/.test(event)
-        );
-      const actual = readFileSync(join(report.directory, entry.id, 'engine.txt'), 'utf8')
-        .trim()
-        .split('\n');
-      assert.deepEqual(dispatch(actual), dispatch(prepare(entry.id).references.device.lines));
+      const expected = arrayGridTrace(entry.id, prepare(entry.id).references.device.lines).events;
+      const observed = simulator => {
+        const lines = readFileSync(join(report.directory, entry.id, simulator + '.txt'), 'utf8')
+          .trim()
+          .split('\n');
+        return arrayGridTrace(entry.id, lines).events;
+      };
+      assert.deepEqual(okOrder(observed('hosanna')), expected);
+      const dispatch = event => /^(itemFocused|itemUnfocused|itemSelected|scrollingStatus)=/.test(event);
+      assert.deepEqual(observed('engine').filter(dispatch), expected.filter(dispatch));
     }
   }
 );

@@ -123,8 +123,10 @@ export class WebSGGridMotion {
     return Math.max(now, this.start + 0.72 * Math.max(this.rowMs, this.columnMs));
   }
 
-  sample(time: number): GridFrame {
-    if (this.previous && time < this.start) return this.previous.sample(time);
+  sample(time: number): GridFrame | undefined {
+    // A paint timestamp can precede the key that requested it. Publishing
+    // the starting column would look like a landing before any movement.
+    if (time <= this.start) return this.previous?.sample(time);
     this.previous = undefined;
     const elapsed = time - this.start;
     const y = progress(elapsed, this.rowMs, this.pace);

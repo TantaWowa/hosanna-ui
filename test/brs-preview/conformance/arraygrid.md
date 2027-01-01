@@ -73,6 +73,13 @@ failure below also run as focused tests against the pinned recordings.
 
 ## Motion and event order in Edge
 
+The OK probe truncates fractions to two decimal places. One Edge replay
+printed column 0 immediately after `itemUnfocused=0`, then 0.14 on the
+next frame. Strict replay retains this extra event. The live contract
+allows the prior position once immediately after blur if the next event
+shows the same axis moving. A missing moving sample, a changed integer
+position or any other difference in order fails that check.
+
 Use `WebSGGridMotion.test.ts` to advance the clock deterministically.
 The preview test in `grids.mjs` sends a reversal, a 1.2 s hold with an
 extra keydown and an early OK through the normal keyboard route. The

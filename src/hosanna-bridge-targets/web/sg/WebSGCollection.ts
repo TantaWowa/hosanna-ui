@@ -410,7 +410,9 @@ export class WebSGCollection extends WebSGGroup {
       }
       return;
     }
-    const frame = (this.frame = motion.sample(now));
+    const frame = motion.sample(now);
+    if (!frame) return this.schedule();
+    this.frame = frame;
     const row = wrapIndex(frame.row, this.rows.length);
     const column = motion.horizontal
       ? wrapIndex(frame.column, this.rows[this.current].cells.length)

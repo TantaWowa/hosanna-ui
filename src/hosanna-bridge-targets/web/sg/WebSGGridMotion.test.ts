@@ -36,6 +36,21 @@ describe('ArrayGrid remote motion', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
+  it('keeps the initial RowList column until a frame after the key press', () => {
+    const { grid } = makeGrid('rowlist');
+    const request = vi.spyOn(globalThis, 'requestAnimationFrame').mockReturnValueOnce(100);
+    grid.handleKey('right');
+    const [frame] = request.mock.calls[0];
+    request.mockRestore();
+    frame(performance.now() - 0.5);
+    expect(grid.currFocusColumn).toBe(-1);
+    vi.advanceTimersByTime(16);
+    expect(grid.currFocusColumn).toBeGreaterThan(0);
+    vi.advanceTimersByTime(400);
+    expect(grid.currFocusColumn).toBe(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('splits focus between cells, then settles one frame after the axis lands', () => {
     const { grid, events, create } = makeGrid();
     grid.handleKey('right');
