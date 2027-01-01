@@ -21,6 +21,13 @@ See [what improved since this run](#later-measurements) or check the
 
 ## Inspect a sample
 
+Watch the focus outline move in [GridPanel](/roku-comparisons?sample=GridPanelExample&view=video)
+or [RowList](/roku-comparisons?sample=RowListExample&view=video). Both use
+offline controls. For any sample, choose **Compare checkpoints** in its row
+to step through the recorded inputs. Drag the wipe across a pair or use
+**Difference** to see where the displayed pixels differ. Those previews
+include scaling and compression. The table uses the original measurements.
+
 Each preview shows **visual**, **behavior** and **combined** results in that
 order. Open a row for the inputs, individual checks, original source and
 recorded checkpoint. Checkpoint 0 is the first still. A question mark means

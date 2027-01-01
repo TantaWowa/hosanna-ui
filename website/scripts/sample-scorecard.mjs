@@ -6,7 +6,9 @@ import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { packages } from '../../test/brs-preview/conformance/gallery-inputs.mjs';
 
-const { values } = parseArgs({ options: { scores: { type: 'string' }, candidate: { type: 'boolean' } } });
+const { values } = parseArgs({
+  options: { scores: { type: 'string' }, gallery: { type: 'string' }, candidate: { type: 'boolean' } },
+});
 const read = name => JSON.parse(readFileSync(new URL('../src/components/SampleScorecard/' + name, import.meta.url)));
 const simulators = ['hosanna', 'engine'];
 const map = (keys, fn) => Object.fromEntries(keys.map(key => [key, fn(key)]));
@@ -85,12 +87,84 @@ function print({ rows, ...metadata }) {
   );
 }
 
+// Validate the public metadata against the same plan as the scorecard.
+// A local path, signed redirect or private capture record cannot be published.
+function verifyGallery(entries, rows) {
+  const allowed = ['id', 'resolution', 'variant', 'head', 'sha', 'keys', 'stills', 'video', 'at', 'alignment', 'note'];
+  const attachments = new Set();
+  const builds = new Set();
+  for (const entry of entries) {
+    const { id, resolution, variant, head, sha, keys, stills, video, at, alignment, note } = entry;
+    const row = rows.find(sample => sample.id === id);
+    const key = [id, resolution, head].join('/');
+    assert.ok(
+      row?.cases.some(c => c.resolution === resolution),
+      key
+    );
+    assert.ok(!builds.has(key), 'Duplicate capture ' + key);
+    builds.add(key);
+    assert.ok(
+      Object.keys(entry).every(field => allowed.includes(field)),
+      'Unexpected capture metadata ' + key
+    );
+    assert.match(head, /^[a-f0-9]{40}$/, key);
+    assert.match(sha, /^[a-f0-9]{64}$/, key);
+    assert.equal(variant, row.mode === 'external' ? 'control' : 'original', key);
+    assert.equal(sha === row.sha, variant === 'original', key);
+    assert.deepEqual(keys, row.keys, key);
+    for (const url of [stills, ...('video' in entry ? [video] : [])]) {
+      assert.match(
+        url,
+        /^https:\/\/github\.com\/user-attachments\/assets\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/,
+        key
+      );
+      assert.ok(!attachments.has(url), 'Repeated attachment ' + key);
+      attachments.add(url);
+    }
+    for (const text of [note, alignment]) {
+      if (text === undefined) continue;
+      assert.ok(typeof text === 'string' && text.trim().length > 0, key);
+      assert.doesNotMatch(text, /[\/\\\r\n]/, key);
+    }
+    assert.equal(!!video, !!alignment, key);
+    if ('at' in entry) {
+      assert.ok(video && Array.isArray(at) && at.length === keys.length + 1 && at[0] === 0, key);
+      assert.ok(
+        at.every((t, i) => Number.isFinite(t) && (!i || t > at[i - 1])),
+        key
+      );
+    }
+  }
+  for (const row of rows) {
+    for (const { resolution } of row.cases) {
+      // The rotated rectangle failed to launch. The FHD request returned HD.
+      if (row.id === 'RectangleRotatedExample' || (row.id === 'RectangleExample' && resolution === 'fhd')) continue;
+      assert.ok(
+        entries.some(entry => row.id === entry.id && resolution === entry.resolution),
+        row.id
+      );
+    }
+  }
+  for (const id of ['GridPanelExample', 'RowListExample']) {
+    assert.ok(
+      entries.some(entry => entry.id === id && entry.video && entry.at),
+      'Missing focus sequence ' + id
+    );
+  }
+}
+
 const candidate = values.scores && (await project(readFileSync(values.scores)));
-if (values.candidate) {
+const snapshot = read('measurements.json');
+if (values.gallery) {
+  assert.ok(!candidate && values.candidate, 'Use --gallery with --candidate alone');
+  const entries = JSON.parse(readFileSync(values.gallery));
+  verifyGallery(entries, snapshot.rows);
+  console.log('[\n' + entries.map(entry => '  ' + JSON.stringify(entry)).join(',\n') + '\n]');
+} else if (values.candidate) {
   assert.ok(candidate, 'Supply --scores with an inspected replay');
   print(candidate);
 } else {
-  const snapshot = read('measurements.json');
+  verifyGallery(read('../SampleExplorer/gallery.json'), snapshot.rows);
   const observations = read('observations.json');
   if (candidate) assert.deepEqual(snapshot, candidate, 'The published rows differ from the measured scores');
   const page = readFileSync(new URL('../docs/platforms/roku-sample-scorecard.md', import.meta.url), 'utf8');

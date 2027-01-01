@@ -236,6 +236,65 @@ responses, captures and reviews outside Git. Work from the framework root.
    HOSANNA_DOCS_BASE_URL=/hosanna-ui/ npm --prefix website run build
    ```
 
+### Refresh the comparison explorer
+
+The [explorer](/roku-comparisons) reads the scorecard’s 64 names, checks
+and original ZIP hashes. Its media catalog is separate. Updating a clip
+leaves the measured scores unchanged.
+
+1. Start with the reviewed replay above. For samples with external URLs,
+   capture the same local control on all three targets. Use
+   `capture_gallery --source device --control` before
+   `capture_gallery --source edge --modules "$BRS_ENGINE_MODULES" --control`.
+   Verify the three ZIP hashes, resolution and ordered checkpoints match.
+   Keep the original and substituted ZIP hashes separate.
+2. Make one PNG per run. Place three equal 16∶9 tiles across each row, in
+   Roku, Hosanna, brs-engine order. Start with checkpoint 0 and add a row
+   for each press or wait. Mark missing output explicitly in the tile.
+   Scale the complete sheet evenly if necessary and record the tile size.
+3. For motion, align the three recordings once on a documented event.
+   Make a silent H.264 MP4 with the same column order, 15 fps HDMI and
+   25 fps Edge sources in a 30 fps composite. Label each source, input and
+   alignment limit. A hold on a still cannot substitute for HDMI footage.
+   Omit clips or seek times that you cannot verify.
+4. Review all frames before sharing. Cover device pairing links and QR
+   codes, account or network details, system prompts and personal
+   notifications throughout the stills and videos. For example, check the
+   upper right of KeyboardExample. Review the exported files again.
+   Measure on the private originals. Attach only reviewed copies to the
+   PR with `gh pr comment --attach` and check access while signed out.
+5. Copy `website/src/components/SampleExplorer/gallery.json` to
+   `$proof/gallery.json`. Use one entry per sample, resolution and Hosanna
+   build. The first entry for each sample and resolution opens by default.
+   Keep prior entries for direct links. If the date, device, OS or source
+   rates change, update the capture details for that build. Set `id`, `resolution`, `variant`
+   (`original` or `control`), the tested ZIP’s `sha`, full commit `head`
+   and `keys` from the replay. Use permanent GitHub attachment URLs for
+   `stills` and optional `video`. Describe video alignment in `alignment`.
+   When the clip has verified cues, set `at` to seconds starting with 0,
+   then one marker per key. Record scaling, exclusions or gaps in `note`.
+
+   ```bash
+   node website/scripts/sample-scorecard.mjs --gallery "$proof/gallery.json" \
+     --candidate > "$proof/checked-gallery.json"
+   ```
+
+6. Review the checked file before copying it into the explorer. Run
+   `npm --prefix website run docs:validate` and rebuild. Check the new
+   attachments, keyboard navigation, wipe, playback and failure messages
+   in a fresh Edge profile. Serve the build on a free loopback port.
+
+   ```bash
+   npm --prefix website run serve -- --host 127.0.0.1 --port 51071 --no-open
+   ```
+
+   From another terminal, run the optional live check. It uses Playwright
+   from the root install and requests each public image and MP4.
+
+   ```bash
+   node website/scripts/check-sample-explorer.mjs http://127.0.0.1:51071/hosanna-ui/
+   ```
+
 ### Compare the 72 nodes
 
 Use the same Edge setup and module directory. No Roku or sample checkout

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Link from '@docusaurus/Link';
 import useIsBrowser from '@docusaurus/useIsBrowser';
 import measurements from './measurements.json';
 import observations from './observations.json';
@@ -113,6 +114,9 @@ function SampleDetails({ row }: { row: (typeof samples)[number] }) {
           <strong>Inputs</strong> {row.keys.join(' → ')}
         </p>
         <div className={styles.links}>
+          <Link to={'/roku-comparisons?sample=' + row.id + '&step=' + row.checkpoint}>
+            Compare checkpoints
+          </Link>
           <a href={observations.sheets[Math.floor(row.index / 8)]}>
             Checkpoint {row.checkpoint} · sheet row {(row.index % 8) + 1}
           </a>
