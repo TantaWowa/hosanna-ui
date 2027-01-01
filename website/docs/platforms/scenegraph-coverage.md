@@ -63,6 +63,21 @@ manifest or ZIP. For Hosanna and Roku Solid projects, select their built
 channel or use the [Hosanna web simulator](./web.md) for fast JavaScript
 development.
 
+### Identify the channel build
+
+For a ZIP, staged channel or native project, the terminal prints
+`Channel ZIP SHA-256`. Check the same value in the `X-HST-Channel-SHA256`
+response header in Edge. For a supplied ZIP, compare it with
+`shasum -a 256 ./channel.zip`. HST keeps every byte of that archive.
+For a staged channel or project, HST builds a repeatable ZIP in memory.
+Restart after editing an asset or script and check the new hash.
+
+The hash identifies the channel package. Keep the launch arguments,
+offline responses and preview revision with your results too.
+The [comparison workflow](./contribute-scenegraph.md#verify-the-channel-package)
+uses the same build for both targets. Running `hst preview` by itself
+only starts a local server. Standalone scripts run without a channel ZIP.
+
 ### Launch and send input
 
 Open the printed loopback URL in Edge. Use the arrows to move, Enter for

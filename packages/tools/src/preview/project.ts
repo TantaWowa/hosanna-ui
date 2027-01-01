@@ -16,6 +16,7 @@ interface Project {
   workspace: Map<string, string>;
   maps: Map<string, ProjectMap>;
   originalXml: Map<string, ComponentSource>;
+  diagnostics: string[];
 }
 
 function inside(root: string, path: string) {
@@ -144,7 +145,13 @@ async function transpile(program: Program, selected: Map<string, string>, projec
   for (const diagnostic of program.getDiagnostics()) {
     const { srcPath, fileContents } = diagnostic.file;
     const issue = util.toDiagnostic(diagnostic, srcPath);
-    if (issue.severity !== DiagnosticSeverity.Error) continue;
+    if (issue.severity !== DiagnosticSeverity.Error) {
+      const { line, character } = issue.range.start;
+      project.diagnostics.push(
+        `${pathToFileURL(srcPath).href}:${line + 1}:${character + 1} BS${issue.code}: ${issue.message}`
+      );
+      continue;
+    }
     throw new PreviewCompileError(
       { path: srcPath, url: pathToFileURL(srcPath).href, source: fileContents },
       'BS' + issue.code + ': ' + issue.message,
@@ -189,19 +196,22 @@ async function transpile(program: Program, selected: Map<string, string>, projec
   }
 }
 
-export async function buildProject(path: string) {
+export async function buildProject(path: string, resources?: string) {
   try {
     const root = dirname(path);
-    const configs = new Set<string>();
-    const config = configFor(root, path, configs);
+    const excluded = new Set<string>();
+    const config = configFor(root, path, excluded);
     const rootDir = config.rootDir ?? config.cwd ?? root;
     if (config.bslibDestinationDir) packagePath(config.bslibDestinationDir);
-    const selected = mappedFiles(root, rootDir, config, configs);
+    // Exclude the selected response archive even if a glob remaps its name.
+    if (resources) excluded.add(resources);
+    const selected = mappedFiles(root, rootDir, config, excluded);
     const project: Project = {
       files: Object.create(null),
       workspace: new Map(),
       maps: new Map(),
       originalXml: new Map(),
+      diagnostics: [],
     };
     for (const [dest, src] of selected) {
       project.files[dest] = readFileSync(src);

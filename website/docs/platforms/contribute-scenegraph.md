@@ -39,6 +39,25 @@ package that exposes your gap. Record the first failing node, field or method. I
 feed, supply a [separate response archive](./scenegraph-coverage.md#provide-offline-responses)
 and describe its contents. Keep the application source unchanged.
 
+### Verify the channel package
+
+Run `npm --prefix packages/tools test -- src/preview/channel.test.ts` for
+the offline package checks. In an HST integration, call
+`previewFiles(input, undefined, true, launch)` once. Pass its result to
+`listenPreview` and append `preview.search` to the loopback URL.
+Inside the existing `withRoku` reservation in
+`test/brs-preview/conformance/device.mjs`, pass `preview.channel` and the
+leased host, installer password and abort signal to `launchRokuChannel`.
+Keep credentials out of logs. Use an exclusive device on the `ms` Deck.
+Sideloading replaces its developer channel.
+
+Check that the upload hash matches
+[the Edge response header](./scenegraph-coverage.md#identify-the-channel-build).
+Then compare the app's launch values, key sequence, focus and rendered
+checkpoints. Matching hashes show which package was used. A behavior or
+rendering difference still needs its own evidence. Keep the original ZIP,
+maps and captures outside Git.
+
 ### Verify the source map
 
 From the bootstrapped checkout, run `npm --prefix packages/tools test -- src/preview`.

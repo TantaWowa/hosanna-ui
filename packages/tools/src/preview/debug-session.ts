@@ -28,9 +28,10 @@ export async function startDebugPreview(request: DebugRequest) {
   if (resolvePreviewInput(input).kind === 'JavaScript')
     throw Error('Choose a BrightScript file, ZIP or staged Roku channel for debugging.');
 
-  const preview = await previewFiles(input, undefined, true);
-  const query = new URLSearchParams(launch).toString();
-  const hash = createHash('sha256').update(JSON.stringify([workspace, input, query, port]));
+  const preview = await previewFiles(input, undefined, true, launch);
+  const hash = createHash('sha256').update(
+    JSON.stringify([workspace, input, preview.search, port, preview.channel?.sha256])
+  );
   for (const [route, [type, bytes]] of preview.routes) {
     // The per-server diagnostics nonce is deliberately different on every build.
     const body = route === '/' ? String(bytes).replace(preview.previewId, '') : bytes;
@@ -45,7 +46,7 @@ export async function startDebugPreview(request: DebugRequest) {
     server.close();
     throw Error('Expected a local debug server.');
   }
-  const url = 'http://127.0.0.1:' + address.port + '/' + (query ? '?' + query : '');
+  const url = 'http://127.0.0.1:' + address.port + '/' + preview.search;
   return { identity, url, files: preview.workspaceFiles, server };
 }
 

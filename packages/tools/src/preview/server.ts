@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { build } from 'esbuild';
 import { type Unzipped, strFromU8, unzipSync, zipSync } from 'fflate';
+import { channelSnapshot, isChannelSource, isDebugFile } from './channel';
 import { compileComponents } from './components';
 import { compileLibraries } from './libraries';
 import { PreviewCompiler } from './compiler';
@@ -53,9 +54,7 @@ function sdkSource() {
 
 export function previewAssets(files: Unzipped, resources?: string) {
   const data = Object.fromEntries(
-    Object.entries(files).filter(
-      ([path]) => !path.endsWith('/') && !/\.(?:brs|bs|tsx|map)$/i.test(path) && !/^components\/.*\.xml$/i.test(path)
-    )
+    Object.entries(files).filter(([path]) => !path.endsWith('/') && !isChannelSource(path) && !isDebugFile(path))
   );
   // Only explicitly supplied responses are available. No requests leave loopback.
   if (resources) {
@@ -67,15 +66,10 @@ export function previewAssets(files: Unzipped, resources?: string) {
     }
   }
   const libraries = compileLibraries(data);
-  // .ts is also used for MPEG transport streams. Exclude only the TypeScript
-  // files identified as debug sources once the map has been composed.
   function pack(sources: Iterable<string> = [], workspace?: ReadonlyMap<string, string>) {
-    const urls = new Set(sources);
-    for (const [path, url] of workspace ?? []) {
-      if (/\.ts$/i.test(path) && urls.has(url)) delete data[path];
-    }
-    for (const url of urls) {
-      if (url.startsWith('pkg:/') && /\.ts$/i.test(url)) delete data[decodeURIComponent(url.slice(5))];
+    const urls = sources instanceof Set ? sources : new Set(sources);
+    for (const path of Object.keys(data)) {
+      if (Object.hasOwn(files, path) && isDebugFile(path, urls, workspace)) delete data[path];
     }
     // The snapshot must not change just because the editor launched it later.
     return zipSync(data, { level: 0, mtime: new Date(2000, 0, 1) });
@@ -83,22 +77,32 @@ export function previewAssets(files: Unzipped, resources?: string) {
   return { pack, libraries };
 }
 
-export async function previewFiles(request = '.', resources?: string, debug = false) {
+export async function previewFiles(
+  request = '.',
+  resources?: string,
+  debug = false,
+  launch: Record<string, string> = {}
+) {
+  const query = new URLSearchParams(launch).toString();
+  // Keep spaces unambiguous in both the ECP launch and browser URL.
+  const search = query ? '?' + query.replaceAll('+', '%20') : '';
   const selected = resolvePreviewInput(request);
   const input = selected.path;
   const js = selected.kind === 'JavaScript';
   const standalone = selected.kind === 'BrightScript';
+  const responses = resources && resolve(resources);
   const project =
     selected.kind === 'BrighterScript' || selected.kind === 'Roku project'
-      ? await (await import('./project')).buildProject(input)
+      ? await (await import('./project')).buildProject(input, responses)
       : undefined;
-  const staged = selected.kind === 'staged' ? readStagedChannel(input) : project;
+  const staged = selected.kind === 'staged' ? readStagedChannel(input, responses) : project;
   if (js && resources) throw Error('Offline resources require BrightScript input');
+  const archive = selected.kind === 'ZIP' ? readFileSync(input) : undefined;
   const files: Unzipped = js
     ? {}
     : standalone
       ? { 'source/main.brs': readFileSync(input) }
-      : (staged?.files ?? unzipSync(readFileSync(input)));
+      : (staged?.files ?? unzipSync(archive!));
   // Only an explicitly selected standalone script can have a host sidecar.
   // Nothing inside a package or map can select another local file.
   if (standalone) {
@@ -176,17 +180,30 @@ ${css ? '<link rel="stylesheet" href="/app.css">' : ''}
     ['/app.js', ['text/javascript', code.contents]],
   ]);
   if (css) routes.set('/app.css', ['text/css', css.contents]);
-  if (sourceMap) {
-    const map = bundle.outputFiles.find(file => file.path.endsWith('app.js.map'));
-    if (map)
-      routes.set('/app.js.map', [
-        'application/json',
-        await sourceMap.bundle(map.text, files, staged?.workspace, project?.maps),
-      ]);
-  }
-  routes.set('/assets.zip', ['application/zip', pack(sourceMap?.scopes.keys(), staged?.workspace)]);
+  const map = bundle.outputFiles.find(file => file.path.endsWith('app.js.map'));
+  const localMap =
+    sourceMap && map ? await sourceMap.bundle(map.text, files, staged?.workspace, project?.maps) : undefined;
+  if (localMap) routes.set('/app.js.map', ['application/json', localMap]);
+  const originals = new Set(sourceMap?.scopes.keys());
+  routes.set('/assets.zip', ['application/zip', pack(originals, staged?.workspace)]);
+  const channel =
+    staged || archive
+      ? channelSnapshot({
+          selected,
+          files,
+          archive,
+          originals,
+          search,
+          workspace: staged?.workspace,
+          maps: project?.maps,
+          sourceMap: localMap,
+          diagnostics: [...(project?.diagnostics ?? []), ...bundle.warnings.map(issue => issue.text)],
+        })
+      : undefined;
   return {
     selected,
+    channel,
+    search,
     workspaceFiles: standalone
       ? [pathToFileURL(input).href]
       : [...(staged?.workspace.values() ?? []), ...Array.from(project?.maps.values() ?? [], item => item.source.url)],
@@ -218,6 +235,7 @@ export async function listenPreview(preview: Awaited<ReturnType<typeof previewFi
       res.writeHead(404).end();
       return;
     }
+    if (preview.channel) res.setHeader('X-HST-Channel-SHA256', preview.channel.sha256);
     res.writeHead(200, {
       'Content-Type': route[0],
       'Cache-Control': 'no-store',
@@ -232,6 +250,7 @@ export async function listenPreview(preview: Awaited<ReturnType<typeof previewFi
   const address = server.address();
   if (typeof address === 'object') {
     console.log(`Input: ${preview.selected.kind} ${JSON.stringify(preview.selected.path)}`);
+    if (preview.channel) console.log('Channel ZIP SHA-256: ' + preview.channel.sha256);
     console.log(
       `Hosanna preview http://127.0.0.1:${address.port}/ (${preview.scripts} BRS files, ${preview.functions} functions)`
     );

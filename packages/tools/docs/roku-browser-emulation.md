@@ -102,6 +102,25 @@ projects requiring these hooks, Hosanna or Roku Solid builds, use the
 usual build and pass the resulting staged manifest or ZIP. For fast
 Hosanna development keep using `hst run browser dev emulator`.
 
+For channel inputs the CLI prints the SHA-256 of the complete ZIP. The
+loopback responses identify it with `X-HST-Channel-SHA256`. The browser's
+`/assets.zip` contains runtime resources only. HST never serves the full
+channel archive. To check a supplied ZIP, use `shasum -a 256 ./channel.zip`.
+
+Inside Tools, `previewFiles(input, resources, debug, launch)` returns the
+server routes, an encoded `search` string and a channel snapshot for project,
+staged and ZIP inputs. The snapshot retains the manifest, package and asset
+paths, source URLs, local maps and build diagnostics. The Roku launcher in
+`src/preview/roku-channel.ts` takes the snapshot and a caller-owned lease.
+It verifies a private copy of the ZIP before upload and launches the dev
+channel explicitly with the captured query. Release the lease in the
+caller's cleanup on every exit.
+
+Locally built ZIPs exclude source maps, BrighterScript and TSX sources,
+mapped TypeScript and offline response overrides. If a supplied ZIP includes
+debug files, the device launcher asks for a clean ZIP or staging directory.
+The local browser can still inspect the original archive.
+
 Add `--debug` to inspect local BrightScript and inline XML at their original
 `file:` URLs in Edge. Packaged sources in a ZIP and embedded sources that
 have no matching file stay under `pkg:/`.

@@ -67,13 +67,17 @@ end function]]></script></component>`
     let errors = '';
     child.stderr.on('data', buf => (errors += buf));
     try {
-      let origin;
+      let origin, sha256;
       for await (const line of createInterface({ input: child.stdout })) {
+        if (line.startsWith('Channel ZIP SHA-256: ')) sha256 = line.split(' ').at(-1);
         origin = line.match(/^Hosanna preview (http:\/\/127\.0\.0\.1:\d+)\//)?.[1];
         if (origin) break;
       }
       assert.ok(origin, errors);
-      const assets = unzipSync(new Uint8Array(await (await fetch(origin + '/assets.zip')).arrayBuffer()));
+      assert.match(sha256, /^[a-f0-9]{64}$/);
+      const response = await fetch(origin + '/assets.zip');
+      assert.equal(response.headers.get('x-hst-channel-sha256'), sha256);
+      const assets = unzipSync(new Uint8Array(await response.arrayBuffer()));
       const logs = [];
       page.on('console', message => logs.push(message.text()));
       await page.goto(origin + '/?id=07%20East');
