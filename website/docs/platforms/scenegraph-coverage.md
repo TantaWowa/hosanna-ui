@@ -236,7 +236,9 @@ trace came from a 3930X.
 | [Observer changes](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/observer-dispatch-mutation-probe) | HD | 16.1 | 16/16 | 16/16 |
 | [Node ancestry](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/group-subtype-hierarchy-probe) | FHD | 16.0 | 58/58 | 37/58 |
 | [Child operations](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/move-child-probe) | FHD | 16.1 | 279/279 | 269/279 |
-| [Field conversions](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/field-coercion-probe) | HD | 16.1.4 | 2,339/2,400 | 2,158/2,400 |
+| [Field conversions](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/field-coercion-probe) | HD | 16.1.4 | 2,400/2,400 | 2,158/2,400 |
+| [Float field reads](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/float-field-read-paths-probe) | HD | 16.1.4 | 51/51 | 43/51 |
+| [Component function results](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/callfunc-result-type-probe) | FHD | 16.1.4 | 152/152 | 137/152 |
 | [Text markers](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/text-fitting-probe) | FHD | 16.1.4 | 6/6 | 6/6 |
 
 - In focus case F, Roku and Hosanna focused the selected button. The
@@ -245,11 +247,24 @@ trace came from a 3930X.
 - The observer and subtype checks ignore the model and OS in the boot line.
   The [clone check](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/clone-basetype-probe) separately verifies
   66 values against the published results for cases D0 through D6.
-- The 61 differing field records in Hosanna cover 36 large-number strings,
-  eight long integer conversions and 17 bitmap size strings or dimensions.
-  The poster status changes and fallback rectangles matched.
+- Field conversions include the four write paths, large-number strings
+  and bitmap dimensions. The two fallback rectangles also matched.
+- [Float field reads](./contribute-scenegraph.md#check-numeric-fields)
+  compare render, port and Task results in order within each group.
+  The pinned simulator emitted 52 records, including an extra observer
+  callback. Seven Task reads through `getFields()` had the wrong types.
 - Both previews matched the six text markers with zero pixels of error.
   Text still cut off at different characters.
+
+### Numeric types
+
+On a Roku Ultra 4850X running OS 16.0.4 with an HD scene on an FHD
+display, `Type(value, 3)` returned `Float` for a scalar float field and
+`roFloat` for its observer payload and for a vector member. Both can hold
+the same whole number. The preview keeps those types alongside JavaScript
+numbers. Integers beyond JavaScript's safe range can still lose precision.
+These results cover SceneGraph value transfers. They do not establish
+binary32 rounding for every BrightScript arithmetic operation.
 
 ### Typed arrays
 
@@ -474,7 +489,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | MiniKeyboard | Partial | Shared keyboard layout. No device preferences. |
 | MonospaceLabel | Missing | Browser bridge class exists. ZIP binding needed. Additional catalog entry. |
 | MultiStyleLabel | Partial | Inline styles, colors, sizes and packaged fonts. Complex markup and truncation remain open. |
-| Node | Base | Field observers, child moves, cloning and focus links. Some numeric conversions differ. |
+| Node | Base | Field observers, child moves, cloning and focus links. See [numeric limits](#numeric-types). |
 | Overhang | Partial | Title, options and clock. Uses text for branding. |
 | OverhangPanelSetScene | Partial | Header updates, initial detail and focus return. Browser clock styling differs. |
 | Panel | Partial | HD sizes, left position, full-screen takeover and child focus. |

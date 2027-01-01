@@ -1,5 +1,15 @@
-import { aa, fieldType, ro } from './values.js';
-import { boxed, convertField, copyField, defaultValue, equalField, inferredType, rejected } from './nodeValues.js';
+import { aa, ro } from './values.js';
+import { copyTypes, fieldType, memberType, setType, sgType } from './valueTypes.js';
+import {
+  boxed,
+  convertField,
+  copyField,
+  defaultValue,
+  equalField,
+  fieldMembers,
+  inferredType,
+  rejected,
+} from './nodeValues.js';
 
 const builtins = {
   id: 'string',
@@ -17,6 +27,9 @@ const builtins = {
   text: 'string',
   title: 'string',
   color: 'color',
+  bitmapwidth: 'float',
+  bitmapheight: 'float',
+  currfocusitemindex: 'float',
   uri: 'uri',
   failedbitmapuri: 'uri',
   horizalign: 'string',
@@ -69,10 +82,20 @@ export function nodeFields(state, target, create, afterWrite) {
     target[key] = value;
     return true;
   }
-  function write(key, value, update = false) {
+  function read(key) {
+    return copyValue(key, target[key]);
+  }
+  function copyValue(key, value) {
+    const copy = copyField(value);
+    // Generic bridge events snapshot arrays without our script metadata.
+    // At synchronous dispatch the stored value still owns those slot types.
+    if (kind(key) === 'array' && value && value !== target[key]) copyTypes(target[key], copy);
+    return fieldMembers(kind(key), copy);
+  }
+  function write(key, value, update = false, tag) {
     if (bound && !touch(key)) return false;
     const alias = declarations.get(key)?.alias;
-    if (alias) return alias.node.setfield(alias.key, value);
+    if (alias) return alias.node.setfield(alias.key, value, tag);
     const descriptor = Object.getOwnPropertyDescriptor(target, key);
     if (descriptor && !descriptor.set && !descriptor.writable) return false;
     const type = kind(key);
@@ -91,7 +114,7 @@ export function nodeFields(state, target, create, afterWrite) {
       value = allowed.includes(String(value).toLowerCase()) ? String(value).toLowerCase() : '';
     }
     const field = declarations.get(key);
-    value = convertField(type, value, field?.subtype);
+    value = convertField(type, value, field?.subtype, tag);
     if (value === rejected) return false;
     const notify = always.has(key) || field?.alwaysNotify || !equalField(type, before, value);
     target[key] = value;
@@ -108,7 +131,10 @@ export function nodeFields(state, target, create, afterWrite) {
     const result = aa();
     for (const name of names) {
       const key = lower(name);
-      if (touch(key)) result[key] = copyField(target[key]);
+      if (touch(key)) {
+        result[key] = read(key);
+        setType(result, key, target[fieldType](key, result[key]));
+      }
     }
     return result;
   }
@@ -120,8 +146,9 @@ export function nodeFields(state, target, create, afterWrite) {
         continue;
       }
       if (update && key === 'subtype') continue;
-      if (addFields && !touch(key)) add(key, inferredType(value));
-      write(key, value, update);
+      const tag = memberType(values, name, value);
+      if (addFields && !touch(key)) add(key, inferredType(value, tag));
+      write(key, value, update, tag);
     }
     return true;
   }
@@ -129,7 +156,8 @@ export function nodeFields(state, target, create, afterWrite) {
     if (!values || values[ro] || Array.isArray(values) || typeof values !== 'object') return false;
     for (const [name, value] of Object.entries(values)) {
       const key = lower(name);
-      if (value !== undefined && add(key, inferredType(value))) write(key, value);
+      const tag = memberType(values, name, value);
+      if (value !== undefined && add(key, inferredType(value, tag))) write(key, value, false, tag);
     }
     return true;
   }
@@ -137,11 +165,11 @@ export function nodeFields(state, target, create, afterWrite) {
     [fieldType](key, value) {
       const type = kind(key);
       if (value === undefined) return type === 'node' ? 'roInvalid' : undefined;
-      return boxed[type];
+      return type === 'float' || type === 'boolean' ? sgType(value, boxed[type]) : boxed[type];
     },
     hasfield: name => touch(lower(name)),
     doesexist: name => touch(lower(name)),
-    getfield: name => (touch(lower(name)) ? copyField(target[lower(name)]) : undefined),
+    getfield: name => (touch(lower(name)) ? read(lower(name)) : undefined),
     getfields: getFields,
     getfieldtypes: () => aa(Object.fromEntries(keys().map(key => [key, kind(key) ?? inferredType(target[key])]))),
     keys,
@@ -162,11 +190,12 @@ export function nodeFields(state, target, create, afterWrite) {
       }
       return true;
     },
-    setfield: (name, value) => write(lower(name), value),
+    setfield: (name, value, tag) => write(lower(name), value, false, tag),
     setfields: values => setFields(values, false, false),
     update: (values, addFields = false) => setFields(values, true, addFields),
   });
   state.fields = {
+    copyValue,
     declare(field) {
       const key = field.name;
       const declared = field.type?.toLowerCase();
@@ -206,7 +235,9 @@ export function nodeFields(state, target, create, afterWrite) {
   return new Proxy(target, {
     get(obj, key) {
       if (metadata && !Object.hasOwn(obj, key)) touch(key);
-      return declarations.has(key) ? copyField(obj[key]) : obj[key];
+      return declarations.has(key) || ['translation', 'scale', 'scalerotatecenter', 'clippingrect'].includes(key)
+        ? read(key)
+        : obj[key];
     },
     set(obj, key, value) {
       // A rejected BRS assignment is a no-op, not a JS strict-mode error.

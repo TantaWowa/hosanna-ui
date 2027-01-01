@@ -31,6 +31,33 @@ export function traceResult(id, expected, actual) {
     const outcomes = compareRows(target.outcomes, run.outcomes);
     return { ...events, status: events.status === 'pass' ? outcomes.status : events.status, outcomes };
   }
+  // The saved float traces omit the driver's markers. Main and Task can
+  // interleave. Keep order and multiplicity within each owner, including
+  // observer deliveries (the reference engine fires one extra event).
+  if (id === 'float-field-read-paths-probe') {
+    const group = rows => {
+      const groups = { render: [], port: [], task: [] };
+      for (const row of rows) {
+        if (/^PROBE\|(?:start|done)$/.test(row)) continue;
+        const owner = /^PROBE\|(port|task)\./.exec(row)?.[1] ?? 'render';
+        groups[owner].push(row);
+      }
+      return groups;
+    };
+    const target = group(expected);
+    const run = group(actual);
+    const owners = Object.fromEntries(Object.keys(target).map(key => [key, compareRows(target[key], run[key])]));
+    const results = Object.values(owners);
+    const first = results.find(result => result.first)?.first;
+    return {
+      status: results.every(result => result.status === 'pass') ? 'pass' : 'mismatch',
+      first,
+      expected: expected.length,
+      observed: Object.values(run).flat().length,
+      matching: results.reduce((n, result) => n + (result.matching ?? 0), 0),
+      owners,
+    };
+  }
   // Neither saved component-m trace includes the driver's delimiters or key requests.
   if (id === 'component-m-probe') {
     actual = actual.filter(line => !/^PROBE\|(?:start|await\|Right|done)$/.test(line));
@@ -188,7 +215,7 @@ export async function replay(options, ids) {
     engineVersion,
     sceneGraphVersion,
     tolerances:
-      'Exact ordered events and bounds. Ignore page 1 number padding and observer and subtype boot profiles. ArrayGrid compares selected fields and destinations as documented in arraygrid.md.',
+      'Exact ordered events and bounds. Separate float reads by owner. Ignore page 1 number padding and observer and subtype boot profiles. ArrayGrid compares selected fields and destinations as documented in arraygrid.md.',
     skipped: catalog.probes.map(p => p.id).filter(id => !entries.has(id)),
     cases: [],
   };

@@ -1,13 +1,4 @@
-import {
-  isLiteralExpression,
-  isReturnStatement,
-  Lexer,
-  Parser,
-  TokenKind,
-  WalkMode,
-  type Token,
-  type FunctionStatement,
-} from 'brighterscript';
+import { Lexer, Parser, TokenKind, WalkMode, type Token, type FunctionStatement } from 'brighterscript';
 import { getBsConst } from 'brighterscript/dist/preprocessor/Manifest';
 import { Preprocessor } from 'brighterscript/dist/preprocessor/Preprocessor';
 import { PreprocessorParser } from 'brighterscript/dist/preprocessor/PreprocessorParser';
@@ -44,7 +35,10 @@ export class PreviewCompiler {
   private scripts = new Map<string, ReturnType<typeof compileFile>>();
   private readonly constants: Map<string, boolean>;
 
-  constructor(manifest = '') {
+  constructor(
+    manifest = '',
+    private readonly sceneGraph = false
+  ) {
     // Legacy Roku manifests contain apostrophe comments the full manifest parser rejects.
     const flags = /^bs_const=([^\r\n]*)/im.exec(manifest)?.[1] ?? '';
     this.constants = getBsConst(new Map([['bs_const', flags]]));
@@ -63,7 +57,7 @@ export class PreviewCompiler {
       const key = file.path.endsWith('.xml') ? file.path + '#' + file.source : file.path;
       let script = this.scripts.get(key);
       if (!script) {
-        script = compileFile(file, this.scripts.size, this.constants);
+        script = compileFile(file, this.scripts.size, this.constants, this.sceneGraph);
         this.scripts.set(key, script);
       }
       for (const name of script.names) {
@@ -76,7 +70,7 @@ export class PreviewCompiler {
   }
 }
 
-function compileFile(script: Script, index: number, constants: Map<string, boolean>) {
+function compileFile(script: Script, index: number, constants: Map<string, boolean>, sceneGraph: boolean) {
   const functions = new Map<string, FunctionStatement>();
   const file = script.path;
   const fail = (node, message: string): never => {
@@ -114,8 +108,7 @@ function compileFile(script: Script, index: number, constants: Map<string, boole
   const parser = Parser.parse(tokensFor(tokens));
   for (const d of parser.diagnostics) fail(d, d.message);
   for (const stmt of parser.ast.statements) {
-    if (stmt.constructor.name === 'CommentStatement' || stmt.constructor.name === 'LibraryStatement')
-      continue;
+    if (stmt.constructor.name === 'CommentStatement' || stmt.constructor.name === 'LibraryStatement') continue;
     if (stmt.constructor.name !== 'FunctionStatement') fail(stmt, 'Unsupported ' + stmt.constructor.name);
     const f = stmt as FunctionStatement;
     const name = f.name.text.toLowerCase();
@@ -142,67 +135,178 @@ function compileFile(script: Script, index: number, constants: Map<string, boole
   };
   let locals: Set<string>,
     typed: Set<string>,
+    temporaries: string[],
+    declared: string,
     uid = 0;
   const isFieldRead = value => kind(value) === 'DottedGetExpression' || kind(value) === 'IndexedGetExpression';
-  const isCallFunc = value =>
-    kind(value) === 'CallExpression' &&
-    kind(value.callee) === 'DottedGetExpression' &&
-    lower(value.callee.name) === 'callfunc';
   const isTypeCall = call =>
     kind(call.callee) === 'VariableExpression' &&
     lower(call.callee.name) === 'type' &&
     (call.args.length === 1 || call.args.length === 2);
   const clearType = key => (typed.has(key) ? '_type_' + key + '=undefined;' : '');
-  const readTyped = field =>
-    isCallFunc(field)
-      ? '(yield* R.readCall(' + emit(field.callee.obj) + ',' + list(field.args) + '))'
-      : 'R.readField(' +
-        emit(field.obj) +
-        ',' +
-        (field.index ? emit(field.index) : JSON.stringify(lower(field.name))) +
-        ')';
+  const fieldKey = field => (field.index ? emit(field.index) : JSON.stringify(lower(field.name)));
+  const readTyped = field => 'R.readField(' + emit(field.obj) + ',' + fieldKey(field) + ')';
+  // While discovering typed locals, only trace the sources of tags. When
+  // emitting arithmetic, save each dynamic leaf once in evaluation order.
+  // Pure numeric loops therefore need neither pairs nor a second evaluation.
+  function scalar(node, generate = false): { value: string; tag: string } {
+    const plain = (tag = '') => ({ value: generate ? emit(node) : '', tag });
+    switch (kind(node)) {
+      case 'VariableExpression':
+        return plain(typed.has(lower(node.name)) ? '_type_' + lower(node.name) : '');
+      case 'LiteralExpression':
+        if (node.token.kind === TokenKind.LongIntegerLiteral) return plain('"LongInteger"');
+        if (node.token.kind === TokenKind.DoubleLiteral) return plain('"Double"');
+        if (node.token.kind === TokenKind.FloatLiteral) return plain('"Float"');
+        break;
+      case 'GroupingExpression':
+        return scalar(node.expression, generate);
+      case 'UnaryExpression':
+        if (lower(node.operator) !== 'not') {
+          const right = scalar(node.right, generate);
+          return { value: '(' + node.operator.text + '(' + right.value + '))', tag: arithmeticTag(right.tag) };
+        }
+        break;
+      case 'BinaryExpression': {
+        const operator = lower(node.operator).replace(/=$/, '');
+        if (!['+', '-', '*', '/', '^', 'mod'].includes(operator)) break;
+        const left = scalar(node.left, generate),
+          right = scalar(node.right, generate);
+        return {
+          value: '((' + left.value + ') ' + op[operator] + ' (' + right.value + '))',
+          tag: arithmeticTag(left.tag, right.tag, operator === '/'),
+        };
+      }
+      case 'CallExpression': {
+        if (kind(node.callee) === 'VariableExpression') {
+          const key = lower(node.callee.name);
+          if (!locals.has(key)) {
+            const result = functions.get(key)?.func.returnTypeToken?.text.toLowerCase();
+            if (result === 'integer' || result === 'boolean' || result === 'string' || isTypeCall(node)) return plain();
+          }
+        }
+        break;
+      }
+    }
+    if (!needsPair(node)) return plain();
+    if (!generate) return plain('dynamic');
+    const temp = '_read' + uid++;
+    temporaries.push(temp);
+    return { value: '((' + temp + '=' + pair(node) + ')[0])', tag: temp + '[1]' };
+  }
+  function arithmeticTag(left: string, right = '', divide = false): string {
+    if (left === '"Double"' || right === '"Double"') return '"Double"';
+    if ((!left || left.startsWith('"')) && (!right || right.startsWith('"'))) {
+      if (divide || left === '"Float"' || right === '"Float"') return '"Float"';
+      return left || right;
+    }
+    return 'R.numericType(' + (left || 'undefined') + ',' + (right || 'undefined') + (divide ? ',true' : '') + ')';
+  }
+  function needsPair(node): boolean {
+    if (kind(node) === 'GroupingExpression') return needsPair(node.expression);
+    return isFieldRead(node) || kind(node) === 'CallExpression';
+  }
+  function pair(node): string {
+    if (isFieldRead(node)) return readTyped(node);
+    if (kind(node) === 'GroupingExpression') return pair(node.expression);
+    if (kind(node) === 'CallExpression' && !(isTypeCall(node) && !locals.has('type'))) return taggedCall(node);
+    const { value, tag } = scalar(node, true);
+    return '[' + value + (tag ? ',' + tag : '') + ']';
+  }
+  function taggedCall(n): string {
+    const c = n.callee;
+    const args = n.args.map(arg => ',' + pair(arg)).join('');
+    const target = isFieldRead(c)
+      ? 'R.readMethod(' + pair(c.obj) + ',' + fieldKey(c)
+      : 'R.invoke(' + emit(c) + ',undefined';
+    return '(yield* ' + target + args + '))';
+  }
   const jsstr = t => JSON.stringify(t.slice(1, -1).replaceAll('""', '"'));
   const key = t => (t.startsWith('"') ? JSON.parse(jsstr(t)) : t);
-  const ref = k =>
-    locals.has(k) ? '$' + k : k === 'm' ? '$self' : '(0,F.' + k + ')';
+  const ref = k => (locals.has(k) ? '$' + k : k === 'm' ? '$self' : '(0,F.' + k + ')');
   function fn(n, name = '') {
     // Each function gets fresh locals. Unbound calls see the script space's m,
     // while methods called through an associative array retain that receiver.
     const outer = locals,
-      outerTyped = typed;
-    // Only keep a companion type slot for an assigned local whose
-    // Type is queried in this function. Other reads stay plain JS.
+      outerTyped = typed,
+      outerTemporaries = temporaries,
+      outerDeclared = declared;
+    temporaries = [];
+    declared = JSON.stringify(n.returnTypeToken?.text.toLowerCase() ?? 'dynamic');
+    // In a component a value can be passed to Type in a different script.
+    // Keep tags on copies of parameters, fields, calls and numeric literals.
+    // Numeric loop counters and integer accumulators stay unannotated.
     const assigned = new Set<string>();
     const queried = new Set<string>();
+    typed = new Set<string>(sceneGraph ? n.parameters.map(p => lower(p.name)) : []);
+    const assignments = [];
     locals = new Set<string>(n.parameters.map(p => lower(p.name)));
     n.body.walk(
       s => {
         if (kind(s) === 'AssignmentStatement') {
           locals.add(lower(s.name));
           assigned.add(lower(s.name));
+          if (sceneGraph) assignments.push(s);
         }
         if (kind(s) === 'CallExpression' && isTypeCall(s) && kind(s.args[0]) === 'VariableExpression')
           queried.add(lower(s.args[0].name));
-        if (kind(s) === 'ForEachStatement') locals.add(lower(s.item));
+        if (kind(s) === 'ForEachStatement') {
+          locals.add(lower(s.item));
+          if (sceneGraph) typed.add(lower(s.item));
+        }
         if (kind(s) === 'DimStatement') locals.add(lower(s.identifier));
         if (kind(s) === 'CatchStatement') locals.add(lower(s.exceptionVariable));
       },
       { walkMode: WalkMode.visitAll }
     );
-    typed = new Set([...assigned].filter(key => !locals.has('type') && queried.has(key)));
+    for (const key of assigned) if (!locals.has('type') && queried.has(key)) typed.add(key);
+    if (sceneGraph) {
+      // A loop may consume an assignment earlier than it appears in the source.
+      let size: number;
+      do {
+        size = typed.size;
+        for (const { name, value } of assignments) {
+          if (scalar(value).tag) typed.add(lower(name));
+        }
+      } while (typed.size !== size);
+    }
     const params = n.parameters.map(p => '$' + lower(p.name));
+    // A defaulted trailing parameter leaves Function.length equal to the
+    // number of BRS parameters. Calls with primitive arguments need no frame.
+    const frame = sceneGraph ? 'if(_frame!==undefined)_frame=R.frame(_frame);' : '';
     const defaults = n.parameters
-      .filter(p => p.defaultValue)
-      .map(
-        p =>
-          'if(arguments.length<=' +
-          n.parameters.indexOf(p) +
-          ') $' +
-          lower(p.name) +
-          '=' +
-          emit(p.defaultValue) +
-          ';'
-      )
+      .map((p, i) => {
+        const param = params[i];
+        if (!sceneGraph)
+          return p.defaultValue ? 'if(arguments.length<=' + i + ')' + param + '=' + emit(p.defaultValue) + ';' : '';
+        const tag = '_type_' + lower(p.name);
+        const type = p.typeToken?.text.toLowerCase();
+        const numeric = ['Integer', 'LongInteger', 'Float', 'Double'].find(name => name.toLowerCase() === type);
+        let code = numeric ? '' : tag + '=_frame?.args[' + i + ']?.[1];';
+        if (p.defaultValue)
+          code =
+            'if((_frame?.args.length??arguments.length)<=' +
+            i +
+            ')[' +
+            param +
+            ',' +
+            tag +
+            ']=' +
+            pair(p.defaultValue) +
+            ';' +
+            (code ? 'else ' + code : '');
+        if (type && type !== 'dynamic') {
+          const name = JSON.stringify(type);
+          code +=
+            tag +
+            '=' +
+            (numeric ? JSON.stringify(numeric) : 'R.declaredType(' + name + ',' + param + ',' + tag + ')') +
+            ';';
+          if (['float', 'integer', 'longinteger'].includes(type))
+            code += param + '=R.convertNumber(' + name + ',' + param + ');';
+        }
+        return code;
+      })
       .join('');
     const vars = [...locals].filter(k => !n.parameters.some(p => lower(p.name) === k));
 
@@ -212,16 +316,20 @@ function compileFile(script: Script, index: number, constants: Map<string, boole
       ' ' +
       (name ? 'F_' + name : '') +
       '(' +
-      params.join(',') +
+      (sceneGraph ? [...params, '_frame=undefined'] : params).join(',') +
       '){\nconst $self=this??R.global;let _left' +
       vars.map(k => ',$' + k).join('') +
+      temporaries.map(t => ',' + t).join('') +
       [...typed].map(k => ',_type_' + k + (vars.includes(k) ? '="<uninitialized>"' : '')).join('') +
       ';\n' +
+      frame +
       defaults +
       body +
       '\n}';
     locals = outer;
     typed = outerTyped;
+    temporaries = outerTemporaries;
+    declared = outerDeclared;
     return output;
   }
   const list = a =>
@@ -235,7 +343,7 @@ function compileFile(script: Script, index: number, constants: Map<string, boole
       case 'Block':
         return n.statements.map(emit).join('\n');
       case 'FunctionExpression':
-        return '(' + fn(n) + ')';
+        return sceneGraph ? 'Object.assign(' + fn(n) + ',{brs:true})' : '(' + fn(n) + ')';
       case 'CommentStatement':
         return '';
       case 'VariableExpression':
@@ -252,37 +360,55 @@ function compileFile(script: Script, index: number, constants: Map<string, boole
         return String(+num);
       }
       case 'AALiteralExpression':
-        return 'R.aa({' + list(n.elements) + '})';
+        return (sceneGraph ? 'R.record({' : 'R.aa({') + list(n.elements) + '})';
       case 'AAMemberExpression':
-        return '[' + JSON.stringify(key(n.keyToken.text).toLowerCase()) + ']:' + emit(n.value);
+        return (
+          '[' + JSON.stringify(key(n.keyToken.text).toLowerCase()) + ']:' + (sceneGraph ? pair(n.value) : emit(n.value))
+        );
       case 'ArrayLiteralExpression':
+        if (sceneGraph)
+          return (
+            'R.array(' +
+            n.elements
+              .filter(x => kind(x) !== 'CommentStatement')
+              .map(pair)
+              .join(',') +
+            ')'
+          );
         return '[' + list(n.elements) + ']';
       case 'AssignmentStatement': {
         const key = lower(n.name);
-        if (typed.has(key) && (isFieldRead(n.value) || isCallFunc(n.value))) {
+        if (sceneGraph && typed.has(key)) {
+          if (needsPair(n.value)) return '[$' + key + ',_type_' + key + ']=' + pair(n.value) + ';';
+          const { value, tag } = scalar(n.value, true);
+          return '$' + key + '=' + value + ';_type_' + key + '=' + (tag || 'undefined') + ';';
+        }
+        if (typed.has(key) && isFieldRead(n.value)) {
           return '[$' + key + ',_type_' + key + ']=' + readTyped(n.value) + ';';
         }
         return '$' + key + '=' + emit(n.value) + ';' + clearType(key);
       }
       case 'IndexedSetStatement':
-        return 'R.set(' + emit(n.obj) + ',' + emit(n.index) + ',' + emit(n.value) + ');';
+      case 'DottedSetStatement':
+        return (
+          'R.set(' + emit(n.obj) + ',' + fieldKey(n) + ',' + (sceneGraph ? '...' + pair(n.value) : emit(n.value)) + ');'
+        );
       case 'IndexedGetExpression':
         return 'R.get(' + emit(n.obj) + ',' + emit(n.index) + ')';
       case 'DottedGetExpression':
         return '(' + emit(n.obj) + ').' + lower(n.name);
-      case 'DottedSetStatement':
-        return 'R.set(' + emit(n.obj) + ',' + JSON.stringify(lower(n.name)) + ',' + emit(n.value) + ');';
       case 'CallExpression': {
         const c = n.callee;
         if (isTypeCall(n) && !locals.has('type')) {
           const arg = n.args[0];
           const version = n.args[1] ? ',' + emit(n.args[1]) : '';
-          if (isFieldRead(arg) || isCallFunc(arg))
-            return '(yield* R.result(R.typed(F.type,...' + readTyped(arg) + version + ')))';
+          if (sceneGraph) return '(yield* R.result(R.typedPair(F.type,' + pair(arg) + version + ')))';
+          if (isFieldRead(arg)) return '(yield* R.result(R.typed(F.type,...' + readTyped(arg) + version + ')))';
           if (kind(arg) === 'VariableExpression' && typed.has(lower(arg.name))) {
             return '(yield* R.result(R.typed(F.type,' + emit(arg) + ',_type_' + lower(arg.name) + version + ')))';
           }
         }
+        if (sceneGraph && (isFieldRead(c) || n.args.some(arg => scalar(arg).tag))) return taggedCall(n) + '[0]';
         const args = list(n.args);
         const tail = args ? ',' + args : '';
         if (kind(c) === 'DottedGetExpression' || kind(c) === 'IndexedGetExpression') {
@@ -324,9 +450,7 @@ function compileFile(script: Script, index: number, constants: Map<string, boole
       case 'IncrementStatement': {
         const v = n.value;
         if (kind(v) === 'IndexedGetExpression')
-          return (
-            'R.bump(' + emit(v.obj) + ',' + emit(v.index) + ',' + (n.operator.text === '++' ? 1 : -1) + ');'
-          );
+          return 'R.bump(' + emit(v.obj) + ',' + emit(v.index) + ',' + (n.operator.text === '++' ? 1 : -1) + ');';
         return emit(v) + n.operator.text + ';' + (kind(v) === 'VariableExpression' ? clearType(lower(v.name)) : '');
       }
       case 'IfStatement':
@@ -339,6 +463,10 @@ function compileFile(script: Script, index: number, constants: Map<string, boole
           (n.elseBranch ? 'else{\n' + emit(n.elseBranch) + '\n}' : '')
         );
       case 'ForEachStatement':
+        if (sceneGraph) {
+          const key = lower(n.item);
+          return 'for([$' + key + ',_type_' + key + '] of R.entries(' + emit(n.target) + ')){\n' + emit(n.body) + '\n}';
+        }
         return (
           'for($' +
           lower(n.item) +
@@ -396,6 +524,12 @@ function compileFile(script: Script, index: number, constants: Map<string, boole
       case 'ContinueStatement':
         return 'continue;';
       case 'ReturnStatement':
+        if (sceneGraph && n.value) {
+          if (['"float"', '"integer"', '"longinteger"', '"double"', '"boolean"'].includes(declared)) {
+            return 'return R.finish(_frame,' + declared + ',' + emit(n.value) + ');';
+          }
+          return 'return R.finish(_frame,' + declared + ',...' + pair(n.value) + ');';
+        }
         return 'return ' + emit(n.value) + ';';
       case 'DimStatement':
         return ref(lower(n.identifier)) + '=R.dim([' + list(n.dimensions) + ']);' + clearType(lower(n.identifier));
@@ -415,6 +549,15 @@ function compileFile(script: Script, index: number, constants: Map<string, boole
       case 'ThrowStatement':
         return 'throw Error(' + emit(n.expression) + ');';
       case 'PrintStatement':
+        if (sceneGraph)
+          return (
+            'R.printValues(' +
+            n.expressions
+              .filter(x => x.visitMode !== undefined)
+              .map(pair)
+              .join(',') +
+            ');'
+          );
         return 'R.print(' + list(n.expressions.filter(x => x.visitMode !== undefined)) + ');';
     }
     return fail(n, 'Unsupported ' + kind(n));
@@ -422,23 +565,9 @@ function compileFile(script: Script, index: number, constants: Map<string, boole
 
   const declarations = Array.from(functions, ([name, f]) => fn(f.func, name));
   const names = Array.from(functions.keys());
-  const assignments = names.map(name => {
-    const fn = functions.get(name)!.func;
-    const declared = fn.returnTypeToken?.text.toLowerCase();
-    // Whole floats and wide numbers are indistinguishable after conversion
-    // to JavaScript Number. Retain their return kind for SceneGraph Type().
-    const statement = fn.body.statements.length === 1 ? fn.body.statements[0] : undefined;
-    const literal = isReturnStatement(statement) && isLiteralExpression(statement.value) && statement.value.token.kind;
-    const numeric = ['float', 'double', 'longinteger'].includes(declared)
-      ? declared
-      : literal === TokenKind.DoubleLiteral
-        ? 'double'
-        : literal === TokenKind.LongIntegerLiteral
-          ? 'longinteger'
-          : undefined;
-    const metadata = numeric ? 'F_' + name + '.numericType=' + JSON.stringify(numeric) + ';' : '';
-    return metadata + 'F.' + name + '=F_' + name + ';';
-  });
+  const assignments = names.map(
+    name => (sceneGraph ? 'F_' + name + '.brs=true;' : '') + 'F.' + name + '=F_' + name + ';'
+  );
   const id = 'script' + index;
   return {
     id,

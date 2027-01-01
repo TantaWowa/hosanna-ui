@@ -1,5 +1,6 @@
 import { WebRoMessagePort } from './draw.js';
 import { aa, ro } from './values.js';
+import { copyTypes } from './valueTypes.js';
 
 // A component and its bases share one instance receiver and dispatch table.
 // Bind every override before running the base-to-derived initializers.
@@ -49,6 +50,7 @@ function launchScope(scope, job, lifetime) {
     if (!array && prototype !== null && prototype !== Object.prototype) return source;
     const result = array ? new Array(source.length) : aa();
     seen.set(source, result);
+    copyTypes(source, result);
     for (const key of Object.keys(source)) {
       const value = source[key];
       if (value instanceof WebRoMessagePort) {
@@ -82,6 +84,12 @@ function taskBindings(environment, job) {
     set: guarded(environment.set),
     bump: guarded(environment.bump),
     method: guarded(environment.method),
+    *readMethod(...args) {
+      if (job.stopped) throw stopped;
+      const result = yield* environment.readMethod.call(this, ...args);
+      if (job.stopped) throw stopped;
+      return result;
+    },
   };
 }
 

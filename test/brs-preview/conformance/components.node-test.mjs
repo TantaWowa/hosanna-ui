@@ -23,6 +23,7 @@ async function run(t, id) {
 for (const [id, count] of [
   ['alias-component-scope-probe', 24],
   ['component-m-probe', 18],
+  ['callfunc-result-type-probe', 152],
 ]) {
   test(id + ' matches the device including nested component scope', options, async t => {
     const { expected, lines } = await run(t, id);
@@ -35,19 +36,3 @@ for (const [id, count] of [
     }
   });
 }
-
-test('callFunc returns have the same direct types on render and Task', options, async t => {
-  const { expected, lines } = await run(t, 'callfunc-result-type-probe');
-  assert.equal(expected.length, 152);
-  assert.equal(lines.length, expected.length);
-  // Check all 31 immediate/assigned result types and the returned array
-  // members in each scope. The CLI compares the subsequent uses as well.
-  for (const scope of ['render', 'task']) {
-    const selected = rows =>
-      rows.filter(row => row.startsWith('PROBE|' + scope + '|') && /\|(?:f\w+\|[^|]+\|var=|arrMembers\|)/.test(row));
-    const device = selected(expected);
-    assert.equal(device.length, 32);
-    assert.deepEqual(selected(lines), device);
-  }
-  assert.equal(lines.at(-1), 'PROBE|done');
-});

@@ -125,17 +125,38 @@ node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --o
 
 The first command checks local ZIPs, instance isolation, inherited methods
 and three screen lifetimes. The second checks the recorded scope traces
-and direct `callFunc` result types. The full replay reports gaps and exits
+and all `callFunc` result types. The full replay reports gaps and exits
 nonzero when either preview differs from the device.
 
 Both previews matched all 24 HD alias records and all 18 FHD component
 `m` records. The latter uses four Right presses at the recorded prompts.
-For `callFunc` at FHD, Hosanna matched 114 of 152 rows and the pinned
-simulator matched 137. Hosanna matched all 31 direct and assigned return
-checks in each of the render and Task scopes. Check the remaining rows
-for type changes after copying or passing values, interface names, JSON
-and print formatting. See the [offline library example](./scenegraph-coverage.md#load-a-component-library)
+For `callFunc` at FHD, Hosanna matched all 152 rows and the pinned
+simulator matched 137. The check follows results through variables,
+typed arguments, arrays, associative arrays, JSON and print output.
+See the [offline library example](./scenegraph-coverage.md#load-a-component-library)
 for a visual check.
+
+### Check numeric fields
+
+Run the same packages in both previews. The first command checks the
+Hosanna results against Roku. The second reports both comparisons.
+
+```bash
+BRS_ENGINE_CHECKOUT="$reference" BRS_ENGINE_MODULES="$engine_modules" \
+  node --test "$suite/nodes.node-test.mjs"
+node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --out "$out" \
+  field-coercion-probe float-field-read-paths-probe
+```
+
+Check assignment, `setField`, `setFields` and `update` separately. A
+`LongInteger` write to a time or color field leaves the previous value
+intact and sends no notification. Check the write result as well as the
+value and the observer count.
+
+Compare float members in order within each of the three groups. The
+render script and its function observers produce 33 records, the message
+port produces four and the Task produces 14. These groups can interleave.
+Sorting or dropping duplicates can hide a missed or repeated notification.
 
 ### Check Task messages and cancellation
 

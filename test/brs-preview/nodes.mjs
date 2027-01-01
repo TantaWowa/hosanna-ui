@@ -5,6 +5,73 @@ import { strToU8 } from 'fflate';
 // compares the complete, unmodified apps with the recorded device traces.
 export async function checkNodes(sceneCheck) {
   await sceneCheck(
+    'field-types',
+    '<Label id="status"/>',
+    `sub init()
+      n = createObject("roSGNode","Group")
+      n.addField("stamp","time",false)
+      n.addField("shade","color",false)
+      n.addField("wide","longinteger",false)
+      n.addField("amount","float",false)
+      n.wide = 7
+      n.stamp = 9
+      p = createObject("roMessagePort")
+      n.observeField("stamp",p)
+      n.observeField("shade",p)
+      n.stamp = 7&
+      if n.setField("shade", n.getField("wide")) then throw "accepted long"
+      if not n.setFields({stamp: n.getFields().wide}) then throw "bulk result"
+      n.update({shade: wide()})
+      if n.shade <> -1 or n.stamp <> 9 or p.getMessage() <> invalid then throw "rejected write mutated node"
+      if not n.setField("stamp",7) or p.getMessage().getData() <> 7 then throw "integer rejected"
+      n.observeField("amount",p)
+      n.amount = 3
+      n.amount = 4
+      event = p.getMessage()
+      value = event.getData()
+      if type(value,3) <> "roFloat" or value <> 3 then throw "stale scalar snapshot"
+      if type(n.getField("amount")) <> "roFloat" or type(n.getFields().amount) <> "roFloat" then throw "scalar type"
+      if type(n.amount,3) <> "Float" or type(-n.amount) <> "Float" then throw "field to arithmetic"
+      n.amount = 1.234567
+      if n.amount.toStr() <> "1.23457" then throw "float precision"
+      n.amount = 4
+      n.addField("price","double",false)
+      n.price = 4
+      if type(n.price / 2) <> "Double" or type(4 / 2) <> "Float" then throw "division"
+      if type(n.wide + 2) <> "LongInteger" or type(n.amount * 2) <> "Float" then throw "promotion"
+      if integerArg(-3.75) <> -3 or integerResult(3.75) <> 3 then throw "numeric conversion"
+      m.calls = 0
+      amount = n[nextKey()] + n.getField(nextKey())
+      if m.calls <> 2 or amount <> 8 or type(amount) <> "Float" then throw "duplicate field read"
+      n.translation = [4,6]
+      result = n.getFields().translation
+      result[0] = 9
+      if n.translation[0] <> 4 or type(n.translation[0],3) <> "roFloat" then throw "mutating read"
+      values = [wide(), 7, 4.0]
+      values.reverse()
+      copy = values.slice()
+      values.clear()
+      if type(copy.shift(),3) <> "Float" or type(copy.pop()) <> "LongInteger" then throw "lost array type"
+      values.push(7)
+      if type(values[0],3) <> "Integer" then throw "stale array type"
+      m.top.findNode("status").text = "numeric checks passed"
+    end sub
+    function nextKey()
+      m.calls++
+      return "amount"
+    end function
+    function integerArg(value as integer)
+      return value
+    end function
+    function integerResult(value) as integer
+      return value
+    end function
+    function wide(value=7&) as dynamic
+      return value
+    end function`,
+    async page => page.getByText('numeric checks passed').waitFor()
+  );
+  await sceneCheck(
     'field-conversion',
     '<Label id="status"/>',
     `sub init()
@@ -28,7 +95,7 @@ export async function checkNodes(sceneCheck) {
       if type(n.amount) <> "roFloat" or type(n["amount"]) <> "roFloat" then throw "immediate type"
       obj = {amount: 16}
       v = obj.amount
-      if type(v) <> "Integer" or type(obj["amount"]) <> "Integer" then throw "AA changed type"
+      if type(v) <> "roInteger" or type(obj["amount"],3) <> "Integer" then throw "AA changed type"
       v = n.amount
       v = 16
       if type(v) <> "Integer" then throw "stale type"
