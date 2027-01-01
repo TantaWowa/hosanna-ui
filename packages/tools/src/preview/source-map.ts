@@ -3,7 +3,7 @@ import type { Unzipped } from 'fflate';
 import { SourceMapConsumer, SourceMapGenerator, SourceNode, type Mapping } from 'source-map';
 import type { Script } from './compiler';
 import type { ScriptScope } from './diagnostics';
-import { composeUpstream, type PreviewSource } from './upstream';
+import { composeUpstream, type PreviewSource, type ProjectMap } from './upstream';
 
 const helper = 'hst:/preview-runtime.js';
 const internal = 'hst:/preview-internal';
@@ -64,7 +64,12 @@ export class PreviewSourceMap {
 
   // Only expose the original preview inputs. The SDK, generated launch
   // wrapper and local dependency tree are not BrightScript source files.
-  async bundle(map: string, files: Unzipped = {}, workspace?: ReadonlyMap<string, string>) {
+  async bundle(
+    map: string,
+    files: Unzipped = {},
+    workspace?: ReadonlyMap<string, string>,
+    project?: ReadonlyMap<string, ProjectMap>
+  ) {
     return SourceMapConsumer.with(map, undefined, async consumer => {
       const output = new SourceMapGenerator({ file: 'app.js' });
       for (const { url, text } of this.sources.values()) output.setSourceContent(url, text);
@@ -104,7 +109,7 @@ export class PreviewSourceMap {
           name: m.name,
         });
       });
-      await composeUpstream(files, this.sources.values(), locations.values(), output, this.scopes, workspace);
+      await composeUpstream(files, this.sources.values(), locations.values(), output, this.scopes, workspace, project);
       // One upstream statement can cover several BRS tokens. Keep its first
       // token for breakpoint binding, and a new mapping on each generated line.
       let prior: Mapping | undefined;

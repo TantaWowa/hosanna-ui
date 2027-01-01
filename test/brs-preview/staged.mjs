@@ -60,19 +60,32 @@ end function]]></script></component>`
     .toBuffer();
   write('images/sub dir/logo.png', poster);
 
-  const page = await browser.newPage();
-  const child = spawn(process.execPath, [...cli, '--debug'], { cwd: root, timeout: 20000 });
-  const ended = once(child, 'exit');
-  let errors = '';
-  child.stderr.on('data', buf => (errors += buf));
-  try {
-    let origin;
-    for await (const line of createInterface({ input: child.stdout })) {
-      origin = line.match(/^Hosanna preview (http:\/\/127\.0\.0\.1:\d+)\//)?.[1];
-      if (origin) break;
+  async function check(input, verify) {
+    const page = await browser.newPage();
+    const child = spawn(process.execPath, [...cli, ...input, '--debug'], { cwd: root, timeout: 20000 });
+    const ended = once(child, 'exit');
+    let errors = '';
+    child.stderr.on('data', buf => (errors += buf));
+    try {
+      let origin;
+      for await (const line of createInterface({ input: child.stdout })) {
+        origin = line.match(/^Hosanna preview (http:\/\/127\.0\.0\.1:\d+)\//)?.[1];
+        if (origin) break;
+      }
+      assert.ok(origin, errors);
+      const assets = unzipSync(new Uint8Array(await (await fetch(origin + '/assets.zip')).arrayBuffer()));
+      const logs = [];
+      page.on('console', message => logs.push(message.text()));
+      await page.goto(origin + '/?id=07%20East');
+      await verify(page, origin, assets, logs);
+    } finally {
+      child.kill();
+      await ended;
+      await page.close();
     }
-    assert.ok(origin, errors);
-    const files = unzipSync(new Uint8Array(await (await fetch(origin + '/assets.zip')).arrayBuffer()));
+  }
+
+  await check([], async (page, origin, files, logs) => {
     assert.deepEqual(Buffer.from(files['images/sub dir/logo.png']), poster);
     assert.deepEqual(Object.keys(files).sort(), ['images/sub dir/logo.png', 'manifest', 'media/a.ts']);
     const url = name => pathToFileURL(join(root, name)).href;
@@ -89,9 +102,6 @@ end function]]></script></component>`
         assert.deepEqual([original.source, original.line, original.column], [target.source, line, column]);
       }
     });
-    const logs = [];
-    page.on('console', message => logs.push(message.text()));
-    await page.goto(origin + '/?id=07%20East');
     await debug(page, async (send, bind, paused) => {
       assert.deepEqual(logs, ['07 East']);
       const source = url('components/A/View.xml');
@@ -107,15 +117,74 @@ end function]]></script></component>`
       await hit.done;
     });
     assert.deepEqual(logs, ['07 East', 'a']);
-  } finally {
-    child.kill();
-    await ended;
-    await page.close();
-  }
+  });
+  write('rokudeploy.json', JSON.stringify({ files: ['manifest', 'source/**/*', 'components/**/*', 'images/**/*'] }));
+  await check(['rokudeploy.json'], async (page, _origin, files, logs) => {
+    assert.deepEqual(Object.keys(files).sort(), ['images/sub dir/logo.png', 'manifest']);
+    const printed = page.waitForEvent('console', { predicate: message => message.text() === 'a', timeout: 5000 });
+    await page.keyboard.press('ArrowRight');
+    await printed;
+    assert.deepEqual(logs, ['07 East', 'a']);
+  });
   write('bsconfig.json', '{"plugins":["./touch.js"]}');
   const ambiguous = spawnSync(process.execPath, cli, { cwd: root, timeout: 10000, encoding: 'utf8' });
   assert.equal(ambiguous.status, 1);
   assert.match(ambiguous.stderr, /Ambiguous.*BrighterScript.*manifest/);
   assert.doesNotMatch(ambiguous.stderr, /Options:| at /);
+  const rejectBuild = expected => {
+    const result = spawnSync(process.execPath, [...cli, 'bsconfig.json'], {
+      cwd: root,
+      timeout: 10000,
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, expected);
+    assert.doesNotMatch(result.stderr, /Options:|node_modules/);
+    assert.doesNotMatch(result.stdout, /Hosanna preview http/);
+  };
+  rejectBuild(/Unsupported project hook "plugins"/);
+  const files = ['manifest', { src: 'code/**/*.bs', dest: 'source' }, { src: 'images/**/*', dest: 'art' }];
+  write('bsconfig.json', JSON.stringify({ files, stagingDir: 'out/channel', outFile: 'out/preview.zip' }));
+  const script = 'code/Main route.bs';
+  write(script, 'sub Main()\n  broken = )\nend sub');
+  rejectBuild(/Main%20route\.bs:2:12/);
+  write(
+    script,
+    `sub Main(args)
+  print Studio.Route(args)
+end sub
+namespace Studio
+  function Route(args as object) as string
+    return args.id
+  end function
+end namespace`
+  );
+
+  await check(['bsconfig.json'], async (preview, _origin, assets, output) => {
+    assert.deepEqual(Object.keys(assets).sort(), ['art/sub dir/logo.png', 'manifest']);
+    assert.deepEqual(Buffer.from(assets['art/sub dir/logo.png']), poster);
+    await debug(preview, async (send, bind, paused) => {
+      assert.deepEqual(output, ['07 East']);
+      const source = pathToFileURL(join(root, script)).href;
+      const id = await bind(source, 6);
+      assert.ok(id);
+      const hit = await paused(
+        () => preview.reload({ waitUntil: 'commit' }),
+        source,
+        6,
+        'Studio_Route',
+        'args.id',
+        '07 East',
+        5
+      );
+      assert.deepEqual(hit.hits, [id]);
+      await send('removeBreakpoint', { breakpointId: id });
+      await send('resume');
+      await hit.done;
+      await preview.waitForLoadState('networkidle');
+    });
+    assert.deepEqual(output, ['07 East', '07 East']);
+  });
   assert.equal(existsSync(join(root, 'executed')), false);
+  assert.equal(existsSync(join(root, 'out')), false);
 }

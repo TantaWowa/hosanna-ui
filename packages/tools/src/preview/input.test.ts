@@ -36,7 +36,6 @@ it('identifies nested roots without guessing which channel to start', () => {
 });
 
 it.each([
-  ['bsconfig.json', '{"plugins":["./touch.js"]}', 'BrighterScript'],
   ['platforms/hsconfig-roku.json', '{}', 'Hosanna'],
   ['hosanna.json', '{"solid-entry":"src/Screen.tsx"}', 'Hosanna with Solid'],
   ['package.json', '{"devDependencies":{"@tantawowa/hosanna-ui":"*"}}', 'Hosanna'],
@@ -44,10 +43,18 @@ it.each([
   ['roku-config.ts', 'throw Error("Do not load")', 'Solid'],
 ])('recognizes %s with %s without loading code', (marker, text, kind) => {
   write('touch.js', 'throw Error("Do not load")');
-  const file = write(marker, text);
+  write(marker, text);
   const expected = new RegExp(kind + '.*staged');
   expect(() => resolvePreviewInput(root)).toThrow(expected);
-  if (marker === 'bsconfig.json') expect(() => resolvePreviewInput(file)).toThrow(expected);
+});
+
+it('recognizes the BrighterScript target but rejects its plugin before invoking the compiler', async () => {
+  const file = write('bsconfig.json', '{"plugins":["./touch.js"]}');
+  write('touch.js', 'throw Error("Do not load")');
+  for (const path of [root, file]) {
+    expect(resolvePreviewInput(path)).toEqual({ kind: 'BrighterScript', path: file });
+    await expect(previewFiles(path)).rejects.toThrow(/Unsupported project hook.*plugins/);
+  }
 });
 
 it('rejects malformed build metadata without treating that folder as a channel', () => {

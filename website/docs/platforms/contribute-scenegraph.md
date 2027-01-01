@@ -46,9 +46,13 @@ The mapping tests check both directions through esbuild, including the first
 line of XML CDATA, shared files and skipped conditional branches. Rebuild
 with `npm --prefix packages/tools run build` after changing Tools.
 
-`node test/brs-preview/run.mjs` also pauses Edge in a standalone file and
-a ZIP. The debugger checks bind by full source URL and line, reject an
-inactive line, verify the actual pause and inspect the live scope. They
+`node test/brs-preview/run.mjs` also pauses Edge in a standalone file, a
+ZIP and a [BrighterScript project](./scenegraph-coverage.md#build-an-existing-roku-project).
+The project check runs the built CLI outside the SDK, verifies a mapped
+image and stops in the original namespace function after reload. It runs
+a broken build and a rejected plugin request before the working build.
+The debugger checks bind by full source URL and line, reject an inactive
+line, verify the actual pause and inspect the live scope. They
 send one Edge protocol request per step and verify that the screen
 updates after resume. If you change the generated call sequence, also
 check `STOP`, disabled breakpoints and two scripts with the same filename.
