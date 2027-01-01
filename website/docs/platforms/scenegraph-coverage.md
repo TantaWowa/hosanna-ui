@@ -856,6 +856,33 @@ differ in the timing or presence of individual item and row focus callbacks.
 The RowList checks stop before ZoomRowList. These totals exclude exact
 frame timing and glyph shapes.
 
+#### Moving focus outlines
+
+Press Right to see the outline glide between tiles, then Down to see tiles
+scroll under a fixed outline. In AdvancedRowList, press Right once to
+enter the row before moving between tiles. These HD controls use the same local feeds
+and images on all three targets. They do not change the original sample
+scores. The Ultra 4850X ran Roku OS 16.0.4. Both previews ran in Edge 159.
+
+| Replay | Ultra and Hosanna `5a52a4b13e` outline in pixels | brs-engine 2.7.4 outline |
+| --- | --- | --- |
+| [GridPanelExample](/roku-comparisons?sample=GridPanelExample&view=video) | 526 × 346 at y = 152 | 522 × 349 at y = 152 |
+| [PosterGridExample](/roku-comparisons?sample=PosterGridExample&view=video) | 526 × 346 at y = 153 | 522 × 349 at y = 151 |
+| [AdvancedRowList](/roku-comparisons?sample=AdvancedRowList&view=video) | 210 × 210 at y = 134 | 204 × 204 at y = 137 |
+
+The Ultra and Hosanna drew a five-pixel stroke. The reference drew seven.
+On a separate run with longer holds, AdvancedRowList matched the Ultra’s
+16 ordered focus and selection messages in Hosanna. A 1.2-second Down
+hold landed on row 4. The reference landed on row 3 and added a callback
+on the following Right hold.
+
+Reversing direction after 140 ms left a visible difference. On GridPanel
+the left edge reached x = 562 on HDMI, 535 in Hosanna and 657 in the
+reference. The Edge captures use compositor timestamps. HDMI supplied
+one frame about every 67 ms and sometimes repeated a position. The
+recordings show the path and landing. They cannot establish exact
+input latency.
+
 ### ZoomRowList and TimeGrid
 
 The [specialized grid checks](./contribute-scenegraph.md#check-a-zooming-row-or-program-guide)

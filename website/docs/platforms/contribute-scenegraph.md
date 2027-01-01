@@ -258,8 +258,16 @@ leaves the measured scores unchanged.
    alignment limit. A hold on a still cannot substitute for HDMI footage.
    Omit clips or seek times that you cannot verify.
 
-   For new timing checks, retain a compositor timestamp for each browser
-   frame and match it to the input log. The [older 25 fps recordings](./roku-sample-scorecard.md#scoring-rules)
+   For new timing checks, install `ffmpeg` with the `libvpx` encoder.
+   Check both Edge runs for `frameClock.source` equal to
+   `edge-frame-swap`. Keep `frameClock.swapsMs` with the input log.
+   Each 40 ms video sample uses the most recent compositor frame.
+   A repeated image can mean no swap arrived during that interval.
+   Use `ffprobe` to verify the range on each source. The new Edge VP8
+   clips use TV range. When converting the full-range Ultra HDMI
+   recordings to TV range, keep the Edge levels unchanged. Compare
+   the same flat area in the PNG, decoded video and final composite.
+   The [older 25 fps recordings](./roku-sample-scorecard.md#scoring-rules)
    can stretch short moves even at normal speed. Use them for geometry,
    sequence and direction. A frame count alone cannot establish precise
    duration or latency.
@@ -277,6 +285,8 @@ leaves the measured scores unchanged.
    (`original` or `control`), the tested ZIP’s `sha`, full commit `head`
    and `keys` from the replay. Use permanent GitHub attachment URLs for
    `stills` and optional `video`. Describe video alignment in `alignment`.
+   Set `frameClock` to `edge-frame-swap` only for a video where both
+   Edge inputs carry the verified timestamp marker.
    When the clip has verified cues, set `at` to seconds starting with 0,
    then one marker per key. Record scaling, exclusions or gaps in `note`.
 

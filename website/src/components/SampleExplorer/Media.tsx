@@ -190,10 +190,17 @@ export function Movie({
 
   return (
     <figure className={styles.movie}>
-      <p>
-        <strong>Timing limit.</strong> Playwright’s 25 fps recordings can stretch short moves. Compare geometry,
-        sequence and direction. These clips cannot establish precise duration or latency.
-      </p>
+      {'frameClock' in entry && entry.frameClock === 'edge-frame-swap' ? (
+        <p>
+          Edge uses compositor timestamps sampled every 40 ms. Roku HDMI samples about every 67 ms and can repeat
+          frames. Use the stills to compare color.
+        </p>
+      ) : (
+        <p>
+          <strong>Timing limit.</strong> Playwright’s 25 fps recordings can stretch short moves. Compare geometry,
+          sequence and direction. These clips cannot establish precise duration or latency.
+        </p>
+      )}
       <video
         ref={player}
         controls
