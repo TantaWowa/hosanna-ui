@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -218,12 +218,22 @@ test(
         ['hosanna', 'engine']
       );
       for (const result of entry.results) {
-        // The CLI remains strict on every callback. This contract locks only
-        // the matching destinations, independent of current motion defects.
+        // Destination agreement alone says nothing about the motion.
         assert.equal(result.device?.outcomes.status, 'pass', JSON.stringify(result));
         assert.equal(result.device.outcomes.matching, entry.id === select ? 4 : 3);
         assert.equal(result.baseline, undefined);
       }
+      // Confirm the timed pairs actually interrupt a moving grid. On Roku
+      // and the engine, early OK republishes focus, settled OK does not.
+      // Keep axis order and Hosanna's missing callbacks in the strict CLI.
+      const dispatch = lines =>
+        arrayGridTrace(entry.id, lines).events.filter(event =>
+          /^(itemFocused|itemUnfocused|itemSelected|scrollingStatus)=/.test(event)
+        );
+      const actual = readFileSync(join(report.directory, entry.id, 'engine.txt'), 'utf8')
+        .trim()
+        .split('\n');
+      assert.deepEqual(dispatch(actual), dispatch(prepare(entry.id).references.device.lines));
     }
   }
 );
