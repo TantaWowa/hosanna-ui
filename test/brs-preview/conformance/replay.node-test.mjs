@@ -45,13 +45,16 @@ test('float reads allow interleaving but catch missing, duplicate, mistyped and 
   assert.equal(compare([a, b, d, c]).status, 'mismatch');
 });
 
-test('restricts exclusions to the selected page and observer and subtype boot metadata', () => {
-  const page = ['PROBE|page| 1', 'PROBE|widths|x', 'PROBE|page| 2'];
-  const result = traceResult(text, page, ['PROBE|page|1']);
+test('compares every text checkpoint with only numeric Print padding removed', () => {
+  const page = ['PROBE|page| 1', 'PROBE|widths|x= 123 |y= 4 ', 'PROBE|page| 2'];
+  const result = traceResult(text, page, ['PROBE|page|1', 'PROBE|widths|x=123|y=4', 'PROBE|page|2']);
   assert.equal(result.status, 'pass');
-  assert.equal(result.skipped, 2);
-  assert.equal(traceResult(text, page, page).status, 'mismatch');
-  assert.equal(traceResult(text, page, ['PROBE|page| 2']).status, 'mismatch');
+  assert.equal(result.skipped, 0);
+  assert.equal(traceResult(text, page, page.slice(0, 1)).status, 'mismatch');
+  assert.equal(traceResult(text, page, [page[0], page[1].replace('123', '124'), page[2]]).first.line, 2);
+});
+
+test('restricts exclusions to observer and subtype boot metadata', () => {
   const device = ['PROBE|boot|device|model=Roku os=15.0', 'PROBE|c1|calls=1'];
   const simulator = ['PROBE|boot|device|model=TV os=16.0', 'PROBE|c1|calls=2'];
   assert.equal(traceResult('observer-dispatch-mutation-probe', device, simulator).first.line, 2);
@@ -175,9 +178,12 @@ test(
     const results = runs.flatMap(run => run.cases[0].results);
     assert.equal(new Set(results.map(result => result.port)).size, 4);
     for (const result of results) {
-      assert.equal(result.status, 'pass');
+      assert.equal(result.geometry.status, 'pass');
       assert.equal(result.geometry.actual.length, 6);
-      assert.equal(result.device.skipped, 4);
+      assert.equal(result.device.skipped, 0);
+      assert.equal(result.frames.length, 3);
+      if (result.simulator === 'hosanna') assert.equal(result.device.status, 'pass');
+      else assert.equal(result.device.first.line, 2);
       assert.ok(readFileSync(result.frames[0]).length > 0);
     }
   }
@@ -191,7 +197,7 @@ test(
   },
   async t => {
     const first = prepareProbe(checkout, text);
-    const probe = { ...first, steps: [{ stop: first.stop, key: 'play' }], keys: ['play'], stop: /^PROBE\|page\| ?2$/ };
+    const probe = { ...first, steps: [first.steps[0]], keys: ['play'], stop: first.steps[1].stop };
     const run = await runSimulator({ probe, simulator: 'engine', modules, output: temporary(t) });
     assert.deepEqual(run.lines, first.references.engine.lines.slice(0, 3));
     assert.equal(run.frames.length, 2);

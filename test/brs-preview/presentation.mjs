@@ -1,8 +1,10 @@
 import { strict as assert } from 'node:assert';
 import { strToU8 } from 'fflate';
 import sharp from 'sharp';
+import { checkTypography } from './typography.mjs';
 
 export async function checkPresentation(sceneCheck) {
+  await checkTypography(sceneCheck);
   await sceneCheck(
     'fhd-stage',
     '<Label id="fhd" text="Full HD" translation="[300,150]" font="font:MediumSystemFont" />',

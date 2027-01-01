@@ -86,10 +86,7 @@ const cases = new Map([
       stop: /^PROBE\|MyRenderable\|/,
     },
   ],
-  [
-    'move-child-probe',
-    { resolution: 'fhd', components: ['ProbeScene.xml', 'ProbeScene.brs'], timeout: 50_000 },
-  ],
+  ['move-child-probe', { resolution: 'fhd', components: ['ProbeScene.xml', 'ProbeScene.brs'], timeout: 50_000 }],
   [
     'field-coercion-probe',
     {
@@ -99,14 +96,33 @@ const cases = new Map([
       timeout: 35_000,
     },
   ],
+  ['monospace-grapheme-probe', { resolution: 'fhd', components: ['ProbeScene.xml', 'ProbeScene.brs'] }],
+  ['system-font-file-probe', { resolution: 'fhd', components: ['MainScene.xml', 'MainScene.brs'] }],
+  [
+    'label-newline-probe',
+    {
+      resolution: 'fhd',
+      components: ['ProbeScene.xml', 'ProbeScene.brs'],
+      steps: Array.from({ length: 15 }, (_, i) => ({
+        stop: new RegExp('^PROBE\\|page' + (i + 1) + ' done$'),
+        key: 'play',
+      })),
+      stop: /^PROBE\|page16 done$/,
+      timeout: 45_000,
+    },
+  ],
   [
     'text-fitting-probe',
     {
       resolution: 'fhd',
       components: ['ProbeScene.xml', 'ProbeScene.brs'],
-      stop: /^PROBE\|page\| ?1$/,
+      steps: [
+        { stop: /^PROBE\|page\| ?1$/, key: 'play' },
+        { stop: /^PROBE\|page\| ?2$/, key: 'play' },
+      ],
+      stop: /^PROBE\|page\| ?3$/,
       image: 'device-page1.jpg',
-      skipped: ['Text metrics, glyphs and wrapping', 'Pages 2 and 3 after Play'],
+      skipped: ['Glyph pixels require separate comparison of the three saved frames'],
     },
   ],
 ]);

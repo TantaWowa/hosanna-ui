@@ -58,6 +58,9 @@ export function bounds(view, local = false) {
       if (child.div && child.visible) rects.push(bounds(child));
     }
   }
+  // An empty label has no ink, but its zero-size box still has a
+  // parent-space origin. A local query keeps the untransformed origin.
+  if (!rects.length && view instanceof WebSGLabel && !local) return extent([own], transform(view));
   if (!rects.length) return own;
   return extent(rects, local ? undefined : transform(view));
 }
