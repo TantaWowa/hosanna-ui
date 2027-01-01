@@ -56,3 +56,80 @@ a trace in the directory. They may cover different cases or inputs.
 - `readme`, `scripts` and top-level `helpers` locate recording instructions,
   case lists, drivers and decoders. Review the inputs before replay.
   Inventory does not authorize running a probe or accessing a device.
+
+## Replay in Microsoft Edge
+
+Start from the pinned checkout and `out` directory above. Install Microsoft
+Edge locally. Prepare the two test-only packages outside Hosanna UI and build
+the same preview server used by `hst preview`. The sparse additions fetch
+only the reviewed apps and one Roku image. Skip setup on subsequent runs.
+
+```sh
+npm ci
+npm ci --prefix packages/tools
+npm --prefix packages/tools run build
+npm install --prefix "$out/engine" --ignore-scripts --no-save --package-lock=false \
+  brs-engine@2.7.4 brs-scenegraph@0.7.4
+git -C "$reference" sparse-checkout add --stdin <<'PATTERNS'
+/test/simulator/probes/setfocus-return-probe/source/
+/test/simulator/probes/setfocus-return-probe/components/
+/test/simulator/probes/focus-flag-probe/source/
+/test/simulator/probes/focus-flag-probe/components/
+/test/simulator/probes/observer-dispatch-mutation-probe/source/
+/test/simulator/probes/observer-dispatch-mutation-probe/components/
+/test/simulator/probes/text-fitting-probe/source/
+/test/simulator/probes/text-fitting-probe/components/
+/test/simulator/probes/text-fitting-probe/device-page1.jpg
+PATTERNS
+```
+
+Run offline from the Hosanna UI root. Each case uses one unchanged ZIP
+built from Git blobs, separate loopback servers and fresh Edge profiles.
+No device is contacted. The reference packages stay outside the preview.
+
+```sh
+suite=test/brs-preview/conformance
+engine_modules="$out/engine/node_modules"
+BRS_ENGINE_CHECKOUT="$reference" BRS_ENGINE_MODULES="$engine_modules" node --test "$suite"/*.node-test.mjs
+node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --out "$out" text-fitting-probe
+node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --out "$out" \
+  setfocus-return-probe focus-flag-probe observer-dispatch-mutation-probe
+```
+
+| Selected case | Scope at launch, before any keys |
+| --- | --- |
+| `text-fitting-probe` | FHD page 1 event and six blue marker bounds. Excludes text fidelity and the four trace rows for later pages. |
+| `setfocus-return-probe` | HD focus return, final node and focus chain, through the done event. |
+| `focus-flag-probe` | HD nested `focusedChild` callbacks, field values and focus flags through the done event. Allow the eight-second startup delay. |
+| `observer-dispatch-mutation-probe` | Seven field observer cases. Both previews use HD. The recorded display resolution is unknown. |
+
+Each run writes a fresh `sg-replay-*/report.json`, filtered traces and
+frames outside Git. Read `device` first. The engine's `baseline` separately
+checks its saved trace, even when that trace disagrees with Roku. The first
+difference uses one-based row or marker numbers. Event order and values are
+exact, ignoring only the space before page 1 and the observer boot model/OS
+profile. The marker check compares connected blue bounds at 1920×1080 with
+zero pixel tolerance. Different glyph breaks can coexist with matching bars.
+
+Only a pass on every selected comparison exits zero. Current focus cases
+expose differences, and an unsupported API can stop a probe before its final
+event. The report distinguishes mismatches, missing evidence, unsupported
+calls, errors and timeouts. It lists unselected probes and rejects attempts
+to run unreviewed cases. The tests also exercise a forced one-pixel shift,
+missing evidence, two concurrent replays and a separate Play key on the
+reference engine that captures pages 1 and 2.
+
+For reviewed local refreshes, add `--references "$accepted"` when selecting
+`setfocus-return-probe`. The runner validates the revision, source, profile,
+resolution, key sequence and full case order of
+`$accepted/setfocus-return-probe/{device,engine}.json`. At least one source
+must be present. An absent counterpart still uses its pinned trace. Invalid
+files fail the run. The report marks each accepted source.
+
+To extend coverage, review the script and its dependencies first. Register
+the explicit resolution, trace variants, component files and stop marker in
+`probes.mjs`. For a bounded key sequence, add ordered `steps` such as
+`[{ stop: /^PROBE\|page\| ?1$/, key: 'play' }]` before the final stop.
+Both simulators capture a frame at each marker and then send that step's
+key. Match the ordered events and relevant geometry to the same input on
+Roku. Keep sources, recordings and generated output outside Git.
