@@ -8,7 +8,7 @@ import sharp from 'sharp';
 import { assertOriginalCapture } from './gallery.mjs';
 import { classify, journey, recordLine } from './gallery-capture.mjs';
 import { makeControl } from './gallery-controls.mjs';
-import { sampleSwaps } from './gallery-video.mjs';
+import { encodeVideo, sampleSwaps } from './gallery-video.mjs';
 import { capture, cases, readCapture, report } from './gallery-replay.mjs';
 
 function folder(t) {
@@ -104,6 +104,20 @@ test('rejects invalid swap clocks instead of manufacturing held frames', () => {
     clock.onFrame({ timestamp, data: 'left' });
     assert.throws(() => clock.frames(400), /swap/);
   }
+});
+
+test('rejects a cropped swap even when the first and last frames fill the HD viewport', async t => {
+  const jpeg = (width, height) =>
+    sharp({ create: { width, height, channels: 3, background: '#888' } })
+      .jpeg()
+      .toBuffer();
+  const full = await jpeg(1280, 720);
+  const clock = sampleSwaps(0, full);
+  clock.onFrame({ timestamp: 35, data: await jpeg(1272, 636) });
+  clock.onFrame({ timestamp: 68, data: full });
+  const out = folder(t);
+  await assert.rejects(encodeVideo(clock, 120, out, { viewport: '1280x720' }), /1272x636/);
+  assert.deepEqual(readdirSync(out), []);
 });
 
 test('classifies absent, blank, stale, unsupported and error observations without inventing a pass', async t => {

@@ -3,6 +3,7 @@ import { unlinkSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import sharp from 'sharp';
 import { videoMetadata } from './gallery-capture.mjs';
 
 const fps = 25;
@@ -45,7 +46,15 @@ export function sampleSwaps(start, initial) {
 export async function encodeVideo(clock, duration, folder, run) {
   const raw = join(folder, 'frames.mjpeg');
   const name = 'screen.webm';
-  await writeFile(raw, clock.frames(duration), { flag: 'wx', mode: 0o600 });
+  const frames = clock.frames(duration);
+  // Check the JPEG headers after playback. An encoder can silently pad
+  // or resize a smaller intermediate frame to match the first one.
+  for (const frame of new Set(frames)) {
+    const { width, height } = await sharp(frame).metadata();
+    const size = width + 'x' + height;
+    if (size !== run.viewport) throw Error('Unexpected Edge frame ' + size + ', expected ' + run.viewport);
+  }
+  await writeFile(raw, frames, { flag: 'wx', mode: 0o600 });
   try {
     await promisify(execFile)(
       'ffmpeg',
@@ -80,5 +89,6 @@ export async function encodeVideo(clock, duration, folder, run) {
     unlinkSync(raw);
   }
   run.video = videoMetadata(folder, name);
+  if (run.video.frames !== frames.length || run.video.fps !== fps) throw Error('Unexpected encoded Edge cadence');
   run.frameClock = { source: 'edge-frame-swap', periodMs, swapsMs: clock.swapsMs };
 }
