@@ -85,6 +85,8 @@ async function launch() {
   try {
     process.chdir(path.resolve(__dirname, '../../..'));
     fs.mkdirSync(workspace);
+    const locals = fs.readFileSync(path.resolve(__dirname, '../../../test/brs-preview/locals.brs'));
+    fs.writeFileSync(path.join(workspace, 'locals.brs'), locals);
     const staged = path.join(dir, 'Staged #2');
     const project = path.join(dir, 'Preview.code-workspace');
     fs.mkdirSync(staged);
@@ -144,6 +146,7 @@ async function launch() {
     }
     await runHost('restricted');
     await runHost('fresh');
+    assert.deepEqual(fs.readFileSync(path.join(workspace, 'locals.brs')), locals);
     assert.ok(!fs.existsSync(path.join(workspace, '.vscode')));
     assert.equal(fs.readFileSync(path.join(workspace, 'Launch Case.brs'), 'utf8'), main);
     await runHost('configured');
@@ -204,6 +207,7 @@ exports.run = async () => {
       assert.equal(actual.result, expected, expression);
     }
     result.stops.push(name + ':' + line);
+    return { adapter, frame };
   }
 
   async function attach(url) {
@@ -302,6 +306,25 @@ exports.run = async () => {
       assert.ok(!fs.existsSync(path.dirname(cancelled.userDataDir)));
       await assert.rejects(fetch(cancelled.url));
 
+      const locals = vscode.Uri.file(path.join(workspace, 'locals.brs'));
+      await vscode.window.showTextDocument(locals);
+      bind(locals, 5);
+      for (const action of ['start', 'restart']) {
+        await step(action);
+        const expected = { key: "'right'", scale: '11', layout: '22', color: '33' };
+        const { adapter, frame } = await check(locals.fsPath, 5, 'check', {
+          ...expected, 'scale + layout + color': '66'
+        }, 3);
+        const { scopes } = await adapter.customRequest('scopes', { frameId: frame.id });
+        const local = scopes.find(scope => scope.presentationHint === 'locals' || scope.name === 'Local');
+        const { variables } = await adapter.customRequest('variables', { variablesReference: local.variablesReference });
+        for (const [name, value] of Object.entries(expected)) {
+          assert.equal(variables.find(variable => variable.name === name)?.value, value, name);
+        }
+        await step('continue');
+      }
+      await stop();
+
       const script = vscode.Uri.file(path.join(workspace, 'Channel', source));
       await vscode.window.showTextDocument(script);
       // Reach the call by stepping from the preceding statement, not by
@@ -351,7 +374,7 @@ exports.run = async () => {
       await step('start');
       await runCycle(session.configuration.url, 8, 0, original);
       await stop();
-      assert.equal(vscode.debug.breakpoints.length, 5);
+      assert.equal(vscode.debug.breakpoints.length, 6);
       return;
     }
 

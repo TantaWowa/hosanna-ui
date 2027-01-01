@@ -714,7 +714,7 @@ function compileFile(
     const fn = (debug ? '_F_' : 'F_') + name;
     return (sceneGraph ? fn + '.brs=true;' : '') + 'F.' + name + '=' + fn + ';';
   });
-  const id = 'script' + index;
+  const id = (debug ? '_script' : 'script') + index;
   const bindings = assignments.join('');
   return {
     id,

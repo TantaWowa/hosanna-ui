@@ -1,6 +1,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { SourceMapConsumer } from 'source-map';
 import { expect, it } from 'vitest';
 import { unzipSync, zipSync, strToU8 } from 'fflate';
 import { previewAssets, previewFiles } from './server';
@@ -26,6 +28,41 @@ it('serves a stylesheet only when the preview imports CSS', async () => {
     expect(styled.routes.get('/app.js')?.[0]).toBe('text/javascript');
     expect(styled.routes.get('/app.css')?.[0]).toBe('text/css');
     expect(new TextDecoder().decode(styled.routes.get('/app.css')?.[1] as Uint8Array)).toContain('.keyboard');
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+it('maps debug parameters to the same names even when runtime and script helpers share them', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'preview-names-'));
+  const input = join(folder, 'names.brs');
+  // prepareCall is the dispatch helper, script0 the generated script and
+  // report the diagnostics callback. None should reserve a BrightScript name.
+  const names = ['prepareCall', 'script0', 'report', 'inspectionView', 'window'];
+  const signature = 'sub test(' + names.join(', ') + ')';
+  const script = `sub Main()
+  screen = CreateObject("roSGScreen")
+  test(1, 2, 3, 4, 5)
+end sub
+${signature}
+  print ${names.join(', ')}
+end sub`;
+  try {
+    writeFileSync(input, script);
+    const { routes } = await previewFiles(input, undefined, true);
+    const js = new TextDecoder().decode(routes.get('/app.js')![1] as Uint8Array);
+    expect(js).toContain('//# sourceMappingURL=app.js.map');
+    const lines = js.split('\n');
+    const source = pathToFileURL(input).href;
+    await SourceMapConsumer.with(String(routes.get('/app.js.map')![1]), undefined, consumer => {
+      expect(consumer.sourceContentFor(source)).toBe(script);
+      for (const name of names) {
+        const position = { source, line: 5, column: signature.indexOf(name) };
+        const generated = consumer.generatedPositionFor(position);
+        expect(consumer.originalPositionFor(generated)).toMatchObject({ ...position, name });
+        expect(lines[generated.line! - 1].slice(generated.column!).match(/^\w+/)?.[0]).toBe(name);
+      }
+    });
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }

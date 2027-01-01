@@ -75,7 +75,14 @@ export async function debug(page, verify) {
         });
         assert.equal(exceptionDetails, undefined);
         assert.deepEqual(result.value, expected);
-        return { hits: event.hitBreakpoints, done };
+        async function locals() {
+          const local = frame.scopeChain.find(scope => scope.type === 'local');
+          const { result } = await session.send('Runtime.getProperties', {
+            objectId: local.object.objectId, ownProperties: true,
+          });
+          return Object.fromEntries(result.map(({ name, value }) => [name, value?.value]));
+        }
+        return { hits: event.hitBreakpoints, done, locals };
       }
       await verify(send, bind, paused);
     });
@@ -86,6 +93,29 @@ export async function debug(page, verify) {
 
 export async function checkBreakpoints(check) {
   const checkDebug = (name, input, verify) => check(name, input, verify, false, undefined, true);
+  const locals = readFileSync(new URL('./locals.brs', import.meta.url), 'utf8');
+  await checkDebug('locals.brs', locals, async (page, logs, path) => {
+    await debug(page, async (send, bind, paused) => {
+      const source = pathToFileURL(path).href;
+      const id = await bind(source, 5);
+      assert.ok(id);
+      for (let pass = 0; pass < 2; pass++) {
+        logs.length = 0;
+        const hit = await paused(
+          () => page.reload({ waitUntil: 'commit' }),
+          source, 5, 'check', '[key,scale,layout,color,scale+layout+color]', ['right', 11, 22, 33, 66], 3
+        );
+        assert.deepEqual(hit.hits, [id]);
+        const { key, scale, layout, color } = await hit.locals();
+        assert.deepEqual({ key, scale, layout, color }, { key: 'right', scale: 11, layout: 22, color: 33 });
+        await send('resume');
+        await Promise.all([hit.done, page.waitForLoadState('networkidle')]);
+        assert.equal(logs.at(-1), 'right 11 22 33');
+      }
+      assert.equal(readFileSync(path, 'utf8'), locals);
+    });
+  });
+
   const standalone = `sub Main(launchArgs)
   m.baseCount = 40
   ' no statement here
@@ -230,10 +260,10 @@ end function`;
     id: "sample"
     Caption: function(items, target)
       index = 0
-      before = m.id + items[index]
+      report = m.id + items[index]
       m = target
       sleep(10)
-      return before + m.id
+      return report + m.id
     end function
   }
   print card.Caption(["!"], {id: "next"}) + "/" + card.id
@@ -253,11 +283,12 @@ end sub`;
         ['sample', '!']
       );
       assert.deepEqual(hit.hits, [id]);
-      await paused(() => send('stepOver'), source, 8, 'Caption', '[before,m.id]', ['sample!', 'sample'], 7);
+      await paused(() => send('stepOver'), source, 8, 'Caption', '[report,m.id]', ['sample!', 'sample'], 7);
       await paused(() => send('stepOver'), source, 9, 'Caption', 'm.ID', 'next');
       const resumed = await bind(source, 10);
       assert.ok(resumed);
-      const after = await paused(() => send('resume'), source, 10, 'Caption', 'm.id', 'next');
+      const after = await paused(() => send('resume'), source, 10, 'Caption', '[report,m.id]', ['sample!', 'next']);
+      assert.equal((await after.locals()).report, 'sample!');
       assert.deepEqual(after.hits, [resumed]);
       await send('resume');
       await Promise.all([hit.done, page.waitForLoadState('networkidle')]);
