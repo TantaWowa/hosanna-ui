@@ -1,0 +1,143 @@
+---
+id: platforms-roku-sample-scorecard
+title: Roku sample scorecard
+description: Compare visual and behavioral results for 64 original Roku packages in Hosanna and brs-engine against a physical Roku Ultra.
+---
+
+import {SampleResults, SampleTotals} from '@site/src/components/SampleScorecard';
+
+# Roku sample scorecard
+
+Of 64 original packages, **one passed every check in both previews**.
+Hosanna matched Roku’s behavior on **19** samples and brs-engine on **20**.
+Both passed the visual checks for the same inherited red square.
+
+<SampleTotals />
+
+These are [January 1, 2027 measurements](#revisions-and-evidence) against
+a Roku Ultra 4850X running OS 16.0.4. Each row counts all 64 packages.
+See [what improved since this run](#later-measurements) or check the
+[current node inventory](./scenegraph-coverage.md#node-inventory).
+
+## Inspect a sample
+
+Each preview shows **visual**, **behavior** and **combined** results in that
+order. Open a row for the inputs, individual checks, original source and
+recorded checkpoint. Checkpoint 0 is the first still. A question mark means
+the evidence was incomplete. The two **pass only** filters require a verified pass in one
+preview and a mismatch or unsupported result in the other. See the
+[scoring rules](#scoring-rules).
+
+<SampleResults />
+
+## Later measurements
+
+We reran six unchanged packages in both previews at Hosanna
+`3ce7ac85fd`, using the original keys and Ultra frames. The
+[five comparable examples](https://github.com/user-attachments/assets/a13a72f1-0df9-4217-a866-12ce155d3337)
+cover 25 checkpoints. Each number below is the **largest percentage of
+changed pixels** in any scored foreground region at any checkpoint.
+Lower is closer to Roku. All five improved in Hosanna, and all five
+still exceeded the 2% limit in at least one region.
+
+| Sample | Hosanna baseline | Hosanna rerun | brs-engine rerun |
+| --- | ---: | ---: | ---: |
+| Button | 78.01% | 14.31% | 25.63% |
+| ButtonGroup | 69.33% | 4.66% | 12.45% |
+| CheckList | 82.99% | 9.26% | 14.11% |
+| RadioButtonList | 83.03% | 8.61% | 13.14% |
+| ZoomRowList | 100.00% | 8.87% | 10.28% |
+
+- **Buttons and lists.** After [the focus and selection changes](./scenegraph-coverage.md#buttons-and-choice-lists)
+  in #180, the checklist highlight stayed at (426, 244) like Roku’s.
+  The [list replay](https://github.com/user-attachments/assets/2c7491f4-ec3d-462f-9753-d2fda8e46213)
+  still shows differences during motion.
+- **ZoomRowList.** [Package lookup](./scenegraph-coverage.md#packaged-posters)
+  in #177 restored [all 90 visible posters](https://github.com/user-attachments/assets/17709a1c-1e5c-4792-a9f0-6e959cdefcf7).
+  In the main artwork region alone, the worst difference fell from 100% to
+  1.43% in Hosanna. It reached 4.79% in brs-engine.
+- **MaskGroup.** The sixth sample [renders after #175](https://github.com/user-attachments/assets/57067444-63c2-447a-9477-fd040b231df8).
+  Blank phases fell at different times, leaving its still comparison
+  unmeasured. Aligning the [five sweeps](https://github.com/user-attachments/assets/c4146096-42b3-4c4a-a9ba-c627b5b8896b)
+  once at the first reveal gave median visible times of 533 ms on Roku,
+  560 ms in Hosanna and 680 ms in brs-engine. Each frame spans about 67 ms
+  on Roku and 40 ms in Edge. A [separate motion check](./scenegraph-coverage.md#maskgroup-motion)
+  found that both previews exceeded the movement and timing limits.
+
+These comparisons cover selected checks. The totals above keep the
+original build and all 64 packages together.
+
+## Scoring rules
+
+We scored each simulator against the device. **Combined** requires every
+applicable visual and behavioral check to pass in every requested resolution.
+A **mismatch** records a measured difference. **Unsupported** means the
+preview lacked a required feature. **Unmeasured** means there was no
+reliable comparison. **Inapplicable** means the journey had no such check,
+for example text on a solid rectangle. A mismatch takes precedence over
+unsupported and unmeasured checks in the totals. Each sample still lists
+those gaps.
+
+- **Visual.** Compare foreground content, clipping, overlap, text and
+  motion. Match strings, line breaks, truncation and glyphs exactly.
+  Allow 3 scene pixels per edge and 2 per text baseline. A pixel counts
+  as changed when any RGB channel differs by more than 24 out of 255.
+  At most 2% may change in each foreground region. Missing content fails
+  even below that threshold. Exclude only changing clock digits where
+  the plan allows it.
+- **Behavior.** Verify state, focus, navigation, selection, events and
+  timing. Match values, counts and order exactly. A screenshot cannot
+  confirm a callback. For example, [FloatingFocusWrap](https://github.com/user-attachments/assets/48dd8367-30c9-4cf0-a03c-9e70836161f2)
+  reached item 24 on Roku and Hosanna, and 23 on brs-engine. Hosanna
+  still missed Roku’s initial focus callback.
+- **Movement and timing.** Align recordings once on the first common event.
+  Check positions at 25%, 50% and 75%, plus holds, reversals and endpoints.
+  Allow 6 scene pixels of displacement and 134 ms of timing difference.
+  Require at least 15 fps and no more than 100 ms between matched key
+  sends. The largest paired difference was 12 ms. The [checklist video](https://github.com/user-attachments/assets/1cceda36-b39e-4021-a15a-af27c5fdaf82)
+  pairs 15 fps HDMI with 25 fps Edge footage. It cannot establish
+  absolute input latency.
+
+### What the evidence leaves open
+
+The 64 samples required **65 resolution cases**. RectangleExample passed
+at HD (1280 × 720). All three returned HD again for FHD (1920 × 1080).
+The Ultra returned HTTP 503 on RectangleRotatedExample. A blank frame,
+wrong scene size or failed device launch provides no evidence of a match.
+
+**15 originals** reference external services. Edge used offline responses.
+We kept those packages off live networks and left the original device
+comparisons unmeasured. Separate runs rewrote URLs to local fixtures
+on all three targets. These 15 controls contribute no passes or failures
+to the original totals. Choose **External hosts** in the sample filter to
+find them.
+
+The Ultra produced JPEG stills and Edge produced PNGs. In
+`ZORectanglesExample` both previews matched each other exactly in one
+180 × 60 crop. Against Roku, 874 pixels differed, all within 2 px of an
+edge. Re-encoding the PNG as JPEG reproduced that count. We kept the
+mismatch because the test cannot isolate every cause.
+
+## Revisions and evidence
+
+The [original examples](https://github.com/rokudev/samples/tree/35f8dcb7a1e0840f950920e7a635e45542c94d01/ux%20components)
+ran with empty launch arguments and a 1080p display profile. Each sample
+links to its source revision, ZIP digest and one of eight reviewed still
+sheets from #178. The [three-way comparison](https://github.com/user-attachments/assets/86c1a3cf-87f9-4e5f-9760-2bf1ac7d4ca9)
+from #182 shows the passing square, CheckList and FloatingFocusWrap.
+
+- **Hosanna and the capture harness** used
+  `60816856310829d1c453178eefc3a27d8ee19b08`. Only the Ultra recording
+  for ExtendingCustomComponents used the earlier harness
+  `314428a83bc9298b92a1ebd3ab3437f2a79a14a7` with identical ZIP bytes.
+- **Microsoft Edge 159.0.4402.72** ran the previews separately.
+  The other preview used [brs-engine 2.7.4](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158)
+  and brs-scenegraph 0.7.4.
+- **Scoring** used `875c7ab18856d47c6616d48aa992a71938247dfa` and 118
+  inspections bound to the replay. The reviewed report’s SHA-256 was
+  `35e53c58b0eadd14da9ead51bcb51385c5b17cb0ca75e9558c107ad79b1fcd33`.
+- **The six later checks** used
+  `3ce7ac85fddbd3f7a19b3cdf0ab5d6e0548c0ff4`.
+
+To verify a change, [refresh the sample comparison](./contribute-scenegraph.md#refresh-the-sample-scorecard).
+For individual node types, see [the 72-node replay](./scenegraph-scenarios.md).

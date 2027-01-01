@@ -150,6 +150,92 @@ Expect the page 1 event and six matching bars in each preview. Replace
 `observer-dispatch-mutation-probe` to check callbacks. The command exits
 zero only when every selected comparison passes.
 
+### Refresh the sample scorecard
+
+The [64-sample scorecard](./roku-sample-scorecard.md) uses the original
+packages from [Roku samples at 35f8dcb7](https://github.com/rokudev/samples/tree/35f8dcb7a1e0840f950920e7a635e45542c94d01/ux%20components).
+Use a clean checkout of the preview revision under test. Prepare Edge and
+the pinned engine packages as in [Replay a probe](#replay-a-probe). Install
+`ffmpeg` and `ffprobe` on PATH. Keep the sample checkout, ZIPs, offline
+responses, captures and reviews outside Git. Work from the framework root.
+
+1. **Verify the inputs.** Set `ROKU_SAMPLES_CHECKOUT` to the sample checkout
+   root, `ROKU_GALLERY_ZIPS` to the original archive directory,
+   `ROKU_GALLERY_RESOURCES` to the reviewed offline response ZIP and
+   `BRS_ENGINE_MODULES` to the external engine’s `node_modules`. See
+   `test/brs-preview/conformance/gallery.md` for the archive recipe and
+   fixture SHA-256. Stop on any altered or missing input. Expect 64 verified
+   ZIPs and 827 original files. Use a new private directory for each build.
+
+   ```bash
+   suite=test/brs-preview/conformance
+   proof=$(mktemp -d)
+   head=$(git rev-parse HEAD)
+   node "$suite/gallery.mjs" --plan > "$proof/plan.json"
+   node "$suite/gallery.mjs" --checkout "$ROKU_SAMPLES_CHECKOUT" \
+     --packages "$ROKU_GALLERY_ZIPS" --resources "$ROKU_GALLERY_RESOURCES" \
+     > "$proof/inputs.json"
+   ```
+
+2. **Replay offline.** The two Edge sessions block outgoing requests.
+   Use the plan’s empty launch arguments, scene dimensions and key sequence.
+   Checkpoint 0 follows a 4,950 ms startup interval. Later checkpoints are
+   2,200 ms apart. Each key precedes its checkpoint by 875 ms. A wait sends
+   no input. Append one sample name to the Edge command for a focused check.
+
+   ```bash
+   capture_gallery() {
+     node "$suite/gallery-replay.mjs" --out "$proof" \
+       --checkout "$ROKU_SAMPLES_CHECKOUT" --packages "$ROKU_GALLERY_ZIPS" \
+       --resources "$ROKU_GALLERY_RESOURCES" "$@"
+   }
+   capture_gallery --source edge --modules "$BRS_ENGINE_MODULES"
+   ```
+
+3. **Record Roku.** Follow the [device setup](#refresh-a-local-reference).
+   Sideloading replaces the developer channel. The hardware command obtains
+   an exclusive physical Roku lease through Device Deck on `ms` before
+   accessing the device. Supply no address. Verify Home and release even
+   after failure. Use HDMI for timed comparisons. The runner skips hardware
+   launches for the 15 external originals. Never enable live hosts to fill
+   these gaps. Keep any URL-rewritten controls separate.
+
+   ```bash
+   capture_gallery --source device
+   node "$suite/gallery-replay.mjs" --source report --out "$proof" > "$proof/index.json"
+   node "$suite/gallery-score.mjs" --out "$proof" --head "$head" > "$proof/measured.json"
+   ```
+
+4. **Review differences.** Confirm package hashes, both RectangleExample
+   resolutions, actual input times, frames and application logs. Reject blank
+   or stale output. Apply the [scoring rules](./roku-sample-scorecard.md#scoring-rules).
+   Follow **Record a visual or behavioral inspection** in `gallery.md` to
+   write `reviews.json` with the new keys and bindings. Preserve missing
+   callbacks as unmeasured. A nonempty `rejected` list needs investigation.
+
+   ```bash
+   node "$suite/gallery-score.mjs" --out "$proof" --head "$head" \
+     --review "$proof/reviews.json" > "$proof/scores.json"
+   node website/scripts/sample-scorecard.mjs --scores "$proof/scores.json" \
+     --candidate > "$proof/candidate.json"
+   ```
+
+5. **Publish only reviewed results.** Compare the candidate with
+   `website/src/components/SampleScorecard/measurements.json`. A partial
+   rerun belongs under [later measurements](./roku-sample-scorecard.md#later-measurements).
+   Keep its build and evidence separate. For a complete new baseline,
+   review every change before replacing the snapshot. Update the notes,
+   checkpoint numbers, totals and eight privacy-checked still sheet links
+   in `observations.json`. Keep the sheets in gallery order, eight samples
+   per sheet. Update the page’s dates, revisions, limits and linked clips.
+   Recheck all rows against the full report and run website validation.
+
+   ```bash
+   node website/scripts/sample-scorecard.mjs --scores "$proof/scores.json"
+   npm --prefix website run docs:validate
+   HOSANNA_DOCS_BASE_URL=/hosanna-ui/ npm --prefix website run build
+   ```
+
 ### Compare the 72 nodes
 
 Use the same Edge setup and module directory. No Roku or sample checkout
