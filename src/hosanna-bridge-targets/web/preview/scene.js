@@ -185,7 +185,7 @@ function parse(value, type) {
   }
 }
 
-export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, font, resolution, onClose, libraries }) {
+export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, font, resolution, onClose, libraries, debug }) {
   const components = aa(definitions);
   const host = { __hs_design_width: resolution.width, __hs_design_height: resolution.height };
   globalThis.GetGlobalAA = () => host;
@@ -664,10 +664,20 @@ export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, fo
       for (const view of held.values()) view.releaseKey();
       held.clear();
     }
-    function key(event) {
+    const key = debug ? debugKey : dispatch;
+    function debugKey(event) {
+      if (!event.key.startsWith('Arrow')) return dispatch(event);
+      // Edge may drop keyup while a breakpoint suspends a key handler.
+      // Complete each arrow tap (including repeats) before the next frame.
+      if (event.type === 'keydown') {
+        dispatch(event, true);
+        if (!lifetime.closed) dispatch(event, false);
+      }
+    }
+    function dispatch(event, pressed = event.type === 'keydown') {
       const grid = held.get(event.key);
       if (grid) {
-        if (event.type === 'keyup') {
+        if (!pressed) {
           held.delete(event.key);
           grid.releaseKey(keys[event.key]);
         }
@@ -676,7 +686,6 @@ export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, fo
       }
       if (!modal && focus.current?.view instanceof WebSGTextEditBox && event.key !== 'Escape') return;
       const action = keys[event.key];
-      const pressed = event.type === 'keydown';
       if (!pressed && intercepted.delete(event.key)) {
         event.preventDefault();
         return;
@@ -706,7 +715,7 @@ export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, fo
           return;
         }
       }
-      if (action === 'back' && event.type === 'keydown') close();
+      if (action === 'back' && pressed) close();
     }
     function close() {
       if (lifetime.closed) return;

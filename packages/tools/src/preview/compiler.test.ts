@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PreviewCompiler } from './compiler';
+import { PreviewSourceMap } from './source-map';
 
 function compile(source: string) {
   const compiler = new PreviewCompiler();
@@ -153,4 +154,51 @@ describe('direct BrightScript generation', () => {
     expect(() => compile('sub main()\n a =\nend sub')).toThrow('source/start.brs:2');
     expect(() => compile('sub main()\nend sub\nsub MAIN()\nend sub')).toThrow('source/start.brs:3');
   });
+});
+
+it.each([false, true])('preserves receiver identity, typed names and yielding defaults with debug=%s', debug => {
+  const map = new PreviewSourceMap(debug);
+  const compiler = new PreviewCompiler('', false, map);
+  const script = compiler.bind([
+    {
+      path: 'source/Main.brs',
+      source: `function Main(launchArgs)
+      R = launchargs.value
+      F = 0
+      count% = 1
+      for step0 = 1 to 2
+        F += 1
+      end for
+      m.total = R + F + count%
+      stop
+      return [m = GetGlobalAA(), GetTotal()]
+    end function
+    function GetTotal(amount = offset())
+      return m.total + amount
+    end function
+    function offset()
+      return YieldOnce()
+    end function`,
+    },
+  ]);
+  const code = map.entry(compiler.code + '\nreturn ' + script.code);
+  expect(code).toContain('debugger;');
+  expect(code.includes('_inspect(')).toBe(debug);
+  const global = {};
+  const { main } = new Function('_inspect', '"use strict";' + code)(() => ({}))({
+    global,
+    getglobalaa: () => global,
+    set: (o, k, v) => (o[k] = v),
+    *yieldonce() {
+      yield 'pause';
+      return 4;
+    },
+    *result(value) {
+      if (value?.next) return yield* value;
+      return value;
+    },
+  });
+  const program = main({ value: 35 });
+  expect(program.next()).toEqual({ done: false, value: 'pause' });
+  expect(program.next()).toEqual({ done: true, value: [true, 42] });
 });

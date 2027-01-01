@@ -75,6 +75,16 @@ export class PreviewCompiler {
   }
 }
 
+// Preserve source spelling for watches. A reserved JS identifier, a type
+// suffix or a generated binding still needs an escaped name in the bundle.
+const reserved = new Set(
+  `arguments await break case catch class const continue debugger default delete do else enum eval export extends false
+   finally for function if implements import in instanceof interface let new null package private protected public
+   return static super switch this throw true try typeof var void while with yield m R F Math Object Error undefined`.split(
+    /\s+/
+  )
+);
+
 function compileFile(
   script: Script,
   index: number,
@@ -82,6 +92,7 @@ function compileFile(
   sceneGraph: boolean,
   sourceMap?: PreviewSourceMap
 ) {
+  const debug = sourceMap?.debug;
   const scopes: ScriptScope[] = [];
   const functions = new Map<string, FunctionStatement>();
   const file = script.path;
@@ -149,7 +160,7 @@ function compileFile(
     '>>': '>>',
     '^': '**',
   };
-  let locals: Set<string>,
+  let locals: Map<string, string>,
     typed: Set<string>,
     temporaries: string[],
     declared: string,
@@ -243,14 +254,25 @@ function compileFile(
   }
   const jsstr = t => JSON.stringify(t.slice(1, -1).replaceAll('""', '"'));
   const key = t => (t.startsWith('"') ? JSON.parse(jsstr(t)) : t);
-  const ref = k => (locals.has(k) ? '$' + k : k === 'm' ? 'm' : '(0,F.' + k + ')');
+  let receiver = 'm';
+  const ref = k => locals.get(k) ?? (k === 'm' ? receiver : '(0,F.' + k + ')');
+  function declare(token: Token) {
+    const { text } = token;
+    const key = lower(token);
+    if (locals.has(key)) return;
+    const original =
+      debug && /^[a-z][a-z0-9_]*$/i.test(text) && !reserved.has(text) && !/^(?:F_|(?:step|end)\d+$)/.test(text);
+    locals.set(key, original ? text : '$' + key);
+  }
   function fn(n, name?: Token) {
     // Each function gets fresh locals. Unbound calls see the script space's m,
     // while methods called through an associative array retain that receiver.
     const outer = locals,
+      outerReceiver = receiver,
       outerTyped = typed,
       outerTemporaries = temporaries,
       outerDeclared = declared;
+    receiver = 'm';
     temporaries = [];
     declared = JSON.stringify(n.returnTypeToken?.text.toLowerCase() ?? 'dynamic');
     // In a component a value can be passed to Type in a different script.
@@ -260,22 +282,23 @@ function compileFile(
     const queried = new Set<string>();
     typed = new Set<string>(sceneGraph ? n.parameters.map(p => lower(p.name)) : []);
     const assignments = [];
-    locals = new Set<string>(n.parameters.map(p => lower(p.name)));
+    locals = new Map();
+    for (const param of n.parameters) declare(param.name);
     n.body.walk(
       s => {
         if (kind(s) === 'AssignmentStatement') {
-          locals.add(lower(s.name));
+          declare(s.name);
           assigned.add(lower(s.name));
           if (sceneGraph) assignments.push(s);
         }
         if (kind(s) === 'CallExpression' && isTypeCall(s) && kind(s.args[0]) === 'VariableExpression')
           queried.add(lower(s.args[0].name));
         if (kind(s) === 'ForEachStatement') {
-          locals.add(lower(s.item));
+          declare(s.item);
           if (sceneGraph) typed.add(lower(s.item));
         }
-        if (kind(s) === 'DimStatement') locals.add(lower(s.identifier));
-        if (kind(s) === 'CatchStatement') locals.add(lower(s.exceptionVariable));
+        if (kind(s) === 'DimStatement') declare(s.identifier);
+        if (kind(s) === 'CatchStatement') declare(s.exceptionVariable);
       },
       { walkMode: WalkMode.visitAll }
     );
@@ -290,7 +313,7 @@ function compileFile(
         }
       } while (typed.size !== size);
     }
-    const params = n.parameters.map(p => '$' + lower(p.name));
+    const params = n.parameters.map(p => ref(lower(p.name)));
     // A defaulted trailing parameter leaves Function.length equal to the
     // number of BRS parameters. Calls with primitive arguments need no frame.
     const frame = sceneGraph ? 'if(_frame!==undefined)_frame=R.frame(_frame);' : '';
@@ -328,26 +351,47 @@ function compileFile(
         return code;
       })
       .join('');
-    const vars = [...locals].filter(k => !n.parameters.some(p => lower(p.name) === k));
+    const vars = [...locals.keys()].filter(k => !n.parameters.some(p => lower(p.name) === k));
 
+    if (debug && name) receiver = 'this';
     const body = emit(n.body);
     const signature = params.map((param, i) => at(n.parameters[i].name, param, n.parameters[i].name.text));
-    if (sceneGraph) signature.push('_frame=undefined');
-    const output =
-      at(n, 'function*', name?.text) +
-      ' ' +
-      (name ? at(name, 'F_' + name.text.toLowerCase(), name.text) : '') +
-      '(' +
-      signature.join(',') +
-      '){\nconst m=this??R.global;let _left' +
-      vars.map(k => ',$' + k).join('') +
-      temporaries.map(t => ',' + t).join('') +
-      [...typed].map(k => ',_type_' + k + (vars.includes(k) ? '="<uninitialized>"' : '')).join('') +
-      ';\n' +
-      frame +
-      defaults +
-      body +
-      '\n}';
+    const id = name ? 'F_' + name.text.toLowerCase() : '';
+    const header = at(n, 'function*', name?.text) + ' ' + (name ? at(name, id, name.text) : '');
+    const declarations = ['_left', ...vars.map(ref), ...temporaries];
+    const tags = [...typed].map(k => '_type_' + k + (vars.includes(k) ? '="<uninitialized>"' : ''));
+    const paramsFor = (names: string[]) => (sceneGraph ? [...names, '_frame=undefined'] : names).join(',');
+    const setup = 'const m=this??R.global;let ' + [...declarations, ...tags].join(',') + ';\n' + frame + defaults;
+    let output: string;
+    if (debug && name) {
+      // V8 steps through each generated initializer, even inside an ignored
+      // source range. Put all setup in its own frame and let the first
+      // executable statement in the script body be the user's first line.
+      const internal = [...(sceneGraph ? ['_frame'] : []), ...[...typed].map(k => '_type_' + k)];
+      // A default expression can itself call a suspending function.
+      const suspend = n.parameters.some(p => p.defaultValue && kind(p.defaultValue) !== 'LiteralExpression');
+      const prepare = `function${suspend ? '*' : ''} _${id}(${paramsFor(params)}){
+        ${setup}
+        return ${suspend ? 'yield* ' : ''}${id}.call(m,_inspect(m),${[...internal, ...params].join(',')});
+      }\n`;
+      // Keep the real receiver as JS this. The visible m is a separate
+      // watch view, never an input to a BrightScript operation.
+      const implicit = sourceMap.generated(['m', ...internal].join(','), 'unmapped');
+      const prologue = sourceMap.generated('var ' + declarations.join(',') + ';', 'unmapped');
+      output =
+        sourceMap.generated(prepare) +
+        header +
+        '(' +
+        [implicit, ...signature].join(',') +
+        '){\n' +
+        prologue +
+        '\n' +
+        body +
+        '\n}';
+    } else {
+      output = header + '(' + paramsFor(signature) + '){\n' + setup + body + '\n}';
+    }
+    receiver = outerReceiver;
     locals = outer;
     typed = outerTyped;
     temporaries = outerTemporaries;
@@ -364,7 +408,9 @@ function compileFile(
     const code = emitNode(n);
     if (!code || kind(n) === 'Block') return code;
     const identifier = kind(n) === 'VariableExpression' || kind(n) === 'AssignmentStatement';
-    return at(n, code, identifier ? n.name.text : undefined);
+    // Debug watches resolve the local m. Mapping a receiver expression
+    // onto the enclosing R.set or _read temporary would rewrite m wrongly.
+    return at(n, code, identifier && !(debug && lower(n.name) === 'm') ? n.name.text : undefined);
   }
   function emitNode(n): string {
     switch (kind(n)) {
@@ -407,14 +453,14 @@ function compileFile(
       case 'AssignmentStatement': {
         const key = lower(n.name);
         if (sceneGraph && typed.has(key)) {
-          if (needsPair(n.value)) return '[$' + key + ',_type_' + key + ']=' + pair(n.value) + ';';
+          if (needsPair(n.value)) return '[' + ref(key) + ',_type_' + key + ']=' + pair(n.value) + ';';
           const { value, tag } = scalar(n.value, true);
-          return '$' + key + '=' + value + ';_type_' + key + '=' + (tag || 'undefined') + ';';
+          return ref(key) + '=' + value + ';_type_' + key + '=' + (tag || 'undefined') + ';';
         }
         if (typed.has(key) && isFieldRead(n.value)) {
-          return '[$' + key + ',_type_' + key + ']=' + readTyped(n.value) + ';';
+          return '[' + ref(key) + ',_type_' + key + ']=' + readTyped(n.value) + ';';
         }
-        return '$' + key + '=' + emit(n.value) + ';' + clearType(key);
+        return ref(key) + '=' + emit(n.value) + ';' + clearType(key);
       }
       case 'IndexedSetStatement':
       case 'DottedSetStatement':
@@ -444,6 +490,12 @@ function compileFile(
           return '(yield* R.result(R.method(' + emit(c.obj) + ',' + key + tail + ')))';
         }
         const call = emit(c) + '(' + args + ')';
+        if (debug && kind(c) === 'VariableExpression' && !n.args.length) {
+          // The initial yield* and function lookup both have earlier V8
+          // break locations. Bind a bare call once, at its dispatch. Calls
+          // with arguments must still pause before evaluating arguments.
+          return sourceMap.generated('(yield* R.', 'unmapped') + at(c, 'result', c.name.text) + '(' + call + '))';
+        }
         return '(yield* R.result(' + call + '))';
       }
       case 'ExpressionStatement':
@@ -493,11 +545,13 @@ function compileFile(
       case 'ForEachStatement':
         if (sceneGraph) {
           const key = lower(n.item);
-          return 'for([$' + key + ',_type_' + key + '] of R.entries(' + emit(n.target) + ')){\n' + emit(n.body) + '\n}';
+          return (
+            'for([' + ref(key) + ',_type_' + key + '] of R.entries(' + emit(n.target) + ')){\n' + emit(n.body) + '\n}'
+          );
         }
         return (
-          'for($' +
-          lower(n.item) +
+          'for(' +
+          ref(lower(n.item)) +
           ' of R.each(' +
           emit(n.target) +
           ')){\n' +
@@ -565,13 +619,15 @@ function compileFile(
         return 'try{' + emit(n.tryBranch) + '}' + emit(n.catchStatement);
       case 'CatchStatement':
         return (
-          'catch($' +
-          lower(n.exceptionVariable) +
+          'catch(' +
+          ref(lower(n.exceptionVariable)) +
           '){' +
           clearType(lower(n.exceptionVariable)) +
           emit(n.catchBranch) +
           '}'
         );
+      case 'StopStatement':
+        return 'debugger;';
       case 'ThrowStatement':
         return 'throw Error(' + emit(n.expression) + ');';
       case 'PrintStatement':
@@ -591,13 +647,22 @@ function compileFile(
 
   const declarations = Array.from(functions.values(), f => fn(f.func, f.name));
   const names = Array.from(functions.keys());
-  const assignments = names.map(
-    name => (sceneGraph ? 'F_' + name + '.brs=true;' : '') + 'F.' + name + '=F_' + name + ';'
-  );
+  const assignments = names.map(name => {
+    const fn = (debug ? '_F_' : 'F_') + name;
+    return (sceneGraph ? fn + '.brs=true;' : '') + 'F.' + name + '=' + fn + ';';
+  });
   const id = 'script' + index;
+  const bindings = assignments.join('');
   return {
     id,
     names,
-    code: 'function ' + id + '(R,F){\n' + declarations.join('\n') + '\n' + assignments.join('') + '}',
+    code:
+      'function ' +
+      id +
+      '(R,F){\n' +
+      declarations.join('\n') +
+      '\n' +
+      (debug ? sourceMap.generated(bindings) : bindings) +
+      '}',
   };
 }

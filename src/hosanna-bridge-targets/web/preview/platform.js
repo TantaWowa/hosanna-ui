@@ -24,7 +24,7 @@ function urlEvent(code, body) {
   });
 }
 
-export async function platform(canvas, components, libraries) {
+export async function platform(canvas, components, libraries, debug) {
   const zip = unzipSync(new Uint8Array(await (await fetch('/assets.zip')).arrayBuffer()));
   const paths = Object.keys(zip).filter(k => !k.endsWith('/') && !/^https?:/i.test(k));
   const resolve = p => p.replace(/^pkg:\/*/i, '').replaceAll('/./', '/');
@@ -107,6 +107,7 @@ export async function platform(canvas, components, libraries) {
       case 'rosgscreen':
       case 'rosgnode':
         graph ??= sceneGraph(canvas, components, environment, {
+          debug,
           libraries,
           resolution,
           onClose() {
