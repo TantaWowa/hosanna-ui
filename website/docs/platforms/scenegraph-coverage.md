@@ -390,30 +390,33 @@ The bitmap width and height fields still report the original pixel count.
 #### Sample scorecard
 
 In Hosanna `65316686`, scene creation stopped at `Main` line 7. In the
-comparison with Hosanna `7b789231b1`, both previews revealed and hid
+comparison with Hosanna `38133d2e59`, both previews revealed and hid
 the poster five times. **Both remain partial**. Neither earns a
 combined pass for this sample in the set of 64.
 
 | Original MaskGroup, 1280 × 720 | Roku Ultra 4850X | Hosanna | brs-engine 2.7.4 |
 | --- | --- | --- | --- |
-| Visible duration | 600 ms | 520–560 ms | 680–720 ms |
-| Opening / closing | 67–200 / 67–200 ms | 80–120 / 120 ms | 160–200 / 120–200 ms |
-| Time at or above 90% of peak | 267–333 ms | 320 ms | 320–360 ms |
-| Start-to-start interval | 2,933–3,067 ms | 2,960–3,000 ms | 3,000 ms |
-| Hidden interval | 2,333–2,467 ms | 2,440 ms | 2,320 ms |
-| Largest hidden-interval error | Reference | 107 ms | 147 ms |
-| Peak warm pixels out of 15,000 | 9,479–9,516 | 8,853–8,874 | 8,827–8,854 |
+| Visible duration | 600 ms | 520 ms | 680–720 ms |
+| Opening / closing | 67–200 / 67–200 ms | 80–120 / 120 ms | 160–200 / 120–160 ms |
+| Time at or above 90% of peak | 267–333 ms | 280–320 ms | 360 ms |
+| Start-to-start interval | 2,933–3,067 ms | 3,000 ms | 3,000 ms |
+| Hidden interval | 2,333–2,467 ms | 2,480 ms | 2,280–2,320 ms |
+| Largest hidden-interval error | Reference | 147 ms | 187 ms |
+| Peak warm pixels out of 15,000 | 9,479–9,516 | 8,833–8,849 | 8,817–8,836 |
 | Warm area at peak, inclusive x relative to poster | 16–299 | 24–299 | 20–299 to 24–299 |
-| Largest right-edge error in paired visible frames | Reference | 76 px | 124 px |
+| Largest right-edge error in paired visible frames | Reference | 80 px | 124 px |
 
 The same ZIP (SHA-256 prefix `9a83434394b8`) ran on Roku OS 16.0.4 and
 in Edge 159.0.4402.72. Five 2,200 ms waits followed the first checkpoint.
-The Ultra used a 1920 × 1080 UI and 720p HDMI capture at 15 fps. Both
-browser recordings used 25 fps. One frame from each spans 107 ms.
+All targets used a 1080p display profile. The HD package drew a 1280 × 720
+scene. We checked the brs-engine scene buffer and canvas at every checkpoint.
+The Ultra HDMI capture ran at 15 fps and both Edge recordings at 25 fps.
+One frame from each spans 107 ms.
 Align the first reveal once and sample every cycle at 0, 150, 300, 450
 and 600 ms, then check the hidden interval at 750, 1,500 and 2,250 ms.
-Hosanna met the gallery’s 134 ms timing limit
-over five cycles. Both previews exceeded the 6 px movement limit.
+Both previews exceeded the gallery’s 134 ms timing limit and 6 px
+movement limit. The largest hidden-interval error for Hosanna was
+107 ms in a previous run and 147 ms here, a difference of one Edge frame.
 
 Count a reveal when the 300 × 200 poster at (60, 30), reduced to
 150 × 100, has at least 950 pixels with red above 110, green above 65
@@ -422,14 +425,14 @@ to 90% of each peak and back. A blank frame alone cannot prove a match.
 
 A longer recording showed two freezes in the Ultra feed at 7.2–7.6 s and
 39.6–41.0 s. Across all 15 cycles the largest hidden-interval errors were
-1,427 ms and 1,587 ms for Hosanna and brs-engine. Within the ten continuous
-cycles between freezes (4–13), the largest errors were 107 ms and 187 ms.
+1,387 ms and 1,547 ms for Hosanna and brs-engine. Within the ten continuous
+cycles between freezes (4–13), both previews missed by up to 147 ms.
 The recording cannot distinguish dropped capture frames from a device stall.
 
 **Direct screenshot comparison.** The Ultra took 1,044–1,051 ms to return
-each screenshot. Browser requests took 12–51 ms. The fourth checkpoint
+each screenshot. Browser requests took 15–42 ms. The fourth checkpoint
 caught the fully revealed poster on Roku, a hidden one in Hosanna and a
-partial one in brs-engine. Respectively 98.39% and 79.76% of poster pixels
+partial one in brs-engine. Respectively 98.39% and 80.20% of poster pixels
 differed from Roku by more than 24 in any RGB channel. These checkpoints
 sample different phases, so use stationary controls to isolate rendering.
 
@@ -445,10 +448,10 @@ residual color differences. These controls do not count as sample passes.
 
 A separate offline probe ran linear and exponential tracks together.
 All three targets reported running, paused, running and stopped, with
-no position change across the pause. The maximum error against the curve
-predicted by the linear track was below 0.004 px across 286 Ultra readings,
-0.003 px in Hosanna and 0.146 px in brs-engine. The original sample logs
-no animation state. Run `node test/brs-preview/run.mjs` in a bootstrapped
+no position change across the pause. The linear track predicted the offset to
+within 0.004 px across 286 readings each on the Ultra and Hosanna. The
+largest error in brs-engine was below 0.195 px across 285 readings.
+The original sample logs no animation state. Run `node test/brs-preview/run.mjs` in a bootstrapped
 checkout to check mask sizes, both directions, repeat, pause, resume and stop.
 
 ## Display and scene coordinates
