@@ -116,6 +116,13 @@ git -C "$reference" sparse-checkout add --stdin <<'PATTERNS'
 /test/simulator/probes/grid-rect-probe/source/
 /test/simulator/probes/grid-rect-probe/components/
 /test/simulator/probes/grid-rect-probe/images/poster_grey.png
+/test/simulator/probes/list-focus-motion-probe/source/
+/test/simulator/probes/list-focus-motion-probe/components/
+/test/simulator/probes/rowlist-focus-motion-probe/source/
+/test/simulator/probes/rowlist-focus-motion-probe/components/
+/test/simulator/probes/focus-motion-edge-probe/source/
+/test/simulator/probes/focus-motion-edge-probe/components/
+/test/simulator/probes/focus-motion-edge-probe/images/circle-400x200.png
 /test/simulator/probes/grid-focus-motion-probe/source/
 /test/simulator/probes/grid-focus-motion-probe/components/
 /test/simulator/probes/grid-ok-midmotion-probe/source/
@@ -155,7 +162,7 @@ node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --o
 | `focus-flag-probe` | HD nested `focusedChild` callbacks, field values and focus flags through the done event. Allow the eight-second startup delay. |
 | `observer-dispatch-mutation-probe` | Seven field observer cases. Both previews use HD. The recorded display resolution is unknown. |
 | `grid-rect-probe-hd`, `grid-rect-probe-fhd` | The [same grid probe](arraygrid.md) using each original manifest. All 861 records through completion. Allow at least 72 seconds per variant. |
-| [ArrayGrid navigation](arraygrid.md#replay-arraygrid-navigation) | Compare 72 actions, OK during movement and at rest, three short row styles, empty rows and content removal. Device-only traces still run in both previews. |
+| [ArrayGrid navigation](arraygrid.md#replay-arraygrid-navigation) | Compare 72 grid, 56 list and 57 RowList steps, focus recovery, OK, three short row styles, empty rows and content removal. Device-only traces still run in both previews. |
 | `group-subtype-hierarchy-probe` | FHD creation and ancestry through the final custom component. Some built-ins only implement their base node and report a warning. |
 | `move-child-probe` | FHD single and batch reparenting, observer order, duplicate children, focus and PanelSet cases. |
 | `field-coercion-probe` | HD field conversion, return values and notification counts across four write paths, plus local Poster status transitions. |

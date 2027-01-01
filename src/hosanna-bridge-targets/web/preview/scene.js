@@ -1,5 +1,5 @@
 import { WebSGCollection } from '../sg/WebSGCollection';
-import { bindCollection, collectionField, collectionFields } from './collection.js';
+import { bindCollection, bindListStyle, collectionField, collectionFields } from './collection.js';
 import { HOSANNA_DEFAULT_DESIGN_HEIGHT } from '@hs-src/hosanna-bridge-core/api';
 import { componentSpace, taskRunner } from './scripts.js';
 import { resumeScript, portBinding } from './draw.js';
@@ -62,7 +62,7 @@ const types = {
   keyboarddialog: WebPreviewDialog,
   button: WebSGChoice,
   buttongroup: WebSGChoice,
-  labellist: WebSGChoice,
+  labellist: WebSGCollection,
   checklist: WebSGChoice,
   radiobuttonlist: WebSGChoice,
   contentnode: WebSGContentNode,
@@ -303,7 +303,7 @@ export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, fo
     }
     const observers = new WebNodeFieldObserverManager(view);
     observers.observers = aa();
-    const isList = view instanceof WebSGCollection || ['labellist', 'checklist', 'radiobuttonlist'].includes(base);
+    const isList = view instanceof WebSGCollection || ['checklist', 'radiobuttonlist'].includes(base);
     const state = { view, parent, call, observers, base, isScene, isList, initialFocus: component?.initialFocus };
     state.internal = clone?.source.internal;
     const target = aa({
@@ -332,11 +332,18 @@ export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, fo
           nodes.get(view.panels[0]).top.setfocus(true);
         } else if (view instanceof WebSGPanel && top.arraygrid) top.arraygrid.setfocus(true);
         else if (state.button) focus.set(state.button, true);
-        else {
-          focus.set(state, true);
-          if (isList && view instanceof WebSGChoice && focus.current === state && top.content?.getchildcount())
+        else if (isList && (base === 'labellist' || view instanceof WebSGChoice)) {
+          // A list can be asked to restate an existing focus path. Publish
+          // its item once, after every focusedChild in that path is ready.
+          state.enteringList = true;
+          try {
+            focus.set(state, true);
+          } finally {
+            state.enteringList = false;
+          }
+          if (focus.current === state && top.content?.getchildcount())
             observers.notifyChange('itemfocused', top.itemfocused);
-        }
+        } else focus.set(state, true);
         return view.focusable;
       },
       hasfocus: () => state.link === state,
@@ -358,6 +365,7 @@ export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, fo
       if (view instanceof WebSGCollection && key === 'content') {
         bindCollection(state, value, { node, nodes, cleanup, dispose, focus });
       }
+      if (base === 'labellist' && ['color', 'focusedcolor', 'texthorizalign'].includes(key)) view.paint();
       if (isList && key === 'content') focus.mounted(state);
       if (key === 'buttons' || key === 'buttonfocused') state.syncButton?.();
       if (notify && key === 'itemfocused' && isList) focus.restateList(state);
@@ -459,14 +467,15 @@ export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, fo
               : /color$/i.test(field)
                 ? String(v).replace(/^0x/i, '#')
                 : v;
-          view[field] = view instanceof WebSGCollection ? collectionField(field, value) : value;
-          if (state.refreshCollection && collectionFields.includes(field)) state.refreshCollection(field);
+          if (view instanceof WebSGCollection && field === 'itemSize') view.setItemSize(value);
+          else view[field] = view instanceof WebSGCollection ? collectionField(field, value) : value;
+          if (state.refreshCollection && (collectionFields.includes(field) || field === 'visible'))
+            state.refreshCollection(field);
           if (field === 'font' && typeof v === 'string') scaleFont();
         },
       });
     }
-    if (view instanceof WebSGLayoutGroup)
-      state.fields.declare({ name: 'itemspacings', type: 'floatarray', value: [] });
+    if (view instanceof WebSGLayoutGroup) state.fields.declare({ name: 'itemspacings', type: 'floatarray', value: [] });
     if (Object.hasOwn(targetTypes, base)) bindTarget(state, node, nodes, dispose, cleanup);
     if (view instanceof WebSGScrollingLabel) cleanup.set(view, () => view.unmount());
     if (view instanceof WebSGMultiStyleLabel) {
@@ -489,14 +498,42 @@ export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, fo
       });
     }
     if (view instanceof WebSGCollection) {
-      for (const key of ['jumptoitem', 'jumptorowitem', 'animatetoitem', 'animatetorowitem']) {
-        Object.defineProperty(target, key, { set: value => view.jump(value) });
+      if (base === 'labellist') {
+        bindListStyle(state, target, nodes);
+        state.fields.declare({ name: 'focusedcolor', type: 'color' });
       }
-      for (const field of ['itemFocused', 'itemUnfocused', 'itemSelected', 'rowItemFocused', 'rowItemSelected']) {
+      if (base !== 'zoomrowlist')
+        Object.defineProperty(target, 'skipfocusanimations', {
+          get: () => view.skipFocusAnimations,
+          set: value => {
+            view.skipFocusAnimations = value;
+          },
+        });
+      for (const key of ['jumptoitem', 'jumptorowitem', 'animatetoitem', 'animatetorowitem']) {
+        Object.defineProperty(target, key, {
+          set: value => (key.startsWith('animate') ? view.animate(value) : view.jump(value)),
+        });
+      }
+      const outputs = [
+        'itemFocused',
+        'itemUnfocused',
+        'itemSelected',
+        'rowItemFocused',
+        'rowItemSelected',
+        'currFocusRow',
+        'currFocusColumn',
+        'scrollingStatus',
+      ];
+      if (base !== 'zoomrowlist') outputs.push('vertFocusDirection', 'horizFocusDirection');
+      for (const field of outputs) {
         const key = field.toLowerCase();
         Object.defineProperty(target, key, { get: () => view[field] });
         view.observeField(field, event => {
           if (!view.isRowList && !view.hasFocus() && (field === 'itemFocused' || field === 'itemUnfocused')) return;
+          if (field === 'itemFocused' && base === 'labellist') {
+            if (state.enteringList) return;
+            focus.restateList(state);
+          }
           observers.notifyChange(key, event.getData());
         });
       }
@@ -613,7 +650,21 @@ export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, fo
     let scene;
     const binding = portBinding();
     const intercepted = new Set();
+    const held = new Map();
+    function releaseKeys() {
+      for (const view of held.values()) view.releaseKey();
+      held.clear();
+    }
     function key(event) {
+      const grid = held.get(event.key);
+      if (grid) {
+        if (event.type === 'keyup') {
+          held.delete(event.key);
+          grid.releaseKey(keys[event.key]);
+        }
+        event.preventDefault();
+        return;
+      }
       if (!modal && focus.current?.view instanceof WebSGTextEditBox && event.key !== 'Escape') return;
       const action = keys[event.key];
       const pressed = event.type === 'keydown';
@@ -633,7 +684,15 @@ export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, fo
       if (!action) return;
       const active = focus.current?.delegate ?? focus.current;
       for (let target = focus.requested ? active : nodes.get(scene); target; target = target.parent) {
-        if ((pressed && target.view.handleKey?.(action)) || target.call('onKeyEvent', action, pressed)) {
+        let handled = false;
+        if (pressed && target.view instanceof WebSGCollection) {
+          // Standalone grids pass OK to the component after selection. A panel
+          // already advances on itemSelected, so do not advance its PanelSet twice.
+          handled = target.view.handleKey(action, true);
+          if (action === 'OK') handled = handled && target.panelControl;
+          else if (handled) held.set(event.key, target.view);
+        } else if (pressed) handled = target.view.handleKey?.(action);
+        if (handled || target.call('onKeyEvent', action, pressed)) {
           event.preventDefault();
           return;
         }
@@ -643,6 +702,8 @@ export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, fo
     function close() {
       if (lifetime.closed) return;
       lifetime.close();
+      held.clear();
+      window.removeEventListener('blur', releaseKeys);
       window.removeEventListener('keydown', key, true);
       window.removeEventListener('keyup', key, true);
       window.removeEventListener('resize', resize);
@@ -667,6 +728,7 @@ export function sceneGraph(canvas, definitions, environment, { bytes, bitmap, fo
         if (lifetime.closed) return;
         stage.style.opacity = '1';
         if (focus.current?.panelControl) focus.current.top.setfocus(true);
+        window.addEventListener('blur', releaseKeys);
         window.addEventListener('keydown', key, true);
         window.addEventListener('keyup', key, true);
       },

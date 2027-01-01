@@ -1,20 +1,36 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prepareUITestEnv } from '@hs-src/hosanna-ui/lib/test-utils';
 import type { IROSGNodeEvent } from '../../common/sg-api';
-import { WebSGCollection } from './WebSGCollection';
+import { WebSGCollection, type CollectionKind } from './WebSGCollection';
 import { WebSGGroup } from './WebSGGroup';
+
+// These contracts measure settled positions. The separate motion suite
+// checks frame timing with the default animation setting.
+function makeGrid(kind: CollectionKind, focused = true) {
+  const grid = new WebSGCollection(kind);
+  if (focused) grid.setFocus(true);
+  return grid;
+}
+
+function press(grid: WebSGCollection, key: string) {
+  const handled = grid.handleKey(key);
+  vi.runAllTimers();
+  return handled;
+}
 
 function row(length: number) {
   return { cells: Array.from({ length }, () => ({ view: new WebSGGroup(), focus: vi.fn() })) };
 }
 
 describe('virtual SceneGraph collections', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
   beforeAll(() => {
     prepareUITestEnv({ __hs_container: {} });
   });
 
   it('keeps empty content rows addressable and signals repeated selections', () => {
-    const list = new WebSGCollection('rowlist');
+    const list = makeGrid('rowlist');
     list.itemSize = [200, 100];
     list.rowItemSize = [[100, 100]];
     list.rowFocusAnimationStyle = 'fixedFocusWrap';
@@ -25,47 +41,47 @@ describe('virtual SceneGraph collections', () => {
     list.setRows(rows);
     list.setFocus(true);
     expect(list.subtype()).toBe('RowList');
-    expect(list.handleKey('left')).toBe(true);
+    expect(press(list, 'left')).toBe(true);
     expect(list.rowItemFocused).toEqual([0, 2]);
     expect(rows[0].cells[2].view.translation).toEqual([0, 0]);
     expect(rows[0].cells[0].view.translation).toEqual([100, 0]);
     expect(rows[0].cells[2].focus).toHaveBeenLastCalledWith(true, true);
-    list.handleKey('down');
+    press(list, 'down');
     expect(list.rowItemFocused).toEqual([1, -1]);
-    expect(list.handleKey('OK')).toBe(false);
-    expect(list.handleKey('right')).toBe(false);
-    list.handleKey('down');
+    expect(press(list, 'OK')).toBe(false);
+    expect(press(list, 'right')).toBe(false);
+    press(list, 'down');
     expect(list.rowItemFocused).toEqual([2, 0]);
     expect(rows[0].cells[2].view.visible).toBe(false);
-    list.handleKey('OK');
-    list.handleKey('OK');
+    press(list, 'OK');
+    press(list, 'OK');
     expect(selected).toEqual([
       [2, 0],
       [2, 0],
     ]);
-    list.handleKey('down');
+    press(list, 'down');
     expect(list.rowItemFocused).toEqual([0, 2]);
     list.setRows([]);
     expect(list.rowItemFocused).toEqual([-1, -1]);
-    expect(list.handleKey('OK')).toBe(false);
+    expect(press(list, 'OK')).toBe(false);
   });
 
   it('keeps the floating column and clamps a ragged final row', () => {
-    const list = new WebSGCollection('rowlist');
+    const list = makeGrid('rowlist');
     list.itemSize = [200, 100];
     list.rowItemSize = [[100, 100]];
     list.setRows([row(2), row(2), row(1)]);
-    list.handleKey('right');
-    list.handleKey('down');
+    press(list, 'right');
+    press(list, 'down');
     expect(list.rowItemFocused).toEqual([1, 1]);
-    list.handleKey('down');
+    press(list, 'down');
     expect(list.rowItemFocused).toEqual([2, 0]);
-    expect(list.handleKey('down')).toBe(false);
-    expect(list.handleKey('right')).toBe(false);
+    expect(press(list, 'down')).toBe(false);
+    expect(press(list, 'right')).toBe(false);
   });
 
   it('preserves the visible slot across scrolled mixed-width rows and creates only visited cells', () => {
-    const list = new WebSGCollection('rowlist');
+    const list = makeGrid('rowlist', false);
     list.itemSize = [600, 260];
     list.rowItemSize = [
       [200, 125],
@@ -82,44 +98,44 @@ describe('virtual SceneGraph collections', () => {
     expect(focused).toEqual([[0, 0]]);
     expect(make).toHaveBeenCalledTimes(7);
     expect(make.mock.results[3].value.view.translation).toEqual([0, 260]);
-    for (let i = 0; i < 4; i++) list.handleKey('right');
+    for (let i = 0; i < 4; i++) press(list, 'right');
     expect(list.rowItemFocused).toEqual([0, 4]);
     expect(make).toHaveBeenCalledTimes(9);
-    list.handleKey('down');
+    press(list, 'down');
     expect(list.rowItemFocused).toEqual([1, 3]);
     expect(make.mock.results[3].value.view.translation).toEqual([0, 0]);
-    list.handleKey('up');
+    press(list, 'up');
     expect(list.rowItemFocused).toEqual([0, 4]);
     expect(make).toHaveBeenCalledTimes(13);
   });
 
   it('holds the PosterGrid focus row in place and wraps the next visible row at the boundary', () => {
-    const grid = new WebSGCollection('postergrid');
+    const grid = makeGrid('postergrid');
     grid.basePosterSize = [100, 60];
     grid.numRows = 2;
     const rows = [row(1), row(1), row(1)];
     grid.setRows(rows);
-    grid.handleKey('up');
+    press(grid, 'up');
     expect(grid.itemFocused).toBe(2);
     expect(rows[2].cells[0].view.translation).toEqual([0, 0]);
     expect(rows[0].cells[0].view.visible).toBe(true);
     expect(rows[0].cells[0].view.translation).toEqual([0, 60]);
-    grid.handleKey('down');
+    press(grid, 'down');
     expect(grid.itemFocused).toBe(0);
     expect(rows[2].cells[0].view.visible).toBe(false);
   });
 
   it.each(['postergrid', 'markupgrid'] as const)('reports flat selection in a %s', kind => {
-    const grid = new WebSGCollection(kind);
+    const grid = makeGrid(kind);
     grid.basePosterSize = grid.itemSize = [100, 50];
     grid.numColumns = 2;
     grid.numRows = 1;
     const rows = [row(2), row(1)];
     grid.setRows(rows);
-    expect(grid.handleKey('left')).toBe(false);
-    grid.handleKey('right');
-    grid.handleKey('down');
-    grid.handleKey('OK');
+    expect(press(grid, 'left')).toBe(false);
+    press(grid, 'right');
+    press(grid, 'down');
+    press(grid, 'OK');
     expect(grid.itemUnfocused).toBe(1);
     expect(grid.itemSelected).toBe(2);
     expect(rows[1].cells[0].view.translation).toEqual([0, 0]);
@@ -136,7 +152,7 @@ describe('virtual SceneGraph collections', () => {
     [150, 0, 1, 2, 1],
     [140, 20, 4, 2, 3],
   ])('lands on a fully visible tile at width %i gap %i after %i Rights', (width, gap, moves, down, up) => {
-    const list = new WebSGCollection('rowlist');
+    const list = makeGrid('rowlist');
     list.itemSize = [600, 260];
     list.rowItemSize = [
       [200, 125],
@@ -148,11 +164,11 @@ describe('virtual SceneGraph collections', () => {
     ];
     list.numRows = 2;
     list.setRows([row(12), row(12)]);
-    for (let i = 0; i < moves; i++) list.handleKey('right');
-    list.handleKey('down');
+    for (let i = 0; i < moves; i++) press(list, 'right');
+    press(list, 'down');
     expect(list.rowItemFocused).toEqual([1, down]);
     expect(list.subBoundingRect('focusItem')).toEqual({ x: down * (width + gap), y: 0, width, height: 200 });
-    list.handleKey('up');
+    press(list, 'up');
     expect(list.rowItemFocused).toEqual([0, up]);
   });
 
@@ -162,7 +178,7 @@ describe('virtual SceneGraph collections', () => {
     ['fixedFocusWrap', 1920, [350, 47], [0, 0, 24, 0], 47],
     ['fixedFocusWrap', 1458, [119, 0], [0, 0, 24, 0], 0],
   ] as const)('keeps per-row offsets for %s at width %i', (style, width, inset, expected, x) => {
-    const list = new WebSGCollection('rowlist');
+    const list = makeGrid('rowlist');
     list.itemSize = [width, 254];
     list.rowItemSize = [
       [1220, 591],
@@ -176,10 +192,10 @@ describe('virtual SceneGraph collections', () => {
     list.rowFocusAnimationStyle = style;
     list.focusXOffset = [...inset];
     list.setRows([row(25), row(3), row(25), row(5), row(25)]);
-    for (let i = 0; i < 4; i++) list.handleKey('right');
+    for (let i = 0; i < 4; i++) press(list, 'right');
     expect(list.subBoundingRect('focusItem').x).toBe(inset[0]);
     const actual = ['down', 'down', 'left', 'up'].map((key, i) => {
-      list.handleKey(key);
+      press(list, key);
       if (!i) expect(list.subBoundingRect('focusItem').x).toBe(x);
       return list.rowItemFocused[1];
     });
@@ -187,7 +203,7 @@ describe('virtual SceneGraph collections', () => {
   });
 
   it('measures hidden and off-window slots without constructing the item component', () => {
-    const grid = new WebSGCollection('markupgrid');
+    const grid = makeGrid('markupgrid');
     const make = vi.fn(() => row(1).cells[0]);
     grid.visible = false;
     grid.numRows = 2;
@@ -205,7 +221,7 @@ describe('virtual SceneGraph collections', () => {
   });
 
   it('uses absolute track overrides, per-item widths and the uniform fallback past the final override', () => {
-    const grid = new WebSGCollection('markupgrid');
+    const grid = makeGrid('markupgrid');
     grid.itemSize = [100, 100];
     grid.itemSpacing = [10, 10];
     grid.columnWidths = [150, 80];
@@ -214,7 +230,7 @@ describe('virtual SceneGraph collections', () => {
     grid.numRows = 2;
     grid.setRows([row(2), row(2)]);
     expect(grid.subBoundingRect('item3')).toEqual({ x: 160, y: 70, width: 80, height: 90 });
-    const list = new WebSGCollection('rowlist');
+    const list = makeGrid('rowlist');
     list.itemSize = [600, 100];
     list.numRows = 3;
     list.rowHeights = [150, 80];
@@ -227,7 +243,7 @@ describe('virtual SceneGraph collections', () => {
     expect(list.localBoundingRect()).toEqual({ x: -22, y: -22, width: 644, height: 424 });
   });
   it('preserves the focused row on removal, then clears and refills without a stale selection', () => {
-    const list = new WebSGCollection('rowlist');
+    const list = makeGrid('rowlist');
     list.itemSize = [320, 120];
     list.rowItemSize = [[100, 80]];
     const rows = [row(3), row(2), row(1)].map(content => ({ ...content, key: {} }));
@@ -245,15 +261,15 @@ describe('virtual SceneGraph collections', () => {
     expect(list.itemFocused).toBe(-1);
     expect(list.rowItemFocused).toEqual([-1, -1]);
     expect(rows[1].cells[1].focus).toHaveBeenLastCalledWith(false, false);
-    expect(list.handleKey('OK')).toBe(false);
+    expect(press(list, 'OK')).toBe(false);
     list.setRows([rows[2]], { edit: true });
     expect(list.rowItemFocused).toEqual([0, 0]);
-    expect(list.handleKey('OK')).toBe(true);
+    expect(press(list, 'OK')).toBe(true);
     expect(list.rowItemSelected).toEqual([0, 0]);
   });
 
   it('clips a wrapped previous tile while keeping its reported layout position linear', () => {
-    const list = new WebSGCollection('rowlist');
+    const list = makeGrid('rowlist');
     list.itemSize = [500, 100];
     list.rowItemSize = [[200, 80]];
     list.rowItemSpacing = [[20, 0]];
@@ -263,7 +279,7 @@ describe('virtual SceneGraph collections', () => {
     list.setRows([data]);
     expect(data.cells[5].view.translation).toEqual([-120, 0]);
     expect(list.subBoundingRect('item0_5').x).toEqual(1200);
-    list.handleKey('left');
+    press(list, 'left');
     expect(data.cells[5].view.translation).toEqual([100, 0]);
     expect(data.cells[0].view.translation).toEqual([320, 0]);
     expect(list.subBoundingRect('item0_0').x).toEqual(-1000);

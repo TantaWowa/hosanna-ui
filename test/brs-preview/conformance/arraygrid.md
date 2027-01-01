@@ -3,8 +3,8 @@
 Start with [grid-rect][rect]. It has explicit HD and FHD scenes, deterministic
 states and no keys. Use the Roku Express 4K+ results as the target. All
 upstream comparisons use [Marcelo Lv Cabral's recordings][upstream] at
-`187104278b5f98eff0e6e0b363f65935812a1158`. The engine figures describe
-saved brs-engine runs. Both engine motion traces use a simulated Roku TV
+`187104278b5f98eff0e6e0b363f65935812a1158`. The upstream study below uses saved brs-engine runs.
+The replay section compares freshly captured Edge runs. Both engine motion traces use a simulated Roku TV
 OS 16.0 profile. Measure Hosanna separately.
 
 ## Replay ArrayGrid navigation
@@ -24,7 +24,8 @@ replay_grid() {
 replay_grid grid-ok-midmotion-probe grid-ok-midmotion-probe-rest
 replay_grid rowlist-short-row-probe-fixedFocusWrap rowlist-short-row-probe-fixedFocus rowlist-short-row-probe-floatingFocus
 replay_grid rowlist-empty-row-probe rowlist-row-removal-probe focus-populate-buttons-probe-grid
-replay_grid grid-focus-motion-probe
+replay_grid grid-focus-motion-probe list-focus-motion-probe
+replay_grid rowlist-focus-motion-probe focus-motion-edge-probe
 replay_grid grid-rect-probe-hd grid-rect-probe-fhd
 ```
 
@@ -53,6 +54,9 @@ duplicate callbacks and field order.
 | `rowlist-row-removal-probe` | Before removal, after removal and after Down, compare the list fields and first replacement cell. The moved item becomes 1600×100 in A and retains 220×300 in B. The manifest selects FHD. The recorded display is unknown. |
 | `focus-populate-buttons-probe-grid` | Compare all A1–A6 events, ending with item 3 in the refilled eight-item grid. The button cases are excluded. |
 | `grid-focus-motion-probe` | Allow about three minutes. Each numbered step keeps the key prompt, discrete grid fields and item focus flags together. Count all 72 actions, including those with no new focus. The two Downs start 150 ms apart. Each hold lasts 1.2 s. Check steps 26–29 and 62–65 for wraps and releases. |
+| `list-focus-motion-probe` | Run 32 prompts for LabelList and MarkupList with floating and fixed wrap focus. Keep both calls if a double press emits two `itemFocused` events. The 56 steps also include jumps, animations and skipped movement. |
+| `rowlist-focus-motion-probe` | Run 33 prompts across the three RowLists. Check `rowItemFocused` during the pause, again after release, and relative to the falling edge of `scrollingStatus`. Stop before the separate ZoomRowList at step 57. |
+| `focus-motion-edge-probe` | Check 20 focus snapshots and 53 ordered events from case A through completion. A fractional position strictly between rows 0 and 3 counts as moving. Exclude startup and poster dimensions. |
 
 For fixed wrap, compare the ring after the seventh key (frame 8). For fixed
 focus, compare after returning to the short row (frame 10). Each uses a
@@ -67,6 +71,73 @@ For a verified [local refresh](refresh.md#grid-rectangles), add
 resolution variants separate. The named `mg_base` controls and `mg_2x2`
 failure below also run as focused tests against the pinned recordings.
 
+## Motion and event order in Edge
+
+The OK probe truncates fractions to two decimal places. One Edge replay
+printed column 0 immediately after `itemUnfocused=0`, then 0.14 on the
+next frame. Strict replay retains this extra event. The live contract
+allows the prior position once immediately after blur if the next event
+shows the same axis moving. A missing moving sample, a changed integer
+position or any other difference in order fails that check.
+
+Use `WebSGGridMotion.test.ts` to advance the clock deterministically.
+The preview test in `grids.mjs` sends a reversal, a 1.2 s hold with an
+extra keydown and an early OK through the normal keyboard route. The
+inherited grid test moves two different labels from item `focusPercent`
+callbacks before the destination is published.
+
+The HD grid replay matches all 75 ordered groups and 72 projected steps
+against the Express 4K+ trace. A step with no focus change also counts.
+Check individual positions in the output, since the group comparison
+omits fractional samples. For the first Right, the Express reached column
+0.50 at 70 ms and 0.94 at 204 ms. Hosanna reached 0.51 at 71 ms and 0.94
+at 205 ms. At step 27 a held Down reached row 2.97 after 1,194 ms on
+Roku and row 3.01 after 1,206 ms in Hosanna. Both reached row 4.
+
+Keep the original Express OS 16.0 list comparison. Steps 5, 19 and 47
+each include two landings in that recording. On a separate 4850X Ultra
+running OS 16.0.4, the same HD package and 32 prompts yielded a single
+landing on all four double presses. The Ultra drove a 1920 × 1080
+display. The host issued ECP keypresses 150.6–151.9 ms apart, measured
+at dispatch. The original package SHA-256 was
+`de83df413876ce27a602d00d309dc4cad7dbb8d5a1f565028a9769710ad1cced`.
+The two runs are independent observations. Preserve their different
+outcomes and keep raw device data outside Git.
+
+On the RowLists, seven groups differ despite matching destinations.
+Inspect interim item blur on horizontal holds (9, 28 and 47), item or
+row focus on fixed wrap (23, 30 and 35), and incoming row focus before
+`itemFocused` on the floating double Down (45). These callbacks remain
+in the strict comparison.
+
+### Reversals on a long list
+
+A separate HD check on the same Ultra pairs a 512-item fixed-wrap
+MarkupList with a 36-item floating MarkupGrid. Use seven visible list
+items and three columns by five rows of grid items. Both controls use
+the same custom item. Count its initializations and content callbacks
+across both controls. Log direction, scrolling, item focus, blur, selection
+and the item's `itemHasFocus` after the first move.
+
+Send these keys at the indicated milliseconds from the first press.
+Hold the two starred keys for 1,200 ms each.
+
+| Control | Keys |
+| --- | --- |
+| List | Down 0, Up 90, Down 850, Down 1350, Up 1450, Down* 2200, Up* 4100 |
+| Transfer | Play 6200 puts focus on the grid |
+| Grid | Right 7100, Left 7210, Right 8300, Right 9200, Left 9350, Down 10400, Up 10500, OK 11600 |
+
+Three paired Edge runs ended at list item 1 and selected grid tile 1.
+Hosanna matched all 81 discrete Ultra events each time. The reference
+engine emitted 76. Both browsers created 22 cells before the first move,
+28 in total, with 28 binds. The Ultra created 63 and bound 74 times.
+Across 371 animation frame intervals per list run, the median was
+16.7 ms in both browsers. The 95th percentile was 16.7–16.8 ms in
+Hosanna and 16.7 ms in the reference engine. These intervals measure
+browser frame cadence only. Content replacement and long-distance
+recycling need separate checks.
+
 ## Settled geometry in Hosanna
 
 In Edge the two accepted grid-rect references match all 861 records each,
@@ -74,10 +145,10 @@ including the leading signed zero in the translated LayoutGroup child.
 After a row edit, compare the same item's component scope, dimensions and
 focus fields. The banner removal, empty row and grid population checks
 match 26, 25 and 38 selected records respectively. The three short-row
-checks match all 29 destinations and both HD border rectangles. Their
-ordered movement fields still differ. Leave the strict exit status intact.
+checks match all 29 destinations, the ordered movement fields and both
+HD border rectangles. The reference engine still differs on those borders.
 
-For focused checks, run `npx vitest run src/hosanna-bridge-targets/web/sg/WebSGCollection.test.ts`
+For focused checks, run `npx vitest run WebSGCollection.test.ts WebSGGridMotion.test.ts`
 and `node test/brs-preview/run.mjs` after building Tools. Two independent
 Ultra 4850X checks on OS 16.0.4 guide these tests.
 
@@ -221,8 +292,8 @@ Only the rest frame shows the [counter][counter]. Refresh at native FHD.
 Keep geometry and navigation in [WebSGCollection][collection] and expose
 rect methods through the [preview bindings][bindings]. [Separate layout
 reads from paint][layout] so queries neither instantiate hidden RowList
-cells nor advance animations. Adapt the [per-axis motion model][axes] to
-one clock, updating visible cells and the incoming row. Compare input
+cells nor advance animations. The [frame clock][clock] adapts the [per-axis
+model][axes] to update visible cells and the incoming row. Compare input
 latency and frame cost during hold, reverse and OK before and after changes.
 
 Check LabelList and TimeGrid navigation separately. The [3930X OS 16.0
@@ -231,7 +302,7 @@ ItemScrollerBase. Keep direct JavaScript and share calculations locally.
 Importing the interpreter or CollectionView would add runtime cost and
 couple preview nodes to a different focus model. Leave production Roku
 unchanged. Adapted code must retain the [MIT notice][license] for Marcelo
-Lv Cabral and Sean Barag. This study uses observations only.
+Lv Cabral and Sean Barag.
 
 ## Reproduce from the catalog
 
@@ -284,5 +355,6 @@ arraygrid_trace rowlist-hero-grid device-trace-os16.0
 [counter]: https://github.com/lvcabral/brs-engine/blob/187104278b5f98eff0e6e0b363f65935812a1158/src/extensions/scenegraph/nodes/RowList.ts#L1811-L1822
 [layout]: https://github.com/lvcabral/brs-engine/blob/187104278b5f98eff0e6e0b363f65935812a1158/docs/scenegraph-layout-passes.md
 [license]: https://github.com/lvcabral/brs-engine/blob/187104278b5f98eff0e6e0b363f65935812a1158/LICENSE
+[clock]: ../../../src/hosanna-bridge-targets/web/sg/WebSGGridMotion.ts
 [collection]: ../../../src/hosanna-bridge-targets/web/sg/WebSGCollection.ts
 [bindings]: ../../../src/hosanna-bridge-targets/web/preview/scene.js

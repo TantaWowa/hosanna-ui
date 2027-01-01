@@ -204,6 +204,28 @@ See **Replay ArrayGrid navigation** in `test/brs-preview/conformance/arraygrid.m
 for the input sequences and local reference option. Inspect both previews
 in the report. A difference in either one makes the command exit 1.
 
+### Check a moving list or grid
+
+Run the original HD packages with the pinned checkout and Edge modules.
+The four motion probes together take several minutes.
+
+```bash
+node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" \
+  --out "$out" grid-focus-motion-probe list-focus-motion-probe \
+  rowlist-focus-motion-probe focus-motion-edge-probe
+```
+
+1. Inspect `device.outcomes` for the focus callbacks grouped by numbered step.
+   Check `device` separately for event order. A held RowList key publishes
+   an interim item during the pause before repeat.
+2. Compare fractional `currFocusRow` and `currFocusColumn` values in the raw
+   traces relative to the first `scrollingStatus=true`. Compare the painted
+   frame too. A slot rectangle alone cannot demonstrate motion.
+3. Keep rapid double presses 150 ms apart and holds at 1.2 seconds. Retain
+   each device's OS, display and dispatch timing when results differ.
+   The [list measurements](./scenegraph-coverage.md#list-and-grid-motion)
+   show why the original observations stay separate.
+
 ## Refresh a local reference
 
 Refresh `setfocus-return-probe` at HD with no keys.
@@ -279,7 +301,8 @@ conversion. An emulator gap belongs below the Hosanna controls. Keep the Roku
 runtime, app code, rigs and shared framework behavior unchanged.
 
 For an ArrayGrid descendant, start in `web/sg/WebSGCollection.ts`.
-It owns focus and painting. `web/sg/WebSGGridLayout.ts` calculates the
+It owns focus and painting. `web/sg/WebSGGridMotion.ts` advances the axes
+and times held keys. `web/sg/WebSGGridLayout.ts` calculates the
 slots even when a component has never been drawn. The adapter in
 `web/preview/collection.js` creates
 XML instances and supplies fields such as `itemContent`. Keep this dependency

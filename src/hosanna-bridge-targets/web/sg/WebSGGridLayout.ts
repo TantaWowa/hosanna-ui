@@ -72,9 +72,10 @@ class Columns {
 
   // Only traverse the cells that intersect the viewport. A fixed, wrapped
   // row can show its last item clipped to the left of its first one.
-  *visible(first: number, width: number, wrap: boolean) {
-    const origin = this.start(first) - this.inset;
+  *visible(first: number, width: number, wrap: boolean, scroll = this.start(first)) {
     const span = this.start(this.count);
+    if (wrap && span > 0) scroll = ((scroll % span) + span) % span;
+    const origin = scroll - this.inset;
     const start = wrap && origin < 0 ? this.at(origin + span) - this.count : this.at(origin);
     for (let offset = 0; offset < this.count; offset++) {
       const i = start + offset;
@@ -185,8 +186,14 @@ export class WebSGGridLayout {
     if (this.zoom)
       return { x: 0, y: 0, width: getWebDesignWidthFromGlobalAa(), height: getWebDesignHeightFromGlobalAa() };
     const scale = this.fhd ? 1.5 : 1;
-    if (kind === 'markuplist') {
-      return { x: -24 * scale, y: -6 * scale, width: this.width + 48 * scale, height: this.height + 36 * scale };
+    if (this.grid.isList) {
+      const wrap = this.grid.vertFocusAnimationStyle.toLowerCase() === 'fixedfocuswrap';
+      return {
+        x: -24 * scale,
+        y: -6 * scale,
+        width: this.width + 48 * scale,
+        height: this.height + 12 * scale + (wrap ? this.grid.wrapDividerHeight : 0),
+      };
     }
     const outset = kind === 'postergrid' ? 14 * scale : 22;
     const strip = numRows === 1 && numColumns > 1;
