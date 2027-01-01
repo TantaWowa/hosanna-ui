@@ -145,11 +145,31 @@ use Edge DevTools or attach to the ZIP.
    window or reload the page to run startup code again. Check **Variables**
    and **Watch** in VS Code. Use Step Into, Step Over, Step Out and Continue.
 
-A hollow breakpoint can mean the line has no executable code or the map
-points to an [upstream source](#generated-brightscript). Stop the debugger
-before rebuilding. This closes the temporary Edge session and removes its
-package copies and breakpoints. Saved workspace files stay editable.
-Stop HST separately with Ctrl+C.
+Set a breakpoint on the first statement after a Task's `wait()` or
+`sleep()`. Continue and trigger the message or let the timer expire. In
+the Roku **SimpleTask** ZIP, pause on `m.top.index = m.top.index + 1`
+in `SimpleTask.xml` and on the first line of `onIndexChanged` in
+`SimpleTaskScene.xml`. The Task reads 0 before the first increment.
+Its observer reads 1. Step Over visits the nested `stri()` call and then
+the label assignment. A BrightScript `STOP` still pauses with the
+debugger attached, even after you clear the gutter breakpoints.
+
+### Reload after editing
+
+Save the standalone `.brs` file or rebuild your ZIP. Keep the VS Code
+debugger open, restart `hst preview` with `--debug`, then run **Hosanna UI:
+Reload BrightScript Preview**. Confirm the new loopback URL and launch
+arguments. The extension validates the new sources before starting a fresh
+Edge session. Refreshing the browser alone reruns the current snapshot.
+
+VS Code tracks edits to workspace breakpoints. A ZIP breakpoint follows
+its full package path. In a changed file the extension moves only a unique,
+unchanged line that still has a mapping. Set skipped breakpoints again
+in the new source. A hollow breakpoint can mean the line has no executable
+code or the map points to an [upstream source](#generated-brightscript).
+
+Stop the debugger to remove its temporary package copies and breakpoints.
+Saved workspace files stay editable. Stop HST separately with Ctrl+C.
 
 ## How it runs
 

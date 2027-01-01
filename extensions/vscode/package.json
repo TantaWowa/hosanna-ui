@@ -54,6 +54,11 @@
         "category": "Hosanna UI"
       },
       {
+        "command": "vsc-hosanna-ui.reloadPreview",
+        "title": "Reload BrightScript Preview",
+        "category": "Hosanna UI"
+      },
+      {
         "command": "vsc-hosanna-ui.openPreviewSource",
         "title": "Open Preview Source",
         "category": "Hosanna UI"

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { strToU8, zipSync } from 'fflate';
 import { SourceMapConsumer, SourceMapGenerator } from 'source-map';
+import { callbackChannel, scene, shared, task } from './callback-channel.mjs';
 
 // DevTools consumes the source map. A raw CDP client has to translate the
 // requested source position and apply the same ignore list itself.
@@ -56,7 +57,7 @@ export async function debug(page, verify) {
       }
       // Never auto-continue a helper frame or repeat a step request. Each
       // original statement must be reached by a single real operation.
-      async function paused(action, source, line, name, expression, expected) {
+      async function paused(action, source, line, name, expression, expected, column) {
         const pending = once(session, 'Debugger.paused', { signal: AbortSignal.timeout(5000) });
         const done = action();
         const [event] = await Promise.race([pending, done.then(() => pending)]);
@@ -66,6 +67,7 @@ export async function debug(page, verify) {
         const at = original(frame.location);
         assert.equal(at.source, source);
         assert.equal(at.line, line);
+        if (column) assert.equal(at.column + 1, column);
         const { result, exceptionDetails } = await send('evaluateOnCallFrame', {
           callFrameId: frame.callFrameId,
           expression,
@@ -124,6 +126,58 @@ end sub`;
       );
       assert.equal(readFileSync(path, 'utf8'), standalone);
     });
+  });
+
+  await checkDebug('Callbacks.zip', callbackChannel(), async (page, _logs, path, rebuild) => {
+    const worker = 'pkg:/' + task;
+    const observer = 'pkg:/' + scene;
+    const card = 'pkg:/' + shared;
+    async function cycle(line, offset) {
+      await debug(page, async (send, bind, paused) => {
+        const afterWait = await bind(worker, 15);
+        const result = await bind(observer, 21);
+        const update = await bind(card, line);
+        assert.ok(afterWait && result && update);
+        const first = await paused(
+          () => page.keyboard.press('ArrowRight'),
+          worker, 15, 'work', '[m.top.request, m.top.result]', [1, 0]
+        );
+        assert.deepEqual(first.hits, [afterWait]);
+        await paused(() => send('stepOver'), worker, 16, 'work', 'value', 1);
+        const stop = await paused(() => send('resume'), worker, 17, 'work', '[value,m.top.state]', [1, 'run']);
+        assert.deepEqual(stop.hits, []);
+        await paused(() => send('stepOver'), worker, 19, 'work', 'value', 1);
+        const changed = await paused(
+          () => send('resume'), observer, 21, 'showResult', '[amount,m.worker.result]', [1, 1], 7
+        );
+        assert.deepEqual(changed.hits, [result]);
+        // The nested stri call is a real location. Its generated type update is not.
+        await paused(() => send('stepOver'), observer, 21, 'showResult', 'amount', 1, 28);
+        await paused(() => send('stepOver'), observer, 22, 'showResult', 'caption', 'Round  1');
+        for (const [id, bias] of [['West', 10], ['East', 20]]) {
+          const hit = await paused(
+            () => send('resume'),
+            card, line, 'update', '[m.top.id,m.top.bias,m.count,total]', [id, bias, 0, offset + bias + 1]
+          );
+          assert.deepEqual(hit.hits, [update]);
+          await paused(() => send('stepOver'), card, line + 1, 'update', '[m.top.id,m.count]', [id, 1]);
+        }
+        for (const breakpointId of [afterWait, result, update]) await send('removeBreakpoint', { breakpointId });
+        await send('resume');
+        await first.done;
+        await page.getByText('West ' + (offset + 11)).waitFor();
+        await page.getByText('East ' + (offset + 21)).waitFor();
+        await page.keyboard.press('ArrowRight');
+        await page.getByText('West ' + (offset + 12)).waitFor();
+        await page.getByText('East ' + (offset + 22)).waitFor();
+      });
+    }
+    await cycle(8, 0);
+    const edited = callbackChannel(true);
+    await rebuild(edited);
+    await page.reload();
+    await cycle(9, 100);
+    assert.deepEqual(new Uint8Array(readFileSync(path)), edited);
   });
 
   const callback = `sub Main()
