@@ -3,7 +3,7 @@ import type { I2DRectangle } from '@hs-src/hosanna-bridge-core/brs-api';
 import { getWebDesignHeightFromGlobalAa } from '../lib/web-design-resolution';
 import { WebSGGroup } from './WebSGGroup';
 import { WebSGGridLayout, perRow, type Pair } from './WebSGGridLayout';
-import { GridHold, WebSGGridMotion, type GridFrame, weight, wrapIndex } from './WebSGGridMotion';
+import { GridHold, WebSGGridMotion, type GridFrame, gridStepMs, weight, wrapIndex } from './WebSGGridMotion';
 import type { WebSGLabel } from './WebSGLabel';
 
 export type CollectionKind = 'rowlist' | 'labellist' | 'markuplist' | 'markupgrid' | 'postergrid';
@@ -382,7 +382,7 @@ export class WebSGCollection extends WebSGGroup {
       to.column += turn * track.count;
       to.left += turn * track.start(track.count);
     }
-    const step = repeat?.duration ?? (this.isList ? 200 : 330);
+    const step = repeat?.duration ?? (this.isList ? 200 : gridStepMs);
     const rowMs = !repeat && this.wrapRows && !this.isList ? 315 : step;
     const pace = repeat?.pace ?? 'step';
     const motion = new WebSGGridMotion(from, to, start, rowMs, step, pace, queued);

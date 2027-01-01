@@ -54,7 +54,7 @@ function interpolate(start: number, end: number, fraction: number) {
 }
 
 type Pace = 'step' | 'repeat' | 'release' | { rise: number; fall: number };
-const gridStep = 1000 / 3;
+export const gridStepMs = 1000 / 3;
 
 // First repeat starts after a pause. Keep a single keydown clock across
 // frames, independent of OS keyboard autorepeat and browser paint frequency.
@@ -76,7 +76,7 @@ export class GridHold {
     // The Ultra traverses the remaining N cells in N / 3 seconds.
     // Acceleration and braking each take half a step at half speed
     // on average. The intervening cells share one constant velocity.
-    this.cruiseMs = gridStep * (1 - 0.5 / Math.max(1, remaining));
+    this.cruiseMs = gridStepMs * (1 - 0.5 / Math.max(1, remaining));
   }
 
   advance(divider: number) {
@@ -91,8 +91,8 @@ export class GridHold {
       duration = this.list ? 205 + 75 * divider : this.first ? 345 : 315;
       pace = this.blocked ? 'step' : this.first ? { rise: 0.3, fall: 0 } : 'repeat';
     } else {
-      const rise = this.first ? gridStep / 2 : 0;
-      const fall = this.blocked ? gridStep / 2 : 0;
+      const rise = this.first ? gridStepMs / 2 : 0;
+      const fall = this.blocked ? gridStepMs / 2 : 0;
       duration = this.cruiseMs + (rise + fall) / 2;
       pace = { rise: rise / duration, fall: fall / duration };
     }

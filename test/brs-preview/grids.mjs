@@ -194,9 +194,9 @@ export async function checkGrids(sceneCheck) {
       await page.keyboard.press('ArrowRight');
       await page.clock.runFor(80);
       // The key and animation clock can differ by 1 ms.
-      await outline(424, 4);
+      await outline(422, 4);
       await page.clock.runFor(80);
-      await outline(582, 2);
+      await outline(580, 2);
       await page.keyboard.press('ArrowLeft');
       await page.clock.runFor(400);
       await outline(123);

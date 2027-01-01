@@ -56,7 +56,8 @@ describe('ArrayGrid remote motion', () => {
     grid.handleKey('right');
     expect(events).toEqual(['scrollingStatus=true', 'itemUnfocused=0', 'horizFocusDirection=right']);
     vi.advanceTimersByTime(80);
-    expect(grid.currFocusColumn).toBeCloseTo(0.56, 1);
+    // The HD probe glides one pitch in a third of a second.
+    expect(grid.currFocusColumn).toBeCloseTo(1 - (1 - 0.08 * 3) ** 3, 3);
     expect(grid.itemFocused).toBe(0);
     const [a, b] = create.mock.results;
     expect(a.value.focus).toHaveBeenLastCalledWith(false, true);
