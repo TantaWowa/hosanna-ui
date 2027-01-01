@@ -370,11 +370,10 @@ The bitmap width and height fields still report the original pixel count.
 
 #### Sample scorecard
 
-[Before the change](https://github.com/TantaWowa/hosanna-ui/commit/65316686e347312909243308ccd27d74c7ce2a33),
-scene creation stopped at `Main` line 7. With
-[the corrected animation and mask scale](https://github.com/TantaWowa/hosanna-ui/commit/7b789231b1e1bd65365ad527ea00b205883d75ef),
-both previews revealed and hid the poster five times. **Both remain
-partial**. Neither earns a combined pass for this sample in the set of 64.
+In Hosanna `65316686`, scene creation stopped at `Main` line 7. In the
+comparison with Hosanna `7b789231b1`, both previews revealed and hid
+the poster five times. **Both remain partial**. Neither earns a
+combined pass for this sample in the set of 64.
 
 | Original MaskGroup, 1280 × 720 | Roku Ultra 4850X | Hosanna | brs-engine 2.7.4 |
 | --- | --- | --- | --- |
@@ -394,7 +393,7 @@ The Ultra used a 1920 × 1080 UI and 720p HDMI capture at 15 fps. Both
 browser recordings used 25 fps. One frame from each spans 107 ms.
 Align the first reveal once and sample every cycle at 0, 150, 300, 450
 and 600 ms, then check the hidden interval at 750, 1,500 and 2,250 ms.
-Hosanna met the [134 ms timing limit](https://github.com/TantaWowa/hosanna-ui/blob/4d48bece07552e2c48962a3228dd99121551df1a/test/brs-preview/conformance/gallery.md#apply-the-checks)
+Hosanna met the gallery’s 134 ms timing limit
 over five cycles. Both previews exceeded the 6 px movement limit.
 
 Count a reveal when the 300 × 200 poster at (60, 30), reduced to
