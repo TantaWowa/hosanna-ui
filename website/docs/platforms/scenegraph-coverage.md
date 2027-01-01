@@ -13,29 +13,45 @@ If a row is missing a feature, [contribute a SceneGraph fix](./contribute-sceneg
 
 ## Run a package
 
-This experimental command is available in a bootstrapped `brs-support`
-checkout. Use the matching SDK and Tools from that branch. For a regular
-Hosanna app, follow the [web simulator setup](./web.md).
+Use the matching SDK and Tools from a bootstrapped `brs-support`
+checkout. From that checkout, point HST at a staged channel folder or a
+file. Your native channel needs no Hosanna dependencies or code changes.
 
 ```bash
-npx hst preview ./channel.zip
-npx hst preview ./main.brs
-npx hst preview ./main.js
+HST="$PWD/node_modules/.bin/hst"
+"$HST" preview "/path/to/My Channel"
+"$HST" preview ./channel.zip
+"$HST" preview ./main.brs
+"$HST" preview ./main.js
 ```
+
+Inside the channel folder, `"$HST" preview` uses the current directory.
+Check the selected input and path in the terminal. Keep `manifest`,
+`source/` and any `components/` at the root of the directory or ZIP.
+Keep assets at their package paths. For example, `pkg:/images/icon.png`
+resolves to `images/icon.png` inside that directory. Use a dedicated
+staging directory with no private files or symbolic links.
+
+If HST lists several channels, pass the folder you want. If the same
+folder contains both a build configuration and a staged channel, select
+the staged files with `"$HST" preview ./manifest`. HST recognizes
+BrighterScript, Hosanna and Roku Solid configurations. It leaves project
+scripts and plugins untouched. Build these projects separately and select
+their output, or use the [Hosanna web simulator](./web.md) for fast
+JavaScript development.
 
 Open the printed loopback URL in Edge. Use the arrows to move, Enter for
 OK and Escape for Back. Space sends Play. In a focused `ScrollableText`,
 Page Up and Page Down move by a page. Stop the server with Ctrl+C. Restart it after edits.
 The server executes local code. Only open packages you trust.
 
-Put `manifest`, `source/` and any `components/` at the root of the ZIP.
 Declare `RunUserInterface` or `Main` in `source/`. The preview follows
 [Roku's entry-point order](https://developer.roku.com/dev/docs/dev-environment#entry-points)
 and selects `RunUserInterface` if both exist. Add `?id=42` to the
 preview URL to pass the string `"42"` as `launch.id` to the selected
 function, for example `sub Main(launch as Object)`.
 
-For a first check, zip the contents of `ExtendingCustomComponents` in the
+For a first check, point preview at the `ExtendingCustomComponents` folder in the
 [Roku samples](https://github.com/rokudev/samples/tree/35f8dcb7a1e0840f950920e7a635e45542c94d01/ux%20components).
 A red square shows that the inherited initializer called the derived
 component's color function. In the preview it measures 200 × 200 at
@@ -57,8 +73,10 @@ npx hst preview ./channel.zip --debug
 ```
 
 In Edge DevTools, open **Sources**, choose **Open file** and search for
-the BrightScript filename. A standalone file uses its local `file:` URL.
-A ZIP keeps package paths such as `pkg:/source/main.brs`. For inline
+the BrightScript filename. Staged files, including component XML and
+imported scripts, use their local `file:` URLs. A standalone BrightScript
+file does too. An embedded source without a matching file keeps a
+`pkg:/` URL. A ZIP keeps package paths such as `pkg:/source/main.brs`. For inline
 BrightScript, open the component XML and find the statement inside
 `<![CDATA[`. Set a breakpoint on an executable line and reload the
 preview to catch startup code.
@@ -67,9 +85,9 @@ A shared script has one source entry even when two components import it.
 Inspect `m.top` while paused to identify the component instance. Only the
 active branch of a manifest conditional has executable locations.
 
-To try it with an unchanged sample, package
+To try it with an unchanged sample, select the folder for
 [FloatingFocusWrap](https://github.com/rokudev/samples/tree/35f8dcb7a1e0840f950920e7a635e45542c94d01/ux%20components/screen%20elements/target_group/FloatingFocusWrap)
-and run its ZIP with `--debug`. In `movingFocusRowWithWrap.xml`, set a
+and run preview with `--debug`. In `movingFocusRowWithWrap.xml`, set a
 breakpoint at `advance()` on line 95, then press Right in the preview.
 **Scope** shows `key` as `"right"`, `press` as `true` and `handled` as `false`.
 Add `m.top.id` and `m.currItemIndex` to **Watch**. **Step into** reaches
@@ -111,6 +129,9 @@ private. Stop the preview server with Ctrl+C when you finish.
 
 Use the Hosanna UI extension from the same `brs-support` checkout, desktop
 VS Code with its built-in JavaScript debugger, and Microsoft Edge.
+Manual attach currently supports ZIPs and a saved, open standalone
+`.brs` file. For a staged channel with multiple workspace sources,
+use Edge DevTools or attach to the ZIP.
 
 1. Run `npx hst preview ./channel.zip --debug`. For a standalone script,
    open the saved file in VS Code and run `npx hst preview ./main.brs --debug`.

@@ -17,6 +17,7 @@ import { checkNodes } from './nodes.mjs';
 import { checkLibraries } from './libraries.mjs';
 import { checkGrids } from './grids.mjs';
 import { checkBreakpoints } from './breakpoints.mjs';
+import { checkStaged } from './staged.mjs';
 import { checkSourceMaps } from './source-maps.mjs';
 
 const source = `sub Main()
@@ -144,6 +145,7 @@ function sceneCheck(
 }
 
 try {
+  await checkStaged(browser, dir);
   await checkBreakpoints(check);
   await checkSourceMaps(check);
   await checkDiagnostics(browser, dir, check);

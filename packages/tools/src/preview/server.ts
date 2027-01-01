@@ -11,6 +11,7 @@ import { compileLibraries } from './libraries';
 import { PreviewCompiler } from './compiler';
 import { PreviewSourceMap } from './source-map';
 import { reportError } from './diagnostics-server';
+import { PreviewInputError, readStagedChannel, resolvePreviewInput } from './input';
 
 function errorPanel(id: string) {
   return `<style>
@@ -29,14 +30,25 @@ function errorPanel(id: string) {
 
 function sdkSource() {
   const entry = 'hosanna-bridge-targets/web/preview/start.js';
-  for (const root of ['.', 'hosanna-ui', 'node_modules/@tantawowa/hosanna-ui']) {
-    const src = resolve(root, 'src');
-    if (existsSync(join(src, entry))) return src;
+  // Resolve the runtime from the tool installation, never from the selected
+  // channel. The monorepo runs Tools from packages/tools or its packed copy.
+  for (const root of ['../../../..', '../../../../..']) {
+    const src = resolve(__dirname, root, 'src');
+    const pkg = join(src, '../package.json');
+    if (
+      existsSync(join(src, entry)) &&
+      existsSync(pkg) &&
+      JSON.parse(readFileSync(pkg, 'utf8')).name === '@tantawowa/hosanna-ui'
+    )
+      return src;
   }
-  const installed = dirname(
-    require.resolve('@tantawowa/hosanna-ui/package.json', { paths: [process.cwd()] })
-  );
-  return join(installed, 'src');
+  try {
+    const src = join(dirname(require.resolve('@tantawowa/hosanna-ui/package.json')), 'src');
+    if (existsSync(join(src, entry))) return src;
+  } catch {
+    // Report the same actionable error for a missing or incompatible SDK.
+  }
+  throw new PreviewInputError('Run preview with the matching Hosanna UI SDK installed alongside Hosanna Tools.');
 }
 
 export function previewAssets(files: Unzipped, resources?: string) {
@@ -57,8 +69,12 @@ export function previewAssets(files: Unzipped, resources?: string) {
   const libraries = compileLibraries(data);
   // .ts is also used for MPEG transport streams. Exclude only the TypeScript
   // files identified as debug sources once the map has been composed.
-  function pack(sources: Iterable<string> = []) {
-    for (const url of sources) {
+  function pack(sources: Iterable<string> = [], workspace?: ReadonlyMap<string, string>) {
+    const urls = new Set(sources);
+    for (const [path, url] of workspace ?? []) {
+      if (/\.ts$/i.test(path) && urls.has(url)) delete data[path];
+    }
+    for (const url of urls) {
       if (url.startsWith('pkg:/') && /\.ts$/i.test(url)) delete data[decodeURIComponent(url.slice(5))];
     }
     return zipSync(data, { level: 0 });
@@ -66,15 +82,18 @@ export function previewAssets(files: Unzipped, resources?: string) {
   return { pack, libraries };
 }
 
-export async function previewFiles(input: string, resources?: string, debug = false) {
-  const js = /\.m?js$/i.test(input);
-  const standalone = /\.brs$/i.test(input);
+export async function previewFiles(request = '.', resources?: string, debug = false) {
+  const selected = resolvePreviewInput(request);
+  const input = selected.path;
+  const js = selected.kind === 'JavaScript';
+  const standalone = selected.kind === 'BrightScript';
+  const staged = selected.kind === 'staged' ? readStagedChannel(input) : undefined;
   if (js && resources) throw Error('Offline resources require BrightScript input');
   const files: Unzipped = js
     ? {}
     : standalone
       ? { 'source/main.brs': readFileSync(input) }
-      : unzipSync(readFileSync(input));
+      : (staged?.files ?? unzipSync(readFileSync(input)));
   // Only an explicitly selected standalone script can have a host sidecar.
   // Nothing inside a package or map can select another local file.
   if (standalone) {
@@ -88,8 +107,8 @@ export async function previewFiles(input: string, resources?: string, debug = fa
   const scripts = Object.entries(files)
     .filter(([path]) => /^source\/.*\.brs$/i.test(path))
     .map(([path, data]) => ({
-      path: standalone ? resolve(input) : path,
-      url: standalone ? pathToFileURL(input).href : undefined,
+      path: standalone ? input : path,
+      url: standalone ? pathToFileURL(input).href : staged?.workspace.get(path),
       source: strFromU8(data),
     }));
   // SceneGraph fields and component interfaces carry numeric type metadata.
@@ -100,16 +119,16 @@ export async function previewFiles(input: string, resources?: string, debug = fa
   const sourceMap = js ? undefined : new PreviewSourceMap(debug);
   const compiler = new PreviewCompiler(files.manifest && strFromU8(files.manifest), sceneGraph, sourceMap);
   const program = compiler.bind(scripts);
-  const components = compileComponents(files, compiler);
+  const components = compileComponents(files, compiler, undefined, staged?.workspace);
   const { pack, libraries } = previewAssets(files, resources);
   const hasUI = program.names.has('runuserinterface');
   if (!js && !hasUI && !program.names.has('main'))
-    throw Error('Expected RunUserInterface or Main in source/*.brs in ' + basename(input));
+    throw new PreviewInputError('Expected RunUserInterface or Main in source/*.brs in ' + basename(input));
   // Only adapt the launch binding. Calls to Main from RunUserInterface still resolve to the declared Main.
   const bind = hasUI ? `R=>({main:(${program.code})(R).runuserinterface})` : program.code;
   const src = js ? undefined : sdkSource();
   const entry = js
-    ? `import * as app from ${JSON.stringify(resolve(input))};
+    ? `import * as app from ${JSON.stringify(input)};
    const exports={...app}; const main=exports.main??exports.default;
    if(typeof main==="function") await main(Object.fromEntries(new URLSearchParams(location.search)),document.querySelector("canvas"));`
     : `import {start} from "@hs-src/hosanna-bridge-targets/web/preview/start.js";
@@ -119,10 +138,11 @@ export async function previewFiles(input: string, resources?: string, debug = fa
    const report = installDiagnostics();
    start({debug:${debug},bind:${bind},components:${components.code},libraries:${libraries.code}}).catch(report);`;
   const bundle = await build({
-    stdin: { contents: sourceMap ? sourceMap.entry(entry) : entry, resolveDir: process.cwd() },
+    absWorkingDir: src ?? process.cwd(),
+    stdin: { contents: sourceMap ? sourceMap.entry(entry) : entry, resolveDir: src ?? process.cwd() },
     sourcemap: sourceMap ? 'linked' : false,
     sourcesContent: false,
-    // Package assets come from the ZIP. There is no Vite project asset glob here.
+    // Package assets come from the channel. There is no Vite project asset glob here.
     banner: js ? undefined : { js: 'import.meta.glob=()=>({});' },
     write: false,
     outfile: 'app.js',
@@ -153,10 +173,12 @@ ${css ? '<link rel="stylesheet" href="/app.css">' : ''}
   if (css) routes.set('/app.css', ['text/css', css.contents]);
   if (sourceMap) {
     const map = bundle.outputFiles.find(file => file.path.endsWith('app.js.map'));
-    if (map) routes.set('/app.js.map', ['application/json', await sourceMap.bundle(map.text, files)]);
+    if (map)
+      routes.set('/app.js.map', ['application/json', await sourceMap.bundle(map.text, files, staged?.workspace)]);
   }
-  routes.set('/assets.zip', ['application/zip', pack(sourceMap?.scopes.keys())]);
+  routes.set('/assets.zip', ['application/zip', pack(sourceMap?.scopes.keys(), staged?.workspace)]);
   return {
+    selected,
     scripts: Object.keys(files).filter(k => /\.brs$/i.test(k)).length,
     functions: compiler.functions + libraries.functions,
     inputs: Object.keys(bundle.metafile.inputs),
@@ -194,9 +216,11 @@ export async function servePreview(input: string, port: number, resources?: stri
   server.listen(port, '127.0.0.1');
   await once(server, 'listening');
   const address = server.address();
-  if (typeof address === 'object')
+  if (typeof address === 'object') {
+    console.log(`Input: ${preview.selected.kind} ${JSON.stringify(preview.selected.path)}`);
     console.log(
       `Hosanna preview http://127.0.0.1:${address.port}/ (${preview.scripts} BRS files, ${preview.functions} functions)`
     );
+  }
   return server;
 }
