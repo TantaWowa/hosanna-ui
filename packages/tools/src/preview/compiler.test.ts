@@ -41,6 +41,11 @@ describe('direct BrightScript generation', () => {
     const { main: second } = bind(testRuntime());
     expect(second({}).next().value[2]).toBe(1);
   });
+  it('keeps the BrightScript receiver separate from a local named self', () => {
+    const code = compile('function Main()\n  self = 12\n  return [m.total, self]\nend function');
+    const { main } = new Function('"use strict"; ' + code)()({ global: { total: 30 } });
+    expect(main().next().value).toEqual([30, 12]);
+  });
   it('keeps ordinary numeric loops on primitive JavaScript arithmetic in a component', () => {
     const compiler = new PreviewCompiler('', true);
     const scope = compiler.bind([

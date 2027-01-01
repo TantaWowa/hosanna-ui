@@ -15,6 +15,7 @@ import { checkTasks } from './tasks.mjs';
 import { checkNodes } from './nodes.mjs';
 import { checkLibraries } from './libraries.mjs';
 import { checkGrids } from './grids.mjs';
+import { checkSourceMaps } from './source-maps.mjs';
 
 const source = `sub Main()
   m.privateValue = 99
@@ -105,7 +106,7 @@ async function check(file, contents, verify, controlClock = false, resources) {
     }
     await page.goto('http://127.0.0.1:' + server.address().port + '/?id=Edge');
     try {
-      await verify(page, logs);
+      await verify(page, logs, path);
     } catch (error) {
       if (errors.length) throw new Error(file + ': ' + errors.join('\n'), { cause: error });
       throw error;
@@ -141,6 +142,7 @@ function sceneCheck(
 }
 
 try {
+  await checkSourceMaps(check);
   await checkLibraries(sceneCheck, check);
   await checkTasks(check, sceneCheck);
   await checkFocus(sceneCheck);

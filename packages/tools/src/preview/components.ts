@@ -42,22 +42,23 @@ export function compileComponents(files: Unzipped, compiler: PreviewCompiler, na
     paths.set(lower, paths.has(lower) ? undefined : path);
   }
 
-  const declarations = new Map<string, { path: string; component: SGParser['ast']['component'] }>();
+  const declarations = new Map<string, { path: string; original: string; component: SGParser['ast']['component'] }>();
   for (const [path, data] of Object.entries(files)) {
     if (!/^components\/.*\.xml$/i.test(path)) continue;
     const parser = new SGParser();
     // Normalize before parsing so CR-only CDATA is recognized and XML line numbers stay intact.
-    parser.parse(path, strFromU8(data).replace(/\r\n?/g, '\n'));
+    const original = strFromU8(data);
+    parser.parse(path, original.replace(/\r\n?/g, '\n'));
     const c = parser.ast.component;
     if (!c?.name || parser.diagnostics.length)
       throw Error(path + ': ' + (parser.diagnostics[0]?.message ?? 'Missing component'));
     const name = c.name.toLowerCase();
     if (declarations.has(name)) throw Error(path + ': Duplicate component ' + name);
-    declarations.set(name, { path, component: c });
+    declarations.set(name, { path, original, component: c });
   }
   const qualify = (name: string) => (namespace && declarations.has(name.toLowerCase()) ? namespace + ':' + name : name);
   const bases = new Map<string, string>();
-  for (const { path, component: c } of declarations.values()) {
+  for (const { path, original, component: c } of declarations.values()) {
     const name = qualify(c.name).toLowerCase();
     const scripts: Script[] = [];
     for (const script of c.scripts) {
@@ -74,7 +75,9 @@ export function compileComponents(files: Unzipped, compiler: PreviewCompiler, na
       }
       if (script.cdata) {
         const source = script.cdata.text.replace(/^<!\[CDATA\[/, '').replace(/\]\]>$/, '');
-        scripts.push({ path, source: '\n'.repeat(script.cdata.range.start.line) + source });
+        const { line, character } = script.cdata.range.start;
+        const prefix = '\n'.repeat(line) + ' '.repeat(character + '<![CDATA['.length);
+        scripts.push({ path, original, source: prefix + source });
       }
     }
     const space = compiler.bind(scripts);

@@ -39,6 +39,17 @@ package that exposes your gap. Record the first failing node, field or method. I
 feed, supply a [separate response archive](./scenegraph-coverage.md#provide-offline-responses)
 and describe its contents. Keep the application source unchanged.
 
+### Verify the source map
+
+From the bootstrapped checkout, run `npm --prefix packages/tools test -- src/preview`.
+The mapping tests check both directions through esbuild, including the first
+line of XML CDATA, shared files and skipped conditional branches. Rebuild
+with `npm --prefix packages/tools run build` after changing Tools.
+
+`node test/brs-preview/run.mjs` also pauses Edge in a standalone file and
+a ZIP, checks values at the paused frame and resumes to verify the output.
+To inspect an unexpected location, [open the original source in Edge](./scenegraph-coverage.md#find-the-original-source-in-edge).
+
 ## Replay a probe
 
 A probe is a small Roku package with a known sequence of observations.
