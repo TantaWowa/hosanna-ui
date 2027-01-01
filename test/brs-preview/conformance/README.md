@@ -1,5 +1,9 @@
 # BrightScript probe catalog
 
+For the separate original Roku sample set, see [Validate the 64 gallery
+inputs](gallery.md). That inventory pins the input ZIPs and checks for every
+sample before capturing or scoring a run.
+
 Use the Node version in `.nvmrc` and Git 2.49 or later. From the Hosanna UI
 root, prepare a disposable, metadata-only checkout of
 [Lv Cabral's probes](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes).
