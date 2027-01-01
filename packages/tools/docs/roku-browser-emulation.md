@@ -54,15 +54,37 @@ record through Playwright. See [Video capture](video-capture.md).
 
 ## Preview a trusted local Roku package
 
-On the brs-support branch, build the candidate toolchain with
-`npm run monorepo:bootstrap` after `npm ci` at the repository root. Run one
-of these commands there or in an app with matching local Tools and UI packages.
+After `npm ci` and `npm run monorepo:bootstrap` in a `brs-support`
+checkout, use that copy of HST to run a channel from any directory.
+The native channel needs no Hosanna dependencies.
 
 ```sh
-npx hst preview ./channel.zip
-npx hst preview ./main.brs
-npx hst preview ./main.js
+HST="$PWD/node_modules/.bin/hst"
+"$HST" preview "/path/to/My Channel"
+"$HST" preview ./channel.zip
+"$HST" preview ./main.brs
+"$HST" preview ./main.js
 ```
+
+To use the current directory, run `"$HST" preview` inside the channel.
+The CLI prints the selected input type, path and URL. A staged channel
+contains `manifest`, `source/`, optional `components/` and the assets at
+their final package paths. Nested paths like `pkg:/images/brand/logo.png`
+resolve from that root. Only point preview at a trusted channel directory
+whose contents can be served locally. It skips dotfiles, `node_modules`,
+build metadata and scripts, and rejects symbolic links in the staged files.
+
+If a folder contains several channels, select one by path. When a project
+configuration and a staged channel share a root, pass
+`"$HST" preview ./manifest` to choose the staged files. HST identifies
+BrighterScript, Hosanna and Roku Solid projects without running build
+scripts or loading plugins. Build those projects separately and pass the
+resulting channel or ZIP. For fast Hosanna development keep using
+`hst run browser dev emulator`.
+
+Add `--debug` to inspect local BrightScript and inline XML at their original
+`file:` URLs in Edge. Packaged sources in a ZIP and embedded sources that
+have no matching file stay under `pkg:/`.
 
 Open the printed loopback URL in Edge. Add query parameters such as
 `?id=42` to pass strings to the entry point. Enter sends OK, Escape sends Back and the
@@ -72,7 +94,7 @@ The default port is ephemeral. Use `--port` to keep the same local storage
 origin between runs. Only open trusted code. This development server executes
 JavaScript and serves the compiled program and package assets locally.
 
-Put BrightScript entry points in the ZIP's root `source/` directory.
+Put BrightScript entry points under `source/` at the channel or ZIP root.
 The preview follows [Roku's launch order](https://developer.roku.com/dev/docs/dev-environment#entry-points).
 It calls `RunUserInterface` when present and falls back to `Main`.
 The CLI parses BrightScript and component XML in Node. It resolves
@@ -81,8 +103,7 @@ imported component scripts and inline CDATA before bundling JavaScript.
 The browser executes those functions directly. Screen swaps and message
 waits yield to the browser. A busy loop without a yield can stall the page.
 For JavaScript, use a module with top-level code or export a named or default
-main function that accepts a launch object and a canvas. Regular Hosanna
-projects continue to use `hst run browser dev emulator`.
+main function that accepts a launch object and a canvas.
 
 The preview supports roScreen drawing and input, SceneGraph content,
 controls and animation. XML components can include inline CDATA and package or

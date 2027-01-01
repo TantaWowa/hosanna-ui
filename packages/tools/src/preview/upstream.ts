@@ -108,7 +108,8 @@ export async function composeUpstream(
   sources: Iterable<PreviewSource>,
   locations: Iterable<Mapping>,
   output: SourceMapGenerator,
-  scopes: Map<string, ScriptScope[]>
+  scopes: Map<string, ScriptScope[]>,
+  workspace?: ReadonlyMap<string, string>
 ) {
   if (!Object.keys(files).some(path => /\.map$/i.test(path))) return;
   let inputs = new Map<string, Input>();
@@ -124,6 +125,9 @@ export async function composeUpstream(
       // Invalid JSON, VLQ or source paths leave the current locations intact.
       const links = await trace(input, files).catch(() => []);
       for (const link of links) {
+        // Only files read from the staged tree have a workspace identity.
+        // An embedded-only snapshot still belongs to the package.
+        link.source.url = workspace?.get(link.source.path) ?? link.source.url;
         const { text, url, path } = link.source;
         if (step && !/\.tsx$/i.test(path)) continue;
         // Conflicting embedded snapshots cannot share one debugger identity.

@@ -8,7 +8,7 @@ import { callbackChannel, scene, shared, task } from './callback-channel.mjs';
 
 // DevTools consumes the source map. A raw CDP client has to translate the
 // requested source position and apply the same ignore list itself.
-async function debug(page, verify) {
+export async function debug(page, verify) {
   await page.waitForLoadState('networkidle');
   const url = new URL('/app.js', page.url()).href;
   const map = await (await fetch(url + '.map')).json();
