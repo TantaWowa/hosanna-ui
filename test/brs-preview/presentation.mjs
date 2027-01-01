@@ -8,6 +8,7 @@ export async function checkPresentation(sceneCheck) {
     `sub init()
       res = CreateObject("roDeviceInfo").GetUIResolution()
       if res.name <> "FHD" or res.width <> 1920 or res.height <> 1080 then throw "Expected FHD"
+      if m.top.currentDesignResolution.resolution <> "FHD" then throw "Expected a Full HD scene"
       if m.top.width <> 1920 or m.top.height <> 1080 then throw "Inconsistent scene dimensions"
     end sub`,
     async page => {
@@ -17,7 +18,19 @@ export async function checkPresentation(sceneCheck) {
       assert.ok(Math.abs(bounds.x - 200) < 1 && Math.abs(bounds.y - 100) < 1);
       assert.equal(await label.evaluate(e => getComputedStyle(e).fontSize), '36px');
     },
-    { files: { manifest: strToU8('title=Display test\nui_resolutions = "hd, fhd"\r\n') } }
+    { files: { manifest: strToU8('title=Display test\nui_resolutions=hd, fhd\r\n') } }
+  );
+  await sceneCheck(
+    'hd-manifest-key',
+    '<Rectangle id="tile" translation="[384,216]" width="512" height="288" />',
+    `sub init()
+      if m.top.currentDesignResolution.resolution <> "HD" then throw "Expected HD"
+    end sub`,
+    async page => {
+      const box = await page.locator('#tile').boundingBox();
+      assert.deepEqual(box, { x: 384, y: 216, width: 512, height: 288 });
+    },
+    { files: { manifest: strToU8('title=Display test\r\nui_resolutions = hd, fhd\r\n') } }
   );
   await sceneCheck(
     'text-runs',
@@ -28,8 +41,9 @@ export async function checkPresentation(sceneCheck) {
     <ScrollableText id="body" width="340" height="125" translation="[50,200]" font="font:SmallBoldSystemFont"
       text="A&amp;B&#xA;&#8195;Line 2&#xA;${Array.from({ length: 24 }, (_, i) => 'Line ' + (i + 3)).join('&#10;')}"/>`,
     `sub init()
-      res = CreateObject("roDeviceInfo").GetUIResolution()
-      if res.name <> "HD" or res.width <> 1280 or res.height <> 720 then throw "Expected HD"
+      res = m.top.currentDesignResolution
+      if res.resolution <> "HD" or res.width <> 1280 or res.height <> 720 then throw "Expected HD"
+      if CreateObject("roDeviceInfo").GetUIResolution().name <> "FHD" then throw "Expected FHD display"
       if m.top.findNode("body").lineSpacing <> 8 then throw "Expected HD line spacing"
       label = m.top.findNode("styled")
       label.drawingStyles = {Large: {fontSize: 38, color: "#ff0000ff"}, default: {fontSize: 16, color: "#00ff00ff"}}

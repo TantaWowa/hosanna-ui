@@ -42,17 +42,18 @@ export async function platform(canvas, components) {
       }
     })
   );
-  // The preview models an FHD-capable Ultra. The channel's design space
-  // is independent of the browser window and of explicit roScreen sizes.
-  const resolutions = /^\s*ui_resolutions\s*=\s*([^\r\n]*)/im.exec(text('manifest'))?.[1];
+  // GetUIResolution reports the display even for an HD Scene. The Ultra
+  // treats whitespace before '=' as part of the manifest key.
+  const display = { width: 1920, height: 1080, name: 'FHD' };
+  const resolutions = /^ui_resolutions=([^\r\n]*)/im.exec(text('manifest'))?.[1];
   const resolution = resolutions
     ?.toLowerCase()
-    .split(/[\s,"']+/)
+    .split(/[\s,]+/)
     .includes('fhd')
-    ? { width: 1920, height: 1080, name: 'FHD' }
+    ? display
     : { width: 1280, height: 720, name: 'HD' };
   const device = {
-    getuiresolution: () => ({ ...resolution }),
+    getuiresolution: () => ({ ...display }),
     getmodel: () => '4850X',
     // Legacy ifDeviceInfo.GetVersion encodes a single major digit.
     getversion: () => '489.04E00000A',

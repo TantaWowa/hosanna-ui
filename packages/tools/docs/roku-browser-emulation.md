@@ -80,7 +80,7 @@ For JavaScript, use a module with top-level code or export a named or default
 main function that accepts a launch object and a canvas. Regular Hosanna
 projects continue to use `hst run browser dev emulator`.
 
-The HD preview supports roScreen drawing and input, SceneGraph content,
+The preview supports roScreen drawing and input, SceneGraph content,
 controls and animation. XML components can include inline CDATA and package or
 relative script paths. An exact match takes precedence over a unique
 case-insensitive match. Ambiguous references fail with the component path.
@@ -95,9 +95,11 @@ sleep or wait. Blocking render callbacks, live network services, streaming
 audio and BrighterScript namespace syntax are outside this subset. Numeric
 conversions and device APIs are approximate.
 
-The virtual SceneGraph stage uses 1920 × 1080 when the app lists `fhd` in
-`ui_resolutions` and 1280 × 720 otherwise. The browser scales that stage
-to the available viewport. Explicit `roScreen` sizes remain independent.
+The simulated Ultra has a Full HD display. Use `scene.currentDesignResolution`
+for layout. The SceneGraph stage uses 1920 × 1080 for `ui_resolutions=fhd`
+or `ui_resolutions=hd, fhd` and defaults to 1280 × 720. A space before
+`=` changes the key on the tested Ultra. The browser scales the stage to
+the viewport. Explicit `roScreen` sizes remain independent.
 
 Use `npx hst preview channel.zip --resources responses.zip` for historical
 URLs. Store the bytes for `https://example.org/data.xml` at

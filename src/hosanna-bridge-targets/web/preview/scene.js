@@ -537,6 +537,9 @@ export function sceneGraph(canvas, components, environment, { bytes, bitmap, fon
         nodes.get(target.panelset).view.overhang = nodes.get(target.overhang).view;
       }
       Object.defineProperties(top, {
+        currentdesignresolution: {
+          get: () => aa({ resolution: resolution.name, width: resolution.width, height: resolution.height }),
+        },
         backgroundcolor: {
           set: v => {
             stage.style.backgroundColor = String(v).replace(/^0x/i, '#');

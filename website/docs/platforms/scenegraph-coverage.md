@@ -116,6 +116,22 @@ other three cases used offline replacement data in both simulators.
   supports the file-backed regions and animations used here, with a subset
   of the BrightScript library helpers.
 
+## Display and scene coordinates
+
+Read `scene.currentDesignResolution` for the
+[manifest's design resolution](https://developer.roku.com/dev/docs/specifying-display-resolution).
+The preview models an Ultra with a Full HD display. `GetUIResolution()`
+reports 1920 × 1080 even when the scene uses HD coordinates. We measured
+the following cases on that device.
+
+| Manifest line | Scene size |
+| --- | --- |
+| No entry or `ui_resolutions=hd` | 1280 × 720 |
+| `ui_resolutions=fhd` or `ui_resolutions=hd, fhd` | 1920 × 1080 |
+| `ui_resolutions = hd, fhd` | 1280 × 720 because the key ends with a space |
+
+Resizing the browser scales the stage and preserves scene coordinates.
+
 ## Node inventory
 
 The table follows [Roku's SceneGraph class tree](https://developer.roku.com/dev/docs/scenegraph)
@@ -128,10 +144,7 @@ The keyboard definition file is a resource. Use browser Find to locate a class.
 - **Missing** means raw BrightScript cannot create this type in the preview.
 - **Base** describes inherited behavior. These rows do not imply standalone construction.
 
-The preview uses the [manifest's design resolution](https://developer.roku.com/dev/docs/specifying-display-resolution).
-Listing `fhd` in `ui_resolutions` selects 1920 × 1080. Other packages use
-1280 × 720. Resizing the browser scales the stage while keeping those
-coordinates. Most inventory checks used HD. Validate device timing, fonts,
+Most inventory checks used HD. Validate device timing, fonts,
 memory, media playback and services on Roku. No row promises complete API coverage.
 
 | Node | Status | Behavior or next gap |
