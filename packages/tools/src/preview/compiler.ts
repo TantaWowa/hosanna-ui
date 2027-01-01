@@ -469,7 +469,9 @@ function compileFile(
       case 'AssignmentStatement': {
         const key = lower(n.name);
         if (sceneGraph && typed.has(key)) {
-          if (needsPair(n.value)) return '[' + ref(key) + ',_type_' + key + ']=' + pair(n.value) + ';';
+          // A second statement for the inferred type creates an extra V8
+          // stop with no BRS location. In debug mode assign both together.
+          if (debug || needsPair(n.value)) return '[' + ref(key) + ',_type_' + key + ']=' + pair(n.value) + ';';
           const { value, tag } = scalar(n.value, true);
           return ref(key) + '=' + value + ';_type_' + key + '=' + (tag || 'undefined') + ';';
         }

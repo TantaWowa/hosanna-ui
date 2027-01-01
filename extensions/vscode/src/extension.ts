@@ -168,6 +168,10 @@ export async function activate(context: vscode.ExtensionContext) {
                 <span>Start Edge with the local URL from hst preview --debug</span>
             </div>
             <div class="command-item">
+                <code>vsc-hosanna-ui.reloadPreview</code>
+                <span>Rebind original breakpoints after rebuilding a local preview</span>
+            </div>
+            <div class="command-item">
                 <code>vsc-hosanna-ui.openPreviewSource</code>
                 <span>Open another original file from the running preview</span>
             </div>

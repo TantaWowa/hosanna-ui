@@ -93,7 +93,15 @@ async function check(file, contents, verify, controlClock = false, resources, de
   writeFileSync(path, contents);
   const responses = join(dir, 'offline.zip');
   if (resources) writeFileSync(responses, zipSync(resources));
-  const server = await servePreview(path, 0, resources ? responses : undefined, debug);
+  const start = port => servePreview(path, port, resources ? responses : undefined, debug);
+  let server = await start(0);
+  async function rebuild(bytes) {
+    const { port } = server.address();
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+    writeFileSync(path, bytes);
+    server = await start(port);
+  }
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
     page.setDefaultTimeout(5000);
@@ -108,7 +116,7 @@ async function check(file, contents, verify, controlClock = false, resources, de
     }
     await page.goto('http://127.0.0.1:' + server.address().port + '/?id=Edge');
     try {
-      await verify(page, logs, path);
+      await verify(page, logs, path, rebuild);
     } catch (error) {
       if (errors.length) throw new Error(file + ': ' + errors.join('\n'), { cause: error });
       throw error;

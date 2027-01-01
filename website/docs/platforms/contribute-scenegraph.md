@@ -54,6 +54,14 @@ updates after resume. If you change the generated call sequence, also
 check `STOP`, disabled breakpoints and two scripts with the same filename.
 To inspect an unexpected location, [open the original source in Edge](./scenegraph-coverage.md#find-the-original-source-in-edge).
 
+With desktop VS Code and Edge installed, run `npm --prefix extensions/vscode ci`
+and `npm --prefix extensions/vscode run test:preview`. The extension host
+and the Edge protocol tests share `test/brs-preview/callback-channel.mjs`.
+They check the Task after a port wait, an inline XML observer and two
+instances of the same script. The rebuilt fixture moves the breakpoint
+from line 8 to line 9. Verify West and East report 111 and 121, then
+112 and 122 after the breakpoints are removed.
+
 ### Verify an error report
 
 Run `node test/brs-preview/run.mjs` after rebuilding Tools. The diagnostics
