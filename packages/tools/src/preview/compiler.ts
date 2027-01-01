@@ -510,14 +510,44 @@ function compileFile(
         const call = emit(c) + '(' + args + ')';
         if (debug && kind(c) === 'VariableExpression' && !n.args.length) {
           // The initial yield* and function lookup both have earlier V8
-          // break locations. Bind a bare call once, at its dispatch. Calls
-          // with arguments must still pause before evaluating arguments.
+          // break locations. Bind a no-argument call inside an expression
+          // at dispatch without skipping evaluation of other expressions.
           return sourceMap.generated('(yield* R.', 'unmapped') + at(c, 'result', c.name.text) + '(' + call + '))';
         }
         return '(yield* R.result(' + call + '))';
       }
-      case 'ExpressionStatement':
-        return emit(n.expression) + ';';
+      case 'ExpressionStatement': {
+        const call = n.expression;
+        const target = call.callee;
+        // V8 stops on the yield, the detached lookup and the generator
+        // dispatch. Prepare the iterator on an unmapped line so both a
+        // breakpoint and a step from the previous statement reach dispatch.
+        // Never move a nested call, field read or other effect before a stop.
+        if (
+          debug &&
+          kind(call) === 'CallExpression' &&
+          kind(target) === 'VariableExpression' &&
+          !locals.has(lower(target.name)) &&
+          (sceneGraph || functions.has(lower(target.name))) &&
+          call.range.start.line === call.range.end.line &&
+          call.args.every(arg => kind(arg) === 'LiteralExpression' || kind(arg) === 'VariableExpression')
+        ) {
+          const name = lower(target.name);
+          const iterator = '_call' + uid++;
+          const args = call.args
+            .map(arg => {
+              const value = emitNode(arg);
+              if (!sceneGraph) return value;
+              const tag = scalar(arg).tag;
+              return '[' + value + (tag ? ',' + tag : '') + ']';
+            })
+            .join(',');
+          const start = sceneGraph ? `_prepare(R,F.${name},[${args}])` : `${ref(name)}(${args})`;
+          const setup = sourceMap.generated('const ' + iterator + '=' + start + ';\n', 'unmapped');
+          return setup + at(target, 'yield* ' + iterator + ';', target.name.text);
+        }
+        return emit(call) + ';';
+      }
       case 'BinaryExpression': {
         const a = emit(n.left),
           b = emit(n.right),

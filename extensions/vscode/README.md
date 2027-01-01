@@ -82,8 +82,12 @@ or a line mapped to the original `.bs`, `.ts` or `.tsx` file. To follow a
 Task, set a breakpoint on the statement after `wait()` and trigger the
 message. Check `m.top.id` when the same script runs on multiple components.
 An explicit `STOP` still pauses after you remove the gutter breakpoints.
-Step Into can pause more than once on a call before entering its body.
-For a direct stop, set a breakpoint inside the function and continue.
+
+On a call statement such as `paint("Focus")`, **Step Into** once to reach
+the first executable statement in `paint`. **Step Out** returns to the
+next statement in the caller, even on the same line. A nested call,
+field read or method dispatch can have its own stops. To go straight to
+the callee, set a breakpoint inside it and continue.
 
 ### Reload a rebuilt preview
 
@@ -130,8 +134,9 @@ sets breakpoints and invokes VS Code's F5 action for a standalone file, a
 nested component and Task XML. It checks that an existing Node launch
 configuration still wins in a separate workspace. It rejects launches in
 restricted mode and checks cancellation, session reuse, workspace isolation,
-failed builds, restart and shutdown. It checks real stops, stepping across
-files, watch values, Task and observer callbacks, edits and a rebuilt ZIP.
+failed builds, restart and shutdown. It steps from the preceding line into
+a call with arguments across two files and checks watch values, Task and
+observer callbacks, edits and a rebuilt ZIP.
 It verifies that clearing breakpoints lets the UI update and that stopping
 the session removes its read-only copies and breakpoints.
 

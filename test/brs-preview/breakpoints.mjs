@@ -128,6 +128,50 @@ end sub`;
     });
   });
 
+  const calls = `sub Main()
+  m.count = 0
+  for passNumber = 1 to 2
+    paint("Focus", passNumber) : after = passNumber
+  end for
+  paint(label("Back"), after)
+  stop
+end sub
+sub paint(paintAction, passIndex)
+  nextCount = m.count + 1
+  m.count = nextCount
+end sub
+function label(labelText)
+  sleep(10)
+  return labelText
+end function`;
+  await checkDebug('Calls.brs', calls, async (page, _logs, path) => {
+    await debug(page, async (send, bind, paused) => {
+      const source = pathToFileURL(path).href;
+      const call = await bind(source, 4);
+      const nested = await bind(source, 14);
+      assert.ok(call && nested);
+      const first = await paused(() => page.reload({ waitUntil: 'commit' }), source, 4, 'Main', 'passNumber', 1, 5);
+      assert.deepEqual(first.hits, [call]);
+      await paused(() => send('stepInto'), source, 10, 'paint', '[paintAction,passIndex,m.count]', ['Focus', 1, 0]);
+      await paused(() => send('stepOver'), source, 11, 'paint', 'nextCount', 1);
+      // Step Out must stop on the second statement on the same line.
+      await paused(() => send('stepOut'), source, 4, 'Main', '[passNumber,m.count]', [1, 1], 34);
+      const again = await paused(() => send('resume'), source, 4, 'Main', 'passNumber', 2, 5);
+      assert.deepEqual(again.hits, [call]);
+      await paused(() => send('stepOver'), source, 4, 'Main', '[passNumber,m.count]', [2, 2], 34);
+      const inner = await paused(() => send('resume'), source, 14, 'label', 'labelText', 'Back');
+      assert.deepEqual(inner.hits, [nested]);
+      const paint = await bind(source, 10);
+      assert.ok(paint);
+      const outer = await paused(() => send('resume'), source, 10, 'paint', '[paintAction,passIndex]', ['Back', 2]);
+      assert.deepEqual(outer.hits, [paint]);
+      const stop = await paused(() => send('resume'), source, 7, 'Main', 'm.count', 3);
+      assert.deepEqual(stop.hits, []);
+      await send('resume');
+      await first.done;
+    });
+  });
+
   await checkDebug('Callbacks.zip', callbackChannel(), async (page, _logs, path, rebuild) => {
     const worker = 'pkg:/' + task;
     const observer = 'pkg:/' + scene;
