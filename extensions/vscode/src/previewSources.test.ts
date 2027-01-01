@@ -3,6 +3,7 @@ import * as fs from 'node:fs/promises';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { SourceMapGenerator } from 'source-map';
 import { fetchPreviewMap, preparePreview, previewURL, rebindLocations } from './previewSources';
@@ -67,6 +68,39 @@ describe('HST preview sources', () => {
     const session = await preparePreview(map, [{ fileName: file, getText: () => 'text 0' }]);
     opened.push(session);
     expect(session.files).toMatchObject([{ name: map.sources[1], path: file, packaged: false }]);
+  });
+
+  it('accepts exact HST inventory paths only and rejects stale, dirty, external or redirected sources', async () => {
+    const root = await fs.mkdtemp(join(tmpdir(), 'editor #1 '));
+    try {
+      const workspace = join(root, 'Channel');
+      await fs.mkdir(workspace);
+      const names = ['main.brs', 'Scene.xml', 'App.bs', 'Panel.ts', 'Screen #2.tsx'];
+      const files = names.map(name => join(workspace, name));
+      const urls = files.map(file => pathToFileURL(file).href);
+      const inventory = { target: { workspace }, files: new Set(urls) };
+      const map = sourceMap(...urls);
+      await Promise.all(files.map((file, i) => fs.writeFile(file, 'text ' + i)));
+      const preview = await preparePreview(map, [], inventory);
+      opened.push(preview);
+      expect(preview.files.map(file => file.name)).toEqual(names);
+      expect(preview.files.every(file => !file.packaged)).toBe(true);
+      await expect(preparePreview(map, [], { target: { workspace }, files: new Set() })).rejects.toThrow(/Unknown/);
+      await expect(preparePreview(map, [{ fileName: files[0], getText: () => 'text 0', isDirty: true }], inventory))
+        .rejects.toThrow(/saved/);
+      await fs.writeFile(files[0], 'different');
+      await expect(preparePreview(map, [], inventory)).rejects.toThrow(/changed/);
+      const external = join(root, 'main.brs');
+      await fs.writeFile(external, 'text 0');
+      const url = pathToFileURL(external).href;
+      inventory.files.add(url);
+      await expect(preparePreview(sourceMap(url), [], inventory)).rejects.toThrow(/workspace source/);
+      await fs.unlink(files[0]);
+      await fs.symlink(external, files[0]);
+      await expect(preparePreview(map, [], inventory)).rejects.toThrow(/symbolic links/);
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
   });
 
   it('keeps nested names, casing and decoded package filenames separate and read-only', async () => {

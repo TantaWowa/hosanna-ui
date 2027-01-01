@@ -55,7 +55,15 @@ check `STOP`, disabled breakpoints and two scripts with the same filename.
 To inspect an unexpected location, [open the original source in Edge](./scenegraph-coverage.md#find-the-original-source-in-edge).
 
 With desktop VS Code and Edge installed, run `npm --prefix extensions/vscode ci`
-and `npm --prefix extensions/vscode run test:preview`. The extension host
+and `npm --prefix extensions/vscode run test:preview`. The desktop check
+first rejects both launch commands in a restricted workspace. In a trusted
+test profile it starts HST from the extension, binds an unopened nested
+source in a second workspace folder and opens a ZIP read-only. It checks
+cancellation, restart, recovery from a broken build and port cleanup.
+The separate manual URL case verifies that the external HST listener
+survives debugger shutdown.
+
+The extension host
 and the Edge protocol tests share `test/brs-preview/callback-channel.mjs`.
 They check the Task after a port wait, an inline XML observer and two
 instances of the same script. The rebuilt fixture moves the breakpoint

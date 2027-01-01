@@ -77,7 +77,8 @@ export function previewAssets(files: Unzipped, resources?: string) {
     for (const url of urls) {
       if (url.startsWith('pkg:/') && /\.ts$/i.test(url)) delete data[decodeURIComponent(url.slice(5))];
     }
-    return zipSync(data, { level: 0 });
+    // The snapshot must not change just because the editor launched it later.
+    return zipSync(data, { level: 0, mtime: new Date(2000, 0, 1) });
   }
   return { pack, libraries };
 }
@@ -179,6 +180,7 @@ ${css ? '<link rel="stylesheet" href="/app.css">' : ''}
   routes.set('/assets.zip', ['application/zip', pack(sourceMap?.scopes.keys(), staged?.workspace)]);
   return {
     selected,
+    workspaceFiles: standalone ? [pathToFileURL(input).href] : Array.from(staged?.workspace.values() ?? []),
     scripts: Object.keys(files).filter(k => /\.brs$/i.test(k)).length,
     functions: compiler.functions + libraries.functions,
     inputs: Object.keys(bundle.metafile.inputs),
@@ -189,7 +191,10 @@ ${css ? '<link rel="stylesheet" href="/app.css">' : ''}
 }
 
 export async function servePreview(input: string, port: number, resources?: string, debug = false) {
-  const preview = await previewFiles(input, resources, debug);
+  return listenPreview(await previewFiles(input, resources, debug), port);
+}
+
+export async function listenPreview(preview: Awaited<ReturnType<typeof previewFiles>>, port: number) {
   const server = createServer((req, res) => {
     if (req.headers.host !== '127.0.0.1:' + req.socket.localPort) {
       res.writeHead(404).end();

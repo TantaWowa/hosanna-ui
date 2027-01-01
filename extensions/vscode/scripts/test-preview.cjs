@@ -82,6 +82,18 @@ async function launch() {
   try {
     process.chdir(path.resolve(__dirname, '../../..'));
     fs.mkdirSync(workspace);
+    const staged = path.join(dir, 'Staged #2');
+    const project = path.join(dir, 'Preview.code-workspace');
+    fs.mkdirSync(staged);
+    for (const [file, contents] of Object.entries({ manifest: 'title=Preview', ...channel })) {
+      const target = path.join(staged, file);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, contents);
+    }
+    fs.writeFileSync(project, JSON.stringify({
+      folders: [{ path: workspace }, { path: staged }],
+      settings: { 'vsc-hosanna-ui.previewLaunchArguments': { key: 'right' } }
+    }));
     const zip = zipSync(Object.fromEntries(Object.entries(channel).map(([k, v]) => [k, strToU8(v)])));
     // HST serves immutable snapshots. Both maps name the same workspace file.
     const changedURL = await start('Launch Case.brs', changed);
@@ -90,28 +102,38 @@ async function launch() {
     const { callbackChannel, scene, shared, task } = await import('../../../test/brs-preview/callback-channel.mjs');
     const callbacks = await start('Callbacks.zip', callbackChannel());
     const rebuilt = await start('Callbacks.zip', callbackChannel(true));
-    const profile = path.join(dir, 'profile');
-    fs.mkdirSync(path.join(profile, 'User'), { recursive: true });
-    fs.writeFileSync(path.join(profile, 'User/settings.json'), JSON.stringify({
-      'telemetry.telemetryLevel': 'off', 'git.enabled': false, 'vsc-hosanna-ui.showWelcomeScreen': false,
-      'workbench.startupEditor': 'none', 'extensions.autoCheckUpdates': false, 'extensions.autoUpdate': false
-    }));
-    const child = spawn(code, [
-      '--user-data-dir=' + profile, '--extensions-dir=' + path.join(dir, 'extensions'),
-      '--extensionDevelopmentPath=' + path.resolve(__dirname, '..'), '--extensionTestsPath=' + __filename,
-      '--skip-welcome', '--skip-release-notes', '--disable-updates', '--disable-workspace-trust', workspace
-    ], {
-      env: { ...process.env, HOME: home, HST_EDITOR_TEST: JSON.stringify({ dir, workspace, zipURL, brsURL, changedURL, callbacks, rebuilt, scene, shared, task }) },
-      stdio: 'ignore', timeout: 90000
-    });
-    const [exit] = await once(child, 'exit');
-    const result = JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8'));
-    assert.equal(result.error, undefined, result.error);
-    assert.equal(exit, 0);
+    async function runHost(restricted) {
+      const profile = path.join(dir, restricted ? 'restricted' : 'profile');
+      fs.mkdirSync(path.join(profile, 'User'), { recursive: true });
+      fs.writeFileSync(path.join(profile, 'User/settings.json'), JSON.stringify({
+        'telemetry.telemetryLevel': 'off', 'git.enabled': false, 'vsc-hosanna-ui.showWelcomeScreen': false,
+        'workbench.startupEditor': 'none', 'extensions.autoCheckUpdates': false, 'extensions.autoUpdate': false,
+        'security.workspace.trust.startupPrompt': 'never'
+      }));
+      const child = spawn(code, [
+        '--user-data-dir=' + profile, '--extensions-dir=' + path.join(dir, 'extensions'),
+        '--extensionDevelopmentPath=' + path.resolve(__dirname, '..'), '--extensionTestsPath=' + __filename,
+        '--skip-welcome', '--skip-release-notes', '--disable-updates',
+        ...(restricted ? [] : ['--disable-workspace-trust']), project
+      ], {
+        env: { ...process.env, HOME: home, HST_EDITOR_TEST: JSON.stringify({
+          dir, restricted, workspace, staged, zipURL, brsURL, changedURL, callbacks, rebuilt, scene, shared, task
+        }) },
+        stdio: 'ignore', timeout: 120000
+      });
+      const [exit] = await once(child, 'exit');
+      const output = path.join(dir, 'result.json');
+      const result = JSON.parse(fs.readFileSync(output, 'utf8'));
+      fs.unlinkSync(output);
+      assert.equal(result.error, undefined, result.error);
+      assert.equal(exit, 0);
+      console.log(result);
+    }
+    await runHost(true);
+    await runHost(false);
     assert.deepEqual(fs.readFileSync(path.join(workspace, 'channel.zip')), Buffer.from(zip));
     assert.equal(fs.readFileSync(path.join(workspace, 'Launch Case.brs'), 'utf8'), changed);
     assert.deepEqual(fs.readFileSync(path.join(workspace, 'Callbacks.zip')), Buffer.from(callbackChannel(true)));
-    console.log(result);
   } finally {
     for (const server of servers) { server.closeAllConnections(); server.close(); }
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
@@ -132,9 +154,9 @@ async function until(condition) {
 // Executed by VS Code through --extensionTestsPath.
 exports.run = async () => {
   const vscode = require('vscode');
-  const { dir, workspace, brsURL, zipURL, changedURL, callbacks, rebuilt, scene, shared, task } = JSON.parse(process.env.HST_EDITOR_TEST);
+  const { dir, restricted, workspace, staged, brsURL, zipURL, changedURL, callbacks, rebuilt, scene, shared, task } = JSON.parse(process.env.HST_EDITOR_TEST);
   assert.equal(vscode.workspace.workspaceFolders[0].uri.fsPath, workspace);
-  const result = { code: vscode.version, stops: [] };
+  const result = { code: vscode.version, trusted: vscode.workspace.isTrusted, stops: [] };
   const disposables = [];
   const paused = [];
   const bindings = [];
@@ -143,7 +165,7 @@ exports.run = async () => {
   const reload = 'vsc-hosanna-ui.reloadPreview';
   const open = name => command('vsc-hosanna-ui.openPreviewSource', 'pkg:/' + name);
   const step = name => command('workbench.action.debug.' + name);
-  let session, browser, activeAdapter;
+  let session, browser, activeAdapter, cancelLaunch, cancelled;
   function bind(uri, ...lines) {
     vscode.debug.addBreakpoints(lines.map(n =>
       new vscode.SourceBreakpoint(new vscode.Location(uri, new vscode.Position(n - 1, 0)))));
@@ -188,6 +210,13 @@ exports.run = async () => {
 
   try {
     await vscode.extensions.getExtension('tantawowa.vsc-hosanna-ui').activate();
+    assert.equal(vscode.workspace.isTrusted, !restricted);
+    if (restricted) {
+      const uri = vscode.Uri.file(path.join(workspace, 'Launch Case.brs'));
+      await assert.rejects(command('vsc-hosanna-ui.debugInSimulator', uri), /trusted workspace/);
+      await assert.rejects(command('vsc-hosanna-ui.debugPreview', brsURL), /trusted workspace/);
+      return;
+    }
     const adapter = vscode.extensions.getExtension('ms-vscode.js-debug');
     await adapter.activate();
     result.adapter = adapter.packageJSON.version;
@@ -196,9 +225,14 @@ exports.run = async () => {
         resolveDebugConfiguration(_, config) {
           if (config.request === 'launch' && config.userDataDir) {
             assert.equal(config.env.HOME, os.userInfo().homedir);
+            if (cancelLaunch) {
+              cancelLaunch = false;
+              cancelled = config;
+              return undefined;
+            }
             config.runtimeArgs = ['--headless=new', '--disable-background-networking',
               '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'];
-            if ([zipURL, callbacks, rebuilt].includes(config.url)) { config.runtimeArgs.push('--remote-debugging-port=0'); }
+            config.runtimeArgs.push('--remote-debugging-port=0');
           }
           return config;
         }
@@ -226,7 +260,80 @@ exports.run = async () => {
       })
     );
 
+    const simulator = (file, name) => command('vsc-hosanna-ui.debugInSimulator', vscode.Uri.file(file), name);
     const file = path.join(workspace, 'Launch Case.brs');
+    const stagedFile = path.join(staged, source);
+    await vscode.window.showTextDocument(vscode.Uri.file(file));
+    bind(vscode.Uri.file(file), 4);
+    cancelLaunch = true;
+    await assert.rejects(simulator(file), /Microsoft Edge debugger/);
+    assert.equal(fs.existsSync(path.dirname(cancelled.userDataDir)), false);
+    await assert.rejects(fetch(cancelled.url));
+    assert.equal((await simulator(file)).fsPath, file);
+    await check(file, 4, 'Main', { 'launch.key': "'right'", amount: '4' });
+    const standalone = session;
+    const unsaved = new vscode.WorkspaceEdit();
+    unsaved.insert(vscode.Uri.file(file), new vscode.Position(0, 0), "' unsaved edit\n");
+    assert.ok(await vscode.workspace.applyEdit(unsaved));
+    await assert.rejects(simulator(file), /saved/);
+    await command('workbench.action.files.revert');
+    await simulator(file);
+    assert.equal(session.id, standalone.id);
+    await step('continue');
+    await step('restart');
+    await check(file, 4, 'Main', { 'launch.key': "'right'", amount: '4' });
+    await step('continue');
+
+    // Two roots can debug independently. Bind a nested file by its complete
+    // workspace path without first opening it in an editor.
+    bind(vscode.Uri.file(stagedFile), 5);
+    await simulator(staged);
+    const stagedURL = session.configuration.url;
+    assert.notEqual(stagedURL, standalone.configuration.url);
+    const stagePage = await attach(stagedURL);
+    await stagePage.waitForLoadState('networkidle');
+    const stageInput = stagePage.keyboard.press('ArrowRight');
+    await check(stagedFile, 5, 'onKeyEvent', { key: "'right'", press: 'true', 'm.top.id': "'card'" });
+    await step('continue');
+    await stageInput;
+    const invalid = path.join(staged, 'source/invalid.brs');
+    fs.writeFileSync(invalid, 'sub broken()\n x = )\nend sub');
+    await assert.rejects(command(reload), /invalid.brs:2:/);
+    assert.ok((await fetch(stagedURL)).ok);
+    fs.unlinkSync(invalid);
+    await stop();
+    await assert.rejects(fetch(stagedURL));
+    assert.ok((await fetch(standalone.configuration.url)).ok);
+    session = standalone;
+    await command(reload);
+    await check(file, 4, 'Main', { 'launch.key': "'right'", amount: '4' });
+    assert.notEqual(session.id, standalone.id);
+    await assert.rejects(fetch(standalone.configuration.url));
+    await step('continue');
+    const restartedURL = session.configuration.url;
+    await stop();
+    await assert.rejects(fetch(restartedURL));
+    assert.equal(vscode.debug.breakpoints.length, 2);
+    vscode.debug.removeBreakpoints(vscode.debug.breakpoints);
+
+    const zipped = await simulator(path.join(workspace, 'channel.zip'), 'pkg:/' + source);
+    assert.notEqual(zipped.fsPath, stagedFile);
+    const ownedURL = session.configuration.url;
+    const zipPage = await attach(ownedURL);
+    await command('type', { text: '!' });
+    assert.equal(vscode.window.activeTextEditor.document.isDirty, false);
+    bind(zipped, 5);
+    await until(() => bindings.some(group => group.some(bp => bp.verified && bp.source?.path === zipped.fsPath && bp.line === 5)));
+    const zipInput = zipPage.keyboard.press('ArrowRight');
+    await check(zipped.fsPath, 5, 'onKeyEvent', { key: "'right'", press: 'true', 'm.count': '1' });
+    await step('continue');
+    await zipInput;
+    await stop();
+    await assert.rejects(fetch(ownedURL));
+    assert.equal(fs.existsSync(zipped.fsPath), false);
+    assert.equal(vscode.debug.breakpoints.length, 0);
+    bindings.length = 0;
+    // Manual attach stays available and keeps the external server alive.
     await vscode.window.showTextDocument(vscode.Uri.file(file));
     bind(vscode.Uri.file(file), 3, 4, 11);
     await command('vsc-hosanna-ui.debugPreview', brsURL);
@@ -253,6 +360,7 @@ exports.run = async () => {
     await check(file, 12, 'Caption', { 'items[0]': "'hello'" });
     await step('continue');
     await stop();
+    assert.ok((await fetch(changedURL)).ok);
     assert.deepEqual(workspacePoints().sort((a, b) => a - b), [4, 5, 12]);
     vscode.debug.removeBreakpoints(vscode.debug.breakpoints);
 

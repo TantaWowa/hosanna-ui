@@ -1,7 +1,7 @@
 import * as fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { isAbsolute, join, relative, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { SourceMapConsumer, type RawSourceMap } from 'source-map';
 
 interface PreviewSource {
@@ -14,6 +14,7 @@ interface PreviewSource {
 
 interface SavedFile {
   fileName: string;
+  isDirty?: boolean;
   getText(): string;
 }
 
@@ -49,9 +50,39 @@ export async function fetchPreviewMap(url: URL) {
   return await response.json() as RawSourceMap;
 }
 
+interface WorkspaceSources {
+  target: { workspace: string };
+  files: Set<string>;
+}
+
+export function checkSavedSource(source: string, content: string, documents: SavedFile[]) {
+  const match = documents.find(file => pathToFileURL(file.fileName).href === source);
+  if (match && (match.isDirty || match.getText().replace(/\r\n?/g, '\n') !== content.replace(/\r\n?/g, '\n'))) {
+    throw new Error('The saved source differs from the editor. Save your edits and reload the preview.');
+  }
+  return match;
+}
+
+async function workspaceFile(source: string, content: string, owned: WorkspaceSources) {
+  // Only HST's independent inventory of actual files from the selected tree
+  // grants access. A map, including a manually attached one, never can.
+  if (!owned.files.has(source)) { throw new Error('Unknown workspace source in the preview map.'); }
+  const file = fileURLToPath(source);
+  const root = owned.target.workspace;
+  const name = relative(root, file);
+  if (pathToFileURL(file).href !== source || isAbsolute(name) || name === '..' || name.startsWith('..' + sep) ||
+    await fs.realpath(file) !== join(await fs.realpath(root), name) || !(await fs.lstat(file)).isFile()) {
+    throw new Error('Expected a workspace source without symbolic links.');
+  }
+  if (await fs.readFile(file, 'utf8') !== content) {
+    throw new Error('Source changed after the preview was built. Save and reload the preview.');
+  }
+  return { name, path: file };
+}
+
 // The Edge adapter needs local paths to bind gutter breakpoints and open frames
 // in the same tab. Never open a host path on the authority of a source map.
-export async function preparePreview(input: unknown, saved: SavedFile[]) {
+export async function preparePreview(input: unknown, saved: SavedFile[], ownedSources?: WorkspaceSources) {
   const map = input as RawSourceMap & { ignoreList?: number[] };
   const runtime = Array.isArray(map?.sources) ? map.sources.indexOf('hst:/preview-runtime.js') : -1;
   if (map?.version !== 3 || map.file !== 'app.js' || runtime < 0 || map.sourceRoot ||
@@ -81,11 +112,13 @@ export async function preparePreview(input: unknown, saved: SavedFile[]) {
         throw new Error('Missing or invalid original BrightScript source.');
       }
       if (source.startsWith('file:')) {
-        const match = saved.find(file => pathToFileURL(file.fileName).href === source);
-        if (!match || match.getText().replace(/\r\n?/g, '\n') !== content.replace(/\r\n?/g, '\n')) {
-          throw new Error('Open the saved .brs file in VS Code and restart hst preview after any edits.');
+        const match = checkSavedSource(source, content, saved);
+        if (!match && !ownedSources) {
+          throw new Error('Open the saved source in VS Code and reload the preview after edits.');
         }
-        files.push({ name: source, path: match.fileName, packaged: false, source, content });
+        const entry = ownedSources ? await workspaceFile(source, content, ownedSources) :
+          { name: source, path: match!.fileName };
+        files.push({ ...entry, packaged: false, source, content });
       } else {
         const parts = packagePath(source);
         const path = join(webRoot, ...parts);
