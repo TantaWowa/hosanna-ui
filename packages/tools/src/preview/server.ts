@@ -140,7 +140,7 @@ export async function previewFiles(
    const exports={...app}; const main=exports.main??exports.default;
    if(typeof main==="function") await main(Object.fromEntries(new URLSearchParams(location.search)),document.querySelector("canvas"));`
     : `import {start} from "@hs-src/hosanna-bridge-targets/web/preview/start.js";
-   ${debug ? 'import {inspectionView} from "@hs-src/hosanna-bridge-targets/web/preview/values.js"; const _inspect=inspectionView();' : ''}
+   ${debug ? 'import {inspectionView,prepareCall as _prepare} from "@hs-src/hosanna-bridge-targets/web/preview/values.js"; const _inspect=inspectionView();' : ''}
    import {installDiagnostics} from "@hs-src/hosanna-bridge-targets/web/preview/diagnostics.js";
    ${compiler.code}
    const report = installDiagnostics();

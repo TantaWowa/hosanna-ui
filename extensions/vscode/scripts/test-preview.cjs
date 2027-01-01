@@ -51,11 +51,11 @@ const channel = {
     if not press then return false
     handled = true
     ' no executable location
-    advance()
+    advance("Focus", key)
     print m.count
     return handled
 end function`,
-  [other]: `sub advance()
+  [other]: `sub advance(action as String, direction as String)
     result = m.count + 1
     m.count = result
 end sub`
@@ -304,17 +304,21 @@ exports.run = async () => {
 
       const script = vscode.Uri.file(path.join(workspace, 'Channel', source));
       await vscode.window.showTextDocument(script);
-      bind(script, 5);
+      // Reach the call by stepping from the preceding statement, not by
+      // binding directly to a generated dispatch column.
+      bind(script, 3);
       await step('start');
       const page = await attach(session.configuration.url);
       await page.waitForLoadState('networkidle');
       const right = page.keyboard.press('ArrowRight');
+      await check(script.fsPath, 3, 'onKeyEvent', { key: "'right'" });
+      await step('stepOver');
       await check(script.fsPath, 5, 'onKeyEvent', {
         key: "'right'", press: 'true', handled: 'true', 'm.count': '1', 'm.top.id': "'card'", 'm.top.content.title': "'North pier'"
       });
       await step('stepInto');
       const second = path.join(workspace, 'Channel', other);
-      await check(second, 2, 'advance', { 'm.count': '1' });
+      await check(second, 2, 'advance', { action: "'Focus'", direction: "'right'", 'm.count': '1' });
       await step('stepOver');
       await check(second, 3, 'advance', { result: '2' });
       await step('stepOut');
@@ -327,14 +331,14 @@ exports.run = async () => {
       await assert.rejects(command(reload), /saved/);
       assert.ok(await vscode.window.activeTextEditor.document.save());
       await until(() => vscode.debug.breakpoints.some(bp =>
-        bp.location?.uri.fsPath === script.fsPath && bp.location.range.start.line === 5));
+        bp.location?.uri.fsPath === script.fsPath && bp.location.range.start.line === 3));
       const old = session.configuration.url;
       await command(reload);
       await assert.rejects(fetch(old));
       const rebuilt = await attach(session.configuration.url);
       await rebuilt.waitForLoadState('networkidle');
       const repeated = rebuilt.keyboard.press('ArrowRight');
-      await check(script.fsPath, 6, 'onKeyEvent', { key: "'right'", 'm.top.content.title': "'North pier'" });
+      await check(script.fsPath, 4, 'onKeyEvent', { key: "'right'", 'm.top.content.title': "'North pier'" });
       await step('continue');
       await repeated;
       await stop();
@@ -473,7 +477,7 @@ exports.run = async () => {
     const input = right();
     await check(first.fsPath, 5, 'onKeyEvent', { key: "'right'", press: 'true', handled: 'true', 'm.top.id': "'card'", 'm.count': '1' });
     await step('stepInto');
-    await check(second.fsPath, 2, 'advance', { 'm.count': '1' });
+    await check(second.fsPath, 2, 'advance', { action: "'Focus'", direction: "'right'", 'm.count': '1' });
     await step('stepOver');
     await check(second.fsPath, 3, 'advance', { result: '2' });
     await step('stepOut');

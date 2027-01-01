@@ -211,8 +211,17 @@ in `SimpleTask.xml` and on the first line of `onIndexChanged` in
 Its observer reads 1. Step Over visits the nested `stri()` call and then
 the label assignment. A BrightScript `STOP` still pauses with the
 debugger attached, even after you clear the gutter breakpoints.
-Step Into can pause more than once on the same call. To go straight to
-the function body, set a breakpoint there and continue.
+
+For a single-line call statement such as `paint("Focus")`, press **Step Into**
+once. Inspect the argument in `paint`, then **Step Out** to the next
+statement in the caller. Two statements separated by `:` have different columns.
+A loop can revisit the same breakpoint on each pass.
+
+This works for named functions called with literals or variables in a
+SceneGraph component or in the same standalone script. Calls inside
+expressions, method calls and arguments that read fields or call other
+functions can have additional stops. To pause inside a specific function,
+set a breakpoint there and continue.
 
 ### Reload after editing
 

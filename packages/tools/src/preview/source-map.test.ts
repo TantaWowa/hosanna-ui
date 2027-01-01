@@ -101,6 +101,48 @@ end sub`;
   });
 });
 
+it('binds a debug call to dispatch and keeps nested calls and adjacent statements separate', async () => {
+  const source = 'pkg:/source/main.brs';
+  const text = `sub Main()
+    Paint("Focus") : Paint(Label())
+end sub
+sub Paint(action)
+    print action
+end sub
+function Label()
+    return "Back"
+end function`;
+  const map = new PreviewSourceMap(true);
+  const compiler = new PreviewCompiler('', false, map);
+  const program = compiler.bind([{ path: 'source/main.brs', source: text }]);
+  const { outputFiles } = await build({
+    stdin: { contents: map.entry(compiler.code + '\nexport default ' + program.code) },
+    write: false,
+    outfile: 'app.js',
+    format: 'esm',
+    sourcemap: 'linked',
+  });
+  const js = outputFiles.find(f => f.path.endsWith('.js'))!.text.split('\n');
+  const raw = await map.bundle(outputFiles.find(f => f.path.endsWith('.map'))!.text);
+  await SourceMapConsumer.with(raw, undefined, consumer => {
+    const line = text.split('\n')[1];
+    const positions = [line.indexOf('Paint'), line.lastIndexOf('Paint'), line.indexOf('Label')].map(column => {
+      const location = { source, line: 2, column };
+      const [point, ...others] = consumer.allGeneratedPositionsFor(location);
+      expect(others).toHaveLength(0);
+      expect(consumer.originalPositionFor(point)).toMatchObject(location);
+      return point;
+    });
+    const [call, next, nested] = positions;
+    expect(js[call.line - 1].trim()).toMatch(/^yield\* \w+;$/);
+    const prepare = js[call.line - 2].indexOf('const ');
+    expect(prepare).toBeGreaterThanOrEqual(0);
+    expect(consumer.originalPositionFor({ line: call.line - 1, column: prepare }).source).toBeNull();
+    expect(next.line).toBeGreaterThan(call.line);
+    expect(nested).not.toEqual(next);
+  });
+});
+
 it('rejects ambiguous package paths before they can alias another source', () => {
   const compiler = new PreviewCompiler('', false, new PreviewSourceMap());
   expect(() => compiler.bind([{ path: 'source/../source/main.brs', source: 'sub Main()\nend sub' }])).toThrow(
