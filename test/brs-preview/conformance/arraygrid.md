@@ -2,7 +2,7 @@
 
 Start with [grid-rect][rect]. It has explicit HD and FHD scenes, deterministic
 states and no keys. Use the Roku Express 4K+ results as the target. All
-comparisons below use [Marcelo Lv Cabral's recordings][upstream] at
+upstream comparisons use [Marcelo Lv Cabral's recordings][upstream] at
 `187104278b5f98eff0e6e0b363f65935812a1158`. The engine figures describe
 saved brs-engine runs. Both engine motion traces use a simulated Roku TV
 OS 16.0 profile. Measure Hosanna separately.
@@ -67,11 +67,39 @@ For a verified [local refresh](refresh.md#grid-rectangles), add
 resolution variants separate. The named `mg_base` controls and `mg_2x2`
 failure below also run as focused tests against the pinned recordings.
 
+## Settled geometry in Hosanna
+
+In Edge the two accepted grid-rect references match all 861 records each,
+including the leading signed zero in the translated LayoutGroup child.
+After a row edit, compare the same item's component scope, dimensions and
+focus fields. The banner removal, empty row and grid population checks
+match 26, 25 and 38 selected records respectively. The three short-row
+checks match all 29 destinations and both HD border rectangles. Their
+ordered movement fields still differ. Leave the strict exit status intact.
+
+For focused checks, run `npx vitest run src/hosanna-bridge-targets/web/sg/WebSGCollection.test.ts`
+and `node test/brs-preview/run.mjs` after building Tools. Two independent
+Ultra 4850X checks on OS 16.0.4 guide these tests.
+
+- **Visible columns at FHD.** Start with a 600-wide RowList and 200-wide
+  cells. Right four times puts the center at x 500. Down into a row of
+  150-wide cells reaches index 3. With width 100 it reaches index 5 at
+  zero spacing or 4 with gap 20. Width 140 with gap 20 lands on 2 because
+  the next cell extends beyond x 600. Returning Up reaches 3 in that case.
+  Check the clipped pixels separately from the linear slot positions.
+- **PosterGrid captions.** Use 512 × 288 posters at (130,160), 20 units
+  between cells, two columns and five rows. With one default caption
+  line the row pitch is 352 HD or 362 FHD. Right then Down focuses item
+  3 at (532,0) in the grid. Its outer border in the scene is
+  [655,153,526,346] HD or [651,149,534,364] FHD. The 23-unit allowance
+  plus 21 HD or 31 FHD per line agrees with the [caption traces][captions].
+  Zero lines reserve no extra space.
+
 ## Grid rectangles · Roku OS 16.0.4
 
 Match resolution, case, state, node and part in order. Per resolution,
 40 cases span 58 states and **859 measurement lines** between boot and
-done. 817 match verbatim. Three more match numerically (`lg_*` child `b`
+done. In the saved engine comparison, 817 match verbatim. Three more match numerically (`lg_*` child `b`
 translation x −0 vs 0). The same 39 lines differ at both resolutions.
 Count each measurement once across its coordinate spaces.
 
@@ -240,6 +268,7 @@ arraygrid_trace rowlist-hero-grid device-trace-os16.0
 ```
 
 [upstream]: https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes
+[captions]: https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/postergrid-captions-probe
 [rect]: https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/grid-rect-probe
 [focus]: https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/grid-focus-motion-probe
 [hero]: https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/rowlist-hero-grid-probe

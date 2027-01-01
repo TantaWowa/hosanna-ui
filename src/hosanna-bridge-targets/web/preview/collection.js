@@ -1,5 +1,39 @@
 import { WebSGLayoutGroup } from '../sg/WebSGLayoutGroup';
+import { perRow } from '../sg/WebSGGridLayout';
+import { getWebDesignHeightFromGlobalAa } from '../lib/web-design-resolution';
 import { bounds, layout } from './geometry.js';
+
+export const collectionFields = [
+  'itemComponentName',
+  'itemSize',
+  'basePosterSize',
+  'itemSpacing',
+  'rowItemSize',
+  'rowItemSpacing',
+  'rowHeights',
+  'rowSpacings',
+  'columnWidths',
+  'columnSpacings',
+  'variableWidthItems',
+  'focusXOffset',
+  'rowWidth',
+  'rowHeight',
+  'rowItemHeight',
+  'rowItemAspectRatio',
+  'spacingAfterRowItem',
+  'spacingAfterRow',
+  'rowLabelOffset',
+  'showRowLabel',
+  'showRowCounter',
+  'rowLabelColor',
+  'caption1NumLines',
+  'numColumns',
+  'numRows',
+  'drawFocusFeedback',
+  'horizFocusAnimationStyle',
+  'rowFocusAnimationStyle',
+  'vertFocusAnimationStyle',
+];
 
 function relayout(view) {
   for (const child of view.children) relayout(child);
@@ -10,20 +44,39 @@ function relayout(view) {
 export function collectionField(field, value) {
   if (['rowItemSize', 'rowItemSpacing', 'rowLabelOffset'].includes(field) && typeof value?.[0] === 'number')
     return [value];
-  if (['showRowLabel', 'showRowCounter'].includes(field) && typeof value === 'boolean') return [value];
+  if (['showRowLabel', 'showRowCounter', 'variableWidthItems'].includes(field) && typeof value === 'boolean')
+    return [value];
+  if (
+    [
+      'focusXOffset',
+      'rowHeights',
+      'columnWidths',
+      'rowSpacings',
+      'columnSpacings',
+      'rowHeight',
+      'rowItemHeight',
+      'rowItemAspectRatio',
+      'spacingAfterRowItem',
+    ].includes(field) &&
+    typeof value === 'number'
+  )
+    return [value];
   return value;
 }
 
 // Instantiate each item through the regular XML component path so callbacks,
 // inherited scripts and child lookups belong to the individual item.
-export function collectionRows(state, content, node, nodes, cleanup) {
+function collectionRows(state, content, node, nodes, cleanup, reusable) {
   const { view } = state;
-  function cell(data, row, column) {
+  function cell(data, row, column, width, height) {
     const poster = view.kind === 'postergrid' || (view.isRowList && !view.itemComponentName);
-    const item = node(poster ? 'Group' : view.itemComponentName, {}, state);
+    const previous = reusable.get(data);
+    const item = previous?.top ?? node(poster ? 'Group' : view.itemComponentName, {}, state);
     const record = nodes.get(item);
-    const sizes = view.rowItemSize;
-    const [width, height] = sizes[Math.min(row, sizes.length - 1)] ?? view.size;
+    if (view.isRowList && !poster) {
+      record.rowItem = { data, row, column };
+      reusable.delete(data);
+    }
     item.width = width;
     item.height = height;
     if (poster) {
@@ -56,6 +109,8 @@ export function collectionRows(state, content, node, nodes, cleanup) {
             height: String(height - h),
             translation: JSON.stringify([0, h]),
             text: data.shortdescriptionline1 || data.title,
+            font: 'font:SmallBoldSystemFont',
+            vertalign: 'center',
             horizalign: 'center',
           },
           record
@@ -64,17 +119,19 @@ export function collectionRows(state, content, node, nodes, cleanup) {
     } else {
       item.index = view.isRowList ? column : row * view.numColumns + column;
       item.rowindex = row;
-      item.itemcontent = data;
-      relayout(record.view);
-      // LayoutGroup centers its cross axis around the supplied translation.
-      for (const child of record.view.children) {
-        if (
-          child instanceof WebSGLayoutGroup &&
-          child.vertAlignment === 'center' &&
-          child.layoutDirection.startsWith('horiz')
-        ) {
-          const [x, y] = child.translation;
-          child.translation = [x, y - bounds(child, true).height / 2];
+      if (!previous) {
+        item.itemcontent = data;
+        relayout(record.view);
+        // LayoutGroup centers its cross axis around the supplied translation.
+        for (const child of record.view.children) {
+          if (
+            child instanceof WebSGLayoutGroup &&
+            child.vertAlignment === 'center' &&
+            child.layoutDirection.startsWith('horiz')
+          ) {
+            const [x, y] = child.translation;
+            child.translation = [x, y - bounds(child, true).height / 2];
+          }
         }
       }
     }
@@ -92,12 +149,20 @@ export function collectionRows(state, content, node, nodes, cleanup) {
       },
     };
   }
+  const fhd = getWebDesignHeightFromGlobalAa() === 1080;
+  const variable = view.variableWidthItems;
   const rows = [];
   const count = content?.getchildcount() ?? 0;
   if (view.isRowList) {
     for (let r = 0; r < count; r++) {
       const data = content.getchild(r);
-      const cells = Array.from({ length: data.getchildcount() }, (_, c) => () => cell(data.getchild(c), r, c));
+      const cells = Array.from(
+        { length: data.getchildcount() },
+        (_, c) => (w, h) => cell(data.getchild(c), r, c, w, h)
+      );
+      const widths = perRow(variable, r, false)
+        ? cells.map((_, c) => data.getchild(c)[fhd ? 'fhditemwidth' : 'hditemwidth'])
+        : undefined;
       function heading(show, text, horizalign) {
         if (!show[Math.min(show.length - 1, r)]) return;
         return node(
@@ -106,7 +171,8 @@ export function collectionRows(state, content, node, nodes, cleanup) {
             text,
             horizalign,
             width: String(view.itemSize[0]),
-            height: '32',
+            height: fhd ? '36' : '24',
+            font: 'font:SmallSystemFont',
             color: view.rowLabelColor,
           },
           state
@@ -122,15 +188,83 @@ export function collectionRows(state, content, node, nodes, cleanup) {
         observers.observeField('title', refresh);
         cleanup.set(nodes.get(label).view, () => observers.unobserveField('title', refresh));
       }
-      rows.push({ cells, label: nodes.get(label)?.view, counter: nodes.get(counter)?.view });
+      rows.push({ cells, widths, key: data, label: nodes.get(label)?.view, counter: nodes.get(counter)?.view });
     }
   } else {
     const cols = view.numColumns;
     if (!Number.isInteger(cols) || cols < 1) throw Error('Expected positive collection numColumns');
     for (let i = 0; i < count; i++) {
       if (i % cols === 0) rows.push({ cells: [] });
-      rows.at(-1).cells.push(cell(content.getchild(i), rows.length - 1, i % cols));
+      const row = rows.length - 1;
+      rows[row].cells.push((w, h) => cell(content.getchild(i), row, i % cols, w, h));
     }
   }
   return rows;
+}
+
+export function bindCollection(state, value, { node, nodes, cleanup, dispose, focus }) {
+  const { view } = state;
+  cleanup.get(view)?.();
+  const content = nodes.get(value);
+  let paintPending = false;
+  function refresh(edit = false, field) {
+    paintPending = false;
+    // A surviving item keeps its XML component and script scope when a
+    // preceding row is removed. Rebind its absolute row and dimensions.
+    const reusable = new Map();
+    const stale = [...view.children];
+    const reuse = edit && field !== 'itemComponentName';
+    if (reuse) {
+      for (const child of stale) {
+        const record = nodes.get(child);
+        if (record.rowItem) reusable.set(record.rowItem.data, record);
+      }
+    }
+    const defer = !view.hasFocus() && (!edit || !view.isRowList);
+    const rows = collectionRows(state, value, node, nodes, cleanup, reusable);
+    view.setRows(rows, { edit, defer, resize: !!field });
+    for (const child of stale) {
+      const record = nodes.get(child);
+      if (reuse && record.rowItem && !reusable.has(record.rowItem.data)) continue;
+      if (record.rowItem) record.top.itemhasfocus = false;
+      record.parent = undefined;
+      dispose(child);
+      view.removeChild(child);
+    }
+    reusable.clear();
+    if (defer) {
+      paintPending = true;
+      queueMicrotask(() => {
+        if (paintPending && !view.hasFocus()) view.paint();
+        paintPending = false;
+      });
+    }
+    if (!field) focus.mounted(state);
+  }
+  // A Task can replace several rows in one turn. An unfocused, empty
+  // flat grid exposes its first index immediately. Focused grids notify
+  // only after the edit has settled, including a same-index refill.
+  let pending = false;
+  function changed() {
+    if (!view.isRowList && !view.hasFocus() && view.itemFocused < 0 && value.getchildcount()) refresh(true);
+    if (!pending) {
+      pending = true;
+      queueMicrotask(() => {
+        if (pending) refresh(true);
+        pending = false;
+      });
+    }
+    state.observers.notifyChange('content', value);
+  }
+  state.refreshCollection = field => {
+    if (value) refresh(true, field);
+  };
+  content?.observers.observeField('change', changed);
+  cleanup.set(view, () => {
+    state.refreshCollection = undefined;
+    pending = false;
+    paintPending = false;
+    content?.observers.unobserveField('change', changed);
+  });
+  refresh();
 }

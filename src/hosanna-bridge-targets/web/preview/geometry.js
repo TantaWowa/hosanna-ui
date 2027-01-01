@@ -1,21 +1,22 @@
-// Measure in the node's coordinate space, independent of the browser viewport.
-// A Group often has no size of its own and its children can overflow a parent.
-export function bounds(view, local = false) {
-  const own = view.localBoundingRect();
-  const rects = own.width || own.height ? [own] : [];
-  for (const child of view.children) {
-    if (child.div && child.visible) rects.push(bounds(child));
-  }
+import { WebSGCollection } from '../sg/WebSGCollection';
+
+function transform(view) {
   const [x, y] = view.translation;
   const [cx, cy] = view.scaleRotateCenter;
-  const transform = local
-    ? new DOMMatrix()
-    : new DOMMatrix()
-        .translate(x + cx, y + cy)
-        .rotate((-view.rotation * 180) / Math.PI)
-        .scale(...view.scale)
-        .translate(-cx, -cy);
-  if (!rects.length) return own;
+  return new DOMMatrix()
+    .translate(x + cx, y + cy)
+    .rotate((-view.rotation * 180) / Math.PI)
+    .scale(...view.scale)
+    .translate(-cx, -cy);
+}
+
+// A BrightScript rotation is a single-precision angle. Preserve the exact
+// edges of a quarter turn without rounding fractional layout coordinates.
+function edge(value) {
+  return Math.abs(value - Math.round(value)) < 0.00001 ? Math.round(value) : value;
+}
+
+function extent(rects, matrix) {
   let left = Infinity,
     top = Infinity,
     right = -Infinity,
@@ -23,7 +24,7 @@ export function bounds(view, local = false) {
   for (const rect of rects) {
     for (const x of [rect.x, rect.x + rect.width]) {
       for (const y of [rect.y, rect.y + rect.height]) {
-        const point = transform.transformPoint({ x, y });
+        const point = matrix ? matrix.transformPoint({ x, y }) : { x, y };
         left = Math.min(left, point.x);
         right = Math.max(right, point.x);
         top = Math.min(top, point.y);
@@ -31,7 +32,58 @@ export function bounds(view, local = false) {
       }
     }
   }
-  return { x: left, y: top, width: right - left, height: bottom - top };
+  return { x: edge(left), y: edge(top), width: edge(right - left), height: edge(bottom - top) };
+}
+
+// Group children can overflow. Collection cells are an implementation
+// detail, and the grid's own extent already includes the reported outset.
+export function bounds(view, local = false) {
+  const own = view.localBoundingRect();
+  const rects = own.width || own.height ? [own] : [];
+  if (!(view instanceof WebSGCollection)) {
+    for (const child of view.children) {
+      if (child.div && child.visible) rects.push(bounds(child));
+    }
+  }
+  if (!rects.length) return own;
+  return extent(rects, local ? undefined : transform(view));
+}
+
+// Subparts start in the grid's space, whole nodes in their parent's.
+// Apply each intervening transform exactly once, stopping before ancestor.
+export function rectMethods(state, nodes) {
+  const { view } = state;
+  function relative(part, ancestor, scene = false) {
+    const sub = part !== undefined;
+    let rect;
+    if (scene && !sub && state.rowItem && state.parent) {
+      const item = state.rowItem;
+      const { local, ...frame } = state.parent.view.itemFrame(item.row, item.column);
+      if (local) return frame;
+      rect = frame;
+    } else rect = sub ? view.subBoundingRect(part) : bounds(view);
+    let current = sub ? state : state.parent;
+    const target = nodes.get(ancestor);
+    if (!scene && (!target || target === state)) return rect;
+    let matrix;
+    while (current && (scene ? !current.isScene : current !== target)) {
+      const step = transform(current.view);
+      matrix = matrix ? step.multiply(matrix) : step;
+      current = current.parent;
+    }
+    if (!matrix || (!scene && !current)) return rect;
+    return extent([rect], matrix);
+  }
+  return {
+    boundingrect: () => bounds(view),
+    localboundingrect: () => bounds(view, true),
+    sceneboundingrect: () => relative(undefined, undefined, true),
+    ancestorboundingrect: ancestor => relative(undefined, ancestor),
+    subboundingrect: part => view.subBoundingRect(part),
+    localsubboundingrect: part => view.localSubBoundingRect(part),
+    scenesubboundingrect: part => relative(part, undefined, true),
+    ancestorsubboundingrect: (part, ancestor) => relative(part, ancestor),
+  };
 }
 
 export function layout(group) {
@@ -45,9 +97,14 @@ export function layout(group) {
   let position = 0;
   for (const [i, child] of items.entries()) {
     const box = boxes[i];
-    const offset = (size - box[cross]) * factor;
-    child.translation = horizontal ? [position, offset] : [offset, position];
-    position +=
-      (horizontal ? box.width : box.height) + (group.itemSpacings[i] ?? group.itemSpacings.at(-1) ?? 0);
+    const origin = horizontal ? box.y : box.x;
+    // Leading alignment cancels the child's own origin. Preserve a
+    // signed zero when moving a node, and leave unchanged nodes alone.
+    const offset = factor ? (size - box[cross]) * factor - origin : -origin;
+    const x = horizontal ? position - box.x : offset;
+    const y = horizontal ? offset : position - box.y;
+    const [left, top] = child.translation;
+    if (left !== x || top !== y) child.translation = [x, y];
+    position += (horizontal ? box.width : box.height) + (group.itemSpacings[i] ?? group.itemSpacings.at(-1) ?? 0);
   }
 }

@@ -1,0 +1,161 @@
+import { strict as assert } from 'node:assert';
+import { strToU8 } from 'fflate';
+import sharp from 'sharp';
+
+export async function checkGrids(sceneCheck) {
+  await sceneCheck(
+    'grid-coordinates',
+    `<Group id="outer" translation="[100,50]">
+       <Group translation="[50,60]" scale="[0.5,0.5]">
+         <MarkupGrid id="grid" itemSize="[200,50]" itemSpacing="[10,10]" translation="[40,60]"
+           itemComponentName="Small" numColumns="2" numRows="2" visible="false"/>
+       </Group>
+     </Group>
+     <Label id="status"/>`,
+    `sub init()
+      grid = m.top.findNode("grid")
+      parent = m.top.findNode("outer")
+      label = m.top.findNode("status")
+      rows = createObject("roSGNode", "RowList")
+      if rows.numRows <> 1 or rows.itemFocused <> -1 or rows.rowItemFocused.count() <> 0 then throw "empty RowList"
+      if rows.vertFocusAnimationStyle <> "fixedfocus" then throw "RowList default"
+      list = createObject("roSGNode", "MarkupList")
+      if list.numRows <> 12 or list.itemSize[0] <> 340 or list.itemSize[1] <> 48 then throw "HD list slot"
+      zoom = createObject("roSGNode", "ZoomRowList")
+      if zoom.focusable or zoom.rowItemFocused.count() <> 0 then throw "empty zoom list"
+      if zoom.isSubtype("ArrayGrid") or not zoom.isSubtype("ItemScrollerBase") then throw "zoom inheritance"
+      posters = createObject("roSGNode", "PosterGrid")
+      posters.setFields({basePosterSize:[512,288], caption1NumLines:1, itemSpacing:[20,20], numRows:5, numColumns:2})
+      data = createObject("roSGNode","ContentNode")
+      data.createChildren(12, "ContentNode")
+      posters.content = data
+      if posters.subBoundingRect("item2").y <> 352 then throw "HD poster caption"
+      posters.jumpToItem = 3
+      frame = posters.subBoundingRect("focusItem")
+      if frame.x <> 532 or frame.y <> 0 or frame.height <> 332 then throw "scrolled caption"
+      posters.caption1NumLines = 2
+      if posters.subBoundingRect("focusItem").height <> 353 then throw "two caption lines"
+      posters.caption1NumLines = 0
+      if posters.subBoundingRect("focusItem").height <> 288 then throw "no caption"
+      grid.content = data
+      if grid.localBoundingRect().width <> 464 or grid.boundingRect().x <> 18 then throw "grid extent"
+      if grid.subBoundingRect("item1").x <> 210 then throw "slot"
+      if grid.localSubBoundingRect("item1").width <> 200 then throw "component replaced slot"
+      if grid.ancestorSubBoundingRect("item1",parent).x <> 175 then throw "ancestor"
+      if grid.sceneSubBoundingRect("item1").x <> 275 then throw "scene"
+      if grid.ancestorSubBoundingRect("item1",label).x <> 210 then throw "unrelated ancestor"
+      if grid.ancestorBoundingRect(parent).x <> 59 then throw "parent extent"
+      if grid.sceneBoundingRect().x <> 159 then throw "scene extent"
+      grid.jumpToItem = 10
+      if grid.subBoundingRect("item0").y <> -300 then throw "offscreen"
+      if grid.subBoundingRect("focusItem").y <> 0 then throw "focus slot"
+      grid.columnWidths = [150, 180]
+      if grid.subBoundingRect("item1").x <> 160 then throw "cached width"
+      group = m.top.createChild("LayoutGroup")
+      group.layoutDirection = "vert"
+      group.itemSpacings = [10]
+      a = createObject("roSGNode", "Rectangle")
+      a.setFields({width: 300, height: 40})
+      group.appendChild(a)
+      b = createObject("roSGNode", "Rectangle")
+      b.setFields({width: 300, height: 40})
+      group.appendChild(b)
+      if a.translation[0].toStr() <> "0" or b.translation[0].toStr() <> "-0" then throw "leading alignment"
+      zero = 0.0
+      negative = -zero
+      if negative.toStr() <> "-0" or zero.toStr() <> "0" then throw "signed float"
+      value = createObject("roSGNode","Node")
+      value.addField("index","integer",false)
+      value.addField("large","longinteger",false)
+      value.index = "-0x10"
+      value.large = -0.4
+      if value.index.toStr() <> "0" or value.large.toStr() <> "0" then throw "signed integer zero"
+      if negative.toStr("%d") <> "0" or b.translation[1].toStr() <> "50" then throw "formatted number"
+      label.text = "measured"
+    end sub`,
+    async page => page.getByText('measured').waitFor(),
+    {
+      files: {
+        'components/Small.xml': strToU8(`<component name="Small" extends="Group">
+          <interface><field id="itemContent" type="node"/></interface>
+          <children><Rectangle width="100" height="100"/></children>
+        </component>`),
+      },
+    }
+  );
+
+  await sceneCheck(
+    'row-edit',
+    `<RowList id="rows" translation="[100,100]" numRows="2" itemSize="[300,120]"
+       rowItemSize="[[120,80],[80,60]]" rowItemSpacing="[[10,0]]" itemComponentName="Card"/>
+     <Label id="status"/>`,
+    `sub init()
+      m.top.backgroundColor = "0x000000ff"
+      m.rows = m.top.findNode("rows")
+      m.global.addField("saved", "node", false)
+      content = createObject("roSGNode", "ContentNode")
+      for i = 0 to 2
+        row = content.createChild("ContentNode")
+        row.createChildren(4, "ContentNode")
+        if i = 1 then row.getChild(0).title = "stored"
+      end for
+      m.rows.content = content
+      m.rows.setFocus(true)
+      m.rows.jumpToRowItem = [1,0]
+      if m.global.saved.width <> 80 then throw "initial width"
+      m.top.findNode("status").text = "ready"
+    end sub
+    function onKeyEvent(key, down)
+      if not down then return false
+      if key = "play"
+        m.rows.content.removeChildIndex(0)
+        return true
+      else if key = "options"
+        cell = m.global.saved
+        if not cell.itemHasFocus or cell.rowIndex <> 0 or cell.width <> 120 then throw "stale component"
+        if m.rows.itemFocused <> 0 or m.rows.rowItemFocused[0] <> 0 then throw "stale focus"
+        m.top.findNode("status").text = "moved"
+        return true
+      end if
+      return false
+    end function`,
+    async page => {
+      await page.getByText('ready').waitFor();
+      await page.keyboard.press('Space');
+      await page.keyboard.press('*');
+      await page.getByText('moved').waitFor();
+      // The third tile clips at x=400. The focused tile's outline can
+      // extend past the viewport in the opposite direction.
+      const png = await page.screenshot({ clip: { x: 80, y: 130, width: 340, height: 1 } });
+      const pixels = await sharp(png).removeAlpha().raw().toBuffer();
+      const rgb = x => [...pixels.subarray((x - 80) * 3, (x - 79) * 3)];
+      assert.deepEqual(rgb(90), [255, 255, 255]);
+      assert.deepEqual(rgb(399), [255, 0, 0]);
+      assert.deepEqual(rgb(400), [0, 0, 0]);
+    },
+    {
+      files: {
+        'components/Card.xml': strToU8(`<component name="Card" extends="Group">
+          <interface>
+            <field id="width" type="float" onChange="sizeChanged"/>
+            <field id="height" type="float" onChange="sizeChanged"/>
+            <field id="rowIndex" type="integer"/>
+            <field id="itemHasFocus" type="boolean"/>
+            <field id="itemContent" type="node" onChange="loaded"/>
+          </interface>
+          <children><Rectangle id="tile" color="0xff0000ff"/></children>
+          <script type="text/brightscript"><![CDATA[
+            sub loaded()
+              if m.top.itemContent.title = "stored" and m.global.saved = invalid then m.global.saved = m.top
+            end sub
+            sub sizeChanged()
+              tile = m.top.findNode("tile")
+              tile.width = m.top.width
+              tile.height = m.top.height
+            end sub
+          ]]></script>
+        </component>`),
+      },
+    }
+  );
+}
