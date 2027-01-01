@@ -1,9 +1,10 @@
-import { realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { realpathSync, unlinkSync, writeFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { unzipSync } from 'fflate';
-import { digest, dimensions, journey, recordLine, videoMetadata } from './gallery-capture.mjs';
+import { digest, dimensions, journey, recordLine } from './gallery-capture.mjs';
+import { encodeVideo, sampleSwaps } from './gallery-video.mjs';
 import { mime } from './gallery-controls.mjs';
 import { engineVersion, sceneGraphVersion } from './probes.mjs';
 import { press, secureInput, serveEngine } from './simulators.mjs';
@@ -140,7 +141,7 @@ async function edgeCapture(browser, modules, signal, input, folder, run) {
   const server = engine
     ? await serveEngine(modules, input.zip, { ...viewport, displayHeight: 1080 })
     : await preview(input, folder);
-  let context, page, video;
+  let context, page, clock, duration;
   try {
     const origin = 'http://127.0.0.1:' + server.address().port;
     const responses = input.fixture ? unzipSync(input.fixture) : {};
@@ -148,15 +149,21 @@ async function edgeCapture(browser, modules, signal, input, folder, run) {
     context = await browser.newContext({
       viewport,
       serviceWorkers: 'block',
-      recordVideo: run.recordMotion ? { dir: folder, size: viewport } : undefined,
     });
     await routeOffline(context, origin, engine ? responses : {}, run.requests);
     page = await context.newPage();
     page.setDefaultTimeout(6000);
-    video = page.video();
+    // Edge can present a smaller initial surface (1272 × 636 for HD)
+    // until the first navigation. Establish the viewport before timing.
+    if (run.recordMotion) await page.goto('data:text/html,<body style="margin:0;background:white"></body>');
     if (!engine && input.fixture) await watchLookups(page, origin, paths, run);
+    const initial = run.recordMotion && (await page.screenshot({ type: 'jpeg' }));
     const start = performance.now();
     const now = () => Math.round(performance.now() - start);
+    if (initial) {
+      clock = sampleSwaps(Date.now(), initial);
+      await page.screencast.start({ size: viewport, quality: 90, onFrame: clock.onFrame });
+    }
     observeConsole(page, run, paths, now);
     await page.goto(origin + '/', { waitUntil: 'domcontentloaded', timeout: 10000 });
     run.loadedMs = now();
@@ -216,6 +223,10 @@ async function edgeCapture(browser, modules, signal, input, folder, run) {
       const image = await page.screenshot({ path: join(folder, file) });
       run.diagnostic = { file, sha: digest(image) };
     }
+    if (clock) {
+      await page.screencast.stop();
+      duration = Math.ceil(performance.now() - start);
+    }
   } finally {
     try {
       if (engine && page && !page.isClosed()) await page.evaluate(() => brs.terminate()).catch(() => {});
@@ -225,11 +236,7 @@ async function edgeCapture(browser, modules, signal, input, folder, run) {
       server.closeAllConnections();
     }
   }
-  if (video) {
-    const name = 'screen.webm';
-    renameSync(await video.path(), join(folder, name));
-    run.video = videoMetadata(folder, name);
-  }
+  if (clock) await encodeVideo(clock, duration, folder, run);
 }
 
 export async function withEdge(modules, run) {

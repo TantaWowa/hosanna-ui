@@ -53,28 +53,49 @@ function interpolate(start: number, end: number, fraction: number) {
   return start + (end - start) * fraction;
 }
 
-type Pace = 'step' | 'ramp' | 'repeat' | 'release';
+type Pace = 'step' | 'repeat' | 'release' | { rise: number; fall: number };
+export const gridStepMs = 1000 / 3;
 
 // First repeat starts after a pause. Keep a single keydown clock across
 // frames, independent of OS keyboard autorepeat and browser paint frequency.
 export class GridHold {
   next: number;
-  blocked = false;
+  blocked: boolean;
   private first = true;
+  private readonly cruiseMs: number;
 
   constructor(
     readonly key: string,
-    readonly list: boolean
+    readonly list: boolean,
+    private remaining: number
   ) {
-    this.next = performance.now() + (list ? 400 : 530);
+    // A RowList announces the first landing during the hold only
+    // when it can repeat. At an edge it waits for key-up.
+    this.blocked = remaining === 0;
+    this.next = performance.now() + (list ? 400 : Number.isFinite(remaining) ? 510 : 530);
+    // The Ultra traverses the remaining N cells in N / 3 seconds.
+    // Acceleration and braking each take half a step at half speed
+    // on average. The intervening cells share one constant velocity.
+    this.cruiseMs = gridStepMs * (1 - 0.5 / Math.max(1, remaining));
   }
 
   advance(divider: number) {
     const start = this.next;
-    const pace = this.first ? 'ramp' : 'repeat';
-    // The HD list probe crosses the wrap divider in about 280 ms,
-    // compared with about 200 ms between ordinary positions.
-    const duration = this.list ? 205 + 75 * divider : this.first ? 345 : 315;
+    this.remaining--;
+    this.blocked = this.remaining === 0;
+    let duration: number;
+    let pace: Pace;
+    if (this.list || !Number.isFinite(this.remaining)) {
+      // The HD list probe crosses the wrap divider in about 280 ms,
+      // compared with about 200 ms between ordinary positions.
+      duration = this.list ? 205 + 75 * divider : this.first ? 345 : 315;
+      pace = this.blocked ? 'step' : this.first ? { rise: 0.3, fall: 0 } : 'repeat';
+    } else {
+      const rise = this.first ? gridStepMs / 2 : 0;
+      const fall = this.blocked ? gridStepMs / 2 : 0;
+      duration = this.cruiseMs + (rise + fall) / 2;
+      pace = { rise: rise / duration, fall: fall / duration };
+    }
     this.next += duration;
     this.first = false;
     return { start, duration, pace } as const;
@@ -85,9 +106,12 @@ function progress(time: number, duration: number, pace: Pace) {
   if (!duration || time >= duration) return 1;
   const t = Math.max(0, time / duration);
   if (pace === 'repeat') return t;
-  if (pace === 'ramp') {
-    const ramp = 0.3;
-    return (t < ramp ? (t * t) / (2 * ramp) : t - ramp / 2) / (1 - ramp / 2);
+  if (typeof pace === 'object') {
+    const { rise, fall } = pace;
+    const distance = 1 - (rise + fall) / 2;
+    if (t < rise) return t ** 2 / (2 * rise * distance);
+    if (t > 1 - fall) return 1 - (1 - t) ** 2 / (2 * fall * distance);
+    return (t - rise / 2) / distance;
   }
   return 1 - (1 - t) ** (pace === 'release' ? 2 : 3);
 }

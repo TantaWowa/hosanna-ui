@@ -90,7 +90,7 @@ function print({ rows, ...metadata }) {
 // Validate the public metadata against the same plan as the scorecard.
 // A local path, signed redirect or private capture record cannot be published.
 function verifyGallery(entries, rows) {
-  const allowed = ['id', 'resolution', 'variant', 'head', 'sha', 'keys', 'stills', 'video', 'at', 'alignment', 'note'];
+  const allowed = ['id', 'resolution', 'variant', 'head', 'sha', 'keys', 'stills', 'video', 'at', 'alignment', 'note', 'frameClock'];
   const attachments = new Set();
   const builds = new Set();
   for (const entry of entries) {
@@ -127,6 +127,7 @@ function verifyGallery(entries, rows) {
       assert.doesNotMatch(text, /[\/\\\r\n]/, key);
     }
     assert.equal(!!video, !!alignment, key);
+    if ('frameClock' in entry) assert.ok(video && entry.frameClock === 'edge-frame-swap', key);
     if ('at' in entry) {
       assert.ok(video && Array.isArray(at) && at.length === keys.length + 1 && at[0] === 0, key);
       assert.ok(

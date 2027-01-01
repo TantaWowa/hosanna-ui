@@ -56,7 +56,8 @@ describe('ArrayGrid remote motion', () => {
     grid.handleKey('right');
     expect(events).toEqual(['scrollingStatus=true', 'itemUnfocused=0', 'horizFocusDirection=right']);
     vi.advanceTimersByTime(80);
-    expect(grid.currFocusColumn).toBeCloseTo(0.56, 1);
+    // The HD probe glides one pitch in a third of a second.
+    expect(grid.currFocusColumn).toBeCloseTo(1 - (1 - 0.08 * 3) ** 3, 3);
     expect(grid.itemFocused).toBe(0);
     const [a, b] = create.mock.results;
     expect(a.value.focus).toHaveBeenLastCalledWith(false, true);
@@ -280,6 +281,61 @@ describe('ArrayGrid remote motion', () => {
     vi.advanceTimersByTime(400);
     expect(events.filter(e => e.startsWith('rowItemFocused='))).toEqual(['rowItemFocused=1,0', 'rowItemFocused=4,0']);
     expect(grid.itemFocused).toBe(4);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([
+    ['right', 0, 2, '0,3'],
+    ['left', 0, 1, '0,0'],
+    ['down', 3, 1, '4,1'],
+    ['up', 1, 1, '0,1'],
+  ] as const)('reports a RowList hold one step from the %s edge only on release', (key, row, column, focus) => {
+    const { grid, events } = makeGrid('rowlist');
+    grid.jump([row, column]);
+    events.length = 0;
+    grid.handleKey(key, true);
+    vi.advanceTimersByTime(1200);
+    expect(grid.scrollingStatus).toBe(true);
+    expect(events.filter(e => e.startsWith('rowItemFocused='))).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+    grid.releaseKey(key);
+    expect(events.filter(e => e.startsWith('rowItemFocused='))).toEqual(['rowItemFocused=' + focus]);
+    expect(grid.scrollingStatus).toBe(false);
+  });
+
+  it.each(['markupgrid', 'rowlist'] as const)('eases a held %s across the available cells', kind => {
+    const { grid } = makeGrid(kind);
+    grid.vertFocusAnimationStyle = 'floatingFocus';
+    // OS 16.0.4, five rows. Accelerate once after the first landing,
+    // coast through the interior rows and slow into the last one.
+    grid.handleKey('down', true);
+    for (const [ms, row] of [
+      [608, 1.1],
+      [112, 1.48],
+      [288, 2.5],
+      [304, 3.6],
+      [128, 3.95],
+    ]) {
+      vi.advanceTimersByTime(ms);
+      expect(Math.abs(grid.currFocusRow - row)).toBeLessThan(0.05);
+    }
+    vi.advanceTimersByTime(200);
+    grid.releaseKey('down');
+    expect(grid.itemFocused).toBe(kind === 'rowlist' ? 4 : 12);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('accelerates then brakes when only one more tile follows the hold pause', () => {
+    const { grid } = makeGrid('rowlist');
+    grid.jump([0, 1]);
+    grid.handleKey('right', true);
+    vi.advanceTimersByTime(608);
+    expect(grid.currFocusColumn).toBeCloseTo(2.17, 1);
+    vi.advanceTimersByTime(112);
+    expect(grid.currFocusColumn).toBeCloseTo(2.72, 1);
+    vi.advanceTimersByTime(160);
+    expect(grid.currFocusColumn).toBe(3);
+    grid.releaseKey('right');
     expect(vi.getTimerCount()).toBe(0);
   });
 

@@ -135,7 +135,8 @@ another or turn a missing variant into a pass.
 
 Build the local preview server and install the two pinned test dependencies
 using [Replay in Microsoft Edge](README.md#replay-in-microsoft-edge). Install
-`ffprobe` on PATH for recording checks. Set the three gallery variables above
+`ffprobe` for recording checks and `ffmpeg` with the `libvpx` encoder for
+Edge video. Set the three gallery variables above
 and `BRS_ENGINE_MODULES` to the external `node_modules` directory containing
 `brs-engine@2.7.4` and `brs-scenegraph@0.7.4`. Run from a clean, built
 revision. Keep the capture directory private, outside any Git checkout.
@@ -159,6 +160,29 @@ two Edge processes use the login home. Both block outgoing network access.
 The reference receives only exact fixture responses. Hosanna reads those
 bytes from its normal preview asset bundle. A non-pausing Edge logpoint
 counts those lookups. If that binding changes, check the recorded gaps.
+
+For motion cases, the Edge recorder opens a blank document to establish
+the full viewport before starting the launch clock. It writes
+`frameClock.source = "edge-frame-swap"` and `frameClock.swapsMs` in each
+`run.json`. The latter lists the compositor timestamps received from
+Edge, in milliseconds relative to recording start. The 25 fps WebM uses
+the newest available frame at each 40 ms boundary. Several swaps can
+fall in one interval. A gap holds the previous image. Neither case
+establishes whether the renderer dropped a frame. A cropped JPEG or a
+non-monotonic clock fails capture. Keep the private timestamp log.
+The recorder converts full-range JPEGs to TV-range VP8 and records
+`frameClock.colorRange` as `tv`. Check the HDMI stream separately before
+making a composite. Even with matching video levels, the HDMI capture
+can differ from the Ultra’s own screenshot. Use native stills for
+pixel comparisons.
+
+Use a fresh output directory to refresh an older clip. Replaying into
+the original directory reuses verified observations. Without this
+timestamp marker, short movements can appear slower on video. On Edge
+159 with Playwright 1.63, 16 HD and FHD CSS and canvas sweeps gained
+73–90 ms in the old recording. The timestamped recordings differed from
+the animation clock by at most one video frame. For the grid checks, see
+[moving focus outlines](arraygrid.md#moving-focus-outlines).
 
 ### Collect device evidence
 

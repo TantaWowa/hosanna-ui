@@ -3,7 +3,7 @@ import type { I2DRectangle } from '@hs-src/hosanna-bridge-core/brs-api';
 import { getWebDesignHeightFromGlobalAa } from '../lib/web-design-resolution';
 import { WebSGGroup } from './WebSGGroup';
 import { WebSGGridLayout, perRow, type Pair } from './WebSGGridLayout';
-import { GridHold, WebSGGridMotion, type GridFrame, weight, wrapIndex } from './WebSGGridMotion';
+import { GridHold, WebSGGridMotion, type GridFrame, gridStepMs, weight, wrapIndex } from './WebSGGridMotion';
 import type { WebSGLabel } from './WebSGLabel';
 
 export type CollectionKind = 'rowlist' | 'labellist' | 'markuplist' | 'markupgrid' | 'postergrid';
@@ -103,6 +103,11 @@ export class WebSGCollection extends WebSGGroup {
       this.div.append(this.divider);
       this.ring.className = 'hs-list-indicator';
       this.ring.style.zIndex = '0';
+    } else {
+      const stroke = this.toCssPx(this.layout.fhd ? 8 : 5) + 'px';
+      this.ring.style.boxSizing = 'border-box';
+      this.ring.style.border = stroke + ' solid #e4e4e4';
+      this.ring.style.borderRadius = stroke;
     }
     this.div.append(this.ring);
   }
@@ -377,9 +382,9 @@ export class WebSGCollection extends WebSGGroup {
       to.column += turn * track.count;
       to.left += turn * track.start(track.count);
     }
-    const step = repeat?.duration ?? (this.isList ? 200 : 330);
+    const step = repeat?.duration ?? (this.isList ? 200 : gridStepMs);
     const rowMs = !repeat && this.wrapRows && !this.isList ? 315 : step;
-    const pace = repeat && this.next(key) ? repeat.pace : 'step';
+    const pace = repeat?.pace ?? 'step';
     const motion = new WebSGGridMotion(from, to, start, rowMs, step, pace, queued);
     this.motion = motion;
     if (!queued) this.frame = from;
@@ -470,7 +475,7 @@ export class WebSGCollection extends WebSGGroup {
     if (!motion) return;
     if (motion.landed) this.settle();
     else {
-      if ((motion.pace === 'repeat' || motion.pace === 'ramp') && this.frame) {
+      if (motion.pace !== 'step' && this.frame) {
         const step = this.isList ? 200 : 315;
         this.motion = new WebSGGridMotion(this.frame, motion.to, now, step, step, 'release');
       }
@@ -545,7 +550,7 @@ export class WebSGCollection extends WebSGGroup {
     return Math.max(first, target);
   }
 
-  private next(key: string): Pair | undefined {
+  private next(key: string): [row: number, column: number, remaining: number] | undefined {
     const row = this.current;
     const col = this.columns[row];
     const vertical = key === 'up' || key === 'down';
@@ -559,7 +564,8 @@ export class WebSGCollection extends WebSGGroup {
     let next = (vertical ? row : col) + step;
     if (wrap) next = (next + count) % count;
     if (next < 0 || next >= count) return;
-    return vertical ? [next, this.destination(next)] : [row, next];
+    const remaining = wrap ? Infinity : step > 0 ? count - next - 1 : next;
+    return vertical ? [next, this.destination(next), remaining] : [row, next, remaining];
   }
 
   handleKey(key: string, pressed = false): boolean {
@@ -576,7 +582,7 @@ export class WebSGCollection extends WebSGGroup {
     if (this.held?.key === key) return true;
     const next = this.next(key);
     if (!next) return false;
-    this.held = pressed ? new GridHold(key, this.isList) : undefined;
+    this.held = pressed ? new GridHold(key, this.isList, next[2]) : undefined;
     this.move(next[0], next[1], key);
     return true;
   }
@@ -731,10 +737,13 @@ export class WebSGCollection extends WebSGGroup {
       y -= this.implicitPanel ? 0 : 2;
       height += fhd ? 6 : 4;
     } else {
-      const stroke = fhd ? 8 : poster ? 5 : 10;
-      const gap = poster ? (fhd ? 3 : 2) : stroke / 2;
-      style.outline = stroke + 'px solid white';
-      style.outlineOffset = gap + 'px';
+      // The measured outer edge includes both the stroke and the gap.
+      // Keep that decoration out of the item and its reported bounds.
+      const outset = poster ? (fhd ? 11 : 7) : fhd ? 12 : 15;
+      x -= outset;
+      y -= outset;
+      width += 2 * outset;
+      height += 2 * outset;
     }
     style.display = 'block';
     style.left = this.toCssPx(x) + 'px';

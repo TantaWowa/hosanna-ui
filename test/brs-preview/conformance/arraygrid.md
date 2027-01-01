@@ -282,6 +282,85 @@ diagnose a failed run. Only the full trace through `done` can become a
 reference. In [both Edge previews](README.md#replay-in-microsoft-edge),
 report unvisited states and unsupported calls such as `sceneBoundingRect`.
 
+## Moving focus outlines
+
+The January 1, 2027 replay compared [three offline controls](gallery.md#capture-matching-journeys)
+on an Ultra 4850X (OS 16.0.4, 1080p display and 1280 × 720 scene) with
+Hosanna `317035d915` and brs-engine 2.7.4 with brs-scenegraph 0.7.4 in
+Edge 159.0.4402.72. Start from the original Roku examples at
+`35f8dcb7`. Use identical local feed and image substitutions on each
+target. The gallery retains the full control SHA-256 and the original
+score separately. Follow [Device Deck setup and release](refresh.md)
+on `ms`. Never commit captures or private endpoint files.
+
+For the longer diagnostic replay, let the scene settle. On AdvancedRowList,
+press Right 1,080 ms before the sequence to enter the row. Send taps
+Right, Left, Right, Left, Right, Left at 0, 755, 1,490, 2,260, 3,085 and
+3,840 ms. Reverse Right at 4,750 with Left at 4,890. Send Right at 5,715,
+Down at 6,480 and Up at 7,260. Hold Down at 8,150 and Right at 10,150
+for 1,200 ms each. Interrupt Left at 12,150 with Select at 12,285.
+Use Roku ECP keypress and 60 ms Edge taps. The largest observed dispatch
+offset from schedule was 3 ms. Align once on the first horizontal motion.
+This alignment cannot measure key latency.
+
+Decode every frame at native size. On the HD grayscale plane inspect
+x = 20…1259 and y = 80…634. Find runs of at least 154 pixels at levels
+174 or higher. Pair horizontal bars with endpoints within 6 pixels
+of the widest run. Require both upright edges to span over 85% of the
+height. Check width, height and stroke against independent stills.
+The HDMI feed shifted the top edge down one pixel relative to the
+Ultra screenshots. Exclude the menu before entering AdvancedRowList.
+All frames after entry had a detectable outline.
+
+| Control and ZIP prefix | Outer box on Ultra and Hosanna at first focus (x, y, width, height) | brs-engine box | Right landing x on Ultra, Hosanna, engine |
+| --- | --- | --- | --- |
+| GridPanelExample `25f3657c73` | 123, 152, 526, 346 | 125, 152, 522, 349 | 655, 655, 657 |
+| PosterGridExample `f09e0881f1` | 123, 153, 526, 346 | 125, 151, 522, 349 | 655, 655, 657 |
+| AdvancedRowList `0bacdaeea5` | 517, 134, 210, 210 | 520, 137, 204, 204 | 717, 717, 720 |
+
+In the extended replay, use the latest Edge compositor frame at each
+60 Hz boundary. Compare to 15 fps HDMI. Time the six isolated taps
+from the first sample more than 4 px from rest to the first within 1 px
+of landing. The table gives the median in ms and the furthest horizontal
+edge on the 140 ms reversal. Each triple lists Ultra, Hosanna, brs-engine.
+
+| Control | Median visible travel (ms) | Peak left edge x on reversal | Repeated intermediate samples |
+| --- | --- | --- | --- |
+| GridPanelExample | 333, 283, 283 | 562, 535, 657 | 4, 0, 0 |
+| PosterGridExample | 367, 283, 267 | 550, 537, 657 | 5, 0, 1 |
+| AdvancedRowList | 333, 267, 250 | 664, 672, 720 | 4, 0, 0 |
+
+Sample every seventh pixel in the y = 80…639 band. Count a repeat when
+x stays unchanged during travel and fewer than 50 sampled pixels change
+by more than 20 gray levels. Gaps between new positions reached 200 ms on HDMI.
+The capture cannot distinguish a missed source frame from a held image.
+Each position has about 67 ms HDMI or 17 ms Edge sampling uncertainty.
+The gallery uses a separate shorter journey and 40 ms Edge samples.
+Never stretch a browser animation to match repeated HDMI images.
+
+- A snap has one transition without intermediate positions. Sparse
+  footage alone cannot prove one. A fixed vertical outline with tiles
+  scrolling beneath it is expected. The moving horizontal stroke
+  measured 5 px on Ultra and Hosanna and 7 px on brs-engine.
+- AdvancedRowList logged 16 focus and selection events. The Ultra and
+  Hosanna agreed in order, including the intermediate row 1 and final
+  row 4 during the Down hold. The reference reached row 3 and repeated
+  the last-column callback on the Right hold. GridPanelExample and
+  PosterGridExample printed no focus callbacks. MarkupGridExample turned
+  off its outline in favor of custom feedback.
+- Isolate RowList and MarkupGrid with 3 × 3 and 5 × 5 HD content, a
+  180 × 100 tile and 20 px gaps. Hold once with zero, one, two and
+  three more cells available after the first landing. Observe
+  `currFocusRow`, `currFocusColumn`, `scrollingStatus`, focus and
+  selection. The Ultra eased over one pitch in about 333 ms, then
+  accelerated once across the remaining cells after the pause. A hold
+  directly into an edge emitted the landing on release only. The two
+  diagnostics matched all 116 ordered discrete events in Hosanna.
+- The unchanged TargetGroup controls use a different owner. With the
+  extended keys, FloatingFocusWrap selected 4 on Ultra and Hosanna, 2
+  on brs-engine. TwoRowFixedFocus selected 0 on the Ultra and brs-engine.
+  Hosanna reported `itemSelected = -1` before and after this grid change.
+
 ## [Grid focus motion][focus] · HD, Roku OS 16.0
 
 Match numbered steps and grid over 72 actions. **52 of 56** `itemFocused`
