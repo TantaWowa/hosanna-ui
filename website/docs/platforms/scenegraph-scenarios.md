@@ -220,13 +220,31 @@ Physical captures used an exclusive Device Deck reservation. Keep the
 original apps, screenshots and traces outside Git. Check a separate scenario
 before claiming rendering, playback, service or input support.
 
-[original]: https://github.com/TantaWowa/hosanna-ui/blob/6b1a299cdd703ed02183f01018bf23f73267a3f1/website/docs/platforms/scenegraph-coverage.md#node-inventory
-[earlier]: https://github.com/TantaWowa/hosanna-ui/commit/060eceeb98d526d85942613f8ff0c2fa263f0b63
-[build]: https://github.com/TantaWowa/hosanna-ui/commit/e3d0842a535c170bdc1d742244eca78faaa1cdd7
-[constructors]: https://github.com/TantaWowa/hosanna-ui/blob/fcbc7cb13000b34708a558a56b0e43f264d552ea/test/brs-preview/conformance/constructors.mjs
-[test]: https://github.com/TantaWowa/hosanna-ui/blob/fcbc7cb13000b34708a558a56b0e43f264d552ea/test/brs-preview/conformance/constructors.node-test.mjs
-[focus]: https://github.com/TantaWowa/hosanna-ui/blob/fcbc7cb13000b34708a558a56b0e43f264d552ea/test/brs-preview/conformance/focus.node-test.mjs
-[keys]: https://github.com/TantaWowa/hosanna-ui/blob/fcbc7cb13000b34708a558a56b0e43f264d552ea/test/brs-preview/conformance/focus-cases.mjs
+## Revisions and checks
+
+Use these Git revisions in a Hosanna UI checkout. Only tests and guides
+changed between the measured runtime and the replay code. For example,
+run `git show fcbc7cb:test/brs-preview/conformance/constructors.mjs`
+to inspect the node names, expected types and package digests.
+
+| Revision | Evidence |
+| --- | --- |
+| `6b1a299cdd703ed02183f01018bf23f73267a3f1` | Initial rows in `website/docs/platforms/scenegraph-coverage.md` |
+| `060eceeb98d526d85942613f8ff0c2fa263f0b63` | Earlier preview before the Font and Task changes |
+| `e3d0842a535c170bdc1d742244eca78faaa1cdd7` | Preview used for every comparison on this page unless explicitly marked earlier |
+| `fcbc7cb13000b34708a558a56b0e43f264d552ea` | [Replay the constructors](./contribute-scenegraph.md#compare-the-72-nodes) or [repeat the panel interaction](./contribute-scenegraph.md#check-focus-during-input) |
+
+In `test/brs-preview/conformance/`, `constructors.node-test.mjs` compares
+type observations and reports each row. `focus-cases.mjs` defines the
+slide inputs, and `focus.node-test.mjs` compares their results.
+
+[original]: #revisions-and-checks
+[earlier]: #revisions-and-checks
+[build]: #revisions-and-checks
+[constructors]: #revisions-and-checks
+[test]: #revisions-and-checks
+[focus]: #revisions-and-checks
+[keys]: #revisions-and-checks
 [engine]: https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158
 [slide]: https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/panelset-slide-probe
 [samples]: https://github.com/rokudev/samples/tree/35f8dcb7a1e0840f950920e7a635e45542c94d01/ux%20components
