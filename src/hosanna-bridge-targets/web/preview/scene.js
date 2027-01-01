@@ -4,7 +4,9 @@ import { HOSANNA_DEFAULT_DESIGN_HEIGHT } from '@hs-src/hosanna-bridge-core/api';
 import { componentSpace, taskRunner } from './scripts.js';
 import { resumeScript, portBinding } from './draw.js';
 import { WebSGFont } from '../sg/WebSGFont';
-import { SystemDefaultRegularFontUri } from '../lib/WebFontService';
+import { SystemDefaultRegularFontUri, SystemDefaultBoldFontUri } from '../lib/WebFontService';
+import { PreviewFont, namedFont, defaultSize } from './fontMetrics';
+import { PreviewInfoPane, PreviewLabel, PreviewMonoLabel, PreviewSimpleLabel, PreviewScrollingLabel } from './labels';
 import { WebSGPoster } from '../sg/WebSGPoster';
 import { WebSGBusySpinner } from '../sg/WebSGBusySpinner';
 import { WebSGTask } from '../sg/WebSGTask';
@@ -15,7 +17,7 @@ import { panelTypes, bindPanel } from './panels.js';
 import { focusChain } from './focus.js';
 import { targetTypes, bindTarget } from './targets.js';
 import { WebSGLabel } from '../sg/WebSGLabel';
-import { WebSGMultiStyleLabel } from '../sg/WebSGMultiStyleLabel';
+import { PreviewMultiStyleLabel } from './styledLabels';
 import { WebSGScrollingLabel } from '../sg/WebSGScrollingLabel';
 import { WebSGScrollableText } from '../sg/WebSGScrollableText';
 import { WebSGRectangle } from '../sg/WebSGRectangle';
@@ -52,7 +54,11 @@ const types = {
   zoomrowlist: WebSGZoomRowList,
   timegrid: WebSGTimeGrid,
   task: WebSGTask,
-  font: WebSGFont,
+  font: PreviewFont,
+  simplelabel: PreviewSimpleLabel,
+  monospacelabel: PreviewMonoLabel,
+  infopane: PreviewInfoPane,
+  infolabel: PreviewInfoPane,
   poster: WebSGPoster,
   busyspinner: WebSGBusySpinner,
   keyboard: WebSGEntry,
@@ -74,9 +80,9 @@ const types = {
   maskgroup: WebSGMaskGroup,
   scene: WebSGGroup,
   group: WebSGGroup,
-  label: WebSGLabel,
-  multistylelabel: WebSGMultiStyleLabel,
-  scrollinglabel: WebSGScrollingLabel,
+  label: PreviewLabel,
+  multistylelabel: PreviewMultiStyleLabel,
+  scrollinglabel: PreviewScrollingLabel,
   scrollabletext: WebSGScrollableText,
   rectangle: WebSGRectangle,
 };
@@ -134,6 +140,15 @@ const fields = [
   'maskBitmapHeight',
   'color',
   'font',
+  'fontUri',
+  'fontSize',
+  'horizOrigin',
+  'vertOrigin',
+  'characterWidth',
+  'infoText',
+  'infoText2',
+  'infoText2BottomAlign',
+  'bulletText',
   'lineSpacing',
   'horizAlign',
   'vertAlign',
@@ -258,6 +273,13 @@ export function sceneGraph(
     return node(local && Object.hasOwn(components, local.toLowerCase()) ? local : name, ...args);
   }
 
+  function systemFont(size, bold = false) {
+    const view = nodes.get(node('Font')).view;
+    view.uri = bold ? SystemDefaultBoldFontUri : SystemDefaultRegularFontUri;
+    view.size = size;
+    return view;
+  }
+
   function node(name, attributes = {}, parent, children = [], clone) {
     const type = name.toLowerCase();
     const scope = aa({ global });
@@ -278,14 +300,24 @@ export function sceneGraph(
     const view = new Owner(base);
     if (attributes.id) view.id = attributes.id;
     if (['node', 'group', 'renderablenode', 'contentnode'].includes(base)) view.focusable = false;
-    // The bridge's system font sizes are in FHD units.
+    if (view instanceof PreviewSimpleLabel || view instanceof PreviewFont) view.lookup = font;
+    const nativeLabel = view instanceof PreviewLabel || view instanceof PreviewScrollingLabel;
+    // The JS bridge's system font sizes are in FHD units.
     const scaleFont = () => {
       view.font.size = Math.round((view.font.size * resolution.height) / HOSANNA_DEFAULT_DESIGN_HEIGHT);
     };
     if (view instanceof WebSGLabel) {
       view.color = '#fefefeff';
       view.lineSpacing = Math.round((12 * resolution.height) / HOSANNA_DEFAULT_DESIGN_HEIGHT);
-      scaleFont();
+      if (nativeLabel) {
+        view.font = systemFont(
+          view instanceof PreviewMonoLabel ? (resolution.height === 720 ? 24 : 36) : defaultSize()
+        );
+        view.ellipsisText = '';
+      } else {
+        scaleFont();
+        if (view instanceof PreviewMultiStyleLabel) view.ellipsisText = '';
+      }
     }
     view.mount();
     if (parent) parent.view.appendChild(view);
@@ -504,7 +536,21 @@ export function sceneGraph(
         if (focus.contains(state)) top.setfocus(true);
       };
     }
+    if (view instanceof PreviewInfoPane) {
+      for (const field of ['textColor', 'infoText2Color']) {
+        Object.defineProperty(target, field.toLowerCase(), {
+          get: () => convertField('color', view[field]),
+          set: value => {
+            view[field] = '#' + (value >>> 0).toString(16).padStart(8, '0');
+          },
+        });
+        state.fields.declare({ name: field.toLowerCase(), type: 'color' });
+      }
+      state.fields.declare({ name: 'bullettext', type: 'stringarray' });
+    }
     for (const field of fields) {
+      if (view instanceof PreviewSimpleLabel && (field === 'width' || field === 'height')) continue;
+      if (view instanceof PreviewMonoLabel && field === 'ellipsisText') continue;
       if (field === 'width' && view instanceof WebSGButton) continue;
       if (
         (field === 'height' || field === 'width') &&
@@ -517,17 +563,24 @@ export function sceneGraph(
       if (!(field in view) || component?.fields.get(field.toLowerCase())?.alias) continue;
       Object.defineProperty(top, field.toLowerCase(), {
         get: () => {
+          if (field === 'isTextEllipsized' && nativeLabel && stage.style.opacity === '0') return false;
           if (field === 'font') return nodes.get(view.font)?.top ?? view.font;
           if (field === 'color') return convertField('color', view.color);
           if (field === 'clippingRect') return convertField('rect2d', view.clippingRect);
           return view[field];
         },
         set: v => {
-          if (field === 'font' && base === 'label')
-            view.div.classList.toggle(
-              'hs-hd-small-bold',
-              resolution.height === 720 && v === 'font:SmallBoldSystemFont'
-            );
+          if (field === 'font' && nativeLabel) {
+            if (typeof v === 'number' || typeof v === 'boolean') return;
+            const preset = typeof v === 'string' && namedFont(v);
+            const reference = nodes.get(v)?.view ?? v;
+            view.font = preset
+              ? systemFont(preset.size, preset.bold)
+              : reference instanceof WebSGFont
+                ? reference
+                : undefined;
+            return;
+          }
           if (field === 'font' && nodes.get(v)?.view instanceof WebSGFont) {
             view.font = nodes.get(v).view;
             return;
@@ -590,12 +643,17 @@ export function sceneGraph(
     if (view instanceof WebSGLayoutGroup) state.fields.declare({ name: 'itemspacings', type: 'floatarray', value: [] });
     if (Object.hasOwn(targetTypes, base)) bindTarget(state, node, nodes, dispose, cleanup);
     if (view instanceof WebSGScrollingLabel) cleanup.set(view, () => view.unmount());
-    if (view instanceof WebSGMultiStyleLabel) {
+    if (view instanceof PreviewMultiStyleLabel) {
       let styles;
       Object.defineProperty(top, 'drawingstyles', {
         get: () => styles,
         set: value => {
           styles = value;
+          view.fontUris = new Map(
+            Object.entries(value ?? {})
+              .filter(([, run]) => typeof run?.fonturi === 'string')
+              .map(([name, run]) => [name, run.fonturi])
+          );
           view.drawingStyles = Object.fromEntries(
             Object.entries(value ?? {}).map(([key, run]) => [
               key,
@@ -685,11 +743,13 @@ export function sceneGraph(
       cleanup.set(view, () => view.unmount());
     }
     if (view instanceof WebSGTask) tasks.bind(state, scope, bindSpace, resume);
-    if (view instanceof WebSGFont) {
-      // XML role="font" can name the system face. Preserve the script URI
-      // separately so an arbitrary app URI never triggers a browser fetch.
+    if (view instanceof PreviewFont) {
       view.uri = SystemDefaultRegularFontUri;
-      target.uri = '';
+      Object.defineProperty(top, 'uri', {
+        get: () => view.source,
+        set: value => view.setSource(value),
+      });
+      state.fields.declare({ name: 'size', type: 'integer' });
       Object.defineProperty(top, 'size', {
         get: () => view.size,
         set: value => {

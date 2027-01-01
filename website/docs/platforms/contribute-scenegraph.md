@@ -145,10 +145,45 @@ node "$suite/replay.mjs" \
   --out "$out" text-fitting-probe
 ```
 
-Expect the page 1 event and six matching bars in each preview. Replace
+Expect six matching bars in each preview. The numeric traces on pages 2 and 3 still differ in the pinned engine. Replace
 `text-fitting-probe` with `setfocus-return-probe`, `focus-flag-probe` or
 `observer-dispatch-mutation-probe` to check callbacks. The command exits
 zero only when every selected comparison passes.
+
+### Check text layout
+
+Use the same pinned checkout, engine modules and output folder as in
+[Replay a probe](#replay-a-probe). Include the source and components of
+all four probes, plus their saved device images, in the sparse checkout.
+
+```bash
+node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --out "$out" \
+  text-fitting-probe monospace-grapheme-probe system-font-file-probe label-newline-probe
+```
+
+Open the saved frames alongside the
+[original Roku captures](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes).
+The runner presses Play twice for text fitting and 15 times for the newline
+cases. Check the last character, number of visible lines, and whether the
+dots split a combining mark. The trace cannot tell you which letters drew.
+Compare with the [published results](./scenegraph-coverage.md#text-size-and-wrapping).
+
+To repeat the system font measurements, use a local test scene on a
+reserved Roku. Set a Label's Font URI to `font:SystemFontFile` and then
+`font:BoldSystemFontFile`. Measure each printable ASCII character alone
+with `boundingRect()` in FHD at sizes 14, 16, 18, 20, 21, 22, 24, 27,
+30, 33, 34, 36, 38, 40, 45, 50, 54, 60, 90 and 100. For a character
+of width `w` at size `s`, its advance lies between `w/s` inclusive and
+`(w+1)/s` exclusive. Intersect those intervals before rounding.
+
+At sizes 33, 36, 45 and 100, also measure pairs. Subtract the second
+character's width from the pair width to find the first character's
+advance when followed by that neighbor. Check the result on separate
+strings at both resolutions. For visible labels compare the bounding box
+of pixels brighter than 119 on a dark background, and count the ink
+separately. Keep the ZIP, captures and raw measurements outside Git.
+The local Edge checks in `node test/brs-preview/run.mjs` cover packaged
+fonts, missing files, recovery, opacity, anchors and panel fields.
 
 ### Refresh the sample scorecard
 
