@@ -49,6 +49,12 @@
     ],
     "commands": [
       {
+        "command": "vsc-hosanna-ui.debugInSimulator",
+        "title": "Debug in Simulator",
+        "category": "Hosanna UI",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
         "command": "vsc-hosanna-ui.debugPreview",
         "title": "Debug BrightScript Preview",
         "category": "Hosanna UI"
@@ -128,6 +134,11 @@
     "menus": {
       "explorer/context": [
         {
+          "command": "vsc-hosanna-ui.debugInSimulator",
+          "when": "resourceScheme == file && (explorerResourceIsFolder || resourceFilename == manifest || resourceExtname =~ /^(\\.brs|\\.zip)$/i)",
+          "group": "debug"
+        },
+        {
           "command": "vsc-hosanna-ui.createView",
           "when": "resourceLangId == typescript || resourceLangId == json || resourceScheme == file",
           "group": "navigation"
@@ -148,6 +159,19 @@
       "type": "object",
       "title": "Hosanna UI Settings",
       "properties": {
+        "vsc-hosanna-ui.previewToolsPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Absolute path to the installed @tantawowa/hosanna-tools folder for Debug in Simulator. Defaults to the installation providing hst on PATH."
+        },
+        "vsc-hosanna-ui.previewLaunchArguments": {
+          "type": "object",
+          "scope": "resource",
+          "additionalProperties": { "type": "string" },
+          "default": {},
+          "description": "Launch values passed to BrightScript by Debug in Simulator."
+        },
         "vsc-hosanna-ui.buildFolder": {
           "type": "string",
           "default": "src/components",
