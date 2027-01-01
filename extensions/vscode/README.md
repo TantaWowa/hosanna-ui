@@ -40,22 +40,26 @@ These tools are designed to streamline your workflow, improve code navigation, a
 
 ## Debug a BrightScript preview
 
-Use desktop VS Code with its built-in JavaScript debugger enabled, Microsoft
-Edge, and the matching Hosanna UI extension and HST from `brs-support`. In a
-trusted project, run one of these commands and leave the server running.
+Install desktop VS Code, its built-in JavaScript debugger, Microsoft Edge,
+and matching builds of the Hosanna UI extension, Hosanna Tools and SDK from
+`brs-support`. The native Roku project itself needs no Hosanna dependencies.
+The extension looks for the npm `hst` on PATH. If VS Code cannot find it,
+set **Preview Tools Path** in User Settings to the absolute folder containing
+the Tools `package.json` and `dist/`, such as a built checkout's
+`packages/tools`. Development extension hosts try that sibling build first.
 
-```sh
-npx hst preview ./channel.zip --debug
-npx hst preview ./main.brs --debug
-```
-
-1. For a standalone script, open the exact saved `.brs` file in VS Code.
-   Set any startup breakpoints before launch.
-2. Run **Hosanna UI: Debug BrightScript Preview** from the Command Palette.
-   Paste HST’s loopback URL, including any launch arguments such as `?id=42`.
+1. Open a trusted local folder. Save your edits and set any startup
+   breakpoints. In Explorer, right-click a standalone `.brs`, a ZIP or a
+   staged channel folder with `manifest` and `source/`. If the folder also
+   has a build configuration, select the staged `manifest` explicitly.
+2. Select **Hosanna UI: Debug in Simulator**. The Command Palette also
+   offers this command with a target picker. HST builds the selected input
+   with local maps, and VS Code launches Edge using a disposable profile.
+   To pass launch values, set `vsc-hosanna-ui.previewLaunchArguments` to
+   an object of strings such as `{"lane": "East Bay", "day": "07"}`.
 3. For a ZIP, pick a full `pkg:/` path. Use **Hosanna UI: Open Preview Source**
-   to open another script or XML file in the same session. These tabs show
-   read-only copies of the original text from the local map.
+   to open another script or XML file in the same session. ZIP and embedded
+   sources are read-only copies. Staged files open at their saved paths.
 4. Set a breakpoint on a statement and trigger it in Edge. Reload the tab
    to catch startup code. Inspect arguments and locals in **Variables**.
    For a SceneGraph callback, try `m.top.id` and a component field in **Watch**.
@@ -69,11 +73,14 @@ An explicit `STOP` still pauses after you remove the gutter breakpoints.
 
 ### Reload a rebuilt preview
 
-Save the standalone file or rebuild the ZIP. Restart `hst preview` with
-`--debug`, leaving VS Code's debugger open. Run **Hosanna UI: Reload
-BrightScript Preview** and confirm the new URL, including the launch
-arguments. The extension checks the new map and saved file before replacing
-its Edge session. A page refresh alone reruns the current build.
+Save the file or replace the ZIP, then run **Hosanna UI: Reload BrightScript
+Preview**. HST builds and validates a new snapshot before the extension stops
+its previous debugger. A failed build leaves the previous session running.
+Fix the reported source and try again. Refreshing Edge reruns the current
+snapshot. Repeating **Debug in Simulator** can reuse a live session when
+the input, build and launch values match. Each workspace folder has its own
+session. Select the desired session in Run and Debug before reloading.
+Stop that session before switching to another input in the same folder.
 
 VS Code tracks breakpoints in editable workspace files. For a ZIP, the
 extension follows the exact package path. When the file changes, it moves
@@ -82,10 +89,19 @@ an original mapping in the new build. Set skipped breakpoints again in
 the new read-only tab. **Reload Source Maps** is for the separate
 TypeScript-to-Roku navigation maps.
 
-Stop the debugger to close its Edge window and remove the session’s temporary
-package files and breakpoints. Your original ZIP and workspace breakpoints
-are preserved. Stop the HST server with Ctrl+C. Never share its local map,
-which contains original source text.
+Stop the debugger to close its Edge window, release its HST listener and
+remove temporary package files and their breakpoints. Your original ZIP
+and workspace breakpoints stay in place. Keep the local map private. It
+contains original source text.
+
+### Use an existing HST URL
+
+For a server you started yourself with `npx hst preview ./channel.zip --debug`,
+run **Hosanna UI: Debug BrightScript Preview** and paste the printed
+`http://127.0.0.1:port/` URL with any launch query. For workspace sources,
+open the exact saved files in the editor first. To reload, rebuild that server
+and confirm the new URL when prompted. The extension never stops an external
+HST server. Stop it yourself with Ctrl+C.
 
 ### Check the integration locally
 
@@ -95,8 +111,9 @@ From the monorepo root, install root dependencies with `npm ci`, run
 VS Code in `~/Applications` or `/Applications`. For a different installation,
 set `VSCODE_EXECUTABLE` to the desktop executable inside the app.
 
-The test uses disposable VS Code and Edge profiles, a generated workspace
-and local ZIPs. It checks real stops, stepping across files, watch values,
+The test uses disposable VS Code and Edge profiles, two workspace folders
+and local ZIPs. It rejects launches in restricted mode and checks cancellation,
+session reuse, workspace isolation, failed builds, restart and shutdown. It checks real stops, stepping across files, watch values,
 Task and observer callbacks, an edited workspace file and a rebuilt ZIP.
 It verifies that clearing breakpoints lets the UI update and that stopping
 the session removes its read-only copies and breakpoints.
@@ -128,7 +145,8 @@ When go-to-definition would land in a generated file (files matching patterns li
 
 This extension contributes the following commands, accessible via the Command Palette (`Cmd+Shift+P` or `Ctrl+Shift+P`):
 
-- **`vsc-hosanna-ui.debugPreview`** launches Edge for a local HST preview.
+- **`vsc-hosanna-ui.debugInSimulator`** builds a local BrightScript target and launches Edge.
+- **`vsc-hosanna-ui.debugPreview`** launches Edge for an existing HST URL.
 - **`vsc-hosanna-ui.reloadPreview`** rebinds breakpoints to a rebuilt preview.
 - **`vsc-hosanna-ui.openPreviewSource`** opens a source from the running preview.
 - **`vsc-hosanna-ui.navigateToRokuCode`**: Navigate to Roku Code

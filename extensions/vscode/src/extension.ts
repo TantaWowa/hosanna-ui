@@ -164,6 +164,10 @@ export async function activate(context: vscode.ExtensionContext) {
         <h3>📋 Available Commands</h3>
         <div class="commands-list">
             <div class="command-item">
+                <code>vsc-hosanna-ui.debugInSimulator</code>
+                <span>Build a file, staged channel or ZIP with HST and launch Edge</span>
+            </div>
+            <div class="command-item">
                 <code>vsc-hosanna-ui.debugPreview</code>
                 <span>Start Edge with the local URL from hst preview --debug</span>
             </div>
