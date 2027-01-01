@@ -1,0 +1,198 @@
+# ArrayGrid checks from Roku observations
+
+Start with [grid-rect][rect]. It has explicit HD and FHD scenes, deterministic
+states and no keys. Use the Roku Express 4K+ results as the target. All
+comparisons below use [Marcelo Lv Cabral's recordings][upstream] at
+`187104278b5f98eff0e6e0b363f65935812a1158`. The engine figures describe
+saved brs-engine runs. Both engine motion traces use a simulated Roku TV
+OS 16.0 profile. Measure Hosanna separately.
+
+## Grid rectangles · Roku OS 16.0.4
+
+Match resolution, case, state, node and part in order. Per resolution,
+40 cases span 58 states and **859 measurement lines** between boot and
+done. 817 match verbatim. Three more match numerically (`lg_*` child `b`
+translation x −0 vs 0). The same 39 lines differ at both resolutions.
+Count each measurement once across its coordinate spaces.
+
+| Case and differences | Roku in design units | Engine |
+| --- | --- | --- |
+| `mg_2x2` (3), `mg_tracks` (4) | Slots 200×50, or tracks of widths 150/80 and heights 60/90 | Component size 100×100 |
+| `mg_hidden` (3), `mg_scrolled` (8) | Hidden slots retain 100×100. After jumping to 4, item 0 is 300×60 at y −280 and item 3 at −70 | Hidden and missing cells return empty rects. Item 0 is 100×100 at y 104 HD or 116 FHD |
+| Six `ml_*` cases (16) | Populated items and focus slots measure 300×60 | 100×100 |
+| `zr_base` (5) | Both own rects start at (100,100) with scene dimensions. After jumping to [1,2], row 0 and its second cell have y 360. Cell 1_2 has x 0 | Own size 0×0. Row and cell y 396 HD or 414 FHD. Cell 1_2 has x 240 |
+
+**34 differences share one cause.** [The engine][parts] reads the drawn
+component's cached bounds for flat grids. Compute the layout slot even
+offscreen. Test the grid extent separately. Both runs give `mg_2x2` a
+parent rect of (78,78,464,200) HD or (78,78,464,218) FHD including final
+spacing and the [36/54 allowance][extent]. In `zr_base/s1`, both give
+`focusItem` x 240 even though Roku gives `item1_2` x 0.
+
+Use the 120 `rl_*`, 544 `x_*` and 41 `a_chain` agreements as controls.
+
+- Jump to [0,5] in the 600-wide RowList. Floating focus puts the item at
+  x 480 and cell 0_0 at −120. Fixed and fixed-wrap give 0 and −600.
+  After [3,7], row 0 retains its x offset. Missing cell 2_5 gives
+  (0,−120,0,0) in `x_float`. Vertical floating adds 120 to both the
+  focused y and this missing cell's y.
+- Check `a_chain` MarkupGrid item 1. Its sub-rect is (120,0,100,100),
+  local (0,0,100,100), relative to g1 (130,90,50,50) and scene
+  (230,140,50,50). An unrelated ancestor returns the sub-rect.
+
+### Refresh targets
+
+Use `manifest-hd` for HD or `manifest` for FHD with unchanged source,
+components and packaged poster. Require matching boot resolution and
+every line through the named stop. [Scripted waits][waits] exclude
+launch, rendering and logging overhead.
+
+| Last complete measurement | Lines including boot | Minimum wait | Check |
+| --- | ---: | ---: | --- |
+| `mg_2x2/s0/g/focusItem` | 11 | 4.4 s | Five agreeing `mg_base` records and three genuine slot differences |
+| `mg_hidden/s0/g/focusItem` | 26 | 8 s | Visibility and focus-feedback independence |
+| `x_float/s2/g/item5_9` | 264 | 34.4 s | Two jumps, row memory and off-window geometry |
+| `done` | 861 | 71.6 s | All states including ZoomRowList, transforms and LayoutGroup |
+
+Extend the [reviewed refresh path](refresh.md) per variant before capture.
+Keep source, OS, display size, scene size, keys and stop marker with each
+external reference. In [both Edge previews](README.md#replay-in-microsoft-edge),
+report unvisited states and unsupported calls such as `sceneBoundingRect`.
+
+## [Grid focus motion][focus] · HD, Roku OS 16.0
+
+Match numbered steps and grid over 72 actions. **52 of 56** `itemFocused`
+events agree. All four grids reject the third Right at the edge.
+
+| MarkupGrid / PosterGrid steps | Roku | Engine CLI |
+| --- | --- | --- |
+| 26 / 62, two Downs 150 ms apart with wrapping | 10 → 1 | 10 → 13 |
+| 27 / 63, hold Down for 1.2 s | 1 → 13 | 13 → 7 |
+
+The upstream CLI holds a keypress for 300 ms. Recheck the double press
+with explicit releases. Repeat the hold from identical starting positions.
+
+- First floating MarkupGrid Right, timed between `scrollingStatus` edges,
+  takes 356 ms on Roku and 352 ms in the engine. Roku clears old item
+  focus, emits `itemUnfocused`, then direction, lands the column at +337 ms
+  and publishes new focus before scrolling ends.
+- Jumps have no scrolling pulse. Roku sends focus callbacks before the
+  writer logs its return, the engine after. Skipped Down still pulses.
+  Roku sends direction `down` after the falling edge on all four grids,
+  the engine before landing.
+- Step 13 at row 0.48, column 1.55 gives item 2 focusPercent 0.52 on
+  Roku. At row 0.48, column 1.57 the engine gives 0.30 using an
+  [axis product][percent]. Refresh diagonals and interrupted steps at
+  matched progress before generalizing.
+- Check initial row/column callbacks (eight zeros only on Roku), extra
+  engine `itemUnfocused=-1` on entry, `focusRow`/`focusColumn` (arrays vs
+  scalars) and `wrapDividerHeight` (36 vs 24). Capture FHD separately.
+  A full HD trace takes about 158 s.
+
+## [RowList motion rectangles][motion] · Roku OS 16.0.4
+
+The manifest declares FHD. Neither trace confirms scene resolution. All
+11 ordered key prompts yield the same final rectangles. **Six openings
+differ** for cell 0_0.
+
+- Right and Left (3, 4, 9, 10) start at x 490 and 164 respectively on
+  Roku. The engine already reports 164 and 490. Horizontal movement
+  animates even with skip. Focus publishes before the falling edge.
+- Instant Up and Down (8, 11) open at y 0 and −494 on Roku, using new
+  row tops with the previous label band. The engine opens at −530 and 36.
+  Roku publishes `rowItemFocused` twice after scrolling ends, the engine once.
+
+Check each [axis callback][row] at its own progress. For this fixture
+add `36 − 566p` for row p in [0,1], or `−530 − 124(p − 1)` in [1,2],
+to row tops 0, 530, 690 and 1220. Subtract `326 × currFocusColumn` from
+row 0's x positions 490 and 816 during slides. All five rects per callback
+fit within 0.005 design units for 166 Roku callbacks (one initial) and
+200 engine callbacks. Check paint separately. In the 1920×1080 rest JPEG
+the banner at x 500 starts at y 674. Subtract the list's y 144 to get
+530, **36 above** the reported 566.
+
+## [Hero grid][hero] · FHD, Roku OS 16.0
+
+Only Roku has a trace and four frames. Replay the 20 keys against both
+previews and check 21 focus events including entry. Fitting rows preserve
+the [indicator slot][slot]. Down twice from [3,2] reaches [5,2], Up three
+times reaches Drama [2,0], then Down re-enters at [3,0]. Down from [5,3]
+clamps to [6,2]. Capture other focus styles separately.
+
+The JPEGs are 1280×720. Scan row 200 and column 200 for the outermost
+white border pixels (all RGB channels ≥170). Outer bounds start at (102,125).
+Hero → Action, Action → Drama, Drama → Grid and Drama at rest measure
+751×346, 266×321, 266×217 and 266×366 pixels respectively. Remove 8 pixels
+per edge and multiply by 1.5 for approximate FHD item sizes. Compare
+[ring interpolation][slot] at matching row progress and the fixed top edge.
+Only the rest frame shows the [counter][counter]. Refresh at native FHD.
+
+## Implementation boundaries
+
+Keep geometry and navigation in [WebSGCollection][collection] and expose
+rect methods through the [preview bindings][bindings]. [Separate layout
+reads from paint][layout] so queries neither instantiate hidden RowList
+cells nor advance animations. Adapt the [per-axis motion model][axes] to
+one clock, updating visible cells and the incoming row. Compare input
+latency and frame cost during hold, reverse and OK before and after changes.
+
+Check LabelList and TimeGrid navigation separately. The [3930X OS 16.0
+hierarchy][hierarchy] records both under ArrayGrid and ZoomRowList under
+ItemScrollerBase. Keep direct JavaScript and share calculations locally.
+Importing the interpreter or CollectionView would add runtime cost and
+couple preview nodes to a different focus model. Leave production Roku
+unchanged. Adapted code must retain the [MIT notice][license] for Marcelo
+Lv Cabral and Sean Barag. This study uses observations only.
+
+## Reproduce from the catalog
+
+Use Bash or zsh and the [metadata checkout](README.md) as `$reference`.
+These commands read pinned Git objects offline. Inspect the linked device
+JPEGs separately. Leave upstream drivers, captures and apps outside Git.
+
+```bash
+BRS_ENGINE_CHECKOUT="$reference" node --test test/brs-preview/conformance/catalog.node-test.mjs
+arraygrid_trace() {
+  git --no-replace-objects --no-lazy-fetch -C "$reference" cat-file blob \
+    "187104278b5f98eff0e6e0b363f65935812a1158:test/simulator/probes/$1-probe/$2.txt"
+}
+for resolution in hd fhd; do
+  printf '%s\n' "$resolution"
+  paste <(arraygrid_trace grid-rect device-trace-$resolution) \
+        <(arraygrid_trace grid-rect engine-trace-$resolution) |
+    awk -F '\t' '$1 != $2 { split($1,k,"[|]"); delta[k[2]]++ }
+      END { for (name in delta) print name,delta[name] }' | sort
+done
+arraygrid_landings() {
+  arraygrid_trace grid-focus-motion "$1" |
+    awk -F '[|]' '$4=="step" { step=$5 } $4=="lf" && $5~/[.]itemFocused=/ {print step,$5}'
+}
+paste <(arraygrid_landings device-trace-os16.0) <(arraygrid_landings engine-trace) |
+  awk -F '\t' '$1 != $2 { print; differences++ } END {print NR, "landings,", differences, "differences"}'
+for source in device-trace engine-trace; do
+  printf '%s\n' "$source"
+  arraygrid_trace rowlist-motion-rect "$source" |
+    awk -F '[|]' '$3=="await" { move++ } $3=="field" && $4~/^currFocus/ { samples++; next }
+      $3=="field" { split($4,v," "); print move+0,v[1],v[2] } END {print "axis samples",samples}'
+done
+arraygrid_trace rowlist-hero-grid device-trace-os16.0
+```
+
+[upstream]: https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes
+[rect]: https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/grid-rect-probe
+[focus]: https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/grid-focus-motion-probe
+[hero]: https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/rowlist-hero-grid-probe
+[motion]: https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/rowlist-motion-rect-probe
+[waits]: https://github.com/lvcabral/brs-engine/blob/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/grid-rect-probe/source/main.brs#L7-L17
+[hierarchy]: https://github.com/lvcabral/brs-engine/blob/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/group-subtype-hierarchy-probe/device-trace.txt#L7-L14
+[parts]: https://github.com/lvcabral/brs-engine/blob/187104278b5f98eff0e6e0b363f65935812a1158/src/extensions/scenegraph/nodes/ArrayGrid.ts#L1755-L1821
+[extent]: https://github.com/lvcabral/brs-engine/blob/187104278b5f98eff0e6e0b363f65935812a1158/src/extensions/scenegraph/nodes/ArrayGrid.ts#L2639-L2654
+[percent]: https://github.com/lvcabral/brs-engine/blob/187104278b5f98eff0e6e0b363f65935812a1158/src/extensions/scenegraph/nodes/ArrayGrid.ts#L1051-L1086
+[axes]: https://github.com/lvcabral/brs-engine/blob/187104278b5f98eff0e6e0b363f65935812a1158/src/extensions/scenegraph/nodes/ArrayGrid.ts#L825-L980
+[row]: https://github.com/lvcabral/brs-engine/blob/187104278b5f98eff0e6e0b363f65935812a1158/src/extensions/scenegraph/nodes/RowList.ts#L770-L900
+[slot]: https://github.com/lvcabral/brs-engine/blob/187104278b5f98eff0e6e0b363f65935812a1158/src/extensions/scenegraph/nodes/RowList.ts#L1498-L1535
+[counter]: https://github.com/lvcabral/brs-engine/blob/187104278b5f98eff0e6e0b363f65935812a1158/src/extensions/scenegraph/nodes/RowList.ts#L1811-L1822
+[layout]: https://github.com/lvcabral/brs-engine/blob/187104278b5f98eff0e6e0b363f65935812a1158/docs/scenegraph-layout-passes.md
+[license]: https://github.com/lvcabral/brs-engine/blob/187104278b5f98eff0e6e0b363f65935812a1158/LICENSE
+[collection]: ../../../src/hosanna-bridge-targets/web/sg/WebSGCollection.ts
+[bindings]: ../../../src/hosanna-bridge-targets/web/preview/scene.js
