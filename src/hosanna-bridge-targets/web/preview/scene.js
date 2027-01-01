@@ -28,9 +28,8 @@ import { WebSGZoomRowList } from './zoomRowList';
 import { bindZoomRows } from './zoomRows.js';
 import { WebSGTimeGrid, guideDefaults } from './timeGrid';
 import { WebSGButton, WebSGButtonGroup, WebSGChoiceList } from './choices';
-import { WebSGEntry } from './entry';
+import { WebSGEntry, WebPreviewTextEditBox } from './entry';
 import { WebPreviewDialog } from './dialog';
-import { WebSGTextEditBox } from '../sg/WebSGTextEditBox';
 import { rectMethods, layout } from './geometry.js';
 import { aa, ro, type as valueType } from './values.js';
 import { callResult, callType, fieldType } from './valueTypes.js';
@@ -59,7 +58,7 @@ const types = {
   keyboard: WebSGEntry,
   minikeyboard: WebSGEntry,
   pinpad: WebSGEntry,
-  texteditbox: WebSGTextEditBox,
+  texteditbox: WebPreviewTextEditBox,
   dialog: WebPreviewDialog,
   standardmessagedialog: WebPreviewDialog,
   progressdialog: WebPreviewDialog,
@@ -390,10 +389,11 @@ export function sceneGraph(
       if (notify && key === 'itemfocused' && isList) focus.restateList(state);
       if (view instanceof WebSGButton) view.refresh(key);
       if (view instanceof WebSGButtonGroup) view.refresh(key, notify);
+      if (view instanceof WebSGEntry) view.refresh(key);
       if (notify) observers.notifyChange(key, value);
       if (notify && key === 'vertfocusanimationstyle' && view instanceof WebSGChoiceList && view.hasFocus())
         observers.notifyChange('itemfocused', top.itemfocused);
-      if (view instanceof WebSGEntry || view instanceof WebPreviewDialog) view.refresh(key);
+      if (view instanceof WebPreviewDialog || view instanceof WebPreviewTextEditBox) view.refresh(key);
       if (isScene && key === 'dialog') showDialog(value);
       if (view instanceof WebPreviewDialog) {
         if (key === 'close' && value && modal === state) showDialog(undefined);
@@ -404,8 +404,8 @@ export function sceneGraph(
     if (base === 'timer') target.fire = false;
     if (view instanceof WebSGCollection) target.content = undefined;
     if (Object.hasOwn(motionTypes, base)) clock.bind(top, parent?.root ?? state.root, base);
-    if (view instanceof WebSGButton || view instanceof WebSGButtonGroup || view instanceof WebSGEntry) view.bind(top);
     if (view instanceof WebSGButton || view instanceof WebSGButtonGroup) {
+      view.bind(top);
       for (const name of ['minwidth', 'maxwidth']) state.fields.declare({ name, type: 'float' });
     }
     if (view instanceof WebSGButton) state.fields.declare({ name: 'showfocusfootprint', type: 'boolean' });
@@ -428,12 +428,33 @@ export function sceneGraph(
       if (base === 'checklist') state.fields.declare({ name: 'checkedstate', type: 'boolarray' });
       else state.fields.declare({ name: 'checkeditem', type: 'integer' });
     }
-    if (view instanceof WebSGTextEditBox) {
-      view.width = 500;
-      view.height = 60;
-      view.backgroundColor = '#1e112dff';
-      view.div.classList.add('hs-text-edit');
-      view.div.addEventListener('input', () => observers.notifyChange('text', view.text));
+    if (view instanceof WebPreviewTextEditBox) {
+      view.bind(top);
+      for (const name of ['hinttextcolor', 'textcolor']) state.fields.declare({ name, type: 'color' });
+      for (const name of ['active', 'clearondownkey', 'securemode']) state.fields.declare({ name, type: 'boolean' });
+      state.fields.declare({ name: 'hinttext', type: 'string' });
+      for (const name of ['maxtextlength', 'cursorposition']) state.fields.declare({ name, type: 'integer' });
+    }
+    if (view instanceof WebSGEntry) {
+      for (const name of ['keycolor', 'focusedkeycolor']) state.fields.declare({ name, type: 'color' });
+      if (base === 'pinpad') {
+        view.bind(top);
+        state.fields.declare({ name: 'pin', type: 'string' });
+        for (const name of ['focusvisible', 'showpindisplay', 'securemode'])
+          state.fields.declare({ name, type: 'boolean' });
+        for (const name of ['pinlength', 'itemfocused']) state.fields.declare({ name, type: 'integer' });
+      } else {
+        const edit = node('TextEditBox');
+        const child = nodes.get(edit);
+        child.parent = state;
+        Object.defineProperty(target, 'texteditbox', { get: () => edit });
+        state.fields.declare({ name: 'texteditbox', type: 'node' });
+        child.observers.observeField('text', () => {
+          if (top.text !== edit.text) top.text = edit.text;
+        });
+        view.bind(top, child.view);
+        state.fields.declare({ name: 'showtexteditbox', type: 'boolean' });
+      }
     }
     nodes.set(top, state);
     nodes.set(view, state);
@@ -487,7 +508,10 @@ export function sceneGraph(
       if (field === 'width' && view instanceof WebSGButton) continue;
       if (
         (field === 'height' || field === 'width') &&
-        (view instanceof WebSGButtonGroup || view instanceof WebSGChoiceList)
+        (view instanceof WebSGButtonGroup ||
+          view instanceof WebSGChoiceList ||
+          view instanceof WebSGEntry ||
+          view instanceof WebPreviewTextEditBox)
       )
         continue;
       if (!(field in view) || component?.fields.get(field.toLowerCase())?.alias) continue;
@@ -773,7 +797,6 @@ export function sceneGraph(
         event.preventDefault();
         return;
       }
-      if (!modal && focus.current?.view instanceof WebSGTextEditBox && event.key !== 'Escape') return;
       const action = keys[event.key];
       if (!pressed && intercepted.delete(event.key)) {
         event.preventDefault();
@@ -799,7 +822,13 @@ export function sceneGraph(
           if (action === 'OK') {
             if (!(target.view instanceof WebSGChoiceList)) handled = handled && target.panelControl;
           } else if (handled) held.set(event.key, target.view);
-        } else if (pressed) handled = target.view.handleKey?.(action);
+        } else if (pressed) {
+          handled = target.view.handleKey?.(action);
+          // Stock keyboards consume the release of a navigation key only
+          // when it moved focus. OK releases still reach the component.
+          if (handled && target.view instanceof WebSGEntry && action !== 'OK' && action !== 'options')
+            intercepted.add(event.key);
+        }
         if (handled || target.call('onKeyEvent', action, pressed)) {
           event.preventDefault();
           return;

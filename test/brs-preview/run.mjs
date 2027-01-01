@@ -12,6 +12,7 @@ import { checkPackageAssets } from './package-assets.mjs';
 import { checkSprites } from './sprites.mjs';
 import { checkPresentation } from './presentation.mjs';
 import { checkTargets } from './targets.mjs';
+import { checkEntries } from './entry.mjs';
 import { checkChoices } from './choices.mjs';
 import { checkFocus } from './focus.mjs';
 import { checkTasks } from './tasks.mjs';
@@ -363,36 +364,7 @@ try {
     }
   );
 
-  for (const kind of ['Keyboard', 'MiniKeyboard', 'PinPad']) {
-    const pin = kind === 'PinPad';
-    await sceneCheck(
-      kind,
-      `<${kind} id="entry" ${pin ? 'pinLength="2"' : ''} />`,
-      `sub init()
-         entry = m.top.findNode("entry")
-         entry.observeField("${pin ? 'pin' : 'text'}","changed")
-         m.top.setFocus(true)
-       end sub
-       sub changed(e)
-         print "value-" + e.getData()
-       end sub`,
-      async (page, logs) => {
-        const focused = page.locator('.hsk-focused');
-        await focused.waitFor();
-        assert.equal(await focused.evaluate(el => getComputedStyle(el).display), 'flex');
-        const height = await page.getByRole('textbox').evaluate(el => el.clientHeight);
-        for (const key of ['Enter', 'ArrowRight', 'Enter', '*', 'Enter']) await page.keyboard.press(key);
-        const text = await page.getByRole('textbox').textContent();
-        assert.equal(text, pin ? '••' : 'abB');
-        assert.equal(await page.getByRole('textbox').evaluate(el => el.clientHeight), height);
-        assert.deepEqual(
-          logs.filter(v => v.startsWith('value-')),
-          pin ? ['value-1', 'value-12'] : ['value-a', 'value-ab', 'value-abB']
-        );
-      },
-      { initialFocus: 'entry' }
-    );
-  }
+  await checkEntries(sceneCheck);
   await sceneCheck(
     'Dialog',
     '<Keyboard id="keys" />',
@@ -417,16 +389,18 @@ try {
        if m.top.findNode("keys").hasFocus() then print "returned"
      end sub`,
     async (page, logs) => {
-      await page.locator('.hsk-focused').waitFor();
+      await page.locator('#keys [data-focused]').waitFor();
       const dialog = page.getByRole('dialog');
       for (let i = 0; i < 2; i++) {
         await page.keyboard.press('Space');
         await dialog.waitFor();
+        await page.keyboard.press('ArrowRight');
         await page.keyboard.press('Enter');
         assert.equal(await dialog.getByRole('textbox').textContent(), 'a');
         await page.keyboard.press('Escape');
         assert.equal(await dialog.count(), 0);
       }
+      await page.keyboard.press('ArrowRight');
       await page.keyboard.press('Enter');
       assert.equal(await page.getByRole('textbox').textContent(), 'a');
       assert.deepEqual(
@@ -493,7 +467,7 @@ try {
       assert.equal(await progress.count(), 1);
       await page.clock.runFor(150);
       assert.equal(await progress.count(), 0);
-      assert.ok(await page.getByPlaceholder('Find a show').isVisible());
+      assert.ok(await page.locator('[aria-placeholder="Find a show"]').isVisible());
     },
     { controlClock: true }
   );

@@ -523,6 +523,63 @@ largest error in brs-engine was below 0.195 px across 285 readings.
 The original sample logs no animation state. Run `node test/brs-preview/run.mjs` in a bootstrapped
 checkout to check mask sizes, both directions, repeat, pause, resume and stop.
 
+## Stock keyboard and text entry
+
+Use the arrow keys and Enter in the browser. On either stock keyboard, try
+Right, Down, OK, Left, OK, Right, Up, OK. The same keys enter different text.
+
+| Original sample | What to check in the preview | HD bounds | FHD bounds |
+| --- | --- | ---: | ---: |
+| `KeyboardExample` | Start on Shift. Right reaches `a`, Down reaches `h`, and Left reaches Space. The result is `h a`. | 942 × 302 | 1416 × 452 |
+| `MiniKeyboardExample` | Start on `a`. The six columns put `g` to the left of `h`. The result is `hgb`. | 390 × 470 | 584 × 704 |
+| `PinPadExample` | Right and Down move from 1 to 2 to 5. OK fills one of six masked slots. | 272 × 300 | 408 × 450 |
+| `TextEditBoxExample` | The full hint remains visible on a translucent strip with no active caret. | 370 × 48 | 555 × 72 |
+
+The table gives the **default node sizes** from a separate Roku probe.
+The original TextEditBox sets its own width of 780 in HD. Hiding the
+keyboard or PIN display subtracts 48 px in HD and 72 px in FHD.
+The full keyboard wraps horizontally. Its seven letter columns, three numeric
+columns and side actions occupy four rows at 56 px intervals in HD.
+MiniKeyboard stops at the outer edges. Its bottom row contains Clear, Space
+and Backspace. Going down from `0` to Backspace and straight back up
+returns to `0`. PinPad has four rows spaced 55 px apart. In a longer
+synthetic run on all three targets a seventh digit left six dots,
+Backspace left five and Clear emptied the display.
+
+When scripting the keyboards, observe both `text` and
+`textEditBox.cursorPosition`. Inserting a character with OK on Keyboard
+updates the parent text, the child text and then the cursor. MiniKeyboard
+updates the cursor first. In Hosanna `8c956583e2`, a separate probe matched
+the Ultra’s 202 trace lines across launch and 124 key presses, including
+unhandled edges, Shift, deletion, cursor moves and PIN lengths. The HD and FHD
+field probes each matched all 86 lines. Run
+`node test/brs-preview/run.mjs` for focused regressions.
+
+### What still differs
+
+On the [four original packages](./roku-sample-scorecard.md#stock-input-rerun),
+the settled highlight edges in Hosanna were within one scene pixel of
+Roku’s. For example, focus on `h` in Keyboard covered (313, 317),
+82 × 78 in Hosanna and 82 × 77 in the Ultra still. In brs-engine it
+covered (317, 327), 70 × 62. The TextEditBox hint is darker on the
+Ultra than in brs-engine. Font metrics and key artwork still differ in
+Hosanna. The ZIPs log no field callbacks. Their event order remains
+unmeasured.
+
+For MiniKeyboard’s first Right and Down moves, the Ultra showed two
+intermediate frames per move at 15 fps. At 25 fps Hosanna showed three
+and brs-engine jumped to the next key. Align the recordings once on
+the first Right and sample the moving edge at the nearest frames to
+25%, 50% and 75% of each Roku move. The largest differences were **6 px
+in Hosanna** and **17 px in brs-engine**. The visible moves took 133 ms
+on Roku and 160 ms in Hosanna. Irregular HDMI capture intervals prevent
+a timing verdict across all three controls.
+
+To repeat the original journeys, follow the [gallery capture steps](./contribute-scenegraph.md#refresh-the-sample-scorecard)
+for `KeyboardExample`, `MiniKeyboardExample`, `PinPadExample` and
+`TextEditBoxExample`. Use synthetic input and remove any system pairing
+prompts from shared screenshots.
+
 ## Display and scene coordinates
 
 Read `scene.currentDesignResolution` for the
@@ -928,7 +985,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | GridPanel | Partial | Grid keys stay in the panel until the grid yields. Header layout is approximate. |
 | Group | Tested | Nested transforms, opacity and custom XML children. |
 | InfoPane | Missing | No ZIP binding. Additional catalog entry. |
-| Keyboard | Partial | Shared keyboard layout. No device preferences. |
+| Keyboard | Partial | Stock layout, Shift, cursor controls and wrapping. No device preferences. |
 | KeyboardDialog | Partial | Opening, input and dismissal. No arbitrary button layouts. |
 | Label | Tested | Text, system fonts and alignment. |
 | LabelBase | Base | Basic text via Label. |
@@ -938,7 +995,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | MarkupGrid | Partial | Custom items, row and column sizes, jumps, animated keys, early OK and [recycling after page edits](#returning-to-a-replaced-page). |
 | MarkupList | Partial | Custom items, row sizes, animated focus, held keys, jumps and [recycling after page edits](#returning-to-a-replaced-page). |
 | MaskGroup | Partial | Package alpha masks, scaled edges and [animated offsets](#maskgroup-motion). External mask images remain open. |
-| MiniKeyboard | Partial | Shared keyboard layout. No device preferences. |
+| MiniKeyboard | Partial | Six columns and three bottom actions. No device preferences. |
 | MonospaceLabel | Missing | Browser bridge class exists. ZIP binding needed. Additional catalog entry. |
 | MultiStyleLabel | Partial | Inline styles, colors, sizes and packaged fonts. Complex markup and truncation remain open. |
 | Node | Base | Field observers, child moves, cloning and focus links. See [numeric limits](#numeric-types). |
@@ -949,7 +1006,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | ParallelAnimation | Tested | Ordered and simultaneous child timelines. |
 | ParentalControlPinPad | Missing | No ZIP binding. Additional catalog entry. |
 | PinDialog | Partial | Opening, input and dismissal. No arbitrary button layouts. |
-| PinPad | Partial | Digit limit and immediate masking. |
+| PinPad | Partial | Three-column navigation, masked slots, deletion and clear. |
 | Poster | Partial | Local and offline images with load status and [package path lookup](#packaged-posters). No live downloads. |
 | PosterGrid | Partial | Poster and first caption heights, row spacing, jumps and animated arrow navigation. Custom caption metrics remain open. |
 | ProgressBar | Missing | No ZIP binding. Additional catalog entry. |
@@ -990,7 +1047,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | TargetList | Partial | Remote direction keys, focused and unfocused sets and item callbacks. More complex layouts need checks. |
 | TargetSet | Tested | Shared rectangle arrays, focus index and live layout updates. |
 | Task | Partial | Cooperative waits, render callbacks, port delivery and restart. No independent worker thread. |
-| TextEditBox | Partial | Text and hint display. No voice input. |
+| TextEditBox | Partial | Passive hint, text, cursor and secure display. No voice input. |
 | TimeGrid | Partial | Fixed-focus channel wrap, program movement, gaps, time scrolling and selection. Custom channel renderers, alternate focus styles and live schedule updates remain unverified. |
 | Timer | Tested | Repeat, observer notification and stop. |
 | TrickPlayBar | Missing | No ZIP binding. Additional catalog entry. |
