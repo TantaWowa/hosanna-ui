@@ -12,7 +12,7 @@ export type CollectionKind = 'rowlist' | 'labellist' | 'markuplist' | 'markupgri
 export interface CollectionCell {
   view: WebSGGroup;
   progress?(percent: number, rowPercent: number): void;
-  focus(active: boolean, rowActive: boolean): void;
+  focus(active: boolean, rowActive: boolean, focusDistance?: number): void;
 }
 type CellFactory = (width: number, height: number, initialFocus: boolean, recycled?: WebSGGroup) => CollectionCell;
 export interface CollectionRow {
@@ -303,6 +303,15 @@ export class WebSGCollection extends WebSGGroup {
     );
   }
 
+  private get fixedTitles() {
+    return this.standaloneLabelList && this.wrapRows;
+  }
+
+  // The focused item is announced one animation frame after landing.
+  private get listStepMs() {
+    return this.fixedTitles ? 185 : 200;
+  }
+
   private get index() {
     if (this.current < 0) return -1;
     return this.isRowList ? this.current : this.current * this.numColumns + this.columns[this.current];
@@ -388,7 +397,7 @@ export class WebSGCollection extends WebSGGroup {
       to.column += turn * track.count;
       to.left += turn * track.start(track.count);
     }
-    const step = repeat?.duration ?? (this.isList ? 200 : gridStepMs);
+    const step = repeat?.duration ?? (this.isList ? this.listStepMs : gridStepMs);
     const rowMs = !repeat && this.wrapRows && !this.isList ? 315 : step;
     const pace = repeat?.pace ?? 'step';
     const motion = new WebSGGridMotion(from, to, start, rowMs, step, pace, queued);
@@ -399,7 +408,8 @@ export class WebSGCollection extends WebSGGroup {
     if (opening) {
       this.scrollingStatus = true;
       if (this.motion !== motion) return;
-      if (old && typeof old !== 'function') old.focus(false, true);
+      // A fixed title keeps its current face until its first moving frame.
+      if (old && typeof old !== 'function' && !this.fixedTitles) old.focus(false, true);
       if (this.motion !== motion) return;
       if (!this.isRowList || vertical) this.itemUnfocused = this.itemFocused;
       if (this.motion !== motion) return;
@@ -482,7 +492,7 @@ export class WebSGCollection extends WebSGGroup {
     if (motion.landed) this.settle();
     else {
       if (motion.pace !== 'step' && this.frame) {
-        const step = this.isList ? 200 : 315;
+        const step = this.isList ? this.listStepMs : 315;
         this.motion = new WebSGGridMotion(this.frame, motion.to, now, step, step, 'release');
       }
       this.schedule();
@@ -588,7 +598,7 @@ export class WebSGCollection extends WebSGGroup {
     if (this.held?.key === key) return true;
     const next = this.next(key);
     if (!next) return false;
-    this.held = pressed ? new GridHold(key, this.isList, next[2]) : undefined;
+    this.held = pressed ? new GridHold(key, this.isList, next[2], this.fixedTitles) : undefined;
     this.move(next[0], next[1], key);
     return true;
   }
@@ -759,6 +769,8 @@ export class WebSGCollection extends WebSGGroup {
     return false;
   }
 
+  protected paintWrappedTitle?(first: WebSGGroup | undefined, span: number): void;
+
   private showRing({ x, y, width, height }: I2DRectangle) {
     if (!this.drawFocusFeedback || !this.ring || width <= 0 || height <= 0) return;
     const style = this.ring.style;
@@ -790,6 +802,8 @@ export class WebSGCollection extends WebSGGroup {
   paint(entering = false, deferItemFocus = false) {
     const { maxRows, width, tracks, tops, rowOffsets, labelHeight } = this.layout;
     const wrapRows = this.wrapRows;
+    const fixedTitles = this.fixedTitles;
+    let wrappedTitle: WebSGGroup | undefined;
     const wrapColumns = this.isRowList && this.rowFocusAnimationStyle.toLowerCase() === 'fixedfocuswrap';
     const previous = this.displayed;
     const headings = this.headings;
@@ -811,9 +825,12 @@ export class WebSGCollection extends WebSGGroup {
     if (hide && this.ring) this.ring.style.display = 'none';
     if (this.divider) {
       const y = span - scroll - divider / 2;
-      this.divider.hidden = !wrapRows || !divider || !start || y > this.height + divider;
+      const crossing = fixedTitles && fraction > 0;
+      this.divider.hidden =
+        !wrapRows || !divider || (!start && !crossing) || (fixedTitles && y < 0) || y > this.height + divider;
       if (!this.divider.hidden) {
         this.divider.style.top = this.toCssPx(y) + 'px';
+        this.divider.style.zIndex = fixedTitles ? '1' : '';
         this.divider.style.insetInline = this.implicitPanel ? this.toCssPx(24) + 'px' : '';
       }
     }
@@ -878,9 +895,14 @@ export class WebSGCollection extends WebSGGroup {
             : rowWeight * weight(c, focus, track.count);
         cell.progress?.(percent < 0.05 ? 0 : percent, rowWeight);
         if (this.isRowList && rowActive) this.rowCells.add(cell);
-        cell.focus(this.kind === 'labellist' ? percent > 0.5 : active, rowActive);
+        if (fixedTitles && frame && this.isFocused) {
+          const distance = Math.abs(y - frame.ring.y);
+          cell.focus(percent > 0.5, rowActive, distance);
+          if (!offset && fraction && maxRows === this.rows.length) wrappedTitle = cell.view;
+        } else cell.focus(this.kind === 'labellist' ? percent > 0.5 : active, rowActive);
       }
     }
+    this.paintWrappedTitle?.(wrappedTitle, span);
     if (!this.motion && this.customCells) this.windowSize = Math.max(this.windowSize, this.displayed.size);
     for (const heading of headings) if (!this.headings.has(heading)) heading.visible = false;
     for (const [view, cell] of previous) {

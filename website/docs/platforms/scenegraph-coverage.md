@@ -1468,6 +1468,33 @@ of 380 × 52 through all five checkpoints. The reference drew 376 × 44 at
 and [enlarged text](/roku-comparisons?sample=LabelListFocusFontExample&view=video)
 move the yellow title without drawing a bar.
 
+**Moving titles, 2 January 2027.** In three HD runs of the unchanged
+sample, the Ultra showed two gray titles crossing the bar. The outgoing
+title also reappeared in white below the divider. At `ec75047` Hosanna
+switched the whole title between black and white and left the bottom
+empty until landing. At `ff127ee` both preview paths blend by distance
+from the bar. All three [first Down comparisons](./contribute-scenegraph.md#measure-moving-titles)
+showed both clipped titles and the returning text. brs-engine 2.7.4
+showed dark returning text. The five settled highlights kept their
+original positions in every run.
+
+On a separate four-row probe, the Ultra reached row 2 about 1.2 s into
+a held **Down** starting at row 1. Hosanna reached 2.00 and brs-engine
+reached 1.64 at the nearest observed times. After release at 1.3 s,
+the final focus notification for row 3 arrived at 1,397–1,398 ms on
+Roku, 1,412–1,414 ms in Hosanna and 1,505–1,506 ms in brs-engine.
+Hosanna previously took 1,530–1,531 ms. During a quick reversal, both
+Hosanna paths and the Ultra reported the change to **Up**. The pinned
+simulator omitted that direction change.
+
+The Ultra HDMI stream sampled at 15 fps and repeated one intermediate
+position. The callback traces provide the timing above. Across the 15
+settled sample comparisons the focused baseline stayed within 1 px of
+Roku in Hosanna and 4 px in brs-engine. The next title still had about
+18% and 7% more ink respectively. Foreground differences of 6.76–7.77%
+and 12.14–13.05% exceeded the strict 2% limit. This follow-up leaves
+the dated 64-sample results intact.
+
 On 2 January 2027, the JavaScript preview caught up with the
 BrightScript preview for `LabelListExample` centering. At `2e7aced`,
 JavaScript measured the 340 × 192 row area and placed focus at (450, 262).

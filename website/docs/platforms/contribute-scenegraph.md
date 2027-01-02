@@ -950,6 +950,34 @@ in `test/brs-preview/typography.mjs` cover live font edits, truncation,
 visible ink, inactive highlights and callback order. Test ordinary
 JavaScript construction with `WebSGLabelList.test.ts`.
 
+#### Measure moving titles
+
+Repeat the unchanged HD `LabelListExample` three times per target. Use
+the same five checkpoints as above. Starting at the first **Down**,
+send **Down**, **OK** and **Up** at 2.2 s intervals. At 8.8 s press
+**Down** then **Up** 100 ms later. At 11 s hold **Down** for 1.3 s.
+Check the settled text after each move. The bar stays fixed while the
+titles move by 48 px per row and 72 px across the divider.
+
+For a timed comparison align the recordings once at the first motion
+of “Animations”. Keep later timestamps and duplicate frames. For a
+separate spatial comparison take the frame nearest 21 px of upward
+travel on that title’s lower ink edge. Compare the top and bottom
+clips, the divider and the tint of the incoming and outgoing letters.
+Inspect the original Edge frames and HDMI frames. Compression and the
+15 fps HDMI cadence limit precise color and timing comparisons.
+
+The stock sample does not print focus events. In a separate four-row
+control observe `scrollingStatus`, `itemUnfocused`, `itemFocused`,
+`itemSelected`, `vertFocusDirection` and `currFocusRow` with a single
+`roTimespan`. Time the hold from the first scrolling notification and
+compare the row readings nearest 720 ms and 1,200 ms. Check the
+callback order and the final focus after release. Run
+`node test/brs-preview/conformance/ownership.mjs` for a deterministic
+Edge comparison of both preview paths, including the moving ink and
+the reversal. The HD and FHD unit cases also check cleanup when the
+list content changes.
+
 Use `boundingRect()` to center the list in both paths. The browser's DOM
 box omits the focus outsets and wrap divider. `WebSGGridLayout` computes
 the local extent and `WebSGBounds` projects it through parent transforms.

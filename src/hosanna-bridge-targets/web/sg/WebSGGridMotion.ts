@@ -67,12 +67,14 @@ export class GridHold {
   constructor(
     readonly key: string,
     readonly list: boolean,
-    private remaining: number
+    private remaining: number,
+    private readonly fixedTitles = false
   ) {
     // A RowList announces the first landing during the hold only
     // when it can repeat. At an edge it waits for key-up.
     this.blocked = remaining === 0;
-    this.next = performance.now() + (list ? 400 : Number.isFinite(remaining) ? 510 : 530);
+    const pause = list ? (fixedTitles ? 375 : 400) : Number.isFinite(remaining) ? 510 : 530;
+    this.next = performance.now() + pause;
     // The Ultra traverses the remaining N cells in N / 3 seconds.
     // Acceleration and braking each take half a step at half speed
     // on average. The intervening cells share one constant velocity.
@@ -88,7 +90,10 @@ export class GridHold {
     if (this.list || !Number.isFinite(this.remaining)) {
       // The HD list probe crosses the wrap divider in about 280 ms,
       // compared with about 200 ms between ordinary positions.
-      duration = this.list ? 205 + 75 * divider : this.first ? 345 : 315;
+      // A fixed LabelList on the Ultra reaches the second row at
+      // ~575 ms, then takes ~175 ms per row and ~270 ms at the divider.
+      if (this.fixedTitles) duration = (this.first ? 200 : 175) + 95 * divider;
+      else duration = this.list ? 205 + 75 * divider : this.first ? 345 : 315;
       pace = this.blocked ? 'step' : this.first ? { rise: 0.3, fall: 0 } : 'repeat';
     } else {
       const rise = this.first ? gridStepMs / 2 : 0;
