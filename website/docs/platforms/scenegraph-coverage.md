@@ -370,6 +370,34 @@ Another component can import the same file. Inline CDATA blocks remain
 separate, and two different scripts in one component that declare the
 same function still produce a duplicate function error.
 
+## Inherited component initialization
+
+For an ordinary XML child, both the base and derived `init()` see the
+component's defaults. On an Ultra 4850X running Roku OS 16.0.4, the
+child's `id` was empty and `getParent()` returned `invalid`. The child
+could already reach the scene with `getScene()`.
+
+The parent becomes available before the caller's XML attributes run.
+Attribute order matters when a field has an `onChange` handler.
+
+| Child in the caller's XML | What the title callback saw |
+| --- | --- |
+| `<Derived id="a" title="West" visible="false"/>` | ID `a`, visible, zero earlier children |
+| `<Derived title="East" id="b"/>` | Empty ID, visible, one earlier child |
+| `<Base visible="false" id="c" title="Base"/>` | ID `c`, hidden, two earlier children |
+
+The parent is a Group. Its child list includes the new child only after
+those assignments finish. A script setting `title` after `createChild()`
+returns sees the new child in the list. Removing it clears the parent
+while `getScene()` still returns the live scene.
+
+An inherited helper can call a derived override even during base
+initialization. `callFunc` returned `invalid` for both a private helper
+and an unknown function. Alternating calls kept each sibling's counter
+separate, and a replacement started with a fresh counter. The [component
+checks](./contribute-scenegraph.md#check-component-scopes) cover these
+cases separately from renderer-created grid cells.
+
 ## Scene startup
 
 `CreateScene()` returns a handle. Call `screen.show()` before reading the

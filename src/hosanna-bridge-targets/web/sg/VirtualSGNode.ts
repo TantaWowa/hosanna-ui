@@ -155,6 +155,7 @@ export class VirtualSGNode implements IObservableWebSGNode, ISGNNode {
   set id(value: string) {
     if (value !== '') {
       this._id = value;
+      if (this.div) this.div.id = value;
     }
   }
 

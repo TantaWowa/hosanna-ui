@@ -170,15 +170,21 @@ export function focusChain() {
     last = state;
   }
 
+  function attached(node) {
+    while (node.parent) node = node.parent;
+    return node.isScene;
+  }
+
   function mounted(state) {
     const leaf = state.claim;
     if (!leaf || leaf.link !== leaf) return;
     for (let node = state.parent; node && !node.isScene; node = node.parent) node.claim = leaf;
-    if (!leaf.top.content?.getchildcount() || !leaf.top.getscene()) return;
+    // getScene() also resolves for detached nodes on a live screen.
+    if (!leaf.top.content?.getchildcount() || !attached(leaf)) return;
     // A list that focused itself while detached adopts the live chain
     // only once it is mounted with content, after this script turn.
     queueMicrotask(() => {
-      if (leaf.claim === leaf && !leaf.disposed && leaf.top.getscene() && leaf.top.content?.getchildcount()) gain(leaf);
+      if (leaf.claim === leaf && !leaf.disposed && attached(leaf) && leaf.top.content?.getchildcount()) gain(leaf);
     });
   }
 
