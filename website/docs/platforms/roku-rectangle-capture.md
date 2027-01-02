@@ -243,10 +243,9 @@ Hosanna and two in brs-engine.
   has no validated calibration.
 - For four joins the Ultra showed a line with a contrast of 143, 143,
   144 and 148 red levels toward the background. Hosanna measured 144 on
-  each. The other twelve joins were solid on Roku. Hosanna drew a faint
-  47-level line on eight of them. These lines remain visible even though
-  they fall below the control’s 50-level cutoff. brs-engine drew all
-  sixteen joins solid.
+  each. The other twelve joins were solid on Roku. Hosanna `85c66063e3`
+  drew a faint 47-level line on eight of them. See the
+  [follow-up measurement](#touching-opaque-rectangles) below.
 - The original and updated Hosanna Full HD frames were identical across
   the five states. The new chart still differed from Roku at 2,846 pixels
   at rest. Rotations, reflections and scales below two thirds keep the
@@ -265,6 +264,77 @@ In HD the 95th percentile time to update fields and force layout was
 before this change. Across three runs after it, those times ranged from
 0.7 to 2.7 ms and 1.2 to 3.1 ms respectively. The extra work depends
 on how many fills move together. These measurements cover one host.
+
+### Touching opaque rectangles
+
+**Hosanna matched all 16 joins on the Ultra.** The four real lines stayed
+visible. The other twelve pairs looked like a single solid rectangle.
+Two independent CSS clips had let the background show through an edge
+even when the fills covered every display pixel between them.
+
+We repeated `JoinedRectangles` on a 4850X running OS 16.0.4, with a
+1280 × 720 scene and 1920 × 1080 display. Edge 159.0.4402.72 ran Hosanna
+`cf10001b14` and `93f5d35fe5`, plus brs-engine 2.7.4 with brs-scenegraph
+0.7.4. The original ZIP's SHA-256 starts with `d5d8539a80bd2856`.
+No keys or launch arguments were needed.
+
+For each pair we averaged red over 92 pixels along the join and subtracted
+it from the same strip of a single solid fill. We reversed the sign for
+dark ink, so positive numbers mean a shift toward the background. Within
+each row, origin and first extent are even/even, even/odd, odd/even and
+odd/odd, in that order. X measures side-by-side fills and Y measures
+stacked fills.
+
+| Axis and ink | Ultra | Hosanna before | Hosanna JS and BRS after | brs-engine |
+| --- | --- | --- | --- | --- |
+| X light | 0, 0, 0, 143 | 0, 47, 47, 144 | 0, 0, 0, 144 | 0, 0, 0, 0 |
+| Y light | 0, 0, 0, 143 | 0, 47, 47, 144 | 0, 0, 0, 144 | 0, 0, 0, 0 |
+| X dark | 0, 0, 0, 144 | 0, 47, 47, 144 | 0, 0, 0, 144 | 0, 0, 0, 0 |
+| Y dark | 0, 0, 0, 148 | 0, 47, 47, 144 | 0, 0, 0, 144 | 0, 0, 0, 0 |
+| Within ten levels of the Ultra | 16/16 | 8/16 | 16/16 | 12/16 |
+| Full-frame pixels differing by more than 24 | 0 | 940 | 12 | 4,648 |
+
+The original 50-level classification counted all 16 pairs correctly
+in both Hosanna builds. The ten-level comparison exposes the eight
+faint lines that slipped through that check. We kept the raw JPEG and
+PNG measurements and the original scorecard thresholds.
+
+We fixed a second layout and its checks before running it on hardware.
+`BlindJoins` (SHA-256 prefix `ba283aeeb769fca2`) varies the widths,
+axes, contrast and draw order of 24 pairs. Right moves their parent
+by 13 units across and nine down. Up hides one fill and changes the
+color of another. Down restores them and Left returns the parent.
+That gives 120 observations, with two changed pairs checked separately
+while they no longer show matching fills.
+
+| Within ten levels | Hosanna before | Hosanna JS and BRS after | brs-engine |
+| --- | ---: | ---: | ---: |
+| HD | 59/118 | 118/118 | 89/118 |
+| Full HD | 118/118 | 118/118 | 118/118 |
+
+The updated HD readings differed by at most two levels. The two
+Hosanna paths produced identical RGB frames at every checkpoint.
+Both simulators matched Roku’s reported bounds, visibility and focus.
+The Full HD frames stayed identical to the earlier build. A separate
+349-shape chart was unchanged. On the 455-shape chart, raw differences
+above 24 fell from 27,561 to 27,543.
+
+Only consecutive, visible solid fills of the same opaque color share
+an edge. Their full spans must meet on the display grid. A parent can
+clip the pair. A local clip, child artwork, effect, scale or rotation
+keeps each draw independent. The extra controls for different colors,
+partial opacity, fill alpha and an intervening layer kept their earlier
+pixels. Some still differ from Roku. The joined-fill result does not
+establish parity for those cases.
+
+We alternated the two Hosanna builds for three paired HD runs with
+225 JavaScript rectangles, 20 warm-up frames and 180 measured frames
+per case. Both builds kept 226 elements and a 95th percentile frame
+interval of 16.7–16.8 ms. Moving 15 rows of adjoining fills took extra
+work. The median of the three 95th percentile field-update and layout
+times rose from 2.2 to 2.7 ms, with ranges of 2.1–2.4 and 1.0–2.8 ms.
+For separated fills the same measure went from 2.3 to 2.4 ms for parent
+motion and stayed at 3.0 ms for individual motion.
 
 ## Calibrated capture score
 

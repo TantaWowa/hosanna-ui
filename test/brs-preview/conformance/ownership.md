@@ -88,12 +88,26 @@ logical bounds while hidden and compare the returned frames byte for byte.
 The JavaScript side also checks viewport size and switching an Effect
 between parent and child while changing their colors.
 
+The same board includes 16 paired fills. Compare the mean red difference
+between two 92-pixel strips, one at the last row or column before the
+join and one six pixels inside. On a 4850X with OS 16.0.4 the visible
+gap moves from the fourth to the second pair in each row after Right.
+Keep each signed reading within ten levels. The earlier 50-level
+classification missed faint lines. See [the original and blind inputs](../../../website/docs/platforms/roku-rectangle-capture.md#touching-opaque-rectangles).
+
 `WebSGGroup` projects the fields onto the display grid once in scene
 coordinates, then maps the paint box back to local units. Moving a Group
 invalidates only paths marked for this calculation. `WebSGRectangle`
 paints the solid fill behind its real children. Keep paint adjustments
 out of field values, input, bounds and language bindings. A screenshot
 encoder belongs only in the [capture diagnostics](gallery.md).
+
+For an HD join, compare integer display spans after truncating the
+origin and extent separately. Share only the matching edge of consecutive
+opaque fills with equal colors and equal spans on the other axis.
+`VirtualSGNode` reports changes to immediate neighbors during insertion
+and removal. `WebSGRectangle` keeps the unjoined box so an edit to either
+sibling can restore both clips without a layout read or a sibling scan.
 
 When changing opacity, follow `WebSGGroup`’s paint update through
 `WebSGRectangle`, `WebSGPoster` and `WebSGLabel`. Only propagate a changed
