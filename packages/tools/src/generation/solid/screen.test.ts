@@ -166,6 +166,9 @@ describe('opt-in Solid screen generation', () => {
     generate();
     const runtime = readFileSync(join(out, 'runtime/solid/Counter.ts'), 'utf8');
     expect(runtime).toContain('@hs-src/hosanna-solid/hosted-flex-grid');
+    // The hosted adapter calls a generic Component. A required width prop narrows that contract.
+    expect(runtime).toMatch(/render: \(\{ width \}\) =>/);
+    expect(runtime).toContain('hsInvoke<number>(width, [])');
     expect(runtime).toContain('hsView("Tween"');
     expect(runtime).toContain('"play"');
     expect(runtime).toContain('createFlexGrid(config)');

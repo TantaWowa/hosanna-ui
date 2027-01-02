@@ -117,11 +117,11 @@ const sceneGraphTypes = (extensions: SolidExtensions): ts.TransformerFactory<ts.
 };
 
 function valueOffset(node: ts.Node) {
-  if (ts.isParameter(node) || ts.isPropertyAccessExpression(node)) return node.name.getStart();
+  if (ts.isParameter(node) || ts.isVariableDeclaration(node) || ts.isPropertyAccessExpression(node)) return node.name.getStart();
   return ts.isNonNullExpression(node.parent) ? node.parent.end : node.end;
 }
 
-function screenValues(program: ts.Program, source: ts.SourceFile, mappings: string, indexed?: Set<number>) {
+export function solidValues(program: ts.Program, source: ts.SourceFile, mappings: string, indexed?: Set<number>) {
   const original = program.getSourceFile(source.fileName);
   if (!original) return;
   const checker = program.getTypeChecker();
@@ -131,7 +131,7 @@ function screenValues(program: ts.Program, source: ts.SourceFile, mappings: stri
   const methods = new Set<ts.Symbol>();
   const spreads = new Set<ts.Symbol>();
   function collect(node: ts.Node) {
-    if (ts.isParameter(node) || ts.isPropertyAccessExpression(node) || ts.isCallExpression(node)) {
+    if (ts.isParameter(node) || ts.isVariableDeclaration(node) || ts.isPropertyAccessExpression(node) || ts.isCallExpression(node)) {
       nodes.set(valueOffset(node), node);
     }
     if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression)) {
@@ -139,6 +139,15 @@ function screenValues(program: ts.Program, source: ts.SourceFile, mappings: stri
       if (member) {
         fields.add(member);
         if (ts.isPropertyAccessExpression(node) && indexed?.has(node.name.end)) methods.add(member);
+      }
+    }
+    if (ts.isParameter(node) && ts.isObjectBindingPattern(node.name)) {
+      const type = checker.getTypeAtLocation(node);
+      for (const element of node.name.elements) {
+        const name = element.propertyName ?? element.name;
+        if (!ts.isIdentifier(name) && !ts.isStringLiteral(name)) continue;
+        const member = type.getProperty(name.text);
+        if (member) fields.add(member);
       }
     }
     if (ts.isJsxSpreadAttribute(node) && ts.isIdentifier(node.expression)) {
@@ -156,9 +165,11 @@ function screenValues(program: ts.Program, source: ts.SourceFile, mappings: stri
 
   const f = ts.factory;
   const nullable = ts.TypeFlags.Null | ts.TypeFlags.Undefined;
-  const simple = ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never | ts.TypeFlags.Void | ts.TypeFlags.NonPrimitive | nullable;
+  const simple = ts.TypeFlags.Unknown | ts.TypeFlags.Never | ts.TypeFlags.Void | ts.TypeFlags.NonPrimitive | nullable;
   function valueType(type: ts.Type, location: ts.Node, seen = new Set<ts.Type>()): ts.TypeNode | undefined {
     if (seen.has(type) || type.flags & ts.TypeFlags.TypeParameter) return;
+    // Unresolved aliases can have the Any flag and still print the erased name.
+    if (type.flags & ts.TypeFlags.Any) return f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword);
     if (type.flags & simple) return checker.typeToTypeNode(type, location, undefined);
     const value = checker.getNonNullableType(type);
     if (type.isUnion() && type !== value) {
@@ -169,7 +180,7 @@ function screenValues(program: ts.Program, source: ts.SourceFile, mappings: stri
     if (checker.isTypeAssignableTo(value, checker.getNumberType())) return f.createKeywordTypeNode(ts.SyntaxKind.NumberKeyword);
     if (checker.isTypeAssignableTo(value, checker.getStringType())) return f.createKeywordTypeNode(ts.SyntaxKind.StringKeyword);
     if (checker.isTypeAssignableTo(value, checker.getBooleanType())) return f.createKeywordTypeNode(ts.SyntaxKind.BooleanKeyword);
-    if (!(value.flags & ts.TypeFlags.Object)) return;
+    if (!(value.flags & (ts.TypeFlags.Object | ts.TypeFlags.Intersection))) return;
     const visited = new Set(seen).add(value);
     if (value.getCallSignatures().length) return callableType(value, location, visited);
     if (checker.isTupleType(value)) return tupleType(value as ts.TupleTypeReference, location, visited);
@@ -338,5 +349,5 @@ export function screenDeclarations(entry: string, extensions: SolidExtensions = 
     declarations.set(name, text);
   }, undefined, true, { afterDeclarations: [sceneGraphTypes(extensions)] });
   return { declarations, extensionMembers, values: (source: ts.SourceFile, mappings?: string) =>
-    mappings ? screenValues(program, source, mappings, extensionMembers.get(path.normalize(source.fileName))) : undefined };
+    mappings ? solidValues(program, source, mappings, extensionMembers.get(path.normalize(source.fileName))) : undefined };
 }
