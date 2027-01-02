@@ -4,8 +4,6 @@ import { ISGNVideo, VideoControl, VideoErrorCode, VideoState, VideoCodec, ISGNCo
 import type {
   ISGNBifDisplay,
   ISGNGroup,
-  ISGNProgressBar,
-  ISGNTrickPlayBar,
   IVideoAudioSelectionPreferences,
   IVideoCaptionRenderArea,
   IVideoCdnSwitch,
@@ -15,7 +13,7 @@ import type {
   IVideoSubtitleSelectionPreferences,
   IVideoTimedMetaData2,
 } from '../../common/sg-api';
-import { WebSGGroup } from './WebSGGroup';
+import { WebSGVideoSurface } from './WebSGVideoSurface';
 import { sgField } from '@hs-src/hosanna-bridge-lib/decorators';
 import { ThumbnailTiles } from '@hs-src/hosanna-ui/lib/video/ThumbnailManager';
 import { normalizePkgUri } from '@hs-src/hosanna-ui/lib/image-utils';
@@ -43,7 +41,7 @@ const LIVE_EDGE_LATENCY_SECONDS = 30;
 export const DEFAULT_WEB_PLAYLIST_SLOT_COUNT = 3;
 type ActiveVideoSlot = InstanceType<typeof PlatformVideoSlot> & PlaylistVideoSlot & { video?: HTMLVideoElement };
 
-export class WebSGVideo extends WebSGGroup implements ISGNVideo, WebVideoCastSourceProvider {
+export class WebSGVideo extends WebSGVideoSurface implements ISGNVideo, WebVideoCastSourceProvider {
 
   // Roku compatibility declarations. These fields provide observable storage;
   // the browser does not yet implement their native playback/UI behavior or
@@ -53,7 +51,6 @@ export class WebSGVideo extends WebSGGroup implements ISGNVideo, WebVideoCastSou
   @sgField audioSelectionPreferences?: IVideoAudioSelectionPreferences;
   @sgField positionInfo?: IVideoPositionInfo;
   @sgField clipId = 0;
-  @sgField autoplayAfterSeek = true;
   @sgField timedMetaData?: { [key: string]: any };
   @sgField timedMetaData2?: IVideoTimedMetaData2;
   @sgField timedMetaDataSelectionKeys: string[] = [];
@@ -69,10 +66,7 @@ export class WebSGVideo extends WebSGGroup implements ISGNVideo, WebVideoCastSou
   @sgField enableThumbnailTilesDuringLive = false;
   @sgField trickPlayBackgroundOverlay = '';
   @sgField bifDisplay?: ISGNBifDisplay;
-  @sgField trickPlayBar?: ISGNTrickPlayBar;
-  @sgField bufferingBar?: ISGNProgressBar;
   @sgField bufferingTextColor: IColor = 0;
-  @sgField retrievingBar?: ISGNProgressBar;
   @sgField retrievingTextColor: IColor = 0;
   @sgField pivotNode?: ISGNGroup;
   @sgField captionRenderArea?: IVideoCaptionRenderArea;
@@ -86,15 +80,11 @@ export class WebSGVideo extends WebSGGroup implements ISGNVideo, WebVideoCastSou
   @sgField disableScreenSaver = false;
   @sgField contentBlocked = false;
 
-  @sgField content?: ISGNContentNode;
   @sgField contentIndex?: number;
   @sgField contentIsPlaylist = false;
   @sgField decoderStats?: any;
   @sgField enableDecoderStats = false;
-  @sgField errorCode?: VideoErrorCode = VideoErrorCode.NoError;
   @sgField errorInfo?: any;
-  @sgField errorMsg?: string;
-  @sgField errorStr?: string;
   @sgField licenseStatus?: any;
   @sgField nextContentIndex?: number;
   @sgField playbackActionButtonFocused?: number;
@@ -107,35 +97,33 @@ export class WebSGVideo extends WebSGGroup implements ISGNVideo, WebVideoCastSou
   @sgField playbackActionButtonUnfocusedTextFont?: ISGROFont;
   @sgField playStartInfo?: any;
   @sgField isLive = false;
-  @sgField state: VideoState = VideoState.Stopped;
+  @sgField override state: VideoState = VideoState.Stopped;
   @sgField
-  get loop(): boolean {
+  override get loop(): boolean {
     return this._loop;
   }
-  set loop(value: boolean) {
-    this._loop = !!value;
+  override set loop(value: boolean) {
+    super.loop = value;
     if (this.videoElement) this.videoElement.loop = this._loop;
     this.applyPlaylistOptionsToAllSlots();
   }
-  @sgField duration?: number; // specified in seconds
-  @sgField position?: number; //chose number in seconds. Roku doc says: Time of the current position in the stream. Either UTC time or elapsed since start of stream depending on content type.
   @sgField bufferingStatus?: any;
   @sgField streamingSegment?: any;
   @sgField downloadedSegment?: any;
   @sgField videoFormat?: VideoCodec;
   @sgField
-  get mute(): boolean {
+  override get mute(): boolean {
     return this._mute;
   }
-  set mute(value: boolean) {
-    this._mute = !!value;
+  override set mute(value: boolean) {
+    super.mute = value;
     if (this.videoElement) this.videoElement.muted = this._mute;
     this.applyCaptionVisibilityToVideoElement();
     this.applyPlaylistOptionsToAllSlots();
     this.updateSidecarCaption();
   }
-  @sgField width = 1920;
-  @sgField height = 1080;
+  @sgField override width = 1920;
+  @sgField override height = 1080;
   @sgField thumbnailTiles?: ThumbnailTiles = {};
 
   @sgField
@@ -203,9 +191,9 @@ export class WebSGVideo extends WebSGGroup implements ISGNVideo, WebVideoCastSou
   }
   @sgField captionStyle: any = {}; // TODO: need more info on this type
   @sgField currentSidecarCaptionText = '';
-  @sgField enableUI = false;
-  @sgField enableTrickPlay = false;
-  @sgField notificationInterval = 0;
+  @sgField override enableUI = false;
+  @sgField override enableTrickPlay = false;
+  @sgField override notificationInterval = 0;
   @sgField seekMode = 'accurate';
   @sgField
   get drmHttpAgent(): ISGIHttpAgent | undefined {
@@ -221,7 +209,11 @@ export class WebSGVideo extends WebSGGroup implements ISGNVideo, WebVideoCastSou
 
   // Watch for changes to the control property
   @sgField
-  set control(value: VideoControl) {
+  override set control(value: VideoControl) {
+    if (this.packagePlayback) {
+      super.control = value;
+      return;
+    }
     if (this._control !== value) {
       this._control = value;
       this.handleControlChange();
@@ -232,7 +224,11 @@ export class WebSGVideo extends WebSGGroup implements ISGNVideo, WebVideoCastSou
 
   // seek will allow seeking to a specific position in the video. The value is the number seconds from the beginning of the stream, specified as a double
   @sgField
-  set seek(value: number | undefined) {
+  override set seek(value: number | undefined) {
+    if (this.packagePlayback) {
+      super.seek = value;
+      return;
+    }
     this._seek = value;
     if (this.isPlaylistContent() && value !== undefined) {
       this.activePlaylistSlot?.seek(value);
@@ -247,7 +243,7 @@ export class WebSGVideo extends WebSGGroup implements ISGNVideo, WebVideoCastSou
     }
   }
 
-  get seek(): number | undefined {
+  override get seek(): number | undefined {
     return this._seek;
   }
 
@@ -260,10 +256,6 @@ export class WebSGVideo extends WebSGGroup implements ISGNVideo, WebVideoCastSou
     3: VideoErrorCode.MediaError,   // MEDIA_ERR_DECODE
     4: VideoErrorCode.MediaError,   // MEDIA_ERR_SRC_NOT_SUPPORTED
   };
-  private _control: VideoControl = VideoControl.None;
-  private _seek?: number;
-  private _loop = false;
-  private _mute = false;
   private _suppressCaptions = false;
   private _drmHttpAgent?: ISGIHttpAgent;
   private _globalCaptionMode: VideoCaptionMode = VideoCaptionMode.Off;
@@ -353,8 +345,11 @@ export class WebSGVideo extends WebSGGroup implements ISGNVideo, WebVideoCastSou
   /** Index of the text track that was showing when we last hid captions; used to restore visibility from the video element only. */
   private lastShowingTextTrackIndex = -1;
 
-  override get _subType(): string {
-    return 'Video';
+  // An ordinary app player keeps its existing slot, captions and casting
+  // pipeline. A direct SG player with a single packaged MP4 shares the
+  // lightweight file player with the ZIP host.
+  private get packagePlayback() {
+    return !this.boundView && !this.contentIsPlaylist && /^pkg:\/[^/\\].*\.mp4$/i.test(this.content?.url ?? '');
   }
 
   override unmount(): void {
@@ -383,7 +378,9 @@ export class WebSGVideo extends WebSGGroup implements ISGNVideo, WebVideoCastSou
 
   constructor() {
     super();
-    console.info('created video component');
+    this.position = this.duration = undefined;
+    this.errorMsg = this.errorStr = undefined;
+    this.readPackage = normalizePkgUri;
   }
 
   override render(): void {
@@ -391,6 +388,17 @@ export class WebSGVideo extends WebSGGroup implements ISGNVideo, WebVideoCastSou
       this.mount();
     }
     super.render();
+    if (this.packagePlayback) {
+      if (this.videoElement || this.playlistSlots.length) {
+        this.sourceLifecycleGeneration++;
+        this.reconfigureInProgress = this.pendingSourceReconfigure = false;
+        this.detachSingleVideoElementForPlaylist();
+        void this.destroyPlaylistSlots();
+        this.destroyCastController();
+        this.currentContentUri = undefined;
+      }
+      return;
+    }
     this.ensureSidecarCaptions();
 
     if (this.isPlaylistContent()) {
@@ -993,7 +1001,7 @@ export class WebSGVideo extends WebSGGroup implements ISGNVideo, WebVideoCastSou
     return this.videoElement.style;
   }
 
-  get control(): VideoControl {
+  override get control(): VideoControl {
     return this._control;
   }
 

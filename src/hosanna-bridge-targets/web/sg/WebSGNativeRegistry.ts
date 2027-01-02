@@ -19,6 +19,7 @@ import { WebSGRowList } from './WebSGRowList';
 import { WebSGTargetGroup, WebSGTargetList } from './WebSGTargetGroup';
 import { WebSGTargetSet } from './WebSGTargetSet';
 import { WebSGTask } from './WebSGTask';
+import { WebSGProgressBar, WebSGTrickPlayBar } from './WebSGTransportBars';
 import { WebSGTimer } from './WebSGTimer';
 import { WebSGZoomRowList } from './WebSGZoomRowList';
 
@@ -42,6 +43,8 @@ const shared = {
   WebSGVoiceEntry,
   WebSGTask,
   WebSGTimer,
+  WebSGProgressBar,
+  WebSGTrickPlayBar,
   WebSGLayoutGroup,
   WebSGMaskGroup,
   WebSGRectangle,

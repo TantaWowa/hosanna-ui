@@ -85,6 +85,7 @@ test('replay all 72 HD constructors in both Edge previews', { skip: !modules, ti
   const inputs = new Set([
     'DynamicCustomKeyboard', 'DynamicKeyboard', 'DynamicKeyGrid', 'DynamicMiniKeyboard',
     'DynamicPinPad', 'ParentalControlPinPad', 'VoiceTextEditBox',
+    'Video', 'TrickPlayBar', 'ProgressBar',
   ]);
   const baseOnly = new Set(
     `MonospaceLabel StandardDialog StandardKeyboardDialog StandardPinPadDialog

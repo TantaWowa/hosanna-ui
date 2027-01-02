@@ -336,6 +336,9 @@ await withBridgePair(channel(), async ({ build, browser, jsServer, channelServer
       'DynamicPinPad',
       'ParentalControlPinPad',
       'VoiceTextEditBox',
+      'Video',
+      'TrickPlayBar',
+      'ProgressBar',
     ]) {
       assert.equal(result.nodes.get(name), name);
       assert.ok(!result.base.has(name), name);
