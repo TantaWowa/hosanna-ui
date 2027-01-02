@@ -19,8 +19,9 @@ unchanged.
 
 ## What survives in a still
 
-At a chart time of **17,706 ms**, the native JPEG and HDMI frame show
-the same marker position. The JPEG preserved individual black and white
+At a chart time of **17,706 ms**, the
+[native JPEG and HDMI frame](https://github.com/user-attachments/assets/336de661-1d74-4afb-bd7b-731f1d8bc52c)
+show the same marker position. The JPEG preserved individual black and white
 lines one scene pixel wide. In the recording those lines merged into
 gray. A gray patch with RGB channels of 128 appeared as 128 in the JPEG
 and 145 in the recording.
@@ -77,10 +78,11 @@ chart clock advanced **6.52 to 11.57 times per second** of recorded time.
 | 3 | 362 | 158 | 204 | 6.52 | 2,867 ms |
 
 Trial 1 included five screenshot requests during the recording. Trials
-2 and 3 took screenshots before and after recording. In trial 3 the
-same reading occupied 43 frames. Across the full clip, 24.067 seconds
-passed between the first and last video frames while the chart clock
-advanced only 18.368 seconds.
+2 and 3 took screenshots before and after recording. In the
+[trial 3 excerpt](https://github.com/user-attachments/assets/416bca38-c380-40de-903e-0f622ff00e50),
+the same reading occupied 43 frames from 3.47 to 6.33 seconds. Across
+the full trial, 24.067 seconds passed between the first and last video
+frames while the chart clock advanced only 18.368 seconds.
 
 | Trial | 95th percentile positive clock step | Largest clock step |
 | --- | ---: | ---: |
@@ -119,14 +121,15 @@ are rounded from the USB frame intervals.
 AVFoundation listed the same 11 sizes with `420v` and `yuvs` pixel
 formats. The selected format was 1280 × 720 `420v`. Device Deck’s camera
 helper uses a 720p preset, discards late frames and emits sRGB JPEGs
-at quality 0.85, leaving at least 1/15 second between emissions. We measured the authorized
-recording path. A separate camera process lacked authorization, so the
-sustained rate of a direct 1080p60 Motion JPEG stream remains unmeasured.
+at quality 0.85, leaving at least 1/15 second between emissions. We
+measured the authorized recording path. A separate camera process lacked
+authorization, so the sustained rate of a direct 1080p60 Motion JPEG
+stream remains unmeasured.
 
 ## Reproduce the measurements
 
 The January 2027 trials used the same offline chart on the Ultra and
-in Edge 159.0.4402.72. Hosanna `2e7aced26d` and brs-engine 2.7.4 with
+in Edge 159.0.4402.72. Hosanna `5a4c187089` and brs-engine 2.7.4 with
 brs-scenegraph 0.7.4 each matched all 36 patch centers at two checkpoints
 and advanced the clock. The chart is a control outside the gallery.
 
