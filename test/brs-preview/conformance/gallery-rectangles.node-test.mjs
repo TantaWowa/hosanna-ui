@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import sharp from 'sharp';
 import { compareStill, decodeStill } from './gallery-pixels.mjs';
-import { defects, diagnose, differences, inspect, tableDigest } from './gallery-rectangles.mjs';
+import { tableDigest } from './gallery-calibration.mjs';
+import { defects, diagnose, differences, inspect } from './gallery-rectangles.mjs';
 import { scoreGallery } from './gallery-score.mjs';
 
 const width = 1280,

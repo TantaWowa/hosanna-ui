@@ -10,6 +10,7 @@ import { gallery, isBlankFrame, tolerances } from './gallery.mjs';
 import { digest, dimensions } from './gallery-capture.mjs';
 import { compareStill, decodeStill, pixelDelta } from './gallery-pixels.mjs';
 import { cases, directory, readCapture } from './gallery-replay.mjs';
+import { encodeCapture, encoding, tableDigest } from './gallery-calibration.mjs';
 import { validateRun } from './gallery-score.mjs';
 
 const ids = ['ZORectanglesExample', 'PCRectanglesInheritExample'];
@@ -20,29 +21,7 @@ const colors = [
   [16, 235, 16],
   [16, 16, 235],
 ];
-const encoding = { quality: 75, chromaSubsampling: '4:2:0' };
-
-async function encode(rgb) {
-  return sharp(rgb, { raw: { width, height, channels: 3 } })
-    .jpeg(encoding)
-    .toBuffer();
-}
-
-// Compare the actual quantization segments up to the first scan. A match
-// says nothing about the encoder implementation or its quality dial.
-export function tableDigest(jpeg) {
-  assert.equal(jpeg.readUInt16BE(0), 0xffd8);
-  const tables = [];
-  for (let i = 2; i + 4 <= jpeg.length;) {
-    const marker = jpeg.readUInt16BE(i);
-    if (marker === 0xffda && tables.length) return digest(Buffer.concat(tables));
-    const length = jpeg.readUInt16BE(i + 2);
-    assert.ok(length >= 2 && i + 2 + length <= jpeg.length, 'Invalid JPEG segment');
-    if (marker === 0xffdb) tables.push(jpeg.subarray(i + 4, i + 2 + length));
-    i += 2 + length;
-  }
-  throw Error('Missing JPEG tables or scan');
-}
+const encode = rgb => encodeCapture(rgb, width, height);
 
 // Distance to finite perimeter segments, including edges inside another
 // mask. Count each changed pixel once per original foreground region.
