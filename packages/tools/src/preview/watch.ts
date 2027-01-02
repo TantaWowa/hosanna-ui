@@ -21,6 +21,7 @@ const functions = new Map([
   ['right', [2]],
   ['mid', [2, 3]],
   ['len', [1]],
+  ['instr', [3]],
   ['lcase', [1]],
   ['ucase', [1]],
   ['abs', [1]],

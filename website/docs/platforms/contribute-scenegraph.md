@@ -713,6 +713,17 @@ with and without debugging. JavaScript inputs still go through the
 ordinary JavaScript preview. Keep the comparison and type rules in the
 BrightScript bindings. A virtual node supplies the field value and type.
 
+Check bare calls separately from reads of the same name. On the Ultra
+4850X running OS 16.0.4, `len = Len("North")` stores 5 and the next
+`Len("mm")` returns 2. With a local function named `len` that returns
+85, `Len("abc")` returns 3. Calling an alias, `(len)("abc")` or
+`len?("abc")` returns 85. A method such as `record.len("abc")` still
+uses its own receiver. In Edge, Hosanna matched all five printed values
+of the LocalFunction probe. With brs-engine 2.7.4 and brs-scenegraph
+0.7.4 the second length call failed and a local function returned 21
+where the device returned 4. These checks cover the supported built-ins.
+They do not establish availability of every optional Roku library.
+
 For a Watch check, pause in the original script after the test setup.
 Use the same selected frame for the expression, `Type(value)` and
 `Type(value, 3)`. Keep the error outcome separate from a returned

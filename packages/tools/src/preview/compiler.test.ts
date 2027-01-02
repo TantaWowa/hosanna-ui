@@ -42,6 +42,55 @@ describe('direct BrightScript generation', () => {
     const { main: second } = bind(testRuntime());
     expect(second({}).next().value[2]).toBe(1);
   });
+  it('selects a built-in only for a bare call, keeping local and script function values intact', () => {
+    const code = compile(`function Main(len)
+      alias = len
+      helper = function(s)
+        return 63
+      end function
+      return [LeN("abc"), alias("abc"), (len)("abc"), helper("abc"), fromScript()]
+    end function
+    function helper(s)
+      return 72
+    end function
+    function fromScript()
+      return len("abcd")
+    end function
+    function len(s)
+      return 95
+    end function`);
+    const { main } = new Function('"use strict"; ' + code)()({
+      len: (s: string) => s.length,
+      *result(value) {
+        if (value?.next) return yield* value;
+        return value;
+      },
+    });
+    // Ultra 4850X, OS 16.0.4. Grouping the callee explicitly reads the local.
+    expect(main(() => 85).next().value).toEqual([3, 85, 85, 63, 4]);
+  });
+  it('keeps optional library names as local calls or imported script functions', () => {
+    const compiler = new PreviewCompiler();
+    const binding = compiler.bind([
+      {
+        path: 'source/Main.brs',
+        source: `function Main(HexToInteger)
+          return [HexToInteger("f"), imported()]
+        end function
+        function imported()
+          return HexToInteger("f")
+        end function`,
+      },
+      { path: 'source/Library.brs', source: 'function HexToInteger(text)\n return 15\nend function' },
+    ]);
+    const { main } = new Function('"use strict"; ' + compiler.code + '\nreturn ' + binding.code)()({
+      *result(value) {
+        if (value?.next) return yield* value;
+        return value;
+      },
+    });
+    expect(main(() => 95).next().value).toEqual([95, 15]);
+  });
   it('keeps the BrightScript receiver separate from a local named self', () => {
     const code = compile('function Main()\n  self = 12\n  return [m.total, self]\nend function');
     const { main } = new Function('"use strict"; ' + code)()({ global: { total: 30 } });
