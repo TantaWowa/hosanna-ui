@@ -277,9 +277,10 @@ export async function checkGrids(sceneCheck) {
       }
       await page.locator('#posters').waitFor();
       await outline(123);
+      // Start on a Playwright frame so each 80 ms checkpoint includes five full frames.
+      await page.clock.runFor(await page.evaluate(() => 16 - (performance.now() % 16)));
       await page.keyboard.press('ArrowRight');
       await page.clock.runFor(80);
-      // The key and animation clock can differ by 1 ms.
       await outline(422, 4);
       await page.clock.runFor(80);
       await outline(580, 2);
