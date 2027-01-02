@@ -10,6 +10,7 @@ import { makeControl } from './gallery-controls.mjs';
 import { captureDevice } from './gallery-device.mjs';
 import { engineVersion, externalDirectory, sceneGraphVersion } from './probes.mjs';
 
+export const launchTimingVersion = 1;
 const targets = ['device', 'hosanna', 'engine'];
 export const directory = ({ id, resolution, variant, target }) => [id, resolution, variant, target].join('-');
 const manifest = 'run.json';
@@ -56,6 +57,8 @@ export function readCapture(root, item) {
     assert.deepEqual(run[key], item[key], 'Stale replay ' + key);
   }
   assert.equal(run.firstCheckpointMs, catalog.firstCheckpointMs, 'Stale checkpoint time');
+  if (run.launchTimingVersion !== undefined)
+    assert.equal(run.launchTimingVersion, launchTimingVersion, 'Unknown launch timing version');
   assert.deepEqual(run.launch, catalog.launch, 'Stale launch arguments');
   if (run.motionFailure) {
     assert.ok(
@@ -131,6 +134,7 @@ export async function capture(paths, item, driver) {
       head: paths.head,
       capturedAt: new Date().toISOString(),
       firstCheckpointMs: paths.firstCheckpointMs,
+      launchTimingVersion,
       launch: paths.launch,
       commands: [],
       frames: [],

@@ -15,6 +15,7 @@ import {
   combine,
   compareEvents,
   scoreGallery,
+  scoreMeasurements,
   summarize,
   validateRun,
 } from './gallery-score.mjs';
@@ -349,4 +350,118 @@ test('perceptual replays preserve the complete strict and calibrated reports, ev
   assert.equal(rejected.invalid, true);
   assert.equal(rejected.perceptual.pixels, 'unmeasured');
   assert.equal(rejected.perceptual.combined, 'unmeasured');
+});
+
+function launchRun(row, originMs, firstMessageMs) {
+  return {
+    firstCheckpointMs: 4950,
+    originMs,
+    events: [{ line: 'in showChannelSGScreen', ms: firstMessageMs }],
+    frames: row.checkpoints.map(point => ({ requested: originMs + point.atMs })),
+    commands: row.checkpoints.filter(c => c.type === 'press').map(c => ({ sent: originMs + c.pressAtMs })),
+  };
+}
+
+test('a late HDMI origin cannot convert a free-running comparison into a win or loss', () => {
+  const poster = gallery.find(r => r.id === 'PosterAnimation');
+  const device = { ...launchRun(poster, 5942, 1050), recordRequestedMs: 1506, recordReadyMs: 5942 };
+  const simulator = launchRun(poster, 4950, 58);
+  // Both schedules have zero local skew. Preserve the observed duration error.
+  const raw = {
+    frames: [{ regions: [{ over: true }], whole: { total: 100, changed: 50 } }],
+    motion: { device: { periodMs: 10067 }, simulator: { periodMs: 5200 } },
+  };
+  const before = structuredClone([device, simulator, raw]);
+  const legacy = scoreMeasurements(poster, device, simulator, raw);
+  assert.equal(legacy.launchTiming, undefined);
+  assert.equal(legacy.checks.timing.status, 'mismatch');
+  assert.ok(legacy.binding);
+  for (const result of [
+    scoreMeasurements(poster, device, simulator, raw, true),
+    scoreMeasurements(poster, { ...device, launchTimingVersion: 1 }, simulator, raw),
+    scoreMeasurements(poster, device, { ...simulator, launchTimingVersion: 1 }, raw),
+  ]) {
+    assert.equal(result.launchTiming.status, 'unmeasured');
+    assert.equal(result.launchTiming.maxRequestDeltaMs, 992);
+    assert.equal(result.launchTiming.device.firstMessageMs, 1050);
+    assert.equal(result.launchTiming.simulator.firstMessageMs, 58);
+    assert.equal(result.launchTiming.device.recordReadyMs, 5942);
+    assert.equal(result.launchTiming.device.requestsMs.at(-1), 19142);
+    assert.equal(result.binding, undefined);
+    for (const name of Object.keys(poster.checks)) assert.equal(result.checks[name].status, 'unmeasured');
+    assert.equal(summarize(result.checks).combined, 'unmeasured');
+  }
+  assert.deepEqual([device, simulator, raw], before);
+  const onTime = scoreMeasurements(poster, launchRun(poster, 4950, 1052), simulator, raw, true);
+  assert.equal(onTime.launchTiming.status, 'matched');
+  assert.equal(onTime.checks.timing.status, 'mismatch');
+  assert.ok(onTime.binding);
+  // Equal but late origins still miss the original launch schedule.
+  for (const [delay, status] of [
+    [134, 'matched'],
+    [135, 'unmeasured'],
+  ]) {
+    const shifted = launchRun(poster, 4950 + delay, 1050);
+    assert.equal(scoreMeasurements(poster, shifted, shifted, raw, true).launchTiming.status, status);
+  }
+});
+
+test('launch timing checks actual requests and keys even when their individual local skews pass', () => {
+  const sprite = gallery.find(r => r.id === 'SimpleAnimatedSprite');
+  const device = launchRun(sprite, 4950, 1050);
+  const simulator = launchRun(sprite, 4950, 1168);
+  const raw = {
+    frames: [{ regions: [], whole: { total: 100, changed: 0 } }],
+    events: { counts: [1, 1] },
+  };
+  const score = () => scoreMeasurements(sprite, device, simulator, raw, true);
+  device.frames.at(-1).requested += 67;
+  simulator.frames.at(-1).requested -= 67;
+  device.commands[1].sent += 50;
+  simulator.commands[1].sent -= 50;
+  assert.equal(score().launchTiming.status, 'matched');
+  device.frames.at(-1).requested++;
+  assert.equal(score().launchTiming.status, 'unmeasured');
+  device.frames.at(-1).requested--;
+  simulator.commands[1].sent--;
+  assert.equal(score().launchTiming.maxInputDeltaMs, 101);
+  assert.equal(score().launchTiming.status, 'unmeasured');
+  assert.equal(score().binding, undefined);
+});
+
+test('the same delay preserves independent settled and input-relative comparisons', async t => {
+  const out = scratch(t);
+  const file = await rectangle(out, 'device');
+  await rectangle(out, 'hosanna');
+  const run = JSON.parse(readFileSync(file));
+  run.originMs += 992;
+  for (const frame of run.frames) {
+    frame.requested += 992;
+    frame.received += 992;
+  }
+  writeFileSync(file, JSON.stringify(run));
+  const original = await measured(out);
+  assert.equal(original.launchTiming, undefined);
+  assert.equal(original.combined, 'pass');
+  const refreshed = await scoreGallery(out, head, [], { launchTiming: true });
+  const settled = refreshed.rows.find(r => r.id === id).cases[0].results.hosanna;
+  assert.equal(settled.launchTiming.basis, 'settled');
+  assert.equal(settled.combined, 'pass');
+  assert.equal(settled.binding, original.binding);
+  assert.deepEqual(settled.measurements, original.measurements);
+  writeFileSync(file, JSON.stringify({ ...run, launchTimingVersion: 1 }));
+  assert.equal((await measured(out)).launchTiming.maxRequestDeltaMs, 992);
+  writeFileSync(file, JSON.stringify({ ...run, launchTimingVersion: 2 }));
+  assert.equal((await measured(out)).invalid, true);
+
+  const focus = gallery.find(r => r.id === 'FloatingFocusWrap');
+  const raw = {
+    frames: [{ regions: [{ over: true }], whole: { total: 100, changed: 50 } }],
+    events: { counts: [1, 1] },
+  };
+  const keyed = scoreMeasurements(focus, launchRun(focus, 5942, 1050), launchRun(focus, 4950, 1060), raw, true);
+  assert.equal(keyed.launchTiming.basis, 'input');
+  assert.equal(keyed.launchTiming.maxInputDeltaMs, 992);
+  assert.equal(keyed.checks.content.status, 'mismatch');
+  assert.ok(keyed.binding);
 });

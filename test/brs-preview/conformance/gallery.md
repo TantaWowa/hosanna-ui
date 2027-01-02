@@ -393,6 +393,51 @@ measurements.
   Activity counts alone never prove motion or callback parity. Compare
   geometry only on native-resolution captures.
 
+### Check launch timing before comparing motion
+
+New captures carry `launchTimingVersion: 1`. The scorer applies the check
+when **either** run in a pair has that marker. Two earlier captures retain
+their original report and review binding by default. To recheck them,
+write a separate report from the same untouched captures.
+
+```sh
+node "$suite/gallery-score.mjs" --out "$evidence" --head "$head" \
+  --launch-timing --calibrated --perceptual > "$out/launch-checked.json"
+```
+
+Read `launchTiming` on each measured simulator result. Its `device` and
+`simulator` clocks start at the respective launch requests. Compare actual
+screenshot requests (`requestsMs`) and key sends (`inputsMs`) in order.
+A matched schedule requires both origins within 134 ms of 4,950 ms,
+every paired request within 134 ms and every paired key within 100 ms.
+A matched schedule alone cannot establish a matching animation.
+
+- For `basis: launch`, a timing gap leaves all applicable checks
+  `unmeasured`. These scenes run before any input, including
+  `SimpleAnimatedSprite` whose keys change its speed. The raw pixels,
+  callbacks, relative periods and motion traces remain in `measurements`.
+  Neither an image score nor a signed review can turn those observations
+  into a pass or a loss. The pair has no review binding.
+- For `basis: input` and `basis: settled`, the launch schedule can be
+  `unmeasured` while the settled state and key-relative measurements remain
+  comparable. The existing checks for key skew, event order, frame clocks
+  and media integrity still apply. Inspect those verdicts separately.
+
+For example, a slow HDMI start moved the Ultra's `PosterAnimation` origin
+to 5,942 ms. Local request skew stayed within 11 ms. Against the same
+Edge frames, the raw crop difference changed from 22.82% to 1.95% for
+Hosanna and from 2.09% to 34.04% for brs-engine. Exclude the late pair.
+`recordRequestedMs` and `recordReadyMs` bracket recorder startup.
+`firstMessageMs` is the first retained console message. Neither it nor
+recorder readiness indicates first visible paint. The video duration
+does not determine the launch offset.
+
+To replace a late run, keep its folder and choose a fresh `evidence`
+directory. Repeat `capture_gallery --source device PosterAnimation` and
+`capture_gallery --source edge --modules "$BRS_ENGINE_MODULES" PosterAnimation`
+using the same inputs. Check all seven timestamps before inspecting pixel
+errors. Never move a frame or select an offset to improve agreement.
+
 ### Check sensitivity to JPEG edges
 
 Keep the original pixel score when investigating recording artifacts.
