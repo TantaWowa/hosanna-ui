@@ -138,10 +138,13 @@ export async function previewFiles(
   // Transform the debug channel separately and put it first in the same
   // module. Its map starts at line one and ignores the following runtime.
   const channelCode = sourceMap?.debug
-    ? await transform(sourceMap.entry(`function _channel(_inspect,_prepare){\n${compiler.code}\nreturn ${app};}`), {
-        sourcemap: 'external',
-        sourcesContent: false,
-      })
+    ? await transform(
+        sourceMap.entry(`function _channel(_inspect,_prepare,_watch){\n${compiler.code}\nreturn ${app};}`),
+        {
+          sourcemap: 'external',
+          sourcesContent: false,
+        }
+      )
     : undefined;
   const entry = js
     ? `import * as app from ${JSON.stringify(input)};
@@ -149,10 +152,11 @@ export async function previewFiles(
    if(typeof main==="function") await main(Object.fromEntries(new URLSearchParams(location.search)),document.querySelector("canvas"));`
     : `import {start} from "@hs-src/hosanna-bridge-targets/web/preview/start.js";
    ${channelCode ? 'import {inspectionView,prepareCall} from "@hs-src/hosanna-bridge-targets/web/preview/values.js";' : ''}
+   ${channelCode ? 'import {watch} from "@hs-src/hosanna-bridge-targets/web/preview/watch.js";' : ''}
    import {installDiagnostics} from "@hs-src/hosanna-bridge-targets/web/preview/diagnostics.js";
    ${channelCode ? '' : compiler.code}
    const report = installDiagnostics();
-   start(${channelCode ? '_channel(inspectionView(),prepareCall)' : app}).catch(report);`;
+   start(${channelCode ? '_channel(inspectionView(),prepareCall,watch)' : app}).catch(report);`;
   const inlineMap = channelCode ? undefined : sourceMap;
   const bundle = await build({
     absWorkingDir: src ?? process.cwd(),

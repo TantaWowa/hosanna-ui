@@ -89,8 +89,11 @@ survives debugger shutdown.
 Both debugger checks pause at the print statement on line 5 of
 `test/brs-preview/locals.brs`. Before and after reload, verify that
 `key`, `scale`, `layout` and `color` are `"right"`, `11`, `22` and `33`.
-The expression `scale + layout + color` should return `66`. Check the
-actual Edge frame too. VS Code can recover names from the source map
+The expression `scale + layout + color` should return `66`.
+In [VS Code Watch](./scenegraph-coverage.md#brightscript-in-watch),
+`ScaLe = 99` should return `false` and leave `scale` at `11`. Use a
+different session for the JavaScript control. Check the actual Edge
+frame too. VS Code can recover names from the source map
 even when the bundle has renamed them.
 
 The extension host and the Edge protocol tests also share
@@ -499,8 +502,29 @@ URL with the launch arguments. At `pkg:/components/runprobe.brs` line
 81, `runChecks` has arguments `score = 7` and `armed = true`. Inspect
 `m.privateName`, `m.global.role` and `roster[1].label` for `"owner"`,
 `"host"` and `"right"`. Resume and check all 21 records through the
-completion marker. A debugger frame inspection verifies the values
-available to Watch. Test BrightScript expression parsing separately.
+completion marker. To test expression evaluation in VS Code, select
+`runChecks` and add `ScOrE = 7 and ARMED`, `m.privateName <> "other"`
+and `roster[1].label` in **Watch**. Expect `true`, `true` and `"right"`.
+Select another stack frame, step and return to check that values follow
+the invocation. The built-in Edge adapter should still own stepping.
+
+For each device record, compare the expression and both type queries
+where recorded. Treat an expected error as a match only when Watch
+reports an error. Do not invoke application functions or repeat mutations
+from Watch. Pause after the app executes an operation and inspect the
+result variable or verify that the app reached the matching catch block.
+Across eight offline packages, the Ultra comparison covered 419 direct
+expressions, 21 function results, 36 values after statements and six
+catch outcomes. That includes the 379 extended numeric, string, boxing
+and update cases. It does not establish support for arbitrary calls.
+
+Keep the adapter's selected frame IDs and Watch responses in
+`extensions/vscode`. HST parses a single expression with BrighterScript
+and uses its existing direct emitter. Debug builds provide a reader for
+the live arguments, locals, receiver and type information. The browser
+bindings check read operations and use the regular BrightScript value
+rules. A failed parse or missing frame must never send the input to
+Edge as JavaScript.
 
 ### Check number formatting
 
