@@ -11,6 +11,7 @@ it.each([true, false])('maps only active BrightScript through esbuild with Ui=%s
     amount = Launch.id.toInt()
     total = 2 + amount
     print total
+    options = {"clippingRect": total, mixedKey: 7}
 end sub`.replaceAll('\n', '\r\n');
   const inline = `<component name="Card" extends="Group">
   <script uri="Helpers/Shared.brs"/>
@@ -85,6 +86,9 @@ end sub`;
     roundTrip(file, 2, 23, '"toint"', 'toInt');
     roundTrip(file, 3, 4, '$total', 'total');
     roundTrip(file, 3, 16, '$amount', 'amount');
+    roundTrip(file, 5, 15, '"clippingRect"');
+    roundTrip(file, 5, 31, '$total', 'total');
+    roundTrip(file, 5, 38, '"mixedkey"');
     const first = inline.split('\r')[2];
     roundTrip(xml, 3, first.indexOf('Init'), 'F_init', 'Init');
     roundTrip(xml, 3, first.indexOf('Display'), 'yield* R.result', 'Display');

@@ -1,5 +1,6 @@
 import { basename, isAbsolute } from 'node:path';
 import {
+  CompoundAssignmentOperators,
   Lexer,
   Parser,
   TokenKind,
@@ -755,11 +756,15 @@ function compileFile(
         return String(sceneGraph && n.token.kind === TokenKind.FloatLiteral ? Math.fround(+num) : +num);
       }
       case 'AALiteralExpression':
-        return (sceneGraph ? 'R.record({' : 'R.aa({') + list(n.elements) + '})';
-      case 'AAMemberExpression':
-        return (
-          '[' + JSON.stringify(key(n.keyToken.text).toLowerCase()) + ']:' + (sceneGraph ? pair(n.value) : emit(n.value))
-        );
+        // A JS object would coalesce repeated spellings before the runtime
+        // saw them. Keep every write, in order, including A, a, A.
+        return sceneGraph ? 'R.record(' + list(n.elements) + ')' : 'R.aa({' + list(n.elements) + '})';
+      case 'AAMemberExpression': {
+        const token = n.keyToken;
+        const name = token.kind === TokenKind.StringLiteral ? jsstr(token.text) : JSON.stringify(token.text.toLowerCase());
+        if (sceneGraph) return name + ',' + pair(n.value);
+        return '[' + JSON.stringify(key(token.text).toLowerCase()) + ']:' + emit(n.value);
+      }
       case 'ArrayLiteralExpression':
         if (sceneGraph)
           return (
@@ -796,6 +801,11 @@ function compileFile(
       case 'DottedSetStatement':
         if (debug && n.name && kind(n.obj) === 'VariableExpression' && lower(n.obj.name) === 'm')
           members.add(n.name.text);
+        // BrighterScript represents x[k()] += f() as a set with the
+        // original read on the left of the binary expression. On Roku
+        // the second k() selects the destination *after* f() returns.
+        if (sceneGraph && CompoundAssignmentOperators.includes(n.value.operator?.kind))
+          return 'R.assignResult(' + pair(n.value) + ',' + emit(n.obj) + ',' + fieldKey(n) + ');';
         return (
           (sceneGraph ? 'R.assign(' : 'R.set(') +
           emit(n.obj) +
