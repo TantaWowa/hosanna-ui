@@ -20,7 +20,9 @@ npm --prefix rigs run setup
 npm --prefix rigs run assets:precompile
 node test/brs-preview/conformance/ownership.mjs
 node test/brs-preview/conformance/timers.mjs
+node test/brs-preview/conformance/vertical-layout.mjs
 node test/brs-preview/conformance/dialogs.mjs
+node test/brs-preview/conformance/scene-background.mjs
 node test/brs-preview/conformance/opacity.mjs
 node test/brs-preview/conformance/color-interpolation.mjs
 node test/brs-preview/conformance/rectangle-edges.mjs
@@ -38,6 +40,16 @@ the focused title, ordered field callbacks and equal decoded frames at five
 checkpoints. BrightScript has an extra initial focus notification on showing
 the screen, also seen on Roku. The JS check calls the node's input methods.
 Only the ZIP enters through the Scene event dispatcher.
+
+The [vertical stack check](vertical-layout.mjs) measures painted pixels,
+node boxes and complete frames in both paths. An Ultra 4850X running
+16.0.4 at FHD placed 100 and 80 pixel rectangles at y=540 and 640 with
+top alignment, 450 and 550 with center, and 360 and 460 with bottom.
+Adding a 20 pixel gap to the centered pair moved the tops to 440 and
+560. `WebSGLayoutGroup` arranges the visible children in design units.
+`WebSGNodeBounds` measures nested groups, grids and detached labels.
+Horizontal origins, live resizing and transformed layouts need separate
+probes.
 
 The [Timer check](timers.mjs) creates a JavaScript Timer through the
 rig bridge and an XML Timer in an offline channel. Under the same paused
@@ -200,6 +212,20 @@ arguments. No node is instantiated when building the registry.
   and rejects stale library handles. InfoPane reports InfoLabel.
   RenderableNode reports Group without inheriting Group. The native parent
   of Effect is Node even though its browser class extends Group.
+
+### Scene backgrounds at `b6853e7`
+
+`web/sg/WebSGSceneSurface.ts` owns the initial Poster, image lifetime,
+layer order, fill and field changes. JavaScript's `WebSGScene` adds
+window and app hosting. It hides the initial Poster on the registered
+app Scene just as `BaseApp.prepareScene` does on Roku. A standalone
+JavaScript Scene keeps the default image. Neither imports the compiler.
+
+The BrightScript host binds Scene and OverhangPanelSetScene to that
+same surface. `web/preview/scene.js` supplies package bytes or decoded
+bitmaps, script node handles, child change events and signed color
+conversion. Only the screen's own Scene mounts on the stage.
+[scene-background.mjs](scene-background.mjs) checks both hosts.
 
 ### Color interpolation at `c0e85c9`
 
@@ -386,7 +412,7 @@ in `web/sg` or its browser helpers.
 | Collections and guides | `WebSGCollection`, `WebSGGridLayout`, `WebSGGridMotion`, `WebSGZoomRowList`, `WebSGZoomRow`, `WebSGTargetGroup` and `WebSGPanel` | `collection.js`, `zoomRows.js`, `targets.js` and `panels.js` mix content, layout and focus with component creation. Move native row/cell behavior, including `timeGrid.ts`'s `WebSGTimeGrid` over WebSGGroup. Inject item creation and bind XML fields at the boundary. |
 | Choices, dialogs and input | Native virtual buttons, lists, dialogs and keyboards with scene-owned input lifetime | `choices.ts` adds `WebSGButton` and `WebSGButtonGroup` over WebSGGroup and `WebSGChoiceList` over WebSGLabelList. `dialog.ts` retains StandardMessageDialog. Legacy dialogs now use the shared `WebSGDialog`, `WebSGEntry` and `WebSGEntryEditBox` classes. |
 | CSS | Import styles from their owning node as in `WebSGLabelList.css` | Legacy dialogs and entry own their styles. The preview retains `controls.css` for StandardMessageDialog, arrows, info panes, guides and choices. |
-| Bounds and images | `WebSGBounds`, `WebSGCollection`, `WebSGLayoutGroup`, `WebSGPoster` and `WebSGMaskGroup` | `WebSGBounds` projects virtual rectangles. Collections use their own measured outsets in both paths. `geometry.js` still checks detached labels, unions group children and arranges layouts. `poster.js` supplies load state and object URL cleanup. Share measurement, fit, failure and cancellation. Pass package bytes and logical URIs from `packageAssets.js` and `platform.js`. |
+| Bounds and images | `WebSGBounds`, `WebSGNodeBounds`, `WebSGCollection`, `WebSGLayoutGroup`, `WebSGPoster` and `WebSGMaskGroup` | `WebSGBounds` projects virtual rectangles. Collections use their own measured outsets in both paths. `geometry.js` adapts rectangle calls and BrightScript field types. `collection.js` requests layout after updating cells. `poster.js` supplies load state and object URL cleanup. Share measurement, fit, failure and cancellation. Pass package bytes and logical URIs from `packageAssets.js` and `platform.js`. |
 | Native fields, children, focus and events | `VirtualSGNode`, `WebSGNode`, `@sgField` and `WebNodeFieldObserverManager` | `nodeFields.js`, `nodeValues.js`, `nodeChildren.js`, `focus.js`, `nodeObservers.js` and `scene.js` repeat defaults, equality, parenting, focus chains and notifications. Share their ordering and lifetime. Keep BRS boxing, case lookup, callback owners and message-port conversion in bindings. |
 | Time and teardown | `WebSGTimer.ts`, `sceneGraphMotion.ts`, virtual motion, scene and node lifecycle | `motion.js` owns the animation clock, scalar and vector blending and timelines. `scene.js` owns disposal and modal routing. Share animation state, frame progression and cancellation. Keep generator resumption at the script boundary. |
 

@@ -303,6 +303,7 @@ export async function checkGrids(sceneCheck) {
        rowItemSize="[[120,80],[80,60]]" rowItemSpacing="[[10,0]]" itemComponentName="Card"/>
      <Label id="status"/>`,
     `sub init()
+      m.top.backgroundURI = ""
       m.top.backgroundColor = "0x000000ff"
       m.rows = m.top.findNode("rows")
       m.global.addField("saved", "node", false)

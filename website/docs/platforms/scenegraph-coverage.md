@@ -589,6 +589,68 @@ expression. The device trace establishes no return value or timeout.
 A second device run exited after closing an already visible screen,
 before a replacement screen could be verified.
 
+### Scene backgrounds
+
+A new `Scene` has an empty `backgroundURI` and a ready `Poster` at
+child zero. Changing `backgroundColor` updates the readable color while
+the default image stays visible. To show a solid fill, clear the URI
+even when it already reads as an empty string.
+
+```brightscript
+m.top.backgroundColor = "0x102438FF"
+m.top.backgroundURI = ""
+```
+
+On the Ultra 4850X (Roku OS 16.0.4), the initial color read as
+`0x0B001BFF` and the image measured RGB (48, 47, 63). Clearing the URI
+removed the Poster before the URI observer ran. A packaged bitmap
+filled the scene behind its XML children. Replacing it kept the Poster
+identity. A missing image left a failed Poster and exposed the fill.
+In the sampled fills, zero alpha showed black. The nonzero values
+retained the RGB channels, including at alpha `0x01`.
+
+On January 2, 2027, we compared four [interior regions](./contribute-scenegraph.md#check-scene-backgrounds)
+per checkpoint with the Ultra. Both simulators ran the same packages in
+Edge. A match required all four RGB means within three levels per channel.
+
+| Checkpoints | Hosanna `b6853e7` | brs-engine 2.7.4 with SceneGraph 0.7.4 |
+| --- | ---: | ---: |
+| SceneColors | 6/6 | 5/6 |
+| Image changes, HD | 11/11 | 3/11 |
+| Image changes, Full HD | 11/11 | 3/11 |
+| Solid alpha | 7/7 | 2/7 |
+| Visibility, opacity and removal | 9/9 | 0/9 |
+
+In the last row, brs-engine exposed the XML Rectangle as child zero.
+Five checkpoints differed. Removing that child triggered an invalid
+reference, leaving the remaining four checkpoints unverified.
+
+Hosanna also matched all 19 ordered SceneColors records, including
+the types and initial color. brs-engine matched 18. Both matched all
+six focus and selection records in the native station guide.
+
+The following percentages are changed pixels in each unchanged Roku
+Solid SDK 2.20.0 sample's final foreground crop. Lower is closer to Roku.
+The strict comparison still counts any channel difference above 24.
+
+| Sample | Hosanna `7abfe74` | Background fix `b6853e7` | With vertical alignment `f9556aa` | brs-engine |
+| --- | ---: | ---: | ---: | ---: |
+| Key handler | 98.24% | 6.27% | 6.27% | 98.48% |
+| Baseline | 99.87% | 2.46% | 1.30% | 99.40% |
+| Anchor node | 62.90% | 7.96% | 7.96% | 67.11% |
+| Dynamic component | 18.06% | 6.63% | 6.63% | 18.05% |
+| FlexGrid | 15.75% | 0.37% | 0.37% | 15.85% |
+
+FlexGrid and Baseline met the 2% crop threshold in the integrated build.
+On Baseline, the first visible title and subtitle pixels moved from rows
+565 and 659 to 475 and 569. The Ultra showed them at 476 and 571.
+We counted the first row of each line with at least three pixels
+whose RGB channels all reached 170.
+Text and layout differences remain. Among seven original gallery controls, brs-engine
+had fewer changed pixels across the final full frame for
+`SimpleBusySpinner` and `boundingRecttest`. These focused checks leave
+the full gallery scorecard unchanged.
+
 ## Trace a preview error
 
 For a compile error, read the terminal first. The command exits before it
@@ -1337,8 +1399,9 @@ The Solid rows show the last selection after three key presses and releases.
 | Key handler | Inner released OK | Outer | Inner | Inner |
 | Dynamic component | Label B | Rectangle A | Label B | Label B |
 
-Both browsers still showed a different background from the Ultra.
-Text clipping also varied. The [replay steps](./contribute-scenegraph.md#check-field-and-method-names)
+At that revision both previews differed from the Ultra in background
+color. The [Scene background replay](#scene-backgrounds) records the later
+fix. Text clipping also varied. The [replay steps](./contribute-scenegraph.md#check-field-and-method-names)
 separate those visual differences from the handler and selection checks.
 
 ### Node identity and references
@@ -2293,7 +2356,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | Rectangle | Tested | Color, bounds, rotation, clipping and [overlap blending](./roku-rectangle-capture.md#inherited-opacity). [HD edges](./roku-rectangle-capture.md#hd-rectangle-edges) follow the display grid. [Touching opaque fills](./roku-rectangle-capture.md#touching-opaque-rectangles) match all 16 measured joins. Mixed colors and alpha can still differ. |
 | RowList | Partial | Custom cells, posters, labels, counters, variable widths, per-row offsets and navigation across uneven rows. [Equal-size page edits](#returning-to-a-replaced-page) reuse cells. Some focus callbacks differ during holds. |
 | RSGPalette | Missing | No ZIP binding. Additional catalog entry. |
-| Scene | Tested | Screen creation, background, initial focus and Back. |
+| Scene | Tested | Screen creation, [background image and fill](#scene-backgrounds), initial focus and Back. |
 | ScrollableText | Tested | Line and page movement, focus, scroll thumb and boundaries. |
 | ScrollingLabel | Tested | Maximum width, overflow delay, speed and repeat controls. |
 | SequentialAnimation | Tested | Ordered and simultaneous child timelines. |

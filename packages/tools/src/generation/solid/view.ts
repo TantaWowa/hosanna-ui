@@ -1,6 +1,7 @@
 // hs:exclude-from-platform roku
 import * as ts from 'typescript';
 import * as path from 'node:path';
+import { viewMap } from './maps.js';
 import { unsupported, type Anchor } from './anchors.js';
 import { taskCommands, type SolidExtensions } from './extensions.js';
 
@@ -40,7 +41,8 @@ function plain(n: ts.Expression): boolean {
 
 export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anchors: Anchor[], needs: Set<string>,
   exported: string, localPath: (spec: string) => { name: string; path: string }, protectBoot = false, entry = false,
-  methods = new Set<string>(), screen = false, installed: SolidExtensions = new Map(), valueType?: (node: ts.Node, props?: boolean) => ts.TypeNode | undefined) {
+  methods = new Set<string>(), screen = false, installed: SolidExtensions = new Map(), valueType?: (node: ts.Node, props?: boolean) => ts.TypeNode | undefined,
+  debug = false) {
   const selfReferences = new Set<ts.Symbol>();
   const asyncCaptures = new Map<ts.Symbol, ts.Block | undefined>();
   const liveBindings = new Set<ts.Symbol>();
@@ -67,7 +69,8 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
     // Only the erased SDK call sites are dynamic. Keep the adapter itself typed.
     if (name === 'hsRead' || name === 'hsInvoke' || name === 'hsWebApi' || name === 'hsIterable') {
       const result = target && valueType?.(target);
-      return f.createCallExpression(id(name), [result ?? f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword)], args);
+      const expression = f.createCallExpression(id(name), [result ?? f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword)], args);
+      return debug && target ? ts.setSourceMapRange(expression, target) : expression;
     }
     if (name === 'hsWebGlobals' || name === 'hsUnavailable' || name === 'hsBuffer' || name === 'hsLogger') {
       return f.createAsExpression(call(name, args), f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword));
@@ -280,7 +283,8 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
         const render = builtin !== 'ListPanel' && children.length === 1 && ts.isArrowFunction(children[0]) ? children[0] : f.createArrayLiteralExpression(children);
         params.push(thunk(render));
       }
-      return helper('hsView', params);
+      const view = helper('hsView', params);
+      return debug ? ts.setSourceMapRange(view, node) : view;
     }
     // Module state is outside HSC's lexical scope. Share scalar fields across
     // anchor VMs and keep module objects local to their VM (HS-1023).
@@ -861,6 +865,8 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
       }
       glue.push('export function hsExecuteMain(): void { ' + calls.join(' ') + ' hsRunMain(); }');
     }
-    return [...prefix, body, ...glue].join('\n');
+    // writeProject prepends one generated ownership line.
+    const map = debug ? viewMap(source, transformed.transformed[0], body, prefix.length + 1) : undefined;
+    return { contents: [...prefix, body, ...glue].join('\n'), map };
   } finally { transformed.dispose(); }
 }

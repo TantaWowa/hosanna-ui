@@ -26,6 +26,7 @@ export async function checkPackageAssets(sceneCheck) {
         .join(''),
       `sub init()
         m.top.setFocus(true)
+        m.top.backgroundURI = ""
         m.top.backgroundColor = "0x000000ff"
         fs = CreateObject("roFileSystem")
         if ReadAsciiFile("pkg:/Data/Header.xml") <> "title" then throw "exact title"

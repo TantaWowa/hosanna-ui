@@ -92,6 +92,7 @@ async function install({ view, names, title, message }) {
   setCurrentWebLaunchSearch('devicePreview=off');
   SetGlobalAA({ __hs_design_width: view.width, __hs_design_height: view.height, __hs_expression: 'tv' });
   const scene = CreateObject('roSGNode', 'Scene');
+  scene.backgroundURI = '';
   scene.backgroundColor = '#6080C0';
   scene.mount();
   scene.setFocus(true);
