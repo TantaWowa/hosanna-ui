@@ -1358,6 +1358,48 @@ keep intermediate frames. Neither control logs selection. Verify callbacks
 separately with a two-column grid and a two-row list of three items each.
 The same sequences select grid index 3 and row/item `[1, 1]`.
 
+### Check local video
+
+Prepare the tools and rig as described in
+`test/brs-preview/conformance/ownership.md`. Install FFmpeg with `libx264`
+and use a version of Microsoft Edge that can decode H.264. Run these
+commands from the repository root.
+
+```sh
+node test/brs-preview/conformance/video-transport.mjs
+node test/brs-preview/conformance/ownership.mjs
+npx vitest run src/hosanna-bridge-targets/web/sg/WebSGVideoSurface.test.ts
+```
+
+The first check creates a temporary silent eight-second clip with a
+red first half and a blue second half. It verifies decoded pixels and
+the width of the standalone bar in the JS factory and a compiled ZIP.
+Play, Right and OK exercise focus. Up advances through seek, end, a
+missing file, retry and stop. Compare all 18 notifications. The tests
+also cover replacement, reentrant replay and scene teardown.
+
+To repeat the [hardware comparison](./scenegraph-coverage.md#local-video-and-transport-controls),
+use a single unchanged HD control on all three targets. Reserve the
+Ultra exclusively with `withRoku` on Device Deck `ms`. Use the leased
+host and release on every exit. Keep packages, logs and media outside Git.
+
+- Use a silent local clock, 640 × 360 at 24 fps, lasting 24 seconds.
+  The recorded transport ZIP starts with SHA-256 `567fac6c5763`.
+  Set `notificationInterval` to 1. Press OK to play, pause, sample three
+  time points, seek to 13, seek back to 4, resume, seek to 22, try a
+  missing package file, retry and stop. The pause also samples the first
+  point, so this takes 11 presses. Save command times and the pre-action
+  state, position and duration for each press.
+- Repeat with focus on Video. The second ZIP starts with SHA-256
+  `7f95bfe93a85`. Set hash marks to `[0.33]`, `[0.1, 0.2, 0.3, 0.4, 0.5]`
+  and `[]`. Inspect child 3, children 6–9, focus and visibility while
+  pressing Play at five seconds, Right, OK, Play and Play.
+- Compare the clock over HDMI. Use device screenshots for the overlay
+  only when the video plane is absent. Keep key timestamps separate
+  from decode and presentation times. Read the
+  [OS 16 child trace](https://github.com/lvcabral/brs-engine/blob/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/trickplaybar-children-probe/device-trace-os16.0.txt)
+  for the FHD structure. Leave its remote stream disabled.
+
 ### Check animated images and effects
 
 After the setup in `test/brs-preview/conformance/ownership.md`, run
