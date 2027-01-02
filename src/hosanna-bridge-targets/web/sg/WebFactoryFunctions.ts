@@ -42,6 +42,7 @@ import { WebSGDynamicKeyboard } from './WebSGDynamicKeyboard';
 import { WebSGDynamicPinPad } from './WebSGDynamicPinPad';
 import { WebSGDynamicMiniKeyboard } from './WebSGDynamicMiniKeyboard';
 import { WebSGChannelStore } from './WebSGChannelStore';
+import { WebSGZoomRowList } from './WebSGZoomRowList';
 import { WebSGMaskGroup } from './WebSGMaskGroup';
 import { WebSgYBPluginRokuVideo } from '../sg-custom/analytics/npaw/WebSgYBPluginRokuVideo';
 import { WebRoEVPCipher } from '../brs/WebRoEVPCipher';
@@ -106,6 +107,7 @@ export const SGFactoryFunctions: Record<string, SGNodeConstructor> = {
   standardmessagedialog: WebSGStandardMessageDialog,
   channelstore: WebSGChannelStore,
   maskgroup: WebSGMaskGroup,
+  zoomrowlist: WebSGZoomRowList,
   websocketclient: WebSocketClient,
   texteditbox: WebSGTextEditBox,
   voicetexteditbox: WebSGVoiceTextEditBox,
