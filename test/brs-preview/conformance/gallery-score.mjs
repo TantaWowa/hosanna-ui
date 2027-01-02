@@ -226,13 +226,13 @@ function eventAssessment(row, events, lines) {
     : unknown('Confirm applicable callbacks separately');
 }
 
-function freeRunning(row) {
+export function freeRunning(row) {
   return Boolean(
     row.checks.motion && (!row.checkpoints.some(c => c.type === 'press') || row.id === 'SimpleAnimatedSprite')
   );
 }
 
-function firstMiss(row, frames) {
+export function firstMiss(row, frames) {
   // A clock can change a few glyphs in the header. The raw whole-frame
   // count remains in the report. Only automatically fail it when even the
   // entire possible clock box cannot account for the excess. Review the

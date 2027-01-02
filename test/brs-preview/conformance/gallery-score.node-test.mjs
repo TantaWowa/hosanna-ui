@@ -14,6 +14,8 @@ import {
   applyReview,
   combine,
   compareEvents,
+  firstMiss,
+  freeRunning,
   scoreGallery,
   scoreMeasurements,
   summarize,
@@ -464,4 +466,15 @@ test('the same delay preserves independent settled and input-relative comparison
   assert.equal(keyed.launchTiming.maxInputDeltaMs, 992);
   assert.equal(keyed.checks.content.status, 'mismatch');
   assert.ok(keyed.binding);
+});
+
+test('the scorecard shares the same free-running scenes and strict foreground limit', () => {
+  const poster = gallery.find(r => r.id === 'PosterAnimation');
+  assert.ok(freeRunning(poster));
+  assert.ok(freeRunning(gallery.find(r => r.id === 'SimpleAnimatedSprite')));
+  assert.equal(freeRunning(gallery.find(r => r.id === 'FloatingFocusWrap')), false);
+  const frame = { regions: [{ over: false }], whole: { total: 22000, changed: 440 } };
+  assert.equal(firstMiss(poster, [frame]), -1);
+  assert.equal(firstMiss(poster, [frame, { ...frame, whole: { total: 22000, changed: 441 } }]), 1);
+  assert.equal(firstMiss(poster, [{ ...frame, regions: [{ over: true }] }]), 0);
 });
