@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { zipSync, strToU8 } from 'fflate';
 import { chromium } from 'playwright';
 import { servePreview } from '../../packages/tools/dist/preview/server.js';
+import { checkSessionInfo } from './session-info.mjs';
 import { checkDateTime } from './date-time.mjs';
 import { checkDiagnostics } from './diagnostics.mjs';
 import { checkPackageAssets } from './package-assets.mjs';
@@ -171,6 +172,7 @@ try {
   await checkSourceMaps(check);
   await checkDiagnostics(browser, dir, check);
   await checkLibraries(sceneCheck, check);
+  await checkSessionInfo(check, dir);
   await checkDateTime(sceneCheck);
   await checkTasks(check, sceneCheck);
   await checkScreen(check);

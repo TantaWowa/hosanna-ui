@@ -78,6 +78,27 @@ The [comparison workflow](./contribute-scenegraph.md#verify-the-channel-package)
 uses the same build for both targets. Running `hst preview` by itself
 only starts a local server. Standalone scripts run without a channel ZIP.
 
+### Check app metadata and registry state
+
+For an unexpected app title or version, check the `manifest` in the
+[actual channel build](#identify-the-channel-build). Restart the preview
+after rebuilding. [`roAppInfo`](https://developer.roku.com/dev/docs/ifappinfo)
+reads `title` and combines `major_version`, `minor_version` and
+`build_version` as numbers. For example, `02`, `03` and `0016` produce
+`2.3.16`. `GetValue("major_version")` still returns `"02"`. Keys are
+case-sensitive, spaces around `=` matter and the last duplicate wins.
+A missing key returns an empty string. The sideloaded preview uses
+`dev` for both the channel ID and synthetic developer ID.
+
+Each BrightScript launch gets an empty, in-memory registry. All
+`roRegistry` and `roRegistrySection` handles in that launch share writes.
+Use `Exists` to distinguish an absent key from an empty value. `Flush`
+succeeds within the session. Reloading or restarting discards the data.
+The preview leaves browser storage and the physical Roku untouched.
+For a failed write, check `GetSpaceAvailable()`. The simulator estimates
+[Roku's 32 KiB limit](https://developer.roku.com/dev/docs/ifregistry)
+using UTF-8 section names, keys and values. Device overhead may differ.
+
 ### Compare startup timing
 
 Use `--timing native` when comparing an animation that starts on launch.
