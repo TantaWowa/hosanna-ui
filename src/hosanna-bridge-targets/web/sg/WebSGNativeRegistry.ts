@@ -9,6 +9,8 @@ import { WebSGMaskGroup } from './WebSGMaskGroup';
 import { WebSGNode } from './WebSGNode';
 import { WebSGPoster } from './WebSGPoster';
 import { WebSGRectangle } from './WebSGRectangle';
+import { WebSGTargetGroup, WebSGTargetList } from './WebSGTargetGroup';
+import { WebSGTargetSet } from './WebSGTargetSet';
 import { WebSGTask } from './WebSGTask';
 import { WebSGZoomRowList } from './WebSGZoomRowList';
 
@@ -32,6 +34,9 @@ const shared = {
   WebSGCollection: { byKind: WebSGCollection },
   WebSGLabelList,
   WebSGZoomRowList,
+  WebSGTargetGroup,
+  WebSGTargetList,
+  WebSGTargetSet,
 } satisfies Partial<Record<NativeOwner, Owner>>;
 
 type Adapters = Partial<Record<Exclude<NativeOwner, keyof typeof shared>, Owner>> & {
