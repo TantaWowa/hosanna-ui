@@ -333,6 +333,8 @@ await withBridgePair(channel(), async ({ build, browser, jsServer, channelServer
       'Rectangle',
       'Poster',
       'Task',
+      'Audio',
+      'SoundEffect',
       'DynamicCustomKeyboard',
       'DynamicKeyboard',
       'DynamicKeyGrid',

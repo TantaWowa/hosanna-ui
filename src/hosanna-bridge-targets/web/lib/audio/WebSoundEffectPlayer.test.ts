@@ -23,6 +23,8 @@ describe('WebSoundEffectPlayer package paths', () => {
       currentTime: 0,
       play,
       pause,
+      removeAttribute: vi.fn(),
+      load: vi.fn(),
     })));
 
     const handle = WebSoundEffectPlayer.play('pkg:/assets/audio/confirm.mp3');
@@ -30,5 +32,33 @@ describe('WebSoundEffectPlayer package paths', () => {
     expect(Audio).toHaveBeenCalledWith('file:///opt/usr/apps/com.example.hosanna/assets/audio/confirm.mp3');
     handle?.stop();
     expect(pause).toHaveBeenCalled();
+  });
+
+  it('matches five overlapping streams, recycles a slot and cancels pending completions', async () => {
+    const voices: Array<{ muted: boolean; onended?: () => void }> = [];
+    vi.stubGlobal('Audio', vi.fn().mockImplementation(() => {
+      const audio = {
+        muted: false, play: () => Promise.reject(new Error('cancelled')),
+        pause: vi.fn(), removeAttribute: vi.fn(), load: vi.fn(),
+      };
+      voices.push(audio);
+      return audio;
+    }));
+    const done = vi.fn();
+    const play = () => WebSoundEffectPlayer.play('pkg:/pulse.wav', 0, done);
+    const streams = Array.from({ length: 5 }, play);
+    expect(streams.every(handle => handle?.isPlaying())).toBe(true);
+    expect(voices.every(audio => audio.muted)).toBe(true);
+    expect(play()).toBeUndefined();
+    const lateEnd = voices[0].onended;
+    streams[0]?.stop();
+    const replacement = play();
+    expect(replacement?.isPlaying()).toBe(true);
+    lateEnd?.();
+    expect(done).not.toHaveBeenCalled();
+    for (const stream of streams) stream?.stop();
+    await Promise.resolve();
+    expect(done).toHaveBeenCalledExactlyOnceWith(true);
+    expect(replacement?.isPlaying()).toBe(false);
   });
 });

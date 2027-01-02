@@ -10,6 +10,7 @@ import { ISGNGroup, ISGNScene, ISGNStandardDialog, ISGNRectangle } from '../../c
 import { WebSGGroup } from './WebSGGroup';
 import { WebSGSceneSurface } from './WebSGSceneSurface';
 import { WebSGDialog } from './WebSGDialog';
+import { closeAudio } from './audioResources';
 import { WebSGTimer } from './WebSGTimer';
 import { sceneKeys } from './sceneKeys';
 import { runWithGlobalAA } from './sg-global-functions-web';
@@ -208,6 +209,7 @@ export class WebSGScene extends WebSGSceneSurface implements ISGNScene {
   }
 
   override unmount(): void {
+    closeAudio(this);
     WebSGTimer.close(this);
     if (this._dialog instanceof WebSGDialog) this.dialog = undefined;
     this._isUnmounted = true;

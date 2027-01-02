@@ -12,6 +12,8 @@ import { PreviewInfoPane, PreviewSimpleLabel, PreviewScrollingLabel } from './la
 import { WebSGPoster } from '../sg/WebSGPoster';
 import { WebSGBusySpinner } from '../sg/WebSGBusySpinner';
 import { WebSGTask } from '../sg/WebSGTask';
+import { closeAudio } from '../sg/audioResources';
+import { bindAudio } from './audio.js';
 import { WebSGTimer } from '../sg/WebSGTimer';
 import { WebSGGroup } from '../sg/WebSGGroup';
 import { WebSGRSGPalette } from '../sg/WebSGRSGPalette';
@@ -215,7 +217,7 @@ export function sceneGraph(
     if (state) state.disposed = true;
     for (const child of view.children) dispose(child);
     cleanup.get(view)?.();
-    if (view instanceof WebSGTimer) view.unmount();
+    if (view instanceof WebSGTimer || state?.base === 'audio' || state?.base === 'soundeffect') view.unmount();
     // An item label can share an application font. Drop only this label's
     // listener, without registering every detached label in the cleanup map.
     if (view instanceof WebSGLabel && view.div) view.unmount();
@@ -447,6 +449,7 @@ export function sceneGraph(
       if (key === 'close' && value && modal === state) showDialog(undefined);
     });
     state.root = component ? top : parent?.root;
+    if (base === 'audio' || base === 'soundeffect') bindAudio(state, target, nodes, bytes);
     if (view instanceof WebSGRSGPalette) {
       Object.defineProperty(target, 'colors', {
         get: () => view.colors,
@@ -1012,6 +1015,7 @@ export function sceneGraph(
       window.removeEventListener('keyup', key, true);
       window.removeEventListener('resize', resize);
       clock.close();
+      closeAudio(host);
       WebSGTimer.close(host);
       tasks.close();
       for (const dispose of cleanup.values()) dispose();
