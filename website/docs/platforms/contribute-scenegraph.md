@@ -620,6 +620,37 @@ bindings check read operations and use the regular BrightScript value
 rules. A failed parse or missing frame must never send the input to
 Edge as JavaScript.
 
+### Check optional access
+
+After building Tools, run `node test/brs-preview/run.mjs`. The cases in
+`test/brs-preview/optional-access.mjs` check normal and debug runs.
+Count side effects in the owner, index and arguments separately. For
+example, use 3 for selecting an object, 2 for choosing a key and 1 for
+the argument. Append each digit as the expression runs. With a valid
+receiver, `selectItem(item)?[pick()]?(bump())` produces 321 and the
+method reads that item's `m`. With an invalid receiver, only 3 appears.
+
+The generated BaseView pattern `hs_discard(m.activeAnimation?.releaseView?(m))`
+runs with a missing and a present transition. This checks the expression
+in isolation. Verify the whole generated app separately. In the standalone
+test, a method returns a `LongInteger` of 352 after `wait()`. The next
+call skips its argument. At the original breakpoint, confirm that
+`m.calls` is 1 and Watch refuses a script function shadowing `count()`.
+An ordinary read following an optional read can still fail. Check the
+reported BrightScript line and column in `test/brs-preview/diagnostics.mjs`.
+
+For a hardware refresh of the
+[optional access comparison](./scenegraph-coverage.md#optional-access),
+verify the SHA-256 of each external package. Use `lane=East%20Bay&day=07&intent=inspect`
+for OptionalChain and no extra parameters for the other packages. Use
+an HD scene on every target. In ChainLookup, also press Left, Right and
+Left after launch and compare each settled counter with the device trace.
+
+- `OptionalChain` — `4abee50a91e399fe82d9fa9492f66e905ed9b326decce7600a9ea6699324fa79`
+- `ChainOrder` — `f699c6b06efaf0ee049a5bcc83de9525b075217960ebd4617f6a35f096e2b7ed`
+- `ChainLookup` — `4ee0918fd6de2ea96ad4d893782084eb70150994c78d6b3e8840206f2c54f061`
+- `ChainTyped` — `8f7017ece3a86901cfea3b3801c33bf27485e1fa288fb576d6be6f11efb847a4`
+
 ### Check BrightScript scopes
 
 After building Tools, run `npm --prefix extensions/vscode run test:preview`.

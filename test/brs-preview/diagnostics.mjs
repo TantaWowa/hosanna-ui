@@ -99,6 +99,14 @@ export async function checkDiagnostics(browser, dir, check) {
   );
   assert.match(report, /\[redacted\][\s\S]*throw key\n     \^/);
 
+  const optional = await checkFailure(
+    browser,
+    path,
+    'sub Main()\n  item = invalid\n  print item?.child.name\nend sub',
+    ['Main (' + url + ':3:9)']
+  );
+  assert.match(optional, /Cannot read a field of invalid[\s\S]*item\?\.child\.name/);
+
   // One real throw traverses two upstream links. The caller has no map.
   const generated = 'function ShowCard() {\n  throw "upstream";\n}';
   const original = 'const Caption = () => {\n    const label = <label />;\n    throw "upstream";\n};';

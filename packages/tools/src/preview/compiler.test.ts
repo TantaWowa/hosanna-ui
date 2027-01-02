@@ -111,6 +111,35 @@ end function`,
     expect(code).toContain('R.moveCall');
     expect(code).toContain('R.withOwners');
   });
+  it('guards each optional index before entering a yielding key expression', () => {
+    const compiler = new PreviewCompiler('', true);
+    const binding = compiler.bind([
+      {
+        path: 'source/main.brs',
+        source: 'function Main(owner, key)\n return owner()?[key()]\nend function',
+      },
+    ]);
+    const { main } = new Function('"use strict"; ' + compiler.code + '\nreturn ' + binding.code)()({
+      *invoke(fn) {
+        return [yield* fn()];
+      },
+      readField: (owner, key) => [owner[key], 'roString'],
+      finish: (_frame, _declared, ...pair) => pair,
+    });
+    function* key() {
+      yield 'key';
+      return 0;
+    }
+    for (const owner of [undefined, ['value']]) {
+      const call = main(function* () {
+        yield 'owner';
+        return owner;
+      }, key);
+      expect(call.next()).toEqual({ value: 'owner', done: false });
+      if (owner) expect(call.next()).toEqual({ value: 'key', done: false });
+      expect(call.next()).toEqual({ value: owner ? ['value', 'roString'] : [undefined], done: true });
+    }
+  });
   it('evaluates receivers and indexes once when querying a field type', () => {
     const code = compile(`function Main()
       return [type(nextNode().Value), type(nextNode()[key()])]

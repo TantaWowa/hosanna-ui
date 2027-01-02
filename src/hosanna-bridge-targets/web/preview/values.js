@@ -1,5 +1,5 @@
 import { memberInterface } from './members.js';
-import { componentType, invokeComponent, taskSliceExpired } from './draw.js';
+import { componentType, hasComponentMethod, invokeComponent, taskSliceExpired } from './draw.js';
 import {
   add,
   divide,
@@ -58,12 +58,28 @@ function dotKey(owner, name) {
   if (!sensitive.has(owner)) return name;
   return Object.keys(owner).findLast(key => key.toLowerCase() === name) ?? name;
 }
+function accessError(number, message) {
+  return Object.assign(Error(message), { number });
+}
+function fieldName(owner, key, dotted) {
+  if (dotted) {
+    if (owner == null) throw accessError(236, 'Cannot read a field of invalid');
+    if (typeof owner !== 'object' || isList(owner)) throw accessError(2, 'Cannot read a field of ' + type(owner));
+    return dotKey(owner, key);
+  }
+  if (owner == null || typeof owner !== 'object') throw accessError(231, 'Cannot index ' + type(owner));
+  if (isList(owner)) {
+    if (typeof key !== 'number' && typeof key !== 'bigint') throw accessError(232, 'Expected an array index');
+    return Math.trunc(Number(key));
+  }
+  if (typeof key !== 'string') throw accessError(24, 'Expected a string key');
+  return norm(owner, key);
+}
 function dot(o, k) {
-  return o[dotKey(o, k)];
+  return o[fieldName(o, k, true)];
 }
 function get(o, k) {
-  if (typeof o === 'string') throw Error('Cannot index a String');
-  return o[norm(o, k)];
+  return o[fieldName(o, k, false)];
 }
 function set(o, k, v, tag) {
   const n = norm(o, k);
@@ -129,7 +145,7 @@ function findMemberFunction(value, name, tag) {
 }
 function methodName(owner, key) {
   if (owner?.[descriptor]) throw Error('Unsupported interface call ' + owner[ro] + '.' + key);
-  return norm(owner, key);
+  return sensitive.has(owner) ? dotKey(owner, key) : norm(owner, key);
 }
 function method(o, key, ...args) {
   const name = methodName(o, key);
@@ -241,7 +257,9 @@ function method(o, key, ...args) {
     case 'tokenize':
       return o.split(new RegExp('[' + a + ']+')).filter(Boolean);
     default:
-      throw Error(type(o) + '.' + name);
+      if (Object.getOwnPropertyDescriptor(o, name)?.value !== undefined)
+        throw accessError(224, 'Value is not callable');
+      throw accessError(244, type(o) + '.' + name);
   }
 }
 // Wait cooperatively so the same thread can deliver input and field changes.
@@ -304,6 +322,9 @@ export function runtime(createobject, readasciifile, matchfiles) {
     declaredType,
     invoke,
     readMethod,
+    resolveMethod,
+    missingMethod,
+    scriptFunction: value => (value?.brs ? value : undefined),
     moveCall(fn, receiver, bindings, ...pairs) {
       return invokePairs(this, fn, receiver, pairs, bindings);
     },
@@ -318,8 +339,7 @@ export function runtime(createobject, readasciifile, matchfiles) {
     },
     convertNumber,
     readField(owner, key, dotted) {
-      if (typeof owner === 'string') throw Error('Cannot read a String member');
-      const name = dotted ? dotKey(owner, key) : norm(owner, key);
+      const name = fieldName(owner, key, dotted);
       const value = owner[name];
       return [value, memberType(owner, name, value)];
     },
@@ -494,6 +514,7 @@ function invoke(fn, receiver, ...pairs) {
 }
 
 function* invokePairs(runtime, fn, receiver, pairs, bindings) {
+  if (typeof fn !== 'function') throw accessError(224, 'Value is not callable');
   const args = pairs.map(pair => pair[0]);
   if (fn?.brs) {
     const frame = new Frame(pairs);
@@ -554,7 +575,48 @@ function externalReferences(source, bindings) {
   return count;
 }
 
+// A dotted call resolves its member before evaluating arguments. An
+// indexed call reads a stored value and never resolves a native method.
+// Preserve the selected function if an argument subsequently replaces it.
+function missingMethod(tag) {
+  return { receiver: [], skipped: [undefined, tag] };
+}
+
+function resolveMethod(receiver, key, indexed, optional) {
+  const [owner, tag] = receiver;
+  if (indexed) {
+    const index = fieldName(owner, key, false);
+    if (!Object.hasOwn(owner, index)) return missingMethod();
+    const value = owner[index];
+    if (value === undefined) return missingMethod('roInvalid');
+    if (typeof value === 'function' && !value.brs) return missingMethod();
+    return { receiver, key: typeof value === 'function' ? value : undefined };
+  }
+  if (owner == null) {
+    if (optional) return missingMethod();
+    throw accessError(236, 'Cannot read a field of invalid');
+  }
+  const name = methodName(owner, key);
+  const value = Object.getOwnPropertyDescriptor(owner, name)?.value;
+  if (typeof value === 'function' && value.brs) return { receiver, key: value };
+  const kind = typeof owner === 'number' ? (numericType(tag) ?? type(owner)) : type(owner);
+  if (
+    typeof value === 'function' ||
+    memberInterface(owner, kind, key) ||
+    (isList(owner) && (key === 'insertat' || memberInterface(owner, 'roArray', key))) ||
+    (componentType(owner) && hasComponentMethod(owner, key))
+  )
+    return { receiver, key: name };
+  if (value !== undefined) return { receiver, key: undefined };
+  if (optional) return missingMethod();
+  throw accessError(244, kind + '.' + key);
+}
+
 function* readMethod([owner, tag, bindings], key, ...pairs) {
+  if (key === undefined) throw accessError(224, 'Value is not callable');
+  if (typeof key === 'function')
+    return yield* invokePairs(this, key, isList(owner) ? undefined : owner, pairs, bindings);
+  if (owner == null) throw accessError(236, 'Cannot read a field of invalid');
   const name = methodName(owner, key);
   if (name === 'callfunc' && owner[callType]) return owner[callType](...pairs);
   if (Object.hasOwn(owner, name) && owner[name]?.brs) return yield* invokePairs(this, owner[name], owner, pairs, bindings);
