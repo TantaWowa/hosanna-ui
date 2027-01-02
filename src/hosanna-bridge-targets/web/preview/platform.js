@@ -15,6 +15,7 @@ import {
   WebRoMessagePort,
   WebRoFont,
 } from './draw.js';
+import { deviceEvents } from './deviceEvents.js';
 import { packageAssets } from './packageAssets.js';
 import { copyField } from './nodeValues.js';
 import { sceneGraph } from './scene.js';
@@ -61,9 +62,9 @@ function dateTime(clock = new WebRoDateTime()) {
   });
 }
 
-// Registry lists are snapshots. Keep the array representation for indexed
+// Native lists are snapshots. Keep the array representation for indexed
 // reads and for each, and a cursor local to each enumeration.
-function registryList(names) {
+function nativeList(names) {
   let index = 0;
   return Object.assign(names, {
     [ro]: 'roList',
@@ -139,7 +140,8 @@ export async function platform(canvas, { components, libraries, debug, timing },
   };
   const store = new WebSessionStore();
 
-  let graph;
+  let graph, events;
+  const localDevice = () => (events ??= deviceEvents(environment, () => graph, nativeList, signal));
   function make(t, a, b, c, d, e) {
     const obj = methods => Object.assign(Object.create(null), { [ro]: t }, methods);
     switch (t.toLowerCase()) {
@@ -150,6 +152,7 @@ export async function platform(canvas, { components, libraries, debug, timing },
           libraries,
           resolution,
           onClose() {
+            events?.disconnect();
             graph = undefined;
           },
           bytes,
@@ -233,8 +236,14 @@ export async function platform(canvas, { components, libraries, debug, timing },
       }
       case 'roremoteinfo':
         return obj({ hasfeature: no });
+      case 'roaudioguide':
+        return localDevice().guide();
+      case 'rotexttospeech':
+        return localDevice().speech();
+      case 'roappmemorymonitor':
+        return localDevice().monitor();
       case 'rodeviceinfo':
-        return obj({ ...device, ...portBinding() });
+        return localDevice().device(device);
       case 'rofilesystem':
         return obj(filesystem);
       case 'roregex': {
@@ -256,7 +265,7 @@ export async function platform(canvas, { components, libraries, debug, timing },
         const registry = new WebRoRegistry(store);
         return obj({
           [ro]: 'roRegistry',
-          getsectionlist: () => registryList(registry.GetSectionList()),
+          getsectionlist: () => nativeList(registry.GetSectionList()),
           getspaceavailable: () => registry.GetSpaceAvailable(),
           delete: name => registry.Delete(name),
           flush: () => registry.Flush(),
@@ -266,7 +275,7 @@ export async function platform(canvas, { components, libraries, debug, timing },
         const section = new WebRoRegistrySection(a, store);
         return obj({
           [ro]: 'roRegistrySection',
-          getkeylist: () => registryList(section.GetKeyList()),
+          getkeylist: () => nativeList(section.GetKeyList()),
           exists: key => section.Exists(key),
           read: key => section.Read(key),
           readmulti: keys => environment.fromData(section.ReadMulti(keys)),

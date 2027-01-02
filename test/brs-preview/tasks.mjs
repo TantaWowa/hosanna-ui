@@ -215,6 +215,9 @@ export async function checkTasks(check, sceneCheck) {
           for each bad in [invalid,m.unset,createObject("roInvalid"),1,"port",{},[],createObject("roTimespan")]
             obj.setMessagePort(oldPort)
             if type(obj.getMessagePort()) <> "roMessagePort" then throw "missing port"
+            if kind = "roDeviceInfo"
+              if type(oldPort.getMessage()) <> "roDeviceInfoEvent" then throw "missing output snapshot"
+            end if
             obj.setMessagePort(bad)
             if obj.getMessagePort() <> invalid then throw "bad attachment"
           end for

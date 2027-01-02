@@ -49,20 +49,23 @@ export async function start(app) {
   const args = Object.fromEntries(new URLSearchParams(location.search));
   const canvas = document.querySelector('canvas');
 
-  // A navigation during native startup must not enter the old channel.
-  const launch = app.timing === 'native' ? new AbortController() : undefined;
+  // The channel owns local device subscriptions, including scripts without
+  // a SceneGraph screen. Release them on completion, errors and navigation.
+  const launch = new AbortController();
   const cancel = () => launch.abort();
-  if (launch) window.addEventListener('pagehide', cancel);
-  let R;
+  window.addEventListener('pagehide', cancel);
   try {
-    R = await platform(canvas, app, launch?.signal);
+    const R = await platform(canvas, app, launch.signal);
+    if (!launch.signal.aborted) await run(app, R, args, launch.signal);
   } catch (error) {
-    if (launch?.signal.aborted) return;
-    throw error;
+    if (!launch.signal.aborted) throw error;
   } finally {
-    if (launch) window.removeEventListener('pagehide', cancel);
+    window.removeEventListener('pagehide', cancel);
+    cancel();
   }
-  if (launch?.signal.aborted) return;
+}
+
+async function run(app, R, args, signal) {
   const { main } = app.bind(R);
   if (!main) throw Error('Missing Main in source scripts');
   const program = main(R.fromData(args));
@@ -71,6 +74,7 @@ export async function start(app) {
   let tick, screen;
   while (!current.done) {
     const now = await new Promise(requestAnimationFrame);
+    if (signal.aborted) return;
     if (current.value instanceof WebRoScreen) {
       if (screen !== current.value) {
         screen = current.value;
