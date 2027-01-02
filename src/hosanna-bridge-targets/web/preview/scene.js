@@ -63,9 +63,6 @@ const native = nativeNodeRegistry({
   WebSGScrollableText,
   WebSGBusySpinner,
   WebSGTimeGrid,
-  WebSGTargetSet,
-  WebSGTargetGroup,
-  WebSGTargetList,
   WebSGPanelSet,
   WebSGPanel: { byKind: WebSGPanel },
   WebSGOverhang,
@@ -868,7 +865,12 @@ export function sceneGraph(
       const active = focus.current?.delegate ?? focus.current;
       for (let target = focus.requested ? active : nodes.get(scene); target; target = target.parent) {
         let handled = false;
-        if (pressed && (target.view instanceof WebSGCollection || target.view instanceof WebSGZoomRowList)) {
+        if (
+          pressed &&
+          (target.view instanceof WebSGCollection ||
+            target.view instanceof WebSGZoomRowList ||
+            target.view instanceof WebSGTargetList)
+        ) {
           // Standalone grids pass OK to the component after selection. A panel
           // already advances on itemSelected, so do not advance its PanelSet twice.
           handled = target.view.handleKey(action, true);

@@ -34,15 +34,16 @@ export class WebSGTargetGroup extends WebSGGroup {
   @sgField easeFunction = 'inOutCubic';
   @sgField advancing = false;
   @sgField reversing = false;
-  @sgFieldReadOnly currFocusItemIndex = -1;
+  @sgFieldReadOnly currFocusItemIndex = 0;
   @sgFieldReadOnly currTargetSet?: WebSGTargetSet;
-  @sgFieldReadOnly itemFocused = -1;
-  @sgFieldReadOnly itemUnfocused = -1;
-  @sgFieldReadOnly itemSelected = -1;
+  @sgFieldReadOnly itemFocused = 0;
+  @sgFieldReadOnly itemUnfocused = 0;
+  @sgFieldReadOnly itemSelected = 0;
 
   private items = new Map<number, TargetItem>();
   private create?: (index: number, rect: TargetRect) => TargetItem;
   protected count = 0;
+  protected heldKey?: string;
   private layout: TargetLayout = { focus: 0, rects: [], color: '' };
   private goal = this.layout;
   private debug?: HTMLDivElement;
@@ -76,8 +77,8 @@ export class WebSGTargetGroup extends WebSGGroup {
     this.count = count;
     this.destination = 0;
     this.moving = false;
-    this.itemUnfocused = -1;
-    this.itemFocused = count ? 0 : -1;
+    if (this.itemUnfocused !== 0) this.itemUnfocused = 0;
+    if (this.itemFocused !== 0) this.itemFocused = 0;
     this.place(0, this.goal);
   }
 
@@ -98,14 +99,19 @@ export class WebSGTargetGroup extends WebSGGroup {
   }
 
   override setFocus(on: boolean) {
+    const entering = on && !this.isFocused;
+    if (!on) this.heldKey = undefined;
     const result = super.setFocus(on);
     this.place(this.position, this.layout);
+    if (entering && this.count) this.nodeFieldObserverManager.notifyChange('itemFocused', this.itemFocused);
     return result;
   }
 
   handleKey(key: string): boolean {
-    if (key !== 'OK' || this.targetIndex < 0) return false;
-    this.itemSelected = this.targetIndex;
+    if (key !== 'OK' || !this.count) return false;
+    // Roku selects the integer part of the live, wrapped position. The
+    // last focused index and the destination can both differ during motion.
+    this.itemSelected = Math.trunc(this.currFocusItemIndex);
     return true;
   }
 
@@ -119,7 +125,7 @@ export class WebSGTargetGroup extends WebSGGroup {
     this.move(offset, animate);
   }
 
-  protected move(offset: number, animate: boolean, set = this.currTargetSet) {
+  protected move(offset: number, animate: boolean, set = this.currTargetSet, heldKey?: string) {
     this.destination = (this.wrap ? this.destination : this.targetIndex) + offset;
     if (offset !== 0 && !this.moving) {
       this.moving = true;
@@ -127,9 +133,13 @@ export class WebSGTargetGroup extends WebSGGroup {
     }
     if (set !== this.currTargetSet) this.setTargetSet(set, animate);
     else this.transition(animate);
+    // Arm a repeat only for an asynchronous step. Zero-duration moves
+    // and a row without targets settle synchronously.
+    if (this.frame !== undefined && this.isFocused) this.heldKey = heldKey;
   }
 
   private cancelMotion() {
+    this.heldKey = undefined;
     if (this.frame !== undefined) cancelAnimationFrame(this.frame);
     this.frame = undefined;
   }
@@ -141,8 +151,12 @@ export class WebSGTargetGroup extends WebSGGroup {
     // Notify after the final frame, when it is safe to re-enter movement.
     if (this.moving && this.frame === undefined && this.destination === to) {
       this.moving = false;
-      this.itemFocused = this.targetIndex;
+      this.land(this.targetIndex);
     }
+  }
+
+  protected land(index: number) {
+    this.itemFocused = index;
   }
 
   private transition(animate: boolean) {
@@ -168,11 +182,14 @@ export class WebSGTargetGroup extends WebSGGroup {
     const begin = performance.now();
     const ease = this.easeFunction.toLowerCase();
     const tick = (now: number) => {
-      const t = Math.max(0, (now - begin) / duration);
-      if (t >= 1) {
+      const elapsed = now - begin;
+      if (elapsed >= duration) {
         this.settle(to, end);
         return;
       }
+      // RAF timestamps the previous paint. TargetList on a 60 Hz Ultra
+      // presents the final position one frame before the focus notification.
+      const t = Math.min(1, Math.max(0, (elapsed + 1000 / 60) / duration));
       const p =
         ease === 'linear'
           ? t
@@ -227,7 +244,7 @@ export class WebSGTargetGroup extends WebSGGroup {
         item.update(slot, rect, this.isFocused, percent, this.isFocused && this.frame === undefined && i === position);
       }
     }
-    const current = this.count ? modulo(position, this.count) : -1;
+    const current = this.count ? modulo(position, this.count) : 0;
     if (current !== this.currFocusItemIndex) this.currFocusItemIndex = current;
   }
 
@@ -271,6 +288,19 @@ export class WebSGTargetList extends WebSGTargetGroup {
   unfocusedTargetSet?: WebSGTargetSet;
   private slot = 0;
 
+  protected override land(index: number) {
+    if (!this.heldKey) return super.land(index);
+    // On a hold, Roku publishes the new index and starts the next step
+    // before notifying observers of the landing that triggered it.
+    this.customFields.itemFocused = index;
+    this.handleKey(this.heldKey, true);
+    this.nodeFieldObserverManager.notifyChange('itemFocused', index);
+  }
+
+  releaseKey(key?: string) {
+    if (!key || key === this.heldKey) this.heldKey = undefined;
+  }
+
   override get _subType(): string {
     return 'TargetList';
   }
@@ -289,14 +319,15 @@ export class WebSGTargetList extends WebSGTargetGroup {
     return result;
   }
 
-  override handleKey(key: string): boolean {
+  override handleKey(key: string, pressed = false): boolean {
     const forward = key.toLowerCase() === this.advanceKey.toLowerCase();
     if (!forward && key.toLowerCase() !== this.reverseKey.toLowerCase()) return super.handleKey(key);
+    this.heldKey = undefined;
     const step = forward ? 1 : -1;
     const next = this.targetIndex + step;
     if (this.count < 2 || (!this.wrap && (next < 0 || next >= this.count))) return false;
     this.slot = Math.max(0, Math.min(this.focusedTargetSet.length - 1, this.slot + step));
-    this.move(step, true, this.focusedTargetSet[this.slot]);
+    this.move(step, true, this.focusedTargetSet[this.slot], pressed ? key : undefined);
     return true;
   }
 }
