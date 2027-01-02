@@ -181,7 +181,9 @@ acknowledges stop. Read `frameClock` in the private `run.json` for each
 A lead of a full 40 ms period or more is a clock error. So are negative,
 nonfinite or decreasing times and a trace without any usable swap.
 Missing images, inconsistent viewports and cropped video frames fail
-capture. Check the clock before interpreting a gap as a dropped frame.
+capture. For a bad swap, keep the command error with the raw index,
+timestamp, previous time and stop time. The incomplete directory is
+removed. Check the clock before interpreting a gap as a dropped frame.
 
 The recorder converts full-range JPEGs to TV-range VP8 and records
 `frameClock.colorRange` as `tv`. Check the HDMI stream separately before

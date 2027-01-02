@@ -125,6 +125,12 @@ test('rejects a clock with no usable swap, a full period of skew, or a broken ta
   }
 });
 
+test('identifies a broken raw swap before an interrupted capture is removed', () => {
+  const clock = sampleSwaps(1000, 'initial');
+  for (const timestamp of [1008, 1107, 1105]) clock.onFrame({ timestamp, data: 'frame' });
+  assert.throws(() => clock.frames(100), /swap clock at index 2 .*105 ms.*previous 107 ms.*stop 100 ms/);
+});
+
 test('rejects missing frame data even when a newer swap occupies the same slot', () => {
   for (const data of [undefined, Buffer.alloc(0)]) {
     const clock = sampleSwaps(0, 'initial');

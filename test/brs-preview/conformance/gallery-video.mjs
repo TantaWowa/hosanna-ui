@@ -37,15 +37,17 @@ export function sampleSwaps(start, initial, viewport) {
       // Edge can announce a pending presentation just before stop. Check
       // the entire trace, including the tail. A full video period of lead
       // is outside the recorder's clock budget, even for an unused swap.
-      if (
-        !Number.isFinite(start) ||
-        !Number.isFinite(duration) ||
-        !(count > 0 && count <= maxFrames) ||
-        !swapsMs.length ||
-        swapsMs[0] > (count - 1) * periodMs ||
-        swapsMs.some((ms, i) => !(ms >= (swapsMs[i - 1] ?? 0) && ms < duration + periodMs))
-      )
-        throw Error('Invalid Edge swap clock');
+      if (!Number.isFinite(start) || !Number.isFinite(duration) || count < 1 || count > maxFrames)
+        throw Error(`Invalid Edge swap clock (duration ${duration} ms)`);
+      for (const [index, ms] of swapsMs.entries()) {
+        const previous = swapsMs[index - 1] ?? 0;
+        if (!Number.isFinite(ms) || ms < previous || ms - duration >= periodMs)
+          throw Error(
+            `Invalid Edge swap clock at index ${index} (${ms} ms, previous ${previous} ms, stop ${duration} ms)`
+          );
+      }
+      if (!swapsMs.length || swapsMs[0] > (count - 1) * periodMs)
+        throw Error(`Invalid Edge swap clock (no usable swap, stop ${duration} ms)`);
       if (frameError) throw Error(frameError);
 
       // Sample [0, duration). A swap after the last boundary never
