@@ -23,6 +23,7 @@ node test/brs-preview/conformance/opacity.mjs
 node test/brs-preview/conformance/rectangle-edges.mjs
 node test/brs-preview/conformance/positions.mjs
 node test/brs-preview/conformance/poster-pivots.mjs
+node test/brs-preview/conformance/row-posters.mjs
 ```
 
 The [paired check](ownership.mjs) runs the rig's real Vite import graph in
@@ -155,6 +156,22 @@ arguments. No node is instantiated when building the registry.
   and rejects stale library handles. InfoPane reports InfoLabel.
   RenderableNode reports Group without inheriting Group. The native parent
   of Effect is Node even though its browser class extends Group.
+
+### Default RowList cells at `3bb01c04`
+
+Both factories create `WebSGRowList`, a `WebSGCollection` subclass.
+Keep default cell size and image framing in `WebSGRowList.posterCell`.
+JavaScript supplies native ContentNodes. The BrightScript binding creates
+the script handles and resolves the package URI. A custom item component
+retains its own image policy. PosterGrid still uses its own layout.
+
+The [paired Edge test](row-posters.mjs) checks four edge colors per visible
+tile, clipping of the next tile, an intermediate focus frame, six ordered
+input callbacks and seven matching JS and BrightScript frames through
+content replacement. To compare with the [Ultra observations](../../../website/docs/platforms/scenegraph-coverage.md#default-rowlist-posters),
+use Right, Right, Right, Down, Left, OK. Record initial focus separately
+from the focus callback after replacing content. Those two callbacks
+still differ from the device and are tracked in [852](https://app.clickup.com/t/1247bx0p852).
 
 ### Shared target nodes at `5821273854`
 

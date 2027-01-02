@@ -9,6 +9,7 @@ import { WebSGMaskGroup } from './WebSGMaskGroup';
 import { WebSGNode } from './WebSGNode';
 import { WebSGPoster } from './WebSGPoster';
 import { WebSGRectangle } from './WebSGRectangle';
+import { WebSGRowList } from './WebSGRowList';
 import { WebSGTargetGroup, WebSGTargetList } from './WebSGTargetGroup';
 import { WebSGTargetSet } from './WebSGTargetSet';
 import { WebSGTask } from './WebSGTask';
@@ -33,6 +34,7 @@ const shared = {
   WebSGPoster,
   WebSGCollection: { byKind: WebSGCollection },
   WebSGLabelList,
+  WebSGRowList,
   WebSGZoomRowList,
   WebSGTargetGroup,
   WebSGTargetList,

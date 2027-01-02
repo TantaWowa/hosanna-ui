@@ -73,30 +73,36 @@ function collectionRows(state, content, node, nodes, cleanup, reusable) {
       const label = nodes.get(node('Label', {}, state)).view;
       return view.labelCell(label, data.title, width, height, row);
     }
-    const poster = view.kind === 'postergrid' || (view.isRowList && !view.itemComponentName);
+    if (view.isRowList && !view.itemComponentName) {
+      const group = nodes.get(node('Group', {}, state));
+      const image = node('Poster', {}, group);
+      const cell = view.posterCell(group.view, nodes.get(image).view, width, height);
+      image.uri = data.hdgridposterurl || data.hdposterurl || '';
+      return cell;
+    }
+    const poster = view.kind === 'postergrid';
     const previous = reusable.get(data);
     const item =
       previous?.top ?? nodes.get(recycled)?.top ?? node(poster ? 'Group' : view.itemComponentName, {}, state);
     const record = nodes.get(item);
-    if (view.isRowList && !poster) {
+    if (view.isRowList) {
       record.rowItem = { data, row, column };
       reusable.delete(data);
     }
     item.width = width;
     item.height = height;
     if (poster) {
-      const [w, h] = view.isRowList ? [width, height] : view.basePosterSize;
+      const [w, h] = view.basePosterSize;
       node(
         'Poster',
         {
           width: String(w),
           height: String(h),
-          ...(view.isRowList ? { loaddisplaymode: 'scaleToZoom' } : {}),
           uri: data.hdgridposterurl || data.hdposterurl || '',
         },
         record
       );
-      if (!view.isRowList && view.caption1NumLines) {
+      if (view.caption1NumLines) {
         node(
           'Rectangle',
           {
