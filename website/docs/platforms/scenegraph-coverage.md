@@ -1207,6 +1207,55 @@ for `KeyboardExample`, `MiniKeyboardExample`, `PinPadExample` and
 `TextEditBoxExample`. Use synthetic input and remove any system pairing
 prompts from shared screenshots.
 
+## Dynamic keyboards and local text entry
+
+In a channel that uses `DynamicKeyboard`, focus the keyboard and watch
+`keyGrid.keyFocused` and `text`. Right, Down and OK enter `h`. With
+`textEditBox.maxTextLength = 2`, two more OK presses leave `hh`. The
+third selection still fires `keySelected`. Left, Down and OK delete one
+character. On deletion the cursor changes before the text. The grid owns
+focus and an unhandled boundary key can reach the parent.
+
+| Node | HD bounds | FHD bounds | What to check |
+| --- | ---: | ---: | --- |
+| `DynamicKeyboard` | 912 × 292 | 1368 × 436 | Horizontal wrap, Shift, Caps Lock, symbols and accents |
+| `DynamicMiniKeyboard` | 384 × 488 | 576 × 730 | Start on `a`. Left bubbles to the parent. |
+| `DynamicPinPad` | 324 × 268 | 495 × 400 | Four masked slots by default |
+| `ParentalControlPinPad` | 272 × 300 | 408 × 450 | Move focus without invoking a verification service |
+| `VoiceTextEditBox` | 370 × 54 | 555 × 79 | Standalone hint, local buffer, cursor and masking |
+
+The measurements come from an Ultra 4850X running Roku OS 16.0.4.
+The four dynamic keyboards expose `keyGrid` and `textEditBox`. A
+`DynamicCustomKeyboard` takes its layout from the packaged JSON at
+`keyGrid.keyDefinitionUri`. Set `hideTextBox` to remove the edit strip
+and gap, 68 px at HD or 100 px at FHD. The parental pad keeps only a
+masked count. No microphone, account or parental PIN verification service
+runs in a channel preview.
+
+### What the probes measured
+
+[Replay the input checks](./contribute-scenegraph.md#check-dynamic-input)
+with the same package, resolution and keys on each target. Hosanna
+`5f3373c` and brs-engine `1871042` ran in Edge 159. At the first FHD
+custom width checkpoint, the bright focus area measured 80 × 80 px at
+(147, 217) on the Ultra, 83 × 83 at (146, 216) in Hosanna and 91 × 91 at
+(141, 201) in brs-engine. The three fixed 120 px keys left unused space
+on all three targets.
+
+| Probe | Ultra | Hosanna | brs-engine |
+| --- | --- | --- | --- |
+| Dynamic keyboard modes | 74 lines through Shift at step 31 | Same 74 lines | Same 74 lines |
+| Key selection return values | 65 lines | Same 65 lines | 67 lines. Also called the handler on the full and mini keyboards. |
+| Vertical text anchor | Three custom backgrounds with height 38 and default height 72 | Same four heights | Custom height 36 and default height 72 |
+| Full keyboard focus on `h` at HD | 65 × 62 at (301, 246) | 66 × 62 at (301, 246) | 69 × 63 at (309, 247) |
+
+The focus rectangles describe still frames. They do not measure motion.
+Fonts, key artwork, suggestion popups, the private children of the voice
+box and the precise focus path inside the parental pad remain incomplete.
+The combined voice and pad probe stopped in brs-engine when it tried to
+inspect the parental pad's first child. That blank frame leaves its
+subsequent checks unmeasured.
+
 ## Legacy dialogs
 
 Set `scene.dialog` to a `Dialog`, `KeyboardDialog`, `PinDialog` or
@@ -2313,12 +2362,12 @@ memory, media playback and services on Roku. No row promises complete API covera
 | ContentNode | Tested | Children, titles and field updates. |
 | Dialog | Partial | [Information icon, divider, Options and reopening](#legacy-dialogs). |
 | DialogBase | Missing | No ZIP binding. Additional catalog entry. |
-| DynamicCustomKeyboard | Missing | No ZIP binding. |
-| DynamicKeyboard | Missing | Browser bridge class exists. ZIP binding needed. |
-| DynamicKeyboardBase | Base | Derived family missing. |
-| DynamicKeyGrid | Missing | No ZIP binding. |
-| DynamicMiniKeyboard | Missing | Browser bridge class exists. ZIP binding needed. |
-| DynamicPinPad | Missing | No ZIP binding. |
+| DynamicCustomKeyboard | Partial | [Packaged key layouts](#dynamic-keyboards-and-local-text-entry) and selection overrides. No suggestion popups. |
+| DynamicKeyboard | Partial | [Shift, Caps Lock, pages, wrapping and editing](#dynamic-keyboards-and-local-text-entry). Key artwork differs. |
+| DynamicKeyboardBase | Base | Shared keyboard fields and focus delegation through the four concrete controls. |
+| DynamicKeyGrid | Partial | HD and FHD key definitions, selection, disabling and navigation. No custom bitmap icons. |
+| DynamicMiniKeyboard | Partial | Six-column layout, character limit, edge bubbling and focus return. No voice service. |
+| DynamicPinPad | Partial | Masked slots, navigation and deletion. Always masks secure selections. |
 | Effect | Missing | Browser bridge class exists. ZIP binding needed. |
 | FloatArrayFieldInterpolator | Missing | No ZIP binding. |
 | FloatFieldInterpolator | Tested | Poster opacity in PosterAnimation. |
@@ -2345,7 +2394,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | Panel | Partial | HD sizes, left position, full-screen takeover and child focus. |
 | PanelSet | Partial | Two slots, stacked panels, mid-slide reversals, replacement and removal. See the zero-duration behavior above. |
 | ParallelAnimation | Tested | Ordered and simultaneous child timelines. |
-| ParentalControlPinPad | Missing | No ZIP binding. Additional catalog entry. |
+| ParentalControlPinPad | Partial | Local masked count and navigation. No parental PIN check. Private focus path differs. |
 | PinDialog | Partial | [Four masked slots, highlight toggle and dismissal](#legacy-dialogs). |
 | PinPad | Partial | Three-column navigation, masked slots, deletion and clear. |
 | Poster | Partial | Local and offline images, load status, [package path lookup](#packaged-posters) and [scale and rotation pivots](#poster-pivots). No live downloads. |
@@ -2394,7 +2443,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | TrickPlayBar | Missing | No ZIP binding. Additional catalog entry. |
 | Vector2DFieldInterpolator | Tested | Position in AnimationV2DExample and eased offsets in MaskGroup. |
 | Video | Missing | Browser bridge class exists. ZIP binding needed. |
-| VoiceTextEditBox | Missing | Browser bridge class exists. ZIP binding needed. |
+| VoiceTextEditBox | Partial | Local hint, cursor, text and masked display. No dictation or private artwork children. |
 | ZoomRowList | Partial | Row zoom, [packaged posters](#packaged-posters), custom items, decorations, empty rows, clipping and remembered columns. [Horizontal slides and holds](#zoomrowlist-horizontal-motion) include early OK, reversals and the wrap seam. Repeat acceleration and edits in observer callbacks remain partial. |
 
 ## How to check a change

@@ -47,7 +47,7 @@
 .hs-entry-pin span {
   flex: 1;
   text-align: center;
-  color: #dbdbdb;
+  color: var(--pin-color, #dbdbdb);
   text-shadow: 0 0 2px #000;
   font:
     calc(44 * var(--unit)) / calc(44 * var(--unit)) Arial,
@@ -237,4 +237,119 @@
 
 .hs-key-cursor-left::after {
   transform: rotate(180deg);
+}
+
+.hs-entry-edit[data-custom] {
+  position: relative;
+  top: calc(-12 * var(--unit));
+  background: transparent;
+  border: 0;
+  padding-inline: 0;
+  line-height: calc(24 * var(--unit));
+}
+
+.hs-entry-manual {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  opacity: 0;
+  box-sizing: border-box;
+}
+
+.hs-entry-manual:focus {
+  opacity: 1;
+}
+
+.hs-voice-buffer {
+  position: relative;
+  height: calc(48 * var(--unit));
+  line-height: calc(46 * var(--unit));
+}
+
+.hs-dynamic-entry .hs-voice-buffer:not([data-custom]) {
+  background: #ffffff0a;
+}
+
+.hs-voice-buffer [data-caret] {
+  border-color: #fff9;
+}
+
+.hs-voice-buffer[data-centered] {
+  text-align: center;
+  letter-spacing: calc(12 * var(--unit));
+}
+
+.hs-entry-slots:not([hidden]) {
+  position: absolute;
+  display: flex;
+  gap: calc(4 * var(--unit));
+  bottom: calc(10 * var(--unit));
+  overflow: hidden;
+}
+
+.hs-voice-buffer[data-centered] .hs-entry-slots {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.hs-entry-slots > span {
+  width: calc(20 * var(--unit));
+  height: calc(2 * var(--unit));
+  background: #fff6;
+}
+
+.hs-dynamic-grid .hs-entry-focus {
+  top: 0;
+  left: 0;
+  box-shadow: none;
+  border-radius: calc(3 * var(--unit));
+  background: #ededed;
+  transition: transform 115ms ease-out;
+}
+
+.hs-dynamic-grid .hs-entry-focus::after {
+  content: '';
+  position: absolute;
+  inset: calc(-3 * var(--unit));
+  border-radius: inherit;
+  background: inherit;
+}
+
+.hs-dynamic-grid button {
+  box-shadow: inset 0 0 0 1px #1507284a;
+  padding: 0;
+  font-size: calc(23 * var(--unit));
+}
+
+.hs-dynamic-grid button[aria-pressed] {
+  padding: 0 0 0 calc(12 * var(--unit));
+  font-size: calc(16 * var(--unit));
+}
+
+.hs-dynamic-grid button[aria-pressed] span {
+  gap: calc(8 * var(--unit));
+}
+
+.hs-dynamic-grid button[aria-pressed] span::before {
+  width: calc(20 * var(--unit));
+  height: calc(20 * var(--unit));
+}
+
+.hs-dynamic-grid button[data-focused] {
+  font-weight: bold;
+}
+
+.hs-dynamic-grid button:disabled span {
+  opacity: 0.3;
+}
+
+.hs-dynamic-grid .hs-key-caps::after,
+.hs-dynamic-grid .hs-key-shift,
+.hs-dynamic-grid .hs-key-clear,
+.hs-dynamic-grid .hs-key-cursor-left,
+.hs-dynamic-grid .hs-key-cursor-right,
+.hs-dynamic-grid .hs-key-space,
+.hs-dynamic-grid .hs-key-backspace {
+  transform: scale(var(--symbol-scale, 1));
 }
