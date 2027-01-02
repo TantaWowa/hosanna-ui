@@ -20,6 +20,7 @@ npm --prefix rigs run setup
 npm --prefix rigs run assets:precompile
 node test/brs-preview/conformance/ownership.mjs
 node test/brs-preview/conformance/opacity.mjs
+node test/brs-preview/conformance/color-interpolation.mjs
 node test/brs-preview/conformance/rectangle-edges.mjs
 node test/brs-preview/conformance/positions.mjs
 node test/brs-preview/conformance/poster-pivots.mjs
@@ -171,6 +172,19 @@ arguments. No node is instantiated when building the registry.
   RenderableNode reports Group without inheriting Group. The native parent
   of Effect is Node even though its browser class extends Group.
 
+### Color interpolation at `c0e85c9`
+
+Edge 159.0.4402.72 constructed 37 of 99 requested nodes in JavaScript
+and 68 of 99 in BrightScript, including 13 base warnings. Both factories
+now construct `WebSGColorFieldInterpolator`. It converts the keys once
+per binding and shares the packed color calculation across direct
+fraction writes and the BrightScript animation clock. Keep interval
+selection in `sceneGraphMotion.ts` and script field access in the binding.
+The [paired check](color-interpolation.mjs) compares fields before paint
+and samples the visible rectangle after compositing. Follow
+[Check color interpolation](../../../website/docs/platforms/contribute-scenegraph.md#check-color-interpolation)
+to verify the device readings and replay the original sample.
+
 ### Default RowList cells at `3bb01c04`
 
 Both factories create `WebSGRowList`, a `WebSGCollection` subclass.
@@ -288,7 +302,8 @@ beginning with `WebSG` do not guarantee shared ownership.
 | Keyboard, MiniKeyboard, PinPad | — | WebSGEntry | Key layout and dispatch |
 | DynamicKeyboard, DynamicMiniKeyboard, VoiceTextEditBox | `WebSG` + request | Base | No specialized BrightScript owner |
 | DynamicCustomKeyboard, DynamicKeyboardBase, DynamicPinPad, ParentalControlPinPad, StandardDialog, StandardPinPadDialog, StandardProgressDialog, StdDlgButton, StdDlgButtonArea | — | Base | Check actual Roku construction and controls before adding a view |
-| Animation, ParallelAnimation, SequentialAnimation, Timer, ColorFieldInterpolator, FloatFieldInterpolator, Vector2DFieldInterpolator | — | WebSGNode + `motion.js` | Explicit nonvisual owners with clock and field bindings |
+| ColorFieldInterpolator | WebSGColorFieldInterpolator | WebSGColorFieldInterpolator + `motion.js` | Shared HSV tracks and packed keys. The BrightScript adapter supplies the script target and clock. |
+| Animation, ParallelAnimation, SequentialAnimation, Timer, FloatFieldInterpolator, Vector2DFieldInterpolator | — | WebSGNode + `motion.js` | Explicit nonvisual owners with clock and field bindings |
 | AnimatedImage, Audio, ChannelStore, Effect, SoundEffect | `WebSG` + request | — | JS implementations require separate offline and effect checks |
 | Video | PlatformSGVideo | — | Playback and overlays require dedicated evidence |
 | ArrayGrid | — | invalid | Abstract base |
@@ -325,7 +340,7 @@ in `web/sg` or its browser helpers.
 | CSS | Import styles from their owning node as in `WebSGLabelList.css` | `entry.ts` loads `entry.css` for keyboards and edits plus `controls.css` for dialogs, progress animation, arrows, info panes, guides and choices. Loading a guide should never require an entry component. |
 | Bounds and images | `WebSGBounds`, `WebSGCollection`, `WebSGLayoutGroup`, `WebSGPoster` and `WebSGMaskGroup` | `WebSGBounds` projects virtual rectangles. Collections use their own measured outsets in both paths. `geometry.js` still checks detached labels, unions group children and arranges layouts. `poster.js` supplies load state and object URL cleanup. Share measurement, fit, failure and cancellation. Pass package bytes and logical URIs from `packageAssets.js` and `platform.js`. |
 | Native fields, children, focus and events | `VirtualSGNode`, `WebSGNode`, `@sgField` and `WebNodeFieldObserverManager` | `nodeFields.js`, `nodeValues.js`, `nodeChildren.js`, `focus.js`, `nodeObservers.js` and `scene.js` repeat defaults, equality, parenting, focus chains and notifications. Share their ordering and lifetime. Keep BRS boxing, case lookup, callback owners and message-port conversion in bindings. |
-| Time and teardown | `sceneGraphMotion.ts`, virtual motion, scene and node lifecycle | `motion.js` owns the clock, interpolation and timelines. `scene.js` owns disposal and modal routing. Share animation state, frame progression and cancellation. Keep generator resumption at the script boundary. |
+| Time and teardown | `sceneGraphMotion.ts`, virtual motion, scene and node lifecycle | `motion.js` owns the clock, scalar and vector blending and timelines. `scene.js` owns disposal and modal routing. Share animation state, frame progression and cancellation. Keep generator resumption at the script boundary. |
 
 That accounts for 11 SceneGraph subclasses. Two more subclasses in the
 preview tree serve separate interfaces. `draw.js` extends BridgeMessagePort

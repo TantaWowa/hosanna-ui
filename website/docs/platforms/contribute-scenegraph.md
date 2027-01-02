@@ -953,6 +953,33 @@ keep intermediate frames. Neither control logs selection. Verify callbacks
 separately with a two-column grid and a two-row list of three items each.
 The same sequences select grid index 3 and row/item `[1, 1]`.
 
+### Check color interpolation
+
+After the rig setup in `test/brs-preview/conformance/ownership.md`, run
+`node test/brs-preview/conformance/color-interpolation.mjs`. It drives
+the same 12 rectangles through the JavaScript factory and a BrightScript
+channel in Edge. Compare the packed fields first, then the center pixels
+and the full decoded frames. The [observed differences](./scenegraph-coverage.md#color-interpolation)
+include one-level rounding at some declared keys.
+
+To refresh the stills, use the module’s exported `channel` bytes on an
+exclusively leased Ultra on `ms`. Press Right three times. After each
+press, save the `RGBA` line and a screenshot before continuing. The
+fractions are 0.125, 0.25 and 0.625 for keys at 0, 0.25 and 1. Compare
+each signed field as an unsigned 32-bit value. Check the original key
+at 0.25 separately from the two interpolated midpoints. Sample each
+tile at its origin plus (120, 75) in the 1280 × 720 screenshot. Return
+Home and release the lease even if capture fails.
+
+For timing, follow the [sample replay](#refresh-the-sample-scorecard)
+for the unchanged HD `AnimationColorExample`. Send no keys. Align the
+first confirmed rising crossing of the center blue level and measure
+to the next rising crossing. Keep the original frame rates. A separate
+probe can drive opacity from 1 to 0 and back using the same keys and
+clock. Read both fields in one callback to identify each color’s phase
+on the outgoing and return legs. A free-running screenshot alone cannot
+establish the packed color at an exact fraction.
+
 ### Check ZoomRowList motion
 
 The JavaScript factory and the BrightScript binding use

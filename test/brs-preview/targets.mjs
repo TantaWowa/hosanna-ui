@@ -236,11 +236,13 @@ export async function checkTargets(sceneCheck) {
       assert.ok(midway > 0.3 && midway < 0.7);
       const moving = await at('first', 'Beta');
       assert.ok(moving.x > 90 && moving.x < 250 && moving.width > 50 && moving.width < 120);
-      assert.match(await rectangleColor(cell('first', 'Beta')), /^rgb\(1\d\d, 0, 0\)$/);
+      // On the Ultra a black-to-red track stays black until the final key.
+      assert.equal(await rectangleColor(cell('first', 'Beta')), 'rgb(0, 0, 0)');
       await key('ArrowLeft');
       assert.deepEqual(await at('first', 'Alpha'), focused);
       await key('ArrowRight');
       assert.equal(await progress(), '1');
+      assert.equal(await rectangleColor(cell('first', 'Beta')), 'rgb(255, 0, 0)');
       assert.equal(logs.filter(line => line === 'arrived 1').length, 1);
       await key('Enter');
       await key('Enter');

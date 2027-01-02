@@ -1,6 +1,7 @@
 import type { ISGNNode } from '../../common/sg-api';
 import { nativeTypes, type NativeOwner } from './VirtualNodeUtils';
 import { WebSGCollection } from './WebSGCollection';
+import { WebSGColorFieldInterpolator } from './WebSGColorFieldInterpolator';
 import { WebSGContentNode } from './WebSGContentNode';
 import { WebSGGroup } from './WebSGGroup';
 import { WebSGLabelList } from './WebSGLabelList';
@@ -26,6 +27,7 @@ const shared = {
   WebSGNode,
   WebSGGroup,
   WebSGRenderableNode: WebSGGroup.bind(undefined, 'RenderableNode'),
+  WebSGColorFieldInterpolator,
   WebSGContentNode,
   WebSGTask,
   WebSGLayoutGroup,

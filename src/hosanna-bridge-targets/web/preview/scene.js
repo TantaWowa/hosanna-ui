@@ -435,7 +435,8 @@ export function sceneGraph(
     state.root = component ? top : parent?.root;
     if (base === 'timer') target.fire = false;
     if (view instanceof WebSGCollection) target.content = undefined;
-    if (nativeType.owner === 'motion') clock.bind(top, parent?.root ?? state.root, base);
+    if (nativeType.owner === 'motion' || nativeType.owner === 'WebSGColorFieldInterpolator')
+      clock.bind(top, parent?.root ?? state.root, base);
     if (view instanceof WebSGButton || view instanceof WebSGButtonGroup) {
       view.bind(top);
       for (const name of ['minwidth', 'maxwidth']) state.fields.declare({ name, type: 'float' });
