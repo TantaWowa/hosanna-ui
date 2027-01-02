@@ -303,7 +303,9 @@ export class WebSGGroup extends WebSGNode implements ISGNGroup {
 
   protected setStyleValue(property: string, value: string): void {
     const style = this._style as unknown as Record<string, string>;
-    if (style[property] !== value) {
+    // Edge serializes 47.99998px as "48px" before layout reaches the pixel.
+    // Let the CSS setter compare the unrounded position on each axis.
+    if (property === 'left' || property === 'top' || style[property] !== value) {
       style[property] = value;
     }
   }

@@ -20,6 +20,7 @@ npm --prefix rigs run setup
 npm --prefix rigs run assets:precompile
 node test/brs-preview/conformance/ownership.mjs
 node test/brs-preview/conformance/opacity.mjs
+node test/brs-preview/conformance/positions.mjs
 ```
 
 The [paired check](ownership.mjs) runs the rig's real Vite import graph in
@@ -30,6 +31,27 @@ the focused title, ordered field callbacks and equal decoded frames at five
 checkpoints. BrightScript has an extra initial focus notification on showing
 the screen, also seen on Roku. The JS check calls the node's input methods.
 Only the ZIP enters through the Scene event dispatcher.
+
+The [position check](positions.mjs) moves a Group and its Label together
+in both hosts. It checks logical fields, layout, retained text, style
+mutations and painted pixels before and after the return. A 488 ms Down
+hold starts a second LabelList step. Up interrupts that step and the
+wrapped first row must land at y = 414.
+
+Keep translation in `WebSGGroup.setPosition()`. Edge can report an inline
+value of `168px` for `167.99998px` while the box remains at 167.984375.
+The CSS setter compares the underlying values without a layout read.
+Comparing serialized strings can skip the last frame. Rounding every
+step would also discard valid fractional positions.
+
+To check the [unchanged gallery sample](gallery.md), replay
+`CheckListExample` with Down, OK, Down, OK, Up. Use a fresh output directory
+for each of six runs. Compare the last frame and the four row positions
+across runs, then compare the focus, check marks and text against the
+leased Ultra and brs-engine. The sample logs no field callbacks. Use a
+separate four-item CheckList with `checkedState` set to
+`[true, false, true, false]` and observe `itemFocused`, `itemUnfocused`,
+`itemSelected`, `checkedState` and `scrollingStatus` before setting focus.
 
 The [opacity check](opacity.mjs) builds the same eight trees from JavaScript
 fields and generated XML. Each runs through its usual renderer. It compares
