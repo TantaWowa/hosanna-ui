@@ -5,6 +5,32 @@ import { strToU8 } from 'fflate';
 // compares the complete, unmodified apps with the recorded device traces.
 export async function checkNodes(sceneCheck) {
   await sceneCheck(
+    'native-registry',
+    '<Rows id="derived"/><Label id="status"/>',
+    `sub init()
+      rows = m.top.findNode("derived")
+      if rows.subtype() <> "Rows" or not rows.isSubtype("aRRayGRID") then throw "derived grid"
+      if rows.parentSubtype("ROWLIST") <> "ArrayGrid" then throw "native parent"
+      if not rows.isSubtype("Group") or not rows.isSubtype("node") then throw "base ancestry"
+      alias = CreateObject("roSGNode", "rEnderableNode")
+      if alias.subtype() <> "Group" or alias.isSubtype("Group") or not alias.isSubtype("Node") then throw "alias"
+      if alias.focusable or not CreateObject("roSGNode", "group").isSubtype("RenderableNode") then throw "group"
+      if CreateObject("roSGNode", "ARRAYGRID") <> invalid then throw "abstract constructor"
+      for each name in ["MissingExampleClass", "constructor", "__proto__"]
+        message = ""
+        try
+          item = CreateObject("roSGNode", name)
+        catch e
+          message = e.message
+        end try
+        if message <> "Unsupported SceneGraph node " + name then throw "missing diagnostic " + message
+      end for
+      m.top.findNode("status").text = "native constructors checked"
+    end sub`,
+    async page => page.getByText('native constructors checked').waitFor(),
+    { files: { 'components/Rows.xml': strToU8('<component name="Rows" extends="rOwLiSt"/>') } }
+  );
+  await sceneCheck(
     'field-types',
     '<Label id="status"/>',
     `sub init()

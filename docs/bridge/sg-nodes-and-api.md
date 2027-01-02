@@ -20,8 +20,13 @@ inventory](../../test/brs-preview/conformance/ownership.md). It includes
 the paired Edge check and separates native behavior from component and
 language bindings.
 
+[`VirtualNodeUtils`](../../src/hosanna-bridge-targets/web/sg/VirtualNodeUtils.ts)
+defines native names, parents and constructor policies.
+[`WebSGNativeRegistry`](../../src/hosanna-bridge-targets/web/sg/WebSGNativeRegistry.ts)
+resolves shared classes and host adapters for both browser paths.
 [`WebFactoryFunctions`](../../src/hosanna-bridge-targets/web/sg/WebFactoryFunctions.ts)
-maps Roku component and node requests to browser implementations.
+adds JavaScript app registrations. The BrightScript host resolves XML
+components and library exports before requesting a native base.
 [`WebSGNode`](../../src/hosanna-bridge-targets/web/sg/WebSGNode.ts)
 provides the emulated node lifecycle, fields, child hierarchy, and observers.
 Specialized nodes such as

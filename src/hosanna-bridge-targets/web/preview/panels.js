@@ -1,17 +1,6 @@
 import { WebSGPanel, WebSGPanelSet } from '../sg/WebSGPanel';
-import { WebSGOverhang } from '../sg/WebSGOverhang';
-import { WebSGGroup } from '../sg/WebSGGroup';
 import { WebSGCollection } from '../sg/WebSGCollection';
 import { aa } from './values.js';
-
-export const panelTypes = {
-  overhang: WebSGOverhang,
-  overhangpanelsetscene: WebSGGroup,
-  panelset: WebSGPanelSet,
-  panel: WebSGPanel,
-  gridpanel: WebSGPanel,
-  listpanel: WebSGPanel,
-};
 
 function readOnly({ view, top, observers }, fields) {
   for (const field of fields) {

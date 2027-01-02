@@ -30,7 +30,14 @@ vi.mock('@hs-src/hosanna-ui/lib/logging', () => ({
 import { describe, it, expect, beforeEach, afterAll } from 'vitest';
 import { remote } from '@hs-src/hosanna-ui/lib/logging';
 import { addWebGlobals, __resetAsyncManagerInfo, createWebTaskGlobalAA, runWithGlobalAA } from './sg-global-functions-web';
-import { registerWebSgNodeFactory } from './WebFactoryFunctions';
+import { registerWebSgNodeFactory, SGFactoryFunctions } from './WebFactoryFunctions';
+import {
+  claimWebComponentLibrary,
+  getWebComponentLibraryScope,
+  publishWebComponentLibrary,
+  releaseWebComponentLibrary,
+} from './WebComponentLibraryRegistry';
+import { WebSGCollection } from './WebSGCollection';
 import { WebSGNode } from './WebSGNode';
 import { WebSGTask } from './WebSGTask';
 import { TaskControl } from '../../common/sg-api';
@@ -154,6 +161,74 @@ describe('Web Global Functions', () => {
       const fn = (a: number, b: number) => a + b;
       const resolved = globalThis.hs_resolveAsyncFunctionPointer<(a: number, b: number) => number>(fn);
       expect(resolved(3, 4)).toBe(7);
+    });
+  });
+
+  describe('native node resolution', () => {
+    const create = (name: string) => CreateObject<WebSGNode>('rOsGnOdE', name);
+
+    it.each(['MarkupGrid', 'MarkupList', 'PosterGrid', 'RowList'])('constructs %s with its native kind', name => {
+      const node = create(name.toUpperCase());
+      expect(node).toBeInstanceOf(WebSGCollection);
+      expect(node.subtype()).toBe(name);
+      expect(node.parentSubtype(name)).toBe('ArrayGrid');
+      expect(node.isSubtype('ArRaYgRiD')).toBe(true);
+      expect(node.isSubtype('nOdE')).toBe(true);
+      expect(node.isSubtype('LabelList')).toBe(false);
+      expect(new SGFactoryFunctions[name.toLowerCase()]().subtype()).toBe(name);
+    });
+
+    it('retains Roku alias identity, parent spelling, defaults and rejection of unknown constructors', () => {
+      const group = create('gROup');
+      const alias = create('RenderableNode');
+      group.addField('alias', 'string', false);
+      group.setField('alias', 'custom');
+      expect(group.subtype()).toBe('Group');
+      expect(group.focusable).toBe(false);
+      expect(alias.focusable).toBe(false);
+      expect(group.isSubtype('renderableNODE')).toBe(true);
+      expect(alias.subtype()).toBe('Group');
+      expect(alias.isSubtype('Group')).toBe(false);
+      expect(alias.isSubtype('Node')).toBe(true);
+      expect(create('Node').isSubtype('Node')).toBe(true);
+      expect(group.parentSubtype('BifDisplay')).toBe('Group');
+      expect(() => create('BifDisplay')).toThrow('No constructor found for SGNode: BifDisplay');
+      expect(create('ContentNode').focusable).toBe(false);
+      expect(create('monospacelabel').subtype()).toBe('MonospaceLabel');
+      expect(create('ZoomRowList').isSubtype('ArrayGrid')).toBe(false);
+      expect(create('Task').parentSubtype('task')).toBe('TaskNode');
+      expect(create('Scene').parentSubtype('Scene')).toBe('PaletteGroup');
+      expect(create('').subtype()).toBe('Node');
+      for (const name of ['MissingExampleClass', 'constructor', '__proto__', 'toString']) {
+        expect(() => create(name)).toThrow('No constructor found for SGNode: ' + name);
+      }
+    });
+
+    it('passes no native arguments or defaults to custom overrides and prioritizes them over library exports', () => {
+      const scope = getWebComponentLibraryScope();
+      const owner = {};
+      const original = SGFactoryFunctions.group;
+      class Custom extends WebSGNode {
+        constructor(...args: unknown[]) {
+          super();
+          expect(args).toEqual([]);
+        }
+      }
+      expect(claimWebComponentLibrary(scope, 'Sample', owner)).toBe(true);
+      try {
+        publishWebComponentLibrary(scope, 'sample', owner, new Map([['card', WebSGNode]]));
+        expect(create('sample:CARD')).toBeInstanceOf(WebSGNode);
+        registerWebSgNodeFactory('SAMPLE:Card', Custom);
+        registerWebSgNodeFactory('Group', Custom);
+        expect(create('Sample:card')).toBeInstanceOf(Custom);
+        const node = create('GROUP');
+        expect(node).toBeInstanceOf(Custom);
+        expect(node.focusable).toBe(true);
+      } finally {
+        SGFactoryFunctions.group = original;
+        delete SGFactoryFunctions['sample:card'];
+        releaseWebComponentLibrary(scope, 'sample', owner);
+      }
     });
   });
 
