@@ -341,6 +341,32 @@ Another component can import the same file. Inline CDATA blocks remain
 separate, and two different scripts in one component that declare the
 same function still produce a duplicate function error.
 
+## Scene startup
+
+`CreateScene()` returns a handle. Call `screen.show()` before reading the
+scene's fields. During the first `show()`, XML children initialize first.
+The scene's `init()` sees its XML defaults. The preview then applies field
+writes and observer requests from Main in call order, before returning
+to the caller. Use the same scene handle after `show()`.
+
+For example, when Main wrote red, blue, blue and green before showing a
+scene, the observer installed by `init()` received red, blue and green.
+The ordinary string field suppressed the repeated value. A port registered
+by Main before `show()` missed a change to `ready` made inside `init()`.
+A second `show()` left the initialized scene in place. Closing an unseen
+screen discarded its pending work and delivered one close event. A new
+screen could then start normally.
+
+The [startup checks](./contribute-scenegraph.md#check-scene-startup) use a
+Roku Ultra 4850X on OS 16.0.4. In one separate run, Main tried to read
+`scene.ready` before showing the scene. The channel stayed active, but
+the read had neither returned nor raised a caught error at the 13.46 s
+checkpoint. The preview raises a catchable error so the browser stays
+responsive. An uncaught read points back to the original BrightScript
+expression. The device trace establishes no return value or timeout.
+A second device run exited after closing an already visible screen,
+before a replacement screen could be verified.
+
 ## Trace a preview error
 
 For a compile error, read the terminal first. The command exits before it
@@ -1033,7 +1059,8 @@ returned. In three transfers on the Ultra, the old list reported its
 item just before the new list did. Focus stayed on the new list.
 With no transfer the first event arrived after startup. brs-engine
 delivered the first item before `show()` returned in both cases.
-Hosanna still runs scene initialization earlier than Roku.
+The [scene startup checks](#scene-startup) also cover when
+initialization runs relative to those callbacks.
 
 ### List and grid motion
 

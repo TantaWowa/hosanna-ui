@@ -85,6 +85,8 @@ export function nodeFields(state, target, create, afterWrite) {
     return true;
   }
   function read(key) {
+    if (state.beforeShow)
+      throw Error('Cannot read scene field ' + key + ' before roSGScreen.show(). On Roku this can block Main.');
     return copyValue(key, target[key]);
   }
   function copyValue(key, value) {
@@ -96,6 +98,12 @@ export function nodeFields(state, target, create, afterWrite) {
   }
   function write(key, value, update = false, tag) {
     if (bound && !touch(key)) return false;
+    if (state.beforeShow) {
+      // Freeze mutable containers now, preserving references to SG nodes.
+      const snapshot = copyField(value);
+      state.beforeShow.push(() => write(key, snapshot, update, tag));
+      return true;
+    }
     const alias = declarations.get(key)?.alias;
     if (alias) return alias.node.setfield(alias.key, value, tag);
     const descriptor = Object.getOwnPropertyDescriptor(target, key);
@@ -247,6 +255,7 @@ export function nodeFields(state, target, create, afterWrite) {
   return new Proxy(target, {
     get(obj, key) {
       if (metadata && !Object.hasOwn(obj, key)) touch(key);
+      if (state.beforeShow && typeof key === 'string' && isField(key)) return read(key);
       return declarations.has(key) || ['translation', 'scale', 'scalerotatecenter', 'clippingrect'].includes(key)
         ? read(key)
         : obj[key];

@@ -125,6 +125,24 @@ export async function checkDiagnostics(browser, dir, check) {
   );
   assert.match(upstream, /throw "upstream";\n     \^/);
 
+  const early = await checkFailure(
+    browser,
+    join(dir, 'EarlyRead.zip'),
+    zipSync({
+      'source/main.brs': strToU8(`sub Main()
+  s = CreateObject("roSGScreen")
+  scene = s.CreateScene("Test")
+  print scene.ready
+  s.Show()
+end sub`),
+      'components/Test.xml': strToU8(`<component name="Test" extends="Scene">
+        <interface><field id="ready" type="boolean"/></interface>
+      </component>`),
+    }),
+    ['Main (pkg:/source/main.brs:4:9)']
+  );
+  assert.match(early, /ready.*before roSGScreen\.show\(\).*Roku/);
+
   await checkFailure(
     browser,
     join(dir, 'Observer.zip'),
@@ -149,7 +167,7 @@ export async function checkDiagnostics(browser, dir, check) {
       'Notify (pkg:/components/shared.brs:3:9)',
       'Changed (pkg:/components/Test.xml:9:5)',
       'init (pkg:/components/Test.xml:6:5)',
-      'Main (pkg:/source/main.brs:3:11)',
+      'Main (pkg:/source/main.brs:4:3)',
     ]
   );
 

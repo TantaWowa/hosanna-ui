@@ -277,7 +277,7 @@ export function sceneGraph(
     return view;
   }
 
-  function node(name, attributes = {}, parent, children = [], clone) {
+  function node(name, attributes = {}, parent, children = [], { clone, defer = false } = {}) {
     const type = name.toLowerCase();
     const scope = aa({ global });
     const bindSpace = (receiver, job) =>
@@ -353,9 +353,7 @@ export function sceneGraph(
       issamenode: other => nodes.get(other) === state,
       clone: deep =>
         node(component && base === 'node' ? 'Node' : name, {}, undefined, [], {
-          source: state,
-          deep,
-          bare: !!component && base === 'node',
+          clone: { source: state, deep, bare: !!component && base === 'node' },
         }),
       ...rectMethods(state, nodes),
       setfocus(on) {
@@ -789,36 +787,46 @@ export function sceneGraph(
         for (const child of clone.source.view.children) top.appendchild(nodes.get(child).top.clone(true));
       }
     }
-    // Clones have a fresh script scope. Their XML children are copied only
-    // by clone(true), and construction never replays init or onChange.
-    if (!clone) {
-      const own = component?.children ?? [];
-      for (const [index, child] of [...own, ...children].entries()) {
-        const item = node(child.type, child.attributes, state, child.children);
-        if (item && index < own.length) nodes.get(item).internal = true;
-        if (child.attributes.role) top[child.attributes.role.toLowerCase()] = item;
-      }
-    }
-    for (const field of component?.fields.values() ?? []) {
-      if (field.alias && (!clone || clone.deep)) state.fields.bindAlias(field, nodes, clone);
-      if (field.onChange) state.observeChange(field.name, field.onChange);
-    }
-    state.initializing = true;
-    if (!clone) for (const init of component?.initializers ?? []) finish(init.call(scope), 'init');
-    state.initializing = false;
-    for (const [key, value] of Object.entries(attributes)) {
-      const kind = Array.isArray(top[key]) ? 'array' : typeof top[key];
-      const source =
-        base === 'colorfieldinterpolator' && key === 'keyvalue'
-          ? value.replace(/0x[0-9a-f]{8}/gi, hex => String(Number(hex)))
-          : value;
-      top[key] = key === 'color' || component?.fields.get(key)?.alias ? source : parse(source, kind);
-    }
-    view.render();
-    if (view instanceof WebSGPanel) parent?.addPanel?.(state);
-    if (base === 'overhangpanelsetscene') top.panelset.setfocus(true);
-    if (view instanceof WebSGLayoutGroup) layout(view);
+    // CreateScene returns this same handle to Main. Only the screen defers
+    // the XML subtree and script callbacks. Ordinary nodes still start now.
+    if (defer) state.beforeShow = [initialize];
+    else initialize();
     return top;
+
+    function initialize() {
+      // Clones have a fresh script scope. Their XML children are copied only
+      // by clone(true), and construction never replays init or onChange.
+      if (!clone) {
+        const own = component?.children ?? [];
+        for (const [index, child] of [...own, ...children].entries()) {
+          const item = node(child.type, child.attributes, state, child.children);
+          if (item && index < own.length) nodes.get(item).internal = true;
+          if (child.attributes.role) top[child.attributes.role.toLowerCase()] = item;
+        }
+      }
+      for (const field of component?.fields.values() ?? []) {
+        if (field.alias && (!clone || clone.deep)) state.fields.bindAlias(field, nodes, clone);
+        if (field.onChange) state.observeChange(field.name, field.onChange);
+      }
+      state.initializing = true;
+      try {
+        if (!clone) for (const init of component?.initializers ?? []) finish(init.call(scope), 'init');
+      } finally {
+        state.initializing = false;
+      }
+      for (const [key, value] of Object.entries(attributes)) {
+        const kind = Array.isArray(top[key]) ? 'array' : typeof top[key];
+        const source =
+          base === 'colorfieldinterpolator' && key === 'keyvalue'
+            ? value.replace(/0x[0-9a-f]{8}/gi, hex => String(Number(hex)))
+            : value;
+        top[key] = key === 'color' || component?.fields.get(key)?.alias ? source : parse(source, kind);
+      }
+      view.render();
+      if (view instanceof WebSGPanel) parent?.addPanel?.(state);
+      if (base === 'overhangpanelsetscene') top.panelset.setfocus(true);
+      if (view instanceof WebSGLayoutGroup) layout(view);
+    }
   }
 
   function screen() {
@@ -893,6 +901,7 @@ export function sceneGraph(
     function close() {
       if (lifetime.closed) return;
       lifetime.close();
+      if (scene) nodes.get(scene).beforeShow = undefined;
       held.clear();
       window.removeEventListener('blur', releaseKeys);
       window.removeEventListener('keydown', key, true);
@@ -913,10 +922,19 @@ export function sceneGraph(
       [ro]: 'roSGScreen',
       ...binding,
       getglobalnode: () => global,
-      createscene: name => (scene = node(name)),
+      createscene: name => (scene = node(name, {}, undefined, [], { defer: true })),
       close,
       show() {
         if (lifetime.closed) return;
+        if (scene) {
+          const state = nodes.get(scene);
+          const startup = state.beforeShow;
+          if (!startup) return;
+          // init() reads XML defaults and can register observers before
+          // Main's queued writes and subscriptions replay in call order.
+          state.beforeShow = undefined;
+          for (const run of startup) run();
+        }
         stage.style.opacity = '1';
         const current = focus.current;
         if (current?.panelControl) current.top.setfocus(true);
