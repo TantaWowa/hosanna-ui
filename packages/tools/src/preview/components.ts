@@ -112,7 +112,7 @@ export function compileComponents(
         });
       }
     }
-    const space = compiler.bind(scripts);
+    const space = compiler.bind(scripts, { name: c.name, fields: c.api?.fields.map(f => f.id) ?? [] });
     const spec = {
       name: c.name,
       base: qualify(c.extends),

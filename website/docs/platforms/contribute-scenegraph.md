@@ -572,6 +572,30 @@ bindings check read operations and use the regular BrightScript value
 rules. A failed parse or missing frame must never send the input to
 Edge as JavaScript.
 
+### Check BrightScript scopes
+
+After building Tools, run `npm --prefix extensions/vscode run test:preview`.
+This starts an isolated VS Code instance with the built-in Edge debugger.
+Verify that switching callers in **Call Stack** changes **Variables** and
+**Watch** together. Inspect a Task after `wait()`, then its observer.
+Check both an F5 workspace launch and read-only sources from **Debug in
+Simulator** on a ZIP.
+
+Use a shared script to distinguish component ownership from source location.
+For example, the offline `SiblingDispatch` check on a Roku Ultra 4850X,
+OS 16.0.4, called `advance(item, shared)` in the same base script.
+Right, Left, Right, OK and Left produced private call counts of 1, 1, 2,
+1 and 2. OK replaced the left instance. The shared counter advanced from
+2 to 6. Check for stable debugger identities on return and a new identity
+after replacement. Compare the values with the device trace. The numbers
+assigned by the debugger are local to one preview.
+
+Record function ownership when binding the script to each component.
+Keep the browser reader lazy so expanding one member never serializes a
+whole scene. The extension owns the read-only Variables tree and expires
+its handles on resume. Preserve raw JavaScript scopes for JavaScript
+frames.
+
 ### Check number formatting
 
 Run `node test/brs-preview/run.mjs` to exercise the cases in

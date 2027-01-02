@@ -57,6 +57,18 @@ export function readCapture(root, item) {
   }
   assert.equal(run.firstCheckpointMs, catalog.firstCheckpointMs, 'Stale checkpoint time');
   assert.deepEqual(run.launch, catalog.launch, 'Stale launch arguments');
+  if (run.motionFailure) {
+    assert.ok(
+      run.target !== 'device' &&
+        run.recordMotion &&
+        run.status !== 'captured' &&
+        !run.video &&
+        !run.frameClock &&
+        run.motionFailure.file === 'motion-clock.json' &&
+        run.gaps.includes(run.motionFailure.reason),
+      'Invalid motion failure record'
+    );
+  }
   if (run.status === 'captured') {
     const { width, height } = dimensions(item.resolution);
     assert.equal(run.displayResolution, '1920x1080', 'Stale display profile');
@@ -81,7 +93,7 @@ export function readCapture(root, item) {
     assert.equal(run.engineVersion, engineVersion);
     assert.equal(run.sceneGraphVersion, sceneGraphVersion);
   }
-  for (const asset of [...run.frames, run.video, run.diagnostic].filter(Boolean)) {
+  for (const asset of [...run.frames, run.video, run.diagnostic, run.motionFailure].filter(Boolean)) {
     verifiedFile(localPath(folder, asset.file), asset.sha);
   }
   return run;
@@ -148,6 +160,7 @@ export async function capture(paths, item, driver) {
 }
 
 export function report(root) {
+  const rejected = [];
   const rows = gallery.map(row => ({ id: row.id, original: [], controls: [] }));
   for (const control of [false, true]) {
     for (const item of cases([], control)) {
@@ -155,6 +168,7 @@ export function report(root) {
       for (const target of targets) {
         const key = { ...item, target };
         const run = readCapture(root, key);
+        if (run?.motionFailure) rejected.push(directory(key));
         results[target] = run
           ? {
               status: run.status,
@@ -163,6 +177,7 @@ export function report(root) {
               events: run.events.length,
               video: run.video?.file,
               frameClock: run.frameClock?.source,
+              motionFailure: run.motionFailure,
               gaps: run.gaps,
               errors: run.errors,
               head: run.head,
@@ -174,7 +189,22 @@ export function report(root) {
       slot[control ? 'controls' : 'original'].push({ resolution: item.resolution, results });
     }
   }
-  return { revision, engineVersion, sceneGraphVersion, rows };
+  return { revision, engineVersion, sceneGraphVersion, rejected, rows };
+}
+
+// A rejected clock is an observation. A rejected promise is still fatal.
+// Wait for both sessions to clean up before moving on or surfacing a failure.
+export async function replayEdge(selected, take) {
+  const failures = [];
+  for (const item of selected) {
+    const results = await Promise.allSettled(['hosanna', 'engine'].map(target => take(item, target)));
+    for (const result of results) {
+      if (result.status === 'rejected') throw result.reason;
+      const run = result.value;
+      if (run.motionFailure) failures.push(directory(run) + ': ' + run.motionFailure.reason);
+    }
+  }
+  if (failures.length) throw Error(failures.join('\n'));
 }
 
 async function main() {
@@ -189,7 +219,11 @@ async function main() {
   if (!values.out || !['device', 'edge', 'report'].includes(source))
     throw Error('Expected --out DIR --source device|edge|report');
   const out = externalDirectory(values.out);
-  if (source === 'report') return console.log(JSON.stringify(report(out), undefined, 2));
+  if (source === 'report') {
+    const index = report(out);
+    if (index.rejected.length) process.exitCode = 1;
+    return console.log(JSON.stringify(index, undefined, 2));
+  }
   if (!values.checkout || !values.packages || !values.resources || (source === 'edge' && !modules)) {
     throw Error('Supply --checkout, --packages, --resources and (for Edge) --modules as described in gallery.md');
   }
@@ -213,17 +247,13 @@ async function main() {
       'events',
       run.homeAndRelease ? 'Home and release confirmed' : ''
     );
+    return run;
   };
   if (source === 'device') {
     for (const item of selected) await take(item, 'device', captureDevice);
   } else {
     const { withEdge } = await import('./gallery-edge.mjs');
-    await withEdge(modules, async driver => {
-      for (const item of selected) {
-        const results = await Promise.allSettled(['hosanna', 'engine'].map(target => take(item, target, driver)));
-        for (const result of results) if (result.status === 'rejected') throw result.reason;
-      }
-    });
+    await withEdge(modules, driver => replayEdge(selected, (item, target) => take(item, target, driver)));
   }
 }
 

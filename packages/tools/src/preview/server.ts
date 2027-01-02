@@ -143,7 +143,7 @@ export async function previewFiles(
   // module. Its map starts at line one and ignores the following runtime.
   const channelCode = sourceMap?.debug
     ? await transform(
-        sourceMap.entry(`function _channel(_inspect,_prepare,_watch){\n${compiler.code}\nreturn ${app};}`),
+        sourceMap.entry(`function _channel(_inspect,_prepare,_watch,_register){\n${compiler.code}\nreturn ${app};}`),
         {
           sourcemap: 'external',
           sourcesContent: false,
@@ -157,10 +157,11 @@ export async function previewFiles(
     : `import {start} from "@hs-src/hosanna-bridge-targets/web/preview/start.js";
    ${channelCode ? 'import {inspectionView,prepareCall} from "@hs-src/hosanna-bridge-targets/web/preview/values.js";' : ''}
    ${channelCode ? 'import {watch} from "@hs-src/hosanna-bridge-targets/web/preview/watch.js";' : ''}
+   ${channelCode ? 'import {registerSpace} from "@hs-src/hosanna-bridge-targets/web/preview/scopes.js";' : ''}
    import {installDiagnostics} from "@hs-src/hosanna-bridge-targets/web/preview/diagnostics.js";
    ${channelCode ? '' : compiler.code}
    const report = installDiagnostics();
-   start(${channelCode ? '_channel(inspectionView(),prepareCall,watch)' : app}).catch(report);`;
+   start(${channelCode ? '_channel(inspectionView(),prepareCall,watch,registerSpace)' : app}).catch(report);`;
   const inlineMap = channelCode ? undefined : sourceMap;
   const bundle = await build({
     absWorkingDir: src ?? process.cwd(),

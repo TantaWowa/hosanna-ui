@@ -104,7 +104,8 @@ export async function classify(run, folder) {
   if (run.truncated) run.gaps.push('Console limit reached');
   if (run.requests.missing) run.gaps.push('Unmapped requests');
   if (run.frames.length && run.resourcesSha && !run.requests.hits.length) run.gaps.push('No mapped resource observed');
-  if (run.frames.length && run.recordMotion && !run.video) run.gaps.push('Missing recording');
+  if (run.motionFailure) run.gaps.push(run.motionFailure.reason);
+  else if (run.frames.length && run.recordMotion && !run.video) run.gaps.push('Missing recording');
   if (run.variant === 'control') {
     // Strip the local endpoint from Edge control lookups. Device control
     // hits already use the canonical response archive paths.
