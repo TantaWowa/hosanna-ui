@@ -38,7 +38,7 @@ export class WebSGRowList extends WebSGCollection {
     const rows: CollectionRow[] = this.customCells
       ? []
       : (this.content?.children ?? []).map(row => ({
-          cells: row.children.map(data => (width: number, height: number) => {
+          cells: (row as WebSGContentNode).children.map(data => (width: number, height: number) => {
             const item = new WebSGGroup();
             const poster = new WebSGPoster();
             this.items.push({ item, poster });
