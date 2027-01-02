@@ -95,8 +95,8 @@ per sample within three levels per channel. The JavaScript trees matched
 the corresponding Hosanna BrightScript patch means. Exposed blue still
 measured 12.34% in Hosanna, compared with 12.27% on the Ultra.
 
-Strict counts for Hosanna are now **820 / 866 / 312** for the nested
-sample and **874 / 1,979 / 2,817** for siblings. Green now exceeds its
+Strict counts for that Hosanna build were **820 / 866 / 312** for the nested
+sample and **874 / 1,979 / 2,817** for siblings. Green exceeded its
 864-pixel limit by two. In both samples every changed red or blue pixel
 lies within two pixels of an edge. The original masks and thresholds
 still apply.
@@ -158,12 +158,113 @@ On a separate 349-rectangle chart, encoding alone
 left 59,241 differences out of 921,600 pixels. A prediction that first
 rounded each origin and size down on a 3:2 grid, then area-averaged to HD
 before encoding, left zero above 24. It also predicted four visible seams
-in 16 joined-rectangle pairs. Neither preview showed the seams.
+in 16 joined-rectangle pairs. Neither preview showed them in that run.
 
 This prediction used the known opaque layers. It cannot replace an
 observed frame or establish a correction for transparent content, text
 or posters. The same 2% test missed a removed line in the independent
 chart. See [Roku capture limits](./roku-capture.md) for HDMI color shifts.
+
+## HD rectangle edges
+
+On an Ultra 4850X with OS 16.0.4, an HD scene fills a 1080p display.
+A rectangle at x = 1 starts one display pixel from the left. A width of
+one HD unit also covers one display pixel. Rounding the two endpoints
+instead would give a two-pixel width. In the 720p screenshot, that
+difference appears as a change in brightness along the edge.
+
+Hosanna now combines the ancestors’ translations and scales, multiplies
+by 1.5 and truncates the position and size separately toward zero.
+Only the paint and clip change. A child keeps its original coordinates,
+size and opacity. The same browser nodes draw JavaScript and BrightScript.
+
+### Original samples
+
+We repeated the two ZIPs at 0 and 2,200 ms in Edge 159.0.4402.72.
+The table compares Hosanna `3469e72607` and `85c66063e3` with brs-engine
+2.7.4 and brs-scenegraph 0.7.4. Each cell counts raw differences above
+24 in the same red, green and blue regions as before.
+
+| Sample | Hosanna before | Hosanna after | brs-engine |
+| --- | ---: | ---: | ---: |
+| Siblings | 874 / 1,979 / 2,817 | 838 / 1,977 / 2,103 | 874 / 1,979 / 2,817 |
+| Nested | 820 / 866 / 312 | 549 / 404 / 77 | 820 / 866 / 310 |
+
+**Both previews still fail both samples.** Each red region exceeds 216
+changed pixels. The nested green region now passes in Hosanna.
+The equivalent JavaScript trees and BrightScript ZIPs produced identical
+RGB frames in Hosanna. All twelve exposed edges per scene were within
+one pixel of the Ultra. The nested blue-over-green mean stayed at
+66, 128, 118.
+
+The same quality-75 JPEG diagnostic left zero differences above 24 in
+all six Hosanna regions. This earns no score credit. A one-pixel shift
+in a copy of the siblings changed 242 encoded red-region pixels. Clipping
+a single blue column changed only 473 blue-region pixels, below its limit.
+
+### Independent controls
+
+We fixed a new 40-cell input and its measurement area before capture.
+It places thin lines and rectangles under two Groups, including odd,
+even and fractional coordinates. The first two rows below cover the top
+1,280 × 600 pixels of this chart. The other rows cover separate HD
+frames. Each value counts pixels above the same raw threshold.
+
+| Control | Hosanna before | Hosanna after | brs-engine |
+| --- | ---: | ---: | ---: |
+| 40 cells at rest | 6,540 | 34 | 7,733 |
+| Parent moved by one on both axes | 6,566 | 27 | 7,598 |
+| 48 nested origins | 19,638 | 11,117 | 19,141 |
+| 349 opaque rectangles | 109,224 | 64,430 | 109,224 |
+| Separate 455-shape chart | 35,894 | 27,561 | 35,894 |
+| 16 joins | 4,648 | 940 | 4,648 |
+
+For each cell we also measured the smallest box enclosing pixels more
+than 24 red levels above the gray background. The Ultra had visible ink
+by that rule in 38 of 40 cells at each position. Hosanna matched all
+four edges in **36 of 40** at rest and **31 of 40** after Right.
+The earlier build matched 3 and 3, and brs-engine matched 7 and 6.
+A one-pixel horizontal shift in each image copy gave zero exact matches.
+We kept faint or absent boxes in the denominator.
+
+Right moved the parent, Up hid it, Down showed it and Left returned it.
+The two BrightScript previews and Roku logged the same position, size,
+visibility and focus sequence. In Hosanna, JavaScript and BrightScript
+matched pixel for pixel through all five frames. Separate checks covered
+parent and child clipping, 1.25× scale and translucent overlap.
+On 24 horizontal and vertical strips starting at negative coordinates,
+all 30 red readings stayed within ten levels of Roku on 24 strips in
+Hosanna and two in brs-engine.
+
+### Limits of the measurement
+
+- On the 349-rectangle chart the JPEG diagnostic still left 91 changed
+  pixels. On the 455-shape chart it left 1,765. The HD capture path still
+  has no validated calibration.
+- For four joins the Ultra showed a line with a contrast of 143, 143,
+  144 and 148 red levels toward the background. Hosanna measured 144 on
+  each. The other twelve joins were solid on Roku. Hosanna drew a faint
+  47-level line on eight of them. These lines remain visible even though
+  they fall below the control’s 50-level cutoff. brs-engine drew all
+  sixteen joins solid.
+- The original and updated Hosanna Full HD frames were identical across
+  the five states. The new chart still differed from Roku at 2,846 pixels
+  at rest. Rotations, reflections and scales below two thirds keep the
+  browser’s ordinary geometry. The HD result covers only the measured
+  display profile.
+
+### Rendering cost
+
+We moved 225 JavaScript rectangles in Edge, first through one parent and
+then individually. Each run used 20 warm-up frames and 180 measured
+frames. The 95th percentile frame interval stayed between 16.7 and 16.8 ms
+in HD and Full HD. The scene kept 226 elements including the parent.
+
+In HD the 95th percentile time to update fields and force layout was
+0.2 ms for parent motion and 0.6 ms for individual motion in one run
+before this change. Across three runs after it, those times ranged from
+0.7 to 2.7 ms and 1.2 to 3.1 ms respectively. The extra work depends
+on how many fills move together. These measurements cover one host.
 
 ## Calibrated capture score
 
