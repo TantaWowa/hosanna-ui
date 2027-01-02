@@ -334,6 +334,18 @@ scrolling and custom content in both hosts. Check the
 [device procedure and reuse decisions](../../../website/docs/platforms/contribute-scenegraph.md#check-standard-dialogs).
 The historical detached-input result below predates this change.
 
+At `63f9553`, Edge 159.0.4402.72 kept all 49 keys on both
+`StandardKeyboardDialog` and `KeyboardDialog` during navigation.
+Open each through an HD JS Scene. Dispatch Right three times and Left
+three times, repeat 20 times, and read the focus tile bounds after each
+keydown and keyup pair. Discard the warm-up and alternate the order over
+eight paired batches. The median batch time divided by 120 was 0.058 ms
+for Standard (0.055–0.069) and 0.025 ms for legacy (0.021–0.041).
+This includes synchronous dispatch and layout, excluding paint and
+animation completion. In the compiled custom download panel, 60 Down
+and Up pairs preserved the paragraph and added no DOM children. It sent
+122 focus events, including the two initial events.
+
 ## Dynamic input ownership
 
 Both hosts use `sg/WebSGDynamicEntry.ts`, `WebSGDynamicKeyGrid.ts`,
