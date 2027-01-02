@@ -8,7 +8,7 @@ import {
   imageChange,
   regionStatus,
 } from '../src/components/SampleScorecard/outcomes.mjs';
-import { verifyHistory, verifyResults } from './sample-images.mjs';
+import { verifyCoverage, verifyHistory, verifyResults } from './sample-images.mjs';
 
 const data = JSON.parse(readFileSync(new URL('../src/components/SampleScorecard/measurements.json', import.meta.url)));
 const previous = JSON.parse(readFileSync(new URL('../src/components/SampleScorecard/baseline.json', import.meta.url)));
@@ -167,4 +167,18 @@ test('do not round a measured failure onto the published limit', () => {
   assert.equal(formatReading(0.98498, 0.985, 4), '0.984980');
   assert.equal(formatReading(0.74999999, 0.75, 4), '<0.7500');
   assert.equal(formatReading(2.000001, 2, 2), '>2.00');
+});
+
+test('require both full runs even when the explorer has a separate focused replay', () => {
+  const gallery = JSON.parse(readFileSync(new URL('../src/components/SampleExplorer/gallery.json', import.meta.url)));
+  const check = entries => verifyCoverage(entries, [data, previous]);
+  check(gallery);
+  for (const snapshot of [data, previous]) {
+    const index = gallery.findIndex(e => e.id === 'AdvancedRowList' && e.head === snapshot.head);
+    const entry = gallery[index];
+    assert.throws(() => check(gallery.filter(e => e !== entry)), assert.AssertionError);
+    assert.throws(() => check(gallery.with(index, { ...entry, sha: '0'.repeat(64) })), /Wrong control ZIP/);
+    assert.throws(() => check(gallery.with(index, { ...entry, video: undefined })), /Missing video/);
+  }
+  assert.throws(() => check(gallery.toReversed()), /current recording first/);
 });

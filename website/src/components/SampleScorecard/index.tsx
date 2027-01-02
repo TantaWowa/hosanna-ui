@@ -380,7 +380,7 @@ function SampleDetails({ row, method, build }: { row: Original; method: Method; 
               Checkpoint {row.checkpoint} · sheet row {(row.index % 8) + 1}
             </a>
           )}
-          <Link to={'?metric=' + method + '&head=' + other.head + '#' + row.id}>Inspect {other.date}</Link>
+          <a href={'?metric=' + method + '&head=' + other.head + '#' + row.id}>Inspect {other.date}</a>
           <a href={source}>Roku source</a>
           <a href={'?metric=' + method + '&head=' + row.head + '#' + row.id}>Link to sample</a>
         </div>

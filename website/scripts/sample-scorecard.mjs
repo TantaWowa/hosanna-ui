@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { projectImages, verifyHistory, verifyResults } from './sample-images.mjs';
+import { projectImages, verifyCoverage, verifyHistory, verifyResults } from './sample-images.mjs';
 import { packages } from '../../test/brs-preview/conformance/gallery-inputs.mjs';
 
 const { values } = parseArgs({
@@ -226,9 +226,6 @@ function verifyGallery(entries, snapshots) {
     assert.match(sha, /^[a-f0-9]{64}$/, key);
     assert.equal(variant, row.mode === 'external' ? 'control' : 'original', key);
     assert.equal(sha === row.sha, variant === 'original', key);
-    const build = snapshots.find(snapshot => snapshot.head === head);
-    if (build && variant === 'control')
-      assert.equal(sha, build.controls.find(control => control.id === id)?.sha, 'Wrong control ZIP ' + key);
     assert.deepEqual(keys, row.keys, key);
     for (const url of [stills, ...('video' in entry ? [video] : [])]) {
       assert.match(
@@ -254,22 +251,7 @@ function verifyGallery(entries, snapshots) {
       );
     }
   }
-  for (const row of rows) {
-    for (const { resolution } of row.cases) {
-      // The rotated rectangle failed to launch. The FHD request returned HD.
-      if (row.id === 'RectangleRotatedExample' || (row.id === 'RectangleExample' && resolution === 'fhd')) continue;
-      assert.ok(
-        entries.some(entry => row.id === entry.id && resolution === entry.resolution),
-        row.id
-      );
-    }
-  }
-  for (const id of ['GridPanelExample', 'RowListExample']) {
-    assert.ok(
-      entries.some(entry => entry.id === id && entry.video && entry.at),
-      'Missing focus sequence ' + id
-    );
-  }
+  verifyCoverage(entries, snapshots);
 }
 
 const candidate = values.scores && (await project(readFileSync(values.scores)));

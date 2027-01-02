@@ -92,6 +92,28 @@ try {
   );
   await verdict.selectOption('gain');
   await page.getByText(gains.length + ' of 64 samples', { exact: true }).waitFor();
+  // An active pass filter can hide the destination row on the other date.
+  const gained = gains.find(row => {
+    const before = previous.rows.find(r => r.id === row.id);
+    return ['hosanna', 'engine'].every(target => before.perceptual[target].pixels !== 'pass');
+  });
+  if (gained) {
+    await verdict.selectOption('pass');
+    const detail = page.locator('details#' + gained.id);
+    await detail.locator('summary').click();
+    for (const build of [previous, snapshot]) {
+      await detail.getByRole('link', { name: /^Inspect / }).click();
+      await page.waitForURL(
+        url =>
+          url.searchParams.get('head') === build.head &&
+          url.searchParams.get('metric') === 'perceptual' &&
+          url.hash === '#' + gained.id
+      );
+      await page.locator('details#' + gained.id + '[open]').getByRole('link', { name: 'Compare checkpoints' }).waitFor();
+      const sampleLink = await detail.getByRole('link', { name: 'Link to sample' }).getAttribute('href');
+      assert.equal(new URL(sampleLink, card).searchParams.get('head'), build.head);
+    }
+  }
   await verdict.selectOption('external');
   await page.getByText('15 of 64 samples', { exact: true }).waitFor();
   await verdict.selectOption('');

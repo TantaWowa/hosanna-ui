@@ -349,7 +349,9 @@ responses, captures and reviews outside Git. Work from the framework root.
    A gain or loss requires two measured verdicts. An unmeasured case
    that later passes changes the pass count but stays outside the gain
    count. Recheck the visual and behavioral verdicts independently.
-   Recheck all rows against the full report and run website validation.
+   Refresh the [recording catalog](#refresh-the-comparison-explorer)
+   before validating a new pair of builds. Recheck all rows against
+   the full report and run website validation.
 
    ```bash
    node "$suite/gallery-score.mjs" --out "$proof" --head "$head" \
@@ -404,8 +406,11 @@ leaves the measured scores unchanged.
    build. List the current build first. The explorer defaults to that
    exact build and matches ZIP, resolution and revision before showing
    measured regions. Keep both full runs and separate focused replays for
-   direct links. An unavailable recording stays unavailable. If the date, device, OS or source
-   rates change, update the capture details for that build. Set `id`, `resolution`, `variant`
+   direct links. Validate each run independently. For the January pair
+   expect 63 sheets and 51 clips on each date. The rotated rectangle
+   and the FHD rectangle request have no verified recording.
+   If the date, device, OS or source rates change, update the capture
+   details for that build. Set `id`, `resolution`, `variant`
    (`original` or `control`), the tested ZIP’s `sha`, full commit `head`
    and `keys` from the replay. Use permanent GitHub attachment URLs for
    `stills` and optional `video`. Describe video alignment in `alignment`.

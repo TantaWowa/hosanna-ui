@@ -225,3 +225,31 @@ export function verifyHistory(previous, current) {
     verifyResults(snapshot);
   }
 }
+
+// An older or targeted replay cannot stand in for a missing full-run recording.
+export function verifyCoverage(entries, snapshots) {
+  const [current] = snapshots;
+  for (const row of current.rows) {
+    for (const { resolution, hosanna } of row.cases) {
+      const matches = entries.filter(e => e.id === row.id && e.resolution === resolution);
+      // The rotated rectangle failed to launch. The FHD request returned HD.
+      if (row.id === 'RectangleRotatedExample' || (row.id === 'RectangleExample' && resolution === 'fhd')) {
+        assert.ok(!matches.some(entry => snapshots.some(build => build.head === entry.head)), row.id);
+        continue;
+      }
+      assert.equal(matches[0]?.head, current.head, 'Expected the current recording first for ' + row.id);
+      for (const build of snapshots) {
+        const entry = matches.find(e => e.head === build.head);
+        const key = [row.id, resolution, build.head].join('/');
+        assert.ok(entry, 'Missing recording ' + key);
+        if (row.mode === 'external')
+          assert.equal(entry.sha, build.controls.find(c => c.id === row.id)?.sha, 'Wrong control ZIP ' + key);
+        if (hosanna.motion !== 'inapplicable' || hosanna.timing !== 'inapplicable') {
+          assert.ok(entry.video, 'Missing video ' + key);
+          if (build === current) assert.equal(entry.frameClock, 'edge-frame-swap', key);
+        }
+        if (row.id === 'GridPanelExample' || row.id === 'RowListExample') assert.ok(entry.at, 'Missing cues ' + key);
+      }
+    }
+  }
+}
