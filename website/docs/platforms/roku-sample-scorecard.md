@@ -192,7 +192,10 @@ The Ultra produced JPEG stills and Edge produced PNGs. In
 `ZORectanglesExample` both previews matched each other exactly in one
 180 × 60 crop. Against Roku, 874 pixels differed, all within 2 px of an
 edge. Re-encoding the PNG as JPEG reproduced that count. We kept the
-mismatch because the test cannot isolate every cause.
+mismatch because the test cannot isolate every cause. A
+[follow-up rectangle comparison](./roku-rectangle-capture.md) separates
+encoding from placement and shows a difference in inherited opacity
+that the pixel threshold missed.
 
 ## Revisions and evidence
 
