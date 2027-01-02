@@ -195,6 +195,35 @@ function methodName(owner, key, args, typed) {
   }
   return sensitive.has(owner) ? dotKey(owner, key) : norm(owner, key);
 }
+// The Ultra also round-trips an isolated surrogate as three bytes.
+// Keep normal Unicode, including supplementary characters, on the native path.
+function encodeComponent(value) {
+  if (value.isWellFormed()) return encodeURIComponent(value);
+  const continuation = bits => '%' + (0x80 | (bits & 63)).toString(16).toUpperCase();
+  return Array.from(value, character => {
+    if (character.isWellFormed()) return encodeURIComponent(character);
+    const unit = character.charCodeAt(0);
+    return '%ED' + continuation(unit >> 6) + continuation(unit);
+  }).join('');
+}
+
+// Roku checks every escape, but decodes UTF-8 only up to the first zero byte.
+function decodeComponent(value) {
+  const end = value.indexOf('%00');
+  if (end >= 0) {
+    if (/%(?![0-9a-f]{2})/i.test(value.slice(end + 3))) return '';
+    value = value.slice(0, end);
+  }
+  const input = value.replace(/%ed%([ab][0-9a-f])%([89ab][0-9a-f])/gi, (_, high, low) =>
+    String.fromCharCode(0xd000 | ((parseInt(high, 16) & 63) << 6) | (parseInt(low, 16) & 63))
+  );
+  try {
+    return decodeURIComponent(input);
+  } catch (error) {
+    if (error instanceof URIError) return '';
+    throw error;
+  }
+}
 function method(o, key, ...args) {
   const name = methodName(o, key, args);
   const [a, b] = args;
@@ -283,6 +312,10 @@ function method(o, key, ...args) {
       return parseInt(o, 10) || 0;
     case 'tofloat':
       return parseFloat(o) || 0;
+    case 'encodeuricomponent':
+    case 'decodeuricomponent':
+      if (typeof o !== 'string' || args.length) throw accessError(244, type(o) + '.' + name);
+      return name === 'encodeuricomponent' ? encodeComponent(o) : decodeComponent(o);
     case 'trim':
       return o.trim();
     case 'len':
@@ -737,7 +770,7 @@ function* readMethod([owner, tag, bindings], key, ...pairs) {
   }
   if (name === 'deepcopy' && owner[ro] === 'roUtils' && primitiveType(result))
     return [result, newBox(result, result === undefined ? undefined : pairs[0][1])];
-  if (name === 'tostr') return [result, textResult];
+  if (name === 'tostr' || name === 'encodeuricomponent' || name === 'decodeuricomponent') return [result, textResult];
   if (name === 'getfield' && owner[fieldType]) return [result, owner[fieldType](norm(owner, args[0]), result)];
   if (name === 'getdata') return [result, owner[eventType]];
   if (owner[ro] === 'roDateTime' && (name === 'assecondslong' || name === 'asmillisecondslong'))
