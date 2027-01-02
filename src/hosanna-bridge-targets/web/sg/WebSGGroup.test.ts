@@ -14,6 +14,15 @@ describe('WebSGGroup', () => {
     _resetCachedDpiScale();
   });
 
+  it('keeps the mounted element in sync when the node receives or changes its id', () => {
+    const group = new WebSGGroup();
+    group.mount();
+    group.id = 'first';
+    expect(group.div!.id).toBe('first');
+    group.id = 'second';
+    expect(group.div!.id).toBe('second');
+  });
+
   it('returns local bounds in design pixels when the DOM is DPI-scaled', () => {
     (globalThis as any).SetGlobalAA({ __hs_dpi_scale: 2 });
     _resetCachedDpiScale();
