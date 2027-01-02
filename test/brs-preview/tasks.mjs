@@ -1,9 +1,11 @@
 import { strict as assert } from 'node:assert';
 import { strToU8, zipSync } from 'fflate';
+import { debug } from './breakpoints.mjs';
 
 // Unmodified upstream packages run separately in conformance/tasks.node-test.mjs.
 // These self-contained cases also run without a reference checkout.
 export async function checkTasks(check, sceneCheck) {
+  await checkRun(check, sceneCheck);
   await sceneCheck(
     'task-lifecycle',
     '<Label id="status" text="start"><Font role="font" uri="font:SystemFontFile" size="22" /></Label>',
@@ -283,4 +285,96 @@ export async function checkTasks(check, sceneCheck) {
     },
     true
   );
+}
+
+// Ultra 4850X, OS 16.0.4. String callbacks select the component's declaration.
+// A direct Run(...) is the built-in even inside a space that declares Run.
+async function checkRun(check, sceneCheck) {
+  await sceneCheck(
+    'run-callback',
+    '<Label id="status"/>',
+    `sub init()
+  m.top.id = "scene"
+  m.worker = createObject("roSGNode","Worker")
+  m.worker.id = "task"
+  m.worker.observeField("answer","showResult")
+  m.timer = m.top.createChild("Timer")
+  m.timer.duration = 0.05
+  m.timer.observeField("fire","RUN")
+  m.timer.control = "start"
+end sub
+sub ruN()
+  m.worker.control = "run"
+end sub
+sub showResult()
+  m.top.findNode("status").text = m.top.id + " received " + m.worker.answer
+end sub`,
+    async page => {
+      await page.getByText('scene received task').waitFor();
+      await debug(page, async (send, bind, paused) => {
+        const scene = 'pkg:/components/ScopeScene.xml';
+        const task = 'pkg:/components/worker.brs';
+        const timer = await bind(scene, 13);
+        const worker = await bind(task, 5);
+        assert.ok(timer && worker);
+        const first = await paused(() => page.reload({ waitUntil: 'commit' }), scene, 13, 'ruN', 'm.top.id', 'scene', 3);
+        assert.deepEqual(first.hits, [timer]);
+        const next = await paused(() => send('resume'), task, 5, 'Run', 'm.top.id', 'task', 3);
+        assert.deepEqual(next.hits, [worker]);
+        await send('resume');
+        await first.done;
+        await page.getByText('scene received task').waitFor();
+      });
+    },
+    {
+      debug: true,
+      files: {
+        'components/Worker.xml': strToU8(`<component name="Worker" extends="Task">
+          <interface><field id="answer" type="string"/></interface>
+          <script type="text/brightscript" uri="worker.brs"/>
+        </component>`),
+        'components/worker.brs': strToU8(`sub init()
+  m.top.functionName = "rUN"
+end sub
+function Run()
+  m.top.answer = m.top.id
+end function`),
+      },
+    }
+  );
+
+  await assert.rejects(
+    sceneCheck('run-invalid', '', 'sub run()\n  value = )\nend sub'),
+    /Unexpected token '\)'[\s\S]*at run \(pkg:\/components\/ScopeScene\.xml:3:11\)/
+  );
+  await check('run.brs', `sub Main()
+  try
+    Run()
+  catch e
+    print e.number;" ";e.message
+  end try
+  try
+    value = Run(invalid)
+  catch e
+    print e.number;" ";e.message
+  end try
+  print Run("pkg:/missing.brs")
+  entry = {title:"method",run:readTitle}
+  print entry.rUn()
+end sub
+sub run()
+  throw "called the wrong function"
+end sub
+function readTitle()
+  return m.title
+end function`, async (page, logs) => {
+    await page.waitForLoadState('networkidle');
+    assert.deepEqual(logs.map(s => s.trim()), [
+      '241 Wrong number of function parameters.',
+      '24 Type Mismatch.',
+      'Run() cannot load scripts dynamically in preview. Returning invalid.',
+      'invalid',
+      'method',
+    ]);
+  });
 }

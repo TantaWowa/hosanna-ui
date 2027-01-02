@@ -69,6 +69,47 @@ describe('direct BrightScript generation', () => {
     // Ultra 4850X, OS 16.0.4. Grouping the callee explicitly reads the local.
     expect(main(() => 85).next().value).toEqual([3, 85, 85, 63, 4]);
   });
+  it('binds Run in each script space without capturing a bare call to the built-in', () => {
+    const code = compile(`function Main()
+      return Run("pkg:/missing.brs")
+    end function
+    #if true
+      function rUn()
+        return m.label
+      end function
+    #else
+      sub exit()
+      end sub
+    #end if`);
+    const bind = new Function('"use strict"; ' + code)();
+    const space = (label: string) =>
+      bind({
+        global: { label },
+        runScript: () => undefined,
+        *result(value) {
+          return value;
+        },
+      });
+    const first = space('first');
+    const second = space('second');
+    expect(first.main().next()).toEqual({ done: true, value: undefined });
+    expect(first.run.call({ label: 'callback' }).next().value).toBe('callback');
+    expect([first.run, second.run].map(run => run().next().value)).toEqual(['first', 'second']);
+  });
+  it('retains diagnostics outside the Run declaration, including uses as a value', () => {
+    const prelude = 'sub Run()\nend sub\n';
+    expect(() => compile(prelude + 'sub RUN()\nend sub')).toThrow('Duplicate function run');
+    expect(() => compile(prelude + 'sub exit()\nend sub')).toThrow("reserved word 'exit'");
+    expect(() => compile('sub ruN()\n  value = )\nend sub')).toThrow('at ruN (pkg:/source/start.brs:2:11)');
+    expect(() => compile('sub run()\n  run = 42\nend sub')).toThrow('source/start.brs:2:3');
+    expect(() => compile('sub Main()\n  Run "pkg:/missing.brs"\nend sub')).toThrow('source/start.brs:2:');
+    for (const expression of ['run', '(Run)()', 'rUn?()', 'type(run)']) {
+      expect(() => compile(prelude + 'sub Main()\n  value = ' + expression + '\nend sub')).toThrow(
+        /Builtin function call expected[\s\S]*source\/start.brs:4:/
+      );
+    }
+    expect(() => compile('sub Main(run)\n  print run\nend sub')).toThrow('source/start.brs:2:9');
+  });
   it('keeps optional library names as local calls or imported script functions', () => {
     const compiler = new PreviewCompiler();
     const binding = compiler.bind([

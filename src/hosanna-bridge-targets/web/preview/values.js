@@ -524,6 +524,13 @@ export function runtime(createobject, readasciifile, matchfiles) {
           })
           .join('')
       ),
+    // Run(path) is a separate Roku built-in. The preview only executes
+    // the statically compiled channel, never code loaded from a script URI.
+    runScript(path) {
+      if (!arguments.length) throw accessError(241, 'Wrong number of function parameters.');
+      if (typeof path !== 'string' && !Array.isArray(path)) throw accessError(24, 'Type Mismatch.');
+      console.warn('Run() cannot load scripts dynamically in preview. Returning invalid.');
+    },
     rungarbagecollector: () => ({}),
     wait,
     *sleep(ms) {

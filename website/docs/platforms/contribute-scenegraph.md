@@ -818,6 +818,28 @@ of the LocalFunction probe. With brs-engine 2.7.4 and brs-scenegraph
 where the device returned 4. These checks cover the supported built-ins.
 They do not establish availability of every optional Roku library.
 
+Keep `Run` separate from `Len`. On the same Ultra, a timer resolved
+`"RUn"` to the scene's `sub ruN()`. It started a Task whose
+`functionName = "rUN"` selected the worker's `function Run()`. Hosanna
+matched the five trace markers, including both receivers and the return
+to the scene. The pinned brs-engine rejected both declarations. In
+`test/brs-preview/tasks.mjs`, Edge stops on the original XML and imported
+`.brs` statements and checks `m.top.id` in both frames.
+
+| BrightScript input | Ultra and preview result |
+| --- | --- |
+| `Run()` with a declared `sub run()` | Runtime error 241 for the built-in's missing argument |
+| `Run(invalid)` | Runtime error 24 for a type mismatch |
+| `Run("pkg:/missing.brs")` | `invalid` |
+| `alias = run`, `(run)()`, `run?()`, `run = 12` or `Run "pkg:/missing.brs"` | Compile error |
+| Parameter named `run` | Declaration accepted, reading it as a value rejected |
+| `record.run()` | Calls the record's method with the record as its receiver |
+
+The preview reports that dynamic script loading is unsupported. The
+missing-file check does not verify execution of an existing script.
+Keep exception numbers separate from compile diagnostics. The preview
+preserves the original source location but diagnostic wording can differ.
+
 For a Watch check, pause in the original script after the test setup.
 Use the same selected frame for the expression, `Type(value)` and
 `Type(value, 3)`. Keep the error outcome separate from a returned
