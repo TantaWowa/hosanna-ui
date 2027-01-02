@@ -366,18 +366,6 @@ export class WebSGStandardModal extends WebSGStandardDialog {
     const groups = areas.filter(item => item.kind === 'stddlgcontentarea');
     const content = groups.flatMap(parts);
     this.actions = area ? parts(area).filter(item => item.kind === 'stddlgbutton') : [];
-    const dialogColors = {
-      bg: 'Background',
-      text: 'Text',
-      item: 'Item',
-      secondary: 'SecondaryText',
-      track: 'SecondaryItem',
-      focus: 'Focus',
-      active: 'FocusItem',
-      footprint: 'Footprint',
-      input: 'InputField',
-      keys: 'Keyboard',
-    };
     const buttons = this.actions.filter(item => !item.disabled);
 
     const name = title?.primaryTitle || this.title;
