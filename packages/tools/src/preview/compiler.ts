@@ -111,6 +111,23 @@ export class PreviewCompiler {
   }
 }
 
+// BrighterScript registers these Library helpers alongside native globals.
+// A library name follows normal script and local lookup on Roku.
+const libraryHelpers = new Set([
+  'roku_ads',
+  'bslbrightscripterrorcodes',
+  'bslgeneralconstants',
+  'bsluniversalcontroleventcodes',
+  'asciitohex',
+  'hextoascii',
+  'hextointeger',
+  'dfnewbitmapset',
+  'dfdrawmessage',
+  'dfdrawimage',
+  'dfsetupdisplayregions',
+  'dfsetbackground',
+]);
+
 // Preserve source spelling for watches. A reserved JS identifier, a type
 // suffix or a generated binding still needs an escaped name in the bundle.
 const reserved = new Set(
@@ -471,10 +488,11 @@ function compileFile(
     return 'function _live(_self){return [' + values.join(',') + ']}\n';
   }
   // A bare Len(text) binds the intrinsic even when len is also a value.
-  // (len)(text) and len?(text) explicitly call that value. BrighterScript's
-  // catalog also lists optional libraries, so keep normal lookup when absent.
+  // (len)(text) and len?(text) explicitly call that value.
+  // Resolve at compile time. A conditional at the call adds an extra step
+  // location in the debugger.
   function callRef(name: string) {
-    return globalCallableMap.has(name) ? '(R.' + name + '??' + ref(name) + ')' : ref(name);
+    return globalCallableMap.has(name) && !libraryHelpers.has(name) ? '(0,R.' + name + ')' : ref(name);
   }
   function callTarget(call, target = call.callee) {
     if (!isVariableExpression(call.callee) || optionalCall(call)) return emit(target);
