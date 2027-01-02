@@ -935,6 +935,13 @@ still differed on 7.34–8.36% of foreground pixels, down from 22.68–23.89%
 in JavaScript. brs-engine 2.7.4 differed on 12.14–13.05%. Each result
 exceeded the strict 2% limit.
 
+Compare the [before video](https://github.com/user-attachments/assets/5233028c-9d83-486d-807f-f0fa40758e40)
+and [after video](https://github.com/user-attachments/assets/fd3c042f-1307-4b5d-86f6-5c042f2e0f89).
+The two Edge recordings play alongside stills from the Ultra. Pause after
+the second Down press or inspect the [before](https://github.com/user-attachments/assets/b8a7d8e7-4e98-423d-bafc-95cff690c09d)
+and [after](https://github.com/user-attachments/assets/771744be-f7c4-44f9-9b9a-5f91c5dfcd0e)
+screenshots to see the 24 px horizontal and 18 px vertical correction.
+
 A separate [bounds check](./contribute-scenegraph.md#measure-labellist-text)
 compared local, parent and scene coordinates at HD and FHD. Each Hosanna
 path matched 27 populated rectangles and three empty rectangles at each
