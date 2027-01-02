@@ -1,6 +1,7 @@
 // Delimiters and item layout adapt brs-engine's StdDlg* classes.
 // See WebSGStandardModal.ts for the source revision and MIT notice.
 import { sgField } from '@hs-src/hosanna-bridge-lib/decorators';
+import type { ISGNNode } from '../../common/sg-api';
 import { WebSGScrollableText } from './WebSGScrollableText';
 import { WebSGPoster } from './WebSGPoster';
 import { WebSGGroup } from './WebSGGroup';
@@ -18,6 +19,7 @@ import { bounds } from './WebSGNodeBounds';
 const item = { scrollable: false };
 const text = { ...item, text: '' };
 const defaults = {
+  stddlgbackground: {},
   stddlgtitlearea: {
     primaryTitle: '',
     primaryIcon: '',
@@ -39,6 +41,8 @@ const defaults = {
   stddlgbullettextitem: { ...item, bulletText: [] as string[], bulletType: 'bullet' },
   stddlgmultistyletextitem: { ...text, drawingStyles: {}, numLines: 0, audioGuideText: '' },
   stddlgactioncarditem: { ...item, iconType: 'none', iconStatus: false, selected: false },
+  stddlggraphicitem: { ...text, graphicUri: '', graphicAlign: 'left', graphicWidth: 0, graphicHeight: 0 },
+  stddlgitemgroup: { ...item, selectedIndex: 0 },
   stddlgcustomitem: { ...item, fixedWidth: 0, width: 0, autoManagedFocus: true },
   stddlgdeterminateprogressitem: { ...text, percent: 0 },
   stddlgprogressitem: text,
@@ -75,6 +79,13 @@ export class WebSGDialogPart extends WebSGGroup {
   declare selected: boolean;
   declare iconType: string;
   declare iconStatus: boolean;
+  declare selectedIndex: number;
+  declare graphicAlign: string;
+  declare graphicUri: string;
+  declare graphicWidth: number;
+  declare graphicHeight: number;
+  readonly graphic?: WebSGPoster;
+  setGraphicUri?: (uri: string) => void;
   declare percent: number;
   declare horizAlign: string;
   declare showDivider: boolean;
@@ -94,6 +105,15 @@ export class WebSGDialogPart extends WebSGGroup {
     super();
     this.focusable = ['stddlgbutton', 'stddlgactioncarditem', 'stddlgkeyboarditem'].includes(kind);
     this.dialogFields = installDialogFields(this, defaults[kind]);
+    if (kind === 'stddlggraphicitem' || kind === 'stddlgbackground') {
+      this.graphic = new WebSGPoster();
+      this.appendChild(this.graphic);
+      if (kind === 'stddlgbackground') this.graphic.div!.classList.add('hs-std-panel');
+      else
+        this.graphic.observeField('loadStatus', () => {
+          if (this.graphic?.loadStatus === 'ready' && (!this.graphicWidth || !this.graphicHeight)) this.render();
+        });
+    }
   }
 
   override get _subType() {
@@ -107,7 +127,9 @@ export class WebSGDialogPart extends WebSGGroup {
     div.dataset.part = this.kind.slice(6);
     this.paint.className = 'hs-std-ink';
     div.prepend(this.paint);
+    if (this.graphic) div.append(this.graphic.div!);
     if (this.kind === 'stddlgbutton') div.setAttribute('role', 'button');
+    if (this.kind === 'stddlgitemgroup') div.setAttribute('role', 'radiogroup');
   }
 
   override localBoundingRect() {
@@ -119,8 +141,45 @@ export class WebSGDialogPart extends WebSGGroup {
     return this.hasFocus() || this.children.some(child => child.hasFocus() || child.isInFocusChain());
   }
 
+  get itemGroup(): WebSGDialogPart | undefined {
+    const parent = this.getParent();
+    return parent instanceof WebSGDialogPart && parent.kind === 'stddlgitemgroup' ? parent : undefined;
+  }
+
+  override setParent(parent: ISGNNode, index?: number) {
+    super.setParent(parent, index);
+    if (this.iconType === 'radiobutton') this.itemGroup?.syncSelection();
+  }
+
+  // Roku updates the old and new indicators, in that order, before
+  // selectedIndex observers run. A repeated selection emits no icon events.
+  private syncSelection() {
+    const next = this.children[this.selectedIndex];
+    for (const card of this.children) {
+      if (card !== next && card instanceof WebSGDialogPart && card.iconType === 'radiobutton' && card.iconStatus)
+        card.iconStatus = false;
+    }
+    if (next instanceof WebSGDialogPart && next.iconType === 'radiobutton' && !next.iconStatus) next.iconStatus = true;
+  }
+
+  protected override prepareRenderAfterFieldChange(field?: string) {
+    super.prepareRenderAfterFieldChange(field);
+    if (field === 'selectedIndex') this.syncSelection();
+    if (field === 'iconType' && this.iconType === 'radiobutton') this.itemGroup?.syncSelection();
+    if (this.graphic) {
+      if (field === 'graphicWidth') this.graphic.width = this.graphicWidth;
+      if (field === 'graphicHeight') this.graphic.height = this.graphicHeight;
+      if (field === 'graphicUri') {
+        if (this.setGraphicUri) this.setGraphicUri(this.graphicUri);
+        else this.graphic.uri = this.graphicUri;
+      }
+    }
+  }
+
   protected override renderAfterFieldChange(field?: string) {
-    if (field !== 'focusedChild') super.renderAfterFieldChange();
+    if (field === 'iconStatus') this.div?.setAttribute('aria-checked', String(this.iconStatus));
+    else if (field !== 'focusedChild' && field !== 'selected' && field !== 'selectedIndex')
+      super.renderAfterFieldChange();
   }
 
   override render() {
@@ -132,6 +191,10 @@ export class WebSGDialogPart extends WebSGGroup {
 
   place(x: number, y: number, width: number, height: number) {
     this.box = { width, height };
+    if (this.kind === 'stddlgbackground' && this.graphic) {
+      if (this.graphic.width !== width) this.graphic.width = width;
+      if (this.graphic.height !== height) this.graphic.height = height;
+    }
     if (this.translation[0] !== x || this.translation[1] !== y) this.translation = [x, y];
     const style = this.div!.style;
     style.width = this.toCssPx(width) + 'px';
@@ -240,6 +303,17 @@ export class WebSGDialogPart extends WebSGGroup {
       case 'stddlgtextitem':
         div.dataset.style = this.namedTextStyle;
         paragraph(this.text, this.namedTextStyle === 'secondary' ? 16 : 22, this.namedTextStyle === 'bold');
+        return height;
+      case 'stddlggraphicitem':
+        return this.graphicHeight || this.graphic?.bitmapHeight || 0;
+      case 'stddlgitemgroup':
+        for (const card of this.children) {
+          if (!(card instanceof WebSGDialogPart) || !card.visible) continue;
+          if (height) height += 10 * unit;
+          const size = card.measure(width, unit);
+          card.place(0, height, width, size);
+          height += size;
+        }
         return height;
       case 'stddlgbullettextitem':
         this.bulletText.forEach((value, index) => paragraph(value, 22, false, prefix(this.bulletType, index)));

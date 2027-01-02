@@ -859,7 +859,11 @@ export function sceneGraph(
     if (clone) {
       clone.source.fields.copyTo(state, clone.bare);
       if (clone.deep) {
-        for (const child of clone.source.view.children) top.appendchild(nodes.get(child).top.clone(true));
+        // Constructors already created the painted dialog background or
+        // graphic Poster. Clone authored children after that native child.
+        for (const child of clone.source.view.children) {
+          if (child !== clone.source.intrinsicChild) top.appendchild(nodes.get(child).top.clone(true));
+        }
       }
     }
     // CreateScene returns this same handle to Main. Only the screen defers
@@ -875,7 +879,19 @@ export function sceneGraph(
         const own = component?.children ?? [];
         for (const [index, child] of [...own, ...children].entries()) {
           const item = node(child.type, child.attributes, state, child.children, childOptions);
-          if (item && index < own.length) nodes.get(item).internal = true;
+          // A literal abstract child leaves the preceding XML on screen.
+          // Roku stops building the tree before the containing scene's init.
+          if (!item && nativeTypes.get(child.type.toLowerCase())?.abstract) {
+            console.warn('Could not create node of unknown type "' + child.type + '"');
+            state.xmlFailed = true;
+            return;
+          }
+          const record = nodes.get(item);
+          if (record?.xmlFailed) {
+            state.xmlFailed = true;
+            return;
+          }
+          if (record && index < own.length) record.internal = true;
           if (child.attributes.role) top[child.attributes.role.toLowerCase()] = item;
         }
       }

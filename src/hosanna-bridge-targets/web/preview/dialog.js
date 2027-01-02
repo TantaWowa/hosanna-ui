@@ -5,6 +5,10 @@ const types = {
   width: 'float',
   height: 'float',
   fixedWidth: 'float',
+  graphicWidth: 'integer',
+  graphicHeight: 'integer',
+  graphicUri: 'uri',
+  selectedIndex: 'integer',
   percent: 'float',
   primaryIcon: 'uri',
   secondaryIcon: 'uri',
@@ -64,22 +68,34 @@ export function bindStandardDialog(state, target, node, nodes, focus) {
         }
       },
     });
-    state.fields.declare({ name, type });
-    if (['buttonFocused', 'buttonSelected', 'selected', 'text', 'pin', 'width'].includes(field)) {
+    state.fields.declare({ name, type, alwaysNotify: field === 'selectedIndex' });
+    if (
+      ['buttonFocused', 'buttonSelected', 'selected', 'selectedIndex', 'iconStatus', 'text', 'pin', 'width'].includes(
+        field
+      )
+    ) {
       view.observeField(field, event => {
         if (!writing && !state.disposed) observers.notifyChange(name, event.getData());
       });
     }
   }
-  // Entry nodes belong to the shared SG implementation. Attach script
-  // handles to those same objects, including the actual focused key grid.
-  function bindEntry(entry) {
-    const input = nodes.get(entry) ?? nodes.get(node(entry.subtype(), {}, state, [], { nativeView: entry }));
-    input.parent = state;
-    input.internal = true;
+  // Share the actual painted Poster, background and entry children.
+  state.intrinsicChild = view.graphic ?? view.background;
+  function bindChild(child) {
+    const record = nodes.get(child) ?? nodes.get(node(child.subtype(), {}, state, [], { nativeView: child }));
+    record.parent = state;
+    record.internal = true;
+    return record.top;
   }
-  if (view instanceof WebSGDialogPart && view.kind === 'stddlgkeyboarditem') view.onEntry = bindEntry;
+  if (view.graphic) {
+    const poster = bindChild(view.graphic);
+    view.setGraphicUri = uri => {
+      poster.uri = uri;
+    };
+  }
+  if (view instanceof WebSGDialogPart && view.kind === 'stddlgkeyboarditem') view.onEntry = bindChild;
   if (view instanceof WebSGStandardModal) {
+    bindChild(view.background);
     Object.defineProperty(target, 'wasclosed', { get: () => undefined });
     state.fields.declare({ name: 'wasclosed', type: 'string' });
     view.initialFocus = state.initialFocus;
@@ -89,9 +105,10 @@ export function bindStandardDialog(state, target, node, nodes, focus) {
       child.parent?.removeChild(child.top);
     };
     view.focusPart = part => {
-      focus.release(state);
-      focus.set(nodes.get(part?.entry?.keyGrid ?? part) ?? state, true);
+      const next = nodes.get(part?.entry?.keyGrid ?? part) ?? state;
+      focus.release(state, part?.itemGroup ? next : undefined);
+      focus.set(next, true);
     };
-    if (view.entry) bindEntry(view.entry);
+    if (view.entry) bindChild(view.entry);
   }
 }

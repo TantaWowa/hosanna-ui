@@ -156,10 +156,15 @@
   content: '☑';
 }
 .hs-std-part[data-icon='radiobutton'] > .hs-std-ink::after {
-  content: '○';
+  content: '';
+  box-sizing: border-box;
+  width: calc(19 * var(--unit));
+  height: calc(19 * var(--unit));
+  border: calc(2 * var(--unit)) solid currentColor;
+  border-radius: 50%;
 }
 .hs-std-part[data-icon='radiobutton'][aria-checked='true'] > .hs-std-ink::after {
-  content: '◉';
+  background: radial-gradient(circle, currentColor 39%, transparent 44%);
 }
 
 .hs-std-part[data-icon]:not([data-icon='none'])[data-active] > .hs-std-ink {
