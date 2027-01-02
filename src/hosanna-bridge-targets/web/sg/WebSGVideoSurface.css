@@ -1,0 +1,27 @@
+.hs-video-plane {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: black;
+}
+
+.hs-video-backdrop {
+  background: linear-gradient(#0009, transparent 35%, transparent 65%, #000a);
+}
+
+.hs-video-title,
+.hs-video-clock {
+  white-space: nowrap;
+  color: #fefefe;
+  font-family: sans-serif;
+}
+
+.hs-video-clock {
+  text-align: right;
+}
+
+.hs-video-paused {
+  border-radius: 4%;
+  background: linear-gradient(to right, white 42%, transparent 42%, transparent 58%, white 58%);
+}

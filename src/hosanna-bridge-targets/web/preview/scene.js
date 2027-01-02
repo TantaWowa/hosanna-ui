@@ -35,6 +35,8 @@ import { bindZoomRows } from './zoomRows.js';
 import { WebSGTimeGrid, guideDefaults } from './timeGrid';
 import { WebSGButton, WebSGButtonGroup, WebSGChoiceList } from './choices';
 import './controls.css';
+import { WebSGVideoSurface } from '../sg/WebSGVideoSurface';
+import { bindTransport } from './transport.js';
 import { bindDynamicEntry } from './dynamicEntry.js';
 import { WebSGEntry, WebSGEntryEditBox } from '../sg/WebSGEntry';
 import { WebSGDialog } from '../sg/WebSGDialog';
@@ -62,6 +64,7 @@ import { libraryRegistry } from './libraries.js';
 // services and app wrappers out of the direct-compiled channel.
 const native = nativeNodeRegistry({
   WebSGScene: WebSGSceneSurface,
+  PlatformSGVideo: WebSGVideoSurface,
   WebSGComponentLibrary: WebSGNode,
   WebSGFont: WebSGPackageFont,
   WebSGLabel: WebSGMeasuredLabel,
@@ -328,7 +331,7 @@ export function sceneGraph(
       view.lineSpacing = Math.round((12 * resolution.height) / HOSANNA_DEFAULT_DESIGN_HEIGHT);
       if (nativeLabel) {
         view.font = systemFont(
-          view instanceof WebSGMeasuredMonoLabel ? (resolution.height === 720 ? 24 : 36) : defaultSize()
+          nativeView ? view.font.size : view instanceof WebSGMeasuredMonoLabel ? (resolution.height === 720 ? 24 : 36) : defaultSize()
         );
         view.ellipsisText = '';
       } else {
@@ -446,7 +449,7 @@ export function sceneGraph(
       if (view instanceof WebSGButton) view.refresh(key);
       if (view instanceof WebSGButtonGroup) view.refresh(key, notify);
       if (view instanceof WebSGEntry) view.refresh(key);
-      if (notify) observers.notifyChange(key, value);
+      if (notify && !(base === 'trickplaybar' && key === 'visible')) observers.notifyChange(key, value);
       if (notify && key === 'vertfocusanimationstyle' && view instanceof WebSGChoiceList && view.hasFocus())
         observers.notifyChange('itemfocused', top.itemfocused);
       if (view instanceof WebSGEntryEditBox) view.refresh(key);
@@ -546,6 +549,8 @@ export function sceneGraph(
     state.top = scope.top = top;
     if (['WebSGDynamicEntry', 'WebSGDynamicKeyGrid', 'WebSGParentalControlPinPad', 'WebSGVoiceEntry'].includes(nativeType.owner))
       bindDynamicEntry(state, target, { node, nodes, bytes });
+    if (['video', 'progressbar', 'trickplaybar'].includes(base))
+      bindTransport(state, target, { node, nodes, bytes, cleanup });
     Object.defineProperty(top, 'focusedchild', { get: () => focus.child(state) });
     if (view instanceof WebSGPanel || view instanceof WebSGPanelSet) bindPanel(state, nodes, dispose, focus, node);
     if (view instanceof WebSGPanelSet || view instanceof WebSGPanel || view instanceof WebSGOverhang)
@@ -600,6 +605,7 @@ export function sceneGraph(
       if (base === 'animatedimage' && field === 'loadDisplayMode') continue;
       if (state.inputFields && (state.inputFields.has(field.toLowerCase()) ||
           ['width', 'height', 'hintText', 'maxTextLength'].includes(field))) continue;
+      if (base === 'trickplaybar' && (field === 'width' || field === 'height')) continue;
       if (view instanceof PreviewSimpleLabel && (field === 'width' || field === 'height')) continue;
       if (view instanceof WebSGMeasuredMonoLabel && field === 'ellipsisText') continue;
       if (field === 'width' && view instanceof WebSGButton) continue;
