@@ -16,6 +16,7 @@ import { checkSprites } from './sprites.mjs';
 import { checkPresentation } from './presentation.mjs';
 import { checkTargets } from './targets.mjs';
 import { rectangleColor } from './rectangle-color.mjs';
+import { checkDynamicEntries } from './dynamic-entry.mjs';
 import { checkEntries } from './entry.mjs';
 import { checkChoices } from './choices.mjs';
 import { checkScreen } from './screen.mjs';
@@ -398,6 +399,7 @@ try {
   );
 
   await checkEntries(sceneCheck);
+  await checkDynamicEntries(sceneCheck);
   await sceneCheck(
     'Dialog',
     '<Keyboard id="keys" />',

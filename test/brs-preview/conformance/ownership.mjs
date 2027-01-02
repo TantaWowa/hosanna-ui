@@ -333,6 +333,13 @@ await withBridgePair(channel(), async ({ build, browser, jsServer, channelServer
       'Rectangle',
       'Poster',
       'Task',
+      'DynamicCustomKeyboard',
+      'DynamicKeyboard',
+      'DynamicKeyGrid',
+      'DynamicMiniKeyboard',
+      'DynamicPinPad',
+      'ParentalControlPinPad',
+      'VoiceTextEditBox',
     ]) {
       assert.equal(result.nodes.get(name), name);
       assert.ok(!result.base.has(name), name);
@@ -340,6 +347,6 @@ await withBridgePair(channel(), async ({ build, browser, jsServer, channelServer
   }
   assert.equal(brs.nodes.get('ArrayGrid'), 'invalid');
   assert.equal(brs.nodes.get('InfoPane'), 'InfoLabel');
-  assert.ok(brs.base.has('DynamicPinPad'));
+  assert.equal(js.nodes.get('DynamicMiniPinPad'), 'DynamicPinPad');
   console.log('Matched 5 settled LabelList frames, 1 moving frame and 10 shared field notifications in Edge', browser.version());
 });

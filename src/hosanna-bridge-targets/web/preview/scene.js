@@ -35,6 +35,7 @@ import { bindZoomRows } from './zoomRows.js';
 import { WebSGTimeGrid, guideDefaults } from './timeGrid';
 import { WebSGButton, WebSGButtonGroup, WebSGChoiceList } from './choices';
 import './controls.css';
+import { bindDynamicEntry } from './dynamicEntry.js';
 import { WebSGEntry, WebSGEntryEditBox } from '../sg/WebSGEntry';
 import { WebSGDialog } from '../sg/WebSGDialog';
 import { sceneKeys as keys } from '../sg/sceneKeys';
@@ -291,7 +292,7 @@ export function sceneGraph(
     return view;
   }
 
-  function node(name, attributes = {}, parent, children = [], { clone, defer, initBeforeAttach, optional } = {}) {
+  function node(name, attributes = {}, parent, children = [], { clone, defer, initBeforeAttach, optional, nativeView } = {}) {
     const type = name.toLowerCase();
     const scope = aa({ global });
     const bindSpace = (receiver, job) =>
@@ -302,7 +303,7 @@ export function sceneGraph(
     const isScene = base === 'scene' || base === 'overhangpanelsetscene';
     const nativeType = nativeTypes.get(base);
     if (nativeType?.abstract) return undefined;
-    const view = native.create(base);
+    const view = nativeView ?? native.create(base);
     if (!view && !component && (optional || loaders.isLibraryName(type))) return;
     if (!view)
       throw Error('Unsupported SceneGraph node ' + (component ? component.base + ' extended by ' : '') + name);
@@ -327,7 +328,7 @@ export function sceneGraph(
       }
     }
     view.mount();
-    if (parent && !pending) parent.view.appendChild(view);
+    if (parent && !pending && !nativeView) parent.view.appendChild(view);
     else if (isScene && defer) stage.appendChild(view.div);
     function create(key, ...args) {
       const fn = component?.functions[key?.toLowerCase()];
@@ -385,6 +386,7 @@ export function sceneGraph(
         } else if (view instanceof WebSGPanelSet && view.panels.length) {
           nodes.get(view.panels[0]).top.setfocus(true);
         } else if (view instanceof WebSGPanel && top.arraygrid) top.arraygrid.setfocus(true);
+        else if (state.inputFocus) focus.set(state.inputFocus, true);
         else if (state.button) focus.set(state.button, true);
         else if (view instanceof WebSGButtonGroup && top.getchild(top.buttonfocused)) {
           top.getchild(top.buttonfocused).setfocus(true);
@@ -422,7 +424,7 @@ export function sceneGraph(
     });
     const paletteOwner = view.paletteBinding && !(view instanceof WebSGDialog);
     const top = nodeFields(state, target, createUpdateNode, nodes, rendering, (key, value, notify) => {
-      if (lifetime.closed || (key === 'control' && (view instanceof WebSGTask || view instanceof WebSGTimer))) return;
+      if (lifetime.closed || state.inputFields?.has(key) || (key === 'control' && (view instanceof WebSGTask || view instanceof WebSGTimer))) return;
       // Both assignments and changes to a referenced palette notify via the virtual node.
       if ((paletteOwner && key === 'palette') || (view instanceof WebSGRSGPalette && key === 'colors')) return;
       if (view instanceof WebSGCollection && key === 'content') {
@@ -535,6 +537,8 @@ export function sceneGraph(
     }
     nodes.set(view, state);
     state.top = scope.top = top;
+    if (['WebSGDynamicEntry', 'WebSGDynamicKeyGrid', 'WebSGParentalControlPinPad', 'WebSGVoiceEntry'].includes(nativeType.owner))
+      bindDynamicEntry(state, target, { node, nodes, bytes });
     Object.defineProperty(top, 'focusedchild', { get: () => focus.child(state) });
     if (view instanceof WebSGPanel || view instanceof WebSGPanelSet) bindPanel(state, nodes, dispose, focus, node);
     if (view instanceof WebSGPanelSet || view instanceof WebSGPanel || view instanceof WebSGOverhang)
@@ -605,6 +609,8 @@ export function sceneGraph(
     for (const field of fields) {
       if (base === 'effect' && field !== 'id' && field !== 'focusable') continue;
       if (base === 'animatedimage' && field === 'loadDisplayMode') continue;
+      if (state.inputFields && (state.inputFields.has(field.toLowerCase()) ||
+          ['width', 'height', 'hintText', 'maxTextLength'].includes(field))) continue;
       if (view instanceof PreviewSimpleLabel && (field === 'width' || field === 'height')) continue;
       if (view instanceof WebSGMeasuredMonoLabel && field === 'ellipsisText') continue;
       if (field === 'width' && view instanceof WebSGButton) continue;
@@ -983,7 +989,7 @@ export function sceneGraph(
           handled = target.view.handleKey?.(action);
           // Stock keyboards consume the release of a navigation key only
           // when it moved focus. OK releases still reach the component.
-          if (handled && target.view instanceof WebSGEntry && action !== 'OK' && action !== 'options')
+          if (handled && (target.view instanceof WebSGEntry || target.inputFields) && action !== 'OK' && action !== 'options')
             intercepted.add(event.key);
         }
         if (handled || target.call('onKeyEvent', action, pressed)) {

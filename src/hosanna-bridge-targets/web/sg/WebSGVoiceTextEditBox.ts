@@ -2,18 +2,17 @@ import { resolveImageUri, normalizePkgUri } from '@hs-src/hosanna-ui/lib/image-u
 import { sgField } from '@hs-src/hosanna-bridge-lib/decorators';
 import { ISGNVoiceTextEditBox } from '../../common/sg-api';
 import { SystemDefaultRegularFontUri } from '../lib/WebFontService';
-import { WebSGTextEditBox } from './WebSGTextEditBox';
+import { WebSGVoiceEntry } from './WebSGVoiceEntry';
 import { WebSGPoster } from './WebSGPoster';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 declare const CreateObject: <T = any>(objectType: string, ...args: any[]) => T;
-export class WebSGVoiceTextEditBox extends WebSGTextEditBox implements ISGNVoiceTextEditBox {
-  @sgField isDictating: boolean = false;
-  @sgField voiceEnabled: boolean = true;
-  @sgField voiceEntryType: string = 'generic';
-  @sgField voiceInputRegexFilter?: string;
+export class WebSGVoiceTextEditBox extends WebSGVoiceEntry implements ISGNVoiceTextEditBox {
+  constructor() {
+    super(true);
+  }
+
   @sgField voiceToolTipWidth: number = 321; // FHD default
-  @sgField backgroundUri?: string;
   @sgField backgroundBlendColor?: string;
 
   private _micIconElement: HTMLImageElement | null = null;
@@ -31,10 +30,6 @@ export class WebSGVoiceTextEditBox extends WebSGTextEditBox implements ISGNVoice
     onend?: () => void;
     onerror?: () => void;
   } | null = null;
-
-  override get _subType(): string {
-    return 'VoiceTextEditBox';
-  }
 
   override render(): void {
     if (this.backgroundUri) {

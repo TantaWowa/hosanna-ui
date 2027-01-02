@@ -81,12 +81,9 @@ const native = nativeNodeRegistry({
   WebSGAudio,
   WebSGSoundEffect,
   WebSGChannelStore,
-  WebSGDynamicKeyboard,
-  WebSGDynamicMiniKeyboard,
   WebSGStandardKeyboardDialog,
   WebSGStandardMessageDialog,
   WebSGTextEditBox,
-  WebSGVoiceTextEditBox,
 });
 
 export const createWebSgNode = native.create;
@@ -98,6 +95,10 @@ export const SGFactoryFunctions: Record<string, WebSgNodeConstructor> = Object.a
   native.constructors,
   {
     '': WebSGNode,
+    // Augment the shared controls with the JS host's manual editing affordances.
+    dynamickeyboard: WebSGDynamicKeyboard,
+    dynamicminikeyboard: WebSGDynamicMiniKeyboard,
+    voicetexteditbox: WebSGVoiceTextEditBox,
     dynamicminipinpad: WebSGDynamicPinPad,
     hs_shape: HsShape,
     asyncmanagertask: WebAsyncManagerTask,

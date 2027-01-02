@@ -7,6 +7,10 @@ import { WebSGDialog } from './WebSGDialog';
 import { WebSGAnimatedImage } from './WebSGAnimatedImage';
 import { WebSGEffect } from './WebSGEffect';
 import { WebSGFloatArrayFieldInterpolator } from './WebSGFloatArrayFieldInterpolator';
+import { WebSGDynamicEntry } from './WebSGDynamicEntry';
+import { WebSGDynamicKeyGrid } from './WebSGDynamicKeyGrid';
+import { WebSGParentalControlPinPad } from './WebSGParentalControlPinPad';
+import { WebSGVoiceEntry } from './WebSGVoiceEntry';
 import { WebSGGroup } from './WebSGGroup';
 import { WebSGLabelList } from './WebSGLabelList';
 import { WebSGLayoutGroup } from './WebSGLayoutGroup';
@@ -39,6 +43,10 @@ const shared = {
   WebSGColorFieldInterpolator,
   WebSGContentNode,
   WebSGDialog: { byKind: WebSGDialog },
+  WebSGDynamicEntry: { byKind: WebSGDynamicEntry },
+  WebSGDynamicKeyGrid,
+  WebSGParentalControlPinPad,
+  WebSGVoiceEntry,
   WebSGTask,
   WebSGTimer,
   WebSGLayoutGroup,

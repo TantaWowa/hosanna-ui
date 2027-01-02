@@ -37,7 +37,7 @@ export function entrySize(kind: EntryKind, fhd: boolean) {
   return fhd ? [584, 704] : [390, 470];
 }
 
-const entryPages = {
+export const entryPages = {
   letters: ['abcdefghijklmnopqrstuvwxyz-_123456789@.0', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ-_123456789@.0'],
   symbols: ['!?*#$%^&,:;`\'"(){}[]~¡¿<>|\\/´ˆ˜¨¯¸=+×÷±‰', '•·¢£¥€§®©™«»‹›†‡ƒ¶¹²³º°ª…¼½¾“”„‘’‚–—'],
   accents: ['àáâãäåæèéêëìíîïòóôõöøœùúûüçñýÿšžðþß', 'ÀÁÂÃÄÅÆÈÉÊËÌÍÎÏÒÓÔÕÖØŒÙÚÛÜÇÑÝŸŠŽÐÞ'],

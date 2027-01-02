@@ -1498,6 +1498,47 @@ node "$suite/replay.mjs" \
   setfocus-return-probe
 ```
 
+### Check dynamic input
+
+Prepare the two hosts as in `test/brs-preview/conformance/ownership.md`.
+Run these checks from the repository root.
+
+```bash
+npx vitest run src/hosanna-bridge-targets/web/sg/WebSGDynamicEntry.test.ts
+node test/brs-preview/run.mjs
+node test/brs-preview/conformance/dynamic-entry.mjs
+node test/brs-preview/conformance/ownership.mjs
+```
+
+The paired Edge check compares every settled grid pixel at launch, after
+reaching the two-character limit and after Backspace. It also compares the
+seven text and selection callbacks. The independent caret blink lies
+outside the grid. The XML test covers a custom `keySelected` handler,
+disabled keys, focus return, the mini keyboard, both pads and local text.
+
+For [the measured comparison](./scenegraph-coverage.md#dynamic-keyboards-and-local-text-entry),
+use the original probe folders in the
+[pinned checkout](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes).
+Keep the ZIPs and evidence outside Git. Check the same SHA-256 and key
+sequence on the leased Roku and both Edge sessions. Use Device Deck on
+`ms` and release in `finally`. Keep voice disabled, avoid account services
+and exclude system phone prompts from shared evidence.
+
+| Original directory | Measured ZIP SHA-256 prefix | Input and comparison |
+| --- | --- | --- |
+| `custom-kdf-width-probe` | `ed902467d4a3` | At FHD save the first frame, then Right, Down and OK. Inspect both 447 px boards. |
+| `dynamic-keyboard-modes-probe` | `ee90992594ea` | Alternate Play and OK for 32 pairs. Stop after Shift at step 31, before the digit action. Keep trailing spaces in text events. |
+| `keyselected-return-probe` | `6377515b8a40` | Send Play and OK 13 times, then Play once. Check handler, text and call results through the final marker. |
+| `texteditbox-vertical-anchor-probe` | `27cce768002b` | Compare the four reported rectangles. Separate device identification from geometry. |
+
+For the full keyboard HD editing trace set the maximum length to two.
+Press Up, Left, Right, Right, Down, OK three times, Left, Down, OK and
+Play twice. The fixture uses Play to toggle `hideTextBox`. Check that
+keys still work after focus returns. Compare the largest connected bright
+area in the key rows, using four-neighbor pixels whose red, green and blue
+channels each exceed 180. Use the original unscaled images. This measures
+the highlight only. Inspect the rest of the control separately.
+
 ### Check legacy dialogs
 
 After the rig setup in `test/brs-preview/conformance/ownership.md`, run
