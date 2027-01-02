@@ -1655,6 +1655,64 @@ portion of the ring around (640, 391), within four pixels of radius 38.
 Weight each pixel by the amount its green channel exceeds 140. Unwrap
 the angle across turns and fit the change over time.
 
+### Check standard dialogs
+
+After the rig setup in `test/brs-preview/conformance/ownership.md`, run
+`node test/brs-preview/conformance/standard-dialogs.mjs`. It presents
+the same [dialog controls](./scenegraph-coverage.md#standard-dialogs) in
+Edge using JavaScript and a directly compiled BrightScript ZIP. Use
+`node test/brs-preview/run.mjs` for the focus regression that opens a
+replacement inside `wasClosed` and again on a later event.
+
+Check the panel origin and size, event stream and visible color regions
+separately. Compare the two browser captures after key focus settles.
+Two child labels have different default typefaces between hosts. The
+test checks visible text inside those rectangles and exact RGB equality
+outside them. The scroll test checks that Down and Up change and restore
+the reading position. It does not assert the precise Roku scroll rate.
+
+For the original FHD run, use the tracked runtime files from
+[the Roku sample](https://gitlab.com/rokudev/standard-dialog-framework/-/tree/e11911d11e8d581bc4a1a0521f9d61d3bbfb97a4)
+at `e11911d11e8d581bc4a1a0521f9d61d3bbfb97a4`. The comparison ZIP had
+SHA-256 `040edab7732dc9e752ca42eef1df5a3128a57825de3608a0ecb01c077bf0bf2a`.
+Keep one untouched ZIP outside Git and use it for all three targets.
+Reserve the Ultra on the `ms` Device Deck first, return Home and release
+the reservation on every exit. Keep phone prompts and raw captures
+private. Use only synthetic text and navigate the PIN pad without entry.
+
+Start at the first menu row. Take a checkpoint there and after each key.
+
+```text
+OK Down OK
+Down OK Right Down Back
+Down OK Back
+Down OK Back
+Down OK Down OK
+```
+
+Compare opening, focus, selection and close messages in order. Preserve
+the app's own log labels even where several dialogs print the same
+closing message. Record the actual OS, resolution, package hash and
+browser revisions. The 4850X reference used Roku OS 16.0.4 at 1920 × 1080.
+Use the separate HD controls for the action card and side card.
+
+The following reuse decisions refer to
+[brs-engine at `1871042`](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/src/extensions/scenegraph).
+The MIT notice is in `web/sg/WebSGStandardModal.ts`.
+
+| Family | Reference under `src/extensions/scenegraph` | Shared implementation and check |
+| --- | --- | --- |
+| Construction and subtype | `factory/NodeFactory.ts` | Check registration against `constructors.node-test.mjs` and the device. Keep the existing JS factory and direct compiler. |
+| Standard, message, keyboard, PIN and progress dialogs | `nodes/StandardDialog.ts` and `nodes/StandardMessageDialog.ts` | Adapt focus targets, widget-first navigation and message ordering. Check repeated OK, cancellation, caller focus and the separate progress Back rule. |
+| Title, content, side card, button areas and buttons | `nodes/StdDlgContentArea.ts`, `nodes/StdDlgSideCardArea.ts` and `nodes/StandardDialog.ts` | Adapt column layout, side extent and button traversal. Use measured device spacing. Check the side swatch and skipped action. |
+| Text, bullets, styled text, action cards and custom items | `nodes/StdDlgTextItem.ts` and `nodes/StdDlgBulletTextItem.ts` | Reuse the measured-height and delimiter rules. Use the shared text layout, styled runs and SG children. Check scrolling, checked state, custom width and ink. |
+| Keyboard, busy and determinate items | `nodes/StandardDialog.ts` | Use the existing dynamic key grid and a browser-painted ring. Check the `h` event and visible progress changes. |
+
+Keep layout, rendering and key handling in `WebSGStandardModal` and
+`WebSGDialogPart`. The preview binding supplies script handles, field
+translation and callback ownership. The JavaScript app's keyboard
+history adapter remains available when the host supplies button roles.
+
 ## Choose the owner
 
 When only one browser mode reproduces a defect, check

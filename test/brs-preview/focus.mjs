@@ -98,7 +98,8 @@ export async function checkFocus(sceneCheck) {
       m.menu.content = model
     end sub
     function onKeyEvent(key, press)
-      if key = "back" then throw "modal key escaped"
+      if key = "back" and press then throw "modal key escaped"
+      if key = "back" then print "Back release"
       if press and key = "play"
         if m.first.hasFocus() or m.actions.focusedChild.text <> "Second" then throw "stale button"
         m.popup = createObject("roSGNode", "StandardMessageDialog")
@@ -112,22 +113,42 @@ export async function checkFocus(sceneCheck) {
       return true
     end function
     sub replace()
-      if m.popup.isInFocusChain() or not m.menu.hasFocus() then throw "lost menu"
+      if not m.popup.isInFocusChain() or not m.menu.hasFocus() then throw "lost menu"
+      if m.popup.focusedChild.subtype() <> "StdDlgButtonArea" then throw "lost focus links"
       nextPopup = createObject("roSGNode", "Dialog")
       nextPopup.title = "Second notice"
+      m.next = nextPopup
       m.top.dialog = nextPopup
+      m.later = createObject("roSGNode", "Timer")
+      m.later.duration = 0.2
+      m.later.observeField("fire", "settled")
+      m.later.control = "start"
+    end sub
+    sub settled()
+      if m.top.dialog <> invalid then throw "stale scene dialog"
+      if not m.popup.isInFocusChain() or not m.next.isInFocusChain() then throw "missing detached focus"
+      print "Cleared after wasClosed"
+      m.top.dialog = m.next
     end sub`,
-    async page => {
+    async (page, logs) => {
       const focused = page.locator('[data-focused=true]');
       await page.getByText('First').waitFor();
       await page.keyboard.press('ArrowDown');
       assert.equal(await focused.innerText(), 'Second');
       await page.keyboard.press('Space');
+      // 4850X OS 16.0.4 releases Back to the Scene. A synchronous
+      // replacement is cleared, but a later assignment can present it.
       for (const name of ['First notice', 'Second notice']) {
         await page.getByRole('dialog', { name }).waitFor();
         await page.keyboard.press('ArrowDown');
         assert.equal(await focused.innerText(), 'One');
         await page.keyboard.press('Escape');
+        if (name === 'First notice') {
+          assert.equal(await page.getByRole('dialog').count(), 0);
+          await page.clock.runFor(250);
+          assert.deepEqual(logs.filter(line => line === 'Back release' || line === 'Cleared after wasClosed'),
+            ['Back release', 'Cleared after wasClosed']);
+        }
       }
       assert.equal(await page.getByRole('dialog').count(), 0);
       await page.keyboard.press('ArrowDown');

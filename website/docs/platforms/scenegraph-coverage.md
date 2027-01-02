@@ -1336,6 +1336,62 @@ also exercises ordinary JavaScript. Arbitrary button layouts,
 `StandardDialog` variants and the Roku OS phone notification are separate
 from this comparison.
 
+## Standard dialogs
+
+Use `StandardMessageDialog` for messages and actions. For a custom layout,
+extend `StandardDialog` in XML and add title, content, side card and button
+areas. Set `initialFocus` to the ID of the area that should receive keys
+first. Assign the dialog to `scene.dialog` when ready.
+
+These controls use the same browser nodes for JavaScript and compiled
+BrightScript. On a Roku Ultra 4850X running OS 16.0.4 we saw the following
+behavior.
+
+- The first button reported `buttonFocused = 0` twice as the dialog
+  opened. With a disabled middle action, Down moved from 0 to 2 and
+  stopped there. Each OK press sent one `buttonSelected` event, even
+  when the index stayed the same. The app decides when to close.
+- Back dismissed the message and input dialogs. Options dismissed a
+  message with `optionsDialog = true`. Back left a
+  `StandardProgressDialog` on screen. Set its `close` field to finish.
+- A closed dialog reported `wasClosed` with an invalid payload. The
+  caller handled the next key even when the detached node still
+  reported `isInFocusChain() = true`. A replacement assigned inside
+  `wasClosed` disappeared when the original dismissal finished.
+  Open the next dialog on a later event.
+- The keyboard accepted Right, Down, OK as `h`. The PIN example tested
+  navigation and cancellation without entering a PIN.
+
+The [paired checks](./contribute-scenegraph.md#check-standard-dialogs)
+use the following measured HD panel sizes. They check the outer panel
+within two design pixels for position and size. Text and software
+keyboard artwork can differ.
+
+| Example | Roku width × height | What to check |
+| --- | --- | --- |
+| Custom download panel | 842 × 574 | Three lines of text, numbered bullets, side card and progress from 35% to 73% |
+| Custom settings panel | 692 × 360 | Two text styles, app rectangle and a checkbox updated by its observer |
+| StandardMessageDialog | Partial | [Messages, bullets, extended actions and repeated OK](#standard-dialogs). |
+| StandardKeyboardDialog | Partial | [Prompt, typed text, buttons and Back](#standard-dialogs). |
+| StandardPinPadDialog | Partial | [Masked slots, navigation, highlight and Back](#standard-dialogs). |
+| StandardProgressDialog | Partial | [Busy indicator, message and timed close](#standard-dialogs). |
+| Custom keyboard | 1030 × 573 | Up moves from the first button into the keyboard |
+| Disabled first extended action | 692 × 354 | First action starts highlighted. Down reaches the second. |
+| Options message | 692 × 206 | Options closes the dialog without an action |
+
+The original [Roku standard dialog sample](https://gitlab.com/rokudev/standard-dialog-framework/-/tree/e11911d11e8d581bc4a1a0521f9d61d3bbfb97a4)
+exercised message, keyboard, PIN, busy and determinate progress at FHD.
+The preview matched all 20 recorded app log lines for those five paths.
+On a longer run, the tenth menu entry requested `CustomItems` but its XML
+declared `TwoColumnCustomItemExample`. Both Roku and the preview stopped
+there. The custom settings control above tests a separate example.
+
+The preview draws some internal decoration without exposing Roku's
+private children. Title icons, long action stacks, custom fonts and
+precise scrolling motion still need more comparison. With no translation
+table, `tr()` returns the source string, including placeholders.
+The preview does not yet load translation tables.
+
 ## Local video and transport controls
 
 A `Video` node can play a silent, packaged H.264 MP4 in Microsoft Edge.
@@ -2493,28 +2549,28 @@ memory, media playback and services on Roku. No row promises complete API covera
 | SequentialAnimation | Tested | Ordered and simultaneous child timelines. |
 | SimpleLabel | Tested | fontUri, fontSize, horizontal and vertical origins and local bounds. |
 | SoundEffect | Missing | Browser bridge class exists. ZIP binding needed. |
-| StandardDialog | Missing | No ZIP binding. |
+| StandardDialog | Partial | [XML areas, initial focus, dismissal and caller input](#standard-dialogs). |
 | StandardKeyboardDialog | Missing | Browser bridge class exists. ZIP binding needed. |
 | StandardMessageDialog | Partial | Modal key capture and dismissal. Standard button layout and actions remain open. |
 | StandardPinPadDialog | Missing | No ZIP binding. |
 | StandardProgressDialog | Missing | No ZIP binding. |
-| StdDlgActionCardItem | Missing | No ZIP binding. |
-| StdDlgAreaBase | Base | Derived family missing. |
-| StdDlgBulletTextItem | Missing | No ZIP binding. |
-| StdDlgButton | Missing | No ZIP binding. |
-| StdDlgButtonArea | Missing | No ZIP binding. |
-| StdDlgContentArea | Missing | No ZIP binding. |
-| StdDlgCustomItem | Missing | No ZIP binding. |
-| StdDlgDeterminateProgressItem | Missing | No ZIP binding. |
+| StdDlgActionCardItem | Partial | Checkbox selection and observer-controlled status. |
+| StdDlgAreaBase | Base | Parent type for dialog areas. |
+| StdDlgBulletTextItem | Partial | Numbered bullets and wrapped rows. |
+| StdDlgButton | Partial | Text, disabled state and focus highlight. |
+| StdDlgButtonArea | Partial | Vertical actions skip a disabled middle button. |
+| StdDlgContentArea | Partial | Measured child rows and scrollable text. |
+| StdDlgCustomItem | Partial | App rectangle and assigned content width. |
+| StdDlgDeterminateProgressItem | Partial | Progress ring and percentage update. |
 | StdDlgGraphicItem | Missing | No ZIP binding. |
-| StdDlgItemBase | Base | Derived family missing. |
+| StdDlgItemBase | Base | Parent type for dialog items. |
 | StdDlgItemGroup | Missing | No ZIP binding. |
-| StdDlgKeyboardItem | Missing | No ZIP binding. |
-| StdDlgMultiStyleTextItem | Missing | No ZIP binding. |
-| StdDlgProgressItem | Missing | No ZIP binding. |
-| StdDlgSideCardArea | Missing | No ZIP binding. |
-| StdDlgTextItem | Missing | No ZIP binding. |
-| StdDlgTitleArea | Missing | No ZIP binding. |
+| StdDlgKeyboardItem | Partial | Embedded keyboard, focus transfer and text event. |
+| StdDlgMultiStyleTextItem | Partial | Inline color and bold style runs. |
+| StdDlgProgressItem | Partial | Busy ring and adjacent message. |
+| StdDlgSideCardArea | Partial | Right-aligned card, padding and divider. |
+| StdDlgTextItem | Partial | Wrapping, secondary text and focusable scrolling. |
+| StdDlgTitleArea | Partial | Primary title and divider. Icons remain open. |
 | TargetGroup | Partial | Interpolated movement, wrap navigation and [selection during motion](#selection-while-a-target-is-moving) with XML target sets. |
 | TargetList | Partial | Direction holds, focus changes and [live item selection](#selection-while-a-target-is-moving). More complex layouts need checks. |
 | TargetSet | Tested | Shared rectangle arrays, focus index and live layout updates. |

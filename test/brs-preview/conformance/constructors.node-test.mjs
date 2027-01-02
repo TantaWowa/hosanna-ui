@@ -83,15 +83,16 @@ test('replay all 72 HD constructors in both Edge previews', { skip: !modules, ti
 
   // Protect what worked on e3d0842 without treating its gaps as requirements.
   const shared = new Set([
+    'StandardDialog', 'StandardKeyboardDialog', 'StandardPinPadDialog', 'StandardProgressDialog',
+    'StdDlgActionCardItem', 'StdDlgBulletTextItem', 'StdDlgButton', 'StdDlgButtonArea', 'StdDlgContentArea',
+    'StdDlgCustomItem', 'StdDlgDeterminateProgressItem', 'StdDlgKeyboardItem', 'StdDlgMultiStyleTextItem',
+    'StdDlgProgressItem', 'StdDlgSideCardArea', 'StdDlgTextItem', 'StdDlgTitleArea',
     'AnimatedImage', 'Effect', 'RSGPalette', 'FloatArrayFieldInterpolator',
     'DynamicCustomKeyboard', 'DynamicKeyboard', 'DynamicKeyGrid', 'DynamicMiniKeyboard',
     'DynamicPinPad', 'ParentalControlPinPad', 'VoiceTextEditBox',
     'Video', 'TrickPlayBar', 'ProgressBar',
   ]);
-  const baseOnly = new Set(
-    `MonospaceLabel StandardDialog StandardKeyboardDialog StandardPinPadDialog
-    StandardProgressDialog StdDlgButton StdDlgButtonArea TimeGrid`.split(/\s+/)
-  );
+  const baseOnly = new Set(['MonospaceLabel', 'TimeGrid']);
   const counts = { hosanna: {}, engine: {} };
   for (const [name, previous, id, device] of inventory) {
     const hosanna = compare(name, device, runs[id].hosanna);

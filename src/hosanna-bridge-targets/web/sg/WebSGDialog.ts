@@ -36,6 +36,7 @@ export class WebSGDialog extends WebSGStandardDialog {
   private readonly hint?: HTMLElement;
   private entry?: WebSGEntry;
   private active = false;
+  private retainedFocus = false;
   private closeHandler?: () => void;
   private readonly sceneWidth = getWebDesignWidthFromGlobalAa();
   private readonly sceneHeight = getWebDesignHeightFromGlobalAa();
@@ -167,6 +168,7 @@ export class WebSGDialog extends WebSGStandardDialog {
       );
     }
     this.active = true;
+    this.retainedFocus = false;
     this.render();
     this.artwork.setResolvedUri(this.backgroundUri, background);
     this.panel.toggleAttribute('data-artwork', !!background);
@@ -176,12 +178,13 @@ export class WebSGDialog extends WebSGStandardDialog {
   }
 
   override isInFocusChain() {
-    return this.active;
+    return this.active || this.retainedFocus;
   }
 
-  hide() {
+  hide(transient = false) {
     if (!this.active) return;
     this.active = false;
+    this.retainedFocus = transient;
     // Keep the caller's observers if the scene replaces or reuses this node.
     if (this.closeHandler) this.nodeFieldObserverManager.unobserveField('close', this.closeHandler);
     this.closeHandler = undefined;
@@ -189,7 +192,7 @@ export class WebSGDialog extends WebSGStandardDialog {
     this.artwork.setResolvedUri('', '');
     this.shade.remove();
     this.div?.remove();
-    this.nodeFieldObserverManager.notifyChange('wasClosed', undefined);
+    if (!transient) this.nodeFieldObserverManager.notifyChange('wasClosed', undefined);
   }
 
   handleKey(action: string, dismiss: () => void) {

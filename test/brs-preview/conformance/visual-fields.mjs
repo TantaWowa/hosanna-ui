@@ -127,7 +127,8 @@ async function draw({ view, asset, keys, fractions }) {
       local.colors = { DialogBackgroundColor: '0x400000FF' };
       const dialog = CreateObject('roSGNode', 'StandardMessageDialog');
       dialog.update({ palette: local, title: 'Color settings', buttons: ['Continue'] });
-      document.body.append(dialog.div);
+      scene.mount();
+      scene.dialog = dialog;
       setTimeout(() => { dialog.palette = undefined; }, 500);
     }
   });

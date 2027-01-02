@@ -3,6 +3,8 @@ import { nativeTypes, type NativeOwner } from './VirtualNodeUtils';
 import { WebSGCollection } from './WebSGCollection';
 import { WebSGColorFieldInterpolator } from './WebSGColorFieldInterpolator';
 import { WebSGContentNode } from './WebSGContentNode';
+import { WebSGStandardModal } from './WebSGStandardModal';
+import { WebSGDialogPart } from './WebSGDialogPart';
 import { WebSGDialog } from './WebSGDialog';
 import { WebSGAnimatedImage } from './WebSGAnimatedImage';
 import { WebSGEffect } from './WebSGEffect';
@@ -44,6 +46,8 @@ const shared = {
   WebSGColorFieldInterpolator,
   WebSGContentNode,
   WebSGDialog: { byKind: WebSGDialog },
+  WebSGStandardModal: { byKind: WebSGStandardModal },
+  WebSGDialogPart: { byKind: WebSGDialogPart },
   WebSGDynamicEntry: { byKind: WebSGDynamicEntry },
   WebSGDynamicKeyGrid,
   WebSGParentalControlPinPad,

@@ -33,24 +33,24 @@ describe('RSGPalette on an Ultra 4850X, OS 16.0.4', () => {
     const dialog = CreateObject<WebSGStandardMessageDialog>('roSGNode', 'StandardMessageDialog');
     const local = new WebSGRSGPalette();
     local.colors = { DialogBackgroundColor: '0x400000FF', DialogTextColor: '0xEF0000FF' };
-    vi.spyOn(dialog, 'getScene').mockReturnValue(scene);
     try {
       dialog.update({ buttons: ['Continue'], palette: local });
-      dialog.render();
-      const style = dialog._containerElement!.style;
-      expect(style.backgroundColor).toBe('rgb(64, 0, 0)');
-      expect(dialog._titleElement!.style.color).toBe('rgb(239, 0, 0)');
+      dialog.show(undefined, scene);
+      const color = (field: string) => dialog.div!.style.getPropertyValue('--std-' + field).toLowerCase();
+      expect(color('bg')).toBe('#400000ff');
+      expect(color('text')).toBe('#ef0000ff');
       dialog.palette = undefined;
-      expect(style.backgroundColor).toBe('rgb(0, 64, 64)');
+      expect(color('bg')).toBe('#004040ff');
       scene.palette.colors = { DialogBackgroundColor: '0x004000ff' };
-      expect(style.backgroundColor).toBe('rgb(0, 64, 64)');
+      expect(color('bg')).toBe('#004040ff');
       dialog.palette = local;
       local.colors = { dialogbackgroundcolor: '0x400040ff' };
-      expect(style.backgroundColor).toBe('rgb(64, 0, 64)');
+      expect(color('bg')).toBe('#400040ff');
       dialog.palette = undefined;
       scene.palette = undefined;
-      expect(style.backgroundColor).toBe('rgb(0, 64, 0)');
+      expect(color('bg')).toBe('#004000ff');
     } finally {
+      dialog.hide();
       dialog.unmount();
     }
   });
