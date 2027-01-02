@@ -1279,11 +1279,20 @@ yargs(hideBin(process.argv))
     yargs => yargs
       .positional('entry', { type: 'string', demandOption: true, description: 'Roku TSX anchor or app entry point' })
       .option('project', { type: 'boolean', default: false, description: 'Compile the reachable modules in a Roku Solid project' })
+      .option('source-map', { type: 'boolean', description: 'Write local TSX debug maps for --project' })
       .option('outDir', { type: 'string', default: 'src-generated/solid', description: 'Generated TS and XML folder' }),
     async args => {
+      if (args['source-map'] && !args.project) throw new Error('--source-map requires --project');
       if (args.project) {
-        const { generateSolidProject } = await import('./generation/solid/project.js');
-        generateSolidProject(args.entry, args.outDir);
+        const { generateSolidProject, generateSolidProjectWithMaps } = await import('./generation/solid/project.js');
+        const generate = args['source-map'] ? generateSolidProjectWithMaps : generateSolidProject;
+        const project = await generate(args.entry, args.outDir);
+        for (const requirement of project.requires) {
+          if (requirement.startsWith('unsupported:')) {
+            console.warn('Unsupported Solid runtime adapter ' + requirement.slice('unsupported:'.length) +
+              ' in ' + args.entry + '. Check solid-project.json for placeholders before relying on this feature.');
+          }
+        }
         return;
       }
       const { generateSolid } = await import('./generation/solid.js');

@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { util } from 'brighterscript';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { generateSolidProject } from './project';
+import { SourceMapConsumer } from 'source-map';
+import { generateSolidProject, generateSolidProjectWithMaps } from './project';
 
 const button = `
 import { defineAnchorNode, FieldType, type AnchorNodeImplementation } from '@roku-sdk/rsg-ts';
@@ -108,6 +109,57 @@ describe('generate:solid --project', () => {
     writeFileSync(xml, appOwned);
     expect(() => generateSolidProject(entry, out)).toThrow('Refusing to replace ungenerated file');
     expect(readFileSync(xml, 'utf8')).toBe(appOwned);
+  });
+
+  it('maps lowered expressions to authored TSX without changing HSC inputs or attributing glue', async () => {
+    const project = generateSolidProject(entry, out);
+    const file = join(out, 'app/Choice.ts');
+    const body = readFileSync(file, 'utf8');
+    expect(existsSync(file + '.map')).toBe(false);
+    expect(await generateSolidProjectWithMaps(entry, out)).toEqual(project);
+    expect(readFileSync(file, 'utf8')).toBe(body);
+    expect(existsSync(join(out, 'app/index.ts.map'))).toBe(false);
+    const sidecar = readFileSync(file + '.map', 'utf8');
+    expect(sidecar).not.toContain(directory);
+    const raw = JSON.parse(sidecar);
+    const source = 'pkg:/src/Choice.tsx';
+    expect(raw).toMatchObject({ file: 'Choice.ts', sources: [source], sourcesContent: [button] });
+    await SourceMapConsumer.with(raw, undefined, consumer => {
+      const locate = (token: string) => {
+        const lines = body.split('\n');
+        const index = lines.findIndex(line => line.includes(token));
+        expect(index).toBeGreaterThanOrEqual(0);
+        return consumer.originalPositionFor({ line: index + 1, column: lines[index].indexOf(token) });
+      };
+      const original = (token: string) => {
+        const lines = button.split('\n');
+        const index = lines.findIndex(line => line.includes(token));
+        return { source, line: index + 1, column: lines[index].indexOf(token) };
+      };
+      expect(locate('hsView("label"')).toMatchObject(original('<label'));
+      expect(locate('hsRead<')).toMatchObject(original('props.focused'));
+      expect(locate('import')).toMatchObject({ source: null });
+      expect(locate('hsAttachChoice')).toMatchObject({ source: null });
+    });
+    generateSolidProject(entry, out);
+    expect(existsSync(file + '.map')).toBe(false);
+  });
+
+  it('preflights local maps with the project and reports missing runtime adapters', async () => {
+    writeFileSync(component, button + `
+      import { useUnavailableInput } from '@roku-sdk/runtime';
+      export const state = useUnavailableInput();
+    `);
+    const map = join(out, 'app/Choice.ts.map');
+    const manifest = await generateSolidProjectWithMaps(entry, out);
+    expect(manifest.requires).toContain('unsupported:useUnavailableInput');
+    writeFileSync(map, 'app owned');
+    writeFileSync(component, button);
+    await expect(generateSolidProjectWithMaps(entry, out)).rejects.toThrow('Refusing to replace ungenerated file');
+    expect(readFileSync(map, 'utf8')).toBe('app owned');
+    expect(readFileSync(join(out, 'solid-project.json'), 'utf8')).toContain('unsupported:useUnavailableInput');
+    generateSolidProject(entry, out);
+    expect(readFileSync(map, 'utf8')).toBe('app owned');
   });
 
   it('keeps type-only dependencies inside the source directory and outside the runtime', () => {

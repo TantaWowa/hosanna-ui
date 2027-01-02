@@ -1,7 +1,7 @@
 ---
 id: solid-standalone
 title: Run a standalone Roku Solid app
-description: Build a Roku SDK Solid example or your own TSX project into a SceneGraph 1.3 channel and run it on a Roku.
+description: Build a Roku SDK Solid example or your own TSX project into a SceneGraph 1.3 channel and run it in preview or on a Roku.
 ---
 
 # Run a standalone Roku Solid app
@@ -51,6 +51,56 @@ Check for `Packaged baseline-app.zip` in the output.
 | `baseline-app.zip` | The channel to sideload. Its manifest specifies `rsg_version=1.3`. |
 | `baseline-app.json` | The build directory, Scene name, inputs, anchors and required adapters. |
 | `baseline-app-…/` | The working directory with generated TypeScript, `hsconfig.json` and the compiled `channel/` tree. |
+
+## Preview the same ZIP in Edge
+
+Start HST and open its loopback URL in Microsoft Edge.
+
+```bash
+node packages/tools/dist/cli.js preview "$work/baseline/baseline-app.zip"
+```
+
+Check for **Baseline App** above **Roku RSG** in the center. Stop HST
+with Ctrl+C. Try an example with focus, key handlers and reactive updates.
+
+```bash
+export SOLID_OUTPUT="$work/solid-preview"
+node test/solid-catalog/build.mjs "$sdk" dynamic-component key-handler
+node packages/tools/dist/cli.js preview "$SOLID_OUTPUT/dynamic-component.zip"
+```
+
+Press **Down**, **Right**, then **Enter**. Focus moves to the intrinsic
+section. The rectangle switches from variant A to B, then a label replaces
+it and keeps B. Reload to return to the original router and rectangle.
+In `key-handler.zip`, try **Right**, **Down**, **Enter**, **Space**, then
+**Right**. The first Right reaches Modifier. Space sends Play, changing the
+modifier keys so the next Right reaches Outer.
+
+### Pause in your TSX
+
+Keep the build directory alongside the ZIP. Stop the previous preview,
+then run the staged channel in debug mode.
+
+```bash
+build="$(node -p "require(process.env.SOLID_OUTPUT + '/dynamic-component.json').build")"
+node packages/tools/dist/cli.js preview "$build/channel" --debug
+```
+
+In Edge DevTools, open **Sources**, find `dynamic-node.tsx` and set a
+breakpoint on the `setPropsVariant` call at line 33 in SDK v2.20.0.
+Press **Down** and **Right**. Inspect `normalizedKey` and `m.top.id` for
+`right` and `dynamicComponentApp`. Continue to see variant B.
+
+The catalog asks `generate:solid --project --source-map` for local maps.
+A mapped position opens a read-only snapshot of the authored TSX. A
+generated helper or a missing TSX map can leave you in generated TypeScript.
+Opening the catalog ZIP alone shows BrightScript. Keep the local build tree
+private because its maps contain source text. The ZIP excludes the maps.
+
+A warning about an unsupported Solid runtime adapter names the missing
+integration. Check the `unsupported:` entries in `solid-project.json`
+before relying on that feature. A successful launch only exercises the
+code paths you visit.
 
 ## Launch on Roku
 

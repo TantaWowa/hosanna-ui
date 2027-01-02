@@ -5,6 +5,7 @@ import * as ts from 'typescript';
 import { writeFileIfChanged } from '../../lib/write-file-if-changed.js';
 import { anchorsOf, unsupported, type Anchor } from './anchors.js';
 import { compileView } from './view.js';
+import { composeViewMap } from './maps.js';
 import { screenDeclarations, solidValues } from './screen.js';
 import { extensionInput, loadSolidExtensions, runtimeExports, taskCommands, type SolidExtension } from './extensions.js';
 
@@ -91,6 +92,12 @@ function writeProject(outDir: string, files: Output[]) {
   }
   for (const { name, contents, signature } of files) {
     const file = path.join(outDir, name);
+    // A plain rebuild (or an unmappable transform) must not leave a
+    // previous debug snapshot attached to the newly generated module.
+    if (name.startsWith('app/') && name.endsWith('.ts') && !names.has(name.toLowerCase() + '.map')) {
+      const old = file + '.map';
+      if (fs.lstatSync(old, { throwIfNoEntry: false })?.isFile() && ownsOutput(old)) fs.unlinkSync(old);
+    }
     writeFileIfChanged(file, (signature ? signature + '\n' : '') + contents + '\n');
   }
 }
@@ -205,9 +212,27 @@ function projectValues(files: string[], sourceDir: string) {
   return (source: ts.SourceFile, mappings?: string) => mappings ? solidValues(program, source, mappings) : undefined;
 }
 
+type ProjectConfig = { project: string; solidExtensions?: string[]; commandEnums?: string };
+
+export function generateSolidProject(entry: string, outDir: string, mode: 'project' | 'screen' = 'project', config?: ProjectConfig) {
+  const { generated, manifest } = planProject(entry, mode, config);
+  writeProject(path.resolve(outDir), generated);
+  if (mode === 'screen') removeObsoleteScreens(outDir, manifest.files);
+  return manifest;
+}
+
+export async function generateSolidProjectWithMaps(entry: string, outDir: string) {
+  const { generated, manifest, maps } = planProject(entry, 'project', undefined, true);
+  for (const [output, input, printed, erased] of maps) {
+    generated.push({ name: output + '.map', contents: await composeViewMap(output, input, printed, erased) });
+  }
+  writeProject(path.resolve(outDir), generated);
+  return manifest;
+}
+
 /** Resolve only the reachable modules from a Roku application entry. No application code runs during discovery. */
-export function generateSolidProject(entry: string, outDir: string, mode: 'project' | 'screen' = 'project',
-  config?: { project: string; solidExtensions?: string[]; commandEnums?: string }) {
+function planProject(entry: string, mode: 'project' | 'screen', config?: ProjectConfig, debug = false) {
+  const maps: Parameters<typeof composeViewMap>[] = [];
   const root = resolveInput(path.resolve(entry));
   const screen = mode === 'screen';
   const extensions = screen && config ? loadSolidExtensions(config.project, config.solidExtensions) : new Map<string, SolidExtension>();
@@ -277,7 +302,7 @@ export function generateSolidProject(entry: string, outDir: string, mode: 'proje
       fileName: file.replace(/\.json$/, '.ts'), reportDiagnostics: true,
       transformers: { before: [preserveValues, remember], after: [restore] }, compilerOptions: {
         jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ESNext,
-        removeComments: true, useDefineForClassFields: false, sourceMap: true,
+        removeComments: true, useDefineForClassFields: false, sourceMap: true, inlineSources: debug && file.endsWith('.tsx'),
       },
     });
     if (result.diagnostics?.length) throw new Error(file + ': ' + ts.flattenDiagnosticMessageText(result.diagnostics[0].messageText, '\n'));
@@ -361,12 +386,15 @@ export function generateSolidProject(entry: string, outDir: string, mode: 'proje
   for (const [file, source] of inputs) {
     const module = moduleId(file);
     const local = anchors.filter(a => a.module === module);
-    const body = compileView(source, checker, local, needs, 'hsExport_' + module.replace(/\W/g, '_'), spec => {
+    const erased = sourceMaps.get(file);
+    const { contents, map } = compileView(source, checker, local, needs, 'hsExport_' + module.replace(/\W/g, '_'), spec => {
       const target = extensions.get(spec)?.entry ?? resolveInput(path.resolve(path.dirname(file), spec));
       return { name: 'hsExport_' + moduleId(target).replace(/\W/g, '_'),
         path: './' + path.relative(path.dirname(module), moduleId(target)).replaceAll('\\', '/') };
-    }, protectBoot, file === root, methods, screen, extensions, values(source, sourceMaps.get(file)));
-    generated.push({ name: (screen ? 'runtime/solid/' : 'app/') + module + '.ts', contents: body, signature: screen ? screenMarker : marker });
+    }, protectBoot, file === root, methods, screen, extensions, values(source, erased), debug && file.endsWith('.tsx'));
+    const output = (screen ? 'runtime/solid/' : 'app/') + module + '.ts';
+    if (map && erased) maps.push([output, inputName(file), map, erased]);
+    generated.push({ name: output, contents, signature: screen ? screenMarker : marker });
     for (const anchor of local) {
       const name = anchor.name;
       start.push('import { hsAttach' + name + ' } from "./app/' + module + '";');
@@ -392,7 +420,5 @@ export function generateSolidProject(entry: string, outDir: string, mode: 'proje
   for (const anchor of anchors) generated.push({ name: anchor.name + '.xml', contents: anchorXml(anchor, asyncRuntime), signature: xmlMarker });
   generated.push({ name: screen ? screenManifest : 'solid-project.json',
     contents: JSON.stringify({ generatedBy: screen ? 'hst generate:all' : 'hst generate:solid', ...manifest }, undefined, 2) });
-  writeProject(path.resolve(outDir), generated);
-  if (screen) removeObsoleteScreens(outDir, manifest.files);
-  return manifest;
+  return { generated, manifest, maps };
 }
