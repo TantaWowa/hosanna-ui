@@ -61,6 +61,7 @@ interface Reply {
 }
 
 export interface PreviewSession {
+  worker: string;
   target: PreviewTarget;
   url: URL;
   identity: string;
@@ -107,7 +108,7 @@ export async function startPreviewSession(
       throw new Error('Incompatible Hosanna Tools. Select the matching HST installation.');
     }
     return {
-      target, identity: result.identity, url: previewURL(result.url), files: new Set(result.files), closed, dispose
+      worker, target, identity: result.identity, url: previewURL(result.url), files: new Set(result.files), closed, dispose
     };
   } catch (error) {
     await dispose();

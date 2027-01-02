@@ -101,6 +101,29 @@ async function launch() {
       settings: { 'vsc-hosanna-ui.previewLaunchArguments': { key: 'right' } }
     }));
     const zip = zipSync(Object.fromEntries(Object.entries(channel).map(([k, v]) => [k, strToU8(v)])));
+    const jsURL = await start('plain.js', 'export function main() { const answer = 6; debugger; console.log(answer); }');
+    fs.writeFileSync(path.join(workspace, 'Watch.brs'), `sub Main()
+  owner = { name: "first" }
+  owner.read = function(R, F)
+    count% = 2
+    bag = { name: "UP", value: 21 }
+    items = ["UP", invalid]
+    exact = {}
+    exact.setModeCaseSensitive()
+    exact["FLAG"] = "present"
+    bag.count = function()
+      m.name = "unexpected"
+    end function
+    m = { name: "second" }
+    print m.name
+    try
+      throw "handled"
+    catch err
+      print err.message
+    end try
+  end function
+  owner.read(1, 9)
+end sub`);
     // HST serves immutable snapshots. Both maps name the same workspace file.
     const changedURL = await start('Launch Case.brs', changed);
     const brsURL = await start('Launch Case.brs', main);
@@ -132,7 +155,7 @@ async function launch() {
         ...(restricted ? [] : ['--disable-workspace-trust']), fresh ? workspace : project
       ], {
         env: { ...process.env, HOME: home, HST_EDITOR_TEST: JSON.stringify({
-          dir, restricted, fresh, workspace, staged, board, zipURL, brsURL, changedURL, callbacks, rebuilt, scene, shared, task
+          dir, restricted, fresh, workspace, staged, board, jsURL, zipURL, brsURL, changedURL, callbacks, rebuilt, scene, shared, task
         }) },
         stdio: 'ignore', timeout: 120000
       });
@@ -141,6 +164,7 @@ async function launch() {
       const result = JSON.parse(fs.readFileSync(output, 'utf8'));
       fs.unlinkSync(output);
       assert.equal(result.error, undefined, result.error);
+      if (fresh) { assert.equal(result.jsWatch, 'true'); }
       assert.equal(exit, 0);
       console.log(result);
     }
@@ -173,7 +197,7 @@ async function until(condition) {
 // Executed by VS Code through --extensionTestsPath.
 exports.run = async () => {
   const vscode = require('vscode');
-  const { dir, restricted, fresh, workspace, staged, board, brsURL, zipURL, changedURL, callbacks, rebuilt, scene, shared, task } = JSON.parse(process.env.HST_EDITOR_TEST);
+  const { dir, restricted, fresh, workspace, staged, board, jsURL, brsURL, zipURL, changedURL, callbacks, rebuilt, scene, shared, task } = JSON.parse(process.env.HST_EDITOR_TEST);
   assert.equal(vscode.workspace.workspaceFolders[0].uri.fsPath, workspace);
   const result = { code: vscode.version, trusted: vscode.workspace.isTrusted, fresh, stops: [] };
   const disposables = [];
@@ -207,7 +231,7 @@ exports.run = async () => {
       assert.equal(actual.result, expected, expression);
     }
     result.stops.push(name + ':' + line);
-    return { adapter, frame };
+    return { adapter, frame, threadId };
   }
 
   async function attach(url) {
@@ -313,8 +337,21 @@ exports.run = async () => {
         await step(action);
         const expected = { key: "'right'", scale: '11', layout: '22', color: '33' };
         const { adapter, frame } = await check(locals.fsPath, 5, 'check', {
-          ...expected, 'scale + layout + color': '66'
+          ...expected, 'scale + layout + color': '66', 'ScaLe = 99': 'false', 'scale = 99': 'false',
+          'not (LaYoUt <> 22) and color = 33 or false': 'true', 'sCaLe': '11',
+          '7 \\ 2': '3', '7 mod 2': '1', 'Type(1.0)': "'Float'", 'invalid': 'invalid',
+          '9007199254740993& - 9007199254740992&': '1',
+          'Str(1 / 7)': "' 0.1428571'", '(1 / 7).toStr()': "'0.142857'",
+          'Type(Str(1 / 7))': "'String'", 'Type(Str(1 / 7), 3)': "'roString'"
         }, 3);
+        const watch = expression => adapter.customRequest('evaluate', { frameId: frame.id, expression, context: 'watch' });
+        await assert.rejects(watch('scale + )'), /BrightScript.*syntax/i);
+        await assert.rejects(watch('3 / 0'), /BrightScript.*division by zero/i);
+        await assert.rejects(watch('"7" = 7'), /BrightScript.*type mismatch/i);
+        await assert.rejects(watch('window.location.href'), /BrightScript.*window/i);
+        await assert.rejects(watch('key = "changed" : scale++'), /BrightScript/i);
+        assert.equal((await watch('key')).result, "'right'");
+        assert.equal((await watch('scale')).result, '11');
         const { scopes } = await adapter.customRequest('scopes', { frameId: frame.id });
         const local = scopes.find(scope => scope.presentationHint === 'locals' || scope.name === 'Local');
         const { variables } = await adapter.customRequest('variables', { variablesReference: local.variablesReference });
@@ -341,7 +378,15 @@ exports.run = async () => {
       });
       await step('stepInto');
       const second = path.join(workspace, 'Channel', other);
-      await check(second, 2, 'advance', { action: "'Focus'", direction: "'right'", 'm.count': '1' });
+      const call = await check(second, 2, 'advance', { action: "'Focus'", direction: "'right'", 'm.count': '1',
+        'M.TOP.content.TITLE = "North pier"': 'true' });
+      const { stackFrames } = await call.adapter.customRequest('stackTrace', { threadId: call.threadId });
+      const caller = stackFrames.find(f => f.source?.path === script.fsPath);
+      assert.ok(caller && caller.id !== call.frame.id);
+      const callerResult = await call.adapter.customRequest('evaluate', {
+        context: 'watch', frameId: caller.id, expression: 'kEy = "right" and handled'
+      });
+      assert.equal(callerResult.result, 'true');
       await step('stepOver');
       await check(second, 3, 'advance', { result: '2' });
       await step('stepOut');
@@ -375,6 +420,49 @@ exports.run = async () => {
       await runCycle(session.configuration.url, 8, 0, original);
       await stop();
       assert.equal(vscode.debug.breakpoints.length, 6);
+
+      const watchFile = vscode.Uri.file(path.join(workspace, 'Watch.brs'));
+      await vscode.window.showTextDocument(watchFile);
+      bind(watchFile, 13, 18);
+      await step('start');
+      const { adapter: target, frame } = await check(watchFile.fsPath, 13, 'read', {
+        'M.name': "'first'", 'r + F + COUNT%': '12', 'Type(BAG.name)': "'roString'",
+        'Type(bag.name, 3)': "'String'", 'Type(items[1])': "'roInvalid'", 'Type(items[2])': "'Invalid'",
+        'Type(box(21))': "'roInt'", 'exact.flag': "'present'", 'exact["flag"]': 'invalid',
+        'exact.lookupCI("Flag")': "'present'", '16777216.0 + 1.0 = 16777216.0': 'true',
+        'false and missing.field = 1': 'false', 'true or 3 / 0 = 1': 'true'
+      });
+      const watch = expression => target.customRequest('evaluate', { frameId: frame.id, expression, context: 'watch' });
+      await assert.rejects(watch('bag.count()'), /Unsupported Watch call/);
+      await assert.rejects(watch('items.push(1)'), /Unsupported Watch call/);
+      await assert.rejects(watch('items["constructor"]'), /Unsupported Watch field/);
+      assert.equal((await watch('bag.name')).result, "'UP'");
+      assert.ok((await watch('items')).variablesReference > 0);
+      await step('stepOver');
+      await check(watchFile.fsPath, 14, 'read', { 'M.name': "'second'", 'items.count()': '2' });
+      await step('continue');
+      await check(watchFile.fsPath, 18, 'read', { 'ERR.message': "'handled'", 'M.name': "'second'" });
+      await step('continue');
+      await stop();
+
+      // The same built-in debugger on a regular JS launch keeps JavaScript
+      // expressions, even with the extension active and BRS breakpoints set.
+      const profile = path.join(dir, 'plain-edge');
+      assert.ok(await vscode.debug.startDebugging(undefined, {
+        name: 'JS control', type: 'pwa-msedge', request: 'launch', url: jsURL,
+        env: { HOME: os.userInfo().homedir }, userDataDir: profile
+      }));
+      await until(() => paused.length);
+      const plain = paused.shift();
+      const stack = await plain.adapter.customRequest('stackTrace', { threadId: plain.threadId });
+      const jsValue = await plain.adapter.customRequest('evaluate', {
+        frameId: stack.stackFrames[0].id, expression: 'typeof answer === "number" && answer === 6', context: 'watch'
+      });
+      assert.equal(jsValue.result, 'true');
+      await step('continue');
+      await vscode.debug.stopDebugging(session);
+      session = undefined;
+      result.jsWatch = jsValue.result;
       return;
     }
 
@@ -531,11 +619,15 @@ exports.run = async () => {
       await step('stepOver');
       await check(taskFile.fsPath, 16, 'work', { value: '1' });
       await step('continue');
-      await check(taskFile.fsPath, 17, 'work', { value: '1', 'm.top.state': "'run'" });
+      await check(taskFile.fsPath, 17, 'work', { value: '1', 'm.top.state': "'run'",
+        'm.top.REQuest = vALue and message.GetData() <> 0': 'true' });
       await step('stepOver');
       await check(taskFile.fsPath, 19, 'work', { value: '1' });
       await step('continue');
-      await check(sceneFile.fsPath, 21, 'showResult', { amount: '1', 'm.worker.result': '1' }, 7);
+      await check(sceneFile.fsPath, 21, 'showResult', { amount: '1', 'm.worker.result': '1',
+        'aMount = Event.getData() and m.top.subType() = "Board"': 'true',
+        'GetGlobalAA().worker.result = aMount': 'true',
+        'event.getField()': "'result'", 'm.top.findNode("West").bias': '10' }, 7);
       await step('stepOver');
       await check(sceneFile.fsPath, 21, 'showResult', { amount: '1' }, 28);
       await step('stepOver');
@@ -543,10 +635,11 @@ exports.run = async () => {
       await step('continue');
       for (const [id, bias] of [['West', 10], ['East', 20]]) {
         await check(card.fsPath, expectedLine, 'update', {
-          'm.top.id': "'" + id + "'", 'm.top.bias': String(bias), 'm.count': '0', total: String(offset + bias + 1)
+          'm.top.id': "'" + id + "'", 'm.top.bias': String(bias), 'm.count': '0', total: String(offset + bias + 1),
+          'ToTaL - M.Top.Bias': String(offset + 1), 'm.COUNT = 0': 'true'
         });
         await step('stepOver');
-        await check(card.fsPath, expectedLine + 1, 'update', { 'm.top.id': "'" + id + "'", 'm.count': '1' });
+        await check(card.fsPath, expectedLine + 1, 'update', { 'm.top.id': "'" + id + "'", 'm.count': '1', 'm.COUNT = 0': 'false' });
         await step('continue');
       }
       await input;

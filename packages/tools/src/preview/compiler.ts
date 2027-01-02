@@ -4,6 +4,7 @@ import { Preprocessor } from 'brighterscript/dist/preprocessor/Preprocessor';
 import { PreprocessorParser } from 'brighterscript/dist/preprocessor/PreprocessorParser';
 import { PreviewCompileError, type ScriptScope } from './diagnostics';
 import type { PreviewSourceMap } from './source-map';
+import { watchExpression } from './watch';
 
 export interface Script {
   path: string;
@@ -85,25 +86,37 @@ const reserved = new Set(
   )
 );
 
+// Called synchronously by the existing Edge debug adapter tracker. Only the
+// compiler output goes to Edge. Parse '=' in expression position, not as a write.
+export function compileWatch(expression: string) {
+  if (!expression.trim() || expression.length > 4096 || /[\r\n\0]/.test(expression))
+    throw Error('Expected a single Watch expression of up to 4096 characters');
+  const script = { path: 'Watch', source: 'result = (' + expression + ')' };
+  return compileFile(script, 0, new Map(), true, undefined, true).code;
+}
+
 function compileFile(
   script: Script,
   index: number,
   constants: Map<string, boolean>,
   sceneGraph: boolean,
-  sourceMap?: PreviewSourceMap
+  sourceMap?: PreviewSourceMap,
+  watch = false
 ) {
   const debug = sourceMap?.debug;
   const scopes: ScriptScope[] = [];
   const functions = new Map<string, FunctionStatement>();
   const file = script.path;
   const fail = (node, message: string): never => {
+    if (watch) throw Error('Syntax error: ' + message);
     throw new PreviewCompileError(script, message, node.range, scopes);
   };
 
   const lex = Lexer.scan(script.source.replace(/\r\n?/g, '\n'));
   for (const d of lex.diagnostics) fail(d, d.message);
   let tokens = lex.tokens;
-  if (script.source.includes('#')) {
+  if (watch && tokens.length > 512) throw Error('Watch expression is too complex');
+  if (!watch && script.source.includes('#')) {
     // Keep the original token ranges. Constants declared with #const are local to this file.
     const directives = new PreprocessorParser();
     const preprocessor = new Preprocessor();
@@ -134,7 +147,7 @@ function compileFile(
   }
   for (const d of parser.diagnostics) fail(d, d.message);
   const at = sourceMap?.addScript(script, scopes) ?? ((_node, code: string) => code);
-  for (const stmt of parser.ast.statements) {
+  for (const stmt of watch ? [] : parser.ast.statements) {
     if (stmt.constructor.name === 'CommentStatement' || stmt.constructor.name === 'LibraryStatement') continue;
     if (stmt.constructor.name !== 'FunctionStatement') fail(stmt, 'Unsupported ' + stmt.constructor.name);
     const f = stmt as FunctionStatement;
@@ -221,6 +234,7 @@ function compileFile(
     const plain = (tag = '') => ({ value: generate ? emit(node) : '', tag });
     switch (kind(node)) {
       case 'VariableExpression':
+        if (watch) return plain('_lookup(' + JSON.stringify(lower(node.name)) + ')[1]');
         return plain(typed.has(lower(node.name)) ? '_type_' + lower(node.name) : '');
       case 'LiteralExpression':
         if (node.token.kind === TokenKind.LongIntegerLiteral) return plain('"LongInteger"');
@@ -338,13 +352,14 @@ function compileFile(
     const args = n.args.map(arg => ',' + pair(arg)).join('');
     const target = isFieldRead(c)
       ? 'R.readMethod(' + pair(c.obj) + ',' + fieldKey(c)
-      : 'R.invoke(' + emit(c) + ',undefined';
+      : 'R.invoke(' + (watch ? 'F[' + JSON.stringify(lower(c.name)) + ']' : emit(c)) + ',undefined';
     return at(n, '(yield* ' + target + args + '))');
   }
   const jsstr = t => JSON.stringify(t.slice(1, -1).replaceAll('""', '"'));
   const key = t => (t.startsWith('"') ? JSON.parse(jsstr(t)) : t);
   let receiver = 'm';
-  const ref = k => locals.get(k) ?? (k === 'm' ? receiver : '(0,F.' + k + ')');
+  const ref = k =>
+    watch ? '_lookup(' + JSON.stringify(k) + ')[0]' : (locals.get(k) ?? (k === 'm' ? receiver : '(0,F.' + k + ')'));
   function declare(token: Token) {
     const { text } = token;
     const key = lower(token);
@@ -353,6 +368,18 @@ function compileFile(
       debug && /^[a-z][a-z0-9_]*$/i.test(text) && !reserved.has(text) && !/^(?:F_|(?:step|end)\d+$)/.test(text);
     locals.set(key, original ? text : '$' + key);
   }
+  // Keep a lazy binding in the actual paused invocation, including suspended
+  // Tasks. Capture the receiver and raw type tags rather than the inspection
+  // proxy. V8 needs a reference to retain this debugger-only local.
+  function frameReader() {
+    const entries = [...new Set(['m', ...locals.keys()])].map(
+      key => '[' + JSON.stringify(key) + ',' + ref(key) + (typed.has(key) ? ',_type_' + key : '') + ']'
+    );
+    // Keep the reference inside the reader. A statement in the outer
+    // prologue would be a separate Step Into stop in Edge.
+    return 'function _hstFrame(_run){void _hstFrame;return _watch(R,F,[' + entries.join(',') + '],_run)}';
+  }
+
   const callbacks: string[] = [];
   function fn(n, name?: Token) {
     // Each function gets fresh locals. Unbound calls see the script space's m,
@@ -483,7 +510,7 @@ function compileFile(
       // Keep the real receiver as JS this. The visible m is a separate
       // watch view, never an input to a BrightScript operation.
       const implicit = sourceMap.generated(['m', ...internal].join(','), 'unmapped');
-      const prologue = sourceMap.generated('var ' + declarations.join(',') + ';', 'unmapped');
+      const prologue = sourceMap.generated('var ' + declarations.join(',') + ';\n' + frameReader(), 'unmapped');
       // js-debug reads the V8 frame name directly. Keep the collision-safe
       // JS binding even when the original spelling is a reserved identifier.
       const owner = n.parent?.value === n ? n.parent : undefined;
@@ -624,7 +651,8 @@ function compileFile(
             return '(yield* R.result(R.typed(F.type,' + emit(arg) + ',_type_' + lower(arg.name) + version + ')))';
           }
         }
-        if (sceneGraph && (isFieldRead(c) || n.args.some(arg => scalar(arg).tag))) return taggedCall(n) + '[0]';
+        if (watch || (sceneGraph && (isFieldRead(c) || n.args.some(arg => scalar(arg).tag))))
+          return taggedCall(n) + '[0]';
         const args = list(n.args);
         const tail = args ? ',' + args : '';
         if (kind(c) === 'DottedGetExpression' || kind(c) === 'IndexedGetExpression') {
@@ -829,6 +857,8 @@ function compileFile(
           ref(lower(n.exceptionVariable)) +
           '){' +
           clearType(lower(n.exceptionVariable)) +
+          // A catch parameter shadows the outer local in this block only.
+          (debug ? sourceMap.generated('\n' + frameReader() + '\n', 'unmapped') : '') +
           emit(n.catchBranch) +
           '}'
         );
@@ -849,6 +879,15 @@ function compileFile(
         return 'R.print(' + list(n.expressions.filter(x => x.visitMode !== undefined)) + ');';
     }
     return fail(n, 'Unsupported ' + kind(n));
+  }
+
+  if (watch) {
+    locals = new Map();
+    integers = new Set();
+    temporaries = ['_left'];
+    const result = pair(watchExpression(parser, tokens));
+    const code = '_hstFrame.call(this,function*(R,F,_lookup){let ' + temporaries.join(',') + ';return ' + result + '})';
+    return { code, id: '', names: [] as string[] };
   }
 
   const declarations = Array.from(functions.values(), f => fn(f.func, f.name));
