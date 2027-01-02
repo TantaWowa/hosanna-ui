@@ -276,6 +276,15 @@ responses, captures and reviews outside Git. Work from the framework root.
    `test/brs-preview/conformance/gallery-calibration.md` for controls and
    reproduction steps.
 
+   Add `--perceptual` alone or alongside `--calibrated` to check
+   [foreground similarity](./roku-sample-scorecard.md#perceptual-foreground-score).
+   For each target, inspect `perceptual.pixels` and the mean and worst
+   window of every region in `perceptual.frames`. Match the still hashes
+   and checkpoint index to the original capture. The totals are in
+   `perceptual.counts`. Keep `perceptual.controlCounts` separate. See
+   `test/brs-preview/conformance/gallery-perceptual.md` for the formula
+   and the procedure for repeating the device tests.
+
 5. **Publish only reviewed results.** Compare the candidate with
    `website/src/components/SampleScorecard/measurements.json`. A partial
    rerun belongs under [later measurements](./roku-sample-scorecard.md#later-measurements).

@@ -7,6 +7,7 @@ import { catalog, gallery, isBlankFrame, tolerances } from './gallery.mjs';
 import { digest, dimensions, videoMetadata } from './gallery-capture.mjs';
 import { cases, directory, readCapture } from './gallery-replay.mjs';
 import { calibratedFrame, calibration, calibrationGap, validated } from './gallery-calibration.mjs';
+import { perceptualFrame, perceptualGap, perceptualMetric } from './gallery-perceptual.mjs';
 import { compareStill, decodeStill } from './gallery-pixels.mjs';
 import { measureClip, compareMotion } from './gallery-motion.mjs';
 import { externalDirectory } from './probes.mjs';
@@ -324,24 +325,32 @@ export function applyReview(row, checks, key, binding, review) {
   return result;
 }
 
-// This supplemental result can never clear a failed inspection. Keep the
-// image decision separate so a failed validation cannot imply a mismatch.
-export function assessCalibration(row, run, frames, checks) {
+// An additional image check can never clear a failed inspection. A gap
+// prevents a pass without turning missing evidence into a measured miss.
+function imageAssessment(checks, frames, gap, miss, matchText, missText) {
   const summary = summarize(checks);
   if (summary.visual === 'unsupported')
     return { pixels: 'unsupported', detail: 'Unsupported preview', ...summary, frames };
-  const gap = calibrationGap(run, frames) ?? (freeRunning(row) ? 'Unmatched animation phase' : undefined);
-  const miss = gap ? -1 : firstMiss(row, frames);
   const pixels = gap ? 'unmeasured' : miss >= 0 ? 'mismatch' : 'pass';
-  // Unavailable calibration prevents a pass. It cannot mask a confirmed
-  // failure of the visible subject, motion or event sequence.
   const visual = aggregate([pixels, summary.visual]);
   const combined = aggregate([visual, summary.behavior]);
-  const detail = gap ?? (miss >= 0 ? 'Capture prediction differs at checkpoint ' + miss : 'Within capture limits');
+  const detail = gap ?? (miss >= 0 ? missText + ' at checkpoint ' + miss : matchText);
   return { pixels, detail, visual, behavior: summary.behavior, combined, frames };
 }
 
-async function measure(row, device, simulator, predictions) {
+export function assessCalibration(row, run, frames, checks) {
+  const gap = calibrationGap(run, frames) ?? (freeRunning(row) ? 'Unmatched animation phase' : undefined);
+  const miss = gap ? -1 : firstMiss(row, frames);
+  return imageAssessment(checks, frames, gap, miss, 'Within capture limits', 'Capture prediction differs');
+}
+
+export function assessPerceptual(row, frames, checks) {
+  const gap = perceptualGap(row, frames) ?? (freeRunning(row) ? 'Unmatched animation phase' : undefined);
+  const miss = gap ? -1 : frames.findIndex(frame => frame.regions.some(region => region.exceeds));
+  return imageAssessment(checks, frames, gap, miss, 'Within foreground limits', 'Foreground differs');
+}
+
+async function measure(row, device, simulator, predictions, similarities) {
   const { width, height } = dimensions(device.run.resolution);
   const frames = [];
   let previous;
@@ -355,6 +364,7 @@ async function measure(row, device, simulator, predictions) {
     );
     frames.push({ index: frame.index, ...compareStill(row, width, height, ...pair, previous) });
     if (predictions) predictions.push(await calibratedFrame(frames.at(-1), images, pair, width, height));
+    if (similarities) similarities.push(await perceptualFrame(frames.at(-1), images, pair, width));
     previous = pair;
   }
   const events = compareEvents(device.run, simulator.run);
@@ -366,7 +376,7 @@ function skew(device, simulator) {
   return Math.max(0, ...device.commands.map((key, i) => Math.abs(key.skewMs - simulator.commands[i].skewMs)));
 }
 
-async function scoreCase(root, row, item, head, reviews, calibrated) {
+async function scoreCase(root, row, item, head, reviews, { calibrated, perceptual }) {
   const runs = map(['device', ...simulators], target => load(root, { ...item, target }, head));
   for (const entry of Object.values(runs)) {
     if (!entry.run?.video || !runs.device.run) continue;
@@ -388,6 +398,7 @@ async function scoreCase(root, row, item, head, reviews, calibrated) {
     let checks;
     let measurements;
     const predictions = calibrated ? [] : undefined;
+    const similarities = perceptual ? [] : undefined;
     let binding;
     let maxKeySkewMs;
     let invalid = pair.some(r => r.invalid);
@@ -399,7 +410,7 @@ async function scoreCase(root, row, item, head, reviews, calibrated) {
       checks = checksFor(row, unknown('Paired key skew exceeds tolerance'));
     } else {
       try {
-        measurements = await measure(row, device, simulator, predictions);
+        measurements = await measure(row, device, simulator, predictions, similarities);
         checks = assess(
           row,
           measurements.frames,
@@ -426,15 +437,16 @@ async function scoreCase(root, row, item, head, reviews, calibrated) {
     results[target] = { key, binding, maxKeySkewMs, invalid, ...summarize(checks), checks, measurements };
     if (calibrated)
       results[target].calibrated = assessCalibration(row, device.run, measurements ? predictions : [], checks);
+    if (perceptual) results[target].perceptual = assessPerceptual(row, measurements ? similarities : [], checks);
   }
   return { resolution: item.resolution, sources: map(Object.keys(runs), key => runs[key].source), results };
 }
 
 const summaryColumns = ['visual', 'behavior', 'combined'];
-const calibratedColumns = ['pixels', ...summaryColumns];
+const imageColumns = ['pixels', ...summaryColumns];
 
 export function categoryTotals(rows, metric = 'scores') {
-  const columns = metric === 'calibrated' ? calibratedColumns : summaryColumns;
+  const columns = metric === 'scores' ? summaryColumns : imageColumns;
   return map(simulators, target =>
     map(columns, name => {
       const counts = { pass: 0, mismatch: 0, unsupported: 0, unmeasured: 0, inapplicable: 0 };
@@ -445,21 +457,22 @@ export function categoryTotals(rows, metric = 'scores') {
 }
 
 export function combine(cases, metric = 'scores') {
-  const columns = metric === 'calibrated' ? calibratedColumns : summaryColumns;
+  const columns = metric === 'scores' ? summaryColumns : imageColumns;
   return map(simulators, target => {
     const entries = cases.map(c => c.results[target]);
-    const values = metric === 'calibrated' ? entries.map(entry => entry.calibrated) : entries;
+    const values = metric === 'scores' ? entries : entries.map(entry => entry[metric]);
     return map(columns, name => aggregate(values.map(value => value[name])));
   });
 }
 
-export async function scoreGallery(root, head, observations = [], { calibrated = false } = {}) {
+export async function scoreGallery(root, head, observations = [], { calibrated = false, perceptual = false } = {}) {
   assert.match(head, /^[0-9a-f]{40}$/, 'Specify the complete simulator commit');
   const reviews = new Map(observations.map(r => [r.key, r]));
   assert.equal(reviews.size, observations.length, 'Duplicate observation');
   const totals = cases => ({
     scores: combine(cases),
     ...(calibrated && { calibrated: combine(cases, 'calibrated') }),
+    ...(perceptual && { perceptual: combine(cases, 'perceptual') }),
   });
   const rows = [];
   const controls = [];
@@ -469,7 +482,7 @@ export async function scoreGallery(root, head, observations = [], { calibrated =
     for (const control of row.mode === 'external' ? [false, true] : [false]) {
       const group = control ? [] : original;
       for (const item of cases([row.id], control)) {
-        const result = await scoreCase(root, row, item, head, reviews, calibrated);
+        const result = await scoreCase(root, row, item, head, reviews, { calibrated, perceptual });
         group.push(result);
         for (const target of simulators) if (result.results[target].invalid) rejected.push(result.results[target].key);
       }
@@ -501,6 +514,13 @@ export async function scoreGallery(root, head, observations = [], { calibrated =
         controlCounts: categoryTotals(controls, 'calibrated'),
       },
     }),
+    ...(perceptual && {
+      perceptual: {
+        ...perceptualMetric,
+        counts: categoryTotals(rows, 'perceptual'),
+        controlCounts: categoryTotals(controls, 'perceptual'),
+      },
+    }),
   };
 }
 
@@ -511,11 +531,13 @@ if (import.meta.main) {
       head: { type: 'string' },
       review: { type: 'string' },
       calibrated: { type: 'boolean' },
+      perceptual: { type: 'boolean' },
     },
   });
   const reviews = values.review ? JSON.parse(readFileSync(values.review)) : [];
   const result = await scoreGallery(externalDirectory(values.out), values.head, reviews, {
     calibrated: values.calibrated,
+    perceptual: values.perceptual,
   });
   console.log(JSON.stringify(result, undefined, 2));
   if (result.rejected.length) process.exitCode = 1;

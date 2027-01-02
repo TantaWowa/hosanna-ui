@@ -142,6 +142,57 @@ nor the PIN sample logs field callbacks, so all three remain unmeasured
 for behavior. Only TextEditBox passes behavior in both previews. No
 sample in this rerun passes all applicable checks.
 
+### Perceptual foreground score
+
+**Check the lowest-scoring window as well as the average.** Clipping
+one column from a 200 × 200 square gave a mean similarity of 0.9926.
+That passed the mean limit. The window at the edge scored 0.6378 and
+caught the defect.
+
+We froze `foreground-v1` at `1e1c97f844` before this January 2 study.
+It compares the original developer JPEG and Edge PNG in 8-bit sRGB.
+Each 8 × 8 window combines local contrast and structure with the
+difference in average brightness and color. The windows advance four
+pixels at a time and include both edges of the original foreground.
+A perfect copy scores 1. Every region at every matched checkpoint
+needs a mean of at least **0.985** and a lowest score of at least
+**0.75**. Regions smaller than a window remain unmeasured. These limits
+have not been tested against human judgments.
+
+On the same Roku Ultra 4850X, OS 16.0.4, the 13 developer stills were
+byte-identical across two independent runs. All 16 region comparisons
+scored 1. We changed copies of the repeated images in memory. Eight
+of nine alterations failed, including a one-pixel shift, substituted
+letter, missing text, blur, wrong color, clipped edge, missing highlight
+and stale focus. **A subtle red tint escaped detection.** In a separate
+15 fps HDMI test, freezing a checklist transition three frames early
+scored 0.7291. Check motion and timing independently.
+
+For each unchanged package, the table gives the **lowest regional mean**
+over all checkpoints, then the **lowest window**. Higher is closer to
+Roku. We ran both previews in Edge 159.0.4402.72 with Hosanna at
+`1e1c97f844`, brs-engine 2.7.4 and brs-scenegraph 0.7.4.
+
+| Sample | Hosanna mean / lowest | brs-engine mean / lowest |
+| --- | ---: | ---: |
+| Inherited rectangle | 0.9984 / 0.9202 | 0.9984 / 0.9202 |
+| CheckList | 0.8256 / 0 | 0.7396 / 0 |
+| Label | 0.8070 / 0 | 0.6473 / 0 |
+| MultiStyleLabel | 0.7543 / 0 | 0.6068 / 0 |
+
+Only the inherited rectangle passed in both previews. The zeroes
+indicate at least one local contrast reversal. A higher mean still
+leaves visible text and alignment differences.
+
+We also rescored the **existing January 1 recordings** without changing
+the original results. On the perceptual image check alone, Hosanna
+had 1 pass, 31 mismatches, 2 unsupported and 30 unmeasured out of 64.
+brs-engine had 2 passes, 31 mismatches and 31 unmeasured. Its extra pass
+was [PCRectanglesInheritExample](/roku-comparisons?sample=PCRectanglesInheritExample),
+which still exceeded the strict pixel limit. Both previews retained
+one combined pass. See the [refresh guide](./contribute-scenegraph.md#refresh-the-sample-scorecard)
+to reproduce all three scores.
+
 ## Scoring rules
 
 We scored each simulator against the device. **Combined** requires every
