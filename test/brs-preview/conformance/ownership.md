@@ -101,6 +101,24 @@ arguments. No node is instantiated when building the registry.
   RenderableNode reports Group without inheriting Group. The native parent
   of Effect is Node even though its browser class extends Group.
 
+### Shared target nodes at `5821273854`
+
+Edge 159.0.4402.72 constructed **36 of 99** requested nodes in JavaScript
+and **68 of 99** in BrightScript, including 13 base warnings. TargetSet,
+TargetGroup and TargetList account for the three new JavaScript successes.
+The original survey below records the earlier split.
+
+Both factories now use the same target classes. In [the Edge check](ownership.mjs)
+the JS host supplies rectangles through `setItems` and `setTargetSet`.
+It holds Right, releases, reverses and presses OK twice while the old
+cell is still between slots. The [BrightScript check](../targets.mjs)
+uses XML cells, script fields and remote input. The shared node owns the
+live position, selection, held steps and focus notifications. The XML
+binding constructs component instances, maps fields and publishes the
+focus chain before the first item callback. JS construction alone does
+not provide an XML component host. See the [Ultra measurements](../../../website/docs/platforms/scenegraph-coverage.md#selection-while-a-target-is-moving)
+for the original packages and separate active-row checks.
+
 ### Registry checks at `839af9b9c9`
 
 Edge 159.0.4402.72 returned 33 successful JS requests of 99, up from 29,

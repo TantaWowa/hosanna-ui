@@ -109,6 +109,9 @@ export async function checkTargets(sceneCheck) {
        m.a = m.top.findNode("first")
        m.b = m.top.findNode("second")
        print m.a
+       for each target in [m.a, createObject("roSGNode","TargetGroup"), createObject("roSGNode","TargetList")]
+         if target.itemFocused <> 0 or target.itemUnfocused <> 0 or target.itemSelected <> 0 or target.currFocusItemIndex <> 0 then throw "fresh indices"
+       end for
        large = createObject("roSGNode", "TargetSet")
        large.targetRects = [[0,0,50,60], {x:90,y:0,width:120,height:120}, [250,0,50,60]]
        m.large = large
@@ -132,10 +135,26 @@ export async function checkTargets(sceneCheck) {
        end for
        if m.a.getFieldTypes().currFocusItemIndex <> "float" then throw "focus index field type"
        if type(m.a.currFocusItemIndex) <> "roFloat" then throw "whole focus index"
+       m.a.observeField("focusedChild", "linked")
        m.a.observeField("itemSelected", "selection")
+       m.b.observeField("itemSelected", "pickSecond")
+       m.b.observeField("itemFocused", "enteredSecond")
+       m.b.observeField("itemUnfocused", "leftSecond")
        m.a.observeField("itemFocused", "arrived")
        m.a.observeField("currFocusItemIndex", "progress")
        m.a.setFocus(true)
+     end sub
+     sub linked()
+       print "first linked"
+     end sub
+     sub enteredSecond()
+       print "focus " + m.b.itemFocused.toStr()
+     end sub
+     sub leftSecond()
+       print "leave " + m.b.itemUnfocused.toStr()
+     end sub
+     sub pickSecond()
+       print "pick " + m.a.itemSelected.toStr() + " " + m.b.itemSelected.toStr() + " " + m.b.currFocusItemIndex.toStr()
      end sub
      sub selection()
        print "selected " + m.a.itemSelected.toStr()
@@ -181,6 +200,31 @@ export async function checkTargets(sceneCheck) {
       assert.deepEqual(await at('first', 'Alpha'), focused);
       assert.equal(await color(cell('first', 'Alpha')), 'rgb(255, 0, 0)');
       assert.ok(logs.some(line => line.includes('roSGNode')));
+      assert.deepEqual(logs.filter(line => /^(first linked|arrived)/.test(line)), ['first linked', 'arrived 0']);
+      const second = () => logs.filter(line => /^(leave|focus|pick) /.test(line));
+      await key('ArrowDown', 350);
+      await key('Enter');
+      await key('Enter');
+      assert.deepEqual(second(), ['focus 0', 'pick 0 0 0', 'pick 0 0 0']);
+      // A native TargetList continues at each landing. An OS repeat must
+      // not start an extra move, and keyup must let the current step land.
+      await page.keyboard.down('ArrowRight');
+      await page.clock.runFor(270);
+      await page.keyboard.down('ArrowRight');
+      await page.clock.runFor(90);
+      await page.keyboard.up('ArrowRight');
+      await page.clock.runFor(300);
+      assert.deepEqual(second().slice(3), ['leave 0', 'leave 1', 'focus 1', 'focus 2']);
+      await key('ArrowLeft', 135);
+      await key('ArrowRight', 135);
+      await key('Enter');
+      const [leave, pick, land] = second().slice(7);
+      assert.equal(leave, 'leave 2');
+      assert.match(pick, /^pick 0 1 1\.\d+$/);
+      assert.equal(land, 'focus 2');
+      await key('ArrowLeft');
+      await key('ArrowLeft', 350);
+      await key('ArrowUp', 350);
       await key('ArrowLeft');
       assert.ok(logs.includes('boundary left'));
       await key('ArrowRight', 96);
