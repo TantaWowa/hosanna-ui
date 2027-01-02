@@ -1,19 +1,17 @@
 import { inject } from '@hs-src/hosanna-bridge-core/decorators';
 import { ISGRORegistrySection } from '@hs-src/hosanna-bridge-core/brs-api';
-import { WebPersistentStore } from '../device/WebPersistentStore';
+import type { IWebPersistentStore } from '../device/WebPersistentStore';
 import { WebBrsComponent } from './WebBrsComponent';
 
-export class WebRoRegistrySection
-  extends WebBrsComponent
-  implements ISGRORegistrySection
-{
-  private section: string;
+export class WebRoRegistrySection extends WebBrsComponent implements ISGRORegistrySection {
+  @inject() private persistentStore!: IWebPersistentStore;
 
-  @inject() private persistentStore!: WebPersistentStore;
-
-  constructor(section: string) {
+  constructor(
+    private readonly section: string,
+    store?: IWebPersistentStore
+  ) {
     super('roRegistrySection');
-    this.section = section;
+    if (store) this.persistentStore = store;
   }
 
   Delete(key: string): boolean {
@@ -42,12 +40,10 @@ export class WebRoRegistrySection
   }
 
   Write(key: string, value: string): boolean {
-    this.persistentStore.write(this.section, key, value);
-    return true;
+    return this.persistentStore.write(this.section, key, value) !== false;
   }
 
   WriteMulti(values: { [key: string]: string }): boolean {
-    this.persistentStore.writeMulti(this.section, values);
-    return true;
+    return this.persistentStore.writeMulti(this.section, values) !== false;
   }
 }

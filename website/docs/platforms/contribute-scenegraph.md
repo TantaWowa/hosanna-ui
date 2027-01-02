@@ -60,6 +60,21 @@ checkpoints. Matching hashes show which package was used. A behavior or
 rendering difference still needs its own evidence. Keep the original ZIP,
 maps and captures outside Git.
 
+### Check app metadata without reading a device registry
+
+`node test/brs-preview/run.mjs` runs the same BrightScript against a staged
+channel and a ZIP. The [metadata and registry check](./scenegraph-coverage.md#check-app-metadata-and-registry-state)
+changes the manifest, rebuilds on the same origin and checks a fresh
+registry after reload. Keep writes, deletes, capacity limits and test
+values in the disposable Edge context.
+
+For a hardware comparison, use the exclusive lease above and a synthetic
+manifest. On an Ultra 4850X running OS 16.0.4, the SessionInfo probe
+reported `roRegistry`, `roList` for `Type(registry.GetSectionList())`
+and `Integer` for `Type(registry.GetSpaceAvailable())`. Compare just the
+types on hardware. Never print section names, keys, registry values or a
+device's developer ID.
+
 ### Verify the source map
 
 From the bootstrapped checkout, run `npm --prefix packages/tools test -- src/preview`.

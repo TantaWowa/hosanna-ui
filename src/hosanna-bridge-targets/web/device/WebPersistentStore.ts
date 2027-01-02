@@ -2,10 +2,11 @@ export interface IWebPersistentStore {
   clear(): void;
   read(section: string, key: string): string | null;
   readMulti(section: string, keys: string[]): { [key: string]: string };
-  write(section: string, key: string, value: string): void;
-  writeMulti(section: string, values: { [key: string]: string }): void;
+  write(section: string, key: string, value: string): boolean | void;
+  writeMulti(section: string, values: { [key: string]: string }): boolean | void;
   delete(section: string, key?: string): boolean;
   getSectionList(): string[];
+  getSpaceAvailable?(): number;
   getKeyList(section: string): string[];
   flush(): void;
 }

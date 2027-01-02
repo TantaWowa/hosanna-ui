@@ -8,6 +8,7 @@ import { WebRoMessagePort as BridgeMessagePort } from '@hs-src/hosanna-bridge-ta
 
 export { WebRoBitmap, WebRoRegion, WebRoScreen, WebRoCompositor, WebRoFont };
 import { VirtualBrsComponent } from '../brs/VirtualBrsComponent';
+import { WebRoAppInfo } from '../brs/WebRoAppInfo';
 import { WebRoByteArray } from '../brs/WebRoByteArray';
 import { WebRoUniversalControlEvent } from '../brs/WebRoUniversalControlEvent';
 
@@ -34,6 +35,7 @@ export function portBinding() {
 // Keep the emulator's native prototypes intact. Only BRS calls use these aliases.
 const methods = new Map();
 for (const cls of [
+  WebRoAppInfo,
   WebRoScreen,
   WebRoBitmap,
   WebRoRegion,

@@ -1,4 +1,8 @@
 import { WebRoAudioResource } from '@hs-src/hosanna-bridge-targets/web/brs/WebRoAudioResource';
+import { WebRoAppInfo } from '../brs/WebRoAppInfo';
+import { WebRoRegistry } from '../brs/WebRoRegistry';
+import { WebRoRegistrySection } from '../brs/WebRoRegistrySection';
+import { WebSessionStore } from '../device/WebSessionStore';
 import { WebRoDateTime } from '../brs/WebRoDateTime';
 import { unzipSync, strFromU8 } from 'fflate';
 import { cloneForTask } from './scripts.js';
@@ -54,6 +58,23 @@ function dateTime(clock = new WebRoDateTime()) {
     getseconds: () => clock.GetSeconds(),
     getmilliseconds: () => clock.GetMilliseconds(),
     toisostring: milliseconds => (milliseconds ? clock.ToISOString() : clock.ToISOString().replace(/\.\d+Z$/, 'Z')),
+  });
+}
+
+// Registry lists are snapshots. Keep the array representation for indexed
+// reads and for each, and a cursor local to each enumeration.
+function registryList(names) {
+  let index = 0;
+  return Object.assign(names, {
+    [ro]: 'roList',
+    gethead: () => names[0],
+    gettail: () => names.at(-1),
+    getindex: () => names[index++],
+    resetindex() {
+      index = 0;
+      return true;
+    },
+    toarray: () => names.slice(),
   });
 }
 
@@ -116,22 +137,8 @@ export async function platform(canvas, { components, libraries, debug, timing },
     getipaddrs: () => ({}),
     getmodeldisplayname: () => 'Ultra',
   };
-  const registry = section => {
-    const key = k => 'hosanna:' + location.pathname + ':' + section + ':' + k;
-    return {
-      exists: k => localStorage.getItem(key(k)) !== null,
-      read: k => localStorage.getItem(key(k)) ?? '',
-      write(k, v) {
-        localStorage.setItem(key(k), v);
-        return true;
-      },
-      delete(k) {
-        localStorage.removeItem(key(k));
-        return true;
-      },
-      flush: yes,
-    };
-  };
+  const store = new WebSessionStore();
+
   let graph;
   function make(t, a, b, c, d, e) {
     const obj = methods => Object.assign(Object.create(null), { [ro]: t }, methods);
@@ -243,8 +250,35 @@ export async function platform(canvas, { components, libraries, debug, timing },
       }
       case 'roinput':
         return obj(portBinding());
-      case 'roregistrysection':
-        return obj(registry(a));
+      case 'roappinfo':
+        return new WebRoAppInfo(manifest);
+      case 'roregistry': {
+        const registry = new WebRoRegistry(store);
+        return obj({
+          [ro]: 'roRegistry',
+          getsectionlist: () => registryList(registry.GetSectionList()),
+          getspaceavailable: () => registry.GetSpaceAvailable(),
+          delete: name => registry.Delete(name),
+          flush: () => registry.Flush(),
+        });
+      }
+      case 'roregistrysection': {
+        const section = new WebRoRegistrySection(a, store);
+        return obj({
+          [ro]: 'roRegistrySection',
+          getkeylist: () => registryList(section.GetKeyList()),
+          exists: key => section.Exists(key),
+          read: key => section.Read(key),
+          readmulti: keys => environment.fromData(section.ReadMulti(keys)),
+          write: (key, value) => section.Write(key, value),
+          writemulti: data =>
+            section.WriteMulti(
+              Object.fromEntries(environment.each(data).map(key => [key, environment.get(data, key)]))
+            ),
+          delete: key => section.Delete(key),
+          flush: () => section.Flush(),
+        });
+      }
       case 'roaudioplayer':
         return obj({
           ...portBinding(),
