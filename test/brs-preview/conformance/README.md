@@ -357,6 +357,47 @@ display and record the full ordered output, excluding the launch markers
 only. Compare each simulator with the Ultra separately. A matching label
 cannot prove that a caught error has the right number.
 
+### Check associative array key spelling
+
+Run `node test/brs-preview/run.mjs` after building Tools. The
+`checkRecordKeys` cases in `values.mjs` exercise a standalone file and
+a packaged XML component in debug mode. Compare `Keys()` in order.
+Compare the names found by `for each` independently of visit order.
+Keep the exact traversal as a separate observation, including after an
+`Append` into a case-insensitive destination.
+
+For the [device comparison](../../../website/docs/platforms/scenegraph-coverage.md#associative-array-keys),
+use the same offline HD packages, launch parameters
+`lane=East%20Bay&day=07&intent=inspect` and no remote keys. Verify SHA-256
+prefixes before replay. The 4850X ran OS 16.0.4 at 1080p. Compare after
+collapsing whitespace and excluding `begin` and `done` markers.
+
+- `RecordKeys` (`bcc008f8afa1`) has six `Keys()` records, five read or
+  write results and six loop records. The Ultra visits `mixedkey`,
+  `clippingRect`, `Label` in the literal and `mixedKey`, `clippingRect`,
+  `Label` in the parsed object. Check the last spelling and value of
+  duplicate keys. The visible count alone cannot distinguish them.
+- `CaseAccess` (`0d80539caa86`) has seven results. Store 42 under
+  `timerService`, then 33 under `timerservice`. A dotted assignment of
+  24 changes the lowercase entry. The stored method reads 42 from its
+  receiver through the exact bracket key.
+- `KeyEdits` (`fb9a165f1160`) checks case variants, overwrites, deleted
+  and invalid entries, types, prototype-like names and JSON. In an
+  ordinary record, deleting the same key twice returns true then false.
+- `KeyModes` (`14c51cc0d6e4`) switches a populated record to exact
+  keys and tests compound assignments. An expression that produces the
+  receiver or index runs once before the right side and once after it.
+  The three evaluations of duplicate literal values run in source order.
+- `KeyCopy` (`c5434b2cce97`) checks ordinary and parsed records copied
+  to an `assocarray` field. It also compares a real device event and the
+  memory limits. The Ultra visits `Mute` before `Mode` and the managed
+  heap limit before the background and foreground limits. `Keys()`
+  returns `Mode` first and the managed heap limit last.
+- `KeyAppend` (`7f4433f2b656`) compares a manual loop with `Append`
+  after inserting case variants, replacing a value and adding unrelated
+  fields. Preserve the winning spelling and value on both copies. The
+  Ultra's winner can change when the record grows.
+
 ### Replay inputs
 
 Use `launch` for URI parameters and `steps` for input after a log marker.

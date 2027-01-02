@@ -92,16 +92,26 @@ function set(o, k, v, tag) {
     if (n > start) o.fill(0, start, n);
     return;
   }
-  if (typeof k === 'string' && !isList(o) && k !== n) {
-    if (!names.has(o)) names.set(o, new Map());
-    names.get(o).set(n, k);
+  // Script AAs have no prototype. Never pass this key to an inherited
+  // JavaScript setter on other receiver types.
+  if (n === '__proto__' && Object.getPrototypeOf(o) !== null) throw Error('Invalid property');
+  if (typeof k === 'string' && !isList(o)) {
+    if (k === n) names.get(o)?.delete(n);
+    else {
+      if (!names.has(o)) names.set(o, new Map());
+      names.get(o).set(n, k);
+    }
   }
-  if (n === '__proto__') throw Error('Invalid property');
   if (tag && o[ro] === 'roSGNode') return o.setfield(n, v, tag);
   // Indexed writes retain the source type. AA members, array literals
   // and push() box their inputs, including a Double stored as roFloat.
   if (tag || memberTypes(o)) setType(o, n, isList(o) ? tag : associativeType(v, tag));
   o[n] = v;
+}
+// SceneGraph field transfers build a case-insensitive AA, even for
+// ParseJson input. Preserve the original spelling and the stored type.
+export function copyFieldMember(source, target, key, value) {
+  set(target, names.get(source)?.get(key) ?? key, value, memberTypes(source)?.[key]);
 }
 function increment(value, tag, delta) {
   const kind = numericType(tag);
@@ -113,6 +123,7 @@ function fromData(x, parsed = false) {
   if (typeof x !== 'object') return x;
   const list = isList(x);
   const o = list ? [] : aa();
+  if (parsed && !list) sensitive.add(o);
   for (const k in x) {
     const key = list ? Number(k) : k;
     const value = fromData(x[k], parsed);
@@ -132,8 +143,25 @@ export function clearRecord(o) {
 function keys(o) {
   const map = names.get(o);
   return Object.keys(o)
-    .map(k => map?.get(k) ?? k)
-    .sort();
+    .sort()
+    .map(k => map?.get(k) ?? k);
+}
+function makeSensitive(o) {
+  // Existing entries keep their latest spelling, value and slot type.
+  const spellings = names.get(o);
+  if (spellings) {
+    const tags = memberTypes(o);
+    for (const [key, spelling] of spellings) {
+      o[spelling] = o[key];
+      delete o[key];
+      if (tags && Object.hasOwn(tags, key)) {
+        tags[spelling] = tags[key];
+        delete tags[key];
+      }
+    }
+    names.delete(o);
+  }
+  sensitive.add(o);
 }
 function compare(a, b, flags = '') {
   if (flags.includes('i') && typeof a === 'string') {
@@ -206,7 +234,7 @@ function method(o, key, ...args) {
 
   switch (name) {
     case 'setmodecasesensitive':
-      sensitive.add(o);
+      makeSensitive(o);
       return;
     case 'count':
       return isList(o) ? o.length : Object.keys(o).length;
@@ -230,6 +258,7 @@ function method(o, key, ...args) {
       if (isList(o)) return a >= 0 && o.splice(a, 1).length > 0;
       else {
         const k = norm(o, a);
+        if (!Object.hasOwn(o, k)) return false;
         names.get(o)?.delete(k);
         setType(o, k, undefined);
         return delete o[k];
@@ -408,11 +437,11 @@ export function runtime(createobject, readasciifile, matchfiles) {
       items.forEach(([, tag], i) => setType(values, i, storedType(tag)));
       return values;
     },
-    record(entries) {
+    record(...entries) {
       const result = aa();
-      for (const [key, [value, tag]] of Object.entries(entries)) {
-        result[key] = value;
-        if (tag) setType(result, key, associativeType(value, tag));
+      for (let i = 0; i < entries.length; i += 2) {
+        const [value, tag] = entries[i + 1];
+        set(result, entries[i], value, tag);
       }
       return result;
     },
@@ -442,6 +471,9 @@ export function runtime(createobject, readasciifile, matchfiles) {
       return this.set(owner, key, value, tag ?? (isList(owner) ? primitiveType(value) : undefined));
     },
 
+    assignResult(pair, owner, key) {
+      return this.assign(owner, key, pair);
+    },
     bump(owner, key, delta, dotted) {
       const name = dotted ? dotKey(owner, key) : norm(owner, key);
       const value = owner[name];

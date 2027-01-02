@@ -141,6 +141,7 @@ const expressions = [
 ];
 
 export async function checkValues(sceneCheck, check) {
+  await checkRecordKeys(sceneCheck, check);
   const checks = expressions.map(
     ([expr], index) =>
       'try\n value = ' +
@@ -232,4 +233,106 @@ export async function checkValues(sceneCheck, check) {
       { debug }
     );
   }
+}
+
+// Ultra 4850X, OS 16.0.4. Keys() orders by the lookup key. The device's
+// for-each order differs, so verify its contents without assuming an order.
+async function checkRecordKeys(sceneCheck, check) {
+  const body = `
+  spec = {"clippingRect":[1,2,3,4], "Label":4, mixedKey:7}
+  config = ParseJson("{""clippingRect"":[1,2,3,4],""Label"":4,""mixedKey"":7}")
+  print spec.keys().join(" ")
+  print config.keys().join(" ")
+  fresh = {}
+  fresh.setModeCaseSensitive()
+  for each k in config
+    fresh[k] = config[k]
+  end for
+  found = []
+  for each k in spec
+    if fresh[k] <> invalid then found.push(k)
+  end for
+  found.sort()
+  print found.join(" ")
+  print spec.MIXEDKEY;spec["LaBeL"];" ";type(spec.Label)
+  parsed = ParseJson("{""Nested"":[{""aB"":8}],""Case"":7,""case"":8}")
+  print parsed.nested[0]["AB"];parsed.nested[0].ab;parsed["Case"];parsed["case"];parsed.CASE
+  spec.setModeCaseSensitive()
+  print spec["label"];spec["Label"];spec.lookupCI("LABEL");" ";type(spec.label)
+  spec.label++
+  print spec.Label;spec["Label"];spec["label"]
+  spec["loadRecord"] = function()
+    return m["Label"]
+  end function
+  print spec?.LOADRECORD?()
+  copied = {}
+  copied.append(config)
+  copied["LaBeL"] = 19
+  print copied.keys().join(" ");copied.label;config.Label
+  m.n = 0
+  d = {"Next":bump(), "NEXT":bump(), "Next":bump()}
+  print d.count();d.next;" ";d.keys()[0]
+  owner(d).Next += bump()
+  print d.keys()[0];d.next
+  d[indexKey()] += bump()
+  print d.keys()[0];d.next
+  d.addReplace("EmptyKey", invalid)
+  print d.doesExist("EMPTYKEY");" ";type(d.emptyKey);" ";d.delete("emptykey");" ";d.delete("EmptyKey")
+  d.addReplace("EMPTYKEY", 3#)
+  print d.keys().join(" ");" ";type(d.emptyKey,3)
+  danger = {"__proto__":7,"constructor":8,"toString":9}
+  danger["__PROTO__"] = 10
+  print danger.count();danger["__proto__"];danger.constructor;danger["tostring"]
+  print parseJson(formatJson({"Label":0,"a""B":1})).keys().join(" ")
+  print parseJson("{""__proto__"":4}")["__proto__"]`;
+  const functions = `
+end sub
+function bump()
+  m.n++
+  print "value";m.n
+  return m.n
+end function
+function owner(d)
+  print "map"
+  return d
+end function
+function indexKey()
+  print "index"
+  return "NEXT"
+end function`;
+  const expected = [
+    'clippingRect Label mixedkey',
+    'Label clippingRect mixedKey',
+    'Label clippingRect',
+    '7 4 roInteger',
+    'invalid 8 7 8 8',
+    'invalid 4 4 roInteger',
+    '5 4 5',
+    '4',
+    'clippingRect LaBeL mixedKey 19 4',
+    'value 1', 'value 2', 'value 3', '1 3 Next',
+    'map', 'value 4', 'map', 'next 7',
+    'index', 'value 5', 'index', 'NEXT 12',
+    'true Invalid true false',
+    'EMPTYKEY NEXT Double',
+    '3 10 8 9',
+    'Label a"B',
+    '4',
+  ];
+  const verify = async (page, logs, extra = []) => {
+    await page.waitForLoadState('networkidle');
+    assert.deepEqual(logs.map(s => s.trim()), [...expected, ...extra]);
+  };
+  await check('records.brs', 'sub Main()' + body + functions, (page, logs) => verify(page, logs));
+  await sceneCheck(
+    'record-keys',
+    '',
+    'sub init()' + body + `
+  m.top.addField("data","assocarray",false)
+  m.top.data = config
+  print m.top.data.keys().join(" ")
+  print m.top.data["label"];" ";type(m.top.data.Label)` + functions,
+    (page, logs) => verify(page, logs, ['clippingRect Label mixedKey', '4 roInt']),
+    { debug: true }
+  );
 }
