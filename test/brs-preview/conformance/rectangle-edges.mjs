@@ -13,6 +13,8 @@ const targets = [
   [[659, 19], [-1, 3], [4, 0], 99, 1],
   [[179, 139], [0, 0.5], [1, 0], 102, 77, {}, { id: 'target' }],
   [[339, 139], [0, 0.5], [2, 1], 1, 76],
+  [[-2, 404], [0, 0], [1, 1], 20, 40],
+  [[404, -2], [0, 0], [1, 1], 40, 20],
   [[-1, 625], [0, 0], [0, 0], 113, 66],
   [[181, 625], [0, 0], [1, 1], 101, 63, { clippingRect: [8, 7, 79, 45] }],
   [[341, 625], [0, 0], [3, 3], 79, 49, { scale: [1.25, 1.25] }],
@@ -119,6 +121,34 @@ const edges = [
   [984, 655, 94, 31], [985, 655, 224, 29], [1078, 655, 160, 223], [1079, 655, 30, 223],
 ];
 
+// A child with an Effect must not paint the parent's solid fill. Switch
+// owners in a real browser so the pseudo-element and cascade are exercised.
+function effectFills() {
+  const parent = CreateObject('roSGNode', 'Rectangle');
+  const child = CreateObject('roSGNode', 'Rectangle');
+  document.body.append(parent.div);
+  parent.appendChild(child);
+  parent.update({ color: '#FF0000FF', width: 80, height: 80 });
+  child.update({ color: '#00FF00FF', width: 30, height: 30 });
+  const effect = CreateObject('roSGNode', 'Effect');
+  effect.borderRadius = [10];
+  const colors = () => [parent, child].map(node => {
+    const before = getComputedStyle(node.div, '::before');
+    const content = node.div.querySelector(':scope > [data-rectangle-effect="content"]');
+    if (before.content === 'none') return 'effect ' + getComputedStyle(content).backgroundColor;
+    return 'solid ' + before.backgroundColor;
+  });
+  child.effect = effect;
+  child.color = '#0000FFFF';
+  const first = colors();
+  child.effect = undefined;
+  parent.effect = effect;
+  parent.color = '#FFFF00FF';
+  const second = colors();
+  parent.effect = undefined;
+  return [first, second, colors()];
+}
+
 async function check(browser, server, js) {
   return withBridgePage(browser, server, js, view, async (page, origin) => {
     const images = [];
@@ -138,9 +168,20 @@ async function check(browser, server, js) {
         const expected = key === 'ArrowUp' ? 32 : moved ? shift : rest;
         assert.ok(Math.abs(red - expected) <= 6, `${key} at ${x},${y}: ${red} vs ${expected}`);
       }
+      // An origin of -1 and an even size leave a third of the final
+      // design pixel covered. Check both axes against a separate Ultra strip.
+      if (!moved) {
+        assert.ok(Math.abs(rgb[(424 * view.width + 19) * 3] - 97) <= 6, 'negative X trailing edge');
+        assert.ok(Math.abs(rgb[(19 * view.width + 424) * 3] - 95) <= 6, 'negative Y trailing edge');
+      }
       images.push(rgb);
     }
     assert.ok(images[0].equals(images[4]) && images[1].equals(images[3]));
+    if (js) assert.deepEqual(await page.evaluate(effectFills), [
+      ['solid rgb(255, 0, 0)', 'effect rgb(0, 0, 255)'],
+      ['effect rgb(255, 255, 0)', 'solid rgb(0, 0, 255)'],
+      ['solid rgb(255, 255, 0)', 'solid rgb(0, 0, 255)'],
+    ]);
     return images;
   });
 }

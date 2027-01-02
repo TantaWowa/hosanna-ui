@@ -133,11 +133,11 @@ export class WebSGRectangle extends WebSGGroup implements ISGNRectangle {
     }
     if (!this.aligned) {
       // Paint behind children without adding a node to every solid draw.
-      // The extra pixel on the leading edges accommodates a fractional outset.
+      // Either edge can extend past the logical box at negative world coordinates.
       if (!fillStyles?.isConnected) {
         fillStyles = document.createElement('style');
         fillStyles.textContent = `[data-sg-solid]::before {
-          content: ""; position: absolute; pointer-events: none; inset: -1px 0 0 -1px;
+          content: ""; position: absolute; pointer-events: none; inset: -1px;
           background: var(--sg-fill); clip-path: var(--sg-rect);
         }`;
         document.head.appendChild(fillStyles);
