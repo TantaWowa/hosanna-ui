@@ -129,8 +129,10 @@ describe('ZoomRowList on the JavaScript factory', () => {
         'rowItemFocused=0,' + (key === 'right' ? 4 : 0),
       ]);
     }
+    const buffered = card(9);
+    expect(parseFloat(buffered.div!.style.marginLeft)).toBeCloseTo(-603.7, 0);
     list.handleKey('left');
-    expect(parseFloat(card(9).div!.style.marginLeft)).toBeCloseTo(-603.7, 0);
+    expect(card(9)).toBe(buffered);
     vi.advanceTimersByTime(96);
     expect(card(9).focusPercent).toBeGreaterThan(0.5);
     expect(parseFloat(card(9).div!.style.marginLeft)).toBeLessThan(0);

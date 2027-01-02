@@ -178,14 +178,13 @@ export class WebSGZoomRow {
     const { list, data, index } = this;
     if (!list.itemComponentName) return;
     const count = data.getChildCount();
-    // Keep the outgoing cell until its last visible pixel, including when
-    // crossing zero. A fractional first slot exposes one more cell at right.
     const offset = frame.wraps ? frame.position : 0;
     const slots = frame.pitch > 0 ? Math.ceil(frame.width / frame.pitch) : 0;
-    const entering = frame.direction !== 0 && frame.wraps && count > slots;
-    // Start loading a left neighbor on key-down. Waiting until the first
-    // fractional frame leaves its newly exposed edge empty for one paint.
-    const first = entering && frame.direction < 0 ? Math.ceil(offset) - 1 : Math.floor(offset);
+    // Keep one extra cell on the focused row. Left exposes the previous
+    // poster on the first frame, too soon to decode it after key-down.
+    // Right has the trailing part of the last visible slot as a head start.
+    const entering = (frame.direction !== 0 || frame.selected) && frame.wraps && count > slots;
+    const first = entering && frame.direction <= 0 ? Math.ceil(offset) - 1 : Math.floor(offset);
     const length = slots ? Math.min(count, slots + Number(entering)) : 0;
     for (let slot = first; slot < first + length; slot++) {
       const column = wrapIndex(slot, count);
