@@ -1710,6 +1710,33 @@ preview can resolve the field synchronously. The
 the settled result. These measurements are separate from the gallery
 scorecard.
 
+### Muted Audio and SoundEffect
+
+For a channel ZIP, set `Audio.content` to a `ContentNode` with a packaged
+MP3 URL. Set `SoundEffect.uri` to a packaged WAV path. Set
+`Audio.mute = true` and `SoundEffect.volume = 0` **before** playing
+either node to check callbacks silently. An unmapped network URL fails
+locally. Closing the scene releases players, including detached nodes.
+
+On an Ultra 4850X running OS 16.0.4, the two nodes started at
+`control = "none"` and `state = "none"`. Audio reported 27 fields,
+including a zero notification interval. SoundEffect reported nine fields,
+including volume 50. Edge reproduced the following events in the
+[offline replay](./contribute-scenegraph.md#check-offline-audio).
+
+| Action | Observed result |
+| --- | --- |
+| Play, pause, resume | Audio reported `buffering`, `playing`, `paused`, then `playing`. |
+| Stop and play again | `stopped` preceded the stop control callback. Replay reset position to zero. With one-second notifications, the eight-second track finished at the last reported position of seven. |
+| Repeat a muted effect | Each play reported `playing` before the control callback. Stop and natural completion left that field at `playing`. Clearing the URI reset load status and state to `none`. |
+| Start six muted effects together | Five reported `playing`. The sixth reported `toomanysounds`. |
+| Request missing files, then restore them | Audio reported error code `-3`, `error`, then `finished`. Successful playback cleared the code. SoundEffect reported `failed` then `notready` on play, and `ready` on restoration. |
+
+The default position cadence and the first updates after seeking can
+differ. Seeking to five seconds produced a brief four on the Ultra.
+Edge advanced from five. Output routing and device volume control are
+unavailable. Audible mixing, streaming and other codecs remain unverified.
+
 ### Timer control and callbacks
 
 A new `Timer` reads `control = "none"`, `duration = 1` and
@@ -2488,7 +2515,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | Animation | Partial | Linear and `inOutExpo` easing, start, stop, pause, resume and top-level repeat. |
 | AnimationBase | Base | Basic playback via concrete animations. |
 | ArrayGrid | Base | Slot rectangles, focus and selection through concrete collections. |
-| Audio | Missing | Browser bridge class exists. ZIP binding needed. |
+| Audio | Partial | [Packaged playback, pause, replay, completion and recovery](#muted-audio-and-soundeffect). Seek timing varies. |
 | BifDisplay | Missing | No ZIP binding. Additional catalog entry. |
 | BusySpinner | Tested | Poster rotation and visibility after image load. |
 | Button | Tested | [Single and repeated OK](#buttons-and-choice-lists) report invalid buttonSelected data. |
@@ -2548,7 +2575,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | ScrollingLabel | Tested | Maximum width, overflow delay, speed and repeat controls. |
 | SequentialAnimation | Tested | Ordered and simultaneous child timelines. |
 | SimpleLabel | Tested | fontUri, fontSize, horizontal and vertical origins and local bounds. |
-| SoundEffect | Missing | Browser bridge class exists. ZIP binding needed. |
+| SoundEffect | Partial | [Muted WAV playback, overlap, failure and cleanup](#muted-audio-and-soundeffect). Audible output unverified. |
 | StandardDialog | Partial | [XML areas, initial focus, dismissal and caller input](#standard-dialogs). |
 | StandardKeyboardDialog | Missing | Browser bridge class exists. ZIP binding needed. |
 | StandardMessageDialog | Partial | Modal key capture and dismissal. Standard button layout and actions remain open. |

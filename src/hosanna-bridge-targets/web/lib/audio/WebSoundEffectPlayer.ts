@@ -1,14 +1,15 @@
 // hs:exclude-from-platform roku
 import { normalizePkgUri } from '@hs-src/hosanna-ui/lib/image-utils';
 
-type PlayFinish = () => void;
+type PlayFinish = (failed?: boolean) => void;
 
 export interface WebSoundHandle {
   stop(): void;
   isPlaying(): boolean;
 }
 
-const MAX_SIMULTANEOUS_SOUNDS = 4;
+// Ultra 4850X, OS 16.0.4 accepted five simultaneous effects.
+const MAX_SIMULTANEOUS_SOUNDS = 5;
 const SYSTEM_SOUND_ALIASES: Record<string, string> = {
   back: 'back',
   complete: 'complete',
@@ -75,7 +76,7 @@ export class WebSoundEffectPlayer {
   }
 
   private static playSystemSound(systemSound: string, volume: number, onFinish?: PlayFinish): WebSoundHandle | undefined {
-    if (typeof window === 'undefined') {
+    if (volume === 0 || typeof window === 'undefined') {
       return this.createTimerHandle(SYSTEM_TONES[systemSound].durationMs, onFinish);
     }
 
@@ -169,31 +170,27 @@ export class WebSoundEffectPlayer {
       return this.createTimerHandle(1, onFinish);
     }
     const audio = new Audio(this.toBrowserUri(uri));
+    audio.muted = volume === 0;
     audio.volume = Math.max(0, Math.min(1, volume / 100));
     let playing = true;
-    audio.onended = () => {
+    const stop = () => {
+      if (!playing) return;
       playing = false;
-      onFinish?.();
+      audio.onended = audio.onerror = null;
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
       this.pruneFinishedHandles();
     };
-    audio.onerror = () => {
-      playing = false;
-      onFinish?.();
-      this.pruneFinishedHandles();
+    const finish = (failed: boolean) => {
+      if (!playing) return;
+      stop();
+      onFinish?.(failed);
     };
-    void audio.play().catch(() => {
-      playing = false;
-      onFinish?.();
-      this.pruneFinishedHandles();
-    });
-    return {
-      stop: () => {
-        playing = false;
-        audio.pause();
-        audio.currentTime = 0;
-      },
-      isPlaying: () => playing,
-    };
+    audio.onended = () => finish(false);
+    audio.onerror = () => finish(true);
+    void audio.play().catch(() => finish(true));
+    return { stop, isPlaying: () => playing };
   }
 
   private static getAudioContext(AudioContextCtor: typeof AudioContext): AudioContext {
@@ -217,6 +214,7 @@ export class WebSoundEffectPlayer {
       stop: () => {
         playing = false;
         clearTimeout(timer);
+        this.pruneFinishedHandles();
       },
       isPlaying: () => playing,
     };
