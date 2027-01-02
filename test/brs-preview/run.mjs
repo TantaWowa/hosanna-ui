@@ -22,6 +22,7 @@ import { checkScreen } from './screen.mjs';
 import { checkFocus } from './focus.mjs';
 import { checkTasks } from './tasks.mjs';
 import { checkOptionalAccess } from './optional-access.mjs';
+import { checkInterfaces } from './interfaces.mjs';
 import { checkValues } from './values.mjs';
 import { checkNodes } from './nodes.mjs';
 import { checkLibraries } from './libraries.mjs';
@@ -181,6 +182,7 @@ try {
   await checkFocus(sceneCheck);
   await checkChoices(sceneCheck);
   await checkValues(sceneCheck, check);
+  await checkInterfaces(sceneCheck, check);
   await checkOptionalAccess(sceneCheck, check);
   await checkNodes(sceneCheck);
   await checkGrids(sceneCheck);
