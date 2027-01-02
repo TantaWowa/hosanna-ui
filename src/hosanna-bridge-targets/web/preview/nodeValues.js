@@ -1,4 +1,4 @@
-import { aa, ro, type } from './values.js';
+import { aa, copyFieldMember, ro, type } from './values.js';
 import { copyTypes, memberType, nodeState, setType, sgMembers, typeName } from './valueTypes.js';
 
 // SceneGraph copies containers at the field boundary but keeps references
@@ -22,7 +22,7 @@ export function copyField(value, seen, separateNodes = false) {
   if (seen.has(value)) return seen.get(value);
   const result = array ? new Array(value.length) : aa();
   seen.set(value, result);
-  copyTypes(value, result);
+  if (array) copyTypes(value, result);
   for (const key of Object.keys(value)) {
     const item = value[key];
     // Roku OS 15.3, node-container-copy S11: unsupported handles drop
@@ -32,7 +32,8 @@ export function copyField(value, seen, separateNodes = false) {
       (item && typeof item === 'object' && !['roSGNode', 'roArray', 'roAssociativeArray'].includes(type(item)))
     ) {
       if (array) result[key] = undefined;
-    } else result[key] = copyField(item, seen, array && separateNodes);
+    } else if (array) result[key] = copyField(item, seen, separateNodes);
+    else copyFieldMember(value, result, key, copyField(item, seen));
   }
   return result;
 }
