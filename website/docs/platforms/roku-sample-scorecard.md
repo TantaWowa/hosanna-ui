@@ -8,14 +8,17 @@ import {SampleResults, SampleTotals} from '@site/src/components/SampleScorecard'
 
 # Roku sample scorecard
 
-Of 64 original packages, **one passed every check in both previews**.
-Hosanna matched Roku’s behavior on **19** samples and brs-engine on **20**.
-Both passed the visual checks for the same inherited red square.
+On the **strict** test, one of 64 original packages passed every check
+in both previews. Hosanna matched Roku’s behavior on **19** samples and
+brs-engine on **20**. Switch image tests to see which conclusions change.
 
 <SampleTotals />
 
 These are [January 1, 2027 measurements](#revisions-and-evidence) against
-a Roku Ultra 4850X running OS 16.0.4. Each row counts all 64 packages.
+a Roku Ultra 4850X running OS 16.0.4. We applied all three tests to the
+same recordings. A gain or loss counts a change between a measured image
+match and mismatch. Ties include two measured mismatches. Unavailable
+comparisons include unsupported previews and missing evidence.
 See [what improved since this run](#later-measurements) or check the
 [current node inventory](./scenegraph-coverage.md#node-inventory).
 
@@ -28,12 +31,23 @@ to step through the recorded inputs. Drag the wipe across a pair or use
 **Difference** to see where the displayed pixels differ. Those previews
 include scaling and compression. The table uses the original measurements.
 
-Each preview shows **visual**, **behavior** and **combined** results in that
-order. Open a row for the inputs, individual checks, original source and
-recorded checkpoint. Checkpoint 0 is the first still. A question mark means
-the evidence was incomplete. The two **pass only** filters require a verified pass in one
-preview and a mismatch or unsupported result in the other. See the
-[scoring rules](#scoring-rules).
+Each preview shows **image**, **visual**, **behavior** and **combined** results
+in that order. Choose **Image** under **Check** to filter by the selected
+image test alone. The two **pass only** filters require a verified pass in
+one preview and a mismatch or unsupported result in the other.
+
+Try the [nested rectangles](/roku-comparisons?sample=PCRectanglesInheritExample&metric=perceptual&step=0&region=2).
+At checkpoint 0, both previews pass the perceptual test in region 1.
+In region 2 Hosanna scores 0.9734 and brs-engine scores 0.9945 against
+a minimum of 0.985. The brs-engine image passes. The original content
+check still fails for both previews, so both fail the sample.
+
+Open a row to inspect checks and source. **First miss** jumps to a failed
+region. **Outline** marks the same scene coordinates on all three stills.
+Use the arrow keys to step through checkpoints. **Link to this view** keeps
+the build, image test, region and checkpoint. An outline only appears on
+a matching ZIP, resolution and build. Some recordings show a later build
+or a substituted control. Check the build label before comparing them.
 
 <SampleResults />
 
@@ -195,8 +209,29 @@ to reproduce all three scores.
 
 ## Scoring rules
 
-We scored each simulator against the device. **Combined** requires every
-applicable visual and behavioral check to pass in every requested resolution.
+### Three image tests
+
+Use the Ultra’s developer JPEG and the lossless Edge PNG for stills.
+Use HDMI and the Edge recordings for motion. Scaling the public sheets
+for display never changes the measurements.
+
+| Image test | What must pass |
+| --- | --- |
+| Strict | At most 2% changed pixels per region. A change requires an absolute difference above 24 in at least one RGB channel. |
+| [Calibrated](./roku-rectangle-capture.md#calibrated-capture-score) | Predict a single full-frame JPEG at quality 75 with 4:2:0 sampling. Apply the same 2% limit and require a mean absolute error of at most 2 per channel in every 8 × 8 tile. Only Full HD passed calibration. |
+| [Perceptual](#perceptual-foreground-score) | Require a mean similarity of at least 0.985 per region and 0.75 in every 8 × 8 window. This test missed a subtle tint during validation. |
+
+Strict and calibrated also check the full frame with the planned clock
+allowance. An image pass requires every matched checkpoint at every
+requested resolution. A still from an unmatched animation phase leaves
+the image result unmeasured. Inspect motion independently.
+
+### Whole sample
+
+We scored each simulator against the device. **Visual** requires the
+selected image test and every applicable original visual check, including
+strict content. **Combined** requires every applicable visual and
+behavioral check to pass in every requested resolution.
 A **mismatch** records a measured difference. **Unsupported** means the
 preview lacked a required feature. **Unmeasured** means there was no
 reliable comparison. **Inapplicable** means the journey had no such check,
@@ -273,6 +308,12 @@ from #182 shows the passing square, CheckList and FloatingFocusWrap.
 - **Scoring** used `875c7ab18856d47c6616d48aa992a71938247dfa` and 118
   inspections bound to the replay. The reviewed report’s SHA-256 was
   `35e53c58b0eadd14da9ead51bcb51385c5b17cb0ca75e9558c107ad79b1fcd33`.
+- **The three-test report** used the same recordings and reviews at
+  `30440b230a89ee75d824ea34d3d0facff70116d1`. Its SHA-256 was
+  `b971f15b7e297dbfebf5f571626804daff8055b91aa27d7d8b54033d1ecae5e0`.
+  The strict report remained byte-identical. Both previews retained one
+  combined pass with the perceptual test. Neither had a calibrated combined
+  pass because the inherited square uses HD.
 - **The button, list and mask rerun** used
   `3ce7ac85fddbd3f7a19b3cdf0ab5d6e0548c0ff4`.
 - **The stock input rerun** used

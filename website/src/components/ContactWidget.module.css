@@ -68,7 +68,7 @@
   }
 }
 
-/* Keep the fixed button clear of the recorded frames. The navbar and footer retain the contact link. */
-:global(body:has([data-sample-explorer])) .contactButton {
+/* Keep the fixed button clear of recorded frames and score columns. The navbar and footer retain the contact link. */
+:global(body:has([data-sample-explorer], [data-sample-scorecard])) .contactButton {
   display: none;
 }
