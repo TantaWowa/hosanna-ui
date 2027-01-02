@@ -9,6 +9,7 @@ import {
 import { ISGNGroup, ISGNScene, ISGNStandardDialog, ISGNRectangle } from '../../common/sg-api';
 import { WebSGGroup } from './WebSGGroup';
 import { WebSGDialog } from './WebSGDialog';
+import { WebSGTimer } from './WebSGTimer';
 import { sceneKeys } from './sceneKeys';
 import { runWithGlobalAA } from './sg-global-functions-web';
 import { sgField } from '@hs-src/hosanna-bridge-lib/decorators';
@@ -209,6 +210,7 @@ export class WebSGScene extends WebSGGroup implements ISGNScene {
   }
 
   override unmount(): void {
+    WebSGTimer.close(this);
     if (this._dialog instanceof WebSGDialog) this.dialog = undefined;
     this._isUnmounted = true;
     this._developmentPreviewLoadGeneration += 1;

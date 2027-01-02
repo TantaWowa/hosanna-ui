@@ -15,6 +15,7 @@ import { WebSGRowList } from './WebSGRowList';
 import { WebSGTargetGroup, WebSGTargetList } from './WebSGTargetGroup';
 import { WebSGTargetSet } from './WebSGTargetSet';
 import { WebSGTask } from './WebSGTask';
+import { WebSGTimer } from './WebSGTimer';
 import { WebSGZoomRowList } from './WebSGZoomRowList';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -32,6 +33,7 @@ const shared = {
   WebSGContentNode,
   WebSGDialog: { byKind: WebSGDialog },
   WebSGTask,
+  WebSGTimer,
   WebSGLayoutGroup,
   WebSGMaskGroup,
   WebSGRectangle,

@@ -944,6 +944,40 @@ For a reproduction from the pinned checkout, use the
 Check all 22 positions and 221 events in order. Parsing the strings back
 into numbers can hide a formatting regression.
 
+### Check Timer callbacks
+
+Use the [offline probe setup](#replay-a-probe). For the paired JavaScript
+and BrightScript check, first prepare the rigs as described in
+`test/brs-preview/conformance/ownership.md`.
+
+```bash
+node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --out "$out" timer-control-probe
+node "$suite/timers.mjs"
+npx vitest run src/hosanna-bridge-targets/web/sg/WebSGTimer.test.ts
+```
+
+In `report.json`, compare `device` for the 62 ordered rows and
+`device.timing` for the 11 rounded 100 ms buckets. Both checks must
+pass. The saved traces omit the startup model line. The original ZIP
+used on the Ultra had SHA-256 prefix `c7cc3e81`. Repacking the same
+four files with the runner changes ZIP metadata.
+
+For a [running clock comparison](./scenegraph-coverage.md#timer-control-and-callbacks),
+record control notifications and fire counts separately. In ZeroTimer
+(`1cf1a0e2`), cancel one timer immediately and start another twice.
+Stop and restart that timer from its first callback. Check the count
+after 350 ms. In LaterTimer (`da33f34a`), start with the same callback
+restart. Every 120 ms, try a fresh start, a start followed by a stop,
+then two starts, each preceded by a stop. Check the count on the fourth
+tick. Preserve each run, including the order of automatic stops.
+
+For `TimerExample` (`f2664750`), take five HD checkpoints two seconds
+apart after the splash. To check the Solid focus handoff, open the
+unchanged `focus-boundary-sg-tree` ZIP and press Right, Down, Down.
+The focus should leave the TypeScript grid for **BRS Bottom 1**.
+The original two builds (`5e7dc865` and `5d49e7c6`) both logged
+`focusActive` changing to false after that handoff.
+
 ### Check Task messages and cancellation
 
 Use the same pinned checkout. The Task tests read the app files from Git.

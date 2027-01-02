@@ -1422,6 +1422,44 @@ preview can resolve the field synchronously. The
 the settled result. These measurements are separate from the gallery
 scorecard.
 
+### Timer control and callbacks
+
+A new `Timer` reads `control = "none"`, `duration = 1` and
+`repeat = false`. Every control write notifies observers, including
+a repeated command. Writing `"START"` restarts the countdown and reads
+back as `"start"`. Both `"none"` and an unknown command cancel a running
+timer. An unknown command reads back as an empty string.
+
+A one-shot timer still reads `"start"` inside its `fire` observer.
+The field and event data are both `invalid`. The automatic `"stop"`
+follows the callback. Restarting a positive countdown inside that
+callback keeps it running.
+
+In Edge 159, Hosanna and brs-engine 2.7.4 with brs-scenegraph 0.7.4
+each matched **62 ordered events and 11 timing buckets** in
+[the original control probe](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/timer-control-probe).
+The Roku Ultra 4850X on OS 16.0.4 and the saved Streaming Stick+ trace
+on OS 15.3.4 agreed. Buckets are 100 ms wide. Both previews and the
+Ultra also alternated the two messages in the unchanged `TimerExample`
+across four two-second intervals. The device evidence consists of five
+stills, so it establishes message order only.
+
+**Zero duration defers the callback.** Two starts during initialization
+left the count at zero until initialization returned. A stop in the same
+turn cancelled the pending fire. Restarting inside `fire` was less
+predictable. These are final callback counts for HD probes on the
+Ultra's 1080p display and in five runs per preview.
+
+| Probe | Ultra | Hosanna | brs-engine |
+| --- | --- | --- | --- |
+| ZeroTimer, restart inside the first callback | One in three runs, two in one run | One in two runs, two in three runs | Two in all five |
+| LaterTimer, additional starts and cancellations on later turns | Three in all three runs | Three in all five, all 28 rows matched | Four in all five, one extra early callback |
+
+The [timer checks](./contribute-scenegraph.md#check-timer-callbacks)
+exercise both JavaScript and BrightScript. Avoid relying on a fixed
+number of zero-duration restarts inside a callback. The browser models
+that race using millisecond deadlines. Roku's exact cutoff is unverified.
+
 ### Local time and calendar dates
 
 Use `roDateTime.ToLocalTime()` once on a UTC value. It changes the stored
@@ -2251,7 +2289,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | Task | Partial | Cooperative waits, render callbacks, port delivery and restart. No independent worker thread. |
 | TextEditBox | Partial | Passive hint, text, cursor and secure display. No voice input. |
 | TimeGrid | Partial | Fixed-focus channel wrap, program movement, gaps, time scrolling and selection. Custom channel renderers, alternate focus styles and live schedule updates remain unverified. |
-| Timer | Tested | Repeat, observer notification and stop. |
+| Timer | Tested | [Control writes, repeat, callback order, restart and deferred fire](#timer-control-and-callbacks). Zero-duration restarts can vary. |
 | TrickPlayBar | Missing | No ZIP binding. Additional catalog entry. |
 | Vector2DFieldInterpolator | Tested | Position in AnimationV2DExample and eased offsets in MaskGroup. |
 | Video | Missing | Browser bridge class exists. ZIP binding needed. |

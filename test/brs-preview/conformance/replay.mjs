@@ -24,6 +24,23 @@ export function outputDirectory(root) {
 
 export function traceResult(id, expected, actual) {
   if (!expected?.length || !actual?.length) return { status: 'missing' };
+  if (id === 'timer-control-probe') {
+    // The saved traces omit Main's device profile. Keep the complete
+    // ordered lifecycle and compare 100 ms buckets independently.
+    const split = lines => {
+      const events = [], timing = [];
+      for (const [index, line] of lines.entries()) {
+        if (index === 1 && /^PROBE\|000\|boot\|device model=.+ os=\d+\.\d+$/.test(line)) continue;
+        const match = / at=(\d+)$/.exec(line);
+        if (match) timing.push(line.split('|', 3).join('|') + ' at=' + match[1]);
+        events.push(match ? line.slice(0, match.index) : line);
+      }
+      return { events, timing };
+    };
+    const target = split(expected);
+    const run = split(actual);
+    return { ...compareRows(target.events, run.events), timing: compareRows(target.timing, run.timing) };
+  }
   if (arrayGridCases.has(id)) {
     const target = arrayGridTrace(id, expected);
     const run = arrayGridTrace(id, actual);
@@ -177,7 +194,8 @@ async function runCase(id, options, directory, catalog) {
         const geometry = focusFrame
           ? await ringResult(probe.image.bytes, run.frames[focusFrame - 1])
           : expected && geometryResult(expected, await blueBars(run.frames[0]));
-        const status = [device, geometry, baseline].find(r => r && r.status !== 'pass')?.status ?? 'pass';
+        const status = [device, device.timing, geometry, baseline, baseline?.timing]
+          .find(r => r && r.status !== 'pass')?.status ?? 'pass';
         return { simulator, status, port: run.port, frames: run.frames, device, geometry, baseline };
       } catch (error) {
         return { simulator, ...problem(error) };
@@ -216,7 +234,7 @@ export async function replay(options, ids) {
     engineVersion,
     sceneGraphVersion,
     tolerances:
-      'Exact ordered events and bounds. Separate float reads by owner. Ignore numeric padding in text and monospace measurements and observer and subtype boot profiles. ArrayGrid compares selected fields and destinations as documented in arraygrid.md.',
+      'Exact ordered events and bounds. Compare Timer 100 ms buckets separately and omit its device profile. Separate float reads by owner. Ignore numeric padding in text and monospace measurements and observer and subtype boot profiles. ArrayGrid compares selected fields and destinations as documented in arraygrid.md.',
     skipped: catalog.probes.map(p => p.id).filter(id => !entries.has(id)),
     cases: [],
   };
@@ -237,12 +255,14 @@ export async function replay(options, ids) {
       for (const [name, comparison] of [
         ['device trace', row.device],
         ['device outcomes', row.device?.outcomes],
+        ['device timing', row.device?.timing],
         [result.focusFrame ? 'device ring' : 'device bars', row.geometry],
         ['engine trace', row.baseline],
+        ['engine timing', row.baseline?.timing],
       ]) {
         if (!comparison) continue;
         const first = comparison.first;
-        if (name === 'device outcomes' && comparison.expected)
+        if ((name === 'device outcomes' || name.endsWith('timing')) && comparison.expected)
           console.log(' ', name, comparison.matching + '/' + comparison.expected);
         if (first)
           console.log(' ', name, first.line, 'expected', first.expected ?? '<end>', 'got', first.actual ?? '<end>');

@@ -19,6 +19,7 @@ node scripts/monorepo.mjs link-consumer "$PWD/rigs"
 npm --prefix rigs run setup
 npm --prefix rigs run assets:precompile
 node test/brs-preview/conformance/ownership.mjs
+node test/brs-preview/conformance/timers.mjs
 node test/brs-preview/conformance/dialogs.mjs
 node test/brs-preview/conformance/opacity.mjs
 node test/brs-preview/conformance/color-interpolation.mjs
@@ -37,6 +38,22 @@ the focused title, ordered field callbacks and equal decoded frames at five
 checkpoints. BrightScript has an extra initial focus notification on showing
 the screen, also seen on Roku. The JS check calls the node's input methods.
 Only the ZIP enters through the Scene event dispatcher.
+
+The [Timer check](timers.mjs) creates a JavaScript Timer through the
+rig bridge and an XML Timer in an offline channel. Under the same paused
+Edge clock, check every command and the visible label after two starts,
+a restart from `fire`, a repeat and close. Both factories select
+`sg/WebSGTimer.ts`. The node owns deadlines, cancellation, normalizing
+control values and notifying observers. The BrightScript adapter in
+`preview/scene.js` exposes typed fields and forwards the node's events.
+The host closes only its own timers, including detached ones. JS scene
+unmount and BrightScript screen close both call `WebSGTimer.close`.
+
+Use the [original timer replay](README.md#replay-in-microsoft-edge) to
+exercise a running clock. A zero-duration restart inside `fire` can share
+the expired deadline's millisecond. The preview uses that comparison to
+model the two [observed outcomes](../../../website/docs/platforms/scenegraph-coverage.md#timer-control-and-callbacks).
+The exact device scheduling rule remains unknown.
 
 The [font check](font-activation.mjs) blocks a JavaScript font response
 until the first measurement, then compares the settled FHD image with an
@@ -333,7 +350,8 @@ beginning with `WebSG` do not guarantee shared ownership.
 | DynamicKeyboard, DynamicMiniKeyboard, VoiceTextEditBox | `WebSG` + request | Base | No specialized BrightScript owner |
 | DynamicCustomKeyboard, DynamicKeyboardBase, DynamicPinPad, ParentalControlPinPad, StandardDialog, StandardPinPadDialog, StandardProgressDialog, StdDlgButton, StdDlgButtonArea | — | Base | Check actual Roku construction and controls before adding a view |
 | ColorFieldInterpolator | WebSGColorFieldInterpolator | WebSGColorFieldInterpolator + `motion.js` | Shared HSV tracks and packed keys. The BrightScript adapter supplies the script target and clock. |
-| Animation, ParallelAnimation, SequentialAnimation, Timer, FloatFieldInterpolator, Vector2DFieldInterpolator | — | WebSGNode + `motion.js` | Explicit nonvisual owners with clock and field bindings |
+| Timer | WebSGTimer | WebSGTimer | Shared deadlines, field events and shutdown. Originally BrightScript only. |
+| Animation, ParallelAnimation, SequentialAnimation, FloatFieldInterpolator, Vector2DFieldInterpolator | — | WebSGNode + `motion.js` | Explicit nonvisual owners with clock and field bindings |
 | AnimatedImage, Audio, ChannelStore, Effect, SoundEffect | `WebSG` + request | — | JS implementations require separate offline and effect checks |
 | Video | PlatformSGVideo | — | Playback and overlays require dedicated evidence |
 | ArrayGrid | — | invalid | Abstract base |
@@ -370,7 +388,7 @@ in `web/sg` or its browser helpers.
 | CSS | Import styles from their owning node as in `WebSGLabelList.css` | Legacy dialogs and entry own their styles. The preview retains `controls.css` for StandardMessageDialog, arrows, info panes, guides and choices. |
 | Bounds and images | `WebSGBounds`, `WebSGCollection`, `WebSGLayoutGroup`, `WebSGPoster` and `WebSGMaskGroup` | `WebSGBounds` projects virtual rectangles. Collections use their own measured outsets in both paths. `geometry.js` still checks detached labels, unions group children and arranges layouts. `poster.js` supplies load state and object URL cleanup. Share measurement, fit, failure and cancellation. Pass package bytes and logical URIs from `packageAssets.js` and `platform.js`. |
 | Native fields, children, focus and events | `VirtualSGNode`, `WebSGNode`, `@sgField` and `WebNodeFieldObserverManager` | `nodeFields.js`, `nodeValues.js`, `nodeChildren.js`, `focus.js`, `nodeObservers.js` and `scene.js` repeat defaults, equality, parenting, focus chains and notifications. Share their ordering and lifetime. Keep BRS boxing, case lookup, callback owners and message-port conversion in bindings. |
-| Time and teardown | `sceneGraphMotion.ts`, virtual motion, scene and node lifecycle | `motion.js` owns the clock, scalar and vector blending and timelines. `scene.js` owns disposal and modal routing. Share animation state, frame progression and cancellation. Keep generator resumption at the script boundary. |
+| Time and teardown | `WebSGTimer.ts`, `sceneGraphMotion.ts`, virtual motion, scene and node lifecycle | `motion.js` owns the animation clock, scalar and vector blending and timelines. `scene.js` owns disposal and modal routing. Share animation state, frame progression and cancellation. Keep generator resumption at the script boundary. |
 
 That accounts for 11 SceneGraph subclasses. Two more subclasses in the
 preview tree serve separate interfaces. `draw.js` extends BridgeMessagePort
