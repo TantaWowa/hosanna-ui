@@ -1,10 +1,20 @@
 import { aa, ro, type } from './values.js';
-import { copyTypes, memberType, setType, sgMembers, typeName } from './valueTypes.js';
+import { copyTypes, memberType, nodeState, setType, sgMembers, typeName } from './valueTypes.js';
 
 // SceneGraph copies containers at the field boundary but keeps references
 // to nodes inside them. BrightScript associative arrays have no prototype.
-export function copyField(value, seen) {
-  if (!value || typeof value !== 'object' || value[ro]) return value;
+export function copyField(value, seen, separateNodes = false) {
+  if (!value || typeof value !== 'object') return value;
+  if (value[ro]) {
+    const state = value[nodeState];
+    if (!state) return value;
+    // A field of type array transfers each element separately. A single
+    // AA or DeepCopy transfer preserves repeated references within it.
+    if (!separateNodes && seen?.has(value)) return seen.get(value);
+    const handle = state.handle();
+    if (!separateNodes) seen?.set(value, handle);
+    return handle;
+  }
   const array = Array.isArray(value);
   const proto = Object.getPrototypeOf(value);
   if (!array && proto !== null && proto !== Object.prototype) return value;
@@ -22,7 +32,7 @@ export function copyField(value, seen) {
       (item && typeof item === 'object' && !['roSGNode', 'roArray', 'roAssociativeArray'].includes(type(item)))
     ) {
       if (array) result[key] = undefined;
-    } else result[key] = copyField(item, seen);
+    } else result[key] = copyField(item, seen, array && separateNodes);
   }
   return result;
 }
@@ -205,7 +215,7 @@ export function convertField(kind, value, subtype, tag) {
     }
   }
   if (kind === 'assocarray') return type(value) === 'roAssociativeArray' ? sgMembers(copyField(value)) : rejected;
-  if (kind === 'array') return Array.isArray(value) ? sgMembers(copyField(value)) : rejected;
+  if (kind === 'array') return Array.isArray(value) ? sgMembers(copyField(value, undefined, true)) : rejected;
   if (kind === 'vector2d' || kind === 'rect2d') {
     if (kind === 'rect2d' && type(value) === 'roAssociativeArray')
       value = [value.x, value.y, value.width, value.height];
@@ -227,6 +237,7 @@ export function convertField(kind, value, subtype, tag) {
 
 export function equalField(kind, before, after) {
   if (before === after) return true;
+  if (kind === 'node') return !!before && before.issamenode(after);
   if (kind === 'rect2d' && before && after)
     return ['x', 'y', 'width', 'height'].every(key => before[key] === after[key]);
   if (kind === 'vector2d' || Object.hasOwn(elements, kind))

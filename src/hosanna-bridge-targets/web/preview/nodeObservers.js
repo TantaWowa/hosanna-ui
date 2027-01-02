@@ -1,7 +1,7 @@
 import { WebRoMessagePort } from './draw.js';
 import { aa, ro } from './values.js';
 import { copyField } from './nodeValues.js';
-import { eventType, fieldType, typeName } from './valueTypes.js';
+import { eventType, fieldType, nodeHandle, typeName } from './valueTypes.js';
 
 // Weak keys let a detached node and its observers be collected together.
 // Closing a screen discards even subscriptions to nodes retained by Main.
@@ -27,7 +27,7 @@ function nodeEvent(field, data, id, node, info) {
     getdata: () => copyField(data),
     getfield: () => field,
     getnode: () => id,
-    getrosgnode: () => node,
+    getrosgnode: () => nodeHandle(node),
     getinfo: () => copyField(info),
   });
 }

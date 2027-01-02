@@ -24,6 +24,13 @@ const declarations = {
   string: 'String',
 };
 export const textResult = ['String', 'roString'];
+// Script handles resolve to the same virtual node, even across a copy.
+// The symbol is private to the binding and never appears in node.keys().
+export const nodeState = Symbol('SG node');
+export function nodeHandle(value) {
+  return value && typeof value === 'object' ? (value[nodeState]?.handle() ?? value) : value;
+}
+
 export const fieldType = Symbol('SG field type');
 export const callType = Symbol('SG callFunc');
 export const eventType = Symbol('SG event data type');
@@ -81,8 +88,17 @@ export function boxType(value, tag) {
   return typeName(slot[name]) ?? name;
 }
 
+// A boxed primitive stays a JS scalar for operators. Its private tag has a
+// distinct identity, carried by aliases but never shared with another box.
+const explicit = Symbol('explicit box');
+export const explicitBox = tag => tag?.[2] === explicit;
+export function newBox(value, tag) {
+  const name = boxType(value, tag);
+  return typeof name === 'string' && name.startsWith('ro') ? [name, name, explicit] : name;
+}
+
 export function declaredType(declared, value, tag) {
-  if (declared === 'object') return boxType(value, tag);
+  if (declared === 'object') return explicitBox(tag) ? tag : boxType(value, tag);
   if (declared === 'string' && typeName(tag, 3) === 'roString') return textResult;
   return declarations[declared] ?? tag;
 }
@@ -137,7 +153,7 @@ export function memberTypes(owner) {
 export function associativeType(value, tag) {
   // A missing or invalid value remains Invalid. Explicit Box(invalid)
   // carries a real roInvalid, unlike an invalid returned from SG callFunc.
-  if (value === undefined && tag !== 'roInvalid') return;
+  if (value === undefined && typeName(tag, 3) !== 'roInvalid') return;
   return storedType(tag);
 }
 

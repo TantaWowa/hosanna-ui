@@ -868,6 +868,8 @@ trace came from a 3930X.
 | [Field conversions](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/field-coercion-probe) | HD | 16.1.4 | 2,400/2,400 | 2,158/2,400 |
 | [Float field reads](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/float-field-read-paths-probe) | HD | 16.1.4 | 51/51 | 43/51 |
 | [Component function results](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/callfunc-result-type-probe) | FHD | 16.1.4 | 152/152 | 137/152 |
+| [Nodes in copied containers](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/node-container-copy-probe) | FHD | 16.0.4 | 108/108 | 89/108 |
+| [Clones and references](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/clone-and-setref-probe) | FHD | 16.0.4 | 78/78 | 62/78 |
 | [Text markers](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/text-fitting-probe) | FHD | 16.1.4 | 6/6 | 6/6 |
 
 - In focus case F, Roku and Hosanna focused the selected button. The
@@ -884,6 +886,28 @@ trace came from a 3930X.
   callback. Seven Task reads through `getFields()` had the wrong types.
 - Both previews matched the six text markers with zero pixels of error.
   [Check the glyphs separately](#text-size-and-wrapping).
+
+### Node identity and references
+
+Use `a.isSameNode(b)` to check whether two handles reach the same live
+SceneGraph node. Use `CreateObject("roUtils").IsSameObject(a, b)` to check
+whether they are the very same handle. Assigning `b = a` preserves both.
+Calling `findNode` again gives a fresh handle to the same node.
+
+A copied container isolates changes to its own data. Nodes inside it keep
+their fields and callable component state. On the render thread, `setRef`
+stores an associative array by reference and `getRef` returns that array.
+A normal field read still returns a snapshot. A normal write replaces the
+reference. Main and Task cannot use the render thread’s reference access.
+
+On January 2, 2027 we replayed the two original packages in Edge against an
+Ultra 4850X at 1080p. Hosanna went from 38 to 186 matching observations out
+of 186. The pinned simulator matched 151. The [ordered checks](./contribute-scenegraph.md#check-node-identity-and-references)
+separate Main and render results. These are behavioral measurements.
+Two additional cases still differ from Roku in both previews. Calling a
+native method through a computed key succeeds where Roku raises error 224.
+Returning a component’s own `m.top` through `callFunc` can also give the
+wrong node identity.
 
 ### Text size and wrapping
 

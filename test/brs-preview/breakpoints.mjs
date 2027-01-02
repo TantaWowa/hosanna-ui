@@ -93,6 +93,58 @@ export async function debug(page, verify) {
 
 export async function checkBreakpoints(check) {
   const checkDebug = (name, input, verify) => check(name, input, verify, false, undefined, true);
+  const references = zipSync({
+    'source/main.brs': strToU8(`sub Main()
+      screen = CreateObject("roSGScreen")
+      scene = screen.createScene("References")
+      screen.show()
+    end sub`),
+    'components/References.xml': strToU8(`<component name="References" extends="Scene">
+      <children><Group id="item"/></children><script uri="Moves.brs"/>
+    </component>`),
+    'components/Moves.brs': strToU8(`sub init()
+  target = m.top.findNode("item")
+  target.addField("link", "node", false)
+  target.link = target
+  again = m.top.findNode("item")
+  target.addField("bag", "assocarray", false)
+  kept = {amount: 23}
+  payload = {data: kept}
+  transfer(target, payload)
+  stop
+  print m.count
+end sub
+sub transfer(target, payload)
+  m.count = target.moveIntoField("bag", payload)
+end sub`),
+  });
+  await checkDebug('References.zip', references, async (page, logs) => {
+    await debug(page, async (send, bind, paused) => {
+      const source = 'pkg:/components/Moves.brs';
+      const id = await bind(source, 9);
+      assert.ok(id);
+      logs.length = 0;
+      // Query the same selected-frame scopes as the VS Code adapter. Both
+      // handles identify one live instance and the link stops expansion.
+      const state = `(() => {
+        const read = path => JSON.parse(_hstFrame.call(this,{path}))
+        const locals = read([0])
+        const link = read([0,0]).find(field => field.name === "link")
+        return [locals[0].value === locals[1].value, link.value === locals[0].value + " (cycle)",
+          !!link.expandable, target !== again, payload.data.amount]
+      })()`;
+      const hit = await paused(() => page.reload({ waitUntil: 'commit' }), source, 9, 'init', state, [true, true, false, true, 23]);
+      assert.deepEqual(hit.hits, [id]);
+      await paused(() => send('stepInto'), source, 14, 'transfer', '[target.id,payload.data.amount]', ['item', 23]);
+      const stop = await paused(() => send('resume'), source, 10, 'init',
+        '[m.count,kept.amount,target.bag.data.amount,Object.keys(payload).length]', [1, 23, 23, 0]);
+      assert.deepEqual(stop.hits, []);
+      await send('resume');
+      await Promise.all([hit.done, page.waitForLoadState('networkidle')]);
+      assert.equal(logs.at(-1), ' 1');
+    });
+  });
+
   const locals = readFileSync(new URL('./locals.brs', import.meta.url), 'utf8');
   await checkDebug('locals.brs', locals, async (page, logs, path) => {
     await debug(page, async (send, bind, paused) => {
