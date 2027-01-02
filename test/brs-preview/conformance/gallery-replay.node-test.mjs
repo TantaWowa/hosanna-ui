@@ -78,6 +78,53 @@ test('sends keys once at absolute times and never presses Wait or continues past
   }
 });
 
+test('sets the native Edge content size before taking the HD or FHD pre-roll', async () => {
+  const { recordingPreRoll } = await import('./gallery-edge.mjs');
+  for (const width of [1280, 1920]) {
+    const viewport = { width, height: (width * 9) / 16 };
+    const steps = [];
+    const session = {
+      async send(method, parameters) {
+        steps.push([method, parameters]);
+        return { windowId: 23 };
+      },
+      async detach() {
+        steps.push('detach');
+      },
+    };
+    const page = {
+      context: () => ({
+        async newCDPSession(target) {
+          assert.equal(target, page);
+          return session;
+        },
+      }),
+      async goto(url) {
+        assert.match(url, /^data:text\/html,/);
+        steps.push('blank document');
+      },
+      async screenshot(options) {
+        steps.push(options.type);
+        return 'initial';
+      },
+    };
+    assert.equal(await recordingPreRoll(page, viewport), 'initial');
+    assert.deepEqual(steps, [
+      ['Browser.getWindowForTarget', undefined],
+      ['Browser.setContentsSize', { windowId: 23, ...viewport }],
+      'detach',
+      'blank document',
+      'jpeg',
+    ]);
+    steps.length = 0;
+    session.send = async () => {
+      throw Error('No Edge window');
+    };
+    await assert.rejects(recordingPreRoll(page, viewport), /No Edge window/);
+    assert.deepEqual(steps, ['detach']);
+  }
+});
+
 test('records the most recent Edge swap at each 40 ms boundary, including idle and interrupted motion', () => {
   // The first four visible positions arrive in 50 ms. Keeping each for
   // a separate frame would stretch the opening part of the glide to 120 ms.
@@ -157,18 +204,29 @@ test('rejects invalid swap clocks instead of manufacturing held frames', () => {
   }
 });
 
-test('rejects a cropped swap even when the first and last frames fill the HD viewport', async t => {
+test('rejects a cropped pre-roll or swap even if its reported viewport is HD and another swap replaces it', async t => {
   const jpeg = (width, height) =>
     sharp({ create: { width, height, channels: 3, background: '#888' } })
       .jpeg()
       .toBuffer();
   const full = await jpeg(1280, 720);
-  const clock = sampleSwaps(0, full);
-  clock.onFrame({ timestamp: 35, data: await jpeg(1272, 636) });
-  clock.onFrame({ timestamp: 68, data: full });
+  const cropped = await jpeg(1272, 636);
+  const short = await jpeg(1280, 640);
+  const viewport = { width: 1280, height: 720 };
   const out = folder(t);
-  await assert.rejects(encodeVideo(clock, 120, out, { viewport: '1280x720' }), /1272x636/);
-  assert.deepEqual(readdirSync(out), []);
+  const swap = (timestamp, data) => ({ timestamp, data, viewportWidth: 1280, viewportHeight: 720 });
+  for (const [initial, swaps, expected] of [
+    [full, [swap(35, cropped), swap(68, full)], /1272x636.*swap 0/],
+    [short, [swap(0, full)], /1280x640.*pre-roll/],
+    [full, [swap(1, cropped), swap(20, full)], /1272x636.*swap 0/],
+    [full, [swap(1, full), swap(121, short)], /1280x640.*swap 1/],
+    [full, [swap(1, Buffer.from('broken')), swap(20, full)], /unreadable.*swap 0/],
+  ]) {
+    const clock = sampleSwaps(0, initial, viewport);
+    swaps.forEach(clock.onFrame);
+    await assert.rejects(encodeVideo(clock, 120, out, { viewport: '1280x720' }), expected);
+    assert.deepEqual(readdirSync(out), []);
+  }
 });
 
 test('preserves a dark flat field through the Edge JPEG to WebM round trip', async t => {
