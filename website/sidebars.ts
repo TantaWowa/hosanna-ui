@@ -31,6 +31,7 @@ const sidebars: SidebarsConfig = {
       'platforms/platforms-roku-simulator-runtime',
       'platforms/platforms-scenegraph-coverage',
       'platforms/platforms-roku-sample-scorecard',
+      'platforms/platforms-roku-capture',
       'platforms/platforms-scenegraph-scenarios',
       'platforms/platforms-contribute-scenegraph',
       'platforms/platforms-roku',

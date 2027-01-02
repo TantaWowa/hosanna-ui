@@ -171,6 +171,8 @@ those gaps.
 can stretch short movements. Use them to compare geometry, sequence and
 direction. The historical scores remain unchanged. Verify precise duration
 or latency with new captures that retain compositor timestamps.
+The [Roku capture measurements](./roku-capture.md) also show how repeated
+HDMI frames can hide intermediate motion.
 
 ### What the evidence leaves open
 
