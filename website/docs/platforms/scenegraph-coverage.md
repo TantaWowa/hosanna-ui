@@ -1279,6 +1279,30 @@ non-content children on the Ultra but returned `invalid` when reading
 each one with `getChild()`. Hosanna returned three live handles.
 brs-engine matched Roku for those reads.
 
+### Fields with method names
+
+A component can declare a field named `keys` and still call `keys()`.
+In BrightScript, `node.keys[0]` reads the first entry in the field.
+`node.keys()` returns the field names as an `roList`. The same distinction
+applies to `node.count` and `node.count()`. JavaScript callers can use
+`getField("Keys")` and `setField("Keys", value)` while keeping `Keys()` callable.
+
+On January 2, 2027, we compared two HD probes and two unchanged Roku Solid
+SDK 2.20.0 channels at 1080p in Edge with an Ultra 4850X on OS 16.0.4.
+The probe counts compare ordered output, including callback names and types.
+The Solid rows show the last selection after three key presses and releases.
+
+| Case | Ultra | Earlier Hosanna | Hosanna | Pinned brs-engine |
+| --- | --- | --- | --- | --- |
+| XML fields | 20 lines | 4/20 | 20/20 | 19/20 |
+| Dynamic fields | 20 lines | 0/20 | 20/20 | 14/20 |
+| Key handler | Inner released OK | Outer | Inner | Inner |
+| Dynamic component | Label B | Rectangle A | Label B | Label B |
+
+Both browsers still showed a different background from the Ultra.
+Text clipping also varied. The [replay steps](./contribute-scenegraph.md#check-field-and-method-names)
+separate those visual differences from the handler and selection checks.
+
 ### Node identity and references
 
 Use `a.isSameNode(b)` to check whether two handles reach the same live

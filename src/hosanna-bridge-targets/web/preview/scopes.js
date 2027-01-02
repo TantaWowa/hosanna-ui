@@ -97,7 +97,7 @@ export function scopeRows(runtime, functions, entries, names, argumentCount, { p
         const key = array ? i : keys[i];
         const spelling = isTop ? space.fields.get(key) : owner === runtime.global && space.members.get(key);
         const name = spelling || (node && key === 'focusedchild' ? 'focusedChild' : String(key));
-        if (node && !Object.hasOwn(owner, key)) return { name };
+        if (node && !owner.hasfield(key)) return { name };
         // An AA can contain both "Flag" and "FLAG". A dotted lookup would
         // collapse them when using Add to Watch on a specific entry.
         const suffix = array

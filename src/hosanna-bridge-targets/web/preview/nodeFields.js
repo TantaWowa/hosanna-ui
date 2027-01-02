@@ -1,6 +1,7 @@
 import { SGAssociativeField } from '../sg/SGAssociativeField';
+import { fieldStorage } from '../sg/SGFieldStorage';
 import { SGNodeUpdate, recordSubtype } from '../sg/SGNodeUpdate';
-import { aa, clearRecord, ro, type as valueType } from './values.js';
+import { aa, clearRecord, nativeList, ro, type as valueType } from './values.js';
 import { copyTypes, fieldType, memberType, nodeHandle, nodeState, setType, sgType } from './valueTypes.js';
 import {
   boxed,
@@ -64,8 +65,9 @@ export function nodeFields(state, target, create, nodes, rendering, afterWrite) 
   const declarations = new Map();
   const metadata = state.base === 'contentnode';
   let bound = false;
+  const storage = key => declarations.get(key)?.storage ?? target;
   const isField = key => {
-    const field = Object.getOwnPropertyDescriptor(target, key);
+    const field = Object.getOwnPropertyDescriptor(storage(key), key);
     return field !== undefined && typeof field.value !== 'function';
   };
   function touch(key) {
@@ -88,25 +90,26 @@ export function nodeFields(state, target, create, nodes, rendering, afterWrite) 
     declarations.set(key, field);
   }
   const transfer = name => declarations.get(lower(name))?.transfer;
-  function add(key, type, alwaysNotify = false) {
-    if (Object.hasOwn(target, key) || !key) return false;
+  function add(key, type, alwaysNotify = false, spelling = key) {
+    if (!key || isField(key)) return false;
     const name = type.toLowerCase();
     const value = defaultValue(name);
     if (value === rejected) return false;
-    declare(key, { type: name, alwaysNotify, dynamic: true });
-    target[key] = value;
+    const fields = fieldStorage(target, key);
+    declare(key, { type: name, alwaysNotify, dynamic: true, spelling, storage: fields });
+    fields[key] = value;
     return true;
   }
   function read(key) {
     if (state.beforeShow)
       throw Error('Cannot read scene field ' + key + ' before roSGScreen.show(). On Roku this can block Main.');
-    return copyValue(key, target[key]);
+    return copyValue(key, storage(key)[key]);
   }
   function copyValue(key, value) {
     const copy = copyField(value);
     // Generic bridge events snapshot arrays without our script metadata.
     // At synchronous dispatch the stored value still owns those slot types.
-    if (kind(key) === 'array' && value && value !== target[key]) copyTypes(target[key], copy);
+    if (kind(key) === 'array' && value && value !== storage(key)[key]) copyTypes(storage(key)[key], copy);
     return fieldMembers(kind(key), copy);
   }
   function write(key, value, update = false, tag, mode) {
@@ -118,12 +121,14 @@ export function nodeFields(state, target, create, nodes, rendering, afterWrite) 
       state.beforeShow.push(() => write(key, snapshot, update, tag));
       return true;
     }
-    const alias = declarations.get(key)?.alias;
+    const field = declarations.get(key);
+    const alias = field?.alias;
     if (alias) return alias.node.setfield(alias.key, value, tag);
-    const descriptor = Object.getOwnPropertyDescriptor(target, key);
+    const fields = field?.storage ?? target;
+    const descriptor = Object.getOwnPropertyDescriptor(fields, key);
     if (descriptor && !descriptor.set && !descriptor.writable) return false;
     const type = kind(key);
-    const before = target[key];
+    const before = fields[key];
     if (update && type === 'node' && value !== undefined && !value?.[ro]) {
       if (Array.isArray(value)) return false;
       value = update.node(value, state.top.subtype());
@@ -143,14 +148,13 @@ export function nodeFields(state, target, create, nodes, rendering, afterWrite) 
       const allowed = key === 'horizalign' ? ['left', 'center', 'right'] : ['top', 'center', 'bottom'];
       value = allowed.includes(String(value).toLowerCase()) ? String(value).toLowerCase() : '';
     }
-    const field = declarations.get(key);
     const source = value;
     if (mode !== 'reference') value = convertField(type, value, field?.subtype, tag);
     // Keep canonical nodes in the renderer. Script handles are transient.
     if (value && typeof value === 'object' && value[nodeState]) value = value[nodeState].top;
     if (value === rejected) return false;
     const notify = always.has(key) || field?.alwaysNotify || !equalField(type, before, value);
-    target[key] = value;
+    fields[key] = value;
     field?.transfer?.commit(source, mode);
     afterWrite(key, value, notify);
     return true;
@@ -223,11 +227,11 @@ export function nodeFields(state, target, create, nodes, rendering, afterWrite) 
     moveintofield: (name, value, external) =>
       valueType(value) === 'roAssociativeArray' ? (transfer(name)?.moveInto(value, external) ?? -1) : -1,
     movefromfield: name => transfer(name)?.moveFrom(),
-    getfieldtypes: () => aa(Object.fromEntries(keys().map(key => [key, kind(key) ?? inferredType(target[key])]))),
-    keys,
+    getfieldtypes: () => aa(Object.fromEntries(keys().map(key => [key, kind(key) ?? inferredType(storage(key)[key])]))),
+    keys: () => nativeList(keys().sort().map(key => declarations.get(key)?.spelling ?? key)),
     count: () => keys().length,
-    items: () => keys().map(key => aa({ key, value: copyField(target[key]) })),
-    addfield: (name, type, alwaysNotify) => add(lower(name), type, alwaysNotify),
+    items: () => keys().map(key => aa({ key, value: read(key) })),
+    addfield: (name, type, alwaysNotify) => isField(lower(name)) || add(lower(name), type, alwaysNotify, name),
     addfields: addFields,
     append: values => {
       addFields(values);
@@ -237,8 +241,8 @@ export function nodeFields(state, target, create, nodes, rendering, afterWrite) 
         const key = lower(name);
         if (!declarations.get(key)?.dynamic) continue;
         state.removeFieldObservers(key);
+        delete storage(key)[key];
         declarations.delete(key);
-        delete target[key];
       }
       return true;
     },
@@ -254,11 +258,12 @@ export function nodeFields(state, target, create, nodes, rendering, afterWrite) 
       const key = field.name;
       const declared = field.type?.toLowerCase();
       const type = declared === 'int' ? 'integer' : declared === 'bool' ? 'boolean' : declared;
-      if (!Object.hasOwn(target, key)) {
+      const fields = fieldStorage(target, key);
+      if (!Object.hasOwn(fields, key)) {
         const value = defaultValue(type);
-        target[key] = value === rejected ? undefined : value;
+        fields[key] = value === rejected ? undefined : value;
       }
-      declare(key, { type, subtype: field.subtype, alwaysNotify: field.alwaysNotify });
+      declare(key, { type, subtype: field.subtype, alwaysNotify: field.alwaysNotify, storage: fields });
       if (!field.alias && field.value !== undefined) write(key, field.value);
     },
     bindAlias(field, nodes, clone) {
@@ -270,7 +275,7 @@ export function nodeFields(state, target, create, nodes, rendering, afterWrite) 
       const declaration = declarations.get(name);
       declaration.alias = { node, key: targetKey };
       declaration.transfer = nodes.get(node).fields.transfer(targetKey);
-      Object.defineProperty(target, name, { get: () => node[targetKey] });
+      Object.defineProperty(declaration.storage, name, { get: () => node.getfield(targetKey) });
       if (!clone && value !== undefined) node.setfield(targetKey, value);
       nodes.get(node).observers.observeField(targetKey, event => {
         if (!state.disposed) state.observers.notifyChange(name, event.getData());
@@ -283,9 +288,9 @@ export function nodeFields(state, target, create, nodes, rendering, afterWrite) 
       for (const key of keys()) {
         if (key === 'change' || key === 'focusedchild' || key === 'control') continue;
         const field = declarations.get(key);
-        if (!bare && field?.dynamic) other.top.addfield(key, field.type, field.alwaysNotify);
+        if (!bare && field?.dynamic) other.top.addfield(field.spelling, field.type, field.alwaysNotify);
         if (field?.transfer?.reference) other.fields.transfer(key)?.setRef(field.transfer.reference);
-        else if (other.top.hasfield(key)) other.top.setfield(key, copyField(target[key]));
+        else if (other.top.hasfield(key)) other.top.setfield(key, copyField(storage(key)[key]));
       }
     },
   };
@@ -293,8 +298,12 @@ export function nodeFields(state, target, create, nodes, rendering, afterWrite) 
     get(obj, key) {
       if (key === nodeState) return state;
       if (metadata && !Object.hasOwn(obj, key)) touch(key);
+      // Internal bridge calls and compiled method dispatch still use the
+      // native member. Script field reads go through getField for this case.
+      const field = declarations.get(key);
+      if (field?.storage && field.storage !== target) return obj[key];
       if (state.beforeShow && typeof key === 'string' && isField(key)) return read(key);
-      return declarations.has(key) || ['translation', 'scale', 'scalerotatecenter', 'clippingrect'].includes(key)
+      return field || ['translation', 'scale', 'scalerotatecenter', 'clippingrect'].includes(key)
         ? read(key)
         : nodeHandle(obj[key]);
     },
