@@ -14,6 +14,7 @@ import { checkPresentation } from './presentation.mjs';
 import { checkTargets } from './targets.mjs';
 import { checkEntries } from './entry.mjs';
 import { checkChoices } from './choices.mjs';
+import { checkScreen } from './screen.mjs';
 import { checkFocus } from './focus.mjs';
 import { checkTasks } from './tasks.mjs';
 import { checkValues } from './values.mjs';
@@ -164,6 +165,7 @@ try {
   await checkDiagnostics(browser, dir, check);
   await checkLibraries(sceneCheck, check);
   await checkTasks(check, sceneCheck);
+  await checkScreen(check);
   await checkFocus(sceneCheck);
   await checkChoices(sceneCheck);
   await checkValues(sceneCheck, check);
@@ -666,6 +668,9 @@ end sub`,
   await check('module.js', 'export function main(args,canvas){canvas.title=args.id}', async page => {
     assert.equal(await page.locator('canvas').getAttribute('title'), 'Edge');
     assert.equal(await page.locator('#brs-error').count(), 0);
+    await page.goto(new URL('/?id=Restart', page.url()).href);
+    assert.equal(await page.locator('canvas').getAttribute('title'), 'Restart');
+    assert.equal(await page.locator('body > div').count(), 0);
   });
   await check(
     'bytes.brs',

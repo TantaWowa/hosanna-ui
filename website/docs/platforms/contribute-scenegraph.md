@@ -704,10 +704,36 @@ returned. Check both cases in `test/brs-preview/focus.mjs`.
   first list reports item 0.
 
 Deliver the queued event directly, without refocusing the list.
-Keep this timing exception in the binding. The Ultra initializes the
-scene during `show()` and applies earlier writes after initialization.
-The preview still initializes during `CreateScene()`. Revisit this
-exception when the binding handles scene startup in device order.
+A second `show()` must leave the focus notification count unchanged.
+The empty-list case must publish no item at all.
+
+### Check scene startup
+
+After bootstrapping Tools, run `node test/brs-preview/run.mjs` in the
+repository root. The [screen binding](./scenegraph-coverage.md#scene-startup)
+owns startup for direct BrightScript. Keep ordinary node construction
+synchronous. Run `node test/brs-preview/conformance/ownership.mjs` with
+the rigs set up to check the shared JavaScript and BrightScript list
+behavior separately.
+
+- `screen.mjs` tests immediate and delayed display with a controlled clock.
+  Check for child and scene initialization between the markers around
+  `show()`. Queue writes, port registration and removal before that call.
+  Check the copied values, node identities and delivered messages. Close
+  a second screen before showing it and confirm only the fresh scene starts.
+- `diagnostics.mjs` checks the source location of a rejected early read.
+  For a failure inside an initializer, the caller in Main should be the
+  original `show()` statement.
+- `focus.mjs` checks the order of the two list cases above. Recheck the
+  [three unmodified list samples](#measure-labellist-text) at all five stops.
+
+For a device comparison, use a leased Ultra with the same HD ZIP and a
+1080p display. Record each case separately. Count a trace as matching only
+if the ordered output agrees from start to finish, including duplicates.
+Run both with no pause and with a 400 ms pause between creating and showing
+the scene. In the early read case, bound the capture externally and record
+the last marker and active app. Keep incomplete traces out of match counts.
+Compare visible rows and focus independently of the console.
 
 ### Check a zooming row or program guide
 
