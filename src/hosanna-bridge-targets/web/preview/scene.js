@@ -206,7 +206,7 @@ export function sceneGraph(
   const components = aa(definitions);
   const host = { __hs_design_width: resolution.width, __hs_design_height: resolution.height };
   globalThis.GetGlobalAA = () => host;
-  let global;
+  let global, activeScene;
   const nodes = new WeakMap();
   const focus = focusChain();
   let activeCall, background, modal, pendingListFocus;
@@ -262,9 +262,13 @@ export function sceneGraph(
     if (current) current.top.wasclosed = true;
   }
 
-  function createNode(name, ...args) {
+  // XML and createChild initialize ordinary components before insertion.
+  // Cells supplied by a renderer already belong to their collection.
+  const childOptions = { initBeforeAttach: true };
+  function createNode(name, attributes, parent) {
     const local = activeCall?.namespace && activeCall.namespace + ':' + name;
-    return node(local && Object.hasOwn(components, local.toLowerCase()) ? local : name, ...args);
+    const type = local && Object.hasOwn(components, local.toLowerCase()) ? local : name;
+    return node(type, attributes, parent, [], childOptions);
   }
 
   function systemFont(size, bold = false) {
@@ -274,7 +278,7 @@ export function sceneGraph(
     return view;
   }
 
-  function node(name, attributes = {}, parent, children = [], { clone, defer = false } = {}) {
+  function node(name, attributes = {}, parent, children = [], { clone, defer, initBeforeAttach } = {}) {
     const type = name.toLowerCase();
     const scope = aa({ global });
     const bindSpace = (receiver, job) =>
@@ -289,7 +293,7 @@ export function sceneGraph(
     if (!view && !component && loaders.isLibraryName(type)) return;
     if (!view)
       throw Error('Unsupported SceneGraph node ' + (component ? component.base + ' extended by ' : '') + name);
-    if (attributes.id) view.id = attributes.id;
+    const pending = initBeforeAttach && component && parent;
     if (view instanceof PreviewSimpleLabel || view instanceof WebSGPackageFont) view.lookup = font;
     const nativeLabel = view instanceof WebSGMeasuredLabel || view instanceof PreviewScrollingLabel;
     // The JS bridge's system font sizes are in FHD units.
@@ -310,7 +314,7 @@ export function sceneGraph(
       }
     }
     view.mount();
-    if (parent) parent.view.appendChild(view);
+    if (parent && !pending) parent.view.appendChild(view);
     else if (isScene) stage.appendChild(view.div);
     function create(key, ...args) {
       const fn = component?.functions[key?.toLowerCase()];
@@ -339,12 +343,14 @@ export function sceneGraph(
     observers.observers = aa();
     const isList = view instanceof WebSGZoomRowList || view instanceof WebSGCollection || view instanceof WebSGTimeGrid;
     const labelList = view instanceof WebSGLabelList;
-    const state = { view, parent, call, observers, base, isScene, isList, initialFocus: component?.initialFocus };
+    const state = { view, call, observers, base, isScene, isList, initialFocus: component?.initialFocus };
+    if (!pending) state.parent = parent;
     state.internal = clone?.source.internal;
     const target = aa({
       [ro]: 'roSGNode',
       ...nodeType(components, type),
       ...nodeChildren(state, nodes, createNode, focus),
+      getscene: () => (isScene ? top : activeScene),
       ...nodeObservers(state, () => activeCall, lifetime),
       change: undefined,
       issamenode: other => nodes.get(other) === state,
@@ -796,7 +802,7 @@ export function sceneGraph(
       if (!clone) {
         const own = component?.children ?? [];
         for (const [index, child] of [...own, ...children].entries()) {
-          const item = node(child.type, child.attributes, state, child.children);
+          const item = node(child.type, child.attributes, state, child.children, childOptions);
           if (item && index < own.length) nodes.get(item).internal = true;
           if (child.attributes.role) top[child.attributes.role.toLowerCase()] = item;
         }
@@ -811,6 +817,9 @@ export function sceneGraph(
       } finally {
         state.initializing = false;
       }
+      // The first XML onChange sees its parent and preceding attributes,
+      // but the parent still enumerates only previously completed siblings.
+      if (pending) state.parent = parent;
       for (const [key, value] of Object.entries(attributes)) {
         const kind = Array.isArray(top[key]) ? 'array' : typeof top[key];
         const source =
@@ -818,6 +827,10 @@ export function sceneGraph(
             ? value.replace(/0x[0-9a-f]{8}/gi, hex => String(Number(hex)))
             : value;
         top[key] = key === 'color' || component?.fields.get(key)?.alias ? source : parse(source, kind);
+      }
+      if (pending) {
+        parent.view.appendChild(view);
+        focus.mounted(state);
       }
       view.render();
       if (view instanceof WebSGPanel) parent?.addPanel?.(state);
@@ -903,6 +916,7 @@ export function sceneGraph(
     function close() {
       if (lifetime.closed) return;
       lifetime.close();
+      activeScene = undefined;
       if (scene) nodes.get(scene).beforeShow = undefined;
       held.clear();
       window.removeEventListener('blur', releaseKeys);
@@ -934,6 +948,7 @@ export function sceneGraph(
           if (!startup) return;
           // init() reads XML defaults and can register observers before
           // Main's queued writes and subscriptions replay in call order.
+          activeScene = scene;
           state.beforeShow = undefined;
           for (const run of startup) run();
         }

@@ -205,7 +205,7 @@ async function exercise(browser, server, js) {
         ]);
       }
       await page.waitForFunction(
-        title => document.querySelector('[data-focused=true]')?.textContent === title,
+        title => document.querySelector('#menu [data-focused=true]')?.textContent === title,
         titles[index]
       );
       const rgb = await decodeStill(await page.screenshot(), view.width, view.height);

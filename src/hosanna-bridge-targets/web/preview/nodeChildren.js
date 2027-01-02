@@ -120,9 +120,6 @@ export function nodeChildren(state, nodes, create, focus) {
     getchildren: (n, index = 0) => view.getChildren(n, index).map(item => nodes.get(item)?.top),
     getparent: () => state.parent?.top,
     reparent: parent => nodes.get(parent)?.top.appendchild(state.top) ?? false,
-    getscene() {
-      for (let owner = state; owner; owner = owner.parent) if (owner.isScene) return owner.top;
-    },
     createchild: type => createChildren(1, type)[0],
     createchildren: createChildren,
     appendchild: item => place([item]),
