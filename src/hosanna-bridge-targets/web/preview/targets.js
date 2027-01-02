@@ -20,6 +20,8 @@ export function bindTarget(state, node, nodes, dispose, cleanup) {
     return;
   }
 
+  // Publish focusedChild before entering the target and announcing itemFocused.
+  state.focusAfterChild = true;
   cleanup.set(view, () => view.unmount());
   bind(['defaultTargetSetFocusIndex', 'duration', 'showTargetRects', 'easeFunction', 'advancing', 'reversing']);
   for (const field of ['currFocusItemIndex', 'currTargetSet', 'itemFocused', 'itemUnfocused', 'itemSelected']) {

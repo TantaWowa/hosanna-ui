@@ -520,6 +520,48 @@ other three cases used offline replacement data in both simulators.
   supports the file-backed regions and animations used here, with a subset
   of the BrightScript library helpers.
 
+### Selection while a target is moving
+
+Press **OK** while a `TargetList` moves. On the Ultra, `itemSelected` was
+the integer part of the live, wrapped `currFocusItemIndex`. Moving back
+from 4, we saw a position of 3.61906 and a selection of 3 while
+`itemFocused` was still 4. A second OK on the same item fires another
+selection callback. Holding a direction starts the next step before the
+previous step's focus callback. Releasing the key lets that step finish.
+
+We compared the [original samples](#try-the-samples) in Edge 159.0.4402.72
+with an Ultra 4850X on OS 16.0.4. Both used HD scenes on an FHD display.
+After nine horizontal taps, press Down, Up, hold Down for 1.2 seconds,
+hold Right for 1.2 seconds, then press Left and OK 135 ms apart.
+
+| Sample | Ultra | Hosanna `5821273854` | brs-engine `18710427` |
+| --- | --- | --- | --- |
+| TwoRowFixedFocus | Reports 0, lower row lands on 3 | Same values and all 31 callbacks in order | Reports 0, lower row stays at 0, 23 callbacks |
+| FloatingFocusWrap | Selects 4, lands on 4 | Same values and all 28 callbacks in order | Selects 2, 34 callbacks |
+
+TwoRowFixedFocus reads the upper list in **both** rows' observers. Its
+reported 0 is the upper list's initial selection. To check the active
+row, we also observed each list separately. Across 24 presses with
+50–420 ms delays, Hosanna matched 24 selections, up from 15 at `b5bfbf9`,
+and retained all 24 callback sequences. The pinned simulator matched
+15 selections and six sequences. To repeat the checks, start each row
+below on item 0 of a five-item list. Press OK after each direction,
+then let the move finish before the next key. Only the last row wraps.
+
+| Directions | Delay to OK in ms | Selections on Roku and Hosanna |
+| --- | --- | --- |
+| Right and Left, four times | 50, 50, 135, 135, 215, 215, 420, 420 | 0, 0, 0, 0, 0, 0, 1, 0 |
+| Four Rights, four Lefts | 420, 55, 135, 215, 55, 135, 215, 420 | 1, 1, 2, 3, 3, 2, 1, 0 |
+| Left and Right, four times | 80, 80, 135, 135, 230, 230, 420, 420 | 4, 4, 4, 4, 4, 4, 4, 0 |
+
+The final blue highlights matched the Ultra to within a pixel on each
+edge. The heading crops still differed on 8.36% and 6.81% of pixels,
+respectively, above the strict 2% threshold. Motion also varied. Just
+before OK, the lower row's item 3 reported a `focusPercent` of 0.349 on
+Roku and 0.475 in this Edge run. The 15 fps HDMI recording cannot resolve
+every intermediate frame. These checks leave the full sample scorecard
+unchanged.
+
 ### MaskGroup motion
 
 Run the original HD `control/MaskGroup` from the [Roku samples](#try-the-samples)
@@ -1354,8 +1396,8 @@ memory, media playback and services on Roku. No row promises complete API covera
 | StdDlgSideCardArea | Missing | No ZIP binding. |
 | StdDlgTextItem | Missing | No ZIP binding. |
 | StdDlgTitleArea | Missing | No ZIP binding. |
-| TargetGroup | Partial | Interpolated movement and wrap navigation with XML target sets. |
-| TargetList | Partial | Remote direction keys, focused and unfocused sets and item callbacks. More complex layouts need checks. |
+| TargetGroup | Partial | Interpolated movement, wrap navigation and [selection during motion](#selection-while-a-target-is-moving) with XML target sets. |
+| TargetList | Partial | Direction holds, focus changes and [live item selection](#selection-while-a-target-is-moving). More complex layouts need checks. |
 | TargetSet | Tested | Shared rectangle arrays, focus index and live layout updates. |
 | Task | Partial | Cooperative waits, render callbacks, port delivery and restart. No independent worker thread. |
 | TextEditBox | Partial | Passive hint, text, cursor and secure display. No voice input. |

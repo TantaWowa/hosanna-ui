@@ -47,7 +47,7 @@ export function focusChain() {
     const after = next?.delegate ?? next;
     if (before !== after) {
       before?.view.setFocus(false);
-      after?.view.setFocus(true);
+      if (!after?.focusAfterChild) after?.view.setFocus(true);
     }
   }
 
@@ -66,6 +66,7 @@ export function focusChain() {
         if (seen.has(state) || state.disposed) continue;
         seen.add(state);
         state.observers.notifyChange('focusedchild', state.link?.top);
+        if (state.focusAfterChild && state === current) state.view.setFocus(true);
         if (state.link) state.focusChanged?.(state.link);
       }
     } finally {

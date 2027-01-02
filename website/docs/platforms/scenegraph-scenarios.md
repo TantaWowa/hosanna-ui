@@ -57,8 +57,10 @@ node that appears only in the constructor table.
 
 For the wrap callbacks we checked the first seven inputs of a second
 Ultra recording of the same ZIP. Down and Up produced no change in focus.
-The first launch callback is scored separately. The dialog and list rows
-describe visible responses. We did not record their internal callback order.
+The first launch callback is scored separately. A [later target replay](./scenegraph-coverage.md#selection-while-a-target-is-moving)
+matched that callback in Hosanna and checked OK during a reversal.
+The dialog and list rows describe visible responses. We did not record
+their internal callback order.
 The Task check compares progress only. Startup times and screenshot delays
 make the absolute numbers differ.
 
