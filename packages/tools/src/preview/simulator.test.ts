@@ -162,3 +162,40 @@ it('aborts outstanding work on disconnect and shutdown, and excludes simultaneou
     await stopped;
   } finally { close(); }
 });
+
+it('serves isolated HST session presets and local fixtures under /__hosanna-preview/__hst when configured', async () => {
+  const fixturesPath = join(cwd, 'local-fixtures.json');
+  writeFileSync(
+    fixturesPath,
+    JSON.stringify([{ url: 'https://service.invalid/ping', response: { status: 200, json: { ok: true } } }])
+  );
+  const host = createSimulator(cwd, project, async () => snapshot('one'), {
+    fixtures: fixturesPath,
+    preset: 'express-hd',
+    sessionId: 'sim-session-1',
+  });
+  const server = createServer((req, res) => host.handle(req, res, () => res.writeHead(404).end()));
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address() as { port: number };
+  const origin = 'http://127.0.0.1:' + port;
+  const headers = { origin, 'x-hst-session': 'sim-session-1', 'content-type': 'application/json' };
+  try {
+    const info = await (await fetch(`${origin}/__hosanna-preview/__hst/session`, { headers })).json();
+    expect(info.sessionId).toBe('sim-session-1');
+    expect(info.device.model).toBe('3960X');
+    const svc = await (
+      await fetch(`${origin}/__hosanna-preview/__hst/service/request`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ method: 'GET', url: 'https://service.invalid/ping' }),
+      })
+    ).json();
+    expect(svc).toMatchObject({ ok: true, status: 200, body: '{"ok":true}' });
+    expect((await fetch(`${origin}/__hosanna-preview/__hst/session`, { headers: { origin, 'x-hst-session': 'wrong' } })).status).toBe(403);
+  } finally {
+    host.close();
+    server.close();
+    server.closeAllConnections();
+  }
+});

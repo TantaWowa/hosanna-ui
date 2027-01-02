@@ -30,6 +30,7 @@ import { checkLibraries } from './libraries.mjs';
 import { checkGrids } from './grids.mjs';
 import { checkBreakpoints } from './breakpoints.mjs';
 import { checkStaged } from './staged.mjs';
+import { checkFixturesAndPresets } from './fixtures-and-presets.mjs';
 import { checkSplash } from './splash.mjs';
 import { checkSourceMaps } from './source-maps.mjs';
 
@@ -171,6 +172,7 @@ function sceneCheck(
 try {
   await checkSplash(check);
   await checkStaged(browser, dir);
+  await checkFixturesAndPresets(browser, dir);
   await checkBreakpoints(check);
   await checkSourceMaps(check);
   await checkDiagnostics(browser, dir, check);

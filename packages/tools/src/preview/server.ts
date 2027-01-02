@@ -14,6 +14,7 @@ import { PreviewCompiler } from './compiler';
 import { PreviewSourceMap } from './source-map';
 import { respondToPreview } from './http';
 import { PreviewInputError, readStagedChannel, resolvePreviewInput } from './input';
+import { hasPreviewSessionOptions, PreviewSession, type PreviewSessionOptions } from './session';
 
 function errorPanel(id: string) {
   return `<style>
@@ -86,7 +87,8 @@ export async function previewFiles(
   debug = false,
   launch: Record<string, string> = {},
   timing: PreviewTiming = 'fast',
-  simulator = false
+  simulator = false,
+  sessionOptions?: PreviewSessionOptions
 ) {
   const query = new URLSearchParams(launch).toString();
   // Keep spaces unambiguous in both the ECP launch and browser URL.
@@ -155,11 +157,37 @@ export async function previewFiles(
         }
       )
     : undefined;
+  const session = hasPreviewSessionOptions(sessionOptions)
+    ? new PreviewSession({
+        ...sessionOptions,
+        resources: !js ? (sessionOptions?.resources ?? responses) : undefined,
+      })
+    : undefined;
+  // A tab left open across a restart must not use a newer build's map.
+  const previewId = js && !session ? undefined : randomUUID();
+  const bridgeModule = join(__dirname, 'client-bridge');
+  const bridgeConfig = session
+    ? JSON.stringify({
+        sessionId: session.sessionId,
+        previewId,
+        basePath: simulator ? '.' : '',
+        reuseSession: session.reuseEnabled,
+      })
+    : undefined;
   const entry = js
-    ? `import * as app from ${JSON.stringify(input)};
+    ? session
+      ? `import {installJsSessionBridge} from ${JSON.stringify(bridgeModule)};
+   import * as app from ${JSON.stringify(input)};
+   const _hstSession = await installJsSessionBridge(${bridgeConfig});
+   const exports={...app}; const main=exports.main??exports.default;
+   if(typeof main==="function") await main(Object.fromEntries(new URLSearchParams(location.search)),document.querySelector("canvas"),_hstSession);`
+      : `import * as app from ${JSON.stringify(input)};
    const exports={...app}; const main=exports.main??exports.default;
    if(typeof main==="function") await main(Object.fromEntries(new URLSearchParams(location.search)),document.querySelector("canvas"));`
     : `import {start} from "@hs-src/hosanna-bridge-targets/web/preview/start.js";
+   ${session ? `import {createPreviewSessionClient,installBrsSessionBridge} from ${JSON.stringify(bridgeModule)};` : ''}
+   ${session ? 'import {aa,nativeList,ro} from "@hs-src/hosanna-bridge-targets/web/preview/values.js";' : ''}
+   ${session ? 'import {portBinding} from "@hs-src/hosanna-bridge-targets/web/preview/draw.js";' : ''}
    ${channelCode ? 'import {inspectionView,prepareCall} from "@hs-src/hosanna-bridge-targets/web/preview/values.js";' : ''}
    ${channelCode ? 'import {watch} from "@hs-src/hosanna-bridge-targets/web/preview/watch.js";' : ''}
    ${channelCode ? 'import {registerSpace} from "@hs-src/hosanna-bridge-targets/web/preview/scopes.js";' : ''}
@@ -167,7 +195,15 @@ export async function previewFiles(
    ${channelCode ? '' : compiler.code}
    ${simulator ? 'import {mountSimulator} from "@hs-src/hosanna-bridge-targets/web/lib/device-preview/WebDevelopmentPreviewController";' : ''}
    const report = installDiagnostics();
-   start(${channelCode ? '_channel(inspectionView(),prepareCall,watch,registerSpace)' : app}${simulator ? ',mountSimulator' : ''}).catch(report);`;
+   ${
+     session
+       ? `const _hstClient = await createPreviewSessionClient(${bridgeConfig});
+   const _rawApp = ${channelCode ? '_channel(inspectionView(),prepareCall,watch,registerSpace)' : app};
+   const _origBind = _rawApp.bind;
+   const _wrappedApp = { ..._rawApp, bind(R) { installBrsSessionBridge(R, _hstClient, { aa, nativeList, ro, portBinding }); return _origBind(R); } };
+   start(_wrappedApp${simulator ? ',mountSimulator' : ''}).catch(report);`
+       : `start(${channelCode ? '_channel(inspectionView(),prepareCall,watch,registerSpace)' : app}${simulator ? ',mountSimulator' : ''}).catch(report);`
+   }`;
   const inlineMap = channelCode ? undefined : sourceMap;
   const bundle = await build({
     absWorkingDir: src ?? process.cwd(),
@@ -189,8 +225,6 @@ export async function previewFiles(
   });
   const code = bundle.outputFiles.find(file => file.path.endsWith('.js'))!;
   const css = bundle.outputFiles.find(file => file.path.endsWith('.css'));
-  // A tab left open across a restart must not use a newer build's map.
-  const previewId = js ? undefined : randomUUID();
   const map = channelCode?.map ?? bundle.outputFiles.find(file => file.path.endsWith('app.js.map'))?.text;
   const localMap =
     sourceMap && map ? await sourceMap.bundle(map, files, staged?.workspace, project?.maps) : undefined;
@@ -245,6 +279,7 @@ ${css ? `<link rel="stylesheet" href="${simulator ? '.' : ''}/app.css">` : ''}
     previewId,
     scopes: sourceMap?.scopes,
     routes,
+    session,
   };
 }
 
@@ -253,9 +288,10 @@ export async function servePreview(
   port: number,
   resources?: string,
   debug = false,
-  timing: PreviewTiming = 'fast'
+  timing: PreviewTiming = 'fast',
+  sessionOptions?: PreviewSessionOptions
 ) {
-  return listenPreview(await previewFiles(input, resources, debug, {}, timing), port);
+  return listenPreview(await previewFiles(input, resources, debug, {}, timing, false, sessionOptions), port);
 }
 
 export async function listenPreview(preview: Awaited<ReturnType<typeof previewFiles>>, port: number) {
@@ -276,6 +312,11 @@ export async function listenPreview(preview: Awaited<ReturnType<typeof previewFi
     if (preview.channel) {
       console.log('Channel ZIP SHA-256: ' + preview.channel.sha256);
       console.log('Launch timing: ' + preview.timing);
+    }
+    if (preview.session) {
+      console.log(
+        `Preview session: ${preview.session.sessionId} (preset: ${preview.session.presetName}, reused: ${preview.session.reused ? 'yes' : 'no'})`
+      );
     }
     console.log(
       `Hosanna preview http://127.0.0.1:${address.port}/ (${preview.scripts} BRS files, ${preview.functions} functions)`

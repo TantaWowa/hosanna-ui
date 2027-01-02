@@ -5,6 +5,13 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, join } from 'node:path';
 import { readSimulatorConfig } from './simulator-config';
 import { respondToPreview, type PreviewResponse } from './http';
+import {
+  handlePreviewSessionHttp,
+  hasPreviewSessionOptions,
+  PreviewSession,
+  previewSessionOptionsFromEnv,
+  type PreviewSessionOptions,
+} from './session';
 
 const path = '/__hosanna-preview';
 const loopback = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
@@ -51,8 +58,17 @@ function buildSnapshot(cwd: string, project: string, signal: AbortSignal) {
   }).finally(() => rmSync(dir, { recursive: true, force: true }));
 }
 
-export function createSimulator(cwd: string, project: string, build: Build = buildSnapshot) {
-  const session = randomUUID();
+export function createSimulator(
+  cwd: string,
+  project: string,
+  build: Build = buildSnapshot,
+  sessionOptions?: PreviewSessionOptions
+) {
+  const effectiveSessionOptions = hasPreviewSessionOptions(sessionOptions)
+    ? sessionOptions
+    : previewSessionOptionsFromEnv();
+  const previewSession = effectiveSessionOptions ? new PreviewSession(effectiveSessionOptions) : undefined;
+  const session = previewSession?.sessionId ?? randomUUID();
   let pending: AbortController | undefined;
   let snapshot: PreviewResponse | undefined;
   let closed = false;
@@ -79,6 +95,10 @@ export function createSimulator(cwd: string, project: string, build: Build = bui
         return;
       }
       res.setHeader('Cache-Control', 'no-store');
+      const subPath = req.url.slice(path.length);
+      if (previewSession && (subPath === '/__hst' || subPath.startsWith('/__hst/'))) {
+        return handlePreviewSessionHttp(req, res, previewSession, undefined, subPath);
+      }
       if (req.url === path + '/build') {
         if (req.method !== 'POST' || req.headers.origin !== origin || req.headers['x-hst-session'] !== session ||
             req.headers['transfer-encoding'] || Number(req.headers['content-length'] ?? '0') !== 0) {

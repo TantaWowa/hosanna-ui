@@ -391,13 +391,31 @@ yargs(hideBin(process.argv))
         describe: 'Use native to honor the channel manifest splash minimum. Standalone scripts always start immediately.'
       })
       .option('resources', { type: 'string', describe: 'Offline response ZIP with http/host/path or https/host/path entries' })
+      .option('fixtures', { type: 'string', describe: 'Local service fixtures JSON file (explicit fixtures, redacted recordings, opt-in loopback dev endpoints)' })
+      .option('recordings', { type: 'array', string: true, describe: 'Redacted HTTP recording JSON file(s) to replay offline' })
+      .option('dev-endpoint', { type: 'array', string: true, describe: 'Opt-in loopback development endpoint URL prefix (127.0.0.1, localhost, or ::1 only; credentials stripped)' })
+      .option('preset', { type: 'string', describe: 'Built-in device preset (ultra, streaming-stick, express-hd, sd-tv) or JSON preset file (path or path#name)' })
+      .option('session', { type: 'string', describe: 'Explicit preview session ID for isolation or reuse' })
+      .option('reuse-session', { type: 'boolean', default: false, describe: 'Explicitly reuse persisted session state for --session in --state-dir' })
+      .option('state-dir', { type: 'string', describe: 'Isolated directory for explicit --reuse-session state persistence' })
+      .option('reset-session', { type: 'boolean', default: false, describe: 'Reset persisted session state for --session before starting' })
       .option('port', { type: 'number', default: 0, describe: 'Loopback port (0 selects a free port)' }),
     async args => {
       const { servePreview } = await import('./preview/server.js');
       const { PreviewCompileError } = await import('./preview/diagnostics.js');
       const { PreviewInputError } = await import('./preview/input.js');
+      const sessionOptions = {
+        fixtures: args.fixtures,
+        recordings: args.recordings as string[] | undefined,
+        devEndpoints: args['dev-endpoint'] as string[] | undefined,
+        preset: args.preset,
+        sessionId: args.session,
+        reuseSession: args['reuse-session'],
+        stateDir: args['state-dir'],
+        resetSession: args['reset-session'],
+      };
       try {
-        await servePreview(args.input, args.port, args.resources, args.debug, args.timing);
+        await servePreview(args.input, args.port, args.resources, args.debug, args.timing, sessionOptions);
       } catch (error) {
         if (args.verbose || !(error instanceof PreviewCompileError || error instanceof PreviewInputError)) throw error;
         console.error(error.message);
