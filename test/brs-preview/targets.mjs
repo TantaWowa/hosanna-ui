@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { strToU8 } from 'fflate';
+import { rectangleColor } from './rectangle-color.mjs';
 
 export async function checkTargets(sceneCheck) {
   // Roku Ultra 4850X, OS 16.0.4. Invalid means a retained slot for nodes,
@@ -189,7 +190,6 @@ export async function checkTargets(sceneCheck) {
      end function`,
     async (page, logs) => {
       const cell = (row, title) => page.locator('#' + row + ' [id=tile]').filter({ hasText: title });
-      const color = el => el.evaluate(node => getComputedStyle(node).backgroundColor);
       const at = (row, title) => cell(row, title).boundingBox();
       const progress = () => page.locator('#progress').textContent();
       const key = async (name, time = 240) => {
@@ -198,9 +198,12 @@ export async function checkTargets(sceneCheck) {
       };
       const focused = { x: 90, y: 0, width: 120, height: 120 };
       assert.deepEqual(await at('first', 'Alpha'), focused);
-      assert.equal(await color(cell('first', 'Alpha')), 'rgb(255, 0, 0)');
+      assert.equal(await rectangleColor(cell('first', 'Alpha')), 'rgb(255, 0, 0)');
       assert.ok(logs.some(line => line.includes('roSGNode')));
-      assert.deepEqual(logs.filter(line => /^(first linked|arrived)/.test(line)), ['first linked', 'arrived 0']);
+      assert.deepEqual(
+        logs.filter(line => /^(first linked|arrived)/.test(line)),
+        ['first linked', 'arrived 0']
+      );
       const second = () => logs.filter(line => /^(leave|focus|pick) /.test(line));
       await key('ArrowDown', 350);
       await key('Enter');
@@ -233,7 +236,7 @@ export async function checkTargets(sceneCheck) {
       assert.ok(midway > 0.3 && midway < 0.7);
       const moving = await at('first', 'Beta');
       assert.ok(moving.x > 90 && moving.x < 250 && moving.width > 50 && moving.width < 120);
-      assert.match(await color(cell('first', 'Beta')), /^rgb\(1\d\d, 0, 0\)$/);
+      assert.match(await rectangleColor(cell('first', 'Beta')), /^rgb\(1\d\d, 0, 0\)$/);
       await key('ArrowLeft');
       assert.deepEqual(await at('first', 'Alpha'), focused);
       await key('ArrowRight');

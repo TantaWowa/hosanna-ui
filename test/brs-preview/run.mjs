@@ -12,6 +12,7 @@ import { checkPackageAssets } from './package-assets.mjs';
 import { checkSprites } from './sprites.mjs';
 import { checkPresentation } from './presentation.mjs';
 import { checkTargets } from './targets.mjs';
+import { rectangleColor } from './rectangle-color.mjs';
 import { checkEntries } from './entry.mjs';
 import { checkChoices } from './choices.mjs';
 import { checkScreen } from './screen.mjs';
@@ -560,7 +561,7 @@ try {
     end sub`,
     async (page, logs) => {
       await page.locator('#shape').waitFor();
-      const color = () => page.locator('#shape').evaluate(el => getComputedStyle(el).backgroundColor);
+      const color = () => rectangleColor(page.locator('#shape'));
       await page.clock.runFor(96);
       // Translation runs alongside both color tracks.
       assert.match(await color(), /^rgb\(2\d\d, 0, 0\)$/);
