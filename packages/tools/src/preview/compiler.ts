@@ -785,6 +785,9 @@ function compileFile(
           '<=' +
           end +
           ':' +
+          // A fractional step can convert to zero. Never enter a descending
+          // loop when its counter cannot advance.
+          (n.increment ? step + '<0&&' : '') +
           v +
           '>=' +
           end +

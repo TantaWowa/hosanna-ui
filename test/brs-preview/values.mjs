@@ -79,6 +79,10 @@ const expressions = [
   ['5& / 2', 'LongInteger LongInteger 2'],
   ['5& / 2.0', 'Float Float 2.5'],
   ['5.9 mod 2', 'Float Float 1'],
+  ['sumWithStep(1.5)', 'Integer Integer 6'],
+  ['sumWithStep(0.5)', 'Integer Integer 0'],
+  // Safety control for a converted zero step in a descending loop.
+  ['descendingStep(-0.5)', 'Integer Integer 0'],
   ['-true', 'caught'],
   ['"2" + 1', 'caught'],
   ['2147483647 + 1', 'Double Double 2.14748e+09'],
@@ -151,6 +155,8 @@ export async function checkValues(sceneCheck, check) {
     'function asObject(x as Object)\n return x\nend function',
     'function missingIncrement()\n m.noSuchCounter++\n return m.noSuchCounter\nend function',
     'function invalidIncrement()\n m.noSuchCounter = invalid\n m.noSuchCounter++\n return m.noSuchCounter\nend function',
+    'function sumWithStep(amount)\n total = 0\n for i = 0 to 3 step amount\n total += i\n end for\n return total\nend function',
+    'function descendingStep(amount)\n for i = 3 to 0 step amount\n return -1\n end for\n return 0\nend function',
     'function zero()\n m.calls++\n return 0\nend function',
   ];
   const script = [
