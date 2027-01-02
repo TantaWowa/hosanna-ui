@@ -393,6 +393,15 @@ review bindings stay intact. Read the [calibration protocol](gallery-calibration
 for the version, per-region fields, held-out controls and limitations.
 Only the validated Full HD profile can receive a calibrated pass.
 
+### Add perceptual similarity
+
+Pass `--perceptual` alone or with `--calibrated`. Inspect each target’s
+`perceptual.frames` for the original still hashes, per-region mean and
+lowest-scoring window. A high mean can conceal a missing edge. Keep
+every independent inspection and the original strict result. See the
+[foreground protocol](gallery-perceptual.md) for the thresholds,
+repeatability study, failure cases and rerun commands.
+
 ### Separate encoding and drawing differences
 
 Keep the gallery variables and the `capture_gallery` function from
