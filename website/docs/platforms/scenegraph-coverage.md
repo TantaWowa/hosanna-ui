@@ -626,16 +626,20 @@ The following percentages are changed pixels in each unchanged Roku
 Solid SDK 2.20.0 sample's final foreground crop. Lower is closer to Roku.
 The strict comparison still counts any channel difference above 24.
 
-| Sample | Hosanna `7abfe74` | Hosanna `b6853e7` | brs-engine |
-| --- | ---: | ---: | ---: |
-| Key handler | 98.24% | 6.27% | 98.48% |
-| Baseline | 99.87% | 2.46% | 99.40% |
-| Anchor node | 62.90% | 7.96% | 67.11% |
-| Dynamic component | 18.06% | 6.63% | 18.05% |
-| FlexGrid | 15.75% | 0.37% | 15.85% |
+| Sample | Hosanna `7abfe74` | Background fix `b6853e7` | With vertical alignment `f9556aa` | brs-engine |
+| --- | ---: | ---: | ---: | ---: |
+| Key handler | 98.24% | 6.27% | 6.27% | 98.48% |
+| Baseline | 99.87% | 2.46% | 1.30% | 99.40% |
+| Anchor node | 62.90% | 7.96% | 7.96% | 67.11% |
+| Dynamic component | 18.06% | 6.63% | 6.63% | 18.05% |
+| FlexGrid | 15.75% | 0.37% | 0.37% | 15.85% |
 
-Only FlexGrid met the 2% crop threshold in Hosanna. Text and layout
-differences remain. Among seven original gallery controls, brs-engine
+FlexGrid and Baseline met the 2% crop threshold in the integrated build.
+On Baseline, the first visible title and subtitle pixels moved from rows
+565 and 659 to 475 and 569. The Ultra showed them at 476 and 571.
+We counted the first row of each line with at least three pixels
+whose RGB channels all reached 170.
+Text and layout differences remain. Among seven original gallery controls, brs-engine
 had fewer changed pixels across the final full frame for
 `SimpleBusySpinner` and `boundingRecttest`. These focused checks leave
 the full gallery scorecard unchanged.

@@ -39,11 +39,16 @@ const channel = zipSync({
 
 async function draw(stacks) {
   const { addWebGlobals } = await import('/src/hosanna-bridge-targets/web/sg/sg-global-functions-web.ts');
+  const { setCurrentWebLaunchSearch } = await import('/src/hosanna-bridge-targets/web/lib/web-launch-state.ts');
   addWebGlobals();
+  setCurrentWebLaunchSearch('devicePreview=off');
   SetGlobalAA({ __hs_design_width: 1920, __hs_design_height: 1080 });
+  const scene = CreateObject('roSGNode', 'Scene');
+  scene.mount();
+  scene.backgroundColor = '#502A82FF';
   for (const { x, align, gap } of stacks) {
     const group = CreateObject('roSGNode', 'LayoutGroup');
-    document.body.append(group.div);
+    scene.appendChild(group);
     group.update({ translation: [x, 540], layoutDirection: 'vert', vertAlignment: align, itemSpacings: [gap] });
     for (const [id, height, color] of [['first', 100, '#FF0000FF'], ['second', 80, '#00FF00FF']]) {
       const child = CreateObject('roSGNode', 'Rectangle');
@@ -66,8 +71,10 @@ function check(browser, server, js) {
       assert.deepEqual(await page.locator('#second' + x).boundingBox(), { x, y: bottom, width: 80, height: 80 });
       for (let y = 0; y < view.height; y++) {
         const offset = (y * view.width + x + 40) * 3;
+        // This exact ZIP sets only the color. The Ultra still paints its
+        // default Poster outside the stacks and in the 20 px gap.
         const expected = y >= top && y < top + 100 ? 0xff0000 :
-          y >= bottom && y < bottom + 80 ? 0x00ff00 : 0x502a82;
+          y >= bottom && y < bottom + 80 ? 0x00ff00 : 0x30303f;
         assert.equal(rgb.readUIntBE(offset, 3), expected, `(${x + 40},${y})`);
       }
     }
