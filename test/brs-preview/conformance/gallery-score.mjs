@@ -6,6 +6,7 @@ import { parseArgs } from 'node:util';
 import { catalog, gallery, isBlankFrame, tolerances } from './gallery.mjs';
 import { digest, dimensions, videoMetadata } from './gallery-capture.mjs';
 import { cases, directory, readCapture } from './gallery-replay.mjs';
+import { calibratedFrame, calibration, calibrationGap, validated } from './gallery-calibration.mjs';
 import { compareStill, decodeStill } from './gallery-pixels.mjs';
 import { measureClip, compareMotion } from './gallery-motion.mjs';
 import { externalDirectory } from './probes.mjs';
@@ -222,24 +223,31 @@ function eventAssessment(row, events, lines) {
     : unknown('Confirm applicable callbacks separately');
 }
 
-function assess(row, frames, events, motion, lines) {
-  const checks = checksFor(row, unknown('Needs inspection of the named subject'));
-  const continuous = Boolean(
+function freeRunning(row) {
+  return Boolean(
     row.checks.motion && (!row.checkpoints.some(c => c.type === 'press') || row.id === 'SimpleAnimatedSprite')
   );
+}
+
+function firstMiss(row, frames) {
   // A clock can change a few glyphs in the header. The raw whole-frame
   // count remains in the report. Only automatically fail it when even the
   // entire possible clock box cannot account for the excess. Review the
   // actual clock placement and surrounding artwork separately.
   const clockBudget = row.exclusions.clockDigits ? 140 * 64 : 0;
-  const pixelMiss = frames.findIndex(
+  return frames.findIndex(
     f =>
-      f.regions.some(r => r.over) ||
+      f.regions.some(r => r.over || r.exceeds) ||
       f.whole.changed - clockBudget > f.whole.total * tolerances.maxChangedFractionPerRegion
   );
+}
+
+function assess(row, frames, events, motion, lines) {
+  const checks = checksFor(row, unknown('Needs inspection of the named subject'));
+  const pixelMiss = firstMiss(row, frames);
   // A launch-relative still from a free-running animation is a diagnostic,
   // never a comparison at a matched phase.
-  if (pixelMiss >= 0 && !continuous)
+  if (pixelMiss >= 0 && !freeRunning(row))
     checks.content = failure('Foreground pixel limit exceeded at checkpoint ' + pixelMiss);
   if (frames.every(f => f.ink === 'shape')) {
     const exact = frames.every(f => {
@@ -316,19 +324,37 @@ export function applyReview(row, checks, key, binding, review) {
   return result;
 }
 
-async function measure(row, device, simulator) {
+// This supplemental result can never clear a failed inspection. Keep the
+// image decision separate so a failed validation cannot imply a mismatch.
+export function assessCalibration(row, run, frames, checks) {
+  const summary = summarize(checks);
+  if (summary.visual === 'unsupported')
+    return { pixels: 'unsupported', detail: 'Unsupported preview', ...summary, frames };
+  const gap = calibrationGap(run, frames) ?? (freeRunning(row) ? 'Unmatched animation phase' : undefined);
+  const miss = gap ? -1 : firstMiss(row, frames);
+  const pixels = gap ? 'unmeasured' : miss >= 0 ? 'mismatch' : 'pass';
+  // Unavailable calibration prevents a pass. It cannot mask a confirmed
+  // failure of the visible subject, motion or event sequence.
+  const visual = aggregate([pixels, summary.visual]);
+  const combined = aggregate([visual, summary.behavior]);
+  const detail = gap ?? (miss >= 0 ? 'Capture prediction differs at checkpoint ' + miss : 'Within capture limits');
+  return { pixels, detail, visual, behavior: summary.behavior, combined, frames };
+}
+
+async function measure(row, device, simulator, predictions) {
   const { width, height } = dimensions(device.run.resolution);
   const frames = [];
   let previous;
   for (const [index, frame] of device.run.frames.entries()) {
+    const images = [device, simulator].map(({ run, folder }) => readFileSync(join(folder, run.frames[index].file)));
     const pair = await Promise.all(
-      [device, simulator].map(async ({ run, folder }) => {
-        const image = readFileSync(join(folder, run.frames[index].file));
+      images.map(async image => {
         assert.equal(await isBlankFrame(image), false, 'Blank checkpoint');
         return decodeStill(image, width, height);
       })
     );
     frames.push({ index: frame.index, ...compareStill(row, width, height, ...pair, previous) });
+    if (predictions) predictions.push(await calibratedFrame(frames.at(-1), images, pair, width, height));
     previous = pair;
   }
   const events = compareEvents(device.run, simulator.run);
@@ -340,7 +366,7 @@ function skew(device, simulator) {
   return Math.max(0, ...device.commands.map((key, i) => Math.abs(key.skewMs - simulator.commands[i].skewMs)));
 }
 
-async function scoreCase(root, row, item, head, reviews) {
+async function scoreCase(root, row, item, head, reviews, calibrated) {
   const runs = map(['device', ...simulators], target => load(root, { ...item, target }, head));
   for (const entry of Object.values(runs)) {
     if (!entry.run?.video || !runs.device.run) continue;
@@ -361,6 +387,7 @@ async function scoreCase(root, row, item, head, reviews) {
     const pair = [device, simulator];
     let checks;
     let measurements;
+    const predictions = calibrated ? [] : undefined;
     let binding;
     let maxKeySkewMs;
     let invalid = pair.some(r => r.invalid);
@@ -372,7 +399,7 @@ async function scoreCase(root, row, item, head, reviews) {
       checks = checksFor(row, unknown('Paired key skew exceeds tolerance'));
     } else {
       try {
-        measurements = await measure(row, device, simulator);
+        measurements = await measure(row, device, simulator, predictions);
         checks = assess(
           row,
           measurements.frames,
@@ -397,31 +424,43 @@ async function scoreCase(root, row, item, head, reviews) {
       reviews.delete(key);
     }
     results[target] = { key, binding, maxKeySkewMs, invalid, ...summarize(checks), checks, measurements };
+    if (calibrated)
+      results[target].calibrated = assessCalibration(row, device.run, measurements ? predictions : [], checks);
   }
   return { resolution: item.resolution, sources: map(Object.keys(runs), key => runs[key].source), results };
 }
 
-export function categoryTotals(rows) {
-  const columns = ['visual', 'behavior', 'combined'];
+const summaryColumns = ['visual', 'behavior', 'combined'];
+const calibratedColumns = ['pixels', ...summaryColumns];
+
+export function categoryTotals(rows, metric = 'scores') {
+  const columns = metric === 'calibrated' ? calibratedColumns : summaryColumns;
   return map(simulators, target =>
     map(columns, name => {
       const counts = { pass: 0, mismatch: 0, unsupported: 0, unmeasured: 0, inapplicable: 0 };
-      for (const row of rows) counts[row.scores[target][name]]++;
+      for (const row of rows) counts[row[metric][target][name]]++;
       return counts;
     })
   );
 }
 
-export function combine(cases) {
-  return map(simulators, target =>
-    map(['visual', 'behavior', 'combined'], name => aggregate(cases.map(c => c.results[target][name])))
-  );
+export function combine(cases, metric = 'scores') {
+  const columns = metric === 'calibrated' ? calibratedColumns : summaryColumns;
+  return map(simulators, target => {
+    const entries = cases.map(c => c.results[target]);
+    const values = metric === 'calibrated' ? entries.map(entry => entry.calibrated) : entries;
+    return map(columns, name => aggregate(values.map(value => value[name])));
+  });
 }
 
-export async function scoreGallery(root, head, observations = []) {
+export async function scoreGallery(root, head, observations = [], { calibrated = false } = {}) {
   assert.match(head, /^[0-9a-f]{40}$/, 'Specify the complete simulator commit');
   const reviews = new Map(observations.map(r => [r.key, r]));
   assert.equal(reviews.size, observations.length, 'Duplicate observation');
+  const totals = cases => ({
+    scores: combine(cases),
+    ...(calibrated && { calibrated: combine(cases, 'calibrated') }),
+  });
   const rows = [];
   const controls = [];
   const rejected = [];
@@ -430,11 +469,11 @@ export async function scoreGallery(root, head, observations = []) {
     for (const control of row.mode === 'external' ? [false, true] : [false]) {
       const group = control ? [] : original;
       for (const item of cases([row.id], control)) {
-        const result = await scoreCase(root, row, item, head, reviews);
+        const result = await scoreCase(root, row, item, head, reviews, calibrated);
         group.push(result);
         for (const target of simulators) if (result.results[target].invalid) rejected.push(result.results[target].key);
       }
-      if (control) controls.push({ id: row.id, originalSha: row.sha, cases: group, scores: combine(group) });
+      if (control) controls.push({ id: row.id, originalSha: row.sha, cases: group, ...totals(group) });
     }
     rows.push({
       id: row.id,
@@ -442,7 +481,7 @@ export async function scoreGallery(root, head, observations = []) {
       checks: row.checks,
       keys: row.keys,
       cases: original,
-      scores: combine(original),
+      ...totals(original),
     });
   }
   assert.equal(reviews.size, 0, 'Unknown review case');
@@ -454,15 +493,30 @@ export async function scoreGallery(root, head, observations = []) {
     rows,
     controls,
     controlCounts: categoryTotals(controls),
+    ...(calibrated && {
+      calibration: {
+        ...calibration,
+        validated,
+        counts: categoryTotals(rows, 'calibrated'),
+        controlCounts: categoryTotals(controls, 'calibrated'),
+      },
+    }),
   };
 }
 
 if (import.meta.main) {
   const { values } = parseArgs({
-    options: { out: { type: 'string' }, head: { type: 'string' }, review: { type: 'string' } },
+    options: {
+      out: { type: 'string' },
+      head: { type: 'string' },
+      review: { type: 'string' },
+      calibrated: { type: 'boolean' },
+    },
   });
   const reviews = values.review ? JSON.parse(readFileSync(values.review)) : [];
-  const result = await scoreGallery(externalDirectory(values.out), values.head, reviews);
+  const result = await scoreGallery(externalDirectory(values.out), values.head, reviews, {
+    calibrated: values.calibrated,
+  });
   console.log(JSON.stringify(result, undefined, 2));
   if (result.rejected.length) process.exitCode = 1;
 }

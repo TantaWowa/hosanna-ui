@@ -29,7 +29,7 @@ export function encodeCapture(rgb, width, height) {
 export function tableDigest(jpeg) {
   assert.equal(jpeg.readUInt16BE(0), 0xffd8);
   const tables = [];
-  for (let i = 2; i + 4 <= jpeg.length;) {
+  for (let i = 2; i + 4 <= jpeg.length; ) {
     const marker = jpeg.readUInt16BE(i);
     if (marker === 0xffda && tables.length) return digest(Buffer.concat(tables));
     const length = jpeg.readUInt16BE(i + 2);
@@ -91,4 +91,34 @@ export function measureRegion(device, simulator, predicted, width, rect) {
   const sameFrame = pixelDelta(simulator, predicted, width, rect).changed;
   const tile = worstTile(device, predicted, width, rect);
   return { ...residual, sameFrame, tile, exceeds: residual.over || tile.mean > calibration.maxTileMean };
+}
+
+// Approved strata belong to the version, never to a simulator, sample or
+// input frame. Reproduce these gates with gallery-calibration-check.mjs.
+export const validated = Object.freeze({ hd: false, fhd: true });
+
+export async function calibratedFrame(strict, images, pair, width, height) {
+  const { index } = strict;
+  try {
+    const [device, simulator] = pair;
+    if ((await sharp(images[1]).metadata()).format !== 'png') return { index, gap: 'Expected lossless Edge PNG' };
+    const predicted = await predictCapture(images[0], simulator, width, height);
+    if (!predicted) return { index, gap: 'Unrecognized capture encoding' };
+    const whole = pixelDelta(device, predicted, width, strict.whole.rect);
+    const regions = strict.regions.map(({ rect }) => measureRegion(device, simulator, predicted, width, rect));
+    return { index, whole, regions };
+  } catch {
+    // A malformed table or an unavailable encoder must not invalidate
+    // the original strict measurement, or count as a calibrated pass.
+    return { index, gap: 'Capture prediction unavailable' };
+  }
+}
+
+export function calibrationGap(run, frames) {
+  if (!run || !frames.length || frames.length !== run.checkpoints.length) return 'No complete verified checkpoint pair';
+  if (run.model !== calibration.device || run.os !== calibration.os || run.displayResolution !== calibration.display)
+    return 'Unvalidated device, OS or display';
+  if (!Object.hasOwn(validated, run.resolution) || !validated[run.resolution])
+    return 'Design resolution failed validation';
+  return frames.find(frame => frame.gap)?.gap;
 }

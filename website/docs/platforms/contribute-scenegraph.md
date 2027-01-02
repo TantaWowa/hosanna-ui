@@ -265,6 +265,15 @@ responses, captures and reviews outside Git. Work from the framework root.
      --candidate > "$proof/candidate.json"
    ```
 
+   Add `--calibrated` to the scoring command for an additional
+   [capture-calibrated comparison](./roku-rectangle-capture.md#calibrated-capture-score).
+   It reads the same private replay and preserves the strict review bindings.
+   Inspect `calibration.counts` and each target’s `calibrated.pixels`,
+   `detail` and `frames`. An unvalidated resolution stays unmeasured.
+   The independent checks still apply. See
+   `test/brs-preview/conformance/gallery-calibration.md` for controls and
+   reproduction steps.
+
 5. **Publish only reviewed results.** Compare the candidate with
    `website/src/components/SampleScorecard/measurements.json`. A partial
    rerun belongs under [later measurements](./roku-sample-scorecard.md#later-measurements).
