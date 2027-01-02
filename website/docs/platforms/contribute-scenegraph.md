@@ -989,6 +989,43 @@ For a reproduction from the pinned checkout, use the
 Check all 22 positions and 221 events in order. Parsing the strings back
 into numbers can hide a formatting regression.
 
+### Check offline audio
+
+Run these checks from the repository root with the tools built and the
+rig dependencies installed.
+
+```sh
+node test/brs-preview/conformance/audio.mjs
+npx vitest run src/hosanna-bridge-targets/web/sg/WebSGAudio.test.ts \
+  src/hosanna-bridge-targets/web/sg/WebSGSoundEffect.test.ts \
+  src/hosanna-bridge-targets/web/lib/audio/WebSoundEffectPlayer.test.ts
+```
+
+The Edge check generates one second of quiet PCM noise in memory and
+refuses unmuted playback. It sends the same keys through the rig bridge
+and a compiled channel ZIP. It checks repeated controls, completion,
+resource cleanup and the channel's response to an unavailable URL. The
+JavaScript graph must remain independent of the preview compiler.
+
+To repeat the hardware comparison, reserve an Ultra through Device Deck
+on `ms` and use one unchanged offline package on every target. Keep the
+ZIP, traces and captures outside Git. Leave system volume alone. Before
+playback verify `Audio.mute` is true and every effect has volume zero.
+Return Home and release the lease even if a check fails.
+
+- **Audition** (`fe0cc08c`) used an eight-second MP3 and a 1.25-second
+  WAV of synthetic noise. Set the notification interval to one second.
+  Start idle. Press OK eight times to play both, pause and play the
+  effect twice, resume and stop the effect, stop Audio, replay through
+  completion, request absent files, restore the files and release both.
+  Compare state, control, position, duration, error code and load status
+  in observer order at each checkpoint. HD design ran at 1080p on
+  Ultra 4850X OS 16.0.4. One Edge replay matched all 77 probe lines.
+- **Intervals** (`59152966`) checked default fields, repeated controls,
+  six simultaneous effects and seeking during playback. Compare the
+  sixth result separately. Record position and timing differences
+  [alongside the callback results](./scenegraph-coverage.md#muted-audio-and-soundeffect).
+
 ### Check Timer callbacks
 
 Use the [offline probe setup](#replay-a-probe). For the paired JavaScript

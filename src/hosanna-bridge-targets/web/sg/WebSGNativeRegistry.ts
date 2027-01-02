@@ -7,6 +7,8 @@ import { WebSGStandardModal } from './WebSGStandardModal';
 import { WebSGDialogPart } from './WebSGDialogPart';
 import { WebSGDialog } from './WebSGDialog';
 import { WebSGAnimatedImage } from './WebSGAnimatedImage';
+import { WebSGAudio } from './WebSGAudio';
+import { WebSGSoundEffect } from './WebSGSoundEffect';
 import { WebSGEffect } from './WebSGEffect';
 import { WebSGFloatArrayFieldInterpolator } from './WebSGFloatArrayFieldInterpolator';
 import { WebSGDynamicEntry } from './WebSGDynamicEntry';
@@ -39,6 +41,8 @@ type Owner = WebSgNodeConstructor | { byKind: WebSgNodeConstructor };
 const shared = {
   WebSGNode,
   WebSGAnimatedImage,
+  WebSGAudio,
+  WebSGSoundEffect,
   WebSGEffect,
   WebSGFloatArrayFieldInterpolator,
   WebSGGroup,
