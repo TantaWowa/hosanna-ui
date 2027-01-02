@@ -55,6 +55,19 @@ describe('ColorFieldInterpolator in the JavaScript factory', () => {
     expect(sample(0.125)).toBe('#7fff00ff');
   });
 
+  it('uses single precision for the fraction and keys before finding the local interval', () => {
+    const { node, tile } = track([0x000000ff, 0xff0000ff, 0x00ff00ff], [0, 0.25, 1]);
+    node.fraction = 0;
+    expect(tile.color).toBe('#000000ff');
+    node.fraction = 0.7;
+    expect(tile.color).toBe('#ccff00ff');
+    node.fraction = 0.9;
+    expect(tile.color).toBe('#44ff00ff');
+    node.key = [0, 0.7, 1];
+    node.fraction = 0.7;
+    expect(tile.color).toBe('#ff0000ff');
+  });
+
   it('rebinds to the local target after reparenting', () => {
     const colors = [0xff0000ff, 0x00ffffff];
     const first = track(colors);

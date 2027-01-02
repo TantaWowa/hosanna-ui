@@ -64,8 +64,10 @@ export class WebSGColorFieldInterpolator extends WebSGNode implements ISGNColorF
 
   // Both hosts convert the packed keys once when binding the target.
   static track(keys: number[], values: (number | string)[]) {
-    const sample = fieldTrack(keys, values.map(colorKey), blend);
-    return (fraction: number) => effectColor(sample(fraction));
+    // Both fields hold Roku floats. Rounding only the local progress
+    // loses a channel level at e.g. 0.7 in the interval [0.25, 1].
+    const sample = fieldTrack(keys.map(Math.fround), values.map(colorKey), blend);
+    return (fraction: number) => effectColor(sample(Math.fround(fraction)));
   }
 
   override setParent(parent: ISGNNode, index?: number) {
