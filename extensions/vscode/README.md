@@ -65,6 +65,20 @@ by itself. Existing launch configurations retain priority. If VS Code
 offers multiple BrightScript debuggers, choose **Hosanna UI: Debug in
 Simulator**. Other languages keep their usual debugger.
 
+Select a frame in **Call Stack**. In the **Watch** list, enter
+BrightScript for a paused `.brs` file or inline XML script. Try
+`m.top.id`, `Type(m.top)` or `kEy = "right" and press` in a key handler.
+Names ignore case and `=` compares values. Field access, array indexes,
+`<>`, logical operators and numeric operations use HST's BrightScript
+rules. Watch reads the selected invocation, including a caller or a
+resumed Task. It refreshes when you step or pause after a reload.
+
+Use one read-only expression. A missing field can return `invalid`.
+Syntax errors, invalid operations, updates, waits and calls to your own
+functions show an error. Step over a call to inspect its result.
+Keep the extension and Hosanna Tools versions in sync. The Debug Console
+and regular JavaScript debug sessions still use JavaScript.
+
 To pick a different target, use **Hosanna UI: Debug in Simulator** from
 the Command Palette or right-click a file, folder or ZIP in Explorer.
 When a folder also has a build configuration, right-click the staged
@@ -136,7 +150,8 @@ configuration still wins in a separate workspace. It rejects launches in
 restricted mode and checks cancellation, session reuse, workspace isolation,
 failed builds, restart and shutdown. It steps from the preceding line into
 a call with arguments across two files and checks watch values, Task and
-observer callbacks, edits and a rebuilt ZIP.
+observer callbacks, edits and a rebuilt ZIP. It also checks BrightScript
+Watch errors and runs an independent JavaScript Watch control.
 It verifies that clearing breakpoints lets the UI update and that stopping
 the session removes its read-only copies and breakpoints.
 
