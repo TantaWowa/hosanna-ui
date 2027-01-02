@@ -1,7 +1,6 @@
 import { sgField } from '@hs-src/hosanna-bridge-lib/decorators';
 import { IEvent } from '@hs-src/hosanna-bridge-core/brs-api';
 import { ISGNStandardDialog } from '../../common/sg-api';
-import { effectColor } from './posterEffectStyles';
 import { WebSGPaletteBinding, type WebSGRSGPalette } from './WebSGRSGPalette';
 import type { WebSGSceneSurface } from './WebSGSceneSurface';
 import { WebSGGroup } from './WebSGGroup';
@@ -40,20 +39,6 @@ export class WebSGStandardDialog extends WebSGGroup implements ISGNStandardDialo
   }
 
   protected refreshPalette(): void {}
-
-  protected paintMessagePalette(
-    panel: HTMLElement,
-    text: (HTMLElement | null)[],
-    scene?: WebSGSceneSurface,
-  ) {
-    const palette = this.resolvePalette(scene);
-    const fill = palette?.color('DialogBackgroundColor');
-    const foreground = palette?.color('DialogTextColor');
-    panel.style.backgroundColor = fill === undefined ? '' : effectColor(fill);
-    for (const item of text) {
-      if (item) item.style.color = foreground === undefined ? '' : effectColor(foreground);
-    }
-  }
 
   override unmount(): void {
     this.paletteBinding.dispose();
