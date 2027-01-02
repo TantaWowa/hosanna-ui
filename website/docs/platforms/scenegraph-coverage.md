@@ -1267,7 +1267,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | FloatFieldInterpolator | Tested | Poster opacity in PosterAnimation. |
 | Font | Tested | [Named faces, XML roles, size changes, packaged TTF and OTF, missing files](#text-size-and-wrapping). |
 | GridPanel | Partial | Grid keys stay in the panel until the grid yields. Header layout is approximate. |
-| Group | Tested | Nested transforms, opacity and custom XML children. |
+| Group | Tested | Nested transforms, [inherited opacity](./roku-rectangle-capture.md#inherited-opacity) and custom XML children. |
 | InfoPane | Partial | InfoLabel alias, infoText, bulletText, colors and bottom-aligned infoText2. Custom decoration remains open. Additional catalog entry. |
 | Keyboard | Partial | Stock layout, Shift, cursor controls and wrapping. No device preferences. |
 | KeyboardDialog | Partial | Opening, input and dismissal. No arbitrary button layouts. |
@@ -1296,7 +1296,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | ProgressBar | Missing | No ZIP binding. Additional catalog entry. |
 | ProgressDialog | Partial | Spinner and dismissal by timer. |
 | RadioButtonList | Tested | [Fixed focus and wrap](#buttons-and-choice-lists), single checked item and repeated OK. |
-| Rectangle | Tested | Color, bounds, rotation and stacking. |
+| Rectangle | Tested | Color, bounds, rotation, clipping and [overlap blending](./roku-rectangle-capture.md#inherited-opacity). HD edges still differ. |
 | RowList | Partial | Custom cells, posters, labels, counters, variable widths, per-row offsets and navigation across uneven rows. [Equal-size page edits](#returning-to-a-replaced-page) reuse cells. Some focus callbacks differ during holds. |
 | RSGPalette | Missing | No ZIP binding. Additional catalog entry. |
 | Scene | Tested | Screen creation, background, initial focus and Back. |
