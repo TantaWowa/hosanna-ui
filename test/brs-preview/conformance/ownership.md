@@ -22,6 +22,7 @@ node test/brs-preview/conformance/ownership.mjs
 node test/brs-preview/conformance/timers.mjs
 node test/brs-preview/conformance/vertical-layout.mjs
 node test/brs-preview/conformance/dialogs.mjs
+node test/brs-preview/conformance/standard-dialogs.mjs
 node test/brs-preview/conformance/scene-background.mjs
 node test/brs-preview/conformance/opacity.mjs
 node test/brs-preview/conformance/color-interpolation.mjs
@@ -319,6 +320,19 @@ both resolutions. The test checks rotation separately from settled
 stills. Detached nodes must leave keys alone, and closing a dialog
 must preserve app observers on the same field.
 
+### Standard dialogs
+
+The JS and BrightScript paths share `WebSGStandardModal`,
+`WebSGDialogPart`, `WebSGDynamicEntry` and `WebSGStandardModal.css`.
+Only a presented dialog captures scene input. The ordinary Hosanna keyboard
+utility can opt into its desktop editor by adding `buttonRoles`.
+`web/preview/dialog.js` binds field names, maps generated part and
+focus handles and forwards native changes to script observers.
+`standard-dialogs.mjs` compares HD panel bounds, caller focus, selection,
+scrolling and custom content in both hosts. Check the
+[device procedure and reuse decisions](../../../website/docs/platforms/contribute-scenegraph.md#check-standard-dialogs).
+The historical detached-input result below predates this change.
+
 ### Remaining adapters by follow-up
 
 Use the implementation names below to locate the split. A shared class
@@ -410,8 +424,8 @@ in `web/sg` or its browser helpers.
 | Construction | `VirtualNodeUtils` and `WebSGNativeRegistry` | Keep XML inheritance, script names, scoped adapters and library resolution at the caller. |
 | Typography | `fontMetrics.ts`, `textLayout.ts`, `WebSGMeasuredLabel.ts` and the virtual label classes | `PreviewLabel` and `PreviewMonoLabel` have moved out. `labels.ts` still repaints `PreviewScrollingLabel` over WebSGScrollingLabel and builds `PreviewSimpleLabel` and `PreviewInfoPane` over WebSGGroup. `styledLabels.ts` wraps WebSGMultiStyleLabel as `PreviewMultiStyleLabel`. Move these paints, line breaks and `scene.js` defaults together. Supply package fonts through a resolver. |
 | Collections and guides | `WebSGCollection`, `WebSGGridLayout`, `WebSGGridMotion`, `WebSGZoomRowList`, `WebSGZoomRow`, `WebSGTargetGroup` and `WebSGPanel` | `collection.js`, `zoomRows.js`, `targets.js` and `panels.js` mix content, layout and focus with component creation. Move native row/cell behavior, including `timeGrid.ts`'s `WebSGTimeGrid` over WebSGGroup. Inject item creation and bind XML fields at the boundary. |
-| Choices, dialogs and input | Native virtual buttons, lists, dialogs and keyboards with scene-owned input lifetime | `choices.ts` adds `WebSGButton` and `WebSGButtonGroup` over WebSGGroup and `WebSGChoiceList` over WebSGLabelList. `dialog.ts` retains StandardMessageDialog. Legacy dialogs now use the shared `WebSGDialog`, `WebSGEntry` and `WebSGEntryEditBox` classes. |
-| CSS | Import styles from their owning node as in `WebSGLabelList.css` | Legacy dialogs and entry own their styles. The preview retains `controls.css` for StandardMessageDialog, arrows, info panes, guides and choices. |
+| Choices, dialogs and input | Native virtual buttons, lists, dialogs and keyboards with scene-owned input lifetime | `choices.ts` adds `WebSGButton` and `WebSGButtonGroup` over WebSGGroup and `WebSGChoiceList` over WebSGLabelList. `dialog.js` binds standard dialog script fields and native identities. Legacy dialogs now use the shared `WebSGDialog`, `WebSGEntry` and `WebSGEntryEditBox` classes. |
+| CSS | Import styles from their owning node as in `WebSGLabelList.css` | Both dialog families and entry own their styles. The preview retains `controls.css` for arrows, info panes, guides and choices. |
 | Bounds and images | `WebSGBounds`, `WebSGNodeBounds`, `WebSGCollection`, `WebSGLayoutGroup`, `WebSGPoster` and `WebSGMaskGroup` | `WebSGBounds` projects virtual rectangles. Collections use their own measured outsets in both paths. `geometry.js` adapts rectangle calls and BrightScript field types. `collection.js` requests layout after updating cells. `poster.js` supplies load state and object URL cleanup. Share measurement, fit, failure and cancellation. Pass package bytes and logical URIs from `packageAssets.js` and `platform.js`. |
 | Native fields, children, focus and events | `VirtualSGNode`, `WebSGNode`, `@sgField` and `WebNodeFieldObserverManager` | `nodeFields.js`, `nodeValues.js`, `nodeChildren.js`, `focus.js`, `nodeObservers.js` and `scene.js` repeat defaults, equality, parenting, focus chains and notifications. Share their ordering and lifetime. Keep BRS boxing, case lookup, callback owners and message-port conversion in bindings. |
 | Time and teardown | `WebSGTimer.ts`, `sceneGraphMotion.ts`, virtual motion, scene and node lifecycle | `motion.js` owns the animation clock, scalar and vector blending and timelines. `scene.js` owns disposal and modal routing. Share animation state, frame progression and cancellation. Keep generator resumption at the script boundary. |

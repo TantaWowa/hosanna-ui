@@ -45,7 +45,6 @@ import { WebRoHttpAgent } from '../brs/WebRoHttpAgent';
 import { WebRoHdmiStatus } from '../brs/WebRoHdmiStatus';
 import { WebRoUtils } from '../brs/WebRoUtils';
 import { WebRenderThreadQueue } from '../brs/WebRenderThreadQueue';
-import { WebSGStandardMessageDialog } from './WebSGStandardMessageDialog';
 import { WebSGTextEditBox } from './WebSGTextEditBox';
 import { WebSGVoiceTextEditBox } from './WebSGVoiceTextEditBox';
 import { WebRoPerfetto } from '../brs/WebRoPerfetto';
@@ -83,8 +82,7 @@ const native = nativeNodeRegistry({
   WebSGChannelStore,
   WebSGDynamicKeyboard,
   WebSGDynamicMiniKeyboard,
-  WebSGStandardKeyboardDialog,
-  WebSGStandardMessageDialog,
+  WebSGStandardKeyboardDialog: WebSGStandardKeyboardDialog.bind(undefined, true),
   WebSGTextEditBox,
   WebSGVoiceTextEditBox,
 });

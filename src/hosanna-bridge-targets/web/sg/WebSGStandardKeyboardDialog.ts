@@ -1,6 +1,5 @@
 import { ISGNStandardKeyboardDialog, ISGNTextEditBox } from '../../common/sg-api';
-import { sgField } from '@hs-src/hosanna-bridge-lib/decorators';
-import { WebSGStandardDialog } from './WebSGStandardDialog';
+import { WebSGStandardModal } from './WebSGStandardModal';
 import { bindKeyboardInputHistory, KeyboardHistoryBinding } from './WebSGKeyboardInputHistory';
 import './KeyboardDialogStyle.css';
 import { EmulatedKeyboardStyle, isTvEmulatedKeyboardStyle, resolveEmulatedKeyboardStyle } from '../keyboard-emulation/emulated-keyboard-style';
@@ -9,14 +8,21 @@ import { getTvKeyboardLayout } from '../keyboard-emulation/layouts';
 import { EmulatedKeyboardLayout, EmulatedKeyDef } from '../keyboard-emulation/keyboard-layout-types';
 import { TvKeyboardFocusController } from '../keyboard-emulation/TvKeyboardFocusController';
 
-export class WebSGStandardKeyboardDialog extends WebSGStandardDialog implements ISGNStandardKeyboardDialog {
-  @sgField title: string = '';
-  @sgField message: string[] = [];
-  @sgField buttons: string[] = [];
-  @sgField textEditBox!: ISGNTextEditBox;
-  @sgField keyboardDomain: string = 'generic';
-  @sgField text: string = '';
-  @sgField buttonSelected: number = 0;
+export class WebSGStandardKeyboardDialog extends WebSGStandardModal implements ISGNStandardKeyboardDialog {
+  declare message: string[];
+  declare textEditBox: ISGNTextEditBox;
+  declare keyboardDomain: string;
+
+  constructor(private readonly registered = false) {
+    super('standardkeyboarddialog');
+    this.textEditBox = CreateObject<ISGNTextEditBox>('roSGNode', 'Group');
+  }
+
+  // The keyboard utility opts into the desktop editor and its history
+  // with explicit button roles. Plain JS uses the same node as Roku ZIPs.
+  override get usesHostInput() {
+    return !this.registered || this.hasField('buttonRoles');
+  }
 
   _inputElement: HTMLInputElement | null = null;
   _titleElement: HTMLDivElement | null = null;
@@ -41,13 +47,13 @@ export class WebSGStandardKeyboardDialog extends WebSGStandardDialog implements 
   }
 
   override render(): void {
-    if (!this.div) {
-      this.mount();
-      this.textEditBox = CreateObject<ISGNTextEditBox>('roSGNode', 'Group');
-    }
+    if (!this.usesHostInput) return super.render();
+    if (!this.div) this.mount();
 
     if (!this.div) return;
 
+    this.div.classList.remove('hs-std-dialog');
+    this.div.style.display = '';
     this.div.classList.add('hsd-backdrop');
     this.div.classList.toggle('is-visible', !!this.visible);
     this.div.classList.toggle('is-hidden', !this.visible);
@@ -570,5 +576,7 @@ export class WebSGStandardKeyboardDialog extends WebSGStandardDialog implements 
     super.unmount();
   }
 
-  override setPosition(): void { /* centered via CSS flex on .hsd-backdrop within scene bounds */ }
+  override setPosition(): void {
+    if (!this.usesHostInput) super.setPosition();
+  }
 }

@@ -36,7 +36,9 @@ import './controls.css';
 import { WebSGEntry, WebSGEntryEditBox } from '../sg/WebSGEntry';
 import { WebSGDialog } from '../sg/WebSGDialog';
 import { sceneKeys as keys } from '../sg/sceneKeys';
-import { WebPreviewDialog } from './dialog';
+import { WebSGStandardModal } from '../sg/WebSGStandardModal';
+import { WebSGDialogPart } from '../sg/WebSGDialogPart';
+import { bindStandardDialog } from './dialog.js';
 import { rectMethods } from './geometry.js';
 import { aa, ro } from './values.js';
 import { callResult, callType, nodeHandle, newBox, sgType } from './valueTypes.js';
@@ -74,7 +76,7 @@ const native = nativeNodeRegistry({
   WebSGOverhangPanelSetScene: WebSGSceneSurface,
   WebSGEntry: { byKind: WebSGEntry },
   WebSGTextEditBox: WebSGEntryEditBox,
-  WebSGStandardMessageDialog: WebPreviewDialog,
+  WebSGStandardKeyboardDialog: WebSGStandardModal.bind(undefined, 'standardkeyboarddialog'),
   WebSGButton,
   WebSGButtonGroup,
   WebSGChoiceList: { byKind: WebSGChoiceList },
@@ -201,6 +203,7 @@ export function sceneGraph(
   const nodes = new WeakMap();
   const focus = focusChain();
   let activeCall, modal, pendingListFocus;
+  let clearingDialog = false;
   const rendering = () => !!activeCall && !activeCall.job;
   const clock = motionClock();
   const lifetime = observerLifetime();
@@ -240,13 +243,13 @@ export function sceneGraph(
   function showDialog(next) {
     const current = modal;
     const record = nodes.get(next);
-    if (next && !(record?.view instanceof WebPreviewDialog || record?.view instanceof WebSGDialog))
+    if (next && !(record?.view instanceof WebSGStandardModal || record?.view instanceof WebSGDialog))
       throw Error('Expected a Dialog node');
     if (record === current) return;
     if (current) {
       modal = undefined;
-      current.view.hide();
-      focus.release(current);
+      current.view.hide(clearingDialog);
+      if (current.view instanceof WebSGDialog) focus.release(current);
       if (current.background) URL.revokeObjectURL(current.background);
     }
     if (record) {
@@ -262,14 +265,20 @@ export function sceneGraph(
             nodes.get(record.input).observers.notifyChange('focusvisible', record.input.focusvisible);
           }
         }
-      } else {
-        record.view.show(stage, data);
-        next.setfocus(true);
+      } else record.view.show(stage, nodes.get(activeScene)?.view);
+    }
+    if (!current || clearingDialog) return;
+    current.observers.notifyChange('wasclosed', undefined);
+    // The Ultra clears the Scene field after wasClosed, including a
+    // synchronous assignment in that callback. Keep detached focus links.
+    if (!record && current.view instanceof WebSGStandardModal && activeScene?.dialog) {
+      clearingDialog = true;
+      try {
+        activeScene.dialog = undefined;
+      } finally {
+        clearingDialog = false;
       }
     }
-    // An observer may immediately show another dialog.
-    if (current?.view instanceof WebSGDialog) current.observers.notifyChange('wasclosed', undefined);
-    else if (current) current.top.wasclosed = true;
   }
 
   // XML and createChild initialize ordinary components before insertion.
@@ -383,7 +392,6 @@ export function sceneGraph(
         } else if (view instanceof WebSGPanelSet && view.panels.length) {
           nodes.get(view.panels[0]).top.setfocus(true);
         } else if (view instanceof WebSGPanel && top.arraygrid) top.arraygrid.setfocus(true);
-        else if (state.button) focus.set(state.button, true);
         else if (view instanceof WebSGButtonGroup && top.getchild(top.buttonfocused)) {
           top.getchild(top.buttonfocused).setfocus(true);
         } else if (labelList) {
@@ -401,7 +409,7 @@ export function sceneGraph(
         return view.focusable;
       },
       hasfocus: () => state.link === state,
-      isinfocuschain: () => (view instanceof WebSGDialog && modal === state) || focus.contains(state),
+      isinfocuschain: () => (view instanceof WebSGDialog && view.isInFocusChain()) || focus.contains(state),
       callfunc(key, ...args) {
         if (!component?.methods.includes(key.toLowerCase())) return;
         return call(key, ...args);
@@ -427,7 +435,6 @@ export function sceneGraph(
       state.refreshZoom?.(key, value);
       if (view instanceof WebSGTimeGrid) view.refresh(key);
       if (isList && key === 'content') focus.mounted(state);
-      if (key === 'buttons' || key === 'buttonfocused') state.syncButton?.();
       if (notify && key === 'itemfocused' && isList) focus.restateList(state);
       if (view instanceof WebSGButton) view.refresh(key);
       if (view instanceof WebSGButtonGroup) view.refresh(key, notify);
@@ -435,7 +442,7 @@ export function sceneGraph(
       if (notify) observers.notifyChange(key, value);
       if (notify && key === 'vertfocusanimationstyle' && view instanceof WebSGChoiceList && view.hasFocus())
         observers.notifyChange('itemfocused', top.itemfocused);
-      if (view instanceof WebPreviewDialog || view instanceof WebSGEntryEditBox) view.refresh(key);
+      if (view instanceof WebSGEntryEditBox) view.refresh(key);
       if (isScene && key === 'dialog') showDialog(value);
       if (key === 'close' && value && modal === state) showDialog(undefined);
     });
@@ -541,27 +548,7 @@ export function sceneGraph(
         });
       }
     }
-    if (base === 'standardmessagedialog') {
-      Object.assign(target, { close: false, wasclosed: false, backgrounduri: '', buttons: [] });
-      view.bind(top);
-      // The composite owns rendering and key handling. Its selected button
-      // has its own script identity and a real self-link.
-      const buttons = [];
-      state.syncButton = () => {
-        const selected = top.buttonfocused ?? 0;
-        buttons.length = Array.isArray(top.buttons) ? top.buttons.length : 0;
-        const valid = Number.isInteger(selected) && selected >= 0 && selected < buttons.length;
-        if (valid && !buttons[selected]) {
-          const button = nodes.get(node('Button'));
-          button.parent = state;
-          button.delegate = state;
-          buttons[selected] = button;
-        }
-        state.button = valid ? buttons[selected] : undefined;
-        if (state.button) state.button.top.text = top.buttons[selected];
-        if (focus.contains(state)) top.setfocus(true);
-      };
-    }
+    bindStandardDialog(state, target, node, nodes, focus);
     if (view instanceof PreviewInfoPane) {
       for (const field of ['textColor', 'infoText2Color']) {
         Object.defineProperty(target, field.toLowerCase(), {
@@ -575,6 +562,8 @@ export function sceneGraph(
       state.fields.declare({ name: 'bullettext', type: 'stringarray' });
     }
     for (const field of fields) {
+      if ((view instanceof WebSGStandardModal || view instanceof WebSGDialogPart) &&
+        (view.dialogFields.includes(field) || field === 'width' || field === 'height')) continue;
       if (view instanceof PreviewSimpleLabel && (field === 'width' || field === 'height')) continue;
       if (view instanceof WebSGMeasuredMonoLabel && field === 'ellipsisText') continue;
       if (field === 'width' && view instanceof WebSGButton) continue;
@@ -925,9 +914,8 @@ export function sceneGraph(
       if (modal) {
         event.preventDefault();
         if (pressed) {
-          intercepted.add(event.key);
-          if (modal.view instanceof WebSGDialog) modal.view.handleKey(action, () => showDialog(undefined));
-          else if (action === 'back' || (action === 'options' && modal.top.optionsdialog)) showDialog(undefined);
+          if (!(modal.view instanceof WebSGStandardModal && action === 'back')) intercepted.add(event.key);
+          modal.view.handleKey(action, () => showDialog(undefined));
         }
         return;
       }

@@ -556,6 +556,9 @@ export function runtime(createobject, readasciifile, matchfiles) {
     string: (n, s) => String(s).repeat(n),
     lcase: s => s.toLowerCase(),
     ucase: s => s.toUpperCase(),
+    // No localization table is mounted in preview. Roku returns the source
+    // unchanged, leaving placeholder replacement to the caller.
+    tr: source => source,
     stri: x => (x >= 0 ? ' ' : '') + Math.trunc(x),
     str,
     val: (s, base) => (base ? parseInt(s, base) || 0 : parseFloat(s) || 0),
