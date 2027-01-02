@@ -20,6 +20,35 @@ The pinned SDK commit is `a2e44aae8b2b214572fd700a053f9537a293df68`. The builder
 
 Each target has its own new working directory, ZIP and JSON report in `test-results/solid-catalog/` or the directory specified by `SOLID_OUTPUT`. A slash in a target name becomes a dash in output filenames. A failed build returns nonzero. Use a fresh output folder when collecting evidence to prevent stale ZIPs from being mistaken for successful builds.
 
+### HSC 2.4.2 build check
+
+Run this offline subset after bootstrap with the SDK revision above.
+
+```sh
+export SOLID_OUTPUT="$(mktemp -d)"
+node test/solid-catalog/build.mjs ../rsg-sdk baseline-app dynamic-component key-handler \
+  anchor-node extends-example flex-grid/helloworld focusable-group \
+  focus-boundary-sg-components focus-boundary-sg-tree brightscript-only
+npm --prefix packages/tools test -- src/generation/solid/project.test.ts
+```
+
+On 2 January 2027, all ten targets packaged. At `a9a5c042`, three packaged and HSC reported 39 unsafe operations across the other seven. The table counts each HS-1163 occurrence once.
+
+| Target | Before | After |
+| --- | ---: | ---: |
+| dynamic-component | 5 | 0 |
+| key-handler | 5 | 0 |
+| anchor-node | 2 | 0 |
+| extends-example | 1 | 0 |
+| flex-grid/helloworld | 4 | 0 |
+| focusable-group | 15 | 0 |
+| focus-boundary-sg-components | 7 | 0 |
+| baseline-app and focus-boundary-sg-tree | 0 | 0 |
+
+`brightscript-only` is the tenth target and bypasses HSC. All ten generated anchors across the nine Solid apps passed strict XML parsing before and after HSC inserted their 40 script references. Every script resolved inside its ZIP. The nine HSC maps contained the generated TypeScript sources and stayed outside the ZIPs. A separate control reading `value().count` from `createSignal<any>()` still failed with HS-1163. This check covers packaging only. Runtime and visual behavior need separate preview and device runs.
+
+For standalone projects, the generator reads the application's installed Roku SDK types. The catalog can also use the matching declarations in Tools' development dependencies. With a packed CLI, install the SDK packages your app imports in the app itself. Local type-only modules stay under the source directory and do not enter the runtime file list. The generator uses TypeScript's intermediate maps to recover types for the lowered calls and callbacks. The staged HSC maps identify the generated TypeScript. They do not provide an original TSX debugging chain.
+
 ### Try an external Solid project
 
 Use a trusted, local project with one entry at `src/index.ts` or `src/index.tsx` and one Scene declared in XML. After the bootstrap above, run
