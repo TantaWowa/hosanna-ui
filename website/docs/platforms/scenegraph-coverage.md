@@ -1392,6 +1392,43 @@ precise scrolling motion still need more comparison. With no translation
 table, `tr()` returns the source string, including placeholders.
 The preview does not yet load translation tables.
 
+## Local video and transport controls
+
+A `Video` node can play a silent, packaged H.264 MP4 in Microsoft Edge.
+Set `ContentNode.url` to a `pkg:/` path, assign `video.content` and set
+`video.control` to `"play"`. The browser must be able to decode the file.
+A channel cannot use this path for network streams, DRM or live playback.
+The existing JavaScript app player keeps its playlist and streaming adapters.
+
+With focus on Video and the UI enabled, press Play to pause. Right moves
+the preview and OK commits it. On an Ultra 4850X running OS 16.0.4 and
+in Hosanna, the bar became visible before `paused`. The HD bar started
+at (68, 632). A 24-second clip showed `0:05` elapsed and `0:18` remaining.
+Right changed the labels to `0:07` and `0:17` while playback stayed paused.
+A hidden bar retained its last labels. A script pause without focus left
+them at `0:00`. Thumbnail selection, live seek windows and long holds
+remain unverified. An internal BIF slot does not establish support for
+a standalone `BifDisplay`.
+
+The [offline transport check](./contribute-scenegraph.md#check-local-video)
+compares both browser hosts. An additional HD control used the same
+24-second MP4 package on the Ultra and both simulators in Edge 159.
+Each of 11 OK presses logged the state, position and duration before
+applying the next action. Hosanna `8b05077` matched all 11 records and
+the sequence of 16 state events. The pinned brs-engine 2.7.4 with
+brs-scenegraph 0.7.4 matched eight records and emitted eight state events.
+
+| Check | Ultra and Hosanna | Remaining difference |
+| --- | --- | --- |
+| Standalone progress | Four Poster children. 25% of a 360 × 12 bar filled 90 × 12. | Custom track artwork and all colors need device checks. |
+| Mark edits | A 12-child bar changed to 10, 14 and 12 children. The elapsed Label moved from index 8 to 6 and stayed there. | Some artwork bounds and font widths differ. |
+| Seek and finish | Seeking from pause resumed playback. The last reported second was 23. | On the reverse seek the Ultra still reported 16.5 in the buffering and playing callbacks. Hosanna already reported 4. |
+| Missing file and retry | Error code −3 preceded `error` and `finished`. A valid retry cleared the code before `playing`. | The reference simulator omitted the two error-code notifications. |
+
+The developer screenshot left the Ultra's video plane black. A separate
+1280 × 720 HDMI capture at 15 fps verified the decoded clock. It cannot
+establish single-frame timing or pixel parity.
+
 ## Display and scene coordinates
 
 Read `scene.currentDesignResolution` for the
@@ -1620,7 +1657,7 @@ These are separate measurements from the 64-sample scorecard.
   matched 29 of the first 33 label records in Hosanna and 11 in the
   pinned engine against a Streaming Stick on OS 15.3.4. Four Label widths
   differed in Hosanna. The later control and Task cases remain outside
-  this comparison. The full run stops at an unsupported Video node.
+  this comparison. That run stopped at Video before local playback support landed.
 - `InfoPaneExample` wraps both paragraphs into the same eight lines
   as the Ultra. The first bright pixel of each line was within one
   vertical pixel. Artwork and the right edge of each line still differ.
@@ -2500,7 +2537,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | PinPad | Partial | Three-column navigation, masked slots, deletion and clear. |
 | Poster | Partial | Local and offline images, load status, [package path lookup](#packaged-posters) and [scale and rotation pivots](#poster-pivots). No live downloads. |
 | PosterGrid | Partial | Poster and first caption heights, row spacing, jumps and animated arrow navigation. Custom caption metrics remain open. |
-| ProgressBar | Missing | No ZIP binding. Additional catalog entry. |
+| ProgressBar | Partial | [Local video](#local-video-and-transport-controls). Percentage, filled width and distinct buffering and retrieving controls. |
 | ProgressDialog | Partial | [Clockwise spinner and timed dismissal](#legacy-dialogs). Artwork can appear late. |
 | RadioButtonList | Tested | [Fixed focus and wrap](#buttons-and-choice-lists), single checked item and repeated OK. |
 | Rectangle | Tested | Color, bounds, rotation, clipping and [overlap blending](./roku-rectangle-capture.md#inherited-opacity). [HD edges](./roku-rectangle-capture.md#hd-rectangle-edges) follow the display grid. [Touching opaque fills](./roku-rectangle-capture.md#touching-opaque-rectangles) match all 16 measured joins. Mixed colors and alpha can still differ. |
@@ -2541,9 +2578,9 @@ memory, media playback and services on Roku. No row promises complete API covera
 | TextEditBox | Partial | Passive hint, text, cursor and secure display. No voice input. |
 | TimeGrid | Partial | Fixed-focus channel wrap, program movement, gaps, time scrolling and selection. Custom channel renderers, alternate focus styles and live schedule updates remain unverified. |
 | Timer | Tested | [Control writes, repeat, callback order, restart and deferred fire](#timer-control-and-callbacks). Zero-duration restarts can vary. |
-| TrickPlayBar | Missing | No ZIP binding. Additional catalog entry. |
+| TrickPlayBar | Partial | [Local video](#local-video-and-transport-controls). Focus, elapsed and remaining labels, ticker and hash-mark edits. Thumbnails unverified. |
 | Vector2DFieldInterpolator | Tested | Position in AnimationV2DExample and eased offsets in MaskGroup. |
-| Video | Missing | Browser bridge class exists. ZIP binding needed. |
+| Video | Partial | [Local video](#local-video-and-transport-controls). Silent packaged H.264 playback, focus, pause, seek, end, missing file, retry and stop. |
 | VoiceTextEditBox | Partial | Local hint, cursor, text and masked display. No dictation or private artwork children. |
 | ZoomRowList | Partial | Row zoom, [packaged posters](#packaged-posters), custom items, decorations, empty rows, clipping and remembered columns. [Horizontal slides and holds](#zoomrowlist-horizontal-motion) include early OK, reversals and the wrap seam. Repeat acceleration and edits in observer callbacks remain partial. |
 

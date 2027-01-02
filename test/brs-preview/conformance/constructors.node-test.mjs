@@ -91,6 +91,7 @@ test('replay all 72 HD constructors in both Edge previews', { skip: !modules, ti
     'AnimatedImage', 'Effect', 'RSGPalette', 'FloatArrayFieldInterpolator',
     'DynamicCustomKeyboard', 'DynamicKeyboard', 'DynamicKeyGrid', 'DynamicMiniKeyboard',
     'DynamicPinPad', 'ParentalControlPinPad', 'VoiceTextEditBox',
+    'Video', 'TrickPlayBar', 'ProgressBar',
   ]);
   const baseOnly = new Set(['MonospaceLabel', 'TimeGrid']);
   const counts = { hosanna: {}, engine: {} };
