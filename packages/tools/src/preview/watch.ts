@@ -53,7 +53,6 @@ export function watchExpression(parser: Parser, tokens: Token[]) {
     statement.value.tokens.right !== tokens.at(-2)
   )
     throw Error('Expected one BrightScript expression');
-  if (tokens.some(token => token.kind.startsWith('Question'))) throw Error('Unsupported optional access in Watch');
   statement.walk(
     node => {
       if (isCallExpression(node)) {

@@ -264,6 +264,11 @@ function compileFile(
     temporaries: string[],
     declared: string,
     uid = 0;
+  const optionalField = field =>
+    field.dot?.kind === TokenKind.QuestionDot ||
+    field.openingSquare?.kind === TokenKind.QuestionLeftSquare ||
+    !!field.questionDotToken;
+  const optionalCall = node => node.openingParen.kind === TokenKind.QuestionLeftParen;
   const isFieldRead = value => kind(value) === 'DottedGetExpression' || kind(value) === 'IndexedGetExpression';
   let indirect = false;
   const needsBindings = c =>
@@ -272,12 +277,36 @@ function compileFile(
   const isTypeCall = call =>
     kind(call.callee) === 'VariableExpression' &&
     lower(call.callee.name) === 'type' &&
+    !optionalCall(call) &&
     (call.args.length === 1 || call.args.length === 2);
   const clearType = key => (typed.has(key) ? '_type_' + key + '=undefined;' : '');
   const fieldKey = field =>
     field.index ? emit(field.index) : at(field.name, JSON.stringify(lower(field.name)), field.name.text);
-  const readTyped = field =>
-    at(field, 'R.readField(' + emit(field.obj) + ',' + fieldKey(field) + (field.index ? ')' : ',true)'));
+  function temporary(prefix: string) {
+    const id = prefix + uid++;
+    temporaries.push(id);
+    return id;
+  }
+  // Optional access protects just this operation. Save the owner once and
+  // keep the key and all its possible yields in the taken branch.
+  function access(field, typed: boolean) {
+    const read = (owner: string) => {
+      const key = fieldKey(field);
+      if (typed) return 'R.readField(' + owner + ',' + key + (field.index ? ')' : ',true)');
+      return (field.index ? 'R.get(' : 'R.dot(') + owner + ',' + key + ')';
+    };
+    const owner = emit(field.obj);
+    if (!optionalField(field) || scriptName(field.obj)) return read(owner);
+    return guard(owner, read, typed ? '[undefined]' : 'undefined');
+  }
+  const readTyped = field => at(field, access(field, true));
+  // An unassigned script name is distinct from a local holding invalid.
+  const scriptName = node =>
+    !watch && kind(node) === 'VariableExpression' && lower(node.name) !== 'm' && !locals.has(lower(node.name));
+  function guard(owner: string, read: (ref: string) => string, fallback: string, tagged = false) {
+    const ref = temporary('_base');
+    return '((' + ref + '=' + owner + ')' + (tagged ? '[0]' : '') + '===undefined?' + fallback + ':' + read(ref) + ')';
+  }
 
   function isInteger(node): boolean {
     switch (kind(node)) {
@@ -440,17 +469,44 @@ function compileFile(
     return 'function _live(_self){return [' + values.join(',') + ']}\n';
   }
   function taggedCall(n): string {
-    const c = n.callee;
+    let c = n.callee;
+    while (kind(c) === 'GroupingExpression') c = c.expression;
     const args = n.args.map(arg => ',' + pair(arg)).join('');
-    if (!watch && isFieldRead(c) && (indirect || (c.name && lower(c.name) === 'moveintofield'))) {
-      const target = 'R.readMethod(R.withOwners(' + pair(c.obj) + ',' + moveBindings() + '),' + fieldKey(c);
-      return at(n, '(yield* ' + target + args + '))');
+    const optional = optionalCall(n);
+    if (isFieldRead(c)) {
+      let owner = pair(c.obj);
+      if (!watch && (indirect || (c.name && lower(c.name) === 'moveintofield')))
+        owner = 'R.withOwners(' + owner + ',' + moveBindings() + ')';
+      const key = fieldKey(c);
+      // No lookup can be invalidated by a literal or a local read. Keep
+      // the usual direct method call for this common case.
+      if (
+        !watch &&
+        !optional &&
+        !optionalField(c) &&
+        !c.index &&
+        n.args.every(arg => kind(arg) === 'LiteralExpression' || kind(arg) === 'VariableExpression')
+      )
+        return at(n, '(yield* R.readMethod(' + owner + ',' + key + args + '))');
+      const target = temporary('_method');
+      const lookup = (base: string) => 'R.resolveMethod(' + base + ',' + key + ',' + !!c.index + ',' + optional + ')';
+      const selected =
+        optionalField(c) && !scriptName(c.obj) ? guard(owner, lookup, 'R.missingMethod()', true) : lookup(owner);
+      const call = '(yield* R.readMethod(' + target + '.receiver,' + target + '.key' + args + '))';
+      return at(n, '((' + target + '=' + selected + '),' + (optional ? target + '.skipped??' : '') + call + ')');
     }
-    if (needsBindings(c)) return at(n, '(yield* R.moveCall(' + emit(c) + ',undefined,' + moveBindings() + args + '))');
-    const target = isFieldRead(c)
-      ? 'R.readMethod(' + pair(c.obj) + ',' + fieldKey(c)
-      : 'R.invoke(' + (watch ? 'F[' + JSON.stringify(lower(c.name)) + ']' : emit(c)) + ',undefined';
-    return at(n, '(yield* ' + target + args + '))');
+    const invoke = (target: string) => {
+      const start = needsBindings(c)
+        ? 'R.moveCall(' + target + ',undefined,' + moveBindings()
+        : 'R.invoke(' + target + ',undefined';
+      return '(yield* ' + start + args + '))';
+    };
+    const callee = watch ? 'F[' + JSON.stringify(lower(c.name)) + ']' : emit(c);
+    if (!optional) return at(n, invoke(callee));
+    // Named functions are resolved through the current script space.
+    // A missing name or a built-in used as a variable is not an invalid local.
+    if (watch || scriptName(c)) return at(n, invoke('R.scriptFunction(' + callee + ')'));
+    return at(n, guard(callee, invoke, '[undefined]'));
   }
   const jsstr = t => JSON.stringify(t.slice(1, -1).replaceAll('""', '"'));
   const key = t => (t.startsWith('"') ? JSON.parse(jsstr(t)) : t);
@@ -750,9 +806,8 @@ function compileFile(
           ');'
         );
       case 'IndexedGetExpression':
-        return 'R.get(' + emit(n.obj) + ',' + emit(n.index) + ')';
       case 'DottedGetExpression':
-        if (sceneGraph) return 'R.dot(' + emit(n.obj) + ',' + fieldKey(n) + ')';
+        if (sceneGraph || n.index) return access(n, false);
         return '(' + emit(n.obj) + ').' + at(n.name, lower(n.name), n.name.text);
       case 'CallExpression': {
         const c = n.callee;
@@ -765,7 +820,16 @@ function compileFile(
             return '(yield* R.result(R.typed(F.type,' + emit(arg) + ',_type_' + lower(arg.name) + version + ')))';
           }
         }
-        if (watch || (sceneGraph && (isFieldRead(c) || needsBindings(c) || n.args.some(arg => scalar(arg).tag))))
+        if (
+          watch ||
+          (sceneGraph &&
+            (isFieldRead(c) ||
+              kind(c) === 'GroupingExpression' ||
+              optionalCall(n) ||
+              needsBindings(c) ||
+              (kind(c) === 'VariableExpression' && locals.has(lower(c.name))) ||
+              n.args.some(arg => scalar(arg).tag)))
+        )
           return taggedCall(n) + '[0]';
         const args = list(n.args);
         const tail = args ? ',' + args : '';
@@ -792,6 +856,7 @@ function compileFile(
         if (
           debug &&
           kind(call) === 'CallExpression' &&
+          !optionalCall(call) &&
           kind(target) === 'VariableExpression' &&
           !locals.has(lower(target.name)) &&
           // Native suspensions have no script frame to dispatch. Keep the
