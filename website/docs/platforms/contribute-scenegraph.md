@@ -607,6 +607,37 @@ The reference simulator returned `invalid` for the parent in all three
 XML title callbacks. Check child counts under a Group to avoid counting
 the Ultra's default Scene background Poster.
 
+### Check child records
+
+After [setting up the preview](#replay-a-probe), run the JavaScript and
+BrightScript checks from the repository root.
+
+```bash
+npx vitest run src/hosanna-bridge-targets/web/sg/sg-global-functions-web.test.ts
+node test/brs-preview/run.mjs
+```
+
+The `update-child-records` scene in `test/brs-preview/nodes.mjs` keeps
+an existing Rectangle, adds records to a Group and checks both values of
+`addFields`. Set `subType` and then `SUBTYPE` on the same case-sensitive
+record. Write to `subType` again. Check the selected type, both indexed
+values, the new node's parent and the order of the children. Repeat with
+the same record under two parents and with two separate copies.
+
+For the [recorded comparison](./scenegraph-coverage.md#creating-children-with-update),
+use the offline HD packages UpdateChild (`a347ca4af153`) and MergeChildren
+(`a6125a457821`). The identifiers are ZIP SHA-256 prefixes. No keys are
+required. In the 1280 × 720 captures check the 180 × 90 fills at x = 150,
+550 and 950, y = 130. Count caption pixels with all RGB channels at least
+170 inside x = 144–863, y = 391–508. In MergeChildren, both rows should
+keep the ten gray markers and show teal only in columns six and seven.
+
+The shared `web/sg/SGNodeUpdate.ts` owns type lookup and record identity
+for one call. Keep the JavaScript registry and the BrightScript XML
+resolver separate. A direct request for a missing component should still
+identify the error. A missing child in an update should leave the next
+sibling usable.
+
 ### Check node identity and references
 
 Use the checkout from [Replay a probe](#replay-a-probe). These two packages

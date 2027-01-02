@@ -1184,6 +1184,39 @@ trace came from a 3930X.
 - Both previews matched the six text markers with zero pixels of error.
   [Check the glyphs separately](#text-size-and-wrapping).
 
+### Creating children with update
+
+`group.update({ children: [record] }, true)` reads `subType` without regard
+to case, even when the record uses `SetModeCaseSensitive()`. If two keys
+differ only in case, the last **inserted** spelling wins. Assigning a new
+value to an older spelling keeps its original place. The input record
+retains both keys.
+
+An absent or non-string subtype inherits the owner's type. An empty
+string or unknown name skips that child. Existing children stay in
+place. Reusing one record in the same update moves its node to the last
+parent. Using that record in a later update creates a new node.
+
+We compared the [same HD scenes](./contribute-scenegraph.md#check-child-records)
+on a 4850X running Roku OS 16.0.4 at 1080p and in Edge 159 on January 2,
+2027. The counts compare ordered results with Roku.
+
+| Check | Hosanna at `7c71c08` | Hosanna at `ae45557` | brs-engine 2.7.4 |
+| --- | ---: | ---: | ---: |
+| UpdateChild, type and dimensions | 1/4 | 4/4 | 4/4 |
+| MergeChildren, appending with and without new fields | 12/20 | 20/20 | 16/20 |
+
+All three 180 × 90 fills appeared in both previews after the fix.
+The lower caption occupied 211 × 20 pixels on Roku and in Hosanna,
+and 226 × 21 in brs-engine. Both previews started one pixel lower.
+In MergeChildren, conflicting type keys produced two extra rectangles
+per row in brs-engine. Roku and Hosanna drew two rectangles per row.
+
+One separate difference remains. A `ContentNode` counted three
+non-content children on the Ultra but returned `invalid` when reading
+each one with `getChild()`. Hosanna returned three live handles.
+brs-engine matched Roku for those reads.
+
 ### Node identity and references
 
 Use `a.isSameNode(b)` to check whether two handles reach the same live
