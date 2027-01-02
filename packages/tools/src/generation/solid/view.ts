@@ -310,8 +310,8 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
       return !ts.isFunctionLike(n) && !ts.isContinueStatement(n) && !ts.forEachChild(n, child => !simpleLoop(child));
     }
     function visit(node: ts.Node): ts.VisitResult<ts.Node> {
-      if (valueType && ts.isParameter(node) && ts.isIdentifier(node.name) && !node.type && !node.dotDotDotToken) {
-        const type = valueType(node, isProps(node.name));
+      if (valueType && ts.isParameter(node) && !node.type && !node.dotDotDotToken) {
+        const type = valueType(node, ts.isIdentifier(node.name) && isProps(node.name));
         if (type) {
           const parameter = ts.visitEachChild(node, visit, context);
           return f.updateParameterDeclaration(parameter, parameter.modifiers, parameter.dotDotDotToken,
@@ -565,6 +565,10 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
           return f.updateVariableDeclaration(node, local ? id(local) : node.name, undefined, undefined, shared);
         }
       }
+      if (valueType && ts.isVariableDeclaration(node) && !node.initializer && !node.type && ts.isIdentifier(node.name)) {
+        const type = valueType(node);
+        if (type) return f.updateVariableDeclaration(node, expr(node.name) as ts.Identifier, node.exclamationToken, type, undefined);
+      }
       // HSC inlines destructured parameters using their binding name. Expand aliases explicitly
       // so BrightScript's reserved words (e.g. goTo) never change the caller's property keys.
       if ((ts.isArrowFunction(node) || ts.isFunctionExpression(node) || ts.isFunctionDeclaration(node)) && node.body &&
@@ -595,7 +599,8 @@ export function compileView(source: ts.SourceFile, checker: ts.TypeChecker, anch
               f.createVariableDeclaration(reserved.get(checker.getSymbolAtLocation(e.name)!) ?? e.name.text, undefined, undefined, value),
             ], ts.NodeFlags.Const)));
           }
-          return f.updateParameterDeclaration(p, p.modifiers, p.dotDotDotToken, temp, p.questionToken, p.type, p.initializer);
+          return f.updateParameterDeclaration(p, p.modifiers, p.dotDotDotToken, temp, p.questionToken,
+            p.type ?? valueType?.(p), p.initializer);
         });
         const tail = ts.isBlock(node.body) ? ts.visitNode(node.body, visit, ts.isBlock).statements : [f.createReturnStatement(expr(node.body))];
         const block = f.createBlock([...before, ...tail], true);
