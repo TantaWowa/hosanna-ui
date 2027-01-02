@@ -1,15 +1,23 @@
 import { WebSGColorFieldInterpolator } from '../sg/WebSGColorFieldInterpolator';
-import { fieldTrack, inOutExpo } from '../sg/sceneGraphMotion';
+import { animateFields, groupAnimations, SceneAnimationClock } from '../sg/sceneAnimation';
+import { fieldTrack } from '../sg/sceneGraphMotion';
 
 const linear = (a, b, t) => a + (b - a) * t;
 const vector = (a, b, t) => a.map((n, i) => linear(n, b[i], t));
 
 function interpolator(node, root) {
+  if (node.issubtype('floatarrayfieldinterpolator')) return fraction => { node.fraction = fraction; };
   const { key, keyvalue, fieldtointerp } = node;
   const [id, field] = fieldtointerp.split('.');
-  const target = root.findnode(id);
+  const target = root()?.findnode(id);
   const name = field?.toLowerCase();
-  if (!target || !name || !(name in target)) throw Error('Unknown animation target ' + fieldtointerp);
+  // A custom Animation can run even if the named target is outside
+  // its component scope. Do not search another instance or the stage.
+  if (!target) {
+    console.warn('Animation target is outside this scope: ' + fieldtointerp);
+    return () => {};
+  }
+  if (!name || !(name in target)) throw Error('Unknown animation field ' + fieldtointerp);
   const sample = node.issubtype('colorfieldinterpolator')
     ? WebSGColorFieldInterpolator.track(key, keyvalue)
     : fieldTrack(key, keyvalue, node.issubtype('floatfieldinterpolator') ? linear : vector);
@@ -21,71 +29,13 @@ function interpolator(node, root) {
 function timeline(node, root) {
   const children = Array.from({ length: node.getchildcount() }, (_, i) => node.getchild(i));
   if (node.issubtype('animation')) {
-    const ease = node.easefunction.toLowerCase();
-    if (ease !== 'linear' && ease !== 'inoutexpo') throw Error('Unsupported easeFunction ' + node.easefunction);
-    const tracks = children.map(child => interpolator(child, root));
-    const duration = node.duration * 1000;
-    if (!(duration > 0)) throw Error('Expected positive animation duration');
-    return {
-      duration,
-      draw(time) {
-        // Ease once across the complete animation, before locating the surrounding keys.
-        const progress = time / duration;
-        const fraction = ease === 'linear' ? progress : inOutExpo(progress);
-        for (const track of tracks) track(fraction);
-      },
-    };
+    return animateFields(node, node.duration * 1000, node.easefunction, children.map(child => interpolator(child, root)));
   }
-  // A late frame can cross multiple sequence boundaries. Apply each
-  // missed endpoint once, in order, before drawing the active segment.
-  const sequential = node.issubtype('sequentialanimation');
-  let duration = 0;
-  const tracks = children.map(child => {
-    const track = timeline(child, root);
-    const start = sequential ? duration : 0;
-    duration = Math.max(duration, start + track.duration);
-    return { ...track, start };
-  });
-  return {
-    duration,
-    draw(time, previous) {
-      for (const track of tracks) {
-        if (time < track.start || previous >= track.start + track.duration) continue;
-        track.draw(Math.min(time - track.start, track.duration), previous - track.start);
-      }
-    },
-  };
+  return groupAnimations(node, children.map(child => timeline(child, root)), node.issubtype('sequentialanimation'));
 }
 
 export function motionClock() {
-  const running = new Map();
-  const paused = new Map();
-  let frame;
-  function tick(now) {
-    frame = undefined;
-    for (const [node, task] of [...running]) {
-      if (running.get(node) !== task) continue;
-      const elapsed = Math.max(0, now - task.start);
-      let time = elapsed;
-      if (elapsed >= task.duration) {
-        if (!node.repeat) {
-          running.delete(node);
-          node.state = 'stopped';
-        }
-        task.draw(task.duration, task.previous);
-        if (running.get(node) !== task) continue;
-        time %= task.duration;
-        task.start = now - time;
-        task.previous = -1;
-      }
-      task.draw(time, task.previous);
-      task.previous = time;
-    }
-    schedule();
-  }
-  function schedule() {
-    if (running.size && frame === undefined) frame = requestAnimationFrame(tick);
-  }
+  const clock = new SceneAnimationClock();
   function bind(node, root, base) {
     if (base.endsWith('interpolator')) {
       Object.assign(node, { key: [], keyvalue: [], fieldtointerp: '' });
@@ -105,44 +55,11 @@ export function motionClock() {
       });
       return;
     }
-    Object.assign(node, { duration: 0, repeat: false, easefunction: 'linear', state: 'stopped' });
+    Object.assign(node, { duration: 0, delay: 0, repeat: false, easefunction: 'outcubic', state: 'stopped' });
     Object.defineProperty(node, 'control', {
-      set(command) {
-        if (command === 'pause' && node.issubtype('animation')) {
-          const task = running.get(node);
-          if (!task) return;
-          running.delete(node);
-          paused.set(node, task);
-          node.state = 'paused';
-          return;
-        }
-        if (command === 'stop') {
-          paused.delete(node);
-          running.delete(node);
-          node.state = 'stopped';
-          return;
-        }
-        const resume = command === 'resume' && node.issubtype('animation');
-        if (command !== 'start' && !resume) throw Error('Unsupported control ' + command);
-        const suspended = resume ? paused.get(node) : undefined;
-        const track = suspended ?? timeline(node, root);
-        if (!(track.duration > 0)) throw Error('Expected positive duration');
-        paused.delete(node);
-        // Resume at the last presented position. Time spent paused must not skip keys.
-        const previous = suspended?.previous ?? -1;
-        running.set(node, { ...track, start: performance.now() - Math.max(0, previous), previous });
-        node.state = 'running';
-        schedule();
-      },
+      get: () => 'none',
+      set: command => clock.control(node, command, () => timeline(node, root)),
     });
   }
-  return {
-    bind,
-    close() {
-      running.clear();
-      paused.clear();
-      if (frame !== undefined) cancelAnimationFrame(frame);
-      frame = undefined;
-    },
-  };
+  return { bind, close: () => clock.close() };
 }

@@ -324,7 +324,8 @@ export class WebSGScene extends WebSGSceneSurface implements ISGNScene {
         });
         window.addEventListener('keydown', this.dialogKey, true);
         window.addEventListener('keyup', this.dialogKey, true);
-        value.show();
+        if (value instanceof WebSGStandardModal) value.show(undefined, this);
+        else value.show();
       } else value.observeFieldScoped('close', this.onDialogClose.bind(this, value));
     }
     if (sceneDialog(previous)) previous.hide(this.clearingDialog);

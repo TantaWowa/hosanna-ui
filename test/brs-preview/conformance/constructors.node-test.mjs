@@ -82,7 +82,12 @@ test('replay all 72 HD constructors in both Edge previews', { skip: !modules, ti
   }
 
   // Protect what worked on e3d0842 without treating its gaps as requirements.
-  const inputs = new Set([
+  const shared = new Set([
+    'StandardDialog', 'StandardKeyboardDialog', 'StandardPinPadDialog', 'StandardProgressDialog',
+    'StdDlgActionCardItem', 'StdDlgBulletTextItem', 'StdDlgButton', 'StdDlgButtonArea', 'StdDlgContentArea',
+    'StdDlgCustomItem', 'StdDlgDeterminateProgressItem', 'StdDlgKeyboardItem', 'StdDlgMultiStyleTextItem',
+    'StdDlgProgressItem', 'StdDlgSideCardArea', 'StdDlgTextItem', 'StdDlgTitleArea',
+    'AnimatedImage', 'Effect', 'RSGPalette', 'FloatArrayFieldInterpolator',
     'DynamicCustomKeyboard', 'DynamicKeyboard', 'DynamicKeyGrid', 'DynamicMiniKeyboard',
     'DynamicPinPad', 'ParentalControlPinPad', 'VoiceTextEditBox',
   ]);
@@ -97,10 +102,7 @@ test('replay all 72 HD constructors in both Edge previews', { skip: !modules, ti
       counts[source][status] = (counts[source][status] ?? 0) + 1;
     }
     if (baseOnly.has(name)) assert.ok(['Match', 'Base'].includes(hosanna), name + ' ' + hosanna);
-    if (/^(Standard|StdDlg)/.test(name) && !['StdDlgGraphicItem', 'StdDlgItemGroup'].includes(name)) {
-      assert.equal(hosanna, 'Match', name);
-    }
-    if (previous === 'Partial' || inputs.has(name) || name === 'ZoomRowList' || name === 'ComponentLibrary') {
+    if (previous === 'Partial' || shared.has(name) || name === 'ZoomRowList' || name === 'ComponentLibrary') {
       assert.equal(hosanna, 'Match', name);
     }
   }

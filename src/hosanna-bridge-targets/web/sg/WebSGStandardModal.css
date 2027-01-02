@@ -3,6 +3,8 @@
   --std-focus: #fff;
   --std-active: #080808;
   --std-secondary: #ffffff9c;
+  --std-item: var(--std-text);
+  --std-track: #ffffff26;
   --std-footprint: #ffffff12;
   color: var(--std-text);
   text-align: left;
@@ -27,11 +29,11 @@
 }
 
 /* Keep the ScrollableText flex children in flow inside the absolute SG layer. */
-.hs-std-part[data-part=textitem] .hs-std-ink > div div {
+.hs-std-part[data-part='textitem'] .hs-std-ink > div div {
   position: static;
 }
 
-.hs-std-part[data-part=titlearea]::after {
+.hs-std-part[data-part='titlearea']::after {
   content: '';
   position: absolute;
   inset: auto 0 0;
@@ -39,36 +41,40 @@
   background: #ffffff36;
 }
 
-.hs-std-part[data-part=button]::before {
+.hs-std-part[data-part='button'] {
+  color: var(--std-item);
+}
+
+.hs-std-part[data-part='button']::before {
   content: '';
   position: absolute;
   inset: calc(-12 * var(--unit)) calc(-15 * var(--unit));
   border-radius: calc(3 * var(--unit));
 }
 
-.hs-std-part[data-part=button][data-active] > .hs-std-ink > span {
+.hs-std-part[data-part='button'][data-active] > .hs-std-ink > span {
   --button-face: var(--focused);
 }
 
-.hs-std-part[data-part=button][data-active] {
+.hs-std-part[data-part='button'][data-active] {
   color: var(--std-active);
 }
 
-.hs-std-part[data-part=button][data-active]::before {
+.hs-std-part[data-part='button'][data-active]::before {
   background: var(--std-focus);
   box-shadow: 0 var(--unit) calc(2 * var(--unit)) #0006;
 }
 
-.hs-std-part[data-part=buttonarea]:not(:has([data-active])) > :first-of-type::before {
+.hs-std-part[data-part='buttonarea']:not(:has([data-active])) > :first-of-type::before {
   background: var(--std-footprint);
 }
 
-.hs-std-part[aria-disabled=true],
-.hs-std-part[data-style=secondary] {
+.hs-std-part[aria-disabled='true'],
+.hs-std-part[data-style='secondary'] {
   color: var(--std-secondary);
 }
 
-.hs-std-part[data-part=sidecardarea] > div {
+.hs-std-part[data-part='sidecardarea'] > div {
   translate: var(--side-pad) var(--side-pad);
 }
 
@@ -102,30 +108,30 @@
   background: var(--std-focus);
 }
 
-.hs-std-part[data-part=multistyletextitem] .hs-std-ink {
+.hs-std-part[data-part='multistyletextitem'] .hs-std-ink {
   line-height: calc(32 * var(--unit));
   top: calc(-4 * var(--unit));
   overflow: hidden;
 }
 
-.hs-std-part[data-part=actioncarditem] {
+.hs-std-part[data-part='actioncarditem'] {
   box-sizing: border-box;
   border: calc(5 * var(--unit)) solid transparent;
   border-radius: calc(3 * var(--unit));
-  background: #ffffff26;
+  background: var(--std-track);
   color: inherit;
   --icon-width: calc(52 * var(--unit));
 }
 
-.hs-std-part[data-part=actioncarditem][data-active] {
+.hs-std-part[data-part='actioncarditem'][data-active] {
   border-color: var(--std-focus);
 }
 
-.hs-std-part[data-part=actioncarditem] > div {
+.hs-std-part[data-part='actioncarditem'] > div {
   translate: calc(11 * var(--unit)) calc(15 * var(--unit));
 }
 
-.hs-std-part:is([data-icon=checkbox], [data-icon=radiobutton]) > div {
+.hs-std-part:is([data-icon='checkbox'], [data-icon='radiobutton']) > div {
   translate: calc(var(--icon-width) + 11 * var(--unit)) calc(15 * var(--unit));
 }
 
@@ -136,22 +142,32 @@
   font: calc(27 * var(--unit)) system-ui;
 }
 
-.hs-std-part[data-icon=more_info] > .hs-std-ink {
+.hs-std-part[data-icon='more_info'] > .hs-std-ink {
   left: auto;
 }
 
-.hs-std-part[data-icon=more_info] > .hs-std-ink::after { content: '›'; }
-.hs-std-part[data-icon=checkbox] > .hs-std-ink::after { content: '☐'; }
-.hs-std-part[data-icon=checkbox][aria-checked=true] > .hs-std-ink::after { content: '☑'; }
-.hs-std-part[data-icon=radiobutton] > .hs-std-ink::after { content: '○'; }
-.hs-std-part[data-icon=radiobutton][aria-checked=true] > .hs-std-ink::after { content: '◉'; }
+.hs-std-part[data-icon='more_info'] > .hs-std-ink::after {
+  content: '›';
+}
+.hs-std-part[data-icon='checkbox'] > .hs-std-ink::after {
+  content: '☐';
+}
+.hs-std-part[data-icon='checkbox'][aria-checked='true'] > .hs-std-ink::after {
+  content: '☑';
+}
+.hs-std-part[data-icon='radiobutton'] > .hs-std-ink::after {
+  content: '○';
+}
+.hs-std-part[data-icon='radiobutton'][aria-checked='true'] > .hs-std-ink::after {
+  content: '◉';
+}
 
-.hs-std-part[data-icon]:not([data-icon=none])[data-active] > .hs-std-ink {
+.hs-std-part[data-icon]:not([data-icon='none'])[data-active] > .hs-std-ink {
   background: var(--std-focus);
   color: var(--std-active);
 }
 
-.hs-std-part:is([data-part=progressitem], [data-part=determinateprogressitem]) > .hs-std-ink {
+.hs-std-part:is([data-part='progressitem'], [data-part='determinateprogressitem']) > .hs-std-ink {
   display: flex;
   align-items: center;
   gap: calc(20 * var(--unit));
@@ -171,7 +187,7 @@
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: conic-gradient(currentColor var(--pct), #ffffff26 0);
+  background: conic-gradient(currentColor var(--pct), var(--std-track) 0);
   mask: radial-gradient(closest-side, transparent 86%, black 89%);
 }
 
@@ -182,5 +198,7 @@
 }
 
 @keyframes hs-std-spin {
-  to { transform: rotate(1turn); }
+  to {
+    transform: rotate(1turn);
+  }
 }

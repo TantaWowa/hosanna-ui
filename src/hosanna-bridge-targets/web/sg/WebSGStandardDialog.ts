@@ -1,6 +1,8 @@
 import { sgField } from '@hs-src/hosanna-bridge-lib/decorators';
 import { IEvent } from '@hs-src/hosanna-bridge-core/brs-api';
 import { ISGNStandardDialog } from '../../common/sg-api';
+import { WebSGPaletteBinding, type WebSGRSGPalette } from './WebSGRSGPalette';
+import type { WebSGSceneSurface } from './WebSGSceneSurface';
 import { WebSGGroup } from './WebSGGroup';
 
 export class WebSGStandardDialog extends WebSGGroup implements ISGNStandardDialog {
@@ -8,7 +10,38 @@ export class WebSGStandardDialog extends WebSGGroup implements ISGNStandardDialo
   @sgField buttonSelected: number = 0;
   @sgField close: boolean = false;
   @sgField height: number = 0;
-  @sgField palette: unknown = {};
   @sgField wasClosed: IEvent = { addHandler: () => {}, removeHandler: () => {} };
   @sgField width: number = 0;
+
+  readonly paletteBinding = new WebSGPaletteBinding(palette => {
+    this.customFields.palette = palette;
+    this.refreshPalette();
+    this.nodeFieldObserverManager.notifyChange('palette', palette);
+  });
+
+  constructor() {
+    super();
+    this.customFields.palette = undefined;
+  }
+
+  get palette(): WebSGRSGPalette | undefined {
+    return this.paletteBinding.value;
+  }
+
+  set palette(value: WebSGRSGPalette | undefined) {
+    this.paletteBinding.value = value;
+  }
+
+  // On the Ultra an open dialog repaints on local changes. A scene
+  // change alone is picked up the next time the dialog resolves its colors.
+  protected resolvePalette(scene?: WebSGSceneSurface): WebSGRSGPalette | undefined {
+    return this.palette ?? scene?.palette;
+  }
+
+  protected refreshPalette(): void {}
+
+  override unmount(): void {
+    this.paletteBinding.dispose();
+    super.unmount();
+  }
 }

@@ -32,11 +32,25 @@ import { nativeSubtype } from './VirtualNodeUtils';
 import { WebSGStandardDialog } from './WebSGStandardDialog';
 import { WebSGDialogPart, installDialogFields, type DialogPartKind } from './WebSGDialogPart';
 import type { ISGNNode, ISGNTextEditBox } from '../../common/sg-api';
-import type { WebSGGroup } from './WebSGGroup';
+
+import type { WebSGSceneSurface } from './WebSGSceneSurface';
+import { effectColor } from './posterEffectStyles';
 import { WebSGDynamicEntry } from './WebSGDynamicEntry';
 import { metrics } from './fontMetrics';
 import './WebSGStandardModal.css';
 
+const dialogColors = {
+  bg: 'Background',
+  text: 'Text',
+  item: 'Item',
+  secondary: 'SecondaryText',
+  track: 'SecondaryItem',
+  focus: 'Focus',
+  active: 'FocusItem',
+  footprint: 'Footprint',
+  input: 'InputField',
+  keys: 'Keyboard',
+};
 const buttons = { buttons: [], buttonsEx: undefined, message: [] };
 const variants = {
   standarddialog: {},
@@ -85,7 +99,7 @@ export class WebSGStandardModal extends WebSGStandardDialog {
   declare keyGrid?: WebSGDynamicEntry['keyGrid'];
   declare keyboardDomain: string;
   private current?: Part;
-  private presentationScene?: WebSGGroup;
+  private presentationScene?: WebSGSceneSurface;
   initialFocus?: string;
   private choices: Part[] = [];
   private actions: Part[] = [];
@@ -96,7 +110,9 @@ export class WebSGStandardModal extends WebSGStandardDialog {
     parent.appendChild(child);
     return child;
   };
-  removePart = (part: Part) => { part.getParent()?.removeChild(part); };
+  removePart = (part: Part) => {
+    part.getParent()?.removeChild(part);
+  };
   // The compiled host substitutes its scoped focus transaction. In the
   // JS host expose the same leaf, area and dialog through focusedChild.
   private links: ISGNNode[] = [];
@@ -122,9 +138,17 @@ export class WebSGStandardModal extends WebSGStandardDialog {
     super();
     this.focusable = false;
     this.dialogFields = installDialogFields(this, {
-      title: '', close: false, optionsDialog: false, backExitsDialog: true, homeExitsDialog: true,
-      ignoreMaxHeight: false, width: kind === 'standardpinpaddialog' ? 504 * this.unit : 0, height: 0,
-      palette: undefined, buttonSelected: 0, buttonFocused: 0, ...variants[kind],
+      title: '',
+      close: false,
+      optionsDialog: false,
+      backExitsDialog: true,
+      homeExitsDialog: true,
+      ignoreMaxHeight: false,
+      width: kind === 'standardpinpaddialog' ? 504 * this.unit : 0,
+      height: 0,
+      buttonSelected: 0,
+      buttonFocused: 0,
+      ...variants[kind],
     });
     if (this.inputKind) {
       const key = this.inputKind === 'pinpad' ? 'pin' : 'text';
@@ -159,6 +183,18 @@ export class WebSGStandardModal extends WebSGStandardDialog {
     this.div!.style.display = this.active ? 'block' : 'none';
   }
 
+  // The Ultra samples the Scene's palette at presentation or on a local
+  // change. Editing the Scene alone leaves an open dialog unchanged.
+  protected override refreshPalette() {
+    if (!this.div) return;
+    const palette = this.resolvePalette(this.presentationScene);
+    for (const [key, field] of Object.entries(dialogColors)) {
+      const value = palette?.color('Dialog' + field + 'Color');
+      const color = value === undefined ? '' : effectColor(value);
+      this.div.style.setProperty('--std-' + key, /^#[0-9a-f]{8}$/i.test(color) ? color : '');
+    }
+  }
+
   override localBoundingRect() {
     return { x: 0, y: 0, ...this.box };
   }
@@ -179,12 +215,13 @@ export class WebSGStandardModal extends WebSGStandardDialog {
     return super.getParent() ?? this.presentationScene;
   }
 
-  show(stage?: HTMLElement, scene?: WebSGGroup) {
+  show(stage?: HTMLElement, scene?: WebSGSceneSurface) {
     this.presentationScene = scene;
     if (!this.div) this.mount();
     this.resetFocus();
     stage?.append(this.div!);
     this.active = true;
+    this.refreshPalette();
     // The shared scroller measures its viewport in the first layout.
     this.div!.style.display = 'block';
     this.div!.setAttribute('role', 'dialog');
@@ -193,9 +230,10 @@ export class WebSGStandardModal extends WebSGStandardDialog {
     // Roku publishes the first focused button once on assignment and a
     // second time after the dialog is presented. A selection fires once.
     const first = this.current;
-    if (first?.kind === 'stddlgbutton') queueMicrotask(() => {
-      if (this.active && this.current === first) this.buttonFocused = this.actions.indexOf(first);
-    });
+    if (first?.kind === 'stddlgbutton')
+      queueMicrotask(() => {
+        if (this.active && this.current === first) this.buttonFocused = this.actions.indexOf(first);
+      });
   }
 
   private resetFocus() {
@@ -216,8 +254,16 @@ export class WebSGStandardModal extends WebSGStandardDialog {
 
   protected override prepareRenderAfterFieldChange(field?: string) {
     super.prepareRenderAfterFieldChange(field);
-    if (field === 'title' || field === 'message' || field === 'bulletText' || field === 'bulletType' ||
-        field === 'bottomMessage' || field === 'buttons' || field === 'buttonsEx' || field === 'canToggleFocus') {
+    if (
+      field === 'title' ||
+      field === 'message' ||
+      field === 'bulletText' ||
+      field === 'bulletType' ||
+      field === 'bottomMessage' ||
+      field === 'buttons' ||
+      field === 'buttonsEx' ||
+      field === 'canToggleFocus'
+    ) {
       this.contentDirty = true;
     }
   }
@@ -225,7 +271,11 @@ export class WebSGStandardModal extends WebSGStandardDialog {
   protected override renderAfterFieldChange(field?: string) {
     // Navigation updates only the outgoing/incoming focus ink. Rebuilding
     // the whole dialog here would also reset scrollers and progress motion.
-    if (!this.usesHostInput && (field === 'buttonFocused' || field === 'buttonSelected' || field === 'close' || field === 'focusedChild')) return;
+    if (
+      !this.usesHostInput &&
+      (field === 'buttonFocused' || field === 'buttonSelected' || field === 'close' || field === 'focusedChild')
+    )
+      return;
     super.renderAfterFieldChange();
   }
 
@@ -316,6 +366,18 @@ export class WebSGStandardModal extends WebSGStandardDialog {
     const groups = areas.filter(item => item.kind === 'stddlgcontentarea');
     const content = groups.flatMap(parts);
     this.actions = area ? parts(area).filter(item => item.kind === 'stddlgbutton') : [];
+    const dialogColors = {
+      bg: 'Background',
+      text: 'Text',
+      item: 'Item',
+      secondary: 'SecondaryText',
+      track: 'SecondaryItem',
+      focus: 'Focus',
+      active: 'FocusItem',
+      footprint: 'Footprint',
+      input: 'InputField',
+      keys: 'Keyboard',
+    };
     const buttons = this.actions.filter(item => !item.disabled);
 
     const name = title?.primaryTitle || this.title;
@@ -330,7 +392,7 @@ export class WebSGStandardModal extends WebSGStandardDialog {
     const pad = side && !side.extendToDialogEdge ? 40 * u : 0;
     const sideWidth = side && card ? (side.width || card.width) + 2 * pad : 0;
     const keyboard = content.some(item => item.keyLayoutType === 'keyboard');
-    const short = this.width || (keyboard ? (912 * u + padding * 2) : this.fitWidth(name));
+    const short = this.width || (keyboard ? 912 * u + padding * 2 : this.fitWidth(name));
     const width = Math.min(this.screenWidth, short);
     const inner = Math.max(1, width - padding * 2 - sideWidth);
     const onLeft = side?.horizAlign === 'left';
@@ -345,9 +407,10 @@ export class WebSGStandardModal extends WebSGStandardDialog {
     const limit = this.ignoreMaxHeight ? Infinity : 648 * u;
     // A custom keyboard starts immediately below the title, with two
     // gutters before its actions. The built-in wraps a separate prompt.
-    const buttonGap = area && content.length
-      ? (this.kind === 'standarddialog' && content[0].kind === 'stddlgkeyboarditem' ? 2 : 1) * gutter
-      : 0;
+    const buttonGap =
+      area && content.length
+        ? (this.kind === 'standarddialog' && content[0].kind === 'stddlgkeyboarditem' ? 2 : 1) * gutter
+        : 0;
     const available = Math.max(0, limit - y - buttonGap - actionHeight - border);
     // The Ultra picks the tallest eligible text item when several are
     // scrollable. Short paragraphs retain their measured line boxes.
@@ -358,8 +421,8 @@ export class WebSGStandardModal extends WebSGStandardDialog {
       const size = item.measure(inner, u);
       heights.set(item, size);
       total += size + (total ? gutter : 0);
-      if (item.scrollable && item.kind === 'stddlgtextitem' &&
-          (!tallest || size > heights.get(tallest)!)) tallest = item;
+      if (item.scrollable && item.kind === 'stddlgtextitem' && (!tallest || size > heights.get(tallest)!))
+        tallest = item;
     }
     if (tallest && total > available) {
       const viewport = Math.max(24 * u, heights.get(tallest)! - (total - available));
@@ -385,8 +448,9 @@ export class WebSGStandardModal extends WebSGStandardDialog {
     const controls = content.filter(item => item.focusable || item === tallest);
     this.choices = [...controls, ...buttons];
     if (!this.current || !this.choices.includes(this.current)) {
-      const preferred = this.initialFocus && this.choices.find(item =>
-        item.id === this.initialFocus || item.getParent()?.id === this.initialFocus);
+      const preferred =
+        this.initialFocus &&
+        this.choices.find(item => item.id === this.initialFocus || item.getParent()?.id === this.initialFocus);
       const input = controls.find(item => item.kind === 'stddlgkeyboarditem');
       this.activate(preferred || input || (this.buttonsEx ? this.actions[0] : buttons[0]) || controls[0]);
     }
@@ -427,7 +491,12 @@ export class WebSGStandardModal extends WebSGStandardDialog {
     div.style.setProperty('--unit', px(u));
     div.style.width = px(width);
     div.style.height = px(height);
-    Object.assign(this.shade.style, { left: px(-left), top: px(-top), width: px(this.screenWidth), height: px(this.screenHeight) });
+    Object.assign(this.shade.style, {
+      left: px(-left),
+      top: px(-top),
+      width: px(this.screenWidth),
+      height: px(this.screenHeight),
+    });
   }
 
   private fitWidth(title: string) {

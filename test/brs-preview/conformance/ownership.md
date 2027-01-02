@@ -19,6 +19,7 @@ node scripts/monorepo.mjs link-consumer "$PWD/rigs"
 npm --prefix rigs run setup
 npm --prefix rigs run assets:precompile
 node test/brs-preview/conformance/ownership.mjs
+node test/brs-preview/conformance/visual-fields.mjs
 node test/brs-preview/conformance/timers.mjs
 node test/brs-preview/conformance/vertical-layout.mjs
 node test/brs-preview/conformance/dialogs.mjs
@@ -345,6 +346,35 @@ This includes synchronous dispatch and layout, excluding paint and
 animation completion. In the compiled custom download panel, 60 Down
 and Up pairs preserved the paragraph and added no DOM children. It sent
 122 focus events, including the two initial events.
+
+## AnimatedImage, Effect, FloatArrayFieldInterpolator and RSGPalette
+
+Both factories construct the same four classes in `web/sg`.
+`preview/visuals.js` translates package bytes, script field types and
+component-local target lookup. The WebP decoder, corner interpolation,
+palette subscriptions and effect paint stay in the browser nodes. The
+JS host supplies its lazy Lottie player separately. Do not import that
+player or the BRS compiler into the other browser path.
+
+The paths below refer to Marcelo Lv Cabral's
+[SceneGraph extension at 187104278b5f98eff0e6e0b363f65935812a1158](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/src/extensions/scenegraph).
+Compare `factory/NodeFactory.ts` against `WebSGNativeRegistry.ts` when
+adding a class. Keep plain JS values and the shared renderer. Retain
+the MIT notice in `sceneGraphMotion.ts` with any adapted code.
+
+| Node | Reuse decision | Focused checks |
+| --- | --- | --- |
+| AnimatedImage | Compared `nodes/AnimatedImage.ts` and the mode list in `nodes/Poster.ts`. Use the 4850X's lowercase mode, asynchronous media size and decoder events. Retain the bounded WebP patch decoder and the SDK load status. | `WebSGAnimatedImage.test.ts`, `animated-image-node-probe` and three painted frames in [visual-fields.mjs](visual-fields.mjs). |
+| Effect | Compared `nodes/Effect.ts`. Reused the SDK's shared Rectangle and Poster layers. Roku measured a radius of `[0.5, 0.5]` and top-left-first order. A border without corner radii stays square. | `WebSGPoster.effect.test.ts`, the nine panels in `effect-demo` and the paired corner crops. |
+| FloatArrayFieldInterpolator | Adapted key pairing, reverse and elementwise blending from `nodes/Interpolator.ts` and `nodes/FloatArrayFieldInterpolator.ts` to the existing numeric track. Reused the easing curves from `SGUtil.ts`. Skip mismatched arrays. A directly written fraction updates the target on the Ultra. | `WebSGFloatArrayFieldInterpolator.test.ts`, `sceneAnimation.test.ts`, `animation-control-probe` and [the component scope check](../run.mjs). |
+| RSGPalette | Compared `nodes/RSGPalette.ts`. Use the Ultra's ContextualNode parent and replaceable, case-insensitive colors. Detach observers when swapping a palette or disposing its owner. | `WebSGRSGPalette.test.ts`, the four constructor identities in [ownership.mjs](ownership.mjs) and local-to-scene fill changes in both hosts. |
+
+See the [refresh procedure](../../../website/docs/platforms/contribute-scenegraph.md#check-animated-images-and-effects).
+On Edge 159.0.4402.72, one-second windows recorded 60 callbacks from
+the preview's Main loop when idle, 180 while both animation and WebP
+were running, 60 while paused and 0 after closing the screen. Count
+`requestAnimationFrame` callbacks separately from presented frames.
+These values describe one session on a 60 Hz display.
 
 ## Dynamic input ownership
 

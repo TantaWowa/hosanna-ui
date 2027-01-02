@@ -2,12 +2,27 @@ import { WebSGStandardModal } from '../sg/WebSGStandardModal';
 import { WebSGDialogPart } from '../sg/WebSGDialogPart';
 
 const types = {
-  width: 'float', height: 'float', fixedWidth: 'float', percent: 'float',
-  primaryIcon: 'uri', secondaryIcon: 'uri', primaryIconVertOffset: 'float', secondaryIconVertOffset: 'float',
-  buttonSelected: 'integer', buttonFocused: 'integer', numLines: 'integer', numVisibleButtons: 'integer',
-  buttons: 'stringarray', buttonsEx: 'array', bulletText: 'stringarray', bottomMessage: 'stringarray',
-  drawingStyles: 'assocarray', palette: 'node', keyGrid: 'node', textEditBox: 'node',
-  scrollbarThumbColor: 'color', scrollbarFocusedThumbColor: 'color',
+  width: 'float',
+  height: 'float',
+  fixedWidth: 'float',
+  percent: 'float',
+  primaryIcon: 'uri',
+  secondaryIcon: 'uri',
+  primaryIconVertOffset: 'float',
+  secondaryIconVertOffset: 'float',
+  buttonSelected: 'integer',
+  buttonFocused: 'integer',
+  numLines: 'integer',
+  numVisibleButtons: 'integer',
+  buttons: 'stringarray',
+  buttonsEx: 'array',
+  bulletText: 'stringarray',
+  bottomMessage: 'stringarray',
+  drawingStyles: 'assocarray',
+  keyGrid: 'node',
+  textEditBox: 'node',
+  scrollbarThumbColor: 'color',
+  scrollbarFocusedThumbColor: 'color',
 };
 
 // Bind only the fields of the requested subtype, including values generated
@@ -39,7 +54,7 @@ export function bindStandardDialog(state, target, node, nodes, focus) {
     }
     let writing = false;
     Object.defineProperty(target, name, {
-      get: () => type === 'node' ? nodes.get(view[field])?.top : view[field],
+      get: () => (type === 'node' ? nodes.get(view[field])?.top : view[field]),
       set(value) {
         writing = true;
         try {

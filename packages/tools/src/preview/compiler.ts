@@ -182,7 +182,9 @@ function parseScript(script: Script, constants: Map<string, boolean>, watch = fa
       throw Error(file + ': Incomplete conditional compilation');
     }
   }
-  const parser = Parser.parse(tokensFor(tokens));
+  // Match the preview's Ultra profile. Let the parser handle continued
+  // argument lists so diagnostics and source maps retain their token ranges.
+  const parser = Parser.parse(tokensFor(tokens), { minFirmwareVersion: '16.0.4' });
   for (const fn of parser.references.functionExpressions) {
     scopes.push({ range: fn.range, name: fn.functionStatement?.name?.text });
   }

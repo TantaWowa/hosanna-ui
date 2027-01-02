@@ -35,6 +35,7 @@ describe('BrightScript Watch compilation', () => {
     '42): x = 0 : print (2',
     'x++',
     'value\nstop',
+    'Type(\n m.top\n)',
     'm.top.setFocus(true)',
     'm.top.findNode("title").setField("text", "changed")',
     'readUserData()',

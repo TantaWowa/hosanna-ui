@@ -1027,6 +1027,51 @@ after aligning the first move. The Ultra recording sampled at 15 fps
 and Edge at 25 fps. A separate custom-cell probe matched all 19 focus
 and selection notifications on both simulators.
 
+### Animated images, effects and palettes
+
+The browser preview plays **packaged animated WebP** files. An idle
+`AnimatedImage` shows its first frame. A completed pass holds its last
+frame. Inspect the decoder's `state` before assuming that setting
+`control` has already advanced the image. In the Ultra run below, a pause
+held the current frame while the control still read `pause`. The decoder
+reported `stop` on the next update.
+
+Both Edge runs used the same HD packages as the 4850X Ultra on Roku OS
+16.0.4 with a 1080p display. The columns compare each preview with Roku.
+The [replay procedure](./contribute-scenegraph.md#check-animated-images-and-effects)
+explains the inputs and the separate checks for fields and painted pixels.
+
+| Observation | Hosanna | brs-engine 2.7.4 with brs-scenegraph 0.7.4 |
+| --- | ---: | ---: |
+| Measured parent types for the four nodes | 4/4 | 2/4 |
+| Default fields and types on AnimatedImage, Effect and FloatArrayFieldInterpolator | 28/28 | 24/28 |
+| Animated image state, media size and bounds at init | 5/7 | 2/7 |
+| Same checks after two seconds | 7/7 | 7/7 |
+| Direct fraction writes yielding all four expected corner radii | 6/6 | 2/6 |
+| Animation-control rows matching state and phase, excluding opacity | 34/34 | 34/34 |
+
+- **Timing.** Both previews arranged two row items before Roku did.
+  Neither held the same WebP frame as Roku at the timed pause. The
+  animation-control run's largest absolute opacity difference was 0.03
+  for Hosanna and 0.02 for the reference preview. A separate white
+  image at half opacity over `0x142435FF` gave RGB (137, 144, 154) on
+  the device and (137, 145, 154) in Hosanna.
+- **Effects.** The four radii run clockwise from the top left. At
+  fraction 0.375 the Ultra and Hosanna both returned
+  `[22.5, 60, 12.5, 75]`. The reference preview left the array
+  unchanged on direct writes. The unmodified effect demo exercises
+  nine panels including a changing corner, a padded border, an image
+  fade and a radial fill. Gradient edges and text still differ.
+- **Palettes.** Setting a standard message dialog's own `palette`
+  overrides the scene colors. Clearing it with `invalid` restores the
+  scene color. Changing the scene palette alone did not repaint the
+  open dialog on the Ultra. This check covers the panel and title,
+  with button behavior tracked separately.
+
+The ZIP preview does not load Lottie documents. The 2D screen object
+`roAnimatedImage` also remains unsupported. Its tint test uses a
+different API from the SceneGraph node.
+
 ### Color interpolation
 
 In `AnimationColorExample`, the rectangle fades from `0x1010EBFF` to
@@ -2402,7 +2447,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 
 | Node | Status | Behavior or next gap |
 | --- | --- | --- |
-| AnimatedImage | Missing | Browser bridge class exists. ZIP binding needed. |
+| AnimatedImage | Partial | [Visual fields](#animated-images-effects-and-palettes). Packaged WebP, frame state, size and pause. Channel Lottie playback stays unavailable. |
 | Animation | Partial | Linear and `inOutExpo` easing, start, stop, pause, resume and top-level repeat. |
 | AnimationBase | Base | Basic playback via concrete animations. |
 | ArrayGrid | Base | Slot rectangles, focus and selection through concrete collections. |
@@ -2424,8 +2469,8 @@ memory, media playback and services on Roku. No row promises complete API covera
 | DynamicKeyGrid | Partial | HD and FHD key definitions, selection, disabling and navigation. No custom bitmap icons. |
 | DynamicMiniKeyboard | Partial | Six-column layout, character limit, edge bubbling and focus return. No voice service. |
 | DynamicPinPad | Partial | Masked slots, navigation and deletion. Always masks secure selections. |
-| Effect | Missing | Browser bridge class exists. ZIP binding needed. |
-| FloatArrayFieldInterpolator | Missing | No ZIP binding. |
+| Effect | Tested | [Visual fields](#animated-images-effects-and-palettes). Rectangle and Poster corners, borders, padding and gradients. |
+| FloatArrayFieldInterpolator | Tested | [Visual fields](#animated-images-effects-and-palettes). Direct and clock-driven border radii, reverse and intermediate keys. |
 | FloatFieldInterpolator | Tested | Poster opacity in PosterAnimation. |
 | Font | Tested | [Named faces, XML roles, size changes, packaged TTF and OTF, missing files](#text-size-and-wrapping). |
 | GridPanel | Partial | Grid keys stay in the panel until the grid yields. Header layout is approximate. |
@@ -2460,7 +2505,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | RadioButtonList | Tested | [Fixed focus and wrap](#buttons-and-choice-lists), single checked item and repeated OK. |
 | Rectangle | Tested | Color, bounds, rotation, clipping and [overlap blending](./roku-rectangle-capture.md#inherited-opacity). [HD edges](./roku-rectangle-capture.md#hd-rectangle-edges) follow the display grid. [Touching opaque fills](./roku-rectangle-capture.md#touching-opaque-rectangles) match all 16 measured joins. Mixed colors and alpha can still differ. |
 | RowList | Partial | Custom cells, posters, labels, counters, variable widths, per-row offsets and navigation across uneven rows. [Equal-size page edits](#returning-to-a-replaced-page) reuse cells. Some focus callbacks differ during holds. |
-| RSGPalette | Missing | No ZIP binding. Additional catalog entry. |
+| RSGPalette | Partial | [Visual fields](#animated-images-effects-and-palettes). Color-map replacement and local-to-scene message dialog fills. Other controls vary. |
 | Scene | Tested | Screen creation, [background image and fill](#scene-backgrounds), initial focus and Back. |
 | ScrollableText | Tested | Line and page movement, focus, scroll thumb and boundaries. |
 | ScrollingLabel | Tested | Maximum width, overflow delay, speed and repeat controls. |

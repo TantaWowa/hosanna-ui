@@ -3,6 +3,7 @@ import { isLocalUri, resolveImageUri } from '@hs-src/hosanna-ui/lib/image-utils'
 import { SGImageLoadStatus } from '../../common/sg-api';
 import { WebSGGroup } from './WebSGGroup';
 import { WebSGPoster } from './WebSGPoster';
+import { WebSGPaletteBinding, type WebSGRSGPalette } from './WebSGRSGPalette';
 
 interface SceneBindings {
   createPoster(): WebSGPoster;
@@ -15,6 +16,10 @@ interface SceneBindings {
 // Its initial 1x1 bitmap is independent of both readable Scene fields.
 // Keep this surface separate from the JS app host and its window listeners.
 export class WebSGSceneSurface extends WebSGGroup {
+  readonly paletteBinding = new WebSGPaletteBinding(palette => {
+    this.customFields.palette = palette;
+    this.nodeFieldObserverManager.notifyChange('palette', palette);
+  });
   private bindings?: SceneBindings;
   private backdrop?: WebSGPoster;
   private bitmapLayer?: HTMLCanvasElement;
@@ -23,12 +28,21 @@ export class WebSGSceneSurface extends WebSGGroup {
 
   constructor() {
     super();
+    this.customFields.palette = undefined;
     this.customFields.backgroundColor = '#0b001bff';
     this.customFields.backgroundURI = '';
   }
 
   override get _subType(): string {
     return 'Scene';
+  }
+
+  get palette(): WebSGRSGPalette | undefined {
+    return this.paletteBinding.value;
+  }
+
+  set palette(value: WebSGRSGPalette | undefined) {
+    this.paletteBinding.value = value;
   }
 
   get backgroundColor(): string {
@@ -170,6 +184,7 @@ export class WebSGSceneSurface extends WebSGGroup {
   }
 
   override unmount(): void {
+    this.paletteBinding.dispose();
     this.generation++;
     if (this.backdrop) {
       this.removeChild(this.backdrop);

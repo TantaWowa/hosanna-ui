@@ -1,5 +1,6 @@
 import type { I2DRectangle } from '@hs-src/hosanna-bridge-core/brs-api';
 import { extent, transform } from './WebSGBounds';
+import { WebSGAnimatedImage } from './WebSGAnimatedImage';
 import { WebSGCollection } from './WebSGCollection';
 import { WebSGGroup } from './WebSGGroup';
 import { WebSGLabel } from './WebSGLabel';
@@ -28,9 +29,9 @@ export function bounds(view: WebSGGroup, local = false): I2DRectangle {
     if (child instanceof WebSGCollection && !childBounds.width && !childBounds.height) continue;
     rects.push(childBounds);
   }
-  // An empty label has no ink, but its zero-size box still has a
+  // An empty image or label has no ink, but its zero-size box still has a
   // parent-space origin. A local query keeps the untransformed origin.
-  if (!rects.length && view instanceof WebSGLabel && !local) return extent([own], transform(view));
+  if (!rects.length && (view instanceof WebSGLabel || view instanceof WebSGAnimatedImage) && !local) return extent([own], transform(view));
   if (!rects.length) return own;
   return extent(rects, local ? undefined : transform(view));
 }
