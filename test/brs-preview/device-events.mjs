@@ -3,6 +3,10 @@ import { strToU8, zipSync } from 'fflate';
 
 // The registration results and discovery names come from an Ultra 4850X,
 // OS 16.0.4. Changes after Main starts waiting are local simulator commands.
+const checkMember = `sub checkMember(obj, name, expected)
+  if type(FindMemberFunction(obj, name)) <> expected then throw name
+end sub`;
+
 const main = `sub Main()
   guide = CreateObject("roAudioGuide")
   speech = CreateObject("roTextToSpeech")
@@ -49,6 +53,9 @@ const main = `sub Main()
   if type(monitor.GetChannelMemoryLimit().maxForegroundMemory) <> "roInt" then throw "limit"
   if port.PeekMessage() <> invalid then throw "unexpected initial event"
   print "ready"
+  link = wait(0,port)
+  if type(link) <> "roInputEvent" or not link.isInput() then throw "deep link"
+  if link.getInfo().contentId <> "A" or link.getInfo().mediaType <> "movie" then throw "link parameters"
   change = wait(0,port).GetInfo()
   if not change.audioGuideEnabled or not speech.IsEnabled() then throw "guide"
   if hdmi.IsConnected() or device.IsHDMIConnected() or device.GetModelType() <> "TV" then throw "local display"
@@ -89,9 +96,7 @@ const main = `sub Main()
   if port.PeekMessage() <> invalid then throw "unsupported event"
   print "done"
 end sub
-sub checkMember(obj, name, expected)
-  if type(FindMemberFunction(obj, name)) <> expected then throw name
-end sub`;
+${checkMember}`;
 
 export async function checkDeviceEvents(check) {
   await check('device-events.brs', main, async (page, logs) => {
@@ -156,6 +161,108 @@ export async function checkDeviceEvents(check) {
   );
 
   await check(
+    'warm-input.zip',
+    // Ultra 4850X, OS 16.0.4: one input per bound handle, even after a
+    // repeated bind. Inputs sent during detachment are never replayed.
+    zipSync({
+      'source/main.brs': strToU8(`sub Main(launch)
+        if launch.id <> "Edge" then throw "launch"
+        screen = CreateObject("roSGScreen")
+        a = CreateObject("roMessagePort")
+        b = CreateObject("roMessagePort")
+        source = CreateObject("roInput")
+        source.setMessagePort(a)
+        source.setMessagePort(a)
+        checkMember(source,"SetMessagePort","ifInput")
+        checkMember(source,"GetMessagePort","ifInput")
+        scene = screen.createScene("InputScene")
+        screen.show()
+        if a.peekMessage() <> invalid then throw "launch was replayed"
+        print "waiting"
+        event = wait(0,a)
+        checkMember(event,"IsInput","ifroInputEvent")
+        checkMember(event,"GetInfo","ifroInputEvent")
+        info = event.getInfo()
+        if info.contentId <> "First" or info.note <> "Two words" or type(info.note) <> "roString" then throw "payload"
+        if info.displayMode <> "1080p" or info.source_ip_addr <> "127.0.0.1" then throw "profile"
+        info.note = "edited"
+        if event.getInfo().note <> "edited" then throw "event identity"
+        scene.request = info.contentId
+        source.setMessagePort(b)
+        print "moved"
+        if wait(0,b).getInfo().contentId <> "Second" then throw "second"
+        source.setMessagePort(invalid)
+        print "detached"
+        sleep(100)
+        source.setMessagePort(a)
+        print "rebound"
+        if wait(0,a).getInfo().contentId <> "Fourth" then throw "duplicate or stale"
+        if a.peekMessage() <> invalid or b.peekMessage() <> invalid then throw "extra"
+        screen.close()
+        if source.getMessagePort() <> invalid then throw "screen retained input"
+        print "closed"
+      end sub
+      ${checkMember}`),
+      'components/InputScene.xml': strToU8(`<component name="InputScene" extends="Scene">
+        <interface><field id="request" type="string" onChange="start"/></interface>
+        <children><Timer id="timer" duration="0.12" repeat="false"/></children>
+        <script type="text/brightscript"><![CDATA[
+          sub init()
+            m.job = CreateObject("roSGNode","InputTask")
+            m.job.observeField("result","done")
+            m.timer = m.top.findNode("timer")
+            m.timer.observeField("fire","tick")
+          end sub
+          sub start()
+            m.job.request = m.top.request
+            m.job.control = "RUN"
+          end sub
+          sub done(event)
+            print "result " + event.getData()
+            m.timer.control = "START"
+          end sub
+          sub tick()
+            print "tick " + m.job.result
+          end sub
+        ]]></script>
+      </component>`),
+      'components/InputTask.xml': strToU8(`<component name="InputTask" extends="Task">
+        <interface><field id="request" type="string"/><field id="result" type="string"/></interface>
+        <script type="text/brightscript"><![CDATA[
+          sub init()
+            m.top.functionName = "work"
+          end sub
+          sub work()
+            sleep(45)
+            m.top.result = m.top.request
+          end sub
+        ]]></script>
+      </component>`),
+    }),
+    async (page, logs) => {
+      const input = contentId => page.evaluate(value => {
+        const trigger = { type: 'input', parameters: { contentId: value, note: 'Two words' } };
+        window.dispatchEvent(new CustomEvent('hosanna:device-emulation-command', { detail: { type: 'trigger', trigger } }));
+      }, contentId);
+      await page.clock.runFor(100);
+      assert.deepEqual(logs, ['waiting']);
+      await input('First');
+      await page.clock.runFor(300);
+      assert.deepEqual(logs, ['waiting', 'moved', 'result First', 'tick First']);
+      await input('Second');
+      await page.clock.runFor(40);
+      assert.equal(logs.at(-1), 'detached');
+      await input('Third');
+      await page.clock.runFor(140);
+      assert.equal(logs.at(-1), 'rebound');
+      await input('Fourth');
+      await page.clock.runFor(50);
+      assert.equal(logs.at(-1), 'closed');
+    },
+    true
+  );
+
+  await check(
     'subscription-lifetime.zip',
     zipSync({
       'source/main.brs': strToU8(`sub Main()
@@ -183,14 +290,17 @@ export async function checkDeviceEvents(check) {
           sub init()
             m.top.functionName = "subscribe"
             m.monitor = CreateObject("roAppMemoryMonitor")
+            m.input = CreateObject("roInput")
           end sub
           sub subscribe()
             port = CreateObject("roMessagePort")
             m.monitor.SetMessagePort(port)
+            m.input.SetMessagePort(port)
             m.top.ready = m.monitor.EnableMemoryWarningEvent(true)
             wait(0, port)
           end sub
           function attached()
+            if (m.monitor.GetMessagePort() = invalid) <> (m.input.GetMessagePort() = invalid) then throw "input lifetime"
             return m.monitor.GetMessagePort() <> invalid
           end function
         ]]></script>

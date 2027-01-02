@@ -144,6 +144,7 @@ export interface WebDeviceEmulationPatch {
 
 export type WebDeviceEmulationTrigger =
   | { type: 'memoryPressure'; level: 'Low' | 'Critical' }
+  | { type: 'input'; parameters: Record<string, string> }
   | { type: 'deepLink'; url: string; mediaType: string; contentId: string };
 
 export interface WebDeviceEmulationChange {

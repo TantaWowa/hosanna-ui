@@ -102,6 +102,59 @@ integration. Check the `unsupported:` entries in `solid-project.json`
 before relying on that feature. A successful launch only exercises the
 code paths you visit.
 
+### Send input to a running Scene
+
+Build two more examples from the same SDK checkout. The builder takes
+the example directory name. The replay takes the packaged ZIP name
+without its extension.
+
+```bash
+export SOLID_OUTPUT="$work/solid-input"
+node test/solid-catalog/build.mjs "$sdk" anchor-node flex-grid/helloworld
+node test/solid-catalog/preview.mjs "$sdk" anchor-node flex-grid-helloworld
+node packages/tools/dist/cli.js preview "$SOLID_OUTPUT/anchor-node.zip"
+```
+
+Open the preview URL with `?sample=Launch`. The launcher passes that
+value to `Main` once. Press **Enter** to mount the first Solid view in
+the native Scene. In the preview tab’s DevTools console, send a local
+equivalent of Roku’s `/input?contentId=sendDataButton`.
+
+```js
+const sendInput = parameters => {
+  const detail = { type: 'trigger', trigger: { type: 'input', parameters } };
+  window.dispatchEvent(new CustomEvent('hosanna:device-emulation-command', { detail }));
+};
+sendInput({ contentId: 'sendDataButton' });
+```
+
+The catalog launcher receives an `roInputEvent` on its current message
+port and gives focus to the button. Leave out `mediaType` for this
+example. The launcher reserves media links for `useInput`. Return focus
+to the preview tab and press **Enter** twice. The count reaches 2.
+Send `sendInput({ contentId: 'exampleButtonGroup' })`, then press
+**Enter**, **Down**, **Enter**. The second view starts at 0.
+
+To debug the update, use the [staged channel](#pause-in-your-tsx) from
+`anchor-node.json` and set a breakpoint at `view-one.tsx` line 55.
+After targeting the button, press **Enter**. Check
+`m.global.hsLaunchArgs.contentId` and the focus on `sendDataButton`.
+The unmodified examples require the `defineAnchorNode` and
+`defineFlexGrid` adapters respectively. Check each build’s `requires`
+list if a component fails to mount.
+
+In `flex-grid-helloworld.zip`, press **Right**, **Down**, **Down**,
+**Up**, **Enter**, **Up**. The upper-left cell returns to `0, 1` because
+each row remembers its column. Select leaves the grid visibly unchanged.
+These focus and count checks matched a Roku Ultra 4850X on OS 16.0.4 at
+1920×1080. Button text and icon placement still differ.
+
+The command accepts decoded string fields in the current preview only.
+It uses the simulated display mode and a loopback source address. An
+input sent while the port is detached is discarded. Voice transport
+commands remain unsupported in BrightScript preview. Calling
+`EnableTransportEvents` reports the original source location.
+
 ## Launch on Roku
 
 Use a [developer-enabled Roku](./native-development-roku.md). For projects

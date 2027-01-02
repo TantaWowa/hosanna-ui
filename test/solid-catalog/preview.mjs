@@ -12,7 +12,7 @@ import { debug } from '../brs-preview/breakpoints.mjs';
 import { withBridgePage } from '../brs-preview/conformance/bridge.mjs';
 import { secureInput } from '../brs-preview/conformance/simulators.mjs';
 
-const [sdk] = process.argv.slice(2);
+const [sdk, ...selected] = process.argv.slice(2);
 if (!sdk || !process.env.SOLID_OUTPUT) throw Error('Pass the rsg-sdk checkout and set SOLID_OUTPUT as for build.mjs');
 const output = resolve(process.env.SOLID_OUTPUT);
 const view = { width: 1920, height: 1080 };
@@ -30,6 +30,71 @@ async function baseline(page) {
     await caption(page, id, title);
     assert.deepEqual(await page.locator('#' + id).boundingBox(), { x: 0, y, width: 1920, height });
   }
+}
+
+async function input(page, contentId) {
+  await page.evaluate(id => {
+    const detail = { type: 'trigger', trigger: { type: 'input', parameters: { contentId: id } } };
+    window.dispatchEvent(new CustomEvent('hosanna:device-emulation-command', { detail }));
+  }, contentId);
+}
+
+async function mountAnchor(page) {
+  await page.keyboard.press('Enter');
+  await caption(page, 'subtitleLabel', '0 times.');
+  await input(page, 'sendDataButton');
+  await page.locator('#sendDataButton[data-focused="true"]').waitFor();
+}
+
+async function anchor(page) {
+  await mountAnchor(page);
+  for (const count of [1, 2]) {
+    await page.keyboard.press('Enter');
+    await caption(page, 'subtitleLabel', count + ' times.');
+  }
+  await input(page, 'exampleButtonGroup');
+  await page.locator('#sendDataButton[data-focused="false"]').waitFor();
+  await page.keyboard.press('Enter');
+  await page.locator('#subtitleLabel').waitFor({ state: 'detached' });
+  await page.keyboard.press('ArrowDown');
+  await mountAnchor(page);
+  await caption(page, 'subtitleLabel', 'View two');
+  await page.keyboard.press('Enter');
+  await caption(page, 'subtitleLabel', '1 times.');
+}
+
+async function grid(page) {
+  // A horizontal move is remembered independently by each row. Check
+  // every visible cell after each change, including the return to row 0.
+  for (const [key, row, column] of [
+    ['', 0, 0], ['ArrowRight', 0, 1], ['ArrowDown', 1, 0], ['input', 1, 0],
+    ['ArrowDown', 2, 0], ['ArrowUp', 1, 0], ['Enter', 1, 0], ['ArrowUp', 0, 1],
+  ]) {
+    if (key === 'input') await input(page, 'helloWorldApp');
+    else if (key) await page.keyboard.press(key, { delay: 100 });
+    const labels = Array.from({ length: 30 }, (_, i) =>
+      (row + Math.floor(i / 6)) + ', ' + (i % 6 + (i < 6 ? column : 0)));
+    await page.waitForFunction(expected => document.body.innerText.trim() === expected, labels.join('\n'));
+    const focused = page.getByText(labels[0], { exact: true }).locator('..');
+    assert.deepEqual(await focused.boundingBox(), { x: 20, y: 20, width: 300, height: 200 });
+  }
+}
+
+async function anchorBreakpoint(page) {
+  await mountAnchor(page);
+  await debug(page, async (send, bind, paused) => {
+    const file = 'pkg:/src/components/view-one.tsx';
+    const id = await bind(file, 55);
+    assert.ok(id);
+    const hit = await paused(() => page.keyboard.down('Enter'), file, 55, '<anonymous>',
+      '[m.global.hslaunchargs.contentid, m.top.findnode("sendDataButton").hasfocus()]', ['sendDataButton', true], 25);
+    assert.deepEqual(hit.hits, [id]);
+    await send('removeBreakpoint', { breakpointId: id });
+    await send('resume');
+    await hit.done;
+    await page.keyboard.up('Enter');
+    await caption(page, 'subtitleLabel', '1 times.');
+  });
 }
 
 async function keyHandlers(page) {
@@ -207,13 +272,33 @@ try {
     channel: 'msedge', env: { ...process.env, HOME: userInfo().homedir },
     args: ['--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],
   });
-  for (const [name, exercise] of [['baseline-app', baseline], ['key-handler', keyHandlers], ['dynamic-component', dynamic]]) {
+  const examples = new Map([
+    ['baseline-app', baseline], ['key-handler', keyHandlers], ['dynamic-component', dynamic],
+    ['anchor-node', anchor], ['flex-grid-helloworld', grid],
+  ]);
+  for (const name of selected.length ? selected : ['baseline-app', 'key-handler', 'dynamic-component']) {
+    const exercise = examples.get(name);
+    assert.ok(exercise, 'Unknown catalog replay ' + name);
     const file = join(output, name + '.zip');
     const build = await previewFiles(file);
     assert.equal(build.channel.containsDebugFiles, false);
     assert.ok(!JSON.parse(build.channel.sourceMap).sources.some(source => /\.tsx?$/.test(source)));
     await run(browser, build, exercise);
     console.log(name, build.channel.sha256, 'passed in Edge', browser.version());
+    if (name === 'anchor-node' || name === 'flex-grid-helloworld') {
+      const metadata = JSON.parse(text(join(output, name + '.json')));
+      assert.ok(metadata.requires.includes(name === 'anchor-node'
+        ? '@roku-sdk/rsg-ts:defineAnchorNode' : '@roku-sdk/flex-grid:defineFlexGrid'));
+      assert.ok(!metadata.requires.some(item => item.startsWith('unsupported:')));
+      const staged = await previewFiles(join(metadata.build, 'channel'), undefined, true);
+      assert.deepEqual(unzipSync(staged.channel.zip()), unzipSync(readFileSync(file)));
+      const map = JSON.parse(staged.channel.sourceMap);
+      const source = name === 'anchor-node' ? 'view-one.tsx' : 'hello-world-flex-grid-cell.tsx';
+      assert.equal(map.sourcesContent[map.sources.indexOf('pkg:/src/components/' + source)],
+        text(join(sdk, 'examples', metadata.name, 'src/components', source)));
+      if (name === 'anchor-node') await run(browser, staged, anchorBreakpoint);
+      console.log('Verified local source', source);
+    }
     if (name === 'dynamic-component') {
       const metadata = JSON.parse(text(join(output, name + '.json')));
       await checkMaps(browser, join(metadata.build, 'channel'), readFileSync(file));

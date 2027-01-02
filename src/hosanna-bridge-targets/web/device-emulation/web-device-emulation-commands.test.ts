@@ -58,4 +58,19 @@ describe('web device emulation commands', () => {
       trigger: { type: 'deepLink', url: 'sample-app://details/1' },
     })).toBeUndefined();
   });
+
+  it('limits warm inputs to string fields and snapshots them before dispatch', () => {
+    const input = (parameters: unknown) => parseWebDeviceEmulationCommand({
+      type: 'trigger', trigger: { type: 'input', parameters },
+    });
+    const fields = { contentId: 'a + b', note: '' };
+    const parsed = input(fields);
+    fields.contentId = 'changed';
+    expect(parsed).toEqual({
+      type: 'trigger', trigger: { type: 'input', parameters: { contentId: 'a + b', note: '' } },
+    });
+    for (const bad of [undefined, 'value', [], new Date(), new Event('input'), { nested: {} }, { count: 2 }, { '': 'empty' }]) {
+      expect(input(bad)).toBeUndefined();
+    }
+  });
 });

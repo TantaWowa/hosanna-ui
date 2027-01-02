@@ -308,6 +308,7 @@ function cloneRuntime(runtime: WebDeviceEmulationSnapshot['runtime']): WebDevice
 }
 
 function cloneTrigger(trigger: WebDeviceEmulationTrigger): WebDeviceEmulationTrigger {
+  if (trigger.type === 'input') return { type: 'input', parameters: { ...trigger.parameters } };
   return { ...trigger };
 }
 
