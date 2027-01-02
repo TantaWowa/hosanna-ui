@@ -258,6 +258,33 @@ expressions, method calls and arguments that read fields or call other
 functions can have additional stops. To pause inside a specific function,
 set a breakpoint there and continue.
 
+### BrightScript in Variables
+
+At a breakpoint in a `.brs` file or an inline XML script, select a
+BrightScript frame in **Call Stack**. Both **Variables** and **Watch**
+follow that frame. Try selecting the caller and then the original frame.
+The read-only tree works with workspace files and read-only ZIP sources.
+
+| Expand | What to look for |
+| --- | --- |
+| **Locals** and **Arguments** | Original names, including type suffixes such as `count%`. Expand arrays by index and associative arrays by key. |
+| **m** | The current receiver and its private members. A component label such as `DerivedPanel #8 (right)` gives its type, debugger identity and optional node id. |
+| **top** under **m** | Inspect `id`, `content` and `focusedChild` first. Expand a content node to see its own fields. |
+| **global** under **m** | The node shared with other components in this scene. |
+| **Component functions** and **Inherited functions** | The component, file and line that supply each active function. An override appears once, under its owner. Standalone scripts show **Script functions**. |
+
+To distinguish two instances using a shared script, stop in the same
+method on each and compare the numbers beside **m**. Returning to an
+existing instance keeps its number. Restarting or reloading starts a
+new set of numbers. Calling a method on an associative array or assigning
+`m` can change the receiver within a frame.
+
+In **SimpleTask**, expand **m** and **top** at the two breakpoints
+above. After Continue, the observer sees its own scene fields. A value
+marked `(cycle)` points back to an object already on that branch.
+`<unavailable>` means a field is absent or cannot be read at this stop.
+`invalid` is a BrightScript value.
+
 ### BrightScript in Watch
 
 In VS Code, pause on a `.brs` statement or inline BrightScript in a

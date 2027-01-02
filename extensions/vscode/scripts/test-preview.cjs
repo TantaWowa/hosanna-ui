@@ -33,7 +33,17 @@ const channel = {
     scene = screen.CreateScene("Demo")
     screen.show()
   end sub`,
-  'components/Demo.xml': `<component name="Demo" extends="Scene">
+  'components/Base.xml': `<component name="Base" extends="Scene">
+    <script><![CDATA[
+      function inheritedTitle()
+        return "Base"
+      end function
+      sub advance(action, direction)
+        m.count = -1
+      end sub
+    ]]></script>
+  </component>`,
+  'components/Demo.xml': `<component name="Demo" extends="Base">
     <interface><field id="content" type="node"/></interface>
     <script uri="pkg:/components/mixed Case/sub/Shared.brs"/>
     <script uri="pkg:/components/Other/Shared.brs"/>
@@ -110,11 +120,12 @@ async function launch() {
     items = ["UP", invalid]
     exact = {}
     exact.setModeCaseSensitive()
-    exact["FLAG"] = "present"
+    exact["Flag"] = "first": exact["FLAG"] = "present"
     bag.count = function()
       m.name = "unexpected"
     end function
     m = { name: "second" }
+    bag.self = bag
     print m.name
     try
       throw "handled"
@@ -232,6 +243,19 @@ exports.run = async () => {
     }
     result.stops.push(name + ':' + line);
     return { adapter, frame, threadId };
+  }
+
+  async function inspect({ adapter, frame }) {
+    const { scopes } = await adapter.customRequest('scopes', { frameId: frame.id });
+    const read = async (parent, page) => {
+      assert.ok(parent.variablesReference > 0, parent.name);
+      const { variables } = await adapter.customRequest('variables', { variablesReference: parent.variablesReference, ...page });
+      return Object.fromEntries(variables.map(item => [item.name, item]));
+    };
+    const [locals, args, m, own, inherited] = await Promise.all(scopes.map(scope => read(scope)));
+    assert.deepEqual(scopes.slice(0, 2).map(s => s.name), ['Locals', 'Arguments']);
+    assert.match(scopes[2].name, /^m · /);
+    return { name: scopes[2].name, locals, args, m, own, inherited, read };
   }
 
   async function attach(url) {
@@ -352,11 +376,10 @@ exports.run = async () => {
         await assert.rejects(watch('key = "changed" : scale++'), /BrightScript/i);
         assert.equal((await watch('key')).result, "'right'");
         assert.equal((await watch('scale')).result, '11');
-        const { scopes } = await adapter.customRequest('scopes', { frameId: frame.id });
-        const local = scopes.find(scope => scope.presentationHint === 'locals' || scope.name === 'Local');
-        const { variables } = await adapter.customRequest('variables', { variablesReference: local.variablesReference });
+        const { locals: localValues, args } = await inspect({ adapter, frame });
+        assert.deepEqual(localValues, {});
         for (const [name, value] of Object.entries(expected)) {
-          assert.equal(variables.find(variable => variable.name === name)?.value, value, name);
+          assert.equal(args[name].value, value, name);
         }
         await step('continue');
       }
@@ -383,6 +406,22 @@ exports.run = async () => {
       const { stackFrames } = await call.adapter.customRequest('stackTrace', { threadId: call.threadId });
       const caller = stackFrames.find(f => f.source?.path === script.fsPath);
       assert.ok(caller && caller.id !== call.frame.id);
+      assert.deepEqual(stackFrames.map(f => f.name), ['advance', 'onKeyEvent']);
+      const current = await inspect(call);
+      const parent = await inspect({ adapter: call.adapter, frame: caller });
+      assert.equal(current.name, parent.name);
+      assert.match(current.name, /^m · Demo #\d+ \(card\)$/);
+      assert.deepEqual(Object.keys(current.args), ['action', 'direction']);
+      assert.deepEqual(Object.keys(parent.args), ['key', 'press']);
+      assert.equal(parent.locals.handled.value, 'true');
+      assert.equal(current.own.advance.value, 'Demo · components/Other/Shared.brs:1');
+      assert.equal(current.inherited.inheritedTitle.value, 'Base · components/Base.xml:3');
+      assert.equal(current.inherited.advance, undefined);
+      const top = await current.read(current.m.top);
+      assert.equal(top.id.value, "'card'");
+      assert.equal((await current.read(top.content)).title.value, "'North pier'");
+      assert.match(top.focusedChild.value, /cycle/);
+      assert.equal(top.focusedChild.variablesReference, 0);
       const callerResult = await call.adapter.customRequest('evaluate', {
         context: 'watch', frameId: caller.id, expression: 'kEy = "right" and handled'
       });
@@ -423,7 +462,7 @@ exports.run = async () => {
 
       const watchFile = vscode.Uri.file(path.join(workspace, 'Watch.brs'));
       await vscode.window.showTextDocument(watchFile);
-      bind(watchFile, 13, 18);
+      bind(watchFile, 13, 19);
       await step('start');
       const { adapter: target, frame } = await check(watchFile.fsPath, 13, 'read', {
         'M.name': "'first'", 'r + F + COUNT%': '12', 'Type(BAG.name)': "'roString'",
@@ -438,10 +477,30 @@ exports.run = async () => {
       await assert.rejects(watch('items["constructor"]'), /Unsupported Watch field/);
       assert.equal((await watch('bag.name')).result, "'UP'");
       assert.ok((await watch('items')).variablesReference > 0);
+      const before = await inspect({ adapter: target, frame });
+      assert.deepEqual(Object.keys(before.args), ['R', 'F']);
+      assert.equal(before.locals['count%'].value, '2');
+      assert.equal(before.m.name.value, "'first'");
+      const keys = await before.read(before.locals.exact);
+      assert.equal(keys.Flag.value, "'first'");
+      assert.equal(keys.FLAG.value, "'present'");
+      for (const item of Object.values(keys)) {
+        assert.equal((await watch(item.evaluateName)).result, item.value);
+      }
       await step('stepOver');
-      await check(watchFile.fsPath, 14, 'read', { 'M.name': "'second'", 'items.count()': '2' });
+      const after = await inspect(await check(watchFile.fsPath, 14, 'read', { 'M.name': "'second'", 'items.count()': '2' }));
+      assert.equal(after.m.name.value, "'second'");
+      assert.notEqual(before.name, after.name);
+      const slots = await after.read(after.locals.items, { filter: 'indexed', start: 1, count: 1 });
+      assert.deepEqual(Object.keys(slots), ['1']);
+      assert.equal(slots[1].type, 'roInvalid');
+      assert.equal(slots[1].value, 'invalid');
       await step('continue');
-      await check(watchFile.fsPath, 18, 'read', { 'ERR.message': "'handled'", 'M.name': "'second'" });
+      const caught = await inspect(await check(watchFile.fsPath, 19, 'read', { 'ERR.message': "'handled'", 'M.name': "'second'" }));
+      assert.equal((await caught.read(caught.locals.err)).message.value, "'handled'");
+      const self = (await caught.read(caught.locals.bag)).self;
+      assert.match(self.value, /cycle/);
+      assert.equal(self.variablesReference, 0);
       await step('continue');
       await stop();
 
@@ -617,31 +676,52 @@ exports.run = async () => {
       const input = page.keyboard.press('ArrowRight');
       await check(taskFile.fsPath, 15, 'work', { 'm.top.request': '1', 'm.top.result': '0' });
       await step('stepOver');
-      await check(taskFile.fsPath, 16, 'work', { value: '1' });
+      const worker = await inspect(await check(taskFile.fsPath, 16, 'work', { value: '1' }));
+      assert.match(worker.name, /^m · Worker #\d+$/);
+      assert.equal(worker.locals.value.value, '1');
+      assert.equal(worker.locals.message.type, 'roSGNodeEvent');
+      assert.equal((await worker.read(worker.m.top)).request.value, '1');
       await step('continue');
       await check(taskFile.fsPath, 17, 'work', { value: '1', 'm.top.state': "'run'",
         'm.top.REQuest = vALue and message.GetData() <> 0': 'true' });
       await step('stepOver');
       await check(taskFile.fsPath, 19, 'work', { value: '1' });
       await step('continue');
-      await check(sceneFile.fsPath, 21, 'showResult', { amount: '1', 'm.worker.result': '1',
+      const observer = await inspect(await check(sceneFile.fsPath, 21, 'showResult', { amount: '1', 'm.worker.result': '1',
         'aMount = Event.getData() and m.top.subType() = "Board"': 'true',
         'GetGlobalAA().worker.result = aMount': 'true',
-        'event.getField()': "'result'", 'm.top.findNode("West").bias': '10' }, 7);
+        'event.getField()': "'result'", 'm.top.findNode("West").bias': '10' }, 7));
+      assert.match(observer.name, /^m · Board #\d+$/);
+      assert.equal(observer.args.event.type, 'roSGNodeEvent');
+      assert.equal(observer.locals.amount.value, '1');
+      assert.equal(observer.m.worker.value, worker.m.top.value);
+      assert.equal(observer.m.global.value, worker.m.global.value);
       await step('stepOver');
       await check(sceneFile.fsPath, 21, 'showResult', { amount: '1' }, 28);
       await step('stepOver');
       await check(sceneFile.fsPath, 22, 'showResult', { caption: "'Round  1'" });
       await step('continue');
+      const seen = new Set();
       for (const [id, bias] of [['West', 10], ['East', 20]]) {
-        await check(card.fsPath, expectedLine, 'update', {
+        const cardFrame = await inspect(await check(card.fsPath, expectedLine, 'update', {
           'm.top.id': "'" + id + "'", 'm.top.bias': String(bias), 'm.count': '0', total: String(offset + bias + 1),
           'ToTaL - M.Top.Bias': String(offset + 1), 'm.COUNT = 0': 'true'
-        });
+        }));
+        const top = await cardFrame.read(cardFrame.m.top);
+        assert.equal(top.id.value, "'" + id + "'");
+        assert.equal(top.content.value, '<unavailable>');
+        assert.equal(cardFrame.locals.total.value, String(offset + bias + 1));
+        assert.equal(cardFrame.m.count.value, '0');
+        seen.add(cardFrame.name.match(/Card #(\d+)/)[1]);
         await step('stepOver');
-        await check(card.fsPath, expectedLine + 1, 'update', { 'm.top.id': "'" + id + "'", 'm.count': '1', 'm.COUNT = 0': 'false' });
+        const next = await inspect(await check(card.fsPath, expectedLine + 1, 'update', {
+          'm.top.id': "'" + id + "'", 'm.count': '1', 'm.COUNT = 0': 'false'
+        }));
+        assert.equal(next.name, cardFrame.name);
+        assert.equal(next.m.count.value, '1');
         await step('continue');
       }
+      assert.equal(seen.size, 2);
       await input;
       await page.getByText('West ' + (offset + 11)).waitFor();
       await page.getByText('East ' + (offset + 21)).waitFor();

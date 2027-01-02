@@ -1,19 +1,5 @@
 import type { DebugAdapterTracker } from 'vscode';
-
-interface Message {
-  seq: number;
-  command?: string;
-  event?: string;
-  request_seq?: number;
-  success?: boolean;
-  message?: string;
-  arguments?: { expression: string; context: string; frameId?: number };
-  body?: {
-    stackFrames?: { id: number; source?: { path?: string } }[];
-    result?: string;
-    type?: string;
-  };
-}
+import { previewScopes, type DebugMessage } from './previewScopes';
 
 // VS Code runs both tracker hooks synchronously around the built-in adapter.
 // Keep frame IDs local to this Edge target. Never consult the active editor:
@@ -21,12 +7,14 @@ interface Message {
 export function previewWatch(files: { path: string }[], compile: (expression: string) => string): DebugAdapterTracker {
   const sources = new Map(files.map(file => [file.path, /\.(brs|xml)$/i.test(file.path)]));
   const frames = new Map<number, boolean>();
+  const scopes = previewScopes(frames);
   const pending = new Map<number, string | undefined>();
 
   return {
-    onWillReceiveMessage(message: Message) {
+    onWillReceiveMessage(message: DebugMessage) {
+      if (scopes.request(message)) { return; }
       const args = message.arguments;
-      if (message.command !== 'evaluate' || args?.context !== 'watch') { return; }
+      if (message.command !== 'evaluate' || args?.context !== 'watch' || typeof args.expression !== 'string') { return; }
       const mapped = args.frameId !== undefined ? frames.get(args.frameId) : undefined;
       if (mapped === false) { return; } // A known JavaScript or upstream source frame.
 
@@ -43,7 +31,7 @@ export function previewWatch(files: { path: string }[], compile: (expression: st
         pending.set(message.seq, error instanceof Error ? error.message : String(error));
       }
     },
-    onDidSendMessage(message: Message) {
+    onDidSendMessage(message: DebugMessage) {
       if (message.event === 'continued' || message.event === 'stopped') { frames.clear(); }
       if (message.command === 'stackTrace' && message.success) {
         for (const frame of message.body?.stackFrames ?? []) {
@@ -54,6 +42,7 @@ export function previewWatch(files: { path: string }[], compile: (expression: st
           else { frames.delete(frame.id); }
         }
       }
+      if (scopes.response(message)) { return; }
       const id = message.request_seq;
       if (message.command !== 'evaluate' || id === undefined || !pending.has(id)) { return; }
       let error = pending.get(id);

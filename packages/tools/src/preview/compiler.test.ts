@@ -156,6 +156,10 @@ describe('direct BrightScript generation', () => {
   });
 });
 
+function loadSpace(code: string, inspect: (value: object) => object = () => ({})) {
+  return new Function('_inspect', '_register', '"use strict";' + code)(inspect, () => undefined);
+}
+
 it.each([false, true])('preserves receiver identity, typed names and yielding defaults with debug=%s', debug => {
   const map = new PreviewSourceMap(debug);
   const compiler = new PreviewCompiler('', false, map);
@@ -185,7 +189,7 @@ it.each([false, true])('preserves receiver identity, typed names and yielding de
   expect(code).toContain('debugger;');
   expect(code.includes('_inspect(')).toBe(debug);
   const global = {};
-  const { main } = new Function('_inspect', '"use strict";' + code)(() => ({}))({
+  const { main } = loadSpace(code)({
     global,
     getglobalaa: () => global,
     set: (o, k, v) => (o[k] = v),
@@ -204,14 +208,14 @@ it.each([false, true])('preserves receiver identity, typed names and yielding de
 });
 
 it.each([false, true])('keeps original frame names separate from JS bindings with debug=%s', debug => {
-  const names = ['Main', 'm', 'R', 'F', 'Object', 'yield', 'F_main', '_inspect', 'MixedCase'];
+  const names = ['Main', 'm', 'R', 'F', 'Object', 'yield', 'F_main', '_inspect', '_register', 'MixedCase'];
   const source = names.map((name, i) => `function ${name}()\n return ${i}\nend function`).join('\n');
   const map = new PreviewSourceMap(debug);
   const compiler = new PreviewCompiler('', false, map);
   const script = compiler.bind([{ path: 'source/Main.brs', source }]);
   const code = map.entry(compiler.code + '\nreturn ' + script.code);
   expect(code.includes('Object.defineProperty(')).toBe(debug);
-  const functions = new Function('_inspect', '"use strict";' + code)((value: unknown) => value)({ global: {} });
+  const functions = loadSpace(code, value => value)({ global: {} });
   names.forEach((name, i) => expect(functions[name.toLowerCase()]().next().value).toBe(i));
 });
 
@@ -232,7 +236,7 @@ it.each([false, true])('keeps callbacks distinct with dynamic receivers and loca
   const compiler = new PreviewCompiler('', false, map);
   const script = compiler.bind([{ path: 'source/Main.brs', source }]);
   const code = map.entry(compiler.code + '\nreturn ' + script.code);
-  const { main } = new Function('_inspect', '"use strict";' + code)(() => ({}))({
+  const { main } = loadSpace(code)({
     global: {},
     aa: value => value,
     set: (obj, key, value) => (obj[key] = value),
@@ -265,7 +269,7 @@ it.each([false, true])('keeps reassignment of m local to a suspended method with
   const script = compiler.bind([{ path: 'source/Main.brs', source }]);
   const code = map.entry(compiler.code + '\nreturn ' + script.code);
   const global = { name: 'second' };
-  const { main } = new Function('_inspect', '"use strict";' + code)(value => ({ ...value }))({
+  const { main } = loadSpace(code, value => ({ ...value }))({
     global,
     aa: value => value,
     getglobalaa: () => global,

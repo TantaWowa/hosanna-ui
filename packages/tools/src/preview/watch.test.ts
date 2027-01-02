@@ -55,13 +55,34 @@ describe('BrightScript Watch compilation', () => {
     for (const debug of [false, true]) {
       const map = new PreviewSourceMap(debug);
       const compiler = new PreviewCompiler('', true, map);
-      compiler.bind([{ path: 'source/main.brs', source: 'sub Main(x)\n R=4.0\n m=x\n print m.name\nend sub' }]);
+      const binding = compiler.bind([
+        { path: 'source/main.brs', source: 'sub Main(x)\n R=4.0\n m=x\n print m.name\nend sub' },
+      ]);
       const code = map.entry(compiler.code);
       expect(code.includes('_hstFrame')).toBe(debug);
+      expect(binding.code.includes('_register')).toBe(debug);
       if (debug) {
         expect(code).toContain('["r",$r,_type_r]');
         expect(code).toContain('["m",$m,_type_m]');
       }
     }
+  });
+
+  it('records original names and separate owners when one script is shared between components', () => {
+    const map = new PreviewSourceMap(true);
+    const compiler = new PreviewCompiler('', true, map);
+    const script = {
+      path: 'components/shared.brs',
+      source: '\nsub CountUp(Param)\n Count% = Param\n m.privateName = Count%\nend sub',
+    };
+    for (const name of ['Board', 'Card']) {
+      const binding = compiler.bind([script], { name, fields: ['itemIndex'] });
+      expect(binding.code).toContain(JSON.stringify({ name, fields: ['itemIndex'] }));
+      expect(binding.code).toContain('"functions":[["CountUp",2]],"members":["privateName"]');
+    }
+    expect(compiler.functions).toBe(1);
+    expect(map.entry(compiler.code)).toContain('_run,["Param","Count%"],1)');
+    const derived = compiler.bind([], { name: 'DerivedBoard', fields: [] });
+    expect(derived.code).toContain('"component":{"name":"DerivedBoard","fields":[]},"sources":[]');
   });
 });
