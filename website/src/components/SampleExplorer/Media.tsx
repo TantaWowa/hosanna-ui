@@ -16,9 +16,11 @@ export function Stills({
   amount,
   change,
   onError,
+  rect,
 }: {
   onError: () => void;
   entry: Capture;
+  rect?: number[];
   step: number;
   view: string;
   left: string;
@@ -27,6 +29,20 @@ export function Stills({
   change: (patch: Record<string, string | number>) => void;
 }) {
   const [loading, setLoading] = useState(true);
+  const width = entry.resolution === 'hd' ? 1280 : 1920;
+  const height = (width * 9) / 16;
+  const outline = rect && (
+    <span
+      className={styles.outline}
+      aria-hidden='true'
+      style={{
+        left: (rect[0] * 100) / width + '%',
+        top: (rect[1] * 100) / height + '%',
+        width: (rect[2] * 100) / width + '%',
+        height: (rect[3] * 100) / height + '%',
+      }}
+    />
+  );
   function tile(column: number) {
     return (
       <img
@@ -52,6 +68,7 @@ export function Stills({
             </figcaption>
             <a href={entry.stills} aria-busy={loading} className={styles.frame}>
               {tile(i)}
+              {outline}
             </a>
           </figure>
         ))}
@@ -127,6 +144,7 @@ export function Stills({
         >
           {tile(Number(right))}
         </div>
+        {outline}
         {view === 'wipe' && <span className={styles.divider} style={{ left: amount + '%' }} />}
       </div>
     </div>

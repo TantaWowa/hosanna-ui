@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { firstDifference, imageChange, regionStatus } from '../src/components/SampleScorecard/outcomes.mjs';
+import { verifyResults } from './sample-images.mjs';
+
+const data = JSON.parse(readFileSync(new URL('../src/components/SampleScorecard/measurements.json', import.meta.url)));
+const perfect = {
+  rect: [10, 10, 100, 100],
+  changed: 0,
+  calibrated: { changed: 0, tile: 0 },
+  perceptual: { mean: 1, worst: 1, window: [10, 10, 8, 8] },
+};
+
+test('count only measured gains, ties and regressions', () => {
+  assert.equal(imageChange('pass', 'pass'), 'tie');
+  assert.equal(imageChange('mismatch', 'mismatch'), 'tie');
+  assert.equal(imageChange('mismatch', 'pass'), 'gain');
+  assert.equal(imageChange('pass', 'mismatch'), 'loss');
+  for (const status of ['unmeasured', 'unsupported', 'inapplicable', undefined]) {
+    assert.equal(imageChange(status, 'pass'), 'unavailable');
+    assert.equal(imageChange('pass', status), 'unavailable');
+  }
+});
+
+test('identical inputs and exact limits pass, a single excess fails', () => {
+  for (const method of ['strict', 'calibrated', 'perceptual']) {
+    assert.equal(regionStatus(perfect, method, data), 'pass');
+    assert.equal(regionStatus(undefined, method, data), 'unmeasured');
+    assert.equal(firstDifference([[perfect]], method, data), undefined);
+  }
+  const score = (change, method) => regionStatus({ ...perfect, ...change }, method, data);
+  assert.equal(score({ changed: 200 }, 'strict'), 'pass');
+  assert.equal(score({ changed: 201 }, 'strict'), 'mismatch');
+  assert.equal(score({ calibrated: undefined }, 'calibrated'), 'unmeasured');
+  assert.equal(score({ calibrated: { changed: 200, tile: 2 } }, 'calibrated'), 'pass');
+  assert.equal(score({ calibrated: { changed: 200, tile: 2.01 } }, 'calibrated'), 'mismatch');
+  assert.equal(score({ calibrated: { changed: 201, tile: 0 } }, 'calibrated'), 'mismatch');
+  assert.equal(score({ perceptual: { mean: 0.985, worst: 0.75 } }, 'perceptual'), 'pass');
+  assert.equal(score({ perceptual: { mean: 0.985, worst: 0.7499 } }, 'perceptual'), 'mismatch');
+  assert.equal(score({ perceptual: { mean: 0.9849, worst: 0.8 } }, 'perceptual'), 'mismatch');
+});
+
+test('a local match cannot mask a later checkpoint or another region', () => {
+  const frames = [
+    [perfect, perfect],
+    [perfect, { ...perfect, changed: 201 }],
+  ];
+  assert.deepEqual(firstDifference(frames, 'strict', data), { step: 1, region: 2 });
+  assert.equal(firstDifference(frames, 'perceptual', data), undefined);
+});
+
+test('validate originals and controls independently, keeping the inspected visual and behavior gates', () => {
+  verifyResults(data);
+  const damage = edit => {
+    const copy = structuredClone(data);
+    edit(copy);
+    assert.throws(() => verifyResults(copy), assert.AssertionError);
+  };
+  damage(copy => copy.controls.pop());
+  damage(copy => {
+    copy.controls[0].sha = copy.rows.find(r => r.id === copy.controls[0].id).sha;
+  });
+  damage(copy => {
+    copy.rows.find(r => r.mode === 'external').scores.hosanna.combined = 'pass';
+  });
+  damage(copy => {
+    copy.rows.find(r => r.scores.engine.visual !== 'pass').perceptual.engine.visual = 'pass';
+  });
+  damage(copy => {
+    copy.rows.find(r => r.scores.engine.behavior !== 'pass').calibrated.engine.behavior = 'pass';
+  });
+  damage(copy => {
+    const hd = copy.rows.flatMap(r => r.cases).find(c => c.resolution === 'hd' && c.images.engine.frames.length);
+    hd.images.engine.calibrated = 'pass';
+  });
+  damage(copy => {
+    const pair = copy.rows.flatMap(r => r.cases).find(c => c.images.engine.frames.length);
+    pair.images.engine.frames.pop();
+  });
+});
+
+test('reject a launch-relative timing gap or missing region data hidden by a pass', () => {
+  for (const corrupt of [
+    image => {
+      image.launchTiming = { basis: 'launch', status: 'unmeasured' };
+    },
+    image => {
+      delete image.frames[0][0].changed;
+    },
+    image => {
+      delete image.frames[0][0].perceptual.mean;
+    },
+  ]) {
+    const snapshot = structuredClone(data);
+    const pair = snapshot.rows
+      .flatMap(r => r.cases)
+      .find(c => c.images.engine.strict === 'pass' && c.images.engine.perceptual === 'pass');
+    corrupt(pair.images.engine);
+    assert.throws(() => verifyResults(snapshot), assert.AssertionError);
+  }
+});
