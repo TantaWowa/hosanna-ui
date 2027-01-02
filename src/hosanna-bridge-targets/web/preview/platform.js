@@ -30,22 +30,25 @@ function urlEvent(code, body) {
 
 // The bridge owns UTC conversion and the clock. BrightScript exposes both
 // second and millisecond precision and omits fractions in the default ISO form.
-function dateTime(source) {
-  const clock = new WebRoDateTime();
-  if (source) clock.FromSeconds(source.AsSeconds() + source.GetMilliseconds() / 1000);
+function dateTime(clock = new WebRoDateTime()) {
   return aa({
     [ro]: 'roDateTime',
-    [cloneForTask]: () => dateTime(clock),
+    [cloneForTask]: () => dateTime(clock.clone()),
     mark: () => clock.Mark(),
+    tolocaltime: () => clock.ToLocalTime(),
+    gettimezoneoffset: () => clock.GetTimeZoneOffset(),
     fromseconds: seconds => clock.FromSeconds(seconds),
     fromsecondslong: seconds => clock.FromSeconds(seconds),
-    fromiso8601string: text => clock.FromISO8601String(text),
+    fromiso8601string: text => clock.FromISO8601String(text, true),
     asseconds: () => clock.AsSeconds(),
     assecondslong: () => clock.AsSeconds(),
     asmillisecondslong: () => clock.AsSeconds() * 1000 + clock.GetMilliseconds(),
     getyear: () => clock.GetYear(),
     getmonth: () => clock.GetMonth(),
     getdayofmonth: () => clock.GetDayOfMonth(),
+    getlastdayofmonth: () => clock.GetLastDayOfMonth(),
+    getdayofweek: () => clock.GetDayOfWeek(),
+    getweekday: () => clock.GetWeekday(),
     gethours: () => clock.GetHours(),
     getminutes: () => clock.GetMinutes(),
     getseconds: () => clock.GetSeconds(),

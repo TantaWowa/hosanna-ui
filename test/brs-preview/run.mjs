@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { zipSync, strToU8 } from 'fflate';
 import { chromium } from 'playwright';
 import { servePreview } from '../../packages/tools/dist/preview/server.js';
+import { checkDateTime } from './date-time.mjs';
 import { checkDiagnostics } from './diagnostics.mjs';
 import { checkPackageAssets } from './package-assets.mjs';
 import { checkSprites } from './sprites.mjs';
@@ -96,7 +97,7 @@ const browser = await chromium.launch({
   channel: 'msedge',
   env: { ...process.env, HOME: userInfo().homedir },
 });
-async function check(file, contents, verify, controlClock = false, resources, debug = false, timing = 'fast') {
+async function check(file, contents, verify, controlClock = false, resources, debug = false, timing = 'fast', timezoneId) {
   const path = join(dir, file);
   writeFileSync(path, contents);
   const responses = join(dir, 'offline.zip');
@@ -111,7 +112,7 @@ async function check(file, contents, verify, controlClock = false, resources, de
     server = await start(port);
   }
   try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, timezoneId });
     page.setDefaultTimeout(5000);
     const errors = [],
       logs = [];
@@ -141,7 +142,7 @@ function sceneCheck(
   children,
   script,
   verify,
-  { initialFocus = '', controlClock = false, files = {}, resources, main = source, debug = false } = {}
+  { initialFocus = '', controlClock = false, files = {}, resources, main = source, debug = false, timezoneId } = {}
 ) {
   return check(
     name + '.zip',
@@ -156,7 +157,9 @@ function sceneCheck(
     verify,
     controlClock,
     resources,
-    debug
+    debug,
+    'fast',
+    timezoneId
   );
 }
 
@@ -167,6 +170,7 @@ try {
   await checkSourceMaps(check);
   await checkDiagnostics(browser, dir, check);
   await checkLibraries(sceneCheck, check);
+  await checkDateTime(sceneCheck);
   await checkTasks(check, sceneCheck);
   await checkScreen(check);
   await checkFocus(sceneCheck);
