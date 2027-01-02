@@ -19,7 +19,7 @@ export async function checkTypography(sceneCheck) {
          </ContentNode>
        </LabelList>
        <LabelList id="plain" translation="[740,74]">
-         <ContentNode role="content"><ContentNode title="World news"/></ContentNode>
+         <ContentNode role="content"><ContentNode title="AVATAR 17:45"/></ContentNode>
        </LabelList>
        <Label id="ruler" translation="[72,380]" text="Morning headlines" />`,
       `sub init()
@@ -70,6 +70,18 @@ export async function checkTypography(sceneCheck) {
           }
         }
         assert.ok(Math.abs(columns.at(-1) - columns[0] + 1 - (hd ? 241 : 346)) < 10);
+        // Measured by subtracting each remaining suffix width from the
+        // complete FHD title. Preserve the fractional origins at HD.
+        const title = page.locator('#plain > [data-focused]');
+        const origins = () =>
+          title.evaluate((row, scale) => {
+            const text = row.querySelector('text');
+            return Array.from({ length: text.getNumberOfChars() }, (_, i) =>
+              Math.round(text.getStartPositionOfChar(i).x * scale)
+            );
+          }, hd ? 1.5 : 1);
+        assert.equal(await title.innerText(), 'AVATAR 17:45');
+        assert.deepEqual(await origins(), [0, 20, 39, 59, 77, 100, 122, 131, 148, 167, 175, 195]);
         const indicator = page.locator('#plain > .hs-list-indicator');
         const sampleX = 740 + 320 * scale;
         const sampleY = 74 + 40 * scale;
@@ -98,6 +110,7 @@ export async function checkTypography(sceneCheck) {
         await page.clock.runFor(300);
         assert.equal(await page.locator('#menu > .hs-list-indicator').isVisible(), false);
         assert.equal(await indicator.getAttribute('data-footprint'), null);
+        assert.deepEqual(await origins(), [0, 21, 41, 62, 81, 105, 128, 137, 155, 175, 183, 204]);
         const active = await sharp(await page.screenshot())
           .extract({ left: sampleX, top: sampleY, width: 1, height: 1 })
           .raw()
