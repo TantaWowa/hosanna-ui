@@ -194,6 +194,11 @@ stop. Read `frameClock` in the private `run.json` for each
   arrival order. `selectedSwapIndices[i]` points to the last swap at or
   before `i * periodMs`. A value of `-1` means the initial image. Repeated
   indices show held images. Skipped indices indicate intervening swaps.
+- `receivedMs[i]` records when the Node callback received swap `i` on the
+  same launch clock. A presentation can lie slightly in the future at
+  receipt. Inspect both arrays in delivery order. Never substitute receipt
+  time, reorder swaps or move timestamps across a 40 ms boundary. Older
+  recordings lack receipt times and retain their original scoring.
 - Edge can report a pending presentation at or after stop.
   `excludedAtOrAfterStop` counts those trailing swaps. They cannot
   extend the video or replace a frame. A swap between the last boundary
@@ -204,10 +209,30 @@ nonfinite or decreasing times and a trace without any usable swap.
 Missing images, inconsistent viewports and cropped video frames fail
 capture. The recorder checks the pre-roll JPEG and every swap's JPEG,
 including superseded swaps and the stop tail. A size error identifies
-the pre-roll or zero-based swap index. Keep failed attempts separate
-from fresh runs. For a bad clock, keep the command error with the raw index,
-timestamp, previous time and stop time. The incomplete directory is
-removed. Check the clock before interpreting a gap as a dropped frame.
+the pre-roll or zero-based swap index. These image errors, cancellation,
+and failures opening the browser, encoding or writing files still stop
+the batch and remove the unfinished directory.
+
+When only the swap clock fails validation, the recorder keeps the
+independent checkpoint images, commands and events. Inspect
+`motionFailure.reason` in `run.json` for the offending index, presentation,
+previous time and stop where available. The private `motion-clock.json`
+contains all delivered swap and receipt times, including the tail. Its
+digest is verified alongside the stills. Nonfinite values are strings.
+There is no WebM or usable `frameClock`. The run cannot earn a pass.
+Motion remains unmeasured.
+
+The Edge command finishes independent cases, names each rejected run
+and exits 1. The report and score commands still write JSON and also exit
+1 with those keys in `rejected`. Original and control keys stay distinct.
+Resuming the same selection reuses the rejected run and still fails.
+Keep that evidence. Use a separate directory for a new investigation.
+
+To check both clocks, run
+`capture_gallery --source edge --modules "$BRS_ENGINE_MODULES" AnimationParallelExample AnimationColorExample`.
+Each original has four HD checkpoints with no keys. Compare each trace in
+delivery order and check every still digest with the report command below.
+The replay tests cover inversions within one slot and across two slots.
 
 To check startup at both sizes, run
 `capture_gallery --source edge --modules "$BRS_ENGINE_MODULES" MaskGroupExample MultiStyleLabelExample`
