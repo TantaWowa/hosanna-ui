@@ -149,6 +149,8 @@ const methods = {
     toint: 0,
     tofloat: 0,
     trim: 0,
+    encodeuricomponent: 0,
+    decodeuricomponent: 0,
     instr: [1, 2],
     mid: [1, 2],
     left: 1,

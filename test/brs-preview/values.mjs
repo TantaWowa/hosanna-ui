@@ -11,6 +11,22 @@ const expressions = [
   ['bag.word + word', 'String roString UPUP'],
   ['left(word,1)', 'String roString U'],
   ['bag.countValue.toStr()', 'String roString 21'],
+  // ifStringOps returns a String whose version 3 type is roString.
+  ['"A/B+C".eNcodeUriComponent()', 'String roString A%2FB%2BC'],
+  ['box("£βぁ 😁").encodeURIComponent()', 'String roString %C2%A3%CE%B2%E3%81%81%20%F0%9F%98%81'],
+  [`"AZaz09-_.!~*'()".encodeURIComponent()`, "String roString AZaz09-_.!~*'()"],
+  ['"%2B".encodeURIComponent()', 'String roString %252B'],
+  ['box("%2b+%20%F0%9F%98%81").DECODEuriComponent()', 'String roString ++ 😁'],
+  ['"%252F".decodeURIComponent()', 'String roString %2F'],
+  ['"a%00b".decodeURIComponent()', 'String roString a'],
+  ['"x%ed%a0%80y%ED%BF%BF".decodeURIComponent().encodeURIComponent()', 'String roString x%ED%A0%80y%ED%BF%BF'],
+  ['"a%00%FF".decodeURIComponent()', 'String roString a'],
+  ...['', '%', 'ab%2', 'ab%GZ', '%00x', 'a%00%', '%E2%82', '%FF'].map(value => [
+    `"${value}".decodeURIComponent() + "end"`,
+    'String roString end',
+  ]),
+  ['type(FindMemberFunction(word,"EnCoDeURIComponent"))', 'String String ifStringOps'],
+  ['type(FindMemberFunction(box(word),"decodeURIcomponent"))', 'String String ifStringOps'],
   // Str takes a Float and reserves a sign column. Keep both spaces after
   // the type when the positive value follows describe()'s own separator.
   ['Str(Int(1169.7 * 10 + 0.5) / 10)', 'String roString  1169.7'],
