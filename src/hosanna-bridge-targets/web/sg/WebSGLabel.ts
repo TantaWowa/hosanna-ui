@@ -1,10 +1,13 @@
 import { sgField, sgFieldReadOnly } from '@hs-src/hosanna-bridge-lib/decorators';
 import { I2DRectangle } from '@hs-src/hosanna-bridge-core/brs-api';
-import { ISGNLabel, SGHorizontalAlignment, SGVerticalAlignment, ISGNFont, FontLoadStatus, ISGROSGNode } from '../../common/sg-api';
+import { ISGNLabel, SGHorizontalAlignment, SGVerticalAlignment, ISGNFont, FontLoadStatus, ISGNNode, ISGROSGNode } from '../../common/sg-api';
 import { DebugErrorFieldOwner } from '../../common/debug/debug-utils-api';
 import { updateOpacity, WebSGGroup } from './WebSGGroup';
 import { getResolvableFont, WebSGFont } from './WebSGFont';
-import { SystemDefaultBoldFontUri, SystemDefaultRegularFontUri, onFontLoad, removeFontLoadListener, getFontStatus } from '../lib/WebFontService';
+import { SystemDefaultBoldFontUri, SystemDefaultRegularFontUri, onFontLoad, removeFontLoadListener, getFontStatus, isFontRegistered, onPendingFont } from '../lib/WebFontService';
+import { labelFace, metrics } from './fontMetrics';
+import { paintBox, paintRows, replaceLabelText } from './labelPaint';
+import { labelLayout } from './textLayout';
 import { normalizePkgUri } from '@hs-src/hosanna-ui/lib/image-utils';
 
 export class WebSGLabel extends WebSGGroup implements ISGNLabel {
@@ -55,7 +58,8 @@ export class WebSGLabel extends WebSGGroup implements ISGNLabel {
 
   protected _font: ISGNFont = getResolvableFont(undefined);
   private _fontChangeCallbackRemover?: () => void; // Function to remove the font change callback
-  private _fullNumLines: number = 1; // real numLines for the text, not equal to visible number of lines
+  private _fullNumLines: number = 1;
+  private stopWaitingForFont?: () => void;
   private _lineHeight: number = this._font.size!;
   private _height: number | undefined = undefined; //calculated height of the label (equal to undefined if height = 0)
   private _text: string = ''; // text content of the label (modified by wordBreakChars if any)
@@ -87,7 +91,15 @@ export class WebSGLabel extends WebSGGroup implements ISGNLabel {
     }
   }
 
+  override setParent(parent: ISGNNode, index?: number): void {
+    super.setParent(parent, index);
+    // A face can finish while a retained label is outside the scene.
+    if (parent && this.div?.isConnected && this.wrap) this.flushPendingFullRender();
+  }
+
   override unmount(): void {
+    this.stopWaitingForFont?.();
+    this.stopWaitingForFont = undefined;
     this._fontChangeCallbackRemover?.();
     this._fontChangeCallbackRemover = undefined;
     if (this.fontLoadListener) removeFontLoadListener(this.fontLoadListener);
@@ -207,6 +219,8 @@ export class WebSGLabel extends WebSGGroup implements ISGNLabel {
     }
     this.hasPendingFullRender = false;
 
+    this.stopWaitingForFont?.();
+    this.stopWaitingForFont = undefined;
     this.resolveFont();
     this.setupFontErrorMonitoring();
 
@@ -216,6 +230,12 @@ export class WebSGLabel extends WebSGGroup implements ISGNLabel {
       this.setScaleRotateCenter();
       this.setRotationAndScale();
       this.setPosition();
+      if (this.constructor === WebSGLabel && this.wrap && this.width > 0 && this._font instanceof WebSGFont) {
+        this.renderWrapped(this._font, d);
+        return;
+      }
+      style.flexDirection = 'row';
+      style.rowGap = '';
       if (this.wordBreakChars) {
         this._text = this.text.replace(new RegExp(this.wordBreakChars, 'g'), this.wordBreakChars + '\u200B');
       } else {
@@ -248,6 +268,35 @@ export class WebSGLabel extends WebSGGroup implements ISGNLabel {
         this.applyEllipsisText(style);
       }
     }
+  }
+
+  private renderWrapped(font: WebSGFont, scale: number): void {
+    const uri = font.uri;
+    const system = uri === SystemDefaultRegularFontUri || uri === SystemDefaultBoldFontUri;
+    const ready = uri && isFontRegistered(uri);
+    if (uri && !ready) {
+      this.stopWaitingForFont = onPendingFont(uri, () => {
+        this.stopWaitingForFont = undefined;
+        if (!this.div || this._font !== font || font.uri !== uri) return;
+        this.hasPendingFullRender = true;
+        if (this.div.isConnected) this.flushPendingFullRender();
+      });
+    }
+    // Named fonts have device advances even before their SDK bytes arrive.
+    // An unavailable custom face reserves a row but contributes no ink.
+    const face = system ? labelFace(font) : ready && { size: font.size, family: JSON.stringify(normalizePkgUri(uri)) };
+    if (!face) {
+      this._fullNumLines = 1;
+      this.isTextEllipsized = false;
+      paintBox(this, this.width * scale, this.height * scale);
+      replaceLabelText(this);
+      return;
+    }
+    const measured = metrics(face);
+    const layout = labelLayout(this, measured);
+    this._fullNumLines = layout.wrapped;
+    paintRows(this, layout, measured, scale);
+    this.isTextEllipsized = layout.ellipsized;
   }
 
   /** Font shorthand + line-height applied to the label div (subclasses e.g. MonoSpaceLabel may extend the family stack). */
@@ -483,8 +532,8 @@ export class WebSGLabel extends WebSGGroup implements ISGNLabel {
     tempDiv.style.position = 'absolute';
     tempDiv.style.visibility = 'hidden';
     tempDiv.style.width = this.width ? this.width + 'px' : 'auto';
-    tempDiv.style.lineHeight = this._lineHeight + 'px';
     tempDiv.style.font = this.getFontMeasureString();
+    tempDiv.style.lineHeight = this._lineHeight + 'px';
     tempDiv.style.fontFamily = style.fontFamily;
     tempDiv.style.letterSpacing = this._letterSpacing;
     this.applyWrappingStyles(tempDiv.style, true);

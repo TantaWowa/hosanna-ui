@@ -77,6 +77,17 @@ type FontLoadCallback = (fontUrl: string, success: boolean) => void;
  * Set of registered fonts.
  */
 const registeredFonts = new Set<string>();
+const pendingFonts = new Map<string, { promise: Promise<void>; ready: Set<() => void> }>();
+
+// Unlike the long-lived error reporter, layout only waits for a specific
+// in-flight face. The subscription ends on settlement, reassignment or unmount.
+export function onPendingFont(fontName: string, callback: () => void): (() => void) | undefined {
+  const load = pendingFonts.get(normalizePkgUri(fontName));
+  if (!load) return;
+  load.ready.add(callback);
+  return () => load.ready.delete(callback);
+}
+
 /**
  * Set of failed fonts.
  */
@@ -106,6 +117,9 @@ export function registerFont(fontName: string, fontUrl: string): Promise<void> {
     return Promise.resolve();
   }
 
+  const pending = pendingFonts.get(normalizedFontName);
+  if (pending) return pending.promise;
+
   const normalizedFontUrl = normalizePkgUri(fontUrl);
   // Keep the public system-font identity while loading its bytes from the SDK.
   // Vite serves these relative assets in development and emits them for production.
@@ -116,18 +130,32 @@ export function registerFont(fontName: string, fontUrl: string): Promise<void> {
     assetUrl = new URL('../assets/fonts/NotoSans_Condensed-Bold.ttf', import.meta.url).href;
   }
   const fontFace = new FontFace(normalizedFontName, `url(${assetUrl})`);
-  return fontFace
+  const ready = new Set<() => void>();
+  const promise = fontFace
     .load()
     .then((loadedFontFace) => {
       document.fonts.add(loadedFontFace);
       registeredFonts.add(normalizedFontName);
-      fontLoadCallbacks.forEach(callback => callback(normalizedFontUrl, true));
+      failedFonts.delete(normalizedFontUrl);
+      failedFonts.delete(normalizedFontName);
+      return true;
     })
     .catch((error) => {
       console.error(`Failed to load font ${normalizedFontName}:`, error);
       failedFonts.add(normalizedFontUrl);
-      fontLoadCallbacks.forEach(callback => callback(normalizedFontUrl, false));
+      return false;
+    })
+    .then(success => {
+      pendingFonts.delete(normalizedFontName);
+      try {
+        fontLoadCallbacks.slice().forEach(callback => callback(normalizedFontUrl, success));
+        if (success) ready.forEach(callback => callback());
+      } finally {
+        ready.clear();
+      }
     });
+  pendingFonts.set(normalizedFontName, { promise, ready });
+  return promise;
 }
 
 export function isFontRegistered(fontUrl: string): boolean {

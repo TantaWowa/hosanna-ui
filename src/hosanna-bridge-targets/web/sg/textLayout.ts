@@ -71,7 +71,8 @@ export function wrapParagraph(
   font: Pick<FontMetrics, 'width'>,
   extra = '',
   hardBreak = false,
-  styledLines = 0
+  styledLines = 0,
+  ellipsisRow = -1
 ) {
   if (!width || font.width(text) <= width) return [text];
   const rows: string[] = [];
@@ -92,7 +93,9 @@ export function wrapParagraph(
       // Carry the preceding grapheme with it instead of leaving it alone.
       const carry = hardBreak && end === units.length - 1 && rows.length + 1 < styledLines && end > start + 1;
       end += carry ? -1 : 1;
-    } else if (overflow) {
+    } else if (overflow && rows.length !== ellipsisRow) {
+      // Back up to a word boundary except when a trailing ellipsis
+      // can use the first few graphemes of that word on this row.
       let boundary = end;
       while (boundary > start && !atBreak(units[boundary - 1], extra)) boundary--;
       if (boundary > start) end = boundary;
@@ -109,18 +112,34 @@ export function labelLayout(options: LabelOptions, font: FontMetrics) {
   const { width, height, lineSpacing, wrap, displayPartialLines, numLines, maxLines } = options;
   const text = options.text.replace(/\r/g, ' ');
   const paragraphs = text.trimEnd().split('\n');
-  const lines =
-    wrap && width > 0
-      ? paragraphs.flatMap((p, i) => wrapParagraph(p, width, font, options.wordBreakChars, i + 1 < paragraphs.length))
-      : [paragraphs[0].trimEnd()];
   const pitch = Math.max(1, font.height + lineSpacing);
   const fit =
     !wrap || !height
-      ? lines.length
+      ? Infinity
       : displayPartialLines
         ? Math.ceil(height / pitch)
         : Math.max(0, Math.floor((height + lineSpacing) / pitch));
-  const count = Math.max(0, Math.min(fit, numLines || maxLines || lines.length));
+  const count = Math.max(0, Math.min(fit, numLines || maxLines || Infinity));
+  const lines: string[] = [];
+  if (wrap && width > 0) {
+    const extend =
+      !displayPartialLines && !options.ellipsizeOnBoundary && !options.leadingEllipsis && !options.truncateOnDelimiter;
+    for (const [index, paragraph] of paragraphs.entries()) {
+      const last = extend ? count - lines.length - 1 : -1;
+      const rows = wrapParagraph(
+        paragraph,
+        width,
+        font,
+        options.wordBreakChars,
+        index + 1 < paragraphs.length,
+        0,
+        last
+      );
+      for (const row of rows) lines.push(row);
+    }
+  } else {
+    lines.push(paragraphs[0].trimEnd());
+  }
   const limited = count < lines.length && lines.length > 1 && !displayPartialLines;
   let ellipsized = limited;
   const visible = lines.slice(0, count).map((text, index) => {
@@ -137,7 +156,7 @@ export function labelLayout(options: LabelOptions, font: FontMetrics) {
     pitch,
     lines: (wrap && !width) || (displayPartialLines && (!width || !height)) ? [] : visible,
     ellipsized,
-    wrapped: wrap && text ? lines.length : 0,
+    wrapped: wrap && text ? visible.length : 0,
   };
 }
 
