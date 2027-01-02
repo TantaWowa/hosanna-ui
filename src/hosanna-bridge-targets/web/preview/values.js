@@ -1,5 +1,21 @@
 import { componentType, invokeComponent, taskSliceExpired } from './draw.js';
 import {
+  add,
+  divide,
+  equal,
+  logical,
+  longInteger,
+  multiply,
+  negate,
+  not,
+  order,
+  power,
+  quotient,
+  remainder,
+  subtract,
+} from './operators.js';
+import {
+  associativeType,
   boxType,
   callType,
   declaredType,
@@ -13,6 +29,7 @@ import {
   setType,
   storedType,
   typeName,
+  textResult,
 } from './valueTypes.js';
 const sensitive = new WeakSet(),
   names = new WeakMap();
@@ -30,7 +47,18 @@ function norm(o, k) {
   if (typeof k === 'number') return Math.trunc(k);
   return sensitive.has(o) ? k : String(k).toLowerCase();
 }
+// Dotted names and LookupCI ignore SetModeCaseSensitive. With multiple
+// spellings Roku chooses the most recently inserted key, even after edits.
+function dotKey(owner, name) {
+  if (typeof owner === 'string') throw Error('Cannot access a field of a String');
+  if (!sensitive.has(owner)) return name;
+  return Object.keys(owner).findLast(key => key.toLowerCase() === name) ?? name;
+}
+function dot(o, k) {
+  return o[dotKey(o, k)];
+}
 function get(o, k) {
+  if (typeof o === 'string') throw Error('Cannot index a String');
   return o[norm(o, k)];
 }
 function set(o, k, v, tag) {
@@ -50,9 +78,14 @@ function set(o, k, v, tag) {
   if (tag && o[ro] === 'roSGNode') return o.setfield(n, v, tag);
   // Indexed writes retain the source type. AA members, array literals
   // and push() box their inputs, including a Double stored as roFloat.
-  if (tag || memberTypes(o)) setType(o, n, isList(o) ? tag : v === undefined ? undefined : storedType(tag));
+  if (tag || memberTypes(o)) setType(o, n, isList(o) ? tag : associativeType(v, tag));
   o[n] = v;
 }
+function increment(value, tag, delta) {
+  const kind = numericType(tag);
+  return [add(value, delta, kind), kind];
+}
+
 function fromData(x) {
   if (x == null) return undefined;
   if (isList(x)) return x.map(fromData);
@@ -101,11 +134,7 @@ function method(o, key, ...args) {
     case 'doesexist':
       return Object.hasOwn(o, norm(o, a));
     case 'lookupci':
-      if (sensitive.has(o)) {
-        const key = Object.keys(o).find(k => k.toLowerCase() === a.toLowerCase());
-        return key === undefined ? undefined : o[key];
-      }
-      return get(o, a);
+      return dot(o, a.toLowerCase());
     case 'lookup':
       return get(o, a);
     case 'addreplace':
@@ -243,6 +272,18 @@ export function runtime(createobject, readasciifile, matchfiles) {
     type,
     box: value => value,
     numericType,
+    textResult,
+    add,
+    subtract,
+    multiply,
+    negate,
+    increment,
+    divide,
+    quotient,
+    remainder,
+    equal,
+    order,
+    power,
     declaredType,
     invoke,
     readMethod,
@@ -252,8 +293,9 @@ export function runtime(createobject, readasciifile, matchfiles) {
       return convertNumber(declared, value);
     },
     convertNumber,
-    readField(owner, key) {
-      const name = norm(owner, key);
+    readField(owner, key, dotted) {
+      if (typeof owner === 'string') throw Error('Cannot read a String member');
+      const name = dotted ? dotKey(owner, key) : norm(owner, key);
       const value = owner[name];
       return [value, memberType(owner, name, value)];
     },
@@ -273,9 +315,7 @@ export function runtime(createobject, readasciifile, matchfiles) {
       const result = aa();
       for (const [key, [value, tag]] of Object.entries(entries)) {
         result[key] = value;
-        // An invalid literal is stored as an object. Assigning a returned
-        // roInvalid to an AA member instead clears its boxed type.
-        if (value !== undefined || !tag) setType(result, key, storedType(tag ?? primitiveType(value)));
+        if (tag) setType(result, key, associativeType(value, tag));
       }
       return result;
     },
@@ -289,7 +329,7 @@ export function runtime(createobject, readasciifile, matchfiles) {
         items
           .map(([value, tag]) => {
             if (value === undefined) return 'invalid';
-            if (typeof value === 'number') {
+            if (typeof value === 'number' || typeof value === 'bigint') {
               const padding = ['Float', 'Double', 'roFloat'].includes(typeName(tag, 3)) ? ' ' : '';
               return (value >= 0 ? ' ' : '') + numberString(value, tag) + padding;
             }
@@ -299,14 +339,22 @@ export function runtime(createobject, readasciifile, matchfiles) {
       );
     },
     get,
+    dot,
     set,
+    assign(owner, key, [value, tag]) {
+      return this.set(owner, key, value, tag ?? (isList(owner) ? primitiveType(value) : undefined));
+    },
 
-    bump: (o, k, x) => set(o, k, get(o, k) + x),
+    bump(owner, key, delta, dotted) {
+      const name = dotted ? dotKey(owner, key) : norm(owner, key);
+      const value = owner[name];
+      const [next, tag] = increment(value, memberType(owner, name, value), delta);
+      set(owner, key, next, tag ?? (isList(owner) ? primitiveType(next) : undefined));
+    },
     each: o => (isList(o) ? o : keys(o)),
     dim: ([n, ...rest]) => Array.from({ length: n + 1 }, () => (rest.length ? Array(rest[0] + 1) : undefined)),
-    not: x => (typeof x === 'number' ? ~x : !x),
-    and: (x, y) => (typeof x === 'number' ? x & y : y),
-    or: (x, y) => (typeof x === 'number' ? x | y : y),
+    not,
+    logical,
     getinterface: (x, t) => {
       if (x == null) return;
       const kind = type(x);
@@ -374,6 +422,7 @@ export function runtime(createobject, readasciifile, matchfiles) {
     formatjson: x =>
       JSON.stringify(x, (_, value) => {
         if (value === undefined) return null;
+        if (typeof value === 'bigint') return JSON.rawJSON(String(value));
         if (type(value) !== 'roAssociativeArray') return value;
         return Object.fromEntries(keys(value).map(key => [key, get(value, key)]));
       }),
@@ -383,8 +432,14 @@ export function runtime(createobject, readasciifile, matchfiles) {
 }
 
 function convertNumber(declared, value) {
+  if (typeof value === 'bigint') {
+    if (declared === 'integer') return Number(BigInt.asIntN(32, value));
+    if (declared === 'double' || declared === 'float') value = Number(value);
+    else return value;
+  }
   if (typeof value !== 'number') return value;
-  if (declared === 'integer' || declared === 'longinteger') return Math.trunc(value) || 0;
+  if (declared === 'integer') return value | 0;
+  if (declared === 'longinteger') return longInteger(BigInt(Math.trunc(value) || 0));
   if (declared === 'float') return Math.fround(value);
   return value;
 }
@@ -417,6 +472,7 @@ function* invoke(fn, receiver, ...pairs) {
   }
   const value = yield* this.result(fn.apply(receiver, args));
   if (fn === this.box) return [value, boxType(value, pairs[0][1])];
+  if (fn === this.formatjson || fn === this.left) return [value, textResult];
   if (fn === this.getinterface && value !== undefined) return [value, args[1]];
   return [value];
 }
@@ -425,9 +481,10 @@ function* readMethod([owner, tag], key, ...pairs) {
   const name = norm(owner, key);
   if (name === 'callfunc' && owner[callType]) return owner[callType](...pairs);
   if (Object.hasOwn(owner, name) && owner[name]?.brs) return yield* this.invoke(owner[name], owner, ...pairs);
-  if (name === 'tostr' && !pairs.length && typeof owner === 'number') return [numberString(owner, tag)];
+  if (name === 'tostr' && !pairs.length && typeof owner === 'number') return [numberString(owner, tag), textResult];
   const args = pairs.map(pair => pair[0]);
   if (name === 'setfield' && owner[ro] === 'roSGNode') args[2] = pairs[1]?.[1];
+  if (name === 'lookupci' && !Object.hasOwn(owner, name)) return this.readField(owner, args[0].toLowerCase(), true);
   if (name === 'addreplace' && !Object.hasOwn(owner, name)) return [this.set(owner, ...args, pairs[1]?.[1])];
   if (isList(owner) && !owner[ro]) {
     const tags = memberTypes(owner);
@@ -487,6 +544,7 @@ function* readMethod([owner, tag], key, ...pairs) {
     }
   }
   const result = yield* this.result(this.method(owner, name, ...args));
+  if (name === 'tostr') return [result, textResult];
   if (name === 'getfield' && owner[fieldType]) return [result, owner[fieldType](norm(owner, args[0]), result)];
   if (name === 'getdata') return [result, owner[eventType]];
   if (owner[ro] === 'roDateTime' && (name === 'assecondslong' || name === 'asmillisecondslong'))

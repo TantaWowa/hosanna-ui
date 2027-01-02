@@ -160,7 +160,17 @@ function compileFile(
     '>>': '>>',
     '^': '**',
   };
+  const arithmetic = new Map([
+    ['+', 'add'],
+    ['-', 'subtract'],
+    ['*', 'multiply'],
+    ['/', 'divide'],
+    ['\\', 'quotient'],
+    ['mod', 'remainder'],
+    ['^', 'power'],
+  ]);
   let locals: Map<string, string>,
+    integers: Set<string>,
     typed: Set<string>,
     temporaries: string[],
     declared: string,
@@ -173,7 +183,37 @@ function compileFile(
   const clearType = key => (typed.has(key) ? '_type_' + key + '=undefined;' : '');
   const fieldKey = field =>
     field.index ? emit(field.index) : at(field.name, JSON.stringify(lower(field.name)), field.name.text);
-  const readTyped = field => at(field, 'R.readField(' + emit(field.obj) + ',' + fieldKey(field) + ')');
+  const readTyped = field =>
+    at(field, 'R.readField(' + emit(field.obj) + ',' + fieldKey(field) + (field.index ? ')' : ',true)'));
+
+  function isInteger(node): boolean {
+    switch (kind(node)) {
+      case 'LiteralExpression':
+        return node.token.kind === TokenKind.IntegerLiteral;
+      case 'VariableExpression':
+        return integers.has(lower(node.name));
+      case 'GroupingExpression':
+        return isInteger(node.expression);
+      case 'BinaryExpression':
+        return (
+          ['+', '-', '*', 'mod'].includes(lower(node.operator).replace(/=$/, '')) &&
+          isInteger(node.left) &&
+          isInteger(node.right)
+        );
+      default:
+        return false;
+    }
+  }
+  function operation(node, operator: string, left: string, right: string, tag: string) {
+    // Preserve primitive integer loops, including 32-bit overflow. A dynamic
+    // divisor still needs the catchable zero check, even inside a loop.
+    if (!tag && isInteger(node)) {
+      if (operator === '*') return 'Math.imul(' + left + ',' + right + ')';
+      if (operator !== 'mod' || (kind(node.right) === 'LiteralExpression' && Number(node.right.token.text)))
+        return '(((' + left + ')' + op[operator] + '(' + right + '))|0)';
+    }
+    return 'R.' + arithmetic.get(operator) + '(' + left + ',' + right + (tag ? ',' + tag : '') + ')';
+  }
   // While discovering typed locals, only trace the sources of tags. When
   // emitting arithmetic, save each dynamic leaf once in evaluation order.
   // Pure numeric loops therefore need neither pairs nor a second evaluation.
@@ -189,24 +229,66 @@ function compileFile(
         break;
       case 'GroupingExpression':
         return scalar(node.expression, generate);
-      case 'UnaryExpression':
-        if (lower(node.operator) !== 'not') {
-          const right = scalar(node.right, generate);
-          return {
-            value: generate ? at(node, '(' + node.operator.text + '(' + right.value + '))') : '',
-            tag: arithmeticTag(right.tag),
-          };
-        }
-        break;
+      case 'UnaryExpression': {
+        const right = scalar(node.right, generate);
+        if (node.operator.text === '+') return right;
+        const op = lower(node.operator);
+        const tag = arithmeticTag(right.tag, '', op);
+        const method = op === 'not' ? 'not' : 'negate';
+        const value = generate ? 'R.' + method + '(' + right.value + (tag ? ',' + tag : '') + ')' : '';
+        return { value: generate ? at(node, value) : '', tag };
+      }
       case 'BinaryExpression': {
         const operator = lower(node.operator).replace(/=$/, '');
-        if (!['+', '-', '*', '/', '^', 'mod'].includes(operator)) break;
+        const logical = operator === 'and' || operator === 'or';
+        if (!arithmetic.has(operator) && !logical) break;
         const left = scalar(node.left, generate),
           right = scalar(node.right, generate);
-        return {
-          value: generate ? at(node, '((' + left.value + ') ' + op[operator] + ' (' + right.value + '))') : '',
-          tag: arithmeticTag(left.tag, right.tag, operator === '/'),
-        };
+        let tag = arithmeticTag(left.tag, right.tag, operator);
+        const mayJoin = operator === '+' && !isInteger(node) && !tag.startsWith('"');
+        if (!generate) return plain(tag || (mayJoin ? 'dynamic' : ''));
+        let input = tag;
+        if (tag.startsWith('R.')) {
+          // Compute promotion after both operands, once per operation.
+          tag = '_kind' + uid++;
+          temporaries.push(tag);
+          input = tag + '=' + input;
+        }
+        if (logical) {
+          // Only a Boolean left operand short-circuits. Do not consume a
+          // right-hand tag from a previous iteration when it does.
+          const stop = operator === 'and' ? 'false' : 'true';
+          const value =
+            '((_left=' +
+            left.value +
+            '),_left===' +
+            stop +
+            '?_left:R.logical("' +
+            operator +
+            '",_left,' +
+            right.value +
+            (input ? ',' + input : '') +
+            '))';
+          if (!tag) return { value: at(node, value), tag };
+          const result = '_logical' + uid++;
+          temporaries.push(result);
+          return {
+            value: at(node, '(' + result + '=' + value + ')'),
+            tag: '(typeof ' + result + '==="boolean"?undefined:' + tag + ')',
+          };
+        }
+        const value = operation(node, operator, left.value, right.value, input);
+        if (mayJoin) {
+          // A concatenation reports String and roString through the two
+          // Type versions. Inspect the result without evaluating either input again.
+          const sum = '_sum' + uid++;
+          temporaries.push(sum);
+          return {
+            value: at(node, '(' + sum + '=' + value + ')'),
+            tag: '(typeof ' + sum + '==="string"?R.textResult:' + (tag || 'undefined') + ')',
+          };
+        }
+        return { value: at(node, value), tag };
       }
       case 'CallExpression': {
         if (kind(node.callee) === 'VariableExpression') {
@@ -225,13 +307,20 @@ function compileFile(
     temporaries.push(temp);
     return { value: '((' + temp + '=' + pair(node) + ')[0])', tag: temp + '[1]' };
   }
-  function arithmeticTag(left: string, right = '', divide = false): string {
-    if (left === '"Double"' || right === '"Double"') return '"Double"';
+  function arithmeticTag(left: string, right = '', operator = ''): string {
     if ((!left || left.startsWith('"')) && (!right || right.startsWith('"'))) {
-      if (divide || left === '"Float"' || right === '"Float"') return '"Float"';
-      return left || right;
+      const wide = left === '"LongInteger"' || right === '"LongInteger"';
+      const double = left === '"Double"' || right === '"Double"';
+      const float = left === '"Float"' || right === '"Float"';
+      if (['\\', 'and', 'or', 'not'].includes(operator)) return wide && !float && !double ? '"LongInteger"' : '';
+      if (double || (wide && operator === '^')) return '"Double"';
+      if (float) return '"Float"';
+      if (wide) return '"LongInteger"';
+      return operator === '/' ? '"Float"' : '';
     }
-    return 'R.numericType(' + (left || 'undefined') + ',' + (right || 'undefined') + (divide ? ',true' : '') + ')';
+    return (
+      'R.numericType(' + (left || 'undefined') + ',' + (right || 'undefined') + ',' + JSON.stringify(operator) + ')'
+    );
   }
   function needsPair(node): boolean {
     if (kind(node) === 'GroupingExpression') return needsPair(node.expression);
@@ -271,6 +360,7 @@ function compileFile(
     const outer = locals,
       outerReceiver = receiver,
       outerTyped = typed,
+      outerIntegers = integers,
       outerTemporaries = temporaries,
       outerDeclared = declared;
     receiver = 'm';
@@ -304,6 +394,16 @@ function compileFile(
       { walkMode: WalkMode.visitAll }
     );
     for (const key of assigned) if (!locals.has('type') && queried.has(key)) typed.add(key);
+    // A variable is safe for direct integer arithmetic only if every
+    // assignment is integer-valued, including every loop iteration.
+    integers = new Set([...assigned].filter(name => !typed.has(name)));
+    let count: number;
+    do {
+      count = integers.size;
+      for (const { name, value } of assignments) {
+        if (integers.has(lower(name)) && !isInteger(value)) integers.delete(lower(name));
+      }
+    } while (count !== integers.size);
     if (sceneGraph) {
       // A loop may consume an assignment earlier than it appears in the source.
       let size: number;
@@ -346,8 +446,7 @@ function compileFile(
             '=' +
             (numeric ? JSON.stringify(numeric) : 'R.declaredType(' + name + ',' + param + ',' + tag + ')') +
             ';';
-          if (['float', 'integer', 'longinteger'].includes(type))
-            code += param + '=R.convertNumber(' + name + ',' + param + ');';
+          if (numeric) code += param + '=R.convertNumber(' + name + ',' + param + ');';
         }
         return code;
       })
@@ -415,6 +514,7 @@ function compileFile(
     receiver = outerReceiver;
     locals = outer;
     typed = outerTyped;
+    integers = outerIntegers;
     temporaries = outerTemporaries;
     declared = outerDeclared;
     return output;
@@ -450,10 +550,14 @@ function compileFile(
         if (lower(n.token) === 'invalid') return 'undefined';
         if (['True', 'False'].includes(n.token.kind)) return lower(n.token);
         let num = s.replace(/[%!#&]$/, '');
+        if (sceneGraph && n.token.kind === TokenKind.LongIntegerLiteral) {
+          const value = BigInt.asIntN(64, BigInt(num.replace(/^&h/i, '0x')));
+          return '(' + value + (Number.isSafeInteger(Number(value)) ? ')' : 'n)');
+        }
         if (/^&h/i.test(num)) return '(' + (parseInt(num.slice(2), 16) | 0) + ')';
         num = num.replace(/[dD]/, 'e');
         if (!Number.isFinite(+num)) return fail(n, 'Invalid number ' + s);
-        return String(+num);
+        return String(sceneGraph && n.token.kind === TokenKind.FloatLiteral ? Math.fround(+num) : +num);
       }
       case 'AALiteralExpression':
         return (sceneGraph ? 'R.record({' : 'R.aa({') + list(n.elements) + '})';
@@ -478,9 +582,7 @@ function compileFile(
         // the same statement without feeding the proxy back into BRS.
         if (debug && key === 'm') {
           const raw = ref(key);
-          const value = typed.has(key)
-            ? '([' + raw + ',_type_m]=' + pair(n.value) + ')[0]'
-            : raw + '=' + emit(n.value);
+          const value = typed.has(key) ? '([' + raw + ',_type_m]=' + pair(n.value) + ')[0]' : raw + '=' + emit(n.value);
           return 'm=_inspect(' + value + ');';
         }
         if (sceneGraph && typed.has(key)) {
@@ -498,11 +600,18 @@ function compileFile(
       case 'IndexedSetStatement':
       case 'DottedSetStatement':
         return (
-          'R.set(' + emit(n.obj) + ',' + fieldKey(n) + ',' + (sceneGraph ? '...' + pair(n.value) : emit(n.value)) + ');'
+          (sceneGraph ? 'R.assign(' : 'R.set(') +
+          emit(n.obj) +
+          ',' +
+          fieldKey(n) +
+          ',' +
+          (sceneGraph ? pair(n.value) : emit(n.value)) +
+          ');'
         );
       case 'IndexedGetExpression':
         return 'R.get(' + emit(n.obj) + ',' + emit(n.index) + ')';
       case 'DottedGetExpression':
+        if (sceneGraph) return 'R.dot(' + emit(n.obj) + ',' + fieldKey(n) + ')';
         return '(' + emit(n.obj) + ').' + at(n.name, lower(n.name), n.name.text);
       case 'CallExpression': {
         const c = n.callee;
@@ -543,7 +652,9 @@ function compileFile(
           kind(call) === 'CallExpression' &&
           kind(target) === 'VariableExpression' &&
           !locals.has(lower(target.name)) &&
-          (sceneGraph || functions.has(lower(target.name))) &&
+          // Native suspensions have no script frame to dispatch. Keep the
+          // pause on the original call when stepping over the previous line.
+          (functions.has(lower(target.name)) || (sceneGraph && !['sleep', 'wait'].includes(lower(target.name)))) &&
           call.range.start.line === call.range.end.line &&
           call.args.every(arg => kind(arg) === 'LiteralExpression' || kind(arg) === 'VariableExpression')
         ) {
@@ -564,9 +675,17 @@ function compileFile(
         return emit(call) + ';';
       }
       case 'BinaryExpression': {
+        const o = lower(n.operator).replace(/^([+*/-])=$/, '$1');
+        if (sceneGraph && (arithmetic.has(o) || o === 'and' || o === 'or')) return scalar(n, true).value;
         const a = emit(n.left),
-          b = emit(n.right),
-          o = lower(n.operator).replace(/^([+*/-])=$/, '$1');
+          b = emit(n.right);
+        if (sceneGraph && (o === '=' || o === '<>')) {
+          // Invalid checks are common and never coerce the other operand.
+          if (n.left.token?.kind !== TokenKind.Invalid && n.right.token?.kind !== TokenKind.Invalid)
+            return (o === '<>' ? '!' : '') + 'R.equal(' + a + ',' + b + ')';
+        }
+        if (sceneGraph && ['<', '>', '<=', '>='].includes(o) && !(isInteger(n.left) && isInteger(n.right)))
+          return '(R.order(' + a + ',' + b + ')' + o + '0)';
         if (o === '\\') return 'Math.trunc(' + a + ' / ' + b + ')';
         if (o === 'and' || o === 'or') {
           // Evaluate the left operand once. Only booleans short-circuit.
@@ -588,12 +707,29 @@ function compileFile(
       case 'GroupingExpression':
         return '(' + emit(n.expression) + ')';
       case 'UnaryExpression':
+        if (sceneGraph) return scalar(n, true).value;
         if (lower(n.operator) === 'not') return 'R.not(' + emit(n.right) + ')';
         return '(' + n.operator.text + '(' + emit(n.right) + '))';
       case 'IncrementStatement': {
         const v = n.value;
-        if (kind(v) === 'IndexedGetExpression')
-          return 'R.bump(' + emit(v.obj) + ',' + emit(v.index) + ',' + (n.operator.text === '++' ? 1 : -1) + ');';
+        if (kind(v) === 'IndexedGetExpression' || (sceneGraph && kind(v) === 'DottedGetExpression'))
+          return (
+            'R.bump(' +
+            emit(v.obj) +
+            ',' +
+            fieldKey(v) +
+            ',' +
+            (n.operator.text === '++' ? 1 : -1) +
+            (v.index ? ');' : ',true);')
+          );
+        if (sceneGraph && kind(v) === 'VariableExpression') {
+          const key = lower(v.name);
+          const name = emit(v);
+          const delta = n.operator.text === '++' ? '1' : '-1';
+          if (typed.has(key))
+            return '[' + name + ',_type_' + key + ']=R.increment(' + name + ',_type_' + key + ',' + delta + ');';
+          return name + '=R.add(' + name + ',' + delta + ');';
+        }
         return emit(v) + n.operator.text + ';' + (kind(v) === 'VariableExpression' ? clearType(lower(v.name)) : '');
       }
       case 'IfStatement':
@@ -637,7 +773,11 @@ function compileFile(
           ',' +
           step +
           '=' +
-          (n.increment ? emit(n.increment) : '1') +
+          (n.increment
+            ? sceneGraph
+              ? 'R.convertNumber("integer",' + emit(n.increment) + ')'
+              : emit(n.increment)
+            : '1') +
           ';for(;' +
           step +
           '>0?' +

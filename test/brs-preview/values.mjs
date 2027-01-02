@@ -1,0 +1,187 @@
+import { strict as assert } from 'node:assert';
+
+// Ultra 4850X, Roku OS 16.0.4. Compare both versions of Type in the same
+// expression frame as the result. Keep the cases usable for paused watches.
+const expressions = [
+  ['wOrD', 'String String UP'],
+  ['word + word', 'String roString UPUP'],
+  ['bag.word + word', 'String roString UPUP'],
+  ['left(word,1)', 'String roString U'],
+  ['bag.countValue.toStr()', 'String roString 21'],
+  ['type(1)', 'String String Integer'],
+  ['m.word', 'roString String UP'],
+  ['m.lookupCI("WoRd")', 'roString String UP'],
+  ['m.top.id', 'roString roString ready'],
+  ['m.top.getField("ID")', 'roString roString ready'],
+  ['m.top.visible', 'roBoolean Boolean true'],
+  ['m.top.wide', 'LongInteger LongInteger 9007199254740993'],
+  ['m.top.getField("wide") = wide', 'Boolean Boolean true'],
+  ['bag["WORD"]', 'roString String UP'],
+  ['bag.countValue', 'roInteger Integer 21'],
+  ['bag.ready', 'roBoolean Boolean true'],
+  ['bag.absent', 'Invalid Invalid'],
+  ['bag.empty', 'Invalid Invalid'],
+  ['bag.doesExist("empty")', 'Boolean Boolean true'],
+  ['bag.explicit', 'roInvalid roInvalid'],
+  ['items[0]', 'roString String UP'],
+  ['items[1]', 'roInvalid Invalid'],
+  ['items[2]', 'Invalid Invalid'],
+  ['items[3]', 'String String UP'],
+  ['items[4]', 'Double Double 3'],
+  ['items[6]', 'Invalid Invalid'],
+  ['m.counter', 'roFloat Float 2'],
+  ['overflow', 'Integer Integer -2147483648'],
+  ['box(invalid)', 'roInvalid roInvalid'],
+  ['box(21)', 'roInt roInt 21'],
+  ['box(bag.countValue)', 'roInt roInt 21'],
+  ['box(21.5)', 'roFloat roFloat 21.5'],
+  ['box(21#)', 'Double Double 21'],
+  ['box(21&)', 'LongInteger LongInteger 21'],
+  ['identity(bag.word)', 'roString String UP'],
+  ['identity(box("UP"))', 'roString roString UP'],
+  ['asText(bag.word)', 'String String UP'],
+  ['asObject(21)', 'roInt roInt 21'],
+  ['exact["FLAG"]', 'roString String present'],
+  ['exact["flag"]', 'Invalid Invalid'],
+  ['exact.fLaG', 'roString String present'],
+  ['exact.lookupCI("flag")', 'roString String present'],
+  ['exact.lookup("flag")', 'Invalid Invalid'],
+  ['exact.fLaG = "present"', 'Boolean Boolean true'],
+  ['exact["flag"] = invalid', 'Boolean Boolean true'],
+  ['exact.one', 'roString String upper'],
+  ['exact.lookupCI("one")', 'roString String upper'],
+  ['exact["One"]', 'roString String updated'],
+  ['word[1]', 'caught'],
+  ['missing.key', 'caught'],
+  ['box(invalid) = invalid', 'Boolean Boolean true'],
+  ['invalid = bag', 'Boolean Boolean false'],
+  ['aliasValue = bag', 'caught'],
+  ['aliasValue <> bag', 'caught'],
+  ['m.top = m.top', 'caught'],
+  ['items = items', 'caught'],
+  ['box(true) = 1', 'Boolean Boolean true'],
+  ['false <> 0', 'Boolean Boolean false'],
+  ['2 = true', 'Boolean Boolean true'],
+  ['box("UP") = word', 'Boolean Boolean true'],
+  ['word = "up"', 'Boolean Boolean false'],
+  ['"7" = 7', 'caught'],
+  ['7 <> "7"', 'caught'],
+  ['3.0 = 3&', 'Boolean Boolean true'],
+  ['true = 0.99', 'Boolean Boolean false'],
+  ['1 and false', 'Boolean Boolean false'],
+  ['not invalid', 'caught'],
+  ['not 1&', 'LongInteger LongInteger -2'],
+  ['0.1 + 0.2 = 0.3', 'Boolean Boolean true'],
+  ['16777216.0 + 1.0 = 16777216.0', 'Boolean Boolean true'],
+  ['1.1 > 1.1#', 'Boolean Boolean true'],
+  ['5& / 2', 'LongInteger LongInteger 2'],
+  ['5& / 2.0', 'Float Float 2.5'],
+  ['5.9 mod 2', 'Float Float 1'],
+  ['-true', 'caught'],
+  ['"2" + 1', 'caught'],
+  ['2147483647 + 1', 'Double Double 2.14748e+09'],
+  ['2147483647% + 1', 'Integer Integer -2147483648'],
+  ['2147483647& + 1', 'LongInteger LongInteger 2147483648'],
+  ['wide = 9007199254740992&', 'Boolean Boolean false'],
+  ['wide and 1&', 'LongInteger LongInteger 1'],
+  ['asInteger(wide)', 'Integer Integer 1'],
+  ['asDouble(wide)', 'Double Double 9.0072e+15'],
+  ['formatJson([wide])', 'String roString [9007199254740993]'],
+  ['9223372036854775807& + 1&', 'LongInteger LongInteger -9223372036854775808'],
+  ['wide - 9007199254740992&', 'LongInteger LongInteger 1'],
+  ['9007199254740992& + 1', 'LongInteger LongInteger 9007199254740993'],
+  ['-7 \\ 2', 'Integer Integer -3'],
+  ['-7 mod 2', 'Integer Integer -1'],
+  ['3 / zero()', 'caught'],
+  ['3 \\ 0', 'caught'],
+  ['3 mod 0', 'caught'],
+  ['m.calls', 'roInteger Integer 1'],
+];
+
+export async function checkValues(sceneCheck, check) {
+  const checks = expressions.map(
+    ([expr], index) =>
+      'try\n value = ' +
+      expr +
+      '\n print "check' +
+      index +
+      ' " + describe(value)\ncatch err\n print "check' +
+      index +
+      ' caught"\nend try'
+  );
+  const setup = [
+    ' m.calls = 0',
+    ' word = "UP"',
+    ' m.word = word',
+    ' bag = {word:word, countValue:21, ready:true, empty:invalid, explicit:box(invalid)}',
+    ' items = [word, invalid]',
+    ' items[3] = word',
+    ' items[4] = 2#',
+    ' items[4]++',
+    ' items[7] = 1',
+    ' m.counter = 1.0',
+    ' m.counter++',
+    ' overflow = 2147483647%',
+    ' overflow++',
+    ' aliasValue = bag',
+    ' exact = {}',
+    ' exact.setModeCaseSensitive()',
+    ' exact["FLAG"] = "present"',
+    ' exact["One"] = "title"',
+    ' exact["ONE"] = "upper"',
+    ' exact["One"] = "updated"',
+    ' exact["one"] = "lower"',
+    ' exact.delete("one")',
+    ' missing = invalid',
+    ' wide = 9007199254740993&',
+  ];
+  const functions = [
+    'end sub',
+    'function describe(x)',
+    ' result = type(x) + " " + type(x, 3)',
+    ' if x <> invalid then result += " " + x.toStr()',
+    ' return result',
+    'end function',
+    'function asInteger(x as Integer)\n return x\nend function',
+    'function asDouble(x as Double)\n return x\nend function',
+    'function identity(x)\n return x\nend function',
+    'function asText(x as String) as String\n return x\nend function',
+    'function asObject(x as Object)\n return x\nend function',
+    'function zero()\n m.calls++\n return 0\nend function',
+  ];
+  const script = [
+    'sub init()',
+    ...setup,
+    ' m.top.id = "ready"',
+    ' m.top.addField("wide", "longinteger", false)',
+    ' m.top.wide = wide',
+    ...checks,
+    ' m.top.findNode("status").text = exact.flag',
+    ...functions,
+  ].join('\n');
+  const expectedLines = expressions.map(([, expected], i) => 'check' + i + ' ' + expected);
+  const withoutScene = (_, i) => !expressions[i][0].includes('m.top');
+  const verify = async (page, logs, expected) => {
+    await page.waitForLoadState('networkidle');
+    assert.deepEqual(
+      logs.filter(s => s.startsWith('check')),
+      expected
+    );
+  };
+  for (const screen of ['', 'screen = CreateObject("roScreen",true,1280,720)']) {
+    const source = ['sub Main()', screen, ...setup, ...checks.filter(withoutScene), ...functions].join('\n');
+    await check('values.brs', source, (page, logs) => verify(page, logs, expectedLines.filter(withoutScene)));
+  }
+  for (const debug of [false, true]) {
+    await sceneCheck(
+      'values',
+      '<Label id="status"/>',
+      script,
+      async (page, logs) => {
+        await verify(page, logs, expectedLines);
+        await page.getByText('present').waitFor();
+      },
+      { debug }
+    );
+  }
+}
