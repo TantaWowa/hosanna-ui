@@ -157,7 +157,7 @@ arguments. No node is instantiated when building the registry.
   RenderableNode reports Group without inheriting Group. The native parent
   of Effect is Node even though its browser class extends Group.
 
-### Default RowList cells at `b9e6c332`
+### Default RowList cells at `3bb01c04`
 
 Both factories create `WebSGRowList`, a `WebSGCollection` subclass.
 Keep default cell size and image framing in `WebSGRowList.posterCell`.

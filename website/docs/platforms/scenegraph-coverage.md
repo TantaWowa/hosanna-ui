@@ -1287,16 +1287,17 @@ Poster and set its `loadDisplayMode` to `scaleToFit` or `scaleToZoom`.
 
 Compare the AdvancedRowList HD control
 [before](/roku-comparisons?sample=AdvancedRowList&head=a460b1c5c84571f700965fca2214521fbbe1ac03&view=video)
-and [after](/roku-comparisons?sample=AdvancedRowList&head=b9e6c332cfff4eed2eab2ca69999f083beca0589&view=video).
+and [after](/roku-comparisons?sample=AdvancedRowList&head=3bb01c04db1c6590c9f033990366a9e384c9be17&view=video).
 On the first row, look at the top of the yellow arc in tile 01. The same
 local feed and artwork ran in Edge 159 and on an Ultra 4850X with Roku
 OS 16.0.4. We reused the Ultra stills for control ZIP `0bacdaeea5`.
-Each column counts pixels that differed from Roku over seven checkpoints.
+These counts cover seven checkpoints. A pixel differs if any RGB channel
+differs from Roku by more than 24 levels.
 
 | Preview | Poster area | Menu | Share of 3,729,600 foreground pixels |
 | --- | ---: | ---: | ---: |
 | Hosanna `a460b1c5` | 1,010,443 | 44,132 | 28.28% |
-| Hosanna `b9e6c332` | 157,969 | 44,132 | 5.42% |
+| Hosanna `3bb01c04` | 157,969 | 44,132 | 5.42% |
 | brs-engine 2.7.4 | 309,517 | 46,472 | 9.54% |
 
 Both previews matched all 12 logged messages through selection of item 1
