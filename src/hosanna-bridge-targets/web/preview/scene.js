@@ -264,7 +264,7 @@ export function sceneGraph(
           }
         }
       } else {
-        record.view.show(stage, data);
+        record.view.show(stage, data, nodes.get(activeScene)?.view);
         next.setfocus(true);
       }
     }
