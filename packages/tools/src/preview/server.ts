@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { deflateRawSync } from 'node:zlib';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { build, transform } from 'esbuild';
@@ -185,10 +186,20 @@ export async function previewFiles(
   const css = bundle.outputFiles.find(file => file.path.endsWith('.css'));
   // A tab left open across a restart must not use a newer build's map.
   const previewId = js ? undefined : randomUUID();
+  const map = channelCode?.map ?? bundle.outputFiles.find(file => file.path.endsWith('app.js.map'))?.text;
+  const localMap =
+    sourceMap && map ? await sourceMap.bundle(map, files, staged?.workspace, project?.maps) : undefined;
+  // Keep the line index compact for large generated channels. Base64
+  // also prevents a package path from being interpreted as markup.
+  const frames = sourceMap?.backtrace
+    ? '<script type="application/octet-stream" id="brs-frames">' +
+      deflateRawSync(JSON.stringify(sourceMap.backtrace), { level: 1 }).toString('base64') +
+      '</script>'
+    : '';
   const html = `<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><title>Hosanna UI Roku preview</title>
 ${css ? '<link rel="stylesheet" href="/app.css">' : ''}
 <style>body{margin:0;background:black;color:white}canvas{display:block;width:min(100vw,177.7778vh);margin:auto}body>output{position:absolute;left:1em;top:1em;font:20px monospace;white-space:pre-wrap}</style>
-<canvas width="1280" height="720"></canvas>${js ? '<output></output>' : errorPanel(previewId)}<script type="module" src="/app.js"></script>`;
+<canvas width="1280" height="720"></canvas>${js ? '<output></output>' : errorPanel(previewId)}${frames}<script type="module" src="/app.js"></script>`;
   const routes = new Map<string, [string, string | Uint8Array]>([
     ...(js ? [] : ['Regular', 'Bold']).map((weight): [string, [string, Uint8Array]] => {
       const path = '/assets/fonts/NotoSans_Condensed-' + weight + '.ttf';
@@ -198,9 +209,6 @@ ${css ? '<link rel="stylesheet" href="/app.css">' : ''}
     ['/app.js', ['text/javascript', code.contents]],
   ]);
   if (css) routes.set('/app.css', ['text/css', css.contents]);
-  const map = channelCode?.map ?? bundle.outputFiles.find(file => file.path.endsWith('app.js.map'))?.text;
-  const localMap =
-    sourceMap && map ? await sourceMap.bundle(map, files, staged?.workspace, project?.maps) : undefined;
   if (localMap) routes.set('/app.js.map', ['application/json', localMap]);
   const originals = new Set(sourceMap?.scopes.keys());
   routes.set('/assets.zip', ['application/zip', pack(originals, staged?.workspace)]);

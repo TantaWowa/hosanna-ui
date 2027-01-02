@@ -1,3 +1,5 @@
+import { errorDetails } from './exceptions.js';
+
 // Only BrightScript preview uses this handler. A generator call can add four
 // JavaScript frames, so V8's usual limit of ten loses even a short call chain.
 export function installDiagnostics() {
@@ -5,10 +7,7 @@ export function installDiagnostics() {
   const panel = document.querySelector('#brs-error');
 
   async function report(error) {
-    const header = error instanceof Error || typeof error === 'string' ? String(error) : 'Unhandled preview exception';
-    const stack = error?.stack;
-    // The message can itself contain newlines that look like stack frames.
-    const frames = typeof stack === 'string' && stack.startsWith(header + '\n') ? stack.slice(header.length + 1) : '';
+    const { header, frames } = errorDetails(error);
     // Mask complete values before shorter ones, including repeated keys.
     const values = [...new Set(new URLSearchParams(location.search).values())];
     let message = header;

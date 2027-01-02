@@ -6,6 +6,7 @@ import { WebSessionStore } from '../device/WebSessionStore';
 import { WebRoDateTime } from '../brs/WebRoDateTime';
 import { unzipSync, strFromU8 } from 'fflate';
 import { cloneForTask } from './scripts.js';
+import { catchError, throwError } from './exceptions.js';
 import {
   portBinding,
   WebRoScreen,
@@ -390,6 +391,8 @@ export async function platform(canvas, { components, libraries, debug, timing },
     }
   }
   const environment = runtime(make, text, filesystem.findrecurse);
+  environment.throwError = throwError;
+  environment.catchError = catchError;
   environment.dfnewbitmapset = xml => bitmapSet(xml, make);
   environment.bsluniversalcontroleventcodes = controlEventCodes;
   return environment;

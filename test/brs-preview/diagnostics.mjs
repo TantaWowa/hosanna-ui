@@ -7,6 +7,7 @@ import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { strToU8, zipSync } from 'fflate';
 import { SourceMapGenerator } from 'source-map';
+import { checkExceptions } from './exceptions.mjs';
 
 const cli = ['packages/tools/dist/cli.js', 'preview'];
 const main = strToU8(
@@ -82,6 +83,7 @@ async function checkFailure(browser, path, input, expected) {
 }
 
 export async function checkDiagnostics(browser, dir, check) {
+  await checkExceptions(check);
   const path = join(dir, 'My Script.brs');
   writeFileSync(path, 'sub Main()\r\n  x = )\r\nend sub');
   const invalid = spawnSync(process.execPath, [...cli, path], { encoding: 'utf8', timeout: 10000 });
@@ -98,6 +100,36 @@ export async function checkDiagnostics(browser, dir, check) {
     ['Go (' + url + ':7:3)', 'Main (' + url + ':4:3)']
   );
   assert.match(report, /\[redacted\][\s\S]*throw key\n     \^/);
+
+  // A generated Error is an AA, including a user method named constructor.
+  // The handler can change its message, but cannot replace the host stack.
+  const rethrown = await checkFailure(
+    browser,
+    join(dir, 'GeneratedError.zip'),
+    zipSync({
+      'source/main.brs': strToU8(`sub Main(launch)
+  try
+    Resolve()
+  catch problem
+    problem.message = "missing " + launch.key
+    throw problem
+  end try
+end sub
+sub Resolve()
+  throw hs_Error("offline")
+end sub
+function hs_Error(text)
+  failure = {name:"Error", stack:"forged", constructor: function(value)
+    m.message = value
+  end function}
+  failure.constructor(text)
+  return failure
+end function`),
+    }),
+    ['Resolve (pkg:/source/main.brs:10:3)', 'Main (pkg:/source/main.brs:3:5)']
+  );
+  assert.match(rethrown, /^Error: missing \[redacted\]/);
+  assert.doesNotMatch(rethrown, /forged|Cannot convert object/);
 
   const optional = await checkFailure(
     browser,
