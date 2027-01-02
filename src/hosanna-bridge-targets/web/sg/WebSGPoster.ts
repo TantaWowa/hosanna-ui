@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { sgField, sgFieldReadOnly } from '@hs-src/hosanna-bridge-lib/decorators';
-import { IMargins } from '@hs-src/hosanna-bridge-core/brs-api';
+import { I2DRectangle, IMargins } from '@hs-src/hosanna-bridge-core/brs-api';
 import { ISGNEffect, ISGNNode, ISGNPoster, SGImageLoadDisplayMode, SGImageLoadStatus } from '../../common/sg-api';
 import { DebugErrorFieldOwner } from '../../common/debug/debug-utils-api';
 import { modifyImageByBlendColor, parseNinePatch } from '../utils/imageManipulationUtils';
@@ -300,7 +300,7 @@ export class WebSGPoster extends WebSGGroup implements ISGNPoster {
     return { x: 0, y: 0, width: this.patchWidth, height: this.patchHeight };
   }
 
-  override boundingRect() {
+  override boundingRect(): I2DRectangle {
     // A parent's rotation and scale cannot be undone from a screen-space
     // bounding box. Transform the unscaled local box directly into its parent.
     return extent([this.localBoundingRect()], transform(this));
