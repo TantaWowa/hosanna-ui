@@ -270,7 +270,7 @@ responses, captures and reviews outside Git. Work from the framework root.
    capture_gallery --source edge --control --modules "$BRS_ENGINE_MODULES"
    node "$suite/gallery-replay.mjs" --source report --out "$proof" > "$proof/index.json"
    node "$suite/gallery-score.mjs" --out "$proof" --head "$head" \
-     --launch-timing --calibrated --perceptual > "$proof/measured.json"
+     --launch-timing --ramp-cycles --calibrated --perceptual > "$proof/measured.json"
    ```
 
 4. **Review differences.** Confirm package hashes, both RectangleExample
@@ -282,16 +282,27 @@ responses, captures and reviews outside Git. Work from the framework root.
 
    ```bash
    node "$suite/gallery-score.mjs" --out "$proof" --head "$head" \
-     --launch-timing --calibrated --perceptual \
+     --launch-timing --ramp-cycles --calibrated --perceptual \
      --review "$proof/reviews.json" > "$proof/scores.json"
    node website/scripts/sample-scorecard.mjs --scores "$proof/scores.json" \
      --candidate > "$proof/candidate.json"
    ```
 
-   Provide both image flags for a website refresh. Keep the same timing
-   options for measurement and review. For a historical replay made before
-   launch timing was recorded, omit `--launch-timing` from both commands
-   and keep the original timing caveat. For new captures, inspect
+   Keep the same clock and cycle options for measurement, review and
+   the strict digest check. For a historical capture, preserve the flags
+   in its provenance. The January 1 baseline predates `--launch-timing`
+   and `--ramp-cycles`. The January 2 run uses both.
+
+   If HDMI starts late or stops before the final checkpoint, keep the
+   failed session privately with its timestamps, reason, OS and file hash.
+   Repeat the entire affected session in a fresh directory. Use the first
+   recording that meets the same timing and integrity limits. Preserve
+   application startup delays, mismatches and refusals. Never select an
+   attempt by its score or combine frames from different attempts.
+   When a mapped endpoint changes, repeat both Edge controls against the
+   matching new control ZIP and response bundle.
+
+   Provide both image flags for a website refresh. For new captures, inspect
    `launchTiming.basis` and `status` on each measured pair. Preserve gaps
    when startup timing prevents matching an animation phase.
 
@@ -325,12 +336,27 @@ responses, captures and reviews outside Git. Work from the framework root.
    the page. Check the latter against a strict-only score run with the
    same reviews and timing options. Preserve earlier totals, revisions
    and evidence as history before updating the current snapshot.
-   Update the notes, checkpoint numbers, totals and eight privacy-checked
-   still sheet links in `observations.json`. Keep the sheets in gallery order,
-   eight samples per sheet. Update the page’s dates, revisions, limits and linked clips.
-   Recheck all rows against the full report and run website validation.
+   The page pairs `baseline.json` and `baseline-observations.json` with
+   `measurements.json` and `observations.json` in `SampleScorecard`.
+   Preserve the January 1 overview sheets with their original notes.
+   For the current run, use the per-sample sheets from the explorer.
+   Keep the 64 names in order, with a zero-based checkpoint and a fresh
+   observation on each. Identify the substituted controls explicitly.
+   Update the dates in `results.ts`, the report hashes and the guide links.
+   Keep the same original manifest and scoring thresholds. Changing
+   either requires a separate series.
+
+   A gain or loss requires two measured verdicts. An unmeasured case
+   that later passes changes the pass count but stays outside the gain
+   count. Recheck the visual and behavioral verdicts independently.
+   Refresh the [recording catalog](#refresh-the-comparison-explorer)
+   before validating a new pair of builds. Recheck all rows against
+   the full report and run website validation.
 
    ```bash
+   node "$suite/gallery-score.mjs" --out "$proof" --head "$head" \
+     --launch-timing --ramp-cycles --review "$proof/reviews.json" > "$proof/strict.json"
+   node website/scripts/sample-scorecard.mjs --scores "$proof/strict.json"
    node website/scripts/sample-scorecard.mjs --scores "$proof/scores.json"
    npm --prefix website run docs:validate
    HOSANNA_DOCS_BASE_URL=/hosanna-ui/ npm --prefix website run build
@@ -377,9 +403,14 @@ leaves the measured scores unchanged.
    PR with `gh pr comment --attach` and check access while signed out.
 5. Copy `website/src/components/SampleExplorer/gallery.json` to
    `$proof/gallery.json`. Use one entry per sample, resolution and Hosanna
-   build. The first entry for each sample and resolution opens by default.
-   Keep prior entries for direct links. If the date, device, OS or source
-   rates change, update the capture details for that build. Set `id`, `resolution`, `variant`
+   build. List the current build first. The explorer defaults to that
+   exact build and matches ZIP, resolution and revision before showing
+   measured regions. Keep both full runs and separate focused replays for
+   direct links. Validate each run independently. For the January pair
+   expect 63 sheets and 51 clips on each date. The rotated rectangle
+   and the FHD rectangle request have no verified recording.
+   If the date, device, OS or source rates change, update the capture
+   details for that build. Set `id`, `resolution`, `variant`
    (`original` or `control`), the tested ZIP’s `sha`, full commit `head`
    and `keys` from the replay. Use permanent GitHub attachment URLs for
    `stills` and optional `video`. Describe video alignment in `alignment`.

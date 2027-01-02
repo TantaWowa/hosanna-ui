@@ -4,21 +4,22 @@ import useIsBrowser from '@docusaurus/useIsBrowser';
 import { useHistory, useLocation } from '@docusaurus/router';
 import {
   categories,
-  controls,
+  benchmarks,
+  current,
+  findBenchmark,
   evidenceLink,
   keys,
   methodFrom,
   methods,
-  originals,
+  previous,
   recording,
   scores,
   simulators,
   statuses,
 } from './results';
-import type { Category, Method, Sample, Status } from './results';
-import { firstDifference, imageChange } from './outcomes.mjs';
+import type { Benchmark, Category, Method, Original, Sample, Status } from './results';
+import { compareRuns, firstDifference, imageChange } from './outcomes.mjs';
 import measurements from './measurements.json';
-import observations from './observations.json';
 import styles from './styles.module.css';
 
 const marks = { pass: '✓', mismatch: '×', unsupported: '!', unmeasured: '?' };
@@ -36,22 +37,22 @@ const checks = [
   'events',
   'timing',
 ] as const;
-const samples = originals.map((row, index) => ({
-  ...row,
-  index,
-  ...observations.samples[row.id as keyof typeof observations.samples],
-}));
-
 function useMethod() {
   const history = useHistory();
   const { pathname, search, hash } = useLocation();
   const params = new URLSearchParams(search);
   const method = methodFrom(params);
-  function choose(metric: Method) {
-    params.set('metric', metric);
+  const build = findBenchmark(params.get('head')) ?? current;
+  function update(key: string, value: string) {
+    params.set(key, value);
     history.replace({ pathname, search: params.toString(), hash });
   }
-  return { method, choose };
+  return {
+    method,
+    build,
+    choose: (metric: Method) => update('metric', metric),
+    selectBuild: (head: string) => update('head', head),
+  };
 }
 
 const explanations = {
@@ -111,10 +112,72 @@ function Totals({ method, rows }: { method: Method; rows: Sample[] }) {
   );
 }
 
+function BuildPicker({ build, selectBuild }: { build: Benchmark; selectBuild: (head: string) => void }) {
+  return (
+    <div className={styles.methods} role='group' aria-label='Benchmark date'>
+      {benchmarks.map(({ head, date }) => (
+        <button type='button' key={head} aria-pressed={head === build.head} onClick={() => selectBuild(head)}>
+          {date} · {head.slice(0, 7)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Changes({ method, group }: { method: Method; group: 'samples' | 'controls' }) {
+  return (
+    <details className={styles.control}>
+      <summary>Compare January 1 → January 2 · {group === 'samples' ? 'originals' : 'controls'}</summary>
+      <p>
+        A gain goes from mismatch to pass. A loss goes from pass to mismatch. Two measured matches or two measured
+        mismatches tie. Other pairs are unavailable, even if one run passed.
+      </p>
+      <div className={styles.pair}>
+        {keys(simulators).map(target => (
+          <section key={target}>
+            <strong>{simulators[target]}</strong>
+            <table className={styles.deltas} aria-label={simulators[target] + ' changes in ' + group}>
+              <thead>
+                <tr>
+                  <th>Check</th>
+                  <th>Passes</th>
+                  <th>Gain</th>
+                  <th>Loss</th>
+                  <th>Tie</th>
+                  <th>Unavailable</th>
+                </tr>
+              </thead>
+              <tbody>
+                {keys(categories).map(key => {
+                  const change = compareRuns(previous[group], current[group], method, target, key);
+                  return (
+                    <tr key={key}>
+                      <th scope='row'>{categories[key]}</th>
+                      <td>
+                        {change.from} → {change.to}
+                      </td>
+                      <td>{change.gain}</td>
+                      <td>{change.loss}</td>
+                      <td>{change.tie}</td>
+                      <td>{change.unavailable}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </section>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 export function SampleTotals() {
-  const { method, choose } = useMethod();
+  const { method, choose, build, selectBuild } = useMethod();
+  const { samples: originals, controls } = build;
   return (
     <figure data-sample-scorecard='' className={styles.totals} aria-label='Outcomes across all 64 original packages'>
+      <BuildPicker {...{ build, selectBuild }} />
       <div className={styles.methods} role='group' aria-label='Image test'>
         {keys(methods).map(key => (
           <button type='button' key={key} aria-pressed={method === key} onClick={() => choose(key)}>
@@ -124,7 +187,9 @@ export function SampleTotals() {
       </div>
       <p>{explanations[method]}</p>
       <figcaption>
-        <strong>{originals.length} originals</strong>
+        <strong>
+          {build.date} · {originals.length} originals
+        </strong>
         {keys(statuses).map(status => (
           <span key={status}>
             <b aria-hidden='true' className={styles[status]}>
@@ -138,10 +203,12 @@ export function SampleTotals() {
         <span className={styles.srOnly}>{methods[method]} image test</span>
         <Totals method={method} rows={originals} />
       </div>
+      <Changes method={method} group='samples' />
       <details className={styles.control}>
         <summary>{controls.length} offline controls · excluded from the 64 originals</summary>
         <p>These packages used local URLs on all three targets. Their results apply only to the substituted copies.</p>
         <Totals method={method} rows={controls} />
+        <Changes method={method} group='controls' />
       </details>
     </figure>
   );
@@ -156,7 +223,7 @@ function Evidence({ row, item, method }: { row: Sample; item: Sample['cases'][nu
   return (
     <div className={styles.evidence}>
       <strong>
-        {label} · {resolution.toUpperCase()} · {measurements.head.slice(0, 10)}
+        {label} · {resolution.toUpperCase()} · {row.head.slice(0, 10)}
       </strong>
       {entry ? (
         <div className={styles.links}>
@@ -209,8 +276,66 @@ function Score({ scores }: { scores: Sample['scores'] }) {
   ));
 }
 
-function SampleDetails({ row, method }: { row: (typeof samples)[number]; method: Method }) {
-  const control = controls.find(item => item.id === row.id);
+function CheckTable({
+  label,
+  comparison,
+  item,
+  method,
+}: {
+  label: string;
+  comparison: Sample;
+  item: Sample['cases'][number];
+  method: Method;
+}) {
+  const other = comparison.cases.find(c => c.resolution === item.resolution)!;
+  const name = label + ' ' + item.resolution.toUpperCase();
+  const otherDate = comparison.head === previous.head ? 'Jan 1' : 'Jan 2';
+  return (
+    <table aria-label={name}>
+      <thead>
+        <tr>
+          <th scope='col'>{item.resolution.toUpperCase()} check</th>
+          {keys(simulators).map(target => (
+            <th scope='col' key={target}>
+              {simulators[target]}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {(['image', ...checks] as const).map(check => (
+          <tr key={check}>
+            <th scope='row'>
+              {check === 'image' ? methods[method] + ' image' : check.charAt(0).toUpperCase() + check.slice(1)}
+            </th>
+            {keys(simulators).map(target => {
+              const read = (subject: Sample['cases'][number]) =>
+                (check === 'image' ? subject.images[target][method] : subject[target][check]) as keyof typeof labels;
+              const selected = read(item);
+              const alternate = read(other);
+              return (
+                <td className={styles[selected]} key={target}>
+                  {labels[selected]}
+                  {selected !== alternate && (
+                    <small className={styles.other}>
+                      {otherDate} · {labels[alternate]}
+                    </small>
+                  )}
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function SampleDetails({ row, method, build }: { row: Original; method: Method; build: Benchmark }) {
+  const control = build.controls.find(item => item.id === row.id);
+  const other = build === current ? previous : current;
+  const earlier = previous.samples[row.index];
+  const latest = current.samples[row.index];
   const proof = control ?? row;
   const resolution = proof.cases[0].resolution;
   const source = 'https://github.com/rokudev/samples/tree/' + measurements.revision + '/' + encodeURI(row.path);
@@ -221,60 +346,63 @@ function SampleDetails({ row, method }: { row: (typeof samples)[number]; method:
         <Score scores={scores(row, method)} />
       </summary>
       <div className={styles.detail}>
-        <p>{row.note}</p>
+        <p>
+          <strong>
+            {build.date} · {control ? 'Offline control' : 'Original'}
+          </strong>{' '}
+          {row.note}
+        </p>
+        <div className={styles.history}>
+          {keys(simulators).map(target => {
+            const before = scores(earlier, method)[target];
+            const after = scores(latest, method)[target];
+            return (
+              <div key={target}>
+                <strong>{simulators[target]} · Original · January 1 → 2</strong>
+                {keys(categories).map(key => (
+                  <div key={key}>
+                    {categories[key]} · {statuses[before[key] as Status]} → {statuses[after[key] as Status]}
+                  </div>
+                ))}
+              </div>
+            );
+          })}
+        </div>
         <p>
           <strong>Inputs</strong> {row.keys.join(' → ')}
         </p>
         <div className={styles.links}>
-          <Link to={evidenceLink(proof, resolution, row.checkpoint, method)}>Compare checkpoints</Link>
-          <a href={observations.sheets[Math.floor(row.index / 8)]}>
-            Checkpoint {row.checkpoint} · sheet row {(row.index % 8) + 1}
-          </a>
+          {recording(proof, resolution) && (
+            <Link to={evidenceLink(proof, resolution, row.checkpoint, method)}>Compare checkpoints</Link>
+          )}
+          {row.sheet && (
+            <a href={row.sheet}>
+              Checkpoint {row.checkpoint} · sheet row {(row.index % 8) + 1}
+            </a>
+          )}
+          <a href={'?metric=' + method + '&head=' + other.head + '#' + row.id}>Inspect {other.date}</a>
           <a href={source}>Roku source</a>
-          <a href={'?metric=' + method + '#' + row.id}>Link to sample</a>
+          <a href={'?metric=' + method + '&head=' + row.head + '#' + row.id}>Link to sample</a>
         </div>
         {control && <p>The explorer shows a separate offline control. The original has no device measurements.</p>}
         {row.cases.map(item => (
           <div key={item.resolution}>
             <Evidence row={proof} item={proof.cases.find(c => c.resolution === item.resolution)!} method={method} />
-            <table aria-label={row.id + ' ' + item.resolution.toUpperCase()}>
-              <thead>
-                <tr>
-                  <th scope='col'>{item.resolution.toUpperCase()} check</th>
-                  {keys(simulators).map(target => (
-                    <th scope='col' key={target}>
-                      {simulators[target]}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <th scope='row'>{methods[method]} image</th>
-                  {keys(simulators).map(target => {
-                    const result = item.images[target][method] as Status;
-                    return (
-                      <td className={styles[result]} key={target}>
-                        {labels[result]}
-                      </td>
-                    );
-                  })}
-                </tr>
-                {checks.map(check => (
-                  <tr key={check}>
-                    <th scope='row'>{check.charAt(0).toUpperCase() + check.slice(1)}</th>
-                    {keys(simulators).map(target => {
-                      const result = item[target][check] as keyof typeof labels;
-                      return (
-                        <td className={styles[result]} key={target}>
-                          {labels[result]}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <CheckTable label={row.id} comparison={other.samples[row.index]} item={item} method={method} />
+            {control && (
+              <details className={styles.control}>
+                <summary>Offline control checks · excluded from original scores</summary>
+                <CheckTable
+                  label={row.id + ' control'}
+                  comparison={other.controls.find(c => c.id === row.id)!}
+                  item={control.cases.find(c => c.resolution === item.resolution)!}
+                  method={method}
+                />
+                <small>
+                  Control ZIP SHA-256 <code>{control.sha}</code>
+                </small>
+              </details>
+            )}
           </div>
         ))}
         <small>
@@ -287,7 +415,8 @@ function SampleDetails({ row, method }: { row: (typeof samples)[number]; method:
 
 export function SampleResults() {
   const interactive = useIsBrowser();
-  const { method, choose } = useMethod();
+  const { method, choose, build, selectBuild } = useMethod();
+  const { samples } = build;
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<Category>('combined');
   const [filter, setFilter] = useState('');
@@ -299,7 +428,7 @@ export function SampleResults() {
   useEffect(() => {
     function showLinkedSample() {
       const id = location.hash.slice(1);
-      if (!samples.some(row => row.id === id)) return;
+      if (!current.samples.some(row => row.id === id)) return;
       reset();
       requestAnimationFrame(() => {
         const target = document.getElementById(id) as HTMLDetailsElement;
@@ -316,11 +445,16 @@ export function SampleResults() {
 
   const visible = samples.filter(row => {
     if (!row.id.toLowerCase().includes(query.trim().toLowerCase())) return false;
-    const current = scores(row, method);
-    const { hosanna, engine } = current;
+    const selected = scores(row, method);
+    const { hosanna, engine } = selected;
     if (filter === 'hosanna' || filter === 'engine') {
       const other = filter === 'hosanna' ? engine : hosanna;
-      return current[filter][category] === 'pass' && ['mismatch', 'unsupported'].includes(other[category]);
+      return selected[filter][category] === 'pass' && ['mismatch', 'unsupported'].includes(other[category]);
+    }
+    if (['gain', 'loss', 'tie', 'unavailable'].includes(filter)) {
+      const before = scores(previous.samples[row.index], method);
+      const after = scores(current.samples[row.index], method);
+      return keys(simulators).some(target => imageChange(before[target][category], after[target][category]) === filter);
     }
     if (filter === 'different') return hosanna[category] !== engine[category];
     if (filter === 'external') return row.mode === 'external';
@@ -331,6 +465,7 @@ export function SampleResults() {
     <div className={styles.browser}>
       {interactive && (
         <>
+          <BuildPicker {...{ build, selectBuild }} />
           <div className={styles.filters}>
             <label>
               Sample name
@@ -373,6 +508,12 @@ export function SampleResults() {
                 <option value='engine'>brs-engine pass only</option>
                 <option value='hosanna'>Hosanna pass only</option>
                 <option value='external'>External hosts</option>
+                <optgroup label='January 1 → January 2'>
+                  <option value='gain'>Gain</option>
+                  <option value='loss'>Loss</option>
+                  <option value='tie'>Tie</option>
+                  <option value='unavailable'>Unavailable pair</option>
+                </optgroup>
               </select>
             </label>
           </div>
@@ -394,7 +535,7 @@ export function SampleResults() {
         <span>brs-engine</span>
       </div>
       {visible.map(row => (
-        <SampleDetails row={row} method={method} key={row.id} />
+        <SampleDetails row={row} method={method} build={build} key={row.id} />
       ))}
     </div>
   );

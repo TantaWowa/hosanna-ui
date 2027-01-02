@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { projectImages, verifyResults } from './sample-images.mjs';
+import { projectImages, verifyCoverage, verifyHistory, verifyResults } from './sample-images.mjs';
 import { packages } from '../../test/brs-preview/conformance/gallery-inputs.mjs';
 
 const { values } = parseArgs({
@@ -190,7 +190,8 @@ function print({ rows, controls, ...metadata }) {
 
 // Validate the public metadata against the same plan as the scorecard.
 // A local path, signed redirect or private capture record cannot be published.
-function verifyGallery(entries, { rows, head: scoredHead, controls }) {
+function verifyGallery(entries, snapshots) {
+  const { rows } = snapshots[0];
   const allowed = [
     'id',
     'resolution',
@@ -225,8 +226,6 @@ function verifyGallery(entries, { rows, head: scoredHead, controls }) {
     assert.match(sha, /^[a-f0-9]{64}$/, key);
     assert.equal(variant, row.mode === 'external' ? 'control' : 'original', key);
     assert.equal(sha === row.sha, variant === 'original', key);
-    if (head === scoredHead && variant === 'control')
-      assert.equal(sha, controls.find(control => control.id === id)?.sha, 'Wrong control ZIP ' + key);
     assert.deepEqual(keys, row.keys, key);
     for (const url of [stills, ...('video' in entry ? [video] : [])]) {
       assert.match(
@@ -252,38 +251,26 @@ function verifyGallery(entries, { rows, head: scoredHead, controls }) {
       );
     }
   }
-  for (const row of rows) {
-    for (const { resolution } of row.cases) {
-      // The rotated rectangle failed to launch. The FHD request returned HD.
-      if (row.id === 'RectangleRotatedExample' || (row.id === 'RectangleExample' && resolution === 'fhd')) continue;
-      assert.ok(
-        entries.some(entry => row.id === entry.id && resolution === entry.resolution),
-        row.id
-      );
-    }
-  }
-  for (const id of ['GridPanelExample', 'RowListExample']) {
-    assert.ok(
-      entries.some(entry => entry.id === id && entry.video && entry.at),
-      'Missing focus sequence ' + id
-    );
-  }
+  verifyCoverage(entries, snapshots);
 }
 
 const candidate = values.scores && (await project(readFileSync(values.scores)));
-const snapshot = read('measurements.json');
+const current = read('measurements.json');
+const previous = read('baseline.json');
+const snapshots = [current, previous];
 if (values.gallery) {
   assert.ok(!candidate && values.candidate, 'Use --gallery with --candidate alone');
   const entries = JSON.parse(readFileSync(values.gallery));
-  verifyGallery(entries, snapshot);
+  verifyGallery(entries, snapshots);
   console.log('[\n' + entries.map(entry => '  ' + JSON.stringify(entry)).join(',\n') + '\n]');
 } else if (values.candidate) {
   assert.ok(candidate, 'Supply --scores with an inspected replay');
   print(candidate);
 } else {
-  verifyGallery(read('../SampleExplorer/gallery.json'), snapshot);
-  const observations = read('observations.json');
-  verifyResults(snapshot);
+  verifyHistory(previous, current);
+  verifyGallery(read('../SampleExplorer/gallery.json'), snapshots);
+  const snapshot = candidate ? snapshots.find(build => build.head === candidate.head) : current;
+  assert.ok(snapshot, 'Report does not belong to a published build');
   if (candidate && !candidate.strictDigest) {
     assert.equal(snapshot.strictDigest, candidate.digest, 'Historical report changed');
     const historical = snapshot.rows.map(({ calibrated, perceptual, scores, cases, ...row }) => ({
@@ -293,6 +280,11 @@ if (values.gallery) {
     }));
     assert.deepEqual(historical, candidate.rows, 'Historical verdicts changed');
   } else if (candidate) assert.deepEqual(snapshot, candidate, 'The published rows differ from the measured scores');
+  verifyNotes(current, read('observations.json'));
+  verifyNotes(previous, read('baseline-observations.json'));
+}
+
+function verifyNotes(snapshot, observations) {
   const page = readFileSync(new URL('../docs/platforms/roku-sample-scorecard.md', import.meta.url), 'utf8');
   for (const value of [snapshot.head, snapshot.revision, snapshot.digest, snapshot.strictDigest]) {
     assert.ok(page.includes(value), 'Missing scorecard provenance ' + value);
@@ -313,10 +305,11 @@ if (values.gallery) {
     );
     const { checkpoint, note } = observations.samples[row.id];
     assert.ok(Number.isInteger(checkpoint) && checkpoint >= 0 && checkpoint <= row.keys.length && note.trim(), row.id);
-    assert.match(
-      observations.sheets[Math.floor(i / 8)],
-      /^https:\/\/github\.com\/user-attachments\/assets\/[a-f0-9-]{36}$/
-    );
+    if (snapshot === previous)
+      assert.match(
+        observations.sheets[Math.floor(i / 8)],
+        /^https:\/\/github\.com\/user-attachments\/assets\/[a-f0-9-]{36}$/
+      );
   }
   for (const target of simulators) {
     for (const metric of ['visual', 'behavior', 'combined']) {

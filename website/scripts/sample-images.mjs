@@ -207,3 +207,49 @@ export function verifyResults(snapshot) {
     }
   }
 }
+
+// A change is comparable only under the same plan. External originals and
+// mapped controls may share names but never share a measured package.
+export function verifyHistory(previous, current) {
+  assert.notEqual(previous.head, current.head, 'Distinct benchmark builds required');
+  for (const key of ['revision', 'tolerances', 'calibration', 'perceptual'])
+    assert.deepEqual(previous[key], current[key], 'Comparison rule changed: ' + key);
+  function plan({ id, mode, keys, path, sha, cases }) {
+    return { id, mode, keys, path, sha, resolutions: cases.map(c => c.resolution) };
+  }
+  assert.deepEqual(previous.rows.map(plan), current.rows.map(plan), 'Unmatched original plan');
+  for (const snapshot of [previous, current]) {
+    assert.match(snapshot.head, /^[a-f0-9]{40}$/);
+    assert.match(snapshot.digest, /^[a-f0-9]{64}$/);
+    assert.match(snapshot.strictDigest, /^[a-f0-9]{64}$/);
+    verifyResults(snapshot);
+  }
+}
+
+// An older or targeted replay cannot stand in for a missing full-run recording.
+export function verifyCoverage(entries, snapshots) {
+  const [current] = snapshots;
+  for (const row of current.rows) {
+    for (const { resolution, hosanna } of row.cases) {
+      const matches = entries.filter(e => e.id === row.id && e.resolution === resolution);
+      // The rotated rectangle failed to launch. The FHD request returned HD.
+      if (row.id === 'RectangleRotatedExample' || (row.id === 'RectangleExample' && resolution === 'fhd')) {
+        assert.ok(!matches.some(entry => snapshots.some(build => build.head === entry.head)), row.id);
+        continue;
+      }
+      assert.equal(matches[0]?.head, current.head, 'Expected the current recording first for ' + row.id);
+      for (const build of snapshots) {
+        const entry = matches.find(e => e.head === build.head);
+        const key = [row.id, resolution, build.head].join('/');
+        assert.ok(entry, 'Missing recording ' + key);
+        if (row.mode === 'external')
+          assert.equal(entry.sha, build.controls.find(c => c.id === row.id)?.sha, 'Wrong control ZIP ' + key);
+        if (hosanna.motion !== 'inapplicable' || hosanna.timing !== 'inapplicable') {
+          assert.ok(entry.video, 'Missing video ' + key);
+          if (build === current) assert.equal(entry.frameClock, 'edge-frame-swap', key);
+        }
+        if (row.id === 'GridPanelExample' || row.id === 'RowListExample') assert.ok(entry.at, 'Missing cues ' + key);
+      }
+    }
+  }
+}

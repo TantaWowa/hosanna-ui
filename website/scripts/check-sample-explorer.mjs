@@ -12,6 +12,7 @@ const gallery = JSON.parse(readFileSync(new URL('../src/components/SampleExplore
 const snapshot = JSON.parse(
   readFileSync(new URL('../src/components/SampleScorecard/measurements.json', import.meta.url))
 );
+const previous = JSON.parse(readFileSync(new URL('../src/components/SampleScorecard/baseline.json', import.meta.url)));
 const secureInput = () =>
   process.platform === 'darwin' &&
   execFileSync('ioreg', ['-n', 'Root', '-d', '1'], { encoding: 'utf8' }).includes('kCGSSessionSecureInputPID');
@@ -59,6 +60,19 @@ try {
   // verdicts from this revision so a genuine rerun can change the outcome.
   const card = new URL('docs/platforms/platforms-roku-sample-scorecard', base);
   await page.goto(card.href);
+  const totals = page.locator('[data-sample-scorecard]');
+  const builds = totals.getByRole('group', { name: 'Benchmark date' });
+  const currentDate = builds.getByRole('button', { name: new RegExp(snapshot.head.slice(0, 7)) });
+  const baselineDate = builds.getByRole('button', { name: new RegExp(previous.head.slice(0, 7)) });
+  await currentDate.waitFor();
+  assert.equal(await currentDate.getAttribute('aria-pressed'), 'true');
+  await totals.locator('summary').first().click();
+  await totals.getByRole('table', { name: 'Hosanna changes in samples' }).waitFor();
+  await baselineDate.click();
+  await page.waitForURL(url => url.searchParams.get('head') === previous.head);
+  assert.equal(await baselineDate.getAttribute('aria-pressed'), 'true');
+  await currentDate.click();
+  await page.waitForURL(url => url.searchParams.get('head') === snapshot.head);
   const method = button('Perceptual');
   await method.focus();
   await page.keyboard.press('Enter');
@@ -70,6 +84,36 @@ try {
       engine.pixels === 'pass' && ['mismatch', 'unsupported'].includes(hosanna.pixels)
   );
   await page.getByText(passes.length + ' of 64 samples', { exact: true }).waitFor();
+  const gains = snapshot.rows.filter((row, index) =>
+    ['hosanna', 'engine'].some(
+      target =>
+        previous.rows[index].perceptual[target].pixels === 'mismatch' && row.perceptual[target].pixels === 'pass'
+    )
+  );
+  await verdict.selectOption('gain');
+  await page.getByText(gains.length + ' of 64 samples', { exact: true }).waitFor();
+  // An active pass filter can hide the destination row on the other date.
+  const gained = gains.find(row => {
+    const before = previous.rows.find(r => r.id === row.id);
+    return ['hosanna', 'engine'].every(target => before.perceptual[target].pixels !== 'pass');
+  });
+  if (gained) {
+    await verdict.selectOption('pass');
+    const detail = page.locator('details#' + gained.id);
+    await detail.locator('summary').click();
+    for (const build of [previous, snapshot]) {
+      await detail.getByRole('link', { name: /^Inspect / }).click();
+      await page.waitForURL(
+        url =>
+          url.searchParams.get('head') === build.head &&
+          url.searchParams.get('metric') === 'perceptual' &&
+          url.hash === '#' + gained.id
+      );
+      await page.locator('details#' + gained.id + '[open]').getByRole('link', { name: 'Compare checkpoints' }).waitFor();
+      const sampleLink = await detail.getByRole('link', { name: 'Link to sample' }).getAttribute('href');
+      assert.equal(new URL(sampleLink, card).searchParams.get('head'), build.head);
+    }
+  }
   await verdict.selectOption('external');
   await page.getByText('15 of 64 samples', { exact: true }).waitFor();
   await verdict.selectOption('');
@@ -117,6 +161,20 @@ try {
       .first()
       .waitFor();
   }
+  const build = page.getByRole('combobox', { name: 'Hosanna build' });
+  assert.equal(await build.inputValue(), snapshot.head);
+  await build.selectOption(previous.head);
+  const historical = previous.rows.find(sample => sample.id === row.id);
+  const oldMean = historical.cases[0].images.hosanna.frames[0][1].perceptual.mean;
+  await readings
+    .getByText(formatReading(oldMean, previous.perceptual.minMean, 4) + ' mean')
+    .first()
+    .waitFor();
+  assert.equal(await region.inputValue(), '1');
+  const back = new URL(await page.getByRole('link', { name: 'Sample scorecard' }).getAttribute('href'), base);
+  assert.equal(back.searchParams.get('head'), previous.head);
+  await build.selectOption(snapshot.head);
+  await page.waitForURL(url => url.searchParams.get('head') === snapshot.head);
   await button('Strict').click();
   for (const target of ['hosanna', 'engine']) {
     const { changed, rect } = images[target].frames[0][1];
@@ -142,8 +200,14 @@ try {
     assert.equal(width * 9 * (keys.length + 1), height * 3 * 16, id);
     assert.equal(await page.locator('video').count(), 0, id);
     const label = entry.variant === 'control' ? 'Offline control · excluded from totals' : 'Original ZIP';
-    await readings.getByRole('heading', { name: label + ' · ' + snapshot.head.slice(0, 10), exact: true }).waitFor();
-    if (entry.head !== snapshot.head) {
+    const selected = [snapshot, previous].find(build => build.head === head);
+    const scored = selected ?? snapshot;
+    await readings.getByRole('heading', { name: label + ' · ' + scored.head.slice(0, 10), exact: true }).waitFor();
+    if (selected) {
+      assert.equal(await readings.getByText(/apply only to the scorecard build/).count(), 0, id);
+      const rows = entry.variant === 'control' ? selected.controls : selected.rows;
+      assert.equal(rows.find(row => row.id === id).sha, entry.sha, id);
+    } else {
       await readings.getByText(/apply only to the scorecard build/).waitFor();
       assert.equal(await button('Outline').count(), 0);
     }
@@ -167,14 +231,14 @@ try {
       await page.waitForFunction(t => Math.abs(document.querySelector('video').currentTime - t) < 0.001, at[1]);
       assert.ok((await player.evaluate(v => v.duration)) > at.at(-1), id);
     } else assert.ok(await button('Next checkpoint').isDisabled(), id);
-    const previous = await player.evaluate(v => v.currentTime);
+    const previousTime = await player.evaluate(v => v.currentTime);
     await button('Next frame').click();
     await page.waitForFunction(t => {
       const video = document.querySelector('video');
       return !video.seeking && video.currentTime > t;
-    }, previous);
+    }, previousTime);
     const after = await player.evaluate(v => v.currentTime);
-    assert.ok(Math.abs(after - (Math.floor(previous * 30 + 0.001) + 1) / 30) < 0.001, id);
+    assert.ok(Math.abs(after - (Math.floor(previousTime * 30 + 0.001) + 1) / 30) < 0.001, id);
     await button('Previous frame').click();
     await page.waitForFunction(t => Math.abs(document.querySelector('video').currentTime + 1 / 30 - t) < 0.001, after);
     console.log('Verified paused load, playback and stepping', id);

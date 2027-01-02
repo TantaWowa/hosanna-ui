@@ -95,7 +95,7 @@ export function Measurements({
     <section className={styles.measurements} aria-label='Roku measurements'>
       <div className={styles.legend}>
         <h2>
-          {title} · {measurements.head.slice(0, 10)}
+          {title} · {row.head.slice(0, 10)}
         </h2>
         <div className={styles.controls} role='group' aria-label='Image test'>
           {keys(methods).map(key => (
