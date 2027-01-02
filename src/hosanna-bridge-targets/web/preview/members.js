@@ -44,6 +44,21 @@ export function memberInterface(value, kind, name) {
     case 'roSGNodeEvent':
       if (['getdata', 'getinfo', 'getfield', 'getnode', 'getrosgnode'].includes(key)) return 'ifSGNodeEvent';
       break;
+    case 'roDeviceInfoEvent':
+      if (key === 'getinfo') return 'ifroDeviceInfoEvent';
+      break;
+    case 'roAudioGuide':
+    case 'roTextToSpeech':
+    case 'roDeviceInfo':
+    case 'roAppMemoryMonitor': {
+      const method = Object.getOwnPropertyDescriptor(value, key)?.value;
+      if (typeof method !== 'function' || method.brs) break;
+      if (kind === 'roAppMemoryMonitor') {
+        if (key === 'setmessageport') return 'ifSetMessagePort';
+        if (key === 'getmessageport') return 'ifGetMessagePort';
+      }
+      return 'if' + kind.slice(2);
+    }
     case 'roMessagePort':
       if (['getmessage', 'peekmessage', 'waitmessage'].includes(key)) return 'ifMessagePort';
       break;

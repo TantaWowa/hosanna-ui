@@ -75,6 +75,33 @@ and `Integer` for `Type(registry.GetSpaceAvailable())`. Compare just the
 types on hardware. Never print section names, keys, registry values or a
 device's developer ID.
 
+### Verify silent device registration
+
+Run `node test/brs-preview/run.mjs` to exercise
+[local device changes](./scenegraph-coverage.md#test-device-events-without-changing-settings).
+The BrightScript tests use the browser simulator's command parser and
+`WebDeviceEmulationState`. Keep port bindings in `web/preview/deviceEvents.js`.
+Check the initial queue, repeated enables, disabled masks, port
+replacement, Task stop and screen close. The tests also check that a
+browser offline event cannot change the channel's state.
+
+On an Ultra 4850X running OS 16.0.4, the HD registration probe found
+the following results on a 1080p display.
+
+| Object | Port discovery with `FindMemberFunction` | Observation |
+| --- | --- | --- |
+| `roAudioGuide` | Both methods returned `Invalid` | Binding threw an error. |
+| `roTextToSpeech` | `ifTextToSpeech` | Binding and detaching queued no speech. |
+| `roDeviceInfo` | `ifDeviceInfo` | Every bind queued `Mute` and `Mode`. Enabling events without a port returned `false`. |
+| `roAppMemoryMonitor` | `ifSetMessagePort` and `ifGetMessagePort` | `EnableMemoryWarningEvent(true)` succeeded even before binding. |
+
+Use an exclusive lease for the hardware check. Inspect field names and
+types only. Compare message order separately from key order inside
+`GetInfo()`. The preview enumerates `Mode` before `Mute`, the reverse
+of the tested Ultra. Its memory-limit keys also enumerate in a different
+order. Test pressure and accessibility changes only with local simulator
+commands. No hardware pressure or preference change was induced.
+
 ### Verify the source map
 
 From the bootstrapped checkout, run `npm --prefix packages/tools test -- src/preview`.

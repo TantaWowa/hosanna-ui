@@ -99,6 +99,47 @@ For a failed write, check `GetSpaceAvailable()`. The simulator estimates
 [Roku's 32 KiB limit](https://developer.roku.com/dev/docs/ifregistry)
 using UTF-8 section names, keys and values. Device overhead may differ.
 
+### Test device events without changing settings
+
+BrightScript channels use a local device profile. Attach a message port
+to `roDeviceInfo` **before** enabling Audio Guide, link, internet or
+low-memory notifications. The first event describes the simulated audio
+output. Enabling internet notifications adds a status event once per
+disabled-to-enabled transition. Check the fields in `event.GetInfo()` to
+tell the events apart.
+
+In Edge DevTools, run the following in the preview tab after the channel
+subscribes. This disconnects the simulated network, enables the screen
+reader flag and sends a memory warning. Refresh the tab to start clean.
+
+```js
+const simulate = detail =>
+  window.dispatchEvent(new CustomEvent('hosanna:device-emulation-command', { detail }));
+simulate({
+  type: 'patch',
+  patch: {
+    runtime: {
+      network: { connected: false },
+      accessibility: { screenReaderEnabled: true },
+      memory: { usagePercent: 81 },
+    },
+  },
+});
+simulate({ type: 'trigger', trigger: { type: 'memoryPressure', level: 'Low' } });
+```
+
+Changes from these commands carry `simulated: true`. The preview sends
+only enabled notifications. `roAppMemoryMonitor` receives the usage
+percentage and the older `roDeviceInfo` registration receives the memory
+level. The simulator uses a synthetic 128 MiB foreground budget. It does
+not sample the browser heap or monitor host connectivity.
+
+`roAudioGuide` and `roTextToSpeech` remain silent. Only the latter accepts
+a speech port. Voice lists are empty, speech requests return `-1` and
+there are no speech completion events. Check real speech, hardware limits
+and operating system callbacks on a device.
+[See the measured registration behavior](./contribute-scenegraph.md#verify-silent-device-registration).
+
 ### Compare startup timing
 
 Use `--timing native` when comparing an animation that starts on launch.
