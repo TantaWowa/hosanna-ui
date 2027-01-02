@@ -1034,6 +1034,31 @@ These are separate measurements from the 64-sample scorecard.
 - `EventObserverExample` matched the vertical text bounds at seven
   checkpoints. The horizontal animation phase differed.
 
+### Local time and calendar dates
+
+Use `roDateTime.ToLocalTime()` once on a UTC value. It changes the stored
+time, so a second call can shift it again. `GetTimeZoneOffset()` reports
+the **current** offset in minutes to UTC. It can differ from the offset
+at the stored date. For example, the Ultra reported zero in winter but
+converted July 1 at 00:15 UTC to 01:15 and then 02:15 on a second call.
+
+We compared the same offline ZIPs on a Roku Ultra 4850X running OS 16.0.4
+and in Edge 159 with the Europe/London time zone. Both used HD scenes
+on a 1080p display. Each count is a match for a full result line from
+the device, excluding input echoes and start and end markers.
+
+| Package | Hosanna at `0a7442d` | Hosanna at `aab80f0` | brs-engine 2.7.4 with brs-scenegraph 0.7.4 |
+| --- | ---: | ---: | ---: |
+| DateProbe | 2/12 | 12/12 | 11/12 |
+| MonthBoundary | Stopped before the first result | 26/26 | 13/26 |
+
+The pinned simulator reported 30 days in July, reset a spring clock
+change to the Unix epoch and replaced the Task's fixed timestamp with
+the current time. The final labels alone looked similar. The
+[calendar checks](./contribute-scenegraph.md#check-local-time-and-calendar-dates)
+compare the intermediate values as well. Other device time zones and
+localized date formats remain unverified on hardware.
+
 ### Numeric types
 
 On a Roku Ultra 4850X running OS 16.0.4 with an HD scene on an FHD
