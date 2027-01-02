@@ -73,7 +73,7 @@
   color: var(--key-color, #f7f4fb);
   transition: color 100ms ease-out;
   font:
-    500 23px 'Helvetica Neue',
+    400 23px 'Helvetica Neue',
     Arial,
     sans-serif;
 }
@@ -151,7 +151,7 @@
   justify-content: flex-start;
   padding: 0 0 3px 12px;
   font:
-    500 16px 'Helvetica Neue',
+    400 16px 'Helvetica Neue',
     Arial,
     sans-serif;
 }

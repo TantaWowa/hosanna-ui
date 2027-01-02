@@ -188,6 +188,18 @@ async function exercise(browser, server, js, view) {
     await press('Escape');
     await press('Enter');
     await capture([135, 124, 1145, 596], [201, 187, 1718, 893]);
+    const keyboard = frames.at(-1);
+    // The Ultra leaves one more pixel of panel below the final row in HD.
+    const edge = Math.floor(521 * scale) * view.width + Math.round(415 * scale);
+    assert.ok(keyboard[edge * 3 + 1] < 60, 'Last row must end above the panel sample');
+    const letters = inkBounds(
+      keyboard,
+      view.width,
+      [330, 302, 413, 212].map(v => Math.round(v * scale)),
+      (_, g) => g > 169
+    );
+    const reference = scale === 1 ? 2034 : 4686;
+    assert.ok(Math.abs(letters.count / reference - 1) < 0.12, 'Alphabet weight ' + letters.count);
     await press('ArrowRight');
     await press('ArrowDown');
     assert.equal(await active.getAttribute('aria-label'), 'h');

@@ -343,11 +343,14 @@ export class WebSGEntry extends WebSGGroup {
         button.style.left = left + 'px';
         button.style.top = (this.kind === 'pinpad' ? 1 + 55 * y : 56 * y) + 'px';
         button.style.width = width + 'px';
+        // The full keyboard has a 56-unit pitch but its final row ends
+        // one unit short of the next pitch, including inside a dialog.
+        if (this.kind === 'keyboard' && y === this.rows.length - 1) button.style.height = '55px';
         const label = document.createElement('span');
         if (name.length === 1) {
           label.textContent = name;
           // The label stays centered in the focus tile as the row advances.
-          if (this.kind === 'minikeyboard') label.style.left = focusLeft + focusWidth / 2 - (left + width / 2) + 'px';
+          if (this.kind !== 'pinpad') label.style.left = focusLeft + focusWidth / 2 - (left + width / 2) + 'px';
           if (this.kind !== 'pinpad' && /[0-9]/.test(name)) label.className = 'hs-key-digit';
         } else {
           label.className = 'hs-key-' + name;
@@ -384,7 +387,10 @@ export class WebSGEntry extends WebSGGroup {
       this.display.hidden = !(f.showtexteditbox ?? f.showpindisplay);
       const offset = this.display.hidden ? 48 : 0;
       this.height = entrySize(this.kind, entryScale() === 1.5)[1] - offset * entryScale();
-      this.grid.style.top = this.toCssPx((63 - offset) * entryScale()) + 'px';
+      // A full FHD keyboard starts the keys 94 display pixels below the
+      // node, truncating the half pixel before the per-row transform.
+      const top = (63 - offset) * entryScale();
+      this.grid.style.top = this.toCssPx(this.kind === 'keyboard' ? Math.trunc(top) : top) + 'px';
     }
     if (field === 'text' && f.texteditbox && f.texteditbox.text !== f.text) {
       if (this.kind === 'minikeyboard') f.texteditbox.cursorposition = f.text.length;
