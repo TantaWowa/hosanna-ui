@@ -271,9 +271,10 @@ export async function withEdge(modules, run) {
         handleSIGHUP: false,
       });
     }
-    return await run((input, folder, target) => {
+    return await run(async (input, folder, target) => {
       controller.signal.throwIfAborted();
-      return edgeCapture(browsers[target.target], modules, controller.signal, input, folder, target);
+      await edgeCapture(browsers[target.target], modules, controller.signal, input, folder, target);
+      controller.signal.throwIfAborted();
     });
   } finally {
     const closed = await Promise.allSettled(Object.values(browsers).map(browser => browser.close()));

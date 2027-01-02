@@ -140,8 +140,10 @@ function load(root, item, head) {
       sceneResolution,
       displayResolution,
       capturedAt,
+      motionFailure: run.motionFailure?.reason,
     };
-    if (status !== 'captured') return { source, gap: [status, ...run.gaps, ...run.errors].join(' · ') };
+    if (status !== 'captured')
+      return { source, gap: [status, ...run.gaps, ...run.errors].join(' · '), invalid: Boolean(run.motionFailure) };
     return { source, folder, run };
   } catch (error) {
     // Do not include arbitrary local paths, payloads or assertion diffs in results.
@@ -426,6 +428,12 @@ async function scoreCase(root, row, item, head, reviews, { calibrated, perceptua
           row,
           unknown(blank ? 'Blank checkpoint needs matched visible phases' : 'Rejected checkpoint')
         );
+      }
+    }
+    // A missing Roku run or an unsupported app can coexist with a rejected clock.
+    if (simulator.source?.motionFailure) {
+      for (const name of ['motion', 'timing']) {
+        if (row.checks[name]) checks[name] = unknown(simulator.source.motionFailure);
       }
     }
     const review = reviews.get(key);
