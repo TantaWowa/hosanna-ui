@@ -60,6 +60,58 @@ describe('VirtualSGNode addField copy-on-read', () => {
     expect(node.getField('translation')).toEqual([5, 10]);
   });
 
+  it('keeps native methods callable when a custom field has the same name', () => {
+    const node = new VirtualSGNode();
+    expect(node.getField('Keys')).toBeUndefined();
+    expect(node.setField('Keys', [])).toBe(false);
+    node.addField('Keys', 'stringarray', false);
+    node.addField('Count', 'integer', false);
+    node.addField('getField', 'string', false);
+    const changes: string[] = [];
+    for (const field of ['Keys', 'Count', 'getField']) {
+      node.observeField(field, () => changes.push(field));
+    }
+    node.setField('Keys', ['OK', 'Down']);
+    node.setFields({ Count: 7 });
+    node.update({ getField: 'ready' });
+    expect(changes).toEqual(['Keys', 'Count', 'getField']);
+    expect(node.Keys()).toEqual(['Keys', 'Count', 'getField']);
+    expect(node.Count()).toBe(3);
+    node.getField('Keys').pop();
+    expect(node.getField('Keys')).toEqual(['OK', 'Down']);
+    expect(node.getField('Count')).toBe(7);
+    expect(node.getField('getField')).toBe('ready');
+    const peer = new VirtualSGNode();
+    peer.addField('Count', 'integer', false);
+    peer.setField('Count', 4);
+    expect(peer.getField('Count')).toBe(4);
+    expect(node.getField('Count')).toBe(7);
+    node.removeField('Keys');
+    expect(node.getField('Keys')).toBeUndefined();
+    expect(node.Keys()).toEqual(['Count', 'getField']);
+    node.AddReplace('Count', 8);
+    expect(node.getField('Count')).toBe(8);
+    node.Clear();
+    expect(node.Count()).toBe(0);
+    expect(node.getField('getField')).toBeUndefined();
+  });
+
+  it('does not read an inherited accessor while resolving ordinary writes', () => {
+    class Meter extends VirtualSGNode {
+      writes = 0;
+      get progress(): number {
+        throw new Error('unexpected read');
+      }
+      set progress(value: number) {
+        this.writes += value;
+      }
+    }
+    const node = new Meter();
+    node.setField('progress', 1);
+    node.update({ progress: 2 });
+    expect(node.writes).toBe(3);
+  });
+
   it('returns node fields by reference - same instance via addField/setField', () => {
     const parent = new VirtualSGNode();
     const child = new VirtualSGNode();

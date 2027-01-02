@@ -22,7 +22,7 @@ import { copyField } from './nodeValues.js';
 import { sceneGraph } from './scene.js';
 import { waitForSplash } from './splash.js';
 import { bitmapSet, controlEventCodes } from './sprites.js';
-import { aa, runtime, ro, type } from './values.js';
+import { aa, nativeList, runtime, ro, type } from './values.js';
 const noop = () => {},
   yes = () => true,
   no = () => false;
@@ -60,23 +60,6 @@ function dateTime(clock = new WebRoDateTime()) {
     getseconds: () => clock.GetSeconds(),
     getmilliseconds: () => clock.GetMilliseconds(),
     toisostring: milliseconds => (milliseconds ? clock.ToISOString() : clock.ToISOString().replace(/\.\d+Z$/, 'Z')),
-  });
-}
-
-// Native lists are snapshots. Keep the array representation for indexed
-// reads and for each, and a cursor local to each enumeration.
-function nativeList(names) {
-  let index = 0;
-  return Object.assign(names, {
-    [ro]: 'roList',
-    gethead: () => names[0],
-    gettail: () => names.at(-1),
-    getindex: () => names[index++],
-    resetindex() {
-      index = 0;
-      return true;
-    },
-    toarray: () => names.slice(),
   });
 }
 

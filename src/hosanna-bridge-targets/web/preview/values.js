@@ -46,6 +46,23 @@ export function type(x) {
   return primitiveType(x) ?? (typeof x === 'function' ? 'Function' : 'roAssociativeArray');
 }
 export const aa = o => Object.assign(Object.create(null), o);
+// Native lists are snapshots. Keep the array representation for indexed
+// reads and for each, and a cursor local to each enumeration.
+export function nativeList(names) {
+  let index = 0;
+  return Object.assign(names, {
+    [ro]: 'roList',
+    gethead: () => names[0],
+    gettail: () => names.at(-1),
+    getindex: () => names[index++],
+    resetindex() {
+      index = 0;
+      return true;
+    },
+    toarray: () => names.slice(),
+  });
+}
+
 const isList = Array.isArray;
 function norm(o, k) {
   if (typeof k === 'number') return Math.trunc(k);
@@ -77,11 +94,17 @@ function fieldName(owner, key, dotted) {
   if (typeof key !== 'string') throw accessError(24, 'Expected a string key');
   return norm(owner, key);
 }
+// A BrightScript field read never returns an SG interface method. Keep
+// plain records (including callable AA members) on the direct JS path.
+function fieldValue(owner, key) {
+  const value = owner[key];
+  return typeof value === 'function' && owner[ro] === 'roSGNode' ? owner.getfield(key) : value;
+}
 function dot(o, k) {
-  return o[fieldName(o, k, true)];
+  return fieldValue(o, fieldName(o, k, true));
 }
 function get(o, k) {
-  return o[fieldName(o, k, false)];
+  return fieldValue(o, fieldName(o, k, false));
 }
 function set(o, k, v, tag) {
   const n = norm(o, k);
@@ -365,7 +388,11 @@ export function inspectionView() {
         value,
         new Proxy(value, {
           get(target, name) {
-            return typeof name === 'string' ? inspect(get(target, name)) : target[name];
+            if (typeof name !== 'string') return target[name];
+            const key = fieldName(target, name, false);
+            // Raw DevTools can still call an unshadowed native method.
+            if (target[ro] === 'roSGNode' && target.hasfield(key)) return inspect(target.getfield(key));
+            return inspect(target[key]);
           },
         })
       );
@@ -422,7 +449,7 @@ export function runtime(createobject, readasciifile, matchfiles) {
     convertNumber,
     readField(owner, key, dotted) {
       const name = fieldName(owner, key, dotted);
-      const value = owner[name];
+      const value = fieldValue(owner, name);
       return [value, memberType(owner, name, value)];
     },
     typedPair(fn, [value, tag], version) {
@@ -476,7 +503,7 @@ export function runtime(createobject, readasciifile, matchfiles) {
     },
     bump(owner, key, delta, dotted) {
       const name = dotted ? dotKey(owner, key) : norm(owner, key);
-      const value = owner[name];
+      const value = fieldValue(owner, name);
       const [next, tag] = increment(value, memberType(owner, name, value), delta);
       set(owner, key, next, tag ?? (isList(owner) ? primitiveType(next) : undefined));
     },

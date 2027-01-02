@@ -4,6 +4,64 @@ import { strToU8 } from 'fflate';
 // Fast, self-contained contracts. The offline conformance suite separately
 // compares the complete, unmodified apps with the recorded device traces.
 export async function checkNodes(sceneCheck) {
+  // Ultra 4850X OS 16.0.4. A field read and a method call use separate
+  // namespaces even for the same spelling, including after removeFields.
+  await sceneCheck(
+    'field-method-names',
+    '<Handler id="handler"/><Relay id="relay"/><Label id="status"/>',
+    `sub init()
+      n = m.top.findNode("handler")
+      for each name in ["keys", "count"]
+        if not n.hasField(name) or not n.observeField(name, "report") then throw "missing field"
+      end for
+      if type(n.keys) <> "roArray" or type(n.count) <> "roInt" then throw "defaults"
+      n["KeYS"] = ["OK", "down"]
+      if not n.setField("COUNT", 7) then throw "set field"
+      if n.keys[0] <> "OK" or n.getField("keys")[1] <> "down" or n["count"] <> 7 then throw "read"
+      if type(n.keys()) <> "roList" or type(n.count()) <> "Integer" then throw "method types"
+      if n.keys().count() <> n.count() or n.keys().toArray().count() <> n.count() then throw "inventory"
+      if type(FindMemberFunction(n, "keys")) <> "ifAssociativeArray" then throw "member"
+      if n.getFieldTypes().keys <> "stringarray" or n.getFields().count <> 7 then throw "metadata"
+      g = CreateObject("roSGNode", "Group")
+      if g.keys <> invalid or g.getField("keys") <> invalid then throw "method leaked"
+      before = g.count()
+      if not g.addField("KeYs", "stringarray", false) or not g.addField("getField", "string", false) then throw "add"
+      if not g.addField("keys", "string", false) or g.getFieldTypes().keys <> "stringarray" then throw "duplicate"
+      g.observeField("getField", "report")
+      g.setFields({keys:n.keys, getField:"ok"})
+      if g.getField <> "ok" or g.getField("keys")[1] <> "down" or g.count() <> before + 2 then throw "getField"
+      clone = g.clone(false)
+      if clone.keys[0] <> "OK" or clone.getField("getField") <> "ok" then throw "clone"
+      g.removeFields(["KEYS"])
+      if g.hasField("keys") or g.keys <> invalid or type(g.keys()) <> "roList" then throw "remove"
+      if not g.addField("keys", "integer", false) then throw "readd"
+      g.keys++
+      if g.keys <> 1 or type(g.keys()) <> "roList" then throw "increment"
+      relay = m.top.findNode("relay")
+      relay.keys = ["Back"]
+      if relay.keys[0] <> "Back" or relay.findNode("target").keys[0] <> "Back" then throw "alias"
+      if type(relay.keys()) <> "roList" or n.keys[0] <> "OK" then throw "instance isolation"
+      m.top.findNode("status").text = "field names checked"
+    end sub
+    sub report(event)
+      print event.getField() + "=" + type(event.getData())
+    end sub`,
+    async (page, logs) => {
+      await page.getByText('field names checked').waitFor();
+      assert.deepEqual(logs, ['keys=roArray', 'count=roInt', 'getField=roString']);
+    },
+    {
+      files: {
+        'components/Handler.xml': strToU8(`<component name="Handler" extends="Group">
+          <interface><field id="keys" type="stringarray"/><field id="count" type="integer"/></interface>
+        </component>`),
+        'components/Relay.xml': strToU8(`<component name="Relay" extends="Group">
+          <interface><field id="keys" type="stringarray" alias="target.keys"/></interface>
+          <children><Handler id="target"/></children>
+        </component>`),
+      },
+    }
+  );
   await sceneCheck(
     'update-child-records',
     '<Group id="holder"><Rectangle id="original"/></Group><Badge id="declared"/>',
