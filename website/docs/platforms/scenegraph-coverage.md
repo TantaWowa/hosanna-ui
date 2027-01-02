@@ -1549,7 +1549,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | ProgressBar | Missing | No ZIP binding. Additional catalog entry. |
 | ProgressDialog | Partial | Spinner and dismissal by timer. |
 | RadioButtonList | Tested | [Fixed focus and wrap](#buttons-and-choice-lists), single checked item and repeated OK. |
-| Rectangle | Tested | Color, bounds, rotation, clipping and [overlap blending](./roku-rectangle-capture.md#inherited-opacity). HD edges still differ. |
+| Rectangle | Tested | Color, bounds, rotation, clipping and [overlap blending](./roku-rectangle-capture.md#inherited-opacity). [HD edges](./roku-rectangle-capture.md#hd-rectangle-edges) follow the display grid. Some joins show faint lines. |
 | RowList | Partial | Custom cells, posters, labels, counters, variable widths, per-row offsets and navigation across uneven rows. [Equal-size page edits](#returning-to-a-replaced-page) reuse cells. Some focus callbacks differ during holds. |
 | RSGPalette | Missing | No ZIP binding. Additional catalog entry. |
 | Scene | Tested | Screen creation, background, initial focus and Back. |

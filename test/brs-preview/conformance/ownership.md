@@ -20,6 +20,7 @@ npm --prefix rigs run setup
 npm --prefix rigs run assets:precompile
 node test/brs-preview/conformance/ownership.mjs
 node test/brs-preview/conformance/opacity.mjs
+node test/brs-preview/conformance/rectangle-edges.mjs
 node test/brs-preview/conformance/positions.mjs
 node test/brs-preview/conformance/poster-pivots.mjs
 node test/brs-preview/conformance/row-posters.mjs
@@ -77,6 +78,22 @@ For each mean RGB channel it allows three levels against the Ultra and no
 difference between the two Hosanna paths. The [rectangle replay](gallery.md)
 adds five 16 × 16 patches in each unchanged original at 0 and 2,200 ms.
 Keep those checks separate from the gallery’s full masks.
+
+The [HD edge check](rectangle-edges.mjs) compares the same two hosts
+with 25 red-channel readings from a 4850X on OS 16.0.4, HD on a 1080p
+display. It allows six levels per reading and checks two additional
+trailing edges at negative origins. Right moves the board by one unit on
+each axis, Up hides it, Down restores it and Left returns it. Keep exact
+logical bounds while hidden and compare the returned frames byte for byte.
+The JavaScript side also checks viewport size and switching an Effect
+between parent and child while changing their colors.
+
+`WebSGGroup` projects the fields onto the display grid once in scene
+coordinates, then maps the paint box back to local units. Moving a Group
+invalidates only paths marked for this calculation. `WebSGRectangle`
+paints the solid fill behind its real children. Keep paint adjustments
+out of field values, input, bounds and language bindings. A screenshot
+encoder belongs only in the [capture diagnostics](gallery.md).
 
 When changing opacity, follow `WebSGGroup`’s paint update through
 `WebSGRectangle`, `WebSGPoster` and `WebSGLabel`. Only propagate a changed
