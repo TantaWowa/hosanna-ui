@@ -40,6 +40,14 @@ export function watch(runtime, functions, entries, evaluate, names, argumentCoun
     check(owner, key);
     return runtime.readField(owner, key, dotted);
   };
+  reads.resolveMethod = (pair, name, indexed, optional) => {
+    if (pair[0] != null) check(pair[0], name);
+    const target = runtime.resolveMethod(pair, name, indexed, optional);
+    // A case-sensitive AA can shadow a built-in under another spelling.
+    // Check the actual resolved target before a Watch can invoke it.
+    if (typeof target.key === 'function') throw Error('Unsupported Watch call: ' + name);
+    return target;
+  };
   reads.readMethod = (pair, name, ...args) => {
     const [owner] = pair;
     check(owner, name);

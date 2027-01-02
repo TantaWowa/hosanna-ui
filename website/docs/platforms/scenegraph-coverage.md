@@ -315,6 +315,8 @@ Use dotted names, bracketed indexes such as `roster[1].label`,
 parentheses, comparisons, `and`, `or`, `not` and arithmetic including
 integer division (`7 \ 2`) and `mod`. Use `Type(value)` and
 `Type(value, 3)` to check [boxed values](./contribute-scenegraph.md#check-brightscript-expressions).
+To handle a missing node, use optional access in an expression such as
+`m.top?.findNode?("title")?.id`. Each question mark guards one operation.
 A missing key can return `invalid`. A syntax error, division by zero or
 a comparison like `"7" = 7` shows a BrightScript error instead.
 
@@ -1066,6 +1068,36 @@ counts cover expression behavior only. Text rendering and untested
 numeric conversions can still differ. See
 [Check BrightScript expressions](./contribute-scenegraph.md#check-brightscript-expressions)
 for the inputs, expected values and debugger checks.
+
+### Optional access
+
+Each question mark guards one operation. With `gone = invalid`,
+`gone?[bump()]` skips the index and `gone?.go?(bump())` skips the
+argument. In `gone?.go(bump())`, the ordinary call evaluates the
+argument and then fails with error 224. If `item` is an associative array
+without a `go` method, `item.go(bump())` fails with error 244 before
+evaluating the argument.
+
+We compared four unchanged offline packages against a Roku Ultra 4850X
+on OS 16.0.4 with an HD scene and a 1920 × 1080 display. The counts show
+records matching the device in Edge 159. Each record includes the
+observed side effects, value and type or caught error where applicable.
+
+| Package | Hosanna at `a27c7c8` | Hosanna at `a31ea3b` | brs-engine 2.7.4 with brs-scenegraph 0.7.4 |
+| --- | ---: | ---: | ---: |
+| OptionalChain | 0/5 | 5/5 | 1/5 |
+| ChainOrder | 12/30 | 30/30 | 21/30 |
+| ChainLookup | 7/38 | 38/38 | 19/38 |
+| ChainTyped | 7/42 | 42/42 | 23/42 |
+| **Total** | **26/115** | **115/115** | **64/115** |
+
+In a separate Left, Right, Left sequence in ChainLookup, the on-screen
+call counter read 0, 1, 1 on Roku and Hosanna and 1, 11, 111 on
+brs-engine. These results cover the exercised expressions and counters.
+Other native methods, error details, timing and pixel fidelity remain
+outside this comparison. See
+[Check optional access](./contribute-scenegraph.md#check-optional-access)
+for test inputs and debugger checks.
 
 ### Number formatting
 

@@ -62,6 +62,9 @@ methods.set(WebRoByteArray, {
       .toUpperCase();
   },
 });
+export function hasComponentMethod(object, name) {
+  return Object.hasOwn(methods.get(object.constructor) ?? {}, name);
+}
 export function invokeComponent(object, name, args) {
   const fn = methods.get(object.constructor)?.[name];
   if (!fn) throw Error('Unsupported ' + object.type + '.' + name);

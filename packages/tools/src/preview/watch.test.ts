@@ -45,7 +45,8 @@ describe('BrightScript Watch compilation', () => {
     'f(1)()',
     '({fn:function():end function})',
     '[1,2][1,0]',
-    'a?.b',
+    'a?.mutate?()',
+    'm.top?.setFocus?(true)',
     'window["constructor"]["constructor"]("return this")()',
   ])('rejects unsupported or malformed input: %s', input => {
     expect(() => compileWatch(input)).toThrow();
