@@ -22,6 +22,7 @@ node test/brs-preview/conformance/ownership.mjs
 node test/brs-preview/conformance/timers.mjs
 node test/brs-preview/conformance/vertical-layout.mjs
 node test/brs-preview/conformance/dialogs.mjs
+node test/brs-preview/conformance/dynamic-entry.mjs
 node test/brs-preview/conformance/scene-background.mjs
 node test/brs-preview/conformance/opacity.mjs
 node test/brs-preview/conformance/color-interpolation.mjs
@@ -319,6 +320,48 @@ both resolutions. The test checks rotation separately from settled
 stills. Detached nodes must leave keys alone, and closing a dialog
 must preserve app observers on the same field.
 
+## Dynamic input ownership
+
+Both hosts use `sg/WebSGDynamicEntry.ts`, `WebSGDynamicKeyGrid.ts`,
+`WebSGVoiceEntry.ts` and `WebSGParentalControlPinPad.ts`.
+`preview/dynamicEntry.js` gives the existing children BrightScript handles,
+maps field types and callbacks, and resolves package bytes. No control is
+created twice. Keep navigation, editing and geometry in the shared nodes.
+The JS host adds direct typing and history to non-secure keyboards and
+retains its existing standalone voice editor. The passive channel nodes
+never open that editor or call a speech or account API. The JS compatibility
+alias `DynamicMiniPinPad` now constructs a `DynamicPinPad`.
+
+The upstream paths below refer to Marcelo Lv Cabral's
+[SceneGraph nodes at 187104278b5f98eff0e6e0b363f65935812a1158](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/src/extensions/scenegraph/nodes).
+Retain the MIT notices in `dynamicKeyLayout.ts` and `entryLayout.ts` when
+moving the adapted sizing, navigation, mode or character-page code.
+
+| Nodes | Upstream source and reuse | Focused checks |
+| --- | --- | --- |
+| DynamicKeyGrid, DynamicCustomKeyboard | Adapted whole-pixel slots and section gaps from `kdf/KeyDefinition.ts`, aligned neighbor ranking from `DynamicKeyGrid.ts`, and key dispatch from `DynamicKeyboardBase.ts`. The Ultra restated focus after disabling an unrelated key. | `custom-kdf-width-probe`, `keyselected-return-probe` and [XML selection](../dynamic-entry.mjs) |
+| DynamicKeyboard, DynamicMiniKeyboard | Reused the existing `Keyboard.ts` pages and adapted one-shot Shift and Caps Lock logic from `DynamicKeyboardBase.ts`. Used measured sizes and the Ultra's cursor-before-text order on deletion. Only custom keyboards call the override. | `dynamic-keyboard-modes-probe`, [paired grids](dynamic-entry.mjs) and the limit and deletion tests |
+| DynamicPinPad | Compared `DynamicPinPad.ts` and retained the four-slot, secure default. The shared buffer always masks secure selections. | Masked length, options highlight, boundary delegation and dialog callbacks in `WebSGDynamicEntry.test.ts` |
+| VoiceTextEditBox | Compared `VoiceTextEditBox.ts` and `TextEditBox.ts`. Retained the existing browser text buffer, with measured HD and FHD anchors and no channel speech service. | `texteditbox-vertical-anchor-probe`, local cursor, hints and clear-on-down |
+| ParentalControlPinPad | Reviewed `ParentalControlPinPad.ts`. The Ultra reports `SceneGraph::RenderableNode` as parent. Reused the local four-slot renderer and excluded registry validation. | Constructor replay, local navigation, hidden display and masked count |
+
+Run `npx vitest run src/hosanna-bridge-targets/web/sg/WebSGDynamicEntry.test.ts`
+and `node test/brs-preview/run.mjs`. Run the Edge commands above to verify
+registration, events and pixels. The generic historical rows below describe
+the older checkout only. See the website's
+[hardware procedure](../../../website/docs/platforms/contribute-scenegraph.md#check-dynamic-input)
+for the same-input comparison and the remaining private child gaps.
+
+To check navigation cost, mount each keyboard with
+`forDialog('keyboard', changed)`, focus it, press Right three times then
+Left three times and repeat that cycle 20 times. Read the focus tile's
+`getBoundingClientRect()` after each key. Warm up with one batch, alternate
+the two controls for eight paired batches and check that the same 49
+buttons remain attached. Edge 159 on `5f3373c` measured median batch time
+divided by 120 of 0.014 ms for Keyboard (0.013–0.015) and 0.037 ms for
+DynamicKeyboard (0.035–0.068). These figures include synchronous layout
+and exclude paint, dispatch to the browser and animation completion.
+
 ### Remaining adapters by follow-up
 
 Use the implementation names below to locate the split. A shared class
@@ -328,7 +371,7 @@ can still have different host behavior.
 | --- | --- |
 | [X3 text](https://app.clickup.com/t/1247bx0p8hj) | Font, Label, MonospaceLabel, SimpleLabel, MultiStyleLabel, ScrollingLabel, WebSGScrollableText and InfoPane/InfoLabel. Keep package lookup at the host. |
 | [X4 collections](https://app.clickup.com/t/1247bx0p8hp) | Collection cell creation, ZoomRowList, TimeGrid, TargetSet/Group/List, Panel, ListPanel, GridPanel, PanelSet, Overhang and OverhangPanelSetScene. |
-| [X5 input](https://app.clickup.com/t/1247bx0p8hr) | Choice lists, buttons, standalone entry and text edits, standard dialogs and base-only controls. Recheck the failing JS DynamicMiniPinPad registration separately from DynamicPinPad. |
+| [X5 input](https://app.clickup.com/t/1247bx0p8hr) | Choice lists, buttons, standalone entry and text edits, standard dialogs and base-only controls. The [dynamic input check](#dynamic-input-ownership) exercises the shared grid, and the ownership check covers the JS DynamicMiniPinPad alias. |
 | [X6 drawing](https://app.clickup.com/t/1247bx0p8ht) | Scene versus stage, bounds, poster and mask assets, WebSGBusySpinner, JS Effect and AnimatedImage. |
 | [X7 state](https://app.clickup.com/t/1247bx0p8hu) | Field defaults, children, focus and observer ordering. |
 | [X8 lifecycle](https://app.clickup.com/t/1247bx0p8hv) | Motion and Timer, ComponentLibrary and Task lifetime. Audio, Video, SoundEffect and ChannelStore still use JS service adapters. |
