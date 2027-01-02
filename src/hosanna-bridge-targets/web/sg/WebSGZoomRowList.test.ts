@@ -130,6 +130,7 @@ describe('ZoomRowList on the JavaScript factory', () => {
       ]);
     }
     list.handleKey('left');
+    expect(parseFloat(card(9).div!.style.marginLeft)).toBeCloseTo(-603.7, 0);
     vi.advanceTimersByTime(96);
     expect(card(9).focusPercent).toBeGreaterThan(0.5);
     expect(parseFloat(card(9).div!.style.marginLeft)).toBeLessThan(0);

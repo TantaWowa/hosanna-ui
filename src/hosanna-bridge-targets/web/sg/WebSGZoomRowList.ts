@@ -601,7 +601,7 @@ export class WebSGZoomRowList extends WebSGGroup {
       const slide = this.slide?.row === i ? this.slide : undefined;
       renderer.paint({
         position: slide?.position ?? frame.column,
-        sliding: !!slide && !slide.entered,
+        direction: !slide || slide.entered ? 0 : slide.to < slide.from ? -1 : 1,
         wraps: this.wraps(i),
         ...frame,
         y: top,

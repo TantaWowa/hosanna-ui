@@ -301,6 +301,8 @@ export async function checkSpecializedGrids(sceneCheck) {
       };
       await page.getByText('1 of 6', { exact: true }).waitFor();
       assert.equal((await stripe())(90), 0x9077ff);
+      // Align key-down to the controlled clock's 16 ms animation frames.
+      await page.clock.runFor(await page.evaluate(() => 16 - (performance.now() % 16)));
       await page.keyboard.press('ArrowRight');
       // On Ultra OS 16.0.4 the first step eases out over about 334 ms.
       // Inspect painted edges, including the next cell entering the clip.

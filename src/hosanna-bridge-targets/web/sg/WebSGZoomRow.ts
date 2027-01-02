@@ -48,7 +48,7 @@ interface Frame {
   parked: boolean;
   baseHeight: number;
   position: number;
-  sliding: boolean;
+  direction: -1 | 0 | 1;
   wraps: boolean;
 }
 
@@ -181,9 +181,12 @@ export class WebSGZoomRow {
     // Keep the outgoing cell until its last visible pixel, including when
     // crossing zero. A fractional first slot exposes one more cell at right.
     const offset = frame.wraps ? frame.position : 0;
-    const first = Math.floor(offset);
-    const entering = frame.sliding && frame.wraps ? 1 : 0;
-    const length = frame.pitch > 0 ? Math.min(count, Math.ceil(frame.width / frame.pitch) + entering) : 0;
+    const slots = frame.pitch > 0 ? Math.ceil(frame.width / frame.pitch) : 0;
+    const entering = frame.direction !== 0 && frame.wraps && count > slots;
+    // Start loading a left neighbor on key-down. Waiting until the first
+    // fractional frame leaves its newly exposed edge empty for one paint.
+    const first = entering && frame.direction < 0 ? Math.ceil(offset) - 1 : Math.floor(offset);
+    const length = slots ? Math.min(count, slots + Number(entering)) : 0;
     for (let slot = first; slot < first + length; slot++) {
       const column = wrapIndex(slot, count);
       let cell = this.cells.get(column);
@@ -203,7 +206,7 @@ export class WebSGZoomRow {
         if (item.zoomRowListHasFocus !== undefined && item.zoomRowListHasFocus !== list.hasFocus())
           item.zoomRowListHasFocus = list.hasFocus();
         if (frame.selected || clearFocus)
-          this.setItemFocus(column, frame.selected && !frame.sliding && column === frame.column);
+          this.setItemFocus(column, frame.selected && !frame.direction && column === frame.column);
       }
       if (item.focusPercent !== undefined) {
         const percent = frame.focus * weight(column, wrapIndex(frame.position, count), count);
