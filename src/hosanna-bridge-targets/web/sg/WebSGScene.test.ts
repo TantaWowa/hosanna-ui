@@ -105,6 +105,63 @@ describe('WebSGScene task system event bridge', () => {
   });
 });
 
+describe('WebSGScene background ownership', () => {
+  beforeEach(() => {
+    addWebGlobals();
+    setCurrentWebLaunchSearch('devicePreview=off');
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    setCurrentWebLaunchSearch('');
+  });
+
+  it('hides the default Poster only on the registered app host', () => {
+    const scene = new WebSGScene();
+    runWithGlobalAA({ scene } as any, () => {
+      scene.backgroundColor = '#000000';
+      scene.mount();
+      try {
+        expect(scene.getChild(0)).toMatchObject({ visible: false, loadStatus: 'ready' });
+        expect(scene.div?.style.backgroundColor).toBe('rgb(0, 0, 0)');
+      } finally {
+        scene.unmount();
+      }
+      expect(scene.getChildCount()).toBe(0);
+    });
+  });
+
+  it('ignores late loads after replacement, clear and unmount', () => {
+    const requests: { onerror?: () => void }[] = [];
+    vi.stubGlobal('Image', class {
+      constructor() {
+        requests.push(this);
+      }
+      onerror?: () => void;
+    });
+    const scene = new WebSGScene();
+    scene.mount();
+    try {
+      const first = scene.getChild(0);
+      scene.backgroundURI = 'pkg:/a.png';
+      scene.backgroundURI = 'pkg:/b.png';
+      requests[0].onerror!();
+      expect(scene.getChild(0)).toBe(first);
+      expect(first).toMatchObject({ loadStatus: 'loading' });
+      scene.backgroundURI = '';
+      requests[1].onerror!();
+      expect(scene.getChildCount()).toBe(0);
+      scene.backgroundURI = 'pkg:/a.png';
+      expect(scene.getChild(0)).not.toBe(first);
+    } finally {
+      scene.unmount();
+    }
+    requests[2].onerror!();
+    expect(scene.div).toBeUndefined();
+    expect(scene.getChildCount()).toBe(0);
+  });
+});
+
 describe('WebSGScene emulated viewport centering', () => {
   const mountedScenes: WebSGScene[] = [];
 

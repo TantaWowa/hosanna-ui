@@ -233,6 +233,7 @@ export async function checkPresentation(sceneCheck) {
       <Vector2DFieldInterpolator fieldToInterp="mask.maskOffset" key="[0,0.5,1]" keyValue="[[90,0],[240,0],[90,0]]"/>
     </Animation>`,
     `sub init()
+      m.top.backgroundURI = ""
       m.top.backgroundColor = "0x0000ffff"
       mask = m.top.findNode("mask")
       if mask.maskBitmapWidth <> 2 or mask.maskBitmapHeight <> 1 then throw "invalid mask dimensions"
