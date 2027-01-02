@@ -11,6 +11,7 @@ import {
   type Token,
   type FunctionStatement,
 } from 'brighterscript';
+import { DiagnosticCodeMap } from 'brighterscript/dist/DiagnosticMessages';
 import { globalCallableMap } from 'brighterscript/dist/globalCallables';
 import { getBsConst } from 'brighterscript/dist/preprocessor/Manifest';
 import { Preprocessor } from 'brighterscript/dist/preprocessor/Preprocessor';
@@ -185,7 +186,21 @@ function parseScript(script: Script, constants: Map<string, boolean>, watch = fa
   for (const fn of parser.references.functionExpressions) {
     scopes.push({ range: fn.range, name: fn.functionStatement?.name?.text });
   }
-  for (const d of parser.diagnostics) fail(d, d.message);
+  for (const d of parser.diagnostics) {
+    // Roku accepts Run as a callable or parameter name. BrighterScript keeps
+    // the original declaration in the AST and reports its exact token range.
+    // Leave assignments, unrelated names and syntax errors untouched.
+    if (d.code === DiagnosticCodeMap.cannotUseReservedWordAsIdentifier) {
+      const isRun = (name?: Token) => name && name.range === d.range && name.text.toLowerCase() === 'run';
+      if (
+        parser.references.functionExpressions.some(
+          fn => isRun(fn.functionStatement?.name) || fn.parameters.some(param => isRun(param.name))
+        )
+      )
+        continue;
+    }
+    fail(d, d.message);
+  }
   for (const stmt of watch ? [] : parser.ast.statements) {
     if (stmt.constructor.name === 'CommentStatement' || stmt.constructor.name === 'LibraryStatement') continue;
     if (stmt.constructor.name !== 'FunctionStatement') fail(stmt, 'Unsupported ' + stmt.constructor.name);
@@ -488,6 +503,9 @@ function compileFile(
   // Resolve at compile time. A conditional at the call adds an extra step
   // location in the debugger.
   function callRef(name: string) {
+    // Keep the intrinsic out of the case-folded callback table. Only an
+    // actual script declaration can supply a Task or observer named "run".
+    if (name === 'run') return '(0,R.runScript)';
     return globalCallableMap.has(name) && !libraryHelpers.has(name) ? '(0,R.' + name + ')' : ref(name);
   }
   function callTarget(call, target = call.callee) {
@@ -771,6 +789,9 @@ function compileFile(
       case 'CommentStatement':
         return '';
       case 'VariableExpression':
+        // Bare calls dispatch through callRef. A read, including an alias
+        // or a grouped callee, cannot expose the Run intrinsic as a value.
+        if (n.name.text.toLowerCase() === 'run') return fail(n, 'Builtin function call expected.');
         return ref(lower(n.name));
       case 'LiteralExpression': {
         const s = n.token.text;

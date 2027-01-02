@@ -30,6 +30,8 @@ export class WebRoInputEvent extends WebBrsComponent implements ISGROInputEvent 
   }
 
   GetInfo(): Record<string, any> {
+    // Roku returns the same mutable associative array for this event.
+    if (this.response !== undefined) return this.response;
     return {
       type: "",         // Placeholder for type
       id: this.id,      // Randomly generated ID

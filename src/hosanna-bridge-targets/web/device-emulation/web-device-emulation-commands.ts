@@ -98,6 +98,19 @@ function parseTrigger(value: unknown): WebDeviceEmulationTrigger | undefined {
       return hasOnlyKeys(value, ['type', 'level']) && ['Low', 'Critical'].includes(String(value.level))
         ? { type: 'memoryPressure', level: value.level as 'Low' | 'Critical' }
         : undefined;
+    case 'input': {
+      // The local equivalent of a decoded ECP /input query. Do not forward
+      // objects, ports or browser events into an application.
+      if (!hasOnlyKeys(value, ['type', 'parameters']) || !isRecord(value.parameters)) return undefined;
+      const prototype = Object.getPrototypeOf(value.parameters);
+      if (prototype && prototype !== Object.prototype) return undefined;
+      const parameters: Record<string, string> = Object.create(null);
+      for (const [name, item] of Object.entries(value.parameters)) {
+        if (!name || typeof item !== 'string') return undefined;
+        parameters[name] = item;
+      }
+      return { type: 'input', parameters };
+    }
     case 'deepLink':
       return hasOnlyKeys(value, ['type', 'url', 'mediaType', 'contentId']) &&
         isNonEmptyString(value.url) && isNonEmptyString(value.mediaType) && isNonEmptyString(value.contentId)

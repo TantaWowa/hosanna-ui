@@ -3,14 +3,28 @@ import { getWebDesignHeightFromGlobalAa } from '../lib/web-design-resolution';
 import { WebSGGroup } from './WebSGGroup';
 import { entryRows, entrySize, type EntryKind, type Page } from './entryLayout';
 
-const entryScale = () => getWebDesignHeightFromGlobalAa() / 720;
-const entryColor = (rgba: number) => '#' + (rgba >>> 0).toString(16).padStart(8, '0');
+export const entryScale = () => getWebDesignHeightFromGlobalAa() / 720;
+export const entryColor = (rgba: number) => '#' + (rgba >>> 0).toString(16).padStart(8, '0');
+
+export function displayBuffer(
+  display: HTMLElement, before: HTMLElement, after: HTMLElement,
+  value: string, hint: string, cursor: number, active: boolean, secure: boolean
+) {
+  const text = secure ? '•'.repeat(value.length) : value;
+  display.setAttribute('aria-placeholder', hint);
+  display.toggleAttribute('data-empty', !text);
+  before.toggleAttribute('data-caret', active);
+  const index = Math.max(0, Math.min(text.length, cursor));
+  before.textContent = text.slice(0, index);
+  after.textContent = text.slice(index);
+}
 
 interface EditFields {
   text: string;
   hinttext: string;
   hinttextcolor: number;
   textcolor: number;
+  backgrounduri: string;
   width: number;
   height: number;
   securemode: boolean;
@@ -72,7 +86,8 @@ export class WebSGEntryEditBox extends WebSGGroup {
   }
 
   override localBoundingRect() {
-    return { x: 0, y: this.compact ? -this.height / 2 : 0, width: this.width, height: this.height };
+    const y = this.fields?.backgrounduri ? -12 * entryScale() : this.compact ? -this.height / 2 : 0;
+    return { x: 0, y, width: this.width, height: this.height };
   }
 
   handleKey(key: string) {
@@ -85,21 +100,17 @@ export class WebSGEntryEditBox extends WebSGGroup {
   refresh(field?: string) {
     const f = this.fields;
     if (!f) return;
-    if (!field || field === 'width' || field === 'height') {
+    if (!field || field === 'width' || field === 'height' || field === 'backgrounduri') {
       this.width = f.width > 0 ? f.width : this.defaultWidth;
-      this.height = f.height > 0 ? f.height : 48 * entryScale();
+      const custom = !!f.backgrounduri;
+      this.height = f.height > 0 ? f.height : custom ? (entryScale() === 1.5 ? 38 : 26) : 48 * entryScale();
+      this.display.toggleAttribute('data-custom', custom);
     }
     if (field === 'textcolor') this.display.style.color = entryColor(f.textcolor);
     if (field === 'hinttextcolor')
       this.display.style.setProperty('--hint', f.hinttextcolor === -1 ? '' : entryColor(f.hinttextcolor));
     if (field && !['text', 'hinttext', 'securemode', 'cursorposition', 'active', 'width'].includes(field)) return;
-    const text = f.securemode ? '•'.repeat(f.text.length) : f.text;
-    this.display.setAttribute('aria-placeholder', f.hinttext);
-    this.display.toggleAttribute('data-empty', !text);
-    this.before.toggleAttribute('data-caret', f.active);
-    const index = Math.max(0, Math.min(text.length, f.cursorposition));
-    this.before.textContent = text.slice(0, index);
-    this.after.textContent = text.slice(index);
+    displayBuffer(this.display, this.before, this.after, f.text, f.hinttext, f.cursorposition, f.active, f.securemode);
     if (f.active) {
       const start = this.before.offsetWidth;
       const width = this.display.clientWidth - 48 * this.toCssPx(entryScale());
@@ -144,6 +155,7 @@ export class WebSGEntry extends WebSGGroup {
   private page: Page = 'letters';
   private shift = false;
   private caps = false;
+  private parental = false;
 
   constructor(private readonly kind: EntryKind) {
     super();
@@ -182,6 +194,20 @@ export class WebSGEntry extends WebSGGroup {
     }
     ready = true;
     return entry;
+  }
+
+  static forParental() {
+    const pad = WebSGEntry.forDialog('pinpad', () => {});
+    pad.parental = true;
+    return pad;
+  }
+
+  setParentalDisplay(show: boolean, keyColor: number, focusedColor: number, textColor: number) {
+    const fields = this.fields!;
+    fields.showpindisplay = show;
+    fields.keycolor = keyColor;
+    fields.focusedkeycolor = focusedColor;
+    this.display.style.setProperty('--pin-color', entryColor(textColor));
   }
 
   setDialogValue(value: string) {
@@ -292,7 +318,7 @@ export class WebSGEntry extends WebSGGroup {
     if (this.kind === 'pinpad') {
       if (key === 'clear') f.pin = '';
       else if (key === 'backspace') f.pin = f.pin.slice(0, -1);
-      else if (f.pin.length < f.pinlength) f.pin += key;
+      else if (f.pin.length < f.pinlength) f.pin += this.parental ? '•' : key;
       return;
     }
     if (key === 'shift') this.shift = !this.shift;

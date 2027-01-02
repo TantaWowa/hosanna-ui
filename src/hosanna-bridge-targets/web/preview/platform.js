@@ -243,7 +243,7 @@ export async function platform(canvas, { components, libraries, debug, timing },
         });
       }
       case 'roinput':
-        return obj(portBinding());
+        return localDevice().input();
       case 'roappinfo':
         return new WebRoAppInfo(manifest);
       case 'roregistry': {

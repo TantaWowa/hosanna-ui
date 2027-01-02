@@ -6,6 +6,10 @@ import { WebSGContentNode } from './WebSGContentNode';
 import { WebSGStandardModal } from './WebSGStandardModal';
 import { WebSGDialogPart } from './WebSGDialogPart';
 import { WebSGDialog } from './WebSGDialog';
+import { WebSGDynamicEntry } from './WebSGDynamicEntry';
+import { WebSGDynamicKeyGrid } from './WebSGDynamicKeyGrid';
+import { WebSGParentalControlPinPad } from './WebSGParentalControlPinPad';
+import { WebSGVoiceEntry } from './WebSGVoiceEntry';
 import { WebSGGroup } from './WebSGGroup';
 import { WebSGLabelList } from './WebSGLabelList';
 import { WebSGLayoutGroup } from './WebSGLayoutGroup';
@@ -36,6 +40,10 @@ const shared = {
   WebSGDialog: { byKind: WebSGDialog },
   WebSGStandardModal: { byKind: WebSGStandardModal },
   WebSGDialogPart: { byKind: WebSGDialogPart },
+  WebSGDynamicEntry: { byKind: WebSGDynamicEntry },
+  WebSGDynamicKeyGrid,
+  WebSGParentalControlPinPad,
+  WebSGVoiceEntry,
   WebSGTask,
   WebSGTimer,
   WebSGLayoutGroup,

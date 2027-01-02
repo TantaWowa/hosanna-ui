@@ -1,116 +1,67 @@
-import { ISGNDynamicMiniKeyboard, ISGNTextEditBox, SGDyanmicKeyboardEntryType } from '../../common/sg-api';
-import { sgField } from '@hs-src/hosanna-bridge-lib/decorators';
-import { WebSGStandardDialog } from './WebSGStandardDialog';
-import { bindKeyboardInputHistory, KeyboardHistoryBinding } from './WebSGKeyboardInputHistory';
+import { entryScale } from './WebSGEntry';
+import { WebSGDynamicEntry } from './WebSGDynamicEntry';
+import { bindKeyboardInputHistory, type KeyboardHistoryBinding } from './WebSGKeyboardInputHistory';
 
-export class WebSGDynamicKeyboard extends WebSGStandardDialog implements ISGNDynamicMiniKeyboard {
-  @sgField text: string = '';
-  @sgField textEditBox!: ISGNTextEditBox;
-  @sgField domain: string = 'generic';
-  @sgField voiceEntryType = SGDyanmicKeyboardEntryType.AlphaNumeric;
-  @sgField voiceEnabled = true;
-  @sgField maxTextLength = 75;
+// The JS host lets developers click the non-secure strip and type directly.
+// ZIP channels never construct this browser editor or access its history.
+export class WebSGDynamicKeyboard extends WebSGDynamicEntry {
+  _inputElement?: HTMLInputElement;
+  private history?: KeyboardHistoryBinding;
 
-  backgroundColor = '#ffffff';
-  _inputElement: HTMLInputElement | null = null;
-  _keyboardImageElement: HTMLImageElement | null = null;
-  _containerElement: HTMLDivElement | null = null;
-  private keyboardHistory: KeyboardHistoryBinding | null = null;
-
-  private isCreated = false;
-
-  override get _subType(): string {
-    return 'DynamicKeyboard';
+  constructor(kind: 'dynamickeyboard' | 'dynamicminikeyboard' = 'dynamickeyboard') {
+    super(kind);
+    this.textEditBox.editorChanged = () => this.syncEditor();
   }
 
-  override render(): void {
-    if (!this.div) {
-      this.mount();
-      this.textEditBox = CreateObject<ISGNTextEditBox>('roSGNode', 'Group');
+  override render() {
+    super.render();
+    this.syncEditor();
+  }
+
+  private syncEditor() {
+    if (this.textEditBox.secureMode || this.hideTextBox) {
+      this.removeEditor();
+      return;
     }
-    if (this.div) {
-      if (!this.isCreated) {
-        this.createKeyboard();
-        this.isCreated = true;
-      } else {
-        this._inputElement!.value = this.textEditBox.secureMode ? '*'.repeat(this.text.length) : this.text;
-        this.keyboardHistory?.refresh({ secure: this.textEditBox.secureMode });
-      }
+    if (!this.div) return;
+    if (!this._inputElement) {
+      const input = document.createElement('input');
+      this._inputElement = input;
+      input.className = 'hs-entry-manual';
+      input.setAttribute('aria-label', 'Type with computer keyboard');
+      input.addEventListener('input', () => {
+        this.text = input.value;
+        this.textEditBox.cursorPosition = input.selectionStart ?? input.value.length;
+      });
+      input.addEventListener('keydown', event => {
+        event.stopPropagation();
+        if (
+          event.key === 'ArrowUp' ||
+          event.key === 'ArrowDown' ||
+          (event.key === 'ArrowLeft' && input.selectionStart === 0) ||
+          (event.key === 'ArrowRight' && input.selectionEnd === input.value.length)
+        )
+          input.blur();
+      });
+      this.div.append(input);
+      this.history = bindKeyboardInputHistory(input, this.div);
     }
+    const input = this._inputElement;
+    if (input.value !== this.text) input.value = this.text;
+    input.maxLength = Math.max(0, this.maxTextLength ?? 75);
+    input.style.height = this.toCssPx(48 * entryScale()) + 'px';
+    input.style.fontSize = this.toCssPx(23 * entryScale()) + 'px';
   }
 
-  override setFocus(on: boolean): boolean {
-    super.setFocus(on);
-    //set focus on the keyboard
-    if (on) {
-      this._inputElement!.focus();
-    } else {
-      this._inputElement!.blur();
-    }
-    return true;
+  private removeEditor() {
+    this.history?.dispose();
+    this.history = undefined;
+    this._inputElement?.remove();
+    this._inputElement = undefined;
   }
 
-  private createKeyboard(): void {
-    const style = this._style;
-    const d = this.getDpiScale();
-    this.setScaleRotateCenter();
-    this.setPosition();
-    const div = this.div!;
-    style.width = 'auto';
-    style.height = 'auto';
-
-    style.display = this.visible ? 'inline-block' : 'none';
-    style.opacity = this.opacity.toString();
-    style.visibility = this.visible ? 'visible' : 'hidden';
-
-    // Clear existing content
-    div.innerHTML = '';
-
-    // Create and append container div
-    const containerDiv = document.createElement('div');
-    containerDiv.style.width = this.width ? `${this._width * d}px` : 'auto';
-    containerDiv.style.height = this.height ? `${this._height * d}px` : 'auto';
-    containerDiv.style.backgroundColor = this.backgroundColor;
-    this._containerElement = containerDiv;
-    div.appendChild(containerDiv);
-
-    // Create and append input div
-    const inputDiv = document.createElement('div');
-    const inputElement = document.createElement('input');
-    inputElement.value = this.text;
-    inputElement.style.fontSize = `${24 * d}px`;
-    inputElement.style.width = `${1395 * d}px`;
-    inputElement.style.height = `${100 * d}px`;
-    inputElement.style.boxSizing = 'border-box';
-    inputDiv.appendChild(inputElement);
-    containerDiv.appendChild(inputDiv);
-    inputElement.oninput = () => {
-      this.text = inputElement.value;
-    };
-    this.keyboardHistory = bindKeyboardInputHistory(inputElement, inputDiv, { secure: this.textEditBox.secureMode });
-    inputElement.onkeydown = (e) => {
-      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-        e.stopPropagation();
-        this._inputElement!.blur();
-      } else if (e.key === 'ArrowLeft' && inputElement.selectionStart === 0) {
-        e.stopPropagation();
-        this._inputElement!.blur();
-      } else if (e.key === 'ArrowRight' && inputElement.selectionStart === inputElement.value.length) {
-        e.stopPropagation();
-        this._inputElement!.blur();
-      }
-    };
-    this._inputElement = inputElement;
-
-    // Create and append keyboard image
-    const keyboardImage = document.createElement('img');
-    keyboardImage.src = 'assets/controls/FHDKeyboard.png'; // Updated image path
-    keyboardImage.style.width = `${1395 * d}px`;
-    keyboardImage.style.height = `${363 * d}px`;
-    keyboardImage.style.marginTop = `${100 * d}px`;
-    containerDiv.appendChild(keyboardImage);
-    this._keyboardImageElement = keyboardImage;
+  override unmount() {
+    this.removeEditor();
+    super.unmount();
   }
-
-  override setPosition(): void { }
 }

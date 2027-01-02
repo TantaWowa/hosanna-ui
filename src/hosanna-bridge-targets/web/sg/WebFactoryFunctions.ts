@@ -7,6 +7,7 @@ import { WebRoDeviceCrypto } from '../brs/WebRoDeviceCrypto';
 import { PlatformRoDeviceInfo } from '@hs-platform/PlatformRoDeviceInfo';
 import { WebRoFont } from '../brs/WebRoFont';
 import { WebRoFontRegistry } from '../brs/WebRoFontRegistry';
+import { WebRoInput } from '../brs/WebRoInput';
 import { WebRoInputEvent } from '../brs/WebRoInputEvent';
 import { WebRoMessagePort } from '../brs/WebRoMessagePort';
 import { WebRoRegex } from '../brs/WebRoRegex';
@@ -80,11 +81,8 @@ const native = nativeNodeRegistry({
   WebSGAudio,
   WebSGSoundEffect,
   WebSGChannelStore,
-  WebSGDynamicKeyboard,
-  WebSGDynamicMiniKeyboard,
   WebSGStandardKeyboardDialog: WebSGStandardKeyboardDialog.bind(undefined, true),
   WebSGTextEditBox,
-  WebSGVoiceTextEditBox,
 });
 
 export const createWebSgNode = native.create;
@@ -96,6 +94,10 @@ export const SGFactoryFunctions: Record<string, WebSgNodeConstructor> = Object.a
   native.constructors,
   {
     '': WebSGNode,
+    // Augment the shared controls with the JS host's manual editing affordances.
+    dynamickeyboard: WebSGDynamicKeyboard,
+    dynamicminikeyboard: WebSGDynamicMiniKeyboard,
+    voicetexteditbox: WebSGVoiceTextEditBox,
     dynamicminipinpad: WebSGDynamicPinPad,
     hs_shape: HsShape,
     asyncmanagertask: WebAsyncManagerTask,
@@ -131,7 +133,7 @@ export const RoFactoryFunctions: Record<string, RoObjectConstructor> = {
   rofilesystem: WebRoFileSystem,
   rofont: WebRoFont,
   rofontregistry: WebRoFontRegistry,
-  // 'roinput': WebRoInput,
+  roinput: WebRoInput,
   roinputevent: WebRoInputEvent,
   romessageport: WebRoMessagePort,
   rolist: WebRoList,

@@ -818,6 +818,28 @@ of the LocalFunction probe. With brs-engine 2.7.4 and brs-scenegraph
 where the device returned 4. These checks cover the supported built-ins.
 They do not establish availability of every optional Roku library.
 
+Keep `Run` separate from `Len`. On the same Ultra, a timer resolved
+`"RUn"` to the scene's `sub ruN()`. It started a Task whose
+`functionName = "rUN"` selected the worker's `function Run()`. Hosanna
+matched the five trace markers, including both receivers and the return
+to the scene. The pinned brs-engine rejected both declarations. In
+`test/brs-preview/tasks.mjs`, Edge stops on the original XML and imported
+`.brs` statements and checks `m.top.id` in both frames.
+
+| BrightScript input | Ultra and preview result |
+| --- | --- |
+| `Run()` with a declared `sub run()` | Runtime error 241 for the built-in's missing argument |
+| `Run(invalid)` | Runtime error 24 for a type mismatch |
+| `Run("pkg:/missing.brs")` | `invalid` |
+| `alias = run`, `(run)()`, `run?()`, `run = 12` or `Run "pkg:/missing.brs"` | Compile error |
+| Parameter named `run` | Declaration accepted, reading it as a value rejected |
+| `record.run()` | Calls the record's method with the record as its receiver |
+
+The preview reports that dynamic script loading is unsupported. The
+missing-file check does not verify execution of an existing script.
+Keep exception numbers separate from compile diagnostics. The preview
+preserves the original source location but diagnostic wording can differ.
+
 For a Watch check, pause in the original script after the test setup.
 Use the same selected frame for the expression, `Type(value)` and
 `Type(value, 3)`. Keep the error outcome separate from a returned
@@ -1475,6 +1497,47 @@ node "$suite/replay.mjs" \
   --references "$accepted" \
   setfocus-return-probe
 ```
+
+### Check dynamic input
+
+Prepare the two hosts as in `test/brs-preview/conformance/ownership.md`.
+Run these checks from the repository root.
+
+```bash
+npx vitest run src/hosanna-bridge-targets/web/sg/WebSGDynamicEntry.test.ts
+node test/brs-preview/run.mjs
+node test/brs-preview/conformance/dynamic-entry.mjs
+node test/brs-preview/conformance/ownership.mjs
+```
+
+The paired Edge check compares every settled grid pixel at launch, after
+reaching the two-character limit and after Backspace. It also compares the
+seven text and selection callbacks. The independent caret blink lies
+outside the grid. The XML test covers a custom `keySelected` handler,
+disabled keys, focus return, the mini keyboard, both pads and local text.
+
+For [the measured comparison](./scenegraph-coverage.md#dynamic-keyboards-and-local-text-entry),
+use the original probe folders in the
+[pinned checkout](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes).
+Keep the ZIPs and evidence outside Git. Check the same SHA-256 and key
+sequence on the leased Roku and both Edge sessions. Use Device Deck on
+`ms` and release in `finally`. Keep voice disabled, avoid account services
+and exclude system phone prompts from shared evidence.
+
+| Original directory | Measured ZIP SHA-256 prefix | Input and comparison |
+| --- | --- | --- |
+| `custom-kdf-width-probe` | `ed902467d4a3` | At FHD save the first frame, then Right, Down and OK. Inspect both 447 px boards. |
+| `dynamic-keyboard-modes-probe` | `ee90992594ea` | Alternate Play and OK for 32 pairs. Stop after Shift at step 31, before the digit action. Keep trailing spaces in text events. |
+| `keyselected-return-probe` | `6377515b8a40` | Send Play and OK 13 times, then Play once. Check handler, text and call results through the final marker. |
+| `texteditbox-vertical-anchor-probe` | `27cce768002b` | Compare the four reported rectangles. Separate device identification from geometry. |
+
+For the full keyboard HD editing trace set the maximum length to two.
+Press Up, Left, Right, Right, Down, OK three times, Left, Down, OK and
+Play twice. The fixture uses Play to toggle `hideTextBox`. Check that
+keys still work after focus returns. Compare the largest connected bright
+area in the key rows, using four-neighbor pixels whose red, green and blue
+channels each exceed 180. Use the original unscaled images. This measures
+the highlight only. Inspect the rest of the control separately.
 
 ### Check legacy dialogs
 

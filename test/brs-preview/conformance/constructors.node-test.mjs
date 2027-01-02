@@ -82,10 +82,11 @@ test('replay all 72 HD constructors in both Edge previews', { skip: !modules, ti
   }
 
   // Protect what worked on e3d0842 without treating its gaps as requirements.
-  const baseOnly = new Set(
-    `DynamicCustomKeyboard DynamicKeyboard DynamicMiniKeyboard DynamicPinPad
-    MonospaceLabel ParentalControlPinPad TimeGrid VoiceTextEditBox`.split(/\s+/)
-  );
+  const inputs = new Set([
+    'DynamicCustomKeyboard', 'DynamicKeyboard', 'DynamicKeyGrid', 'DynamicMiniKeyboard',
+    'DynamicPinPad', 'ParentalControlPinPad', 'VoiceTextEditBox',
+  ]);
+  const baseOnly = new Set(['MonospaceLabel', 'TimeGrid']);
   const counts = { hosanna: {}, engine: {} };
   for (const [name, previous, id, device] of inventory) {
     const hosanna = compare(name, device, runs[id].hosanna);
@@ -99,7 +100,7 @@ test('replay all 72 HD constructors in both Edge previews', { skip: !modules, ti
     if (/^(Standard|StdDlg)/.test(name) && !['StdDlgGraphicItem', 'StdDlgItemGroup'].includes(name)) {
       assert.equal(hosanna, 'Match', name);
     }
-    if (previous === 'Partial' || name === 'ZoomRowList' || name === 'ComponentLibrary') {
+    if (previous === 'Partial' || inputs.has(name) || name === 'ZoomRowList' || name === 'ComponentLibrary') {
       assert.equal(hosanna, 'Match', name);
     }
   }

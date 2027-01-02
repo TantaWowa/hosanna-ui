@@ -72,6 +72,27 @@ Use Space for Play and Enter for Select. The [four-stack regression](../brs-prev
 
 For a breakpoint, follow the [staged debug recipe](../../website/docs/solid-standalone.md#pause-in-your-tsx). The builder copies local `.ts.map` files beside the package identities referenced by the HSC map. The replay verifies an actual pause at `dynamic-node.tsx` line 33, column 13, inspects the live key and focus, and resumes to variant B. It calls the anchor's generated `hsDisposeAnchor` twice and mounts a new instance in the same session. A write to the old key handler must leave the callback silent. The next live key must fire on the new instance. The test also removes only the TSX sidecars in a separate temporary copy and verifies generated TypeScript fallback. The original ZIPs and external sources stay untouched.
 
+### Replay an existing Scene and standalone FlexGrid
+
+Keep the same SDK revision and build outside the checkout. Use the two ZIP stems to select these checks.
+
+```sh
+export SOLID_OUTPUT="$(mktemp -d)"
+node test/solid-catalog/build.mjs ../rsg-sdk anchor-node flex-grid/helloworld
+node test/solid-catalog/preview.mjs ../rsg-sdk anchor-node flex-grid-helloworld
+```
+
+The replay checks the required `@roku-sdk/rsg-ts:defineAnchorNode` and `@roku-sdk/flex-grid:defineFlexGrid` adapters, compares each unpacked ZIP with its staged files and verifies local TSX sources. In the staged anchor it pauses at `view-one.tsx` line 55, column 25, inspects the latest input and button focus, then resumes to count 1. For manual steps see [Send input to a running Scene](../../website/docs/solid-standalone.md#send-input-to-a-running-scene).
+
+The Ultra 4850X reference used OS 16.0.4 at 1920×1080 and SDK v2.20.0 revision `a2e44aae8b2b214572fd700a053f9537a293df68`. Launch with `sample=Launch`. In the table, `input(id)` means a subsequent `/input?contentId=id`. Compare the same ZIP on each target and keep captures and packages out of Git.
+
+| Example and measured ZIP SHA-256 | Inputs | Settled result |
+| --- | --- | --- |
+| `anchor-node` · `407567dc387b941f7487a7a390a2340349e995f1c185bdb6938f620ddb15594b` | Select, input(sendDataButton), Select twice, input(exampleButtonGroup), Select, Down, Select, input(sendDataButton), Select | The first counter goes from 0 to 2. Removing that view and mounting the second gives a new counter that goes from 0 to 1. |
+| `flex-grid-helloworld` · `f6531336c14df566eac541ac90cc59ba010f755153828a7d5aa16f22b885817a` | Right, Down, input(helloWorldApp), Down, Up, Select, Up | The upper-left cell visits (0,0), (0,1), (1,0), (1,0), (2,0), (1,0), (1,0), (0,1). The browser check reads all 30 visible labels at each step. |
+
+The [device event regression](../brs-preview/device-events.mjs) isolates port lifetime and callback order from the examples. On the Ultra, the first and second inputs reached the original and replacement ports respectively. Detaching discarded the third. Rebinding delivered the fourth once. An independent probe saw the Scene observer, Task result and one-shot Timer in that order on three inputs. This establishes callback order only. Button icon, text and inactive background differences remain visible.
+
 ### Try an external Solid project
 
 Use a trusted, local project with one entry at `src/index.ts` or `src/index.tsx` and one Scene declared in XML. After the bootstrap above, run

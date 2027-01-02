@@ -4,6 +4,7 @@ import type { HosannaMemoryPressureLevel, IHosannaMemoryPressureManager } from '
 import type { IInputAdapterManager } from '@hs-src/hosanna-ui/lib/input/input-api';
 import { WEB_APP_READY_EVENT } from '../WebAssetBundleRuntime';
 import { getCurrentWebLaunchParams } from '../web-launch-state';
+import { inputFields } from '../../brs/WebRoInput';
 import {
   SystemEventType,
   type ISystemDeviceInfoEventData,
@@ -301,6 +302,12 @@ export class WebDeviceSimulationBridge {
           data: createMemoryPressureData(trigger.level, snapshot),
         } as ISystemEvent<ISystemDeviceInfoEventData>);
         break;
+      case 'input': {
+        const data = inputFields(trigger, snapshot);
+        if (!data) return;
+        systemEventHost?.onSystemEvent({ type: SystemEventType.RoInputEvent, data });
+        break;
+      }
       case 'deepLink':
         if (!snapshot.capabilities.deepLinks.available) return;
         systemEventHost?.onSystemEvent({

@@ -19,12 +19,12 @@ describe('WebFactoryFunctions', () => {
     expect(js.create('componentlibrary')).toBeUndefined();
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     try {
-      expect(js.create('dynamicpinpad')).toBeUndefined();
+      expect(js.create('dynamickeyboardbase')).toBeUndefined();
       expect(channel.create('unknown')).toBeUndefined();
       expect(channel.create('constructor')).toBeUndefined();
       expect(channel.create('arraygrid')).toBeUndefined();
-      expect(channel.create('dynamicpinpad')).toBeInstanceOf(WebSGGroup);
-      expect(warning).toHaveBeenCalledExactlyOnceWith('Only base SceneGraph behavior is available for DynamicPinPad');
+      expect(channel.create('dynamickeyboardbase')).toBeInstanceOf(WebSGGroup);
+      expect(warning).toHaveBeenCalledExactlyOnceWith('Only base SceneGraph behavior is available for DynamicKeyboardBase');
     } finally {
       warning.mockRestore();
     }
