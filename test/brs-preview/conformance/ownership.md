@@ -37,46 +37,92 @@ control. An entry reports `subtype()` after writing and reading `id`, a
 rejection or a warning. Detached requests run last so they cannot affect the
 focus exercise. No service calls or device access are needed. Keep the
 constructor counts out of parity scores. To review changes, compare the
-table with these declarations, account for spread tables and check for new
-types outside the probe set.
+table with the native catalog and the two sets of host adapters. Check
+for new types outside the probe set.
 
 ```sh
 git grep -nE 'SGFactoryFunctions|registerWebSgNodeFactory|[Ll]ibraryNodeFactory' -- src/hosanna-bridge-targets/web packages/tools/src/generation
-git grep -nE 'const (types|motionTypes|targetTypes|panelTypes|parents|spellings) =|class .* extends|import .*css' -- src/hosanna-bridge-targets/web/preview
+git grep -nE 'nativeNodeRegistry|nativeTypes|class .* extends|import .*css' -- src/hosanna-bridge-targets/web/{sg,preview}
 node --test test/brs-preview/conformance/constructors.node-test.mjs
 node test/brs-preview/run.mjs
 ```
 
 ## Follow the request
 
+Start with `web/sg/VirtualNodeUtils.ts`. Each row describes the canonical
+name, Roku parent, optional implementation and exceptions. An ancestor can
+exist without a constructor. Keep this module free of renderer imports so
+directly constructed nodes can use the same identity rules. In
+`web/sg/WebSGNativeRegistry.ts`, `nativeNodeRegistry` binds shared classes
+and the adapters available in that host. A family such as `WebSGCollection`
+receives the requested lowercase kind. Ordinary constructors take no
+arguments. No node is instantiated when building the registry.
+
 - **JavaScript.** `web/sg/sg-global-functions-web.ts` installs `CreateObject`.
-  The `roSGNode` arm lowercases its key and checks `SGFactoryFunctions` in
-  `WebFactoryFunctions.ts`. Generated wrappers can replace entries via
-  `registerWebSgNodeFactory` (see `node-library-generator.ts`). Next come
-  scoped component-library exports in `WebComponentLibraryRegistry.ts` and
-  archive tasks such as `library:ExtractAssets` in `ComponentLibraryArchive.ts`.
-  The factory constructs without arguments, appends non-Scene nodes when a
-  global scene exists and calls `render()`. Child creation can then reparent
-  the node. Tests and hosts can replace `CreateObject`. Trace the live one.
-- **BrightScript.** `packages/tools/src/preview` resolves scripts, XML,
-  inline code and packaged libraries and emits JavaScript. `web/preview/start.js`
-  and `platform.js` connect `roSGScreen` and `roSGNode` to `scene.js`. Its
-  `node()` resolves a component before choosing a native owner.
-  `scripts.js` builds a fresh script space, combining fields, children,
-  methods and initializers from base to derived. `libraries.js` scopes
-  compiled library exports to their load lifetime. A missing library export
-  can return invalid. The native lookup spreads `targetTypes`, `panelTypes`
-  and `motionTypes`, then checks `baseView` in `nodeTypes.js`. It passes the
-  native base name to the constructor, mounts it and attaches it to the
-  parent or stage. The script handle and its virtual view have separate jobs.
-- **Type identity.** `nodeTypes.js` uses XML declarations, canonical spellings
-  and the shared `VirtualNodeUtils.SGComponentHierarchy` with local parent
-  overrides. For example, ZoomRowList reports ItemScrollerBase, Task reports
-  TaskNode, Scene reports PaletteGroup and Panel reports MaskGroup. A
-  renderer's JavaScript prototype cannot answer these questions alone.
-  InfoPane reports InfoLabel. RenderableNode creates a Group with special
-  alias rules. MonospaceLabel reports `MonoSpaceLabel` in JS and
-  `MonospaceLabel` in BrightScript.
+  Its `roSGNode` branch lowercases the key. `WebFactoryFunctions.ts` copies
+  the resolved constructors into `SGFactoryFunctions` alongside app integrations.
+  A generated wrapper may replace an entry with `registerWebSgNodeFactory`.
+  Unresolved names go to scoped exports in `WebComponentLibraryRegistry.ts`,
+  then archive tasks in `ComponentLibraryArchive.ts`. Overrides keep their
+  own defaults and cannot change ZIP registrations. The host appends
+  non-Scene nodes to the global scene when present and calls `render()`.
+- **BrightScript.** `packages/tools/src/preview` compiles scripts, XML
+  and packaged libraries to JavaScript. `web/preview/platform.js` connects
+  `roSGScreen` and `roSGNode` to `scene.js`. Script requests and XML children
+  both reach `node()`. It resolves the component and script space first,
+  then constructs the native base through the registry. The host mounts
+  the view, attaches children and wires script handles. `scripts.js` owns
+  per-instance fields, methods and initializers. `libraries.js` owns the
+  lifetime of scoped exports. Missing exports and abstract ArrayGrid can
+  return invalid. A warning and a generic Group require an explicit
+  `base` policy. Unknown types still identify the unsupported request.
+- **Identity.** `VirtualSGNode` and `web/preview/nodeTypes.js` use the same
+  name and ancestry helpers. The latter adds live component declarations
+  and rejects stale library handles. InfoPane reports InfoLabel.
+  RenderableNode reports Group without inheriting Group. The native parent
+  of Effect is Node even though its browser class extends Group.
+
+### Registry checks at `839af9b9c9`
+
+Edge 159.0.4402.72 returned 33 successful JS requests of 99, up from 29,
+and the same 68 in BrightScript, including 13 base warnings. All previous
+JS successes still worked. MarkupGrid, MarkupList, PosterGrid and RowList
+now use the shared collection constructor in both hosts. This verifies
+construction and an `id` round trip only. Both hosts report MonospaceLabel
+with that spelling. The separate RenderableNode control now returns Group
+in JS too. The table below preserves the original survey.
+
+On the [unchanged LabelList package and Roku reference](#measured-baseline),
+the JS recreation and ZIP matched each other's decoded RGB at all five
+checkpoints. All three showed a 380×52 focus rectangle at (426, 244).
+Both browsers still differed from Roku on 7.34–8.36% of the foreground,
+above the strict 2% limit. On separate HD and FHD list controls, JS
+matched 24 shared callbacks and BrightScript matched all 25, including
+the first screen-show event. The two browser paths matched all 15
+list crops per resolution. Eight ordinary JS rig frames including a
+setting toggle matched the pre-change build (`6ba7247`) pixel for pixel.
+
+The unchanged ZIP gained one input, `WebSGNativeRegistry.ts`. Its browser
+bundle grew from 787,339 to 788,056 bytes relative to `3373a7f`. The
+paired check guards the import boundary in both directions. Plain
+`hst preview example.js` loaded only `/app.js` with the input script and
+the generated entry. The Node server still loads BrighterScript on this
+path. That pre-existing host dependency is separate from the browser graph.
+
+### Remaining adapters by follow-up
+
+Use the implementation names below to locate the split. A shared class
+can still have different host behavior.
+
+| Follow-up | Adapter or behavior to check |
+| --- | --- |
+| [X3 text](https://app.clickup.com/t/1247bx0p8hj) | Font, Label, MonospaceLabel, SimpleLabel, MultiStyleLabel, ScrollingLabel, WebSGScrollableText and InfoPane/InfoLabel. Keep package lookup at the host. |
+| [X4 collections](https://app.clickup.com/t/1247bx0p8hp) | Collection cell creation, ZoomRowList, TimeGrid, TargetSet/Group/List, Panel, ListPanel, GridPanel, PanelSet, Overhang and OverhangPanelSetScene. |
+| [X5 input](https://app.clickup.com/t/1247bx0p8hr) | Choice lists, buttons, entry, text edits, keyboards, dialogs and base-only controls. Recheck the failing JS DynamicMiniPinPad registration separately from DynamicPinPad. |
+| [X6 drawing](https://app.clickup.com/t/1247bx0p8ht) | Scene versus stage, bounds, poster and mask assets, WebSGBusySpinner, JS Effect and AnimatedImage. |
+| [X7 state](https://app.clickup.com/t/1247bx0p8hu) | Field defaults, children, focus and observer ordering. |
+| [X8 lifecycle](https://app.clickup.com/t/1247bx0p8hv) | Motion and Timer, ComponentLibrary and Task lifetime. Audio, Video, SoundEffect and ChannelStore still use JS service adapters. |
+| [X9 integration](https://app.clickup.com/t/1247bx0p8hy) | Check both graphs again, including the HST server's eager `PreviewCompiler.bind([])` on the JS path. Keep app integrations outside native channels. |
 
 ## Registration inventory at `dfba1b4`
 
@@ -149,7 +195,7 @@ in `web/sg` or its browser helpers.
 
 | Behavior | Shared destination | Work still in `web/preview` |
 | --- | --- | --- |
-| Construction | One native lookup with common names, type parents and explicit fallback policy | Eliminate the parallel native table in `scene.js`. Leave XML inheritance, script names, scoped overrides and library resolution at the caller. |
+| Construction | `VirtualNodeUtils` and `WebSGNativeRegistry` | Keep XML inheritance, script names, scoped adapters and library resolution at the caller. |
 | Typography | `fontMetrics.ts`, `textLayout.ts`, `WebSGMeasuredLabel.ts` and the virtual label classes | `PreviewLabel` and `PreviewMonoLabel` have moved out. `labels.ts` still repaints `PreviewScrollingLabel` over WebSGScrollingLabel and builds `PreviewSimpleLabel` and `PreviewInfoPane` over WebSGGroup. `styledLabels.ts` wraps WebSGMultiStyleLabel as `PreviewMultiStyleLabel`. Move these paints, line breaks and `scene.js` defaults together. Supply package fonts through a resolver. |
 | Collections and guides | `WebSGCollection`, `WebSGGridLayout`, `WebSGGridMotion`, `WebSGZoomRowList`, `WebSGZoomRow`, `WebSGTargetGroup` and `WebSGPanel` | `collection.js`, `zoomRows.js`, `targets.js` and `panels.js` mix content, layout and focus with component creation. Move native row/cell behavior, including `timeGrid.ts`'s `WebSGTimeGrid` over WebSGGroup. Inject item creation and bind XML fields at the boundary. |
 | Choices, dialogs and input | Native virtual buttons, lists, dialogs and keyboards with scene-owned input lifetime | `choices.ts` adds `WebSGButton` and `WebSGButtonGroup` over WebSGGroup and `WebSGChoiceList` over WebSGLabelList. `dialog.ts` builds `WebPreviewDialog` over WebSGStandardDialog. `entry.ts` builds `WebPreviewTextEditBox` and `WebSGEntry` over WebSGGroup. Move `entryLayout.ts` key maps and selection, cursor and modal logic with the nodes. |
