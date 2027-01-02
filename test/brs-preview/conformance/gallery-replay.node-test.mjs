@@ -7,10 +7,10 @@ import test from 'node:test';
 import { unzipSync, zipSync } from 'fflate';
 import sharp from 'sharp';
 import { assertOriginalCapture } from './gallery.mjs';
-import { classify, journey, recordLine } from './gallery-capture.mjs';
+import { classify, digest, journey, recordLine } from './gallery-capture.mjs';
 import { makeControl } from './gallery-controls.mjs';
 import { encodeVideo, sampleSwaps } from './gallery-video.mjs';
-import { capture, cases, readCapture, report } from './gallery-replay.mjs';
+import { capture, cases, directory, readCapture, replayEdge, report } from './gallery-replay.mjs';
 
 function folder(t) {
   const path = mkdtempSync(join(tmpdir(), 'sg-capture-'));
@@ -172,10 +172,135 @@ test('rejects a clock with no usable swap, a full period of skew, or a broken ta
   }
 });
 
-test('identifies a broken raw swap before an interrupted capture is removed', () => {
+test('identifies the exact swap in a broken raw clock', () => {
   const clock = sampleSwaps(1000, 'initial');
   for (const timestamp of [1008, 1107, 1105]) clock.onFrame({ timestamp, data: 'frame' });
   assert.throws(() => clock.frames(100), /swap clock at index 2 .*105 ms.*previous 107 ms.*stop 100 ms/);
+});
+
+test('quarantines both observed Edge inversions without reordering or sampling across them', async t => {
+  const jpeg = await sharp({ create: { width: 16, height: 9, channels: 3, background: 'blue' } })
+    .jpeg()
+    .toBuffer();
+  // 6bc59f4: the original stayed within one 40 ms slot. The control crossed a boundary.
+  for (const [index, previous, current, stop] of [
+    [495, 9390.7880859375, 9374.121826171875, 11602.93825], // AnimationParallelExample original
+    [362, 7206.52587890625, 7189.85888671875, 11611.323750000003], // AnimationFloatExample control
+  ]) {
+    const out = folder(t);
+    const run = { viewport: '16x9' };
+    const clock = sampleSwaps(0, jpeg);
+    const timestamps = [...Array.from({ length: index - 1 }, (_, i) => i * 16), previous, current, stop + 1];
+    for (const timestamp of timestamps) clock.onFrame({ timestamp, data: jpeg });
+    assert.throws(() => clock.frames(stop), new RegExp('swap clock at index ' + index + ' '));
+    await encodeVideo(clock, stop, out, run);
+    assert.deepEqual(readdirSync(out), ['motion-clock.json']);
+    const bytes = readFileSync(join(out, run.motionFailure.file));
+    assert.equal(digest(bytes), run.motionFailure.sha);
+    assert.equal(
+      run.motionFailure.reason,
+      `Invalid Edge swap clock at index ${index} (${current} ms, previous ${previous} ms, stop ${stop} ms)`
+    );
+    const trace = JSON.parse(bytes);
+    assert.deepEqual(trace.swapsMs, timestamps);
+    assert.equal(trace.durationMs, stop);
+    assert.equal(trace.receivedMs.length, timestamps.length);
+    assert.ok(trace.receivedMs.every((time, i, times) => time >= (times[i - 1] ?? 0)));
+    assert.equal(run.video, undefined);
+    assert.equal(run.frameClock, undefined);
+    assert.deepEqual(clock.selectedSwapIndices, []);
+  }
+});
+
+test('finishes independent Edge pairs before failing the batch, but stops at a fatal error or cancellation', async () => {
+  const selected = cases(['AnimationColorExample', 'AnimationParallelExample']);
+  const calls = [];
+  const take = async (item, target) => {
+    const run = { ...item, target };
+    calls.push(directory(run));
+    if (item === selected[0] && target === 'engine') run.motionFailure = { reason: 'Invalid Edge swap clock' };
+    return run;
+  };
+  await assert.rejects(replayEdge(selected, take), /AnimationColorExample-hd-original-engine.*Invalid Edge swap clock/);
+  assert.deepEqual(calls, [
+    'AnimationColorExample-hd-original-hosanna',
+    'AnimationColorExample-hd-original-engine',
+    'AnimationParallelExample-hd-original-hosanna',
+    'AnimationParallelExample-hd-original-engine',
+  ]);
+  for (const fatal of [new Error('Unexpected Edge frame'), new DOMException('Cancelled', 'AbortError')]) {
+    const completed = [];
+    await assert.rejects(
+      replayEdge(selected, async (item, target) => {
+        if (target === 'hosanna') throw fatal;
+        await new Promise(resolve => setImmediate(resolve));
+        completed.push(item.id);
+        return take(item, target);
+      }),
+      error => error === fatal
+    );
+    assert.deepEqual(completed, ['AnimationColorExample']);
+  }
+});
+
+test('retains valid stills and rejects invalid motion in the replay and score CLIs', async t => {
+  const root = folder(t);
+  const item = { ...cases(['AnimationParallelExample'])[0], target: 'hosanna' };
+  const out = join(root, directory(item));
+  mkdirSync(out);
+  const run = {
+    ...item,
+    head: 'a'.repeat(40),
+    firstCheckpointMs: 4950,
+    launch: {},
+    viewport: '1280x720',
+    commands: [],
+    frames: [{ file: 'frame-0.png', index: 0, skewMs: 0 }],
+    requests: { hits: [], missing: 0 },
+    events: [{ ms: 100, line: 'Inside Init' }],
+    gaps: [],
+    errors: [],
+  };
+  const still = sharp({ create: { width: 1280, height: 720, channels: 3, background: 'black' } }).composite([
+    { input: { create: { width: 450, height: 180, channels: 3, background: 'red' } } },
+  ]);
+  await still.png().toFile(join(out, 'frame-0.png'));
+  const jpeg = await still.jpeg().toBuffer();
+  const clock = sampleSwaps(0, jpeg);
+  for (const timestamp of [42, 39]) clock.onFrame({ timestamp, data: jpeg });
+  await encodeVideo(clock, 100, out, run);
+  run.status = await classify(run, out);
+  assert.equal(run.status, 'partial');
+  writeFileSync(join(out, 'run.json'), JSON.stringify(run));
+  assert.deepEqual(readCapture(root, item).frames, run.frames);
+  assert.equal(run.frames[0].blank, false);
+  assert.deepEqual(readCapture(root, item).events, run.events);
+  const cli = (script, ...args) => {
+    const result = spawnSync(process.execPath, [join(import.meta.dirname, script), '--out', root, ...args], {
+      encoding: 'utf8',
+      maxBuffer: 4_000_000,
+    });
+    assert.equal(result.status, 1, result.stderr);
+    return JSON.parse(result.stdout);
+  };
+  const index = cli('gallery-replay.mjs', '--source', 'report');
+  const result = index.rows.find(r => r.id === item.id).original[0].results.hosanna;
+  assert.equal(result.frames, 1);
+  assert.equal(result.motionFailure.sha, run.motionFailure.sha);
+  assert.deepEqual(index.rejected, [directory(item)]);
+  const scores = cli('gallery-score.mjs', '--head', run.head);
+  assert.deepEqual(scores.rejected, [directory(item)]);
+  const score = scores.rows.find(r => r.id === item.id).cases[0].results.hosanna;
+  assert.equal(score.checks.motion.status, 'unmeasured');
+  assert.equal(score.checks.motion.detail, run.motionFailure.reason);
+  assert.equal(score.checks.timing.detail, run.motionFailure.reason);
+  assert.equal(score.combined, 'unmeasured');
+  assert.equal(score.binding, undefined);
+  writeFileSync(join(out, 'run.json'), JSON.stringify({ ...run, status: 'captured' }));
+  assert.throws(() => readCapture(root, item), /Invalid motion/);
+  writeFileSync(join(out, 'run.json'), JSON.stringify(run));
+  writeFileSync(join(out, run.motionFailure.file), 'changed');
+  assert.throws(() => readCapture(root, item), /digest/);
 });
 
 test('rejects missing frame data even when a newer swap occupies the same slot', () => {
@@ -221,6 +346,7 @@ test('rejects a cropped pre-roll or swap even if its reported viewport is HD and
     [full, [swap(1, cropped), swap(20, full)], /1272x636.*swap 0/],
     [full, [swap(1, full), swap(121, short)], /1280x640.*swap 1/],
     [full, [swap(1, Buffer.from('broken')), swap(20, full)], /unreadable.*swap 0/],
+    [full, [swap(42, full), swap(39, cropped)], /1272x636.*swap 1/],
   ]) {
     const clock = sampleSwaps(0, initial, viewport);
     swaps.forEach(clock.onFrame);
@@ -262,6 +388,8 @@ test('preserves a dark flat field through the Edge JPEG to WebM round trip', asy
   clock.frames(130); // Resampling cannot change the saved recording trace.
   assert.equal(run.frameClock.colorRange, 'tv');
   assert.equal(run.frameClock.durationMs, 119.25);
+  assert.equal(run.frameClock.receivedMs.length, 2);
+  assert.ok(run.frameClock.receivedMs[1] >= run.frameClock.receivedMs[0]);
   assert.deepEqual(run.frameClock.swapsMs, [16, 122.5]);
   assert.deepEqual(run.frameClock.selectedSwapIndices, [-1, 0, 0]);
   assert.equal(run.frameClock.excludedAtOrAfterStop, 1);
