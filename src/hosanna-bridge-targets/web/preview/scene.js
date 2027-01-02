@@ -220,7 +220,7 @@ export function sceneGraph(
   let global;
   const nodes = new WeakMap();
   const focus = focusChain();
-  let activeCall, background, modal;
+  let activeCall, background, modal, pendingListFocus;
   const clock = motionClock();
   const lifetime = observerLifetime();
   const tasks = taskRunner(lifetime);
@@ -371,6 +371,7 @@ export function sceneGraph(
         }),
       ...rectMethods(state, nodes),
       setfocus(on) {
+        pendingListFocus?.();
         if (!on) return focus.set(state, false);
         const initial = state.initialFocus;
         state.initialFocus = undefined;
@@ -930,12 +931,17 @@ export function sceneGraph(
         stage.style.opacity = '1';
         const current = focus.current;
         if (current?.panelControl) current.top.setfocus(true);
-        // Roku restates the focused list item after show() returns, even for
-        // an observer attached just after the initial setFocus() in init().
-        else if (current?.base === 'labellist') {
-          queueMicrotask(() => {
-            if (!lifetime.closed && focus.current === current) current.top.setfocus(true);
-          });
+        // Roku delivers this item after show() returns. A synchronous
+        // setFocus flushes it first. Dispatch the event without refocusing.
+        else if (current?.base === 'labellist' && current.top.content?.getchildcount()) {
+          const index = current.top.itemfocused;
+          const publish = () => {
+            if (pendingListFocus !== publish) return;
+            pendingListFocus = undefined;
+            if (!lifetime.closed && !current.disposed) current.observers.notifyChange('itemfocused', index);
+          };
+          pendingListFocus = publish;
+          queueMicrotask(publish);
         }
         window.addEventListener('blur', releaseKeys);
         window.addEventListener('keydown', key, true);
