@@ -155,6 +155,27 @@ describe('WebRoDeviceInfo', () => {
       });
     });
 
+    it('separates the emulated output from both the design surface and the host screen', () => {
+      deviceInfo.dispose();
+      const state = new WebDeviceEmulationState('roku-tv', 'rokufhd');
+      deviceInfo = new WebRoDeviceInfo(state);
+      expect(deviceInfo.GetDisplayMode()).toBe('720p');
+      expect(deviceInfo.GetVideoMode()).toBe('1080p');
+      expect(deviceInfo.GetDisplaySize()).toEqual({ width: 1920, height: 1080 });
+      expect(deviceInfo.GetUIResolution()).toEqual({ width: 1920, height: 1080, name: 'FHD' });
+      expect(deviceInfo.GetSupportedGraphicsResolutions()).toEqual([
+        { width: 720, height: 480, name: 'SD', ui: false, preferred: false },
+        { width: 1280, height: 720, name: 'HD', ui: false, preferred: false },
+        { width: 1920, height: 1080, name: 'FHD', ui: true, preferred: true },
+      ]);
+      state.applyProfile('roku-tv', 'rokuhd');
+      expect(deviceInfo.GetUIResolution().name).toBe('HD');
+      expect(deviceInfo.GetVideoMode()).toBe('720p');
+      expect(deviceInfo.GetSupportedGraphicsResolutions().filter((mode: { ui: boolean }) => mode.ui)).toEqual([
+        { width: 1280, height: 720, name: 'HD', ui: true, preferred: true },
+      ]);
+    });
+
     it('ties supported graphics resolutions to Hosanna design resolutions', () => {
       expect(deviceInfo.GetSupportedGraphicsResolutions()).toEqual([
         { width: 1280, height: 720, name: 'HD', ui: true, preferred: true },
@@ -164,6 +185,22 @@ describe('WebRoDeviceInfo', () => {
   });
 
   describe('codec and drm', () => {
+    it('keeps offline capability fixtures separate from user overrides and host playback', () => {
+      deviceInfo.dispose();
+      const state = new WebDeviceEmulationState('roku-tv', 'rokufhd');
+      deviceInfo = new WebRoDeviceInfo(state, {});
+      expect(deviceInfo.CanDecodeVideo({ Codec: 'hevc', Profile: 'main', Level: '5.1' })).toEqual({ result: true });
+      expect(deviceInfo.CanDecodeVideo({ codec: 'vp9', profile: 'profile 0' })).toEqual({ result: true });
+      expect(deviceInfo.CanDecodeVideo({ codec: 'vp9', profile: 'invalid' })).toEqual({ result: false });
+      expect(deviceInfo.GetDrmInfoEx()).toEqual({ widevine: {} });
+      const overridden = new WebRoDeviceInfo(state, { CanDecodeVideo: false, GetDrmInfoEx: {} });
+      expect(overridden.CanDecodeVideo({ codec: 'hevc' })).toBe(false);
+      expect(overridden.GetDrmInfoEx()).toEqual({});
+      overridden.dispose();
+      expect(deviceInfo.CanDecodeVideo({ codec: 'hevc' }).result).toBe(true);
+      expect(canPlayType).not.toHaveBeenCalled();
+    });
+
     it('uses HTMLMediaElement.canPlayType for decode checks', () => {
       expect(deviceInfo.CanDecodeAudio({ Codec: 'aac' })).toMatchObject({
         result: true,
