@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { strToU8, zipSync } from 'fflate';
 import { SourceMapConsumer, SourceMapGenerator } from 'source-map';
+import { compileWatch } from '../../packages/tools/dist/preview/compiler.js';
 import { callbackChannel, scene, shared, task } from './callback-channel.mjs';
 
 // DevTools consumes the source map. A raw CDP client has to translate the
@@ -93,6 +94,44 @@ export async function debug(page, verify) {
 
 export async function checkBreakpoints(check) {
   const checkDebug = (name, input, verify) => check(name, input, verify, false, undefined, true);
+  const fields = zipSync({
+    'source/main.brs': strToU8(`sub Main()
+      screen = CreateObject("roSGScreen")
+      scene = screen.createScene("Bindings")
+      screen.show()
+    end sub`),
+    'components/Bindings.xml': strToU8(`<component name="Bindings" extends="Scene">
+      <interface><field id="keys" type="stringarray"/></interface>
+      <script uri="Bindings.brs"/>
+    </component>`),
+    'components/Bindings.brs': strToU8(`sub init()
+  m.top.keys = ["OK", "down"]
+  m.top.addField("CoUnt", "integer", false)
+  m.top.count = 7
+  print m.top.keys[0]
+end sub`),
+  });
+  await checkDebug('Bindings.zip', fields, async page => {
+    await debug(page, async (send, bind, paused) => {
+      const source = 'pkg:/components/Bindings.brs';
+      const id = await bind(source, 5);
+      // Inspect one live stop through DevTools, the original BrightScript
+      // Watch compiler and the scope rows used by the VS Code extension.
+      const state = `(() => {
+        const top = JSON.parse(_hstFrame.call(this,{path:[2,0]}))
+        return [m.top.keys[0], m.top.count, m.top.getField("count"),
+          ${compileWatch('m.top.keys[1]')}, ${compileWatch('m.top.count')},
+          ${compileWatch('m.top.count() > m.top.count')},
+          top.find(field => field.name === 'keys').value,
+          top.find(field => field.name === 'CoUnt').value]
+      })()`;
+      const hit = await paused(() => page.reload({ waitUntil: 'commit' }), source, 5, 'init', state,
+        ['OK', 7, 7, '@roString:down', '@roInt:7', '@Boolean:true', 'roArray(2)', '7']);
+      assert.deepEqual(hit.hits, [id]);
+      await send('resume');
+      await hit.done;
+    });
+  });
   const references = zipSync({
     'source/main.brs': strToU8(`sub Main()
       screen = CreateObject("roSGScreen")

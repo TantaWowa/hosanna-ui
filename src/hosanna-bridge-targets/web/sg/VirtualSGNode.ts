@@ -9,6 +9,7 @@ import {
   VirtualNodeFieldObserverManager,
 } from './VirtualNodeFieldObserverManager';
 import { SGAssociativeField, type FieldTransfer } from './SGAssociativeField';
+import { fieldStorage, fieldTarget } from './SGFieldStorage';
 import { optionalNode, SGNodeUpdate } from './SGNodeUpdate';
 import { isSGSubtype, nativeParent, nativeSubtype } from './VirtualNodeUtils';
 
@@ -188,7 +189,7 @@ export class VirtualSGNode implements IObservableWebSGNode, ISGNNode {
     if (!this.customFields.hasOwnProperty(key)) {
       this.addField(key, typeof value, true);
     }
-    this[key] = value;
+    this.setField(key, value);
   }
 
   /**
@@ -205,10 +206,7 @@ export class VirtualSGNode implements IObservableWebSGNode, ISGNNode {
    * Clears all fields from the node.
    */
   Clear() {
-    for (const key of Object.keys(this.customFields)) {
-      delete this[key as keyof this];
-      delete this.customFields[key];
-    }
+    for (const key of Object.keys(this.customFields)) this.removeField(key);
   }
 
   /**
@@ -226,9 +224,7 @@ export class VirtualSGNode implements IObservableWebSGNode, ISGNNode {
    */
   Delete(key: string): boolean {
     if (this.customFields.hasOwnProperty(key)) {
-      delete this.customFields[key];
-      delete this[key];
-      return true;
+      return this.removeField(key);
     }
     return false;
   }
@@ -574,12 +570,7 @@ export class VirtualSGNode implements IObservableWebSGNode, ISGNNode {
             if (owner !== child) this.appendChild(child);
           }
         } else if (name !== 'subtype') {
-          const descriptor = this.getPropertyDescriptor(key);
-          if (descriptor) {
-            this[key] = fields[key];
-          } else if (this.customFields.hasOwnProperty(key)) {
-            this.customFields[key] = fields[key];
-          } else if (addFields) {
+          if (!this.setField(key, fields[key]) && addFields) {
             this.addField(key, fields[key], false);
           }
         }
@@ -592,19 +583,6 @@ export class VirtualSGNode implements IObservableWebSGNode, ISGNNode {
         this.render();
       }
     }
-  }
-
-  private getPropertyDescriptor(key: string) {
-    // eslint-disable-next-line @typescript-eslint/no-this-alias
-    let obj = this;
-    while (obj != null) {
-      const descriptor = Object.getOwnPropertyDescriptor(obj, key);
-      if (descriptor) {
-        return descriptor;
-      }
-      obj = Object.getPrototypeOf(obj);
-    }
-    return null;
   }
 
   clone(isDeepCopy: boolean) {
@@ -667,7 +645,7 @@ export class VirtualSGNode implements IObservableWebSGNode, ISGNNode {
         (this.associativeFields ??= new Map()).set(fieldName.toLowerCase(), transfer);
       }
       this.customFields[fieldName] = transfer ? undefined : type;
-      Object.defineProperty(this, fieldName, {
+      Object.defineProperty(fieldStorage(this, fieldName), fieldName, {
         get: () => copyOnReadForSGField(this.customFields[fieldName]),
         set: write,
         enumerable: true,
@@ -686,8 +664,8 @@ export class VirtualSGNode implements IObservableWebSGNode, ISGNNode {
     return true;
   }
 
-  getField(fieldName: string) {
-    return this[fieldName];
+  getField(fieldName: string): any {
+    return fieldTarget(this, fieldName)?.[fieldName];
   }
 
   getFields() {
@@ -734,7 +712,7 @@ export class VirtualSGNode implements IObservableWebSGNode, ISGNNode {
     if (this.customFields.hasOwnProperty(fieldName)) {
       this.associativeFields?.delete(fieldName.toLowerCase());
       delete this.customFields[fieldName];
-      delete this[fieldName];
+      delete fieldTarget(this, fieldName)?.[fieldName];
     }
     return true;
   }
@@ -747,11 +725,10 @@ export class VirtualSGNode implements IObservableWebSGNode, ISGNNode {
   }
 
   setField(fieldName: string, value: any): boolean {
-    if (this.customFields.hasOwnProperty(fieldName) || fieldName in this) {
-      this[fieldName] = value;
-      return true;
-    }
-    return false;
+    const fields = fieldTarget(this, fieldName);
+    if (!fields) return false;
+    fields[fieldName] = value;
+    return true;
   }
 
   setFields(fields: any): boolean {
@@ -762,7 +739,7 @@ export class VirtualSGNode implements IObservableWebSGNode, ISGNNode {
     try {
       for (const key in fields) {
         if (this.customFields.hasOwnProperty(key)) {
-          this[key] = fields[key];
+          this.setField(key, fields[key]);
         }
       }
     } finally {

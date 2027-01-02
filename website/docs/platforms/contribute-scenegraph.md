@@ -677,6 +677,38 @@ resolver separate. A direct request for a missing component should still
 identify the error. A missing child in an update should leave the next
 sibling usable.
 
+### Check field and method names
+
+Run the shared JavaScript tests and the Edge preview suite from the repository root
+after building the tools.
+
+```bash
+node_modules/.bin/vitest run src/hosanna-bridge-targets/web/sg/VirtualSGNode.test.ts
+node test/brs-preview/run.mjs
+```
+
+The `field-method-names` check covers XML, aliases, dynamic fields, removal,
+observers and cloning. The debugger pauses at `Bindings.brs` line 5 to read
+the same fields through DevTools, BrightScript Watch and the VS Code scope tree.
+Keep field storage in the shared browser nodes. BrightScript resolves field
+reads and method calls separately and preserves the names returned by `keys()`.
+
+For the [device comparison](./scenegraph-coverage.md#fields-with-method-names),
+use identical archives across all targets. The SHA-256 prefixes for the HD
+probes were `e0381d49c99b` (XML) and `bca17da6dc66` (dynamic).
+Compare all 20 lines in each, excluding only the begin and complete markers.
+Check `roArray` and `roInt` on field reads, `roList` and `Integer` on method calls
+and three callbacks per probe. The earlier dynamic run stopped after six lines.
+
+Replay the original Roku Solid SDK revision `a2e44aae` archives at 1080p.
+Record the initial screen and each key press and release, holding for about
+450 ms. Check the focused handler at `KeyHandler.brs` line 13.
+
+| Archive and SHA-256 prefix | Keys | Expected checkpoints |
+| --- | --- | --- |
+| `key-handler` · `f37168137c8f` | Right, Down, OK | Modifier, Inner, Inner |
+| `dynamic-component` · `4b182c9ef793` | Down, Right, OK | Intrinsic Rectangle A, blue Rectangle B, Label B |
+
 ### Check node identity and references
 
 Use the checkout from [Replay a probe](#replay-a-probe). These two packages
