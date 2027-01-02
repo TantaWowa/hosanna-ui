@@ -19,6 +19,7 @@ node scripts/monorepo.mjs link-consumer "$PWD/rigs"
 npm --prefix rigs run setup
 npm --prefix rigs run assets:precompile
 node test/brs-preview/conformance/ownership.mjs
+node test/brs-preview/conformance/opacity.mjs
 ```
 
 The [paired check](ownership.mjs) runs the rig's real Vite import graph in
@@ -29,6 +30,24 @@ the focused title, ordered field callbacks and equal decoded frames at five
 checkpoints. BrightScript has an extra initial focus notification on showing
 the screen, also seen on Roku. The JS check calls the node's input methods.
 Only the ZIP enters through the Scene event dispatcher.
+
+The [opacity check](opacity.mjs) builds the same eight trees from JavaScript
+fields and generated XML. Each runs through its usual renderer. It compares
+three 32 × 32 interior patches per tile with a 4850X on Roku OS 16.0.4.
+For each mean RGB channel it allows three levels against the Ultra and no
+difference between the two Hosanna paths. The [rectangle replay](gallery.md)
+adds five 16 × 16 patches in each unchanged original at 0 and 2,200 ms.
+Keep those checks separate from the gallery’s full masks.
+
+When changing opacity, follow `WebSGGroup`’s paint update through
+`WebSGRectangle`, `WebSGPoster` and `WebSGLabel`. Only propagate a changed
+multiplier. Never write a descendant’s local field to achieve a fade.
+A Rectangle can tint its fill independently of its children. A Poster
+reuses the bitmap layer for a translucent parent or an Effect. A loading
+or failure image can have its own opacity. Compound artwork that draws as
+one surface keeps its existing compositing boundary. Check attach, detach,
+reparenting, disabled inheritance, clipping, loading and removal in
+`WebSGOpacity.test.ts` and `WebSGPoster.effect.test.ts`.
 
 Read the printed constructor table separately. The 99 unique requests in
 [the probe packages](constructors.mjs) are followed by the InfoLabel and

@@ -6,7 +6,8 @@ description: Separate JPEG artifacts, SceneGraph rectangle placement and opacity
 
 # Rectangle edges and JPEG
 
-**Both previews still fail the strict visual check on both samples.**
+**Hosanna now matches the interior blend within two RGB levels on the nested overlap.**
+Both previews still fail the strict visual check on both samples.
 JPEG compression can change hundreds of pixels along a colored edge.
 It cannot explain why a flat patch well inside an overlap looks different.
 The [64-sample scorecard](./roku-sample-scorecard.md#scoring-rules) keeps
@@ -32,8 +33,8 @@ device files. The Ultra’s encoder settings remain unknown.
 - **Residual** compares Roku with that round trip. Use this to investigate
   differences. The strict result stands even when the residual is zero.
 
-Each cell gives changed pixels in the red, green and blue regions in that
-order. Those regions overlap. Their areas are 10,800, 43,200 and 172,800
+The table records the original Hosanna run at `f223b6f590`. Each cell
+gives changed pixels in the red, green and blue regions in that order. Those regions overlap. Their areas are 10,800, 43,200 and 172,800
 pixels. A change requires a difference above 24 in at least one RGB channel.
 The 2% limits are 216, 864 and 3,456 pixels.
 
@@ -61,20 +62,78 @@ classification boundary. The counts describe the observed images.
 
 The nested blue child has 25% opacity under a 50% parent. In isolation
 its apparent opacity was close to 12.5% on all three targets. On top of
-green, **Hosanna drew a bluer patch**. In a 16 × 16 block at (528, 312),
+green, **the earlier Hosanna build drew a bluer patch**. In a 16 × 16 block at (528, 312),
 the per-channel differences stayed below the strict threshold.
 
 | Nested blue over green | Mean RGB | Apparent opacity |
 | --- | --- | ---: |
 | Ultra | 65, 127, 116 | 12.50% |
-| Hosanna | 73, 117, 128 | 18.96% |
+| Hosanna before | 73, 117, 128 | 18.96% |
+| Hosanna after | 66, 128, 118 | 12.72% |
 | brs-engine | 66, 128, 118 | 12.72% |
 
 We estimated opacity by projecting measured RGB onto the line from the
 expected underlay to the solid blue. This estimate includes rounding,
 background decoding and capture error. The green region was under the
-strict limit for Hosanna and over it for brs-engine, even though
+strict limit for the earlier Hosanna build and over it for brs-engine, even though
 brs-engine was closer to Roku in this overlap.
+
+## Inherited opacity
+
+A parent with 50% opacity draws its green fill at 50%. Its blue child
+draws at 25% × 50% = 12.5%, including where they overlap. Applying CSS
+opacity to the entire parent flattened both shapes first. Hosanna now
+applies the multiplier separately to each draw. The alpha byte of a
+fill affects only that fill. A child can opt out with
+`inheritParentOpacity = false`. Its local `opacity` field stays unchanged.
+
+We replayed both original ZIPs against the same Ultra model and OS with
+Hosanna `aab9cb6616` and brs-engine 2.7.4 with brs-scenegraph 0.7.4.
+The table above also includes this new overlap measurement. At 0 and
+2,200 ms each preview matched all five 16 × 16 interior patch means
+per sample within three levels per channel. The JavaScript trees matched
+the corresponding Hosanna BrightScript patch means. Exposed blue still
+measured 12.34% in Hosanna, compared with 12.27% on the Ultra.
+
+Strict counts for Hosanna are now **820 / 866 / 312** for the nested
+sample and **874 / 1,979 / 2,817** for siblings. Green now exceeds its
+864-pixel limit by two. In both samples every changed red or blue pixel
+lies within two pixels of an edge. The original masks and thresholds
+still apply.
+
+### Check the blend while the scene changes
+
+Eight HD controls compare nested and separate rectangles, a Group,
+fill alpha, two ancestors, reversed draw order and an opaque case.
+Each has a green patch, a blue patch and an overlap. For these interior
+checks only, each 32 × 32 patch mean must stay within three levels of
+the Ultra on each RGB channel.
+
+| Check | Earlier Hosanna | Current Hosanna | brs-engine |
+| --- | ---: | ---: | ---: |
+| Interior patches within tolerance | 20/24 | 24/24 | 24/24 |
+| Largest channel error | 18 | 3 | 3 |
+
+A second probe uses eight Right presses to fade a parent, move a child,
+hide and show its new parent, remove and restore the child, bypass
+inheritance and restore it. Both simulators matched all ten log entries,
+including the local opacities and focus at each step. We also checked
+clipping, Poster fills and the space around a Label. All four sampled
+areas in each of eight tiles matched within three levels in **72/72**
+tile states in Hosanna and **62/72** in brs-engine. In one tile the
+Ultra kept the green fill bright when inheritance was disabled. The
+maximum channel error there was 1 for Hosanna and 92 for brs-engine.
+These areas do not establish text shape or motion parity.
+
+In Edge 159.0.4402.72, a JavaScript scene with 225 elements retained
+its element count. Across three runs of 120 frames each, the 95th
+percentile frame interval was 16.8 ms before and 16.7 ms after, for
+both opaque movement and parent fades. Updating the scene and forcing
+layout cost more. The 95th percentile rose from 0.9 to 1.1 ms for
+opaque movement and from 0.1 to 0.9 ms for fades. The nested ZIP’s
+compressed preview script grew from 186,212 to 186,963 bytes with gzip.
+These local measurements compare `35acf99a69` with `aab9cb6616` on
+one host. They do not measure the Ultra’s frame rate.
 
 ## Where the control fails
 

@@ -1,6 +1,6 @@
 import { sgField } from '@hs-src/hosanna-bridge-lib/decorators';
 import { ISGNEffect, ISGNRectangle } from '../../common/sg-api';
-import { WebSGGroup } from './WebSGGroup';
+import { updateOpacity, WebSGGroup } from './WebSGGroup';
 import { WebSGEffect } from './WebSGEffect';
 import { effectColor, effectGradient, effectRadii } from './posterEffectStyles';
 
@@ -104,6 +104,23 @@ export class WebSGRectangle extends WebSGGroup implements ISGNRectangle {
     return 'Rectangle';
   }
 
+  protected override paintOpacity(value: number): number {
+    const separate = this.children.length > 0;
+    this.setStyleValue('opacity', separate ? '1' : String(value));
+    if (this.effectContent) {
+      const opacity = separate ? String(value) : '1';
+      this.effectContent.style.opacity = opacity;
+      this.effectBorder!.style.opacity = opacity;
+    } else {
+      const color = effectColor(this.color);
+      // Only the fill owns the alpha byte. A translucent parent must not
+      // blend its descendants into the fill before applying node opacity.
+      this._style.backgroundColor = separate && value !== 1
+        ? `color-mix(in srgb, ${color} ${value * 100}%, transparent)` : color;
+    }
+    return separate ? value : 1;
+  }
+
   override render(): void {
     if (!this.div) {
       this.mount();
@@ -116,8 +133,7 @@ export class WebSGRectangle extends WebSGGroup implements ISGNRectangle {
       style.position = 'absolute';
       style.width = `${this.width * d}px`;
       style.height = `${this.height * d}px`;
-      style.backgroundColor = effectColor(this.color);
-      style.opacity = this.opacity.toString();
+      this.applyClippingRect();
       this.setScaleRotateCenter();
       this.setRotationAndScale();
       style.visibility = this.visible ? 'visible' : 'hidden';
@@ -125,6 +141,7 @@ export class WebSGRectangle extends WebSGGroup implements ISGNRectangle {
       style.display = this.visible ? 'block' : 'none';
 
       this.renderEffect();
+      this[updateOpacity]();
 
       if (this.blendingEnabled) {
         style.mixBlendMode = 'normal';

@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { sgField, sgFieldReadOnly } from '@hs-src/hosanna-bridge-lib/decorators';
 import { IMargins } from '@hs-src/hosanna-bridge-core/brs-api';
-import { ISGNEffect, ISGNPoster, SGImageLoadDisplayMode, SGImageLoadStatus } from '../../common/sg-api';
+import { ISGNEffect, ISGNNode, ISGNPoster, SGImageLoadDisplayMode, SGImageLoadStatus } from '../../common/sg-api';
 import { DebugErrorFieldOwner } from '../../common/debug/debug-utils-api';
 import { modifyImageByBlendColor, parseNinePatch } from '../utils/imageManipulationUtils';
-import { WebSGGroup } from './WebSGGroup';
+import { updateOpacity, WebSGGroup } from './WebSGGroup';
 import { WebSGEffect } from './WebSGEffect';
 import { effectColor, effectGradient, effectRadii } from './posterEffectStyles';
 import { isLocalUri, isNinePatch, resolveImageUri } from '@hs-src/hosanna-ui/lib/image-utils';
@@ -178,6 +178,56 @@ export class WebSGPoster extends WebSGGroup implements ISGNPoster {
     }
   }
 
+  private ensureBitmapLayer(): HTMLDivElement {
+    if (!this.effectContent) {
+      this.effectContent = document.createElement('div');
+      this.effectContent.setAttribute('aria-hidden', 'true');
+      Object.assign(this.effectContent.style, { position: 'absolute', inset: '0', pointerEvents: 'none' });
+      this.moveBitmapStyles(this._style, this.effectContent.style);
+      this.div!.insertBefore(this.effectContent, this.div!.firstChild);
+    }
+    return this.effectContent;
+  }
+
+  private removeBitmapLayer(): void {
+    if (!this.effectContent) return;
+    this.moveBitmapStyles(this.effectContent.style, this._style);
+    this.effectContent.remove();
+    this.effectBorder?.remove();
+    this.effectContent = undefined;
+    this.effectGradientLayer = undefined;
+    this.effectBorder = undefined;
+    this.updateChildrenContainer();
+  }
+
+  override removeChild(child: ISGNNode): boolean {
+    const removed = super.removeChild(child);
+    // Reuse the layer through fades, but return an empty Poster to its
+    // single-element path. Effects still need their own bitmap surface.
+    if (removed && !this.children.length && this.effectContent && !this.effectBorder) {
+      this.removeBitmapLayer();
+      this[updateOpacity]();
+    }
+    return removed;
+  }
+
+  protected override paintOpacity(value: number, inherited: number): number {
+    // A loading/failed bitmap replaces the Poster's own draw opacity only.
+    const bitmap = this.getRenderedOpacity() * inherited;
+    const separate = this.children.length > 0;
+    if (separate && bitmap !== 1 && !this.effectContent && this.div) {
+      this.ensureBitmapLayer();
+      this.updateChildrenContainer();
+    }
+    this.setStyleValue('opacity', separate ? '1' : String(bitmap));
+    if (this.effectContent) {
+      const opacity = separate ? String(bitmap) : '1';
+      this.effectContent.style.opacity = opacity;
+      if (this.effectBorder) this.effectBorder.style.opacity = opacity;
+    }
+    return separate ? value : 1;
+  }
+
   private updateEffectBinding(): void {
     const effect = this.bitmapShaderCompatible && this.uri && this.effect instanceof WebSGEffect && this.effect.supported
       ? this.effect : undefined;
@@ -187,15 +237,12 @@ export class WebSGPoster extends WebSGGroup implements ISGNPoster {
     this.observedEffect = effect;
     if (effect && this.div) {
       this.removeEffectObserver = effect.addOnChangeCallback(() => this.render());
-      if (!this.effectContent) {
-        this.effectContent = document.createElement('div');
-        this.effectContent.dataset.posterEffect = 'content';
-        this.effectContent.setAttribute('aria-hidden', 'true');
-        Object.assign(this.effectContent.style, { position: 'absolute', inset: '0', pointerEvents: 'none' });
-        this.moveBitmapStyles(this._style, this.effectContent.style);
+      if (!this.effectBorder) {
+        const content = this.ensureBitmapLayer();
+        content.dataset.posterEffect = 'content';
         this.effectGradientLayer = document.createElement('div');
         Object.assign(this.effectGradientLayer.style, { position: 'absolute', inset: '0', pointerEvents: 'none' });
-        this.effectContent.appendChild(this.effectGradientLayer);
+        content.appendChild(this.effectGradientLayer);
         this.effectBorder = document.createElement('div');
         this.effectBorder.dataset.posterEffect = 'border';
         this.effectBorder.setAttribute('aria-hidden', 'true');
@@ -204,18 +251,12 @@ export class WebSGPoster extends WebSGGroup implements ISGNPoster {
           maskImage: 'linear-gradient(#fff 0 0), linear-gradient(#fff 0 0)',
           maskClip: 'content-box, border-box', maskComposite: 'exclude',
         });
-        this.div.insertBefore(this.effectBorder, this.div.firstChild);
-        this.div.insertBefore(this.effectContent, this.effectBorder);
+        this.div.insertBefore(this.effectBorder, content.nextSibling);
       }
-    } else if (this.effectContent) {
-      this.moveBitmapStyles(this.effectContent.style, this._style);
-      this.effectContent.remove();
-      this.effectBorder?.remove();
-      this.effectContent = undefined;
-      this.effectGradientLayer = undefined;
-      this.effectBorder = undefined;
+      this.updateChildrenContainer();
+    } else {
+      this.removeBitmapLayer();
     }
-    this.updateChildrenContainer();
   }
 
   private renderEffect(): void {
@@ -327,7 +368,7 @@ export class WebSGPoster extends WebSGGroup implements ISGNPoster {
     this.updateRenderedBackgroundSize(ninePatch);
     this.updateAudioGuideAttributes();
 
-    this._style.opacity = this.getRenderedOpacity().toString();
+    this[updateOpacity]();
     this._style.visibility = this.visible ? 'visible' : 'hidden';
     this._style.display = this.visible ? 'block' : 'none';
   }
@@ -369,7 +410,6 @@ export class WebSGPoster extends WebSGGroup implements ISGNPoster {
     this.imageStyle.backgroundPosition = 'center';
     this.imageStyle.backgroundRepeat = 'no-repeat';
     this.imageStyle.backgroundSize = this.getBackgroundSize();
-    this._style.opacity = this.opacity.toString();
   }
 
   /**
@@ -470,6 +510,7 @@ export class WebSGPoster extends WebSGGroup implements ISGNPoster {
   private setLoadStatus(status: SGImageLoadStatus): void {
     if (this.loadStatus !== status) {
       this.loadStatus = status;
+      this[updateOpacity]();
       this.applyCurrentStatusImage(true);
       this.handleLoadError();
     }
@@ -526,7 +567,6 @@ export class WebSGPoster extends WebSGGroup implements ISGNPoster {
     this.imageStyle.backgroundImage = `url(${resolvedUri})`;
     this.imageStyle.backgroundRepeat = 'no-repeat';
     this.imageStyle.backgroundSize = this.getBackgroundSize();
-    this._style.opacity = opacity.toString();
 
     if (!force && key === this._lastAppliedStatusImageKey) return;
     this._lastAppliedStatusImageKey = key;
@@ -539,7 +579,6 @@ export class WebSGPoster extends WebSGGroup implements ISGNPoster {
       this.bitmapHeight = image.naturalHeight;
       this.imageStrategy.setDimensions();
       this.imageStyle.backgroundSize = this.getBackgroundSize();
-      this._style.opacity = opacity.toString();
     };
     image.onerror = () => {
       if (this.loadStatus === status && this.imageStyle.backgroundImage === `url(${resolvedUri})`) {
@@ -692,7 +731,6 @@ export class WebSGPoster extends WebSGGroup implements ISGNPoster {
     this._lastRenderedBackgroundImage = this.imageStyle.backgroundImage;
     this.imageStyle.backgroundPosition = 'center';
     this.imageStyle.backgroundRepeat = 'no-repeat';
-    this._style.opacity = this.opacity.toString();
     this.imageStrategy.setDimensions();
     this.imageStyle.backgroundSize = this.getBackgroundSize();
     this.setBitmapMargins({ left: 0, right: 0, top: 0, bottom: 0 });
@@ -762,7 +800,6 @@ export class WebSGPoster extends WebSGGroup implements ISGNPoster {
     this.imageStyle.borderImageSource = `url(${result.dataUrl})`;
     this.imageStyle.borderImageSlice = `${result.regions.top} ${result.regions.right} ${result.regions.bottom} ${result.regions.left} fill`;
     this.imageStyle.borderImageWidth = `${result.regions.top * npD}px ${result.regions.right * npD}px ${result.regions.bottom * npD}px ${result.regions.left * npD}px`;
-    this._style.opacity = this.opacity.toString();
     const loadingUriForCallback = this._loadingUri;
     const loadingSourceUriForCallback = this._loadingSourceUri;
     this.applyBlendColor(result.dataUrl, (dataUrl: string) => {
