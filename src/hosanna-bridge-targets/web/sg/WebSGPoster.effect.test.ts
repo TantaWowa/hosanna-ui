@@ -129,6 +129,35 @@ describe('WebSGPoster Effect rendering', () => {
     expect(ControlledImage.requests).toHaveLength(2);
   });
 
+  it('preserves an inherited bitmap and child through load, Effect changes and removal', () => {
+    const poster = newPoster();
+    poster.shaderCompatible = true;
+    poster.uri = '/late.png';
+    poster.opacity = 0.5;
+    poster.render();
+    const child = new WebSGGroup();
+    child.opacity = 0.25;
+    child.render();
+    poster.appendChild(child);
+    ControlledImage.requests[0].complete();
+    const bitmap = poster.div!.firstElementChild as HTMLElement;
+    expect(bitmap.style.opacity).toBe('0.5');
+    expect(bitmap.style.backgroundImage).toContain('late.png');
+    expect(child.div!.style.opacity).toBe('0.125');
+    poster.effect = new WebSGEffect();
+    expect(layer(poster, 'content')).toBe(bitmap);
+    expect(layer(poster, 'border').style.opacity).toBe('0.5');
+    poster.effect = undefined;
+    expect(poster.div!.querySelector('[data-poster-effect]')).toBeNull();
+    expect(child.div!.style.opacity).toBe('0.125');
+    poster.removeChild(child);
+    expect(poster.div!.style.opacity).toBe('0.5');
+    expect(poster.div!.children).toHaveLength(0);
+    expect(poster.div!.style.backgroundImage).toContain('late.png');
+    expect(child.div!.style.opacity).toBe('0.25');
+    expect(ControlledImage.requests).toHaveLength(1);
+  });
+
   it('updates shared effects independently without reloading images or clipping Poster children', () => {
     const effect = new WebSGEffect();
     effect.borderRadius = [8];

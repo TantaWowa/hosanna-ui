@@ -369,6 +369,10 @@ node "$suite/gallery-rectangles.mjs" --out "$evidence" --head "$head" \
   --packages "$ROKU_GALLERY_ZIPS" > "$out/rectangles.json"
 ROKU_RECTANGLE_REPLAY="$evidence" ROKU_RECTANGLE_HEAD="$head" \
   node --test "$suite/gallery-rectangles.node-test.mjs"
+
+# With the rig and Edge prepared as in ownership.md, check the current fix.
+ROKU_RECTANGLE_REPLAY="$evidence" ROKU_RECTANGLE_HEAD="$head" \
+  node "$suite/opacity.mjs"
 ```
 
 For saved captures, supply the actual simulator commit instead of the
