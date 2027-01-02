@@ -63,10 +63,41 @@ manifest or ZIP. For standalone Roku Solid projects, select the built channel.
 
 ### Compare JavaScript and generated Hosanna BrightScript
 
-For fast JavaScript development, keep using `npm run dev` in your
-[Hosanna project](./web.md). To run the BrightScript that HSC emitted
-for Roku, build the channel first. In a trusted app starter, run the
-following commands with the `HST` path from [Run a package](#run-a-package).
+Start the [app starter](./web.md) with `npm run dev` and open the HST
+address in Edge. The green dot marks the **running** build. The highlighted
+option selects what will run on the next restart.
+
+1. Start in **JavaScript** for Vite hot reload. Add `?case=Preview` to
+   the address to try a launch argument.
+2. Select **BrightScript**, then **Restart**. HST builds a temporary Roku
+   channel with the installed HSC compiler. The simulator compiles its
+   BrightScript directly to JavaScript and loads the generated XML and
+   packaged assets. The toolbar shows **HSC** and the first eight characters
+   of the channel hash. The terminal prints the full hash.
+3. Use **Restart** again to build recent edits. **Cancel** stops a build.
+   If the build fails, the current app stays open. Fix the reported error
+   and choose **Retry**.
+4. Select **JavaScript** and **Restart** to resume Vite development.
+
+A successful restart replaces the app in the same tab. It clears in-memory
+navigation, focus, timers, Tasks and observers. The URL query, fragment,
+device preset and frame toggle stay with the session. Frame overrides need
+tab storage. The JavaScript capability panel is specific to that runtime.
+The generated channel uses its Roku manifest for design resolution.
+
+The switch needs a trusted HST browser development session on local HTTP,
+the starter Roku layout and the project's installed npm compiler. It
+uses the session's development environment and build profile. `env` and
+`profile` select the host configuration. They stay in the URL and are
+omitted from the generated app's launch arguments. A different setting
+produces an error. Package filenames retain their literal query characters.
+Standalone native ZIP and BrightScript previews keep their own launch
+arguments and run directly without a JavaScript mode selector.
+
+#### Preview an existing build
+
+To run a staged channel separately with debugging, use the `HST` path
+from [Run a package](#run-a-package) in a trusted app starter.
 
 ```bash
 npm run build:roku

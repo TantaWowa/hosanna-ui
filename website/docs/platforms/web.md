@@ -26,6 +26,12 @@ Use the arrow keys to move, **Enter** for **OK** and **Backspace** for
 **Back**. Hosanna DevTools can inspect views, focus, logs and state.
 Stop the server with **Ctrl+C**.
 
+On a local app starter, **JavaScript** runs the fast Vite build.
+Choose **BrightScript** in the device toolbar, then **Restart** to
+[run the HSC channel in the same tab](./scenegraph-coverage.md#compare-javascript-and-generated-hosanna-brightscript).
+Choose **JavaScript** and **Restart** to return. Each restart opens the
+app at its launch state with the same URL arguments and device preset.
+
 [Build for Roku](../environment-setup-building-for-roku.md) to check
 performance and protected playback. If you are comparing a hosted app
 on [BrightScript and Hermes](../roku-runtimes.md#switch-runtimes), run
