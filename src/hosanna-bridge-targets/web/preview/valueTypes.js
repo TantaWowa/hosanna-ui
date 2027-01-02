@@ -146,6 +146,37 @@ export function storedType(tag) {
   return typeof tag === 'string' ? (slot[tag] ?? tag) : tag;
 }
 
+function scientific(mantissa, exponent) {
+  return Number(mantissa) + 'e' + (exponent < 0 ? '-' : '+') + String(Math.abs(exponent)).padStart(2, '0');
+}
+
+// Str takes a Float even for Double and LongInteger arguments. Round ties
+// to even before choosing notation. Print and toStr use six digits below.
+let strFormat;
+export function str(value) {
+  if (typeof value !== 'number' && typeof value !== 'bigint') throw Error('Type mismatch');
+  const n = Math.fround(Number(value));
+  if (Object.is(n, -0)) return '-0';
+  const prefix = n >= 0 ? ' ' : '';
+  if (Number.isInteger(n) && Math.abs(n) < 1e7) return prefix + n;
+  if (!Number.isFinite(n)) {
+    // Roku preserves the sign even for a negated NaN, which fails n < 0.
+    const bits = new DataView(new ArrayBuffer(4));
+    bits.setFloat32(0, n);
+    return (bits.getInt32(0) < 0 ? '-' : ' ') + (Number.isNaN(n) ? 'nan' : 'inf');
+  }
+
+  strFormat ??= new Intl.NumberFormat('en-US', {
+    notation: 'scientific',
+    maximumSignificantDigits: 7,
+    roundingMode: 'halfEven',
+  });
+  const text = strFormat.format(n);
+  const [mantissa, power] = text.split('E');
+  const exponent = Number(power);
+  return prefix + (exponent < -4 || exponent >= 7 ? scientific(mantissa, exponent) : Number(text));
+}
+
 // C's %g notation, including the leading zero in the exponent. Integer
 // arguments retain their full decimal representation even at these sizes.
 export function numberString(value, tag) {
@@ -154,7 +185,6 @@ export function numberString(value, tag) {
     return String(value);
   const [mantissa, power] = value.toExponential(5).split('e');
   const exponent = Number(power);
-  if (exponent < -4 || exponent >= 6)
-    return Number(mantissa) + 'e' + (exponent < 0 ? '-' : '+') + String(Math.abs(exponent)).padStart(2, '0');
+  if (exponent < -4 || exponent >= 6) return scientific(mantissa, exponent);
   return String(Number(value.toPrecision(6)));
 }

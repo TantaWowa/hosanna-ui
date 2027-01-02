@@ -502,6 +502,39 @@ URL with the launch arguments. At `pkg:/components/runprobe.brs` line
 completion marker. A debugger frame inspection verifies the values
 available to Watch. Test BrightScript expression parsing separately.
 
+### Check number formatting
+
+Run `node test/brs-preview/run.mjs` to exercise the cases in
+`test/brs-preview/values.mjs` in standalone scripts and in normal and
+debug SceneGraph previews. Keep the sign column when comparing strings.
+For example, with `v = 1 / 7`, the two expressions below print
+`[ 0.1428571] [0.142857]` on a Roku Ultra 4850X running OS 16.0.4.
+
+```brightscript
+v = 1 / 7
+print "[" + Str(v) + "] [" + v.toStr() + "]"
+```
+
+`Str` converts the argument to a single-precision Float before rounding
+to seven significant digits. Exact ties round to an even last digit.
+The rounded exponent determines the notation. For example,
+`Str(9999999.5#)` returns `" 1e+07"`, while `Str(0.000099999995#)`
+returns `" 0.0001"`. Check `Str(-0.0)` for `"-0"`. Check `Print`,
+`StrI` and `toStr()` separately.
+
+The [number probes](./scenegraph-coverage.md#number-formatting) use the
+same launch arguments as the expression probes, with no keys. Match
+the SHA-256 before comparing each row, including both bracketed values.
+
+- `NumberText.zip` used `7a574744a512f610909115c3de886f370f8127a160c3498cfb0edd874630f1a1`.
+- `RoundBoundary.zip` used `b10f3d76e3c580867515a4d7611a49ee47946453c3a45ddf3d4cfa389d35cffa`.
+
+For a reproduction from the pinned checkout, use the
+[focus checks](#check-focus-during-input). The PanelSet probe reports
+`1169.7` for the poster position after `Str(Int(v * 10 + 0.5) / 10).trim()`.
+Check all 22 positions and 221 events in order. Parsing the strings back
+into numbers can hide a formatting regression.
+
 ### Check Task messages and cancellation
 
 Use the same pinned checkout. The Task tests read the app files from Git.

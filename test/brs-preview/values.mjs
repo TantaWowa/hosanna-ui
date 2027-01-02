@@ -8,6 +8,26 @@ const expressions = [
   ['bag.word + word', 'String roString UPUP'],
   ['left(word,1)', 'String roString U'],
   ['bag.countValue.toStr()', 'String roString 21'],
+  // Str takes a Float and reserves a sign column. Keep both spaces after
+  // the type when the positive value follows describe()'s own separator.
+  ['Str(Int(1169.7 * 10 + 0.5) / 10)', 'String roString  1169.7'],
+  ['Str(1 / 7)', 'String roString  0.1428571'],
+  ['(1 / 7).toStr()', 'String roString 0.142857'],
+  ['Str(-0.0)', 'String roString -0'],
+  ['Str(1234566.5#)', 'String roString  1234566'],
+  ['Str(-1234567.5#)', 'String roString -1234568'],
+  ['Str(1000000.5000001#)', 'String roString  1000000'],
+  ['Str(9999999.5#)', 'String roString  1e+07'],
+  ['Str(0.000099999995#)', 'String roString  0.0001'],
+  ['Str(0.00001234)', 'String roString  1.234e-05'],
+  ['Str(12345665&)', 'String roString  1.234566e+07'],
+  ['Str(wide)', 'String roString  9.007199e+15'],
+  ['Str(box(1725.1))', 'String roString  1725.1'],
+  ['Str("12")', 'caught'],
+  ['Str(invalid)', 'caught'],
+  ['Str(1.0e+38 * 10)', 'String roString  inf'],
+  ['Str(-(1.0e+38 * 10))', 'String roString -inf'],
+  ['Str(0 * (1.0e+38 * 10)) <> Str(-(0 * (1.0e+38 * 10)))', 'Boolean Boolean true'],
   ['type(1)', 'String String Integer'],
   ['m.word', 'roString String UP'],
   ['m.lookupCI("WoRd")', 'roString String UP'],
@@ -165,6 +185,7 @@ export async function checkValues(sceneCheck, check) {
     ' m.top.id = "ready"',
     ' m.top.addField("wide", "longinteger", false)',
     ' m.top.wide = wide',
+    ' print "formats ["; 1 / 7; "] ["; StrI(12345678); "]"',
     ...checks,
     ' m.top.findNode("status").text = exact.flag',
     ...functions,
@@ -189,6 +210,7 @@ export async function checkValues(sceneCheck, check) {
       script,
       async (page, logs) => {
         await verify(page, logs, expectedLines);
+        assert.ok(logs.includes('formats [ 0.142857 ] [ 12345678]'));
         await page.getByText('present').waitFor();
       },
       { debug }
