@@ -1713,6 +1713,29 @@ Keep layout, rendering and key handling in `WebSGStandardModal` and
 translation and callback ownership. The JavaScript app's keyboard
 history adapter remains available when the host supplies button roles.
 
+### Check offline ChannelStore
+
+Keep all offline `ChannelStore` simulation logic in `web/sg/WebSGChannelStore.ts`,
+registered once in `web/sg/WebSGNativeRegistry.ts` (never through a generic fallback).
+Keep `web/preview/channelStore.js` limited to BrightScript field declarations,
+`ContentNode` construction wiring, and lowercase `requestStatus` associative-array
+translation, and keep direct JavaScript app DI hooks (`developerUtils`,
+`deviceRegistry`, `appConfig`, `persistentStore`) in `web/sg/WebFactoryFunctions.ts`.
+Never issue store commands on physical Roku hardware; any hardware check must be
+limited to read-only construction, subtype, and field-type inspection on a Device
+Deck lease on `ms` and released on every exit.
+
+Audit of [brs-engine `ChannelStore.ts` at `1871042`](https://github.com/lvcabral/brs-engine/blob/187104278b5f98eff0e6e0b363f65935812a1158/src/extensions/scenegraph/nodes/ChannelStore.ts)
+(with backing semantics in `RoChannelStore.ts`; full MIT notice preserved in
+`web/sg/WebSGChannelStore.ts`):
+
+| Area | Decision | Details |
+| --- | --- | --- |
+| Order, request, user-data and partner-order rules | Adapted (MIT) | Incremental `deltaOrder` line-item mutation without cart rebuilds, eager input capture + asynchronous publication, exact-case `GetRokuCustomerId` and `-4` invalid-request handling, `getUserData` `signin`/`signup` filtering, single-use partner-order handshake, and `pkg:/csfake/*.xml` fixture support. |
+| Interpreter, XML and UUID dependencies | Not reused | No `brs-engine` runtime, `RoChannelStore`, `xmldoc`, or `uuid` dependency added. Direct JS and ZIP previews share `WebSGChannelStore`. |
+| Ultra 4850X OS 16.0.4 metadata | Corrected vs upstream | Live read-only metadata probe measured 34 fields (upstream declares 27), parent `SceneGraph::Node` (`isSubtype("Node") = false`), `focusable = false`, and `storeChannelCredDataStatus` typed as `ContentNode` rather than `assocarray`. |
+| Offline safety, tests and performance | Extended | Labels every offline response with `simulated = true`, adds deterministic retry sequences (`pkg:/csfake/fixtures.json`) and owner-scoped timer cancellation on `unmount()` / screen close. Verified via `npx vitest run src/hosanna-bridge-targets/web/sg/WebSGChannelStore.test.ts` (25 tests) and `node test/brs-preview/run.mjs` (`channel-store.mjs`). Uses a linear-time zero-dependency XML scanner, `O(1)` `Set`/`WeakMap` timer tracking, and `O(k)` single-item `deltaOrder` updates with no polling. |
+
 ## Choose the owner
 
 When only one browser mode reproduces a defect, check

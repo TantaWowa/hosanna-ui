@@ -26,6 +26,7 @@ import { checkOptionalAccess } from './optional-access.mjs';
 import { checkInterfaces } from './interfaces.mjs';
 import { checkValues } from './values.mjs';
 import { checkNodes } from './nodes.mjs';
+import { checkChannelStore } from './channel-store.mjs';
 import { checkLibraries } from './libraries.mjs';
 import { checkGrids } from './grids.mjs';
 import { checkBreakpoints } from './breakpoints.mjs';
@@ -186,6 +187,7 @@ try {
   await checkInterfaces(sceneCheck, check);
   await checkOptionalAccess(sceneCheck, check);
   await checkNodes(sceneCheck);
+  await checkChannelStore(sceneCheck);
   await checkGrids(sceneCheck);
   await checkPackageAssets(sceneCheck);
   await checkSprites(check);

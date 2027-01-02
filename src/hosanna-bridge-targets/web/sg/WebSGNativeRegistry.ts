@@ -1,5 +1,6 @@
 import type { ISGNNode } from '../../common/sg-api';
 import { nativeTypes, type NativeOwner } from './VirtualNodeUtils';
+import { WebSGChannelStore } from './WebSGChannelStore';
 import { WebSGCollection } from './WebSGCollection';
 import { WebSGColorFieldInterpolator } from './WebSGColorFieldInterpolator';
 import { WebSGContentNode } from './WebSGContentNode';
@@ -38,6 +39,7 @@ type Owner = WebSgNodeConstructor | { byKind: WebSgNodeConstructor };
 
 const shared = {
   WebSGNode,
+  WebSGChannelStore,
   WebSGAnimatedImage,
   WebSGEffect,
   WebSGFloatArrayFieldInterpolator,
