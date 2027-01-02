@@ -3,6 +3,8 @@ import { I2DRectangle } from '@hs-src/hosanna-bridge-core/brs-api';
 import { ISGNGroup, ISGROSGNode } from '../../common/sg-api';
 import { sgField } from '@hs-src/hosanna-bridge-lib/decorators';
 import { getWebDpiScaleFromGlobalAa } from '../lib/web-design-resolution';
+// App fields may be named "alias". Keep native identity out of their namespace.
+const nativeAlias = Symbol('nativeAlias');
 const GROUP_DIRTY_NONE = 0;
 const GROUP_DIRTY_POSITION = 1 << 0;
 const GROUP_DIRTY_TRANSFORM = 1 << 1;
@@ -44,12 +46,15 @@ export class WebSGGroup extends WebSGNode implements ISGNGroup {
   private hasScheduledVisualCommit = false;
   private visualCommitVersion = 0;
 
-  constructor() {
+  private readonly [nativeAlias]?: 'RenderableNode';
+
+  constructor(alias?: 'RenderableNode') {
     super();
+    if (alias) this[nativeAlias] = alias;
   }
 
   override get _subType(): string {
-    return 'Group';
+    return this[nativeAlias] ?? 'Group';
   }
 
   override mount() {

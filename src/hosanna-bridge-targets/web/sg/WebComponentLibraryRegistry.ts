@@ -1,6 +1,6 @@
 // hs:exclude-from-platform roku
 
-import type { WebSgNodeConstructor } from './WebFactoryFunctions';
+import type { WebSgNodeConstructor } from './WebSGNativeRegistry';
 
 /** Browser implementation of the public nodes exported by one Roku SDK package. */
 export interface WebComponentLibraryMock {

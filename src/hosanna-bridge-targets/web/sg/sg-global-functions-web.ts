@@ -4,7 +4,7 @@ import { getArchiveComponentLibraryNodeFactory } from '../../web/sg/ComponentLib
 // hs:exclude-from-platform roku
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { IGlobalAA } from '@hs-src/hosanna-bridge-core/brs-api';
-import { SGFactoryFunctions, RoFactoryFunctions } from './WebFactoryFunctions';
+import { createWebSgNode, SGFactoryFunctions, RoFactoryFunctions } from './WebFactoryFunctions';
 import { getWebComponentLibraryNodeFactory } from './WebComponentLibraryRegistry';
 import { Buffer } from 'buffer';
 import { HsDate } from '@hs-src/hosanna-bridge-core/hs-date';
@@ -62,9 +62,11 @@ function CreateObject(objectType: string, ...args: any[]): any {
   const normalizedType = objectType.toLowerCase();
 
   if (normalizedType === 'rosgnode') {
-    const constructor = SGFactoryFunctions[args[0].toLowerCase()] ?? getWebComponentLibraryNodeFactory(args[0]) ?? getArchiveComponentLibraryNodeFactory(args[0]);
+    const key = args[0].toLowerCase();
+    const constructor =
+      SGFactoryFunctions[key] ?? getWebComponentLibraryNodeFactory(args[0]) ?? getArchiveComponentLibraryNodeFactory(args[0]);
     if (constructor) {
-      const node = new constructor();
+      const node = createWebSgNode(key, constructor);
       if (node && (node as any)._subType !== 'Scene') {
         const globalAA = GetGlobalAA();
         if (globalAA.scene && typeof globalAA.scene.appendChild === 'function') {

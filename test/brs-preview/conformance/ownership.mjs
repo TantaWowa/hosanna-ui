@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { strToU8, zipSync } from 'fflate';
 import { chromium } from 'playwright';
 import { listenPreview, previewFiles } from '../../../packages/tools/dist/preview/server.js';
-import { packages } from './constructors.mjs';
+import { inventory, packages } from './constructors.mjs';
 import { decodeStill, inkBounds } from './gallery-pixels.mjs';
 import { secureInput } from './simulators.mjs';
 
@@ -50,18 +50,20 @@ function channel() {
       if key <> "play" or not press then return false
       for each name in [${requests.map(name => JSON.stringify(name)).join(',\n')}]
         result = "exception"
+        parentName = ""
         try
-          item = CreateObject("roSGNode", name)
+          item = CreateObject("roSGNode", ucase(name))
           if item = invalid
             result = "invalid"
           else
             item.id = "check"
             result = "id-failed"
+            parentName = item.parentSubtype(name)
             if item.id = "check" then result = item.subtype()
           end if
         catch e
         end try
-        print "NODE|" + name + "|" + result
+        print "NODE|" + name + "|" + result + "|" + parentName
       end for
       return true
     end function
@@ -147,17 +149,19 @@ async function buildList({ fields, titles, view }) {
 function inspectConstructors(requests) {
   for (const name of requests) {
     let result = 'exception';
+    let parentName = '';
     try {
-      const node = CreateObject('roSGNode', name);
+      const node = CreateObject('roSGNode', name.toUpperCase());
       if (!node) result = 'invalid';
       else {
         node.id = 'check';
+        parentName = node.parentSubtype(name);
         result = node.id === 'check' ? node.subtype() : 'id-failed';
       }
     } catch {
       // Keep rejected lookups visible alongside invalid and base fallback.
     }
-    console.log('NODE|' + name + '|' + result);
+    console.log('NODE|' + name + '|' + result + '|' + parentName);
   }
 }
 
@@ -239,13 +243,22 @@ async function exercise(browser, server, js) {
     ]);
     if (js) {
       assert.ok([...scripts].some(path => path.endsWith('/sg/sg-global-functions-web.ts')));
+      assert.ok([...scripts].some(path => path.endsWith('/sg/WebSGNativeRegistry.ts')));
       assert.deepEqual(
         [...scripts].filter(path => /\/web\/preview\/|brighterscript|\/preview\/compiler/i.test(path)),
         []
       );
       console.log('Vite script paths:', scripts.size);
     }
-    return { frames, nodes: new Map(nodes), base };
+    const subtypes = new Map(nodes);
+    const parents = new Map(nodes.map(([name, , parent]) => [name, parent]));
+    for (const [name, , , expected] of inventory) {
+      const subtype = subtypes.get(name);
+      if (expected === undefined || ['exception', 'invalid'].includes(subtype)) continue;
+      const actual = (name === subtype ? '' : subtype + ' / ') + parents.get(name);
+      assert.equal(actual, expected, (js ? 'JS' : 'BRS') + ' Roku identity of ' + name);
+    }
+    return { frames, nodes: subtypes, base };
   } finally {
     await context.close();
   }
@@ -259,9 +272,12 @@ try {
   writeFileSync(file, channel());
   const build = await previewFiles(file);
   assert.deepEqual(
-    build.inputs.filter(path => /^(hosanna-ui\/views|hosanna-list)\//.test(path)),
+    build.inputs.filter(path =>
+      /^(hosanna-ui\/views|hosanna-list)\/|\/sg\/(WebFactoryFunctions|sg-global-functions-web)\./.test(path)
+    ),
     []
   );
+  assert.ok(build.inputs.some(path => path.endsWith('/sg/WebSGNativeRegistry.ts')));
   console.log('BRS bundle inputs:', build.inputs.length, 'app.js bytes:', build.routes.get('/app.js')[1].length);
   bridge = await serveBridge(folder);
   channelServer = await listenPreview(build, 0);
@@ -284,6 +300,7 @@ try {
       [...result.nodes].filter(([, subtype]) => subtype === 'id-failed'),
       []
     );
+    assert.equal(result.nodes.get('RenderableNode'), 'Group');
     for (const name of [
       'Node',
       'Group',
@@ -293,6 +310,11 @@ try {
       'MaskGroup',
       'Label',
       'LabelList',
+      'MonospaceLabel',
+      'MarkupGrid',
+      'MarkupList',
+      'PosterGrid',
+      'RowList',
       'ZoomRowList',
       'Rectangle',
       'Poster',
@@ -302,6 +324,9 @@ try {
       assert.ok(!result.base.has(name), name);
     }
   }
+  assert.equal(brs.nodes.get('ArrayGrid'), 'invalid');
+  assert.equal(brs.nodes.get('InfoPane'), 'InfoLabel');
+  assert.ok(brs.base.has('DynamicPinPad'));
   console.log('Matched 5 LabelList frames and 8 shared field notifications in Edge', browser.version());
 } finally {
   await browser?.close();
