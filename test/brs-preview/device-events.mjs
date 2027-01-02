@@ -7,6 +7,8 @@ const main = `sub Main()
   guide = CreateObject("roAudioGuide")
   speech = CreateObject("roTextToSpeech")
   device = CreateObject("roDeviceInfo")
+  hdmi = CreateObject("roHdmiStatus")
+  if not hdmi.IsConnected() or not device.IsHDMIConnected() then throw "initial HDMI"
   monitor = CreateObject("roAppMemoryMonitor")
   checkMember(guide, "sAy", "ifAudioGuide")
   checkMember(guide, "SetMessagePort", "Invalid")
@@ -49,6 +51,7 @@ const main = `sub Main()
   print "ready"
   change = wait(0,port).GetInfo()
   if not change.audioGuideEnabled or not speech.IsEnabled() then throw "guide"
+  if hdmi.IsConnected() or device.IsHDMIConnected() or device.GetModelType() <> "TV" then throw "local display"
   if not change.simulated then throw "host data"
   if wait(0,port).GetInfo().internetStatus <> false then throw "internet"
   if wait(0,port).GetInfo().linkStatus <> false then throw "link"
@@ -104,7 +107,9 @@ export async function checkDeviceEvents(check) {
     const changes = screenReaderEnabled => ({
       type: 'patch',
       patch: {
+        identity: { modelType: screenReaderEnabled ? 'TV' : 'STB' },
         runtime: {
+          output: { hdmiConnected: !screenReaderEnabled },
           accessibility: { screenReaderEnabled },
           network: {
             connected: !screenReaderEnabled,
@@ -133,6 +138,22 @@ export async function checkDeviceEvents(check) {
     await step('done');
     assert.deepEqual(logs, ['ready', 'disabled', 'detached', 'no pressure', 'done']);
   });
+
+  await check(
+    'device-preset.brs',
+    `sub Main()
+      device = CreateObject("roDeviceInfo")
+      ui = device.GetUIResolution()
+      print ui.name + " " + device.GetVideoMode()
+    end sub`,
+    async (page, logs) => {
+      await page.waitForLoadState('networkidle');
+      const url = new URL(page.url());
+      url.searchParams.set('device', 'rokuhd');
+      await page.goto(url.toString(), { waitUntil: 'networkidle' });
+      assert.deepEqual(logs, ['FHD 1080p', 'HD 720p']);
+    }
+  );
 
   await check(
     'subscription-lifetime.zip',

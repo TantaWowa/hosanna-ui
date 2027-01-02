@@ -1093,6 +1093,40 @@ the following cases on that device.
 
 Resizing the browser scales the stage and preserves scene coordinates.
 
+### Read the display profile
+
+On an Ultra 4850X running Roku OS 16.0.4, an HD scene and an FHD scene
+both reported `GetVideoMode() = "1080p"` and `GetModelType() = "STB"`.
+`GetDisplayMode()` followed the scene instead, returning `720p` and
+`1080p` respectively. The default BrightScript preview reproduces those
+values. The existing `?device=rokuhd` preset selects a simulated HD
+output. The channel manifest still controls the scene coordinates.
+
+`GetSupportedGraphicsResolutions()` returns SD (720 × 480), HD (1280 × 720)
+and FHD (1920 × 1080) in that order. Only the active entry has both
+`ui` and `preferred` set. With the default FHD output you can therefore
+read `FHD` from the following loop even when the app lays out at HD.
+
+```brightscript
+device = CreateObject("roDeviceInfo")
+for each mode in device.GetSupportedGraphicsResolutions()
+    if mode.ui then print mode.name
+end for
+```
+
+The browser uses local capability fixtures for Roku presets. The measured
+setup reported connected HDMI, inactive HDCP 2.2 and positive decode
+results for H.264, HEVC Main level 5.1 and VP9 profile 0. The simulator
+models those queries and returns `false` for unknown codecs.
+`GetDrmInfoEx()` omits PlayReady and supplies an empty Widevine record.
+The preview checks the record types only. It does not query a license
+server, reproduce the device's private fields or establish playback support.
+
+The same HD and FHD probes in Edge with brs-engine 2.7.4 and
+brs-scenegraph 0.7.4 reported `TV`, unboxed `Boolean` codec results and
+a PlayReady record. The Ultra and Hosanna returned `STB`, `roBoolean`
+and `Invalid` respectively. These checks cover device setup only.
+
 ## Roku comparisons
 
 The [shared checks](./contribute-scenegraph.md#replay-a-probe) ran on
