@@ -9,6 +9,7 @@ import {
   VirtualNodeFieldObserverManager,
 } from './VirtualNodeFieldObserverManager';
 import { SGAssociativeField, type FieldTransfer } from './SGAssociativeField';
+import { optionalNode, SGNodeUpdate } from './SGNodeUpdate';
 import { isSGSubtype, nativeParent, nativeSubtype } from './VirtualNodeUtils';
 
 // Only renderers that depend on consecutive draws need this notification.
@@ -535,26 +536,22 @@ export class VirtualSGNode implements IObservableWebSGNode, ISGNNode {
     return true;
   }
 
-  update(fields: any, addFields: boolean = false) {
+  update(fields: any, addFields: boolean = false, operation?: SGNodeUpdate<ISGNNode>) {
     // Start batch update - disable renders during field updates
     const wasUpdating = this._isUpdating;
     this._isUpdating = true;
 
     try {
       for (const key in fields) {
-        if (key === 'children') {
-          const childrenJson = fields[key];
-          for (const childJson of childrenJson) {
-            const subType = childJson.subType || this._subType;
-            const childNode = CreateObject<ISGNNode>('roSGNode', subType);
-            if (childNode) {
-              childNode.update(childJson, addFields);
-            } else {
-              console.error(`Failed to create child node of type ${subType}`);
-            }
-            this.appendChild(childNode);
+        const name = key.toLowerCase();
+        if (name === 'children') {
+          if (!Array.isArray(fields[key])) continue;
+          operation ??= new SGNodeUpdate<ISGNNode>(addFields, type => CreateObject('roSGNode', type, optionalNode));
+          for (const item of fields[key]) {
+            const child = operation.node(item, this._subType);
+            if (child) this.appendChild(child);
           }
-        } else if (key !== 'subType') {
+        } else if (name !== 'subtype') {
           const descriptor = this.getPropertyDescriptor(key);
           if (descriptor) {
             this[key] = fields[key];

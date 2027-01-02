@@ -1,4 +1,5 @@
 import { SGAssociativeField } from '../sg/SGAssociativeField';
+import { SGNodeUpdate } from '../sg/SGNodeUpdate';
 import { aa, clearRecord, ro, type as valueType } from './values.js';
 import { copyTypes, fieldType, memberType, nodeHandle, nodeState, setType, sgType } from './valueTypes.js';
 import {
@@ -125,11 +126,7 @@ export function nodeFields(state, target, create, nodes, rendering, afterWrite) 
     const before = target[key];
     if (update && type === 'node' && value !== undefined && !value?.[ro]) {
       if (Array.isArray(value)) return false;
-      if (typeof value === 'object') {
-        const child = create(value.subtype ?? 'Node');
-        child.update(value, true);
-        value = child;
-      } else value = undefined;
+      value = update.node(value, state.top.subtype());
     }
     if (
       key === 'font' &&
@@ -175,16 +172,20 @@ export function nodeFields(state, target, create, nodes, rendering, afterWrite) 
     }
     return result;
   }
-  function setFields(values, update, addFields) {
+  function setFields(values, update) {
     for (const [name, value] of Object.entries(values)) {
       const key = lower(name);
-      if (update && key === 'children' && Array.isArray(value)) {
-        for (const item of value) state.top.createchild(item.subtype ?? state.top.subtype()).update(item, addFields);
+      if (update && key === 'children') {
+        if (!Array.isArray(value)) continue;
+        for (const item of value) {
+          const child = update.node(item, state.top.subtype());
+          if (child) state.top.appendchild(child);
+        }
         continue;
       }
       if (update && key === 'subtype') continue;
       const tag = memberType(values, name, value);
-      if (addFields && !touch(key)) add(key, inferredType(value, tag));
+      if (update?.addFields && !touch(key)) add(key, inferredType(value, tag));
       write(key, value, update, tag);
     }
     return true;
@@ -235,8 +236,8 @@ export function nodeFields(state, target, create, nodes, rendering, afterWrite) 
       return true;
     },
     setfield: (name, value, tag) => write(lower(name), value, false, tag),
-    setfields: values => setFields(values, false, false),
-    update: (values, addFields = false) => setFields(values, true, addFields),
+    setfields: values => setFields(values),
+    update: (values, addFields = false, operation = new SGNodeUpdate(addFields, create)) => setFields(values, operation),
   });
   state.fields = {
     copyValue,

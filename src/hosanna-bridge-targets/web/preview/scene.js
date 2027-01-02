@@ -268,11 +268,12 @@ export function sceneGraph(
   // XML and createChild initialize ordinary components before insertion.
   // Cells supplied by a renderer already belong to their collection.
   const childOptions = { initBeforeAttach: true };
-  function createNode(name, attributes, parent) {
+  function createNode(name, attributes, parent, options = childOptions) {
     const local = activeCall?.namespace && activeCall.namespace + ':' + name;
     const type = local && Object.hasOwn(components, local.toLowerCase()) ? local : name;
-    return node(type, attributes, parent, [], childOptions);
+    return node(type, attributes, parent, [], options);
   }
+  const createUpdateNode = name => createNode(name, {}, undefined, { optional: true });
 
   function systemFont(size, bold = false) {
     const view = nodes.get(node('Font')).view;
@@ -281,7 +282,7 @@ export function sceneGraph(
     return view;
   }
 
-  function node(name, attributes = {}, parent, children = [], { clone, defer, initBeforeAttach } = {}) {
+  function node(name, attributes = {}, parent, children = [], { clone, defer, initBeforeAttach, optional } = {}) {
     const type = name.toLowerCase();
     const scope = aa({ global });
     const bindSpace = (receiver, job) =>
@@ -293,7 +294,7 @@ export function sceneGraph(
     const nativeType = nativeTypes.get(base);
     if (nativeType?.abstract) return undefined;
     const view = native.create(base);
-    if (!view && !component && loaders.isLibraryName(type)) return;
+    if (!view && !component && (optional || loaders.isLibraryName(type))) return;
     if (!view)
       throw Error('Unsupported SceneGraph node ' + (component ? component.base + ' extended by ' : '') + name);
     const pending = initBeforeAttach && component && parent;
@@ -409,7 +410,7 @@ export function sceneGraph(
         return callResult(result);
       },
     });
-    const top = nodeFields(state, target, node, nodes, rendering, (key, value, notify) => {
+    const top = nodeFields(state, target, createUpdateNode, nodes, rendering, (key, value, notify) => {
       if (lifetime.closed || (view instanceof WebSGTask && key === 'control')) return;
       if (view instanceof WebSGLayoutGroup && key === 'change') layout(view);
       if (view instanceof WebSGCollection && key === 'content') {

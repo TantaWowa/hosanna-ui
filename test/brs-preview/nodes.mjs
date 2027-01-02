@@ -5,6 +5,52 @@ import { strToU8 } from 'fflate';
 // compares the complete, unmodified apps with the recorded device traces.
 export async function checkNodes(sceneCheck) {
   await sceneCheck(
+    'update-child-records',
+    '<Group id="holder"><Rectangle id="original"/></Group><Badge id="declared"/>',
+    `sub init()
+      for each add in [false, true]
+        p = m.top.findNode("holder")
+        original = p.getChild(0)
+        start = p.getChildCount()
+        a = {}
+        a.SetModeCaseSensitive()
+        a["subType"] = "Rectangle"
+        a["width"] = 180
+        a["height"] = 90
+        a["color"] = "0x40E583FF"
+        a["extra"] = 31
+        p.update({children:[a, {subtype:""}, {subtype:"Missing"}, {}, {subtype:invalid}]},add)
+        if p.getChildCount() <> start + 3 or not p.getChild(0).isSameNode(original) then throw "append"
+        r = p.getChild(start)
+        if r.subtype() <> "Rectangle" or r.width <> 180 or r.hasField("extra") <> add then throw "rectangle"
+        if not r.getParent().isSameNode(p) or p.getChild(start+1).subtype() <> "Group" then throw "parent"
+        if p.getChild(start+2).subtype() <> "Group" then throw "default"
+        a["SUBTYPE"] = "Badge"
+        a["subType"] = "Poster"
+        a["text"] = "Badge"
+        p.update({children:[{children:[a]}, {CHILDREN:[a,a]}]},add)
+        left = p.getChild(start+3)
+        right = p.getChild(start+4)
+        if left.getChildCount() <> 0 or right.getChildCount() <> 1 then throw "repeated record"
+        c = right.getChild(0)
+        if not c.getParent().isSameNode(right) or c.subtype() <> "Badge" or c.text <> "Badge" then throw "nested"
+        if c.hasField("subtype") or c.isSameNode(m.top.findNode("declared")) then throw "identity"
+        if a["subType"] <> "Poster" or a["SUBTYPE"] <> "Badge" or a["subtype"] <> invalid then throw "modified AA"
+        q = CreateObject("roSGNode","Group")
+        q.addField("held","node",false)
+        q.addField("raw","assocarray",false)
+        q.update({held:a, raw:a},add)
+        if q.held.subtype() <> "Badge" or q.held.hasField("extra") <> add then throw "node field"
+        if type(q.raw) <> "roAssociativeArray" or q.held.isSameNode(c) then throw "record"
+        q.update({held:{subtype:"Missing"}},add)
+        if q.held <> invalid then throw "missing type"
+      end for
+      m.top.findNode("declared").text = "Record checks passed"
+    end sub`,
+    async page => page.getByText('Record checks passed').waitFor(),
+    { files: { 'components/Badge.xml': strToU8('<component name="Badge" extends="Label"/>') } }
+  );
+  await sceneCheck(
     'native-registry',
     '<Rows id="derived"/><Label id="status"/>',
     `sub init()
