@@ -338,6 +338,60 @@ experiment shows how easily JPEG can affect thin colored edges. It
 cannot isolate every cause of the difference. Keep both mismatches,
 include every edge pixel and apply the original 2% threshold.
 
+### Separate encoding and drawing differences
+
+Keep the gallery variables and the `capture_gallery` function from
+[Capture matching journeys](#capture-matching-journeys). For a fresh study
+use a new private `evidence` directory. The device command replaces the
+developer channel under an exclusive Device Deck lease on `ms`. Skip both
+capture commands when reusing the same verified recordings.
+
+```sh
+capture_gallery --source device ZORectanglesExample PCRectanglesInheritExample
+capture_gallery --source edge --modules "$BRS_ENGINE_MODULES" ZORectanglesExample PCRectanglesInheritExample
+head=$(git rev-parse HEAD)
+node "$suite/gallery-rectangles.mjs" --out "$evidence" --head "$head" \
+  --packages "$ROKU_GALLERY_ZIPS" > "$out/rectangles.json"
+ROKU_RECTANGLE_REPLAY="$evidence" ROKU_RECTANGLE_HEAD="$head" \
+  node --test "$suite/gallery-rectangles.node-test.mjs"
+```
+
+For saved captures, supply the actual simulator commit instead of the
+current checkout. Both originals must have two nonblank stills on all
+three targets. The command verifies the ZIPs, manifests, launch schedule
+and file digests. It reads the background from each verified ZIP. The
+optional private replay test compares every region with the normal
+scorer, which reads all captures in the supplied directory. The other
+tests need no external assets.
+
+Read `sources` for revisions, image formats, sampling, quantization table
+digests and repeatability. At each checkpoint, each simulator has three
+sets of counts in the original masks.
+
+- `strict` uses the original RGB difference. `near` counts changes within
+  two pixels of a rectangle perimeter, including corners and internal
+  edges. `other` counts the rest. Keep both.
+- `sameFrame` compares each PNG with a single full-frame Sharp quality-75
+  4:2:0 JPEG round trip. `residual` compares the Ultra with that round trip.
+  Check `matchingTablesAndSampling` before interpreting the result. The
+  setting came from JPEG headers before comparing the regions. A table
+  match cannot identify the device encoder.
+- `scene` records pixels closer in RGB to any nominal layer combination
+  than to the packaged background. Compare missing pixels and spill
+  independently. Edges are left, top, exclusive right and exclusive bottom.
+  Each scan requires one crossing within 12 pixels, with six of eleven
+  adjacent lines on the same side. The five 16 × 16 patches estimate
+  visible opacity from the nominal underlay and fill. The estimate can
+  include color conversion error.
+- `defects` at the first opaque checkpoint compares each original frame
+  against a deliberately changed copy, first raw and then with both
+  encoded. Counts stay in red, green, blue order. Check translation,
+  cropping, order and tint below and above the threshold.
+
+See the [measured limits](../../../website/docs/platforms/roku-rectangle-capture.md).
+This diagnostic leaves the strict result, behavior checks and all 64
+original samples intact. It does not supply a calibrated score.
+
 ### Record a visual or behavioral inspection
 
 Review each applicable check against the frame pair, video and ordered
