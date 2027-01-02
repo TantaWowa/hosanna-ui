@@ -1157,6 +1157,36 @@ node "$suite/replay.mjs" \
   setfocus-return-probe
 ```
 
+### Check legacy dialogs
+
+After the rig setup in `test/brs-preview/conformance/ownership.md`, run
+`node test/brs-preview/conformance/dialogs.mjs`. This checks the same
+four dialog types with JavaScript and a compiled BrightScript ZIP in
+separate Edge contexts at HD and FHD. It checks settled pixels, focus,
+typing, masked entry, rotation, timed close and reopening. The ZIP
+also observes the stock child nodes.
+
+For a [hardware comparison](./roku-sample-scorecard.md#legacy-dialog-rerun),
+use the gallery replay steps with `DialogExample`, `KeyboardDialogExample`,
+`PinDialogExample` and `ProgressDialogExample`. Keep the unchanged ZIPs
+and raw recordings outside Git. Observe the full scene privately. Remove
+any Roku OS phone prompt from shared media. The January 2 keyboard
+comparison omits the first 146 rows from the video on every target.
+No rows were removed from the scored foreground.
+
+Compare the backdrop at (32, 345), the divider edges and the lit area
+of each focused key. At `3351e5a`, the backdrop RGB values for the open
+HD dialog were (25, 7, 45) on Roku, (24, 9, 44) in Hosanna and
+(42, 21, 61) in brs-engine. The `h` highlight spanned 82 × 78 on
+Roku and Hosanna and 70 × 62 in brs-engine.
+
+For timing, align the first frame of dimming and keep the original
+frame rates. Check the first appearance of artwork separately. To
+measure rotation in these HD captures, track the angle of the bright
+portion of the ring around (640, 391), within four pixels of radius 38.
+Weight each pixel by the amount its green channel exceeds 140. Unwrap
+the angle across turns and fit the change over time.
+
 ## Choose the owner
 
 When only one browser mode reproduces a defect, check

@@ -156,6 +156,52 @@ nor the PIN sample logs field callbacks, so all three remain unmeasured
 for behavior. Only TextEditBox passes behavior in both previews. No
 sample in this rerun passes all applicable checks.
 
+### Legacy dialog rerun
+
+On January 2, 2027 we replayed all 20 checkpoints in four unchanged HD
+dialog samples against a Roku Ultra 4850X, OS 16.0.4. Both previews used
+Edge 159. These are the **worst foreground pixel differences** from Roku
+per package. The baseline is the 64-sample run at `3e912e2`. The two
+later Hosanna revisions use a new four-package hardware capture.
+The [node coverage table](./scenegraph-coverage.md#legacy-dialogs) lists
+the panel sizes and key sequences.
+
+| Original sample | Stills | Hosanna baseline | Hosanna `3a3a9c1` | Hosanna `3351e5a` | brs-engine 2.7.4 with SG 0.7.4 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| DialogExample | 4 | 53.31% | 1.96% | 1.96% | 27.80% |
+| PinDialogExample | 6 | 27.62% | 1.71% | 1.71% | 6.36% |
+| KeyboardDialogExample | 6 | 26.32% | 3.25% | 2.94% | 22.64% |
+| ProgressDialogExample | 4 | 48.07% | 1.64% | 1.64% | 29.05% |
+
+Hosanna was closer on that measure at every checkpoint. **16 of 20**
+stills met the original 2% limit in Hosanna. The four open keyboard
+frames exceeded it. At the first open checkpoint, 8,106 of 13,334
+differing pixels were in key labels and actions, 3,152 in the title
+and 44 in the edit strip and cursor. Changing the shared keyboard
+also reduced the worst difference in the separate nine-checkpoint
+KeyboardExample from 4.07% to 3.79%.
+
+Both previews reached the same visible states. After aligning on first
+dimming, the Down highlight in KeyboardDialog began 440 ms later than
+the HDMI recording in Hosanna and 400 ms later in brs-engine. PinDialog
+differed by 173 ms and 133 ms respectively against a 134 ms limit.
+Hosanna measured 133 ms for the same PIN move in the preceding run.
+These recording offsets include capture variability. They don't isolate
+input latency.
+
+The ProgressDialog ring took about two seconds per clockwise turn on
+all three targets. It disappeared after 46 frames at 15 fps on Roku
+and 76 at 25 fps in both previews. In Hosanna the artwork followed the
+ring by six frames in this run and one in the preceding run.
+
+Including the artwork delay, Hosanna passed the behavior checks on
+Dialog alone. The pinned preview passed on Dialog, PinDialog and
+ProgressDialog. Letter shapes still differed, and both previews missed
+the perceptual test in all four packages. HD calibration remains
+unverified. **Neither preview passed all applicable checks on any of
+the four.** The explorer and the 64-sample totals retain their own
+recorded revision.
+
 ### Perceptual foreground score
 
 **Check the lowest-scoring window as well as the average.** Clipping

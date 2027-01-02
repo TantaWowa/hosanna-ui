@@ -912,6 +912,41 @@ for `KeyboardExample`, `MiniKeyboardExample`, `PinPadExample` and
 `TextEditBoxExample`. Use synthetic input and remove any system pairing
 prompts from shared screenshots.
 
+## Legacy dialogs
+
+Set `scene.dialog` to a `Dialog`, `KeyboardDialog`, `PinDialog` or
+`ProgressDialog`. Use Back to dismiss it. With `optionsDialog` set,
+Options also dismisses the dialog. On a stock PIN dialog, Options toggles
+the highlight without changing the selected key. Enter a synthetic digit
+only. The browser keeps the slot masked and uses no password field.
+
+These measurements come from the [four original HD examples](./roku-sample-scorecard.md#legacy-dialog-rerun)
+on a Roku Ultra 4850X running OS 16.0.4. Sizes describe the visible
+background artwork in scene pixels. A dialog's reported `width` alone
+doesn't give the size of its input surface.
+
+| Dialog | Roku artwork | Hosanna artwork | What to check |
+| --- | ---: | ---: | --- |
+| Dialog | 690 × 190 | 690 × 190 | Information icon, title, divider, left-aligned message, Options, then OK to reopen |
+| PinDialog | 660 × 470 | 660 × 469 | Right and Down move focus to 5. OK fills one of four slots. The hint stays below the keypad. |
+| KeyboardDialog | 1013 × 473 | 1012 × 473 | Right and Down move from Shift through `a` to `h`. OK inserts `h` and Back restores the prompt. |
+| ProgressDialog | 690 × 214 | 690 × 214 | The 80 px ring turns clockwise. The sample sets `close` after three seconds. |
+
+A separate instrumented control at HD and FHD checked fields the originals
+don't log. The Scene retained focus while each dialog was in the focus
+chain. Entering `h` notified the dialog, keyboard and edit box of the text
+change, then notified the cursor observer. The PIN length changed on the
+dialog before the pad. Timer dismissal reported `close = true` followed
+by `wasClosed` with an invalid payload.
+
+Hosanna `3351e5a` matched 161 trace lines at each resolution after
+normalizing case, spaces and rounding coordinates to two decimal places.
+The pinned brs-engine reported `true` for `wasClosed` and omitted the
+initial PIN focus notifications. The [paired browser check](./contribute-scenegraph.md#check-legacy-dialogs)
+also exercises ordinary JavaScript. Arbitrary button layouts,
+`StandardDialog` variants and the Roku OS phone notification are separate
+from this comparison.
+
 ## Display and scene coordinates
 
 Read `scene.currentDesignResolution` for the
@@ -1681,7 +1716,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | ColorFieldInterpolator | Tested | [Packed colors and painted fills](#color-interpolation) across multiple keys, alpha changes and reversal. Some channels differ by one level. |
 | ComponentLibrary | Partial | [Local ZIPs](#load-a-component-library), provider names, load events and replacement. No live downloads. |
 | ContentNode | Tested | Children, titles and field updates. |
-| Dialog | Partial | Opening, input and dismissal. No arbitrary button layouts. |
+| Dialog | Partial | [Information icon, divider, Options and reopening](#legacy-dialogs). |
 | DialogBase | Missing | No ZIP binding. Additional catalog entry. |
 | DynamicCustomKeyboard | Missing | No ZIP binding. |
 | DynamicKeyboard | Missing | Browser bridge class exists. ZIP binding needed. |
@@ -1697,7 +1732,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | Group | Tested | Nested transforms, [inherited opacity](./roku-rectangle-capture.md#inherited-opacity) and custom XML children. |
 | InfoPane | Partial | InfoLabel alias, infoText, bulletText, colors and bottom-aligned infoText2. Custom decoration remains open. Additional catalog entry. |
 | Keyboard | Partial | Stock layout, Shift, cursor controls and wrapping. No device preferences. |
-| KeyboardDialog | Partial | Opening, input and dismissal. No arbitrary button layouts. |
+| KeyboardDialog | Partial | [Full keyboard, typing and Back](#legacy-dialogs). Label differences remain. |
 | Label | Tested | System and packaged fonts, wrapping, alignment, opacity and grapheme-safe truncation. |
 | LabelBase | Base | Basic text via Label. |
 | LabelList | Tested | [Regular and focused text, inactive highlights and list bounds](#labellist-text-and-focus), floating focus, fixed wrap, held keys, reversal and selection. |
@@ -1716,12 +1751,12 @@ memory, media playback and services on Roku. No row promises complete API covera
 | PanelSet | Partial | Two slots, stacked panels, mid-slide reversals, replacement and removal. See the zero-duration behavior above. |
 | ParallelAnimation | Tested | Ordered and simultaneous child timelines. |
 | ParentalControlPinPad | Missing | No ZIP binding. Additional catalog entry. |
-| PinDialog | Partial | Opening, input and dismissal. No arbitrary button layouts. |
+| PinDialog | Partial | [Four masked slots, highlight toggle and dismissal](#legacy-dialogs). |
 | PinPad | Partial | Three-column navigation, masked slots, deletion and clear. |
 | Poster | Partial | Local and offline images, load status, [package path lookup](#packaged-posters) and [scale and rotation pivots](#poster-pivots). No live downloads. |
 | PosterGrid | Partial | Poster and first caption heights, row spacing, jumps and animated arrow navigation. Custom caption metrics remain open. |
 | ProgressBar | Missing | No ZIP binding. Additional catalog entry. |
-| ProgressDialog | Partial | Spinner and dismissal by timer. |
+| ProgressDialog | Partial | [Clockwise spinner and timed dismissal](#legacy-dialogs). Artwork can appear late. |
 | RadioButtonList | Tested | [Fixed focus and wrap](#buttons-and-choice-lists), single checked item and repeated OK. |
 | Rectangle | Tested | Color, bounds, rotation, clipping and [overlap blending](./roku-rectangle-capture.md#inherited-opacity). [HD edges](./roku-rectangle-capture.md#hd-rectangle-edges) follow the display grid. [Touching opaque fills](./roku-rectangle-capture.md#touching-opaque-rectangles) match all 16 measured joins. Mixed colors and alpha can still differ. |
 | RowList | Partial | Custom cells, posters, labels, counters, variable widths, per-row offsets and navigation across uneven rows. [Equal-size page edits](#returning-to-a-replaced-page) reuse cells. Some focus callbacks differ during holds. |
