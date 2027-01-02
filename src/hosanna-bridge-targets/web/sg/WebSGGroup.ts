@@ -43,7 +43,7 @@ function gridOffset(n: number): number {
 
 // On the 1080p Ultra, HD positions and sizes are truncated separately at
 // display resolution. Apply the correction in local units to paint alone.
-export function hdPaintBox(node: WebSGGroup, left: number, top: number, width: number, height: number): I2DRectangle {
+export function hdPaintBox(node: WebSGGroup, left: number, top: number, width: number, height: number) {
   let x = left;
   let y = top;
   let sx = 1;
@@ -77,7 +77,16 @@ export function hdPaintBox(node: WebSGGroup, left: number, top: number, width: n
     width -= gridOffset(width * sx) / sx;
     height -= gridOffset(height * sy) / sy;
   }
-  return { x: left, y: top, width, height };
+  // Retain the integer display origin for unscaled sibling fills. Contact
+  // must be tested before projecting a shared edge back onto the HD surface.
+  const displayX = Math.trunc(x * 1.5);
+  const displayY = Math.trunc(y * 1.5);
+  return {
+    x: left, y: top, width, height,
+    unscaled: sx === 1 && sy === 1, displayX, displayY,
+    displayRight: displayX + Math.round(width * 1.5),
+    displayBottom: displayY + Math.round(height * 1.5),
+  };
 }
 
 export function xywh({ x, y, width, height }: I2DRectangle, pad = 0): string {
@@ -146,12 +155,16 @@ export class WebSGGroup extends WebSGNode implements ISGNGroup {
       if (parent instanceof WebSGGroup) parent.watchOrigin();
       this.refreshOrigin();
     }
-    // The first child can turn a translucent leaf into two independent draws.
-    // Opaque branches need no traversal or extra DOM on attach or detach.
-    if (previous !== 1 && !old.children.length) old[updateOpacity]();
+    // Adding a first child or removing the last changes how a translucent
+    // leaf paints, and whether a solid Rectangle is an uninterrupted draw.
+    if (old instanceof WebSGGroup && !old.children.length && (previous !== 1 || old._subType === 'Rectangle')) {
+      old[updateOpacity]();
+    }
     if (parent instanceof WebSGGroup && parent.children.length === 1) {
       // A Poster placeholder may differ from its SG opacity in either direction.
-      if (parent.opacity !== 1 || parent._style.opacity !== '1') parent[updateOpacity]();
+      if (parent.opacity !== 1 || parent._style.opacity !== '1' || parent._subType === 'Rectangle') {
+        parent[updateOpacity]();
+      }
     }
     if (previous !== 1 || (parent instanceof WebSGGroup && parent[childOpacity] !== 1)) {
       this[updateOpacity]();

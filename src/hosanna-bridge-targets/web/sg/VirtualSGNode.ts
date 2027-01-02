@@ -11,6 +11,16 @@ import {
 import { SGAssociativeField, type FieldTransfer } from './SGAssociativeField';
 import { isSGSubtype, nativeParent, nativeSubtype } from './VirtualNodeUtils';
 
+// Only renderers that depend on consecutive draws need this notification.
+export const paintNeighbors = Symbol('paintNeighbors');
+
+function refreshNeighbors(children: ISGNNode[], index: number): void {
+  const child = children[index];
+  if (child instanceof VirtualSGNode) {
+    child[paintNeighbors]?.(children[index - 1], children[index + 1]);
+  }
+}
+
 let uniqueSGId = 0;
 
 /**
@@ -354,11 +364,21 @@ export class VirtualSGNode implements IObservableWebSGNode, ISGNNode {
     return true;
   }
 
+  [paintNeighbors]?(before?: ISGNNode, after?: ISGNNode): void;
+
   setParent(parent: ISGNNode, index?: number) {
     if (this.parent && this.parent !== parent) {
       this.parent.removeChild(this);
     }
     this.parent = parent;
+    if (parent instanceof VirtualSGNode) {
+      const at = Math.min(index ?? parent.children.length - 1, parent.children.length - 1);
+      refreshNeighbors(parent.children, at - 1);
+      refreshNeighbors(parent.children, at);
+      refreshNeighbors(parent.children, at + 1);
+    } else {
+      this[paintNeighbors]?.();
+    }
   }
 
   createChild<T extends ISGNNode = ISGNNode>(nodeType: string): T {
@@ -468,6 +488,8 @@ export class VirtualSGNode implements IObservableWebSGNode, ISGNNode {
         // parent.removeChild invoked inside setParent will no-op.
         (child as any).setParent(undefined);
       }
+      refreshNeighbors(this.children, index - 1);
+      refreshNeighbors(this.children, index);
       return true;
     }
     return false;
