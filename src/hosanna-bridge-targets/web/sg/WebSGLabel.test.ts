@@ -16,6 +16,7 @@ describe('WebSGLabel', () => {
     // Define a mock document with a cookie property
     global.document = {
       cookie: 'example.com/path1=cookie1; example.com/path2=cookie2; another.com/path1=cookie3',
+      fonts: { add: vi.fn() },
       body: {
         appendChild: vi.fn(),
         removeChild: vi.fn(),
@@ -32,6 +33,7 @@ describe('WebSGLabel', () => {
           getContext: vi.fn().mockReturnValue({
             font: '',
             measureText: vi.fn().mockReturnValue({
+              width: 12,
               fontBoundingBoxAscent: 34,
               fontBoundingBoxDescent: 9,
             }),
@@ -455,10 +457,13 @@ describe('WebSGLabel', () => {
       const style = label.div!.style;
       expect(style.color).toBe('#ff0000');
       expect(style.width).toBe('200px');
-      expect(style.height).toBe('50.0001px');
-      expect(style.justifyContent).toBe(SGFHorizontalAlignment.Left);
-      expect(style.alignItems).toBe(SGFVerticalAlignment.Center);
-      expect(style.whiteSpace).toBe('pre-wrap');
+      expect(style.height).toBe('50px');
+      expect(style.flexDirection).toBe('column');
+      expect(style.alignItems).toBe(SGFHorizontalAlignment.Left);
+      expect(style.justifyContent).toBe(SGFVerticalAlignment.Center);
+      const [line] = vi.mocked(label.div!.replaceChildren).mock.lastCall as HTMLElement[];
+      expect(line.textContent).toBe('Styled Text');
+      expect(line.style.cssText).toContain('white-space:pre');
     });
 
     it('should apply leading ellipsis', () => {
@@ -510,12 +515,19 @@ describe('WebSGLabel', () => {
       label.render();
 
       expect(label.div!.style.width).toBe('400px');
-      expect(label.div!.style.height).toBe('100.0002px');
-      expect(label.div!.style.lineHeight).toBe('82px');
-
-      const measurementDivs = vi.mocked(document.body.appendChild).mock.calls.map(([element]) => element as HTMLDivElement);
-      expect(measurementDivs.some((element) => element.style.width === '200px' && element.style.lineHeight === '41px' && element.style.font.includes('34px') && element.style.letterSpacing === '2.52px')).toBe(true);
-      expect(measurementDivs.some((element) => element.style.width === '400px' || element.style.lineHeight === '82px' || element.style.font.includes('68px') || element.style.letterSpacing === '5.03px')).toBe(false);
+      expect(label.div!.style.height).toBe('100px');
+      expect(label.div!.style.fontSize).toBe('68px');
+      expect(label.div!.style.rowGap).toBe('24px');
+      const rows = vi.mocked(label.div!.replaceChildren).mock.lastCall as HTMLElement[];
+      // The 34 px system font has a 36 px design line height. Only one
+      // complete line fits in the 50 px field at either display density.
+      expect(rows).toHaveLength(1);
+      expect(rows[0].style.lineHeight).toBe('72px');
+      expect(rows[0].textContent).toMatch(/…$/);
+      expect(label.isTextEllipsized).toBe(true);
+      label.wrap = false;
+      expect(label.div!.style.flexDirection).toBe('row');
+      expect(label.div!.style.rowGap).toBe('');
     });
   });
 
