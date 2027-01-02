@@ -582,7 +582,11 @@ function compileFile(
           if (sceneGraph) typed.add(lower(s.item));
         }
         if (kind(s) === 'DimStatement') declare(s.identifier);
-        if (kind(s) === 'CatchStatement') declare(s.exceptionVariable);
+        if (kind(s) === 'CatchStatement') {
+          declare(s.exceptionVariable);
+          // A catch can replace an integer local with an associative array.
+          if (sceneGraph) typed.add(lower(s.exceptionVariable));
+        }
       },
       { walkMode: WalkMode.visitAll }
     );
@@ -1031,21 +1035,19 @@ function compileFile(
         return ref(lower(n.identifier)) + '=R.dim([' + list(n.dimensions) + ']);' + clearType(lower(n.identifier));
       case 'TryCatchStatement':
         return 'try{' + emit(n.tryBranch) + '}' + emit(n.catchStatement);
-      case 'CatchStatement':
-        return (
-          'catch(' +
-          ref(lower(n.exceptionVariable)) +
-          '){' +
-          clearType(lower(n.exceptionVariable)) +
-          // A catch parameter shadows the outer local in this block only.
-          (debug ? sourceMap.generated('\n' + frameReader() + '\n', 'unmapped') : '') +
-          emit(n.catchBranch) +
-          '}'
-        );
+      case 'CatchStatement': {
+        const key = lower(n.exceptionVariable);
+        sourceMap?.includeBacktrace();
+        // BrightScript assigns the enclosing local. A JS catch parameter
+        // would shadow it, including in the debugger's frame reader.
+        const assign = ref(key) + '=R.catchError(_error)';
+        const bind = debug && key === 'm' ? 'm=_inspect(' + assign + ')' : assign;
+        return 'catch(_error){' + bind + ';' + clearType(key) + emit(n.catchBranch) + '}';
+      }
       case 'StopStatement':
         return 'debugger;';
       case 'ThrowStatement':
-        return 'throw Error(' + emit(n.expression) + ');';
+        return 'throw R.throwError(' + emit(n.expression) + ');';
       case 'PrintStatement':
         if (sceneGraph)
           return (

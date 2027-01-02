@@ -173,6 +173,20 @@ The first frame should point to `ReadRows` at line 7, column 9. Its caller
 is `Main` at line 2, column 3. Replace `Missing` with `Count`, restart the
 preview and check the console for zero.
 
+For handled errors, `test/brs-preview/exceptions.mjs` compares the
+[catch fields and backtrace](./scenegraph-coverage.md#inspect-a-caught-error)
+in regular and debug previews. It pauses inside a handler, checks the
+original record after rethrow and verifies separate stacks for an observer
+and a Task after `sleep()`. Compare the package filenames and one-based
+lines in caller order. Keep the raw JavaScript frames private to the
+diagnostic report. Verify that a handled throw leaves the error overlay
+hidden and a rethrown failure still redacts launch values.
+
+The compiler marks programs with catch blocks. For those programs the
+preview server saves a compressed line index in the local page before
+composing upstream maps. The browser reads it on the first caught error.
+Keep this metadata out of the channel and ordinary JavaScript preview.
+
 ## Replay a probe
 
 A probe is a small Roku package with a known sequence of observations.
