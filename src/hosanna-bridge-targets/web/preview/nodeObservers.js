@@ -68,13 +68,16 @@ export function nodeObservers(state, current, lifetime) {
   // Create the listener outside observe() so it cannot retain its first
   // registration or port through the closure after unobserve or close.
   const listen = key => event => dispatch(key, event);
-  function observe(field, callback, info, scoped, internal = false) {
-    const context = internal ? undefined : current();
+  function observe(field, callback, info, scoped, internal = false, context = internal ? undefined : current()) {
     const owner = internal ? state.call : context?.call;
     const key = field.toLowerCase();
     const port = callback instanceof WebRoMessagePort;
     if (lifetime.closed || !state.top.hasfield(key) || (!port && (!owner || typeof callback !== 'string')))
       return false;
+    if (state.beforeShow) {
+      state.beforeShow.push(() => observe(field, callback, info, scoped, internal, context));
+      return true;
+    }
     let group = lifetime.groups.get(fields.get(key));
     if (!group) {
       group = { subscriptions: new Set(), active: false };
@@ -100,12 +103,16 @@ export function nodeObservers(state, current, lifetime) {
     cleanup?.add(remove);
     return true;
   }
-  function remove(field, scoped) {
+  function remove(field, scoped, owner = current()?.call) {
+    if (state.beforeShow) {
+      state.beforeShow.push(() => remove(field, scoped, owner));
+      return true;
+    }
     const entries = lifetime.groups?.get(fields.get(field.toLowerCase()))?.subscriptions;
     if (!entries) return false;
     const before = entries.size;
     for (const entry of entries) {
-      if (!entry.internal && entry.scoped === scoped && (!scoped || entry.owner === current()?.call)) entry.remove();
+      if (!entry.internal && entry.scoped === scoped && (!scoped || entry.owner === owner)) entry.remove();
     }
     return entries.size !== before;
   }
