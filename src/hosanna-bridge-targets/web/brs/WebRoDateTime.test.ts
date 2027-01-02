@@ -355,15 +355,24 @@ describe('WebRoDateTime', () => {
       expect(result).toBe(new Date().getUTCHours());
     });
 
-    it('should return the correct last day of the month', () => {
-      const result = dateTime.GetLastDayOfMonth();
-      const date = new Date();
-      const lastDay = new Date(
-        date.getUTCFullYear(),
-        date.getUTCMonth() + 1,
-        0
-      ).getUTCDate();
-      expect(result).toBe(lastDay);
+    it.each([
+      ['2023-02-28T12:00:00Z', 28],
+      ['2024-02-29T23:59:59Z', 29],
+      ['2024-06-30T23:45:10Z', 30],
+      ['2024-07-01T00:15:10Z', 31],
+      ['2024-12-31T23:59:59Z', 31],
+    ] as const)('gets the last day of the UTC month containing %s without changing the clock', (iso, lastDay) => {
+      dateTime.FromISO8601String(iso);
+      expect(dateTime.GetLastDayOfMonth()).toBe(lastDay);
+      expect(dateTime.ToISOString()).toBe(new Date(iso).toISOString());
+    });
+
+    it('preserves local JS input and accepts unzoned UTC fields from BrightScript', () => {
+      const input = '2024-06-30 23:45:10.234';
+      dateTime.FromISO8601String(input);
+      expect(dateTime.ToISOString()).toBe(new Date(2024, 5, 30, 23, 45, 10, 234).toISOString());
+      dateTime.FromISO8601String(input, true);
+      expect(dateTime.ToISOString()).toBe('2024-06-30T23:45:10.234Z');
     });
 
     it('should return the correct milliseconds', () => {

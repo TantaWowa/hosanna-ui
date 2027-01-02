@@ -550,6 +550,24 @@ render script and its function observers produce 33 records, the message
 port produces four and the Task produces 14. These groups can interleave.
 Sorting or dropping duplicates can hide a missed or repeated notification.
 
+### Check local time and calendar dates
+
+Run `node test/brs-preview/run.mjs` after building Tools. The cases in
+`test/brs-preview/date-time.mjs` use isolated Edge contexts for London,
+Los Angeles and Kathmandu. They set the browser clock to January and
+leave the host clock alone. In BrightScript, an ISO timestamp without
+a zone starts in UTC. Preserve local constructor inputs in the JavaScript
+`HsDate` path when changing the shared `WebRoDateTime` implementation.
+
+For a [device comparison](./scenegraph-coverage.md#local-time-and-calendar-dates),
+record the current offset separately. On the Ultra with a winter offset
+of zero, `2024-06-30T23:45:10.234Z` was Sunday (0), the last day of June
+(30). After one `ToLocalTime()`, it was Monday (1) at 00:45:10.234 on
+July 1, with 31 days in the month. Compare `GetWeekday()`,
+`GetDayOfWeek()`, `GetLastDayOfMonth()` and `ToISOString("milliseconds")`
+before and after the call. A Task that changes its copy must leave the
+original clock in render scope intact.
+
 ### Check BrightScript expressions
 
 After bootstrapping the tools, run `node test/brs-preview/run.mjs` from

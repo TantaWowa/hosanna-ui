@@ -25,6 +25,13 @@ export class WebRoDateTime extends WebBrsComponent implements ISGRODateTime {
     this.markTime = seconds ? seconds * 1000 : Date.now();
   }
 
+  // Keep integer milliseconds intact when a Task receives its own clock.
+  clone(): WebRoDateTime {
+    const copy = new WebRoDateTime();
+    copy.markTime = this.markTime;
+    return copy;
+  }
+
   // Reset the date/time to the current time
   Mark(): void {
     this.markTime = Date.now();
@@ -143,9 +150,10 @@ export class WebRoDateTime extends WebBrsComponent implements ISGRODateTime {
     return format.replace(/hh|h|HH|H|mm|m|a/g, matched => map[matched]);
   }
 
-  // Set the date/time from an ISO 8601 string
-  FromISO8601String(dateString: string): void {
-    const dateParsed = dayjs(dateString, undefined, true).utc();
+  // HsDate passes local constructor fields without a zone. Native BrightScript
+  // instead treats those same fields as UTC until ToLocalTime is called.
+  FromISO8601String(dateString: string, assumeUtc = false): void {
+    const dateParsed = assumeUtc ? dayjs.utc(dateString, undefined, true) : dayjs(dateString, undefined, true);
     this.markTime = dateParsed.isValid() ? dateParsed.toDate().getTime() : 0;
   }
 
@@ -172,7 +180,8 @@ export class WebRoDateTime extends WebBrsComponent implements ISGRODateTime {
   // Get the last day of the month
   GetLastDayOfMonth(): number {
     const date = new Date(this.markTime);
-    return new Date(date.getUTCFullYear(), date.getUTCMonth() + 1, 0).getUTCDate();
+    date.setUTCMonth(date.getUTCMonth() + 1, 0);
+    return date.getUTCDate();
   }
 
   // Get milliseconds
@@ -195,7 +204,7 @@ export class WebRoDateTime extends WebBrsComponent implements ISGRODateTime {
     return new Date(this.markTime).getUTCSeconds();
   }
 
-  // Get the time zone offset in minutes
+  // The current system offset is independent of the stored date.
   GetTimeZoneOffset(): number {
     return new Date().getTimezoneOffset();
   }
