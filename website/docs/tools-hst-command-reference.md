@@ -124,8 +124,108 @@ npm run build:browser
 npx hst build roku prod device --hsc-project platforms/hsconfig-roku.prod.json
 ```
 
-
 Use the application debugger and Roku logs for device validation. Capture hardware footage through a configured capture card or display source.
+
+## Preview
+
+```text
+hst preview [input]
+```
+
+Serve a staged Roku channel, BrighterScript project, generated Hosanna channel (`hsconfig-roku.json`), ZIP, standalone `.brs`, or JavaScript module on loopback (`127.0.0.1`) with offline local service fixtures and isolated session presets.
+
+| Option | Purpose |
+| --- | --- |
+| `--fixtures <path>` | Local service fixtures JSON file (explicit fixtures, redacted recordings, opt-in loopback dev endpoints) |
+| `--recordings <path...>` | Redacted HTTP recording JSON file(s) (`redacted: true`) to replay offline |
+| `--dev-endpoint <url...>` | Opt-in loopback development endpoint prefix (`127.0.0.1`, `localhost`, or `::1` only; credentials stripped) |
+| `--preset <name-or-path>` | Built-in device preset (`ultra`, `streaming-stick`, `express-hd`, `sd-tv`) or JSON preset file (`path` or `path#name`) |
+| `--session <id>` | Explicit preview session ID for concurrent isolation or opt-in reuse |
+| `--reuse-session` | Reuse persisted registry and device state for `--session` inside `--state-dir` |
+| `--state-dir <path>` | Isolated directory outside project/channel inputs for explicit `--reuse-session` storage |
+| `--reset-session` | Reset persisted state for `--session` back to its initial preset before launching |
+| `--resources <path>` | Legacy offline response ZIP with `http/host/path` or `https/host/path` entries (BrightScript input) |
+| `--debug` | Expose original BrightScript scopes and source maps |
+| `--timing fast\|native` | Use `native` to honor manifest splash minimum timing |
+| `--port <number>` | Loopback port (`0` selects a free port) |
+
+Examples:
+
+```bash
+# Run two isolated concurrent sessions with different presets and shared local fixtures
+npx hst preview ./platforms/roku/src --preset ./preview/presets.json#living-room --session room-a
+npx hst preview ./platforms/roku/src --preset ./preview/presets.json#bedroom --session room-b
+
+# Run a JavaScript module with local fixtures, redacted recordings, and explicit session reuse
+npx hst preview ./preview/entry.js \
+  --fixtures ./preview/fixtures.json \
+  --recordings ./preview/recorded.redacted.json \
+  --preset express-hd \
+  --session demo-1 \
+  --reuse-session \
+  --state-dir /tmp/hst-preview-state
+
+# Opt in to a local loopback development service (never production; credentials are stripped)
+npx hst preview ./platforms/roku/src --dev-endpoint http://127.0.0.1:4010/dev-api
+```
+
+Example fixture file (`fixtures.json`):
+
+```json
+{
+  "fixtures": [
+    {
+      "id": "catalog",
+      "method": "GET",
+      "url": "https://service.invalid/catalog",
+      "response": { "status": 200, "json": { "items": [{ "id": "demo-1", "title": "Sample" }] } }
+    },
+    {
+      "id": "retry-entitlement",
+      "method": "POST",
+      "url": "https://service.invalid/entitlement",
+      "responses": [
+        { "status": 503, "json": { "state": "retry" } },
+        { "status": 200, "json": { "state": "active" } }
+      ]
+    },
+    {
+      "id": "timeout-case",
+      "url": "https://service.invalid/timeout",
+      "response": { "delayMs": 200, "error": { "kind": "timeout", "message": "Synthetic timeout" } }
+    }
+  ],
+  "recordings": ["recorded.redacted.json"]
+}
+```
+
+Example preset catalog (`presets.json`):
+
+```json
+{
+  "presets": {
+    "living-room": {
+      "name": "living-room",
+      "device": { "id": "ultra", "model": "4850X", "locale": "en_US" },
+      "registry": { "app": { "profile": "guest" } },
+      "fixtures": "fixtures.json"
+    },
+    "bedroom": {
+      "name": "bedroom",
+      "device": { "id": "express-hd", "model": "3960X", "locale": "es_MX" },
+      "registry": { "app": { "profile": "kids" } },
+      "fixtures": "fixtures.json"
+    }
+  }
+}
+```
+
+### Safe fixture rules
+
+- Keep preview fixtures and recordings synthetic and offline. Unmatched requests fail locally with `404` and never fall back to external hosts.
+- Recordings must set `"redacted": true` and strip or replace sensitive headers, query parameters, and body fields with `[REDACTED]`. HST refuses recordings or fixtures containing raw `Authorization`, `Cookie`, `Set-Cookie`, API keys, or bearer tokens.
+- Opt-in `--dev-endpoint` URLs must target loopback (`127.0.0.1`, `localhost`, or `::1`). HST strips credential headers in both directions and blocks redirects outside opted-in loopback prefixes.
+- Keep raw media, third-party channel packages, credentials, and private recordings outside Git. Original fixture, recording, and preset inputs are read-only and never modified by preview sessions.
 
 ## Build Config
 

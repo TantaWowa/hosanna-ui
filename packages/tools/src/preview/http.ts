@@ -1,11 +1,13 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { ScriptScope } from './diagnostics';
+import { handlePreviewSessionHttp, type PreviewSession } from './session';
 
 export interface PreviewResponse {
   routes: Map<string, [string, string | Uint8Array]>;
   previewId?: string;
   scopes?: Map<string, ScriptScope[]>;
   channel?: { sha256: string };
+  session?: PreviewSession;
 }
 
 // The Vite host mounts a snapshot below a build-specific prefix. Resolve
@@ -17,6 +19,9 @@ export function respondToPreview(
   prefix = ''
 ) {
   const url = req.url?.slice(prefix.length) ?? '';
+  if (preview.session && (url === '/__hst' || url.startsWith('/__hst/'))) {
+    return handlePreviewSessionHttp(req, res, preview.session, preview.previewId, url);
+  }
   if (url === '/diagnostics' && preview.previewId && req.headers['x-preview'] === preview.previewId) {
     const map = preview.routes.get('/app.js.map')?.[1];
     return import('./diagnostics-server.js').then(({ reportError }) =>
