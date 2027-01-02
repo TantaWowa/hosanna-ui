@@ -245,12 +245,17 @@ responses, captures and reviews outside Git. Work from the framework root.
    accessing the device. Supply no address. Verify Home and release even
    after failure. Use HDMI for timed comparisons. The runner skips hardware
    launches for the 15 external originals. Never enable live hosts to fill
-   these gaps. Keep any URL-rewritten controls separate.
+   these gaps. Capture the 15 offline controls as a separate group for
+   the website. Record each control on Roku first so the Edge runner
+   can verify the same substituted ZIP and response bundle.
 
    ```bash
    capture_gallery --source device
+   capture_gallery --source device --control
+   capture_gallery --source edge --control --modules "$BRS_ENGINE_MODULES"
    node "$suite/gallery-replay.mjs" --source report --out "$proof" > "$proof/index.json"
-   node "$suite/gallery-score.mjs" --out "$proof" --head "$head" > "$proof/measured.json"
+   node "$suite/gallery-score.mjs" --out "$proof" --head "$head" \
+     --launch-timing --calibrated --perceptual > "$proof/measured.json"
    ```
 
 4. **Review differences.** Confirm package hashes, both RectangleExample
@@ -262,23 +267,29 @@ responses, captures and reviews outside Git. Work from the framework root.
 
    ```bash
    node "$suite/gallery-score.mjs" --out "$proof" --head "$head" \
+     --launch-timing --calibrated --perceptual \
      --review "$proof/reviews.json" > "$proof/scores.json"
    node website/scripts/sample-scorecard.mjs --scores "$proof/scores.json" \
      --candidate > "$proof/candidate.json"
    ```
 
-   Add `--calibrated` to the scoring command for an additional
-   [capture-calibrated comparison](./roku-rectangle-capture.md#calibrated-capture-score).
-   It reads the same private replay and preserves the strict review bindings.
+   Provide both image flags for a website refresh. Keep the same timing
+   options for measurement and review. For a historical replay made before
+   launch timing was recorded, omit `--launch-timing` from both commands
+   and keep the original timing caveat. For new captures, inspect
+   `launchTiming.basis` and `status` on each measured pair. Preserve gaps
+   when startup timing prevents matching an animation phase.
+
+   The [capture-calibrated comparison](./roku-rectangle-capture.md#calibrated-capture-score)
+   uses the same private replay and strict review bindings.
    Inspect `calibration.counts` and each target’s `calibrated.pixels`,
    `detail` and `frames`. An unvalidated resolution stays unmeasured.
    The independent checks still apply. See
    `test/brs-preview/conformance/gallery-calibration.md` for controls and
    reproduction steps.
 
-   Add `--perceptual` alone or alongside `--calibrated` to check
-   [foreground similarity](./roku-sample-scorecard.md#perceptual-foreground-score).
-   For each target, inspect `perceptual.pixels` and the mean and worst
+   For [foreground similarity](./roku-sample-scorecard.md#perceptual-foreground-score),
+   inspect each target’s `perceptual.pixels` and the mean and worst
    window of every region in `perceptual.frames`. Match the still hashes
    and checkpoint index to the original capture. The totals are in
    `perceptual.counts`. Keep `perceptual.controlCounts` separate. See
@@ -289,10 +300,19 @@ responses, captures and reviews outside Git. Work from the framework root.
    `website/src/components/SampleScorecard/measurements.json`. A partial
    rerun belongs under [later measurements](./roku-sample-scorecard.md#later-measurements).
    Keep its build and evidence separate. For a complete new baseline,
-   review every change before replacing the snapshot. Update the notes,
-   checkpoint numbers, totals and eight privacy-checked still sheet links
-   in `observations.json`. Keep the sheets in gallery order, eight samples
-   per sheet. Update the page’s dates, revisions, limits and linked clips.
+   review every change before replacing the snapshot. The candidate keeps
+   the original verdicts in `rows[].scores` and adds image-only `pixels`
+   plus `calibrated` and `perceptual` results. Check each resolution’s
+   `images` against the native crops. Frame indices start at 0 and the
+   explorer numbers regions from 1. Confirm `controls` stays separate.
+
+   Record the report’s `digest` and the reconstructed `strictDigest` on
+   the page. Check the latter against a strict-only score run with the
+   same reviews and timing options. Preserve earlier totals, revisions
+   and evidence as history before updating the current snapshot.
+   Update the notes, checkpoint numbers, totals and eight privacy-checked
+   still sheet links in `observations.json`. Keep the sheets in gallery order,
+   eight samples per sheet. Update the page’s dates, revisions, limits and linked clips.
    Recheck all rows against the full report and run website validation.
 
    ```bash
@@ -308,9 +328,7 @@ and original ZIP hashes. Its media catalog is separate. Updating a clip
 leaves the measured scores unchanged.
 
 1. Start with the reviewed replay above. For samples with external URLs,
-   capture the same local control on all three targets. Use
-   `capture_gallery --source device --control` before
-   `capture_gallery --source edge --modules "$BRS_ENGINE_MODULES" --control`.
+   use its separate local control recordings on all three targets.
    Verify the three ZIP hashes, resolution and ordered checkpoints match.
    Keep the original and substituted ZIP hashes separate.
 2. Make one PNG per run. Place three equal 16∶9 tiles across each row, in
@@ -362,8 +380,12 @@ leaves the measured scores unchanged.
 
 6. Review the checked file before copying it into the explorer. Run
    `npm --prefix website run docs:validate` and rebuild. Check the new
-   attachments, keyboard navigation, wipe, playback and failure messages
-   in a fresh Edge profile. Serve the build on a free loopback port.
+   attachments, keyboard navigation, image filters, **First miss** links,
+   region outlines, wipe, playback and failure messages in a fresh Edge
+   profile. Verify a region link reopens on the same sample, variant,
+   resolution, build, test and checkpoint. Keep alternate builds available
+   with their own labels. Do not outline a region over a different build.
+   Serve the build on a free loopback port.
 
    ```bash
    npm --prefix website run serve -- --host 127.0.0.1 --port 51071 --no-open

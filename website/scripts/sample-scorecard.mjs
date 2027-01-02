@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import { projectImages, verifyResults } from './sample-images.mjs';
 import { packages } from '../../test/brs-preview/conformance/gallery-inputs.mjs';
 
 const { values } = parseArgs({
@@ -14,83 +15,196 @@ const simulators = ['hosanna', 'engine'];
 const map = (keys, fn) => Object.fromEntries(keys.map(key => [key, fn(key)]));
 const statuses = ['pass', 'mismatch', 'unsupported', 'unmeasured', 'inapplicable'];
 
-// Allow only fixed-plan identities and verdicts out of the private report.
-// Never include device records, traces, reviewer identities or capture paths.
+const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+const imageMethods = ['calibrated', 'perceptual'];
+
+// This deliberately shares the scorer's verdicts. The website never infers
+// matches from a scaled public still, a missing checkpoint or an offline control.
 async function project(bytes) {
   const { catalog, gallery } = await import('../../test/brs-preview/conformance/gallery.mjs');
   const { directory } = await import('../../test/brs-preview/conformance/gallery-replay.mjs');
-  const { categoryTotals, combine, summarize } = await import('../../test/brs-preview/conformance/gallery-score.mjs');
+  const { calibration, validated } = await import('../../test/brs-preview/conformance/gallery-calibration.mjs');
+  const { perceptualMetric } = await import('../../test/brs-preview/conformance/gallery-perceptual.mjs');
+  const scorer = await import('../../test/brs-preview/conformance/gallery-score.mjs');
   const report = JSON.parse(bytes);
   assert.deepEqual(report.rejected, []);
   assert.match(report.head, /^[a-f0-9]{40}$/);
   for (const [key, value] of Object.entries(catalog)) assert.deepEqual(report[key], value, key);
-  assert.equal(report.rows.length, gallery.length);
-  const rows = gallery.map(({ id, path, sha, keys, mode, resolutions, checks, inapplicable }, i) => {
-    const row = report.rows[i];
-    assert.deepEqual([row.id, row.sha, row.keys, row.checks], [id, sha, keys, checks], id);
-    assert.deepEqual(
-      row.cases.map(c => c.resolution),
-      resolutions,
-      id
-    );
-    for (const { resolution, sources } of row.cases) {
-      for (const target of ['device', ...simulators]) {
-        const original = directory({ id, resolution, variant: 'original', target });
-        const source = sources[target];
-        assert.equal(source.report, original + '/run.json', 'Missing or substituted original ' + original);
-        assert.equal(source.sha, sha, original);
-        if (target !== 'device') assert.equal(source.head, report.head, original);
+  const extended = !!(report.calibration || report.perceptual);
+  if (extended) {
+    assert.ok(report.calibration && report.perceptual, 'Supply both --calibrated and --perceptual');
+    for (const [expected, actual] of [
+      [{ ...calibration, validated }, report.calibration],
+      [perceptualMetric, report.perceptual],
+    ])
+      for (const [key, value] of Object.entries(expected)) assert.deepEqual(actual[key], value, key);
+  }
+
+  function group(input, control) {
+    const plans = gallery.filter(row => !control || row.mode === 'external');
+    const variant = control ? 'control' : 'original';
+    const countField = control ? 'controlCounts' : 'counts';
+    assert.equal(input.length, plans.length, variant);
+    const rows = plans.map((plan, i) => {
+      const { id, path, sha, keys, mode, resolutions, checks, inapplicable } = plan;
+      const row = input[i];
+      assert.equal(row.id, id);
+      const tested = control ? row.cases[0].sources.device.sha : sha;
+      if (control) {
+        assert.equal(row.originalSha, sha);
+        assert.match(tested, /^[a-f0-9]{64}$/);
+        assert.notEqual(tested, sha, id);
+      } else assert.deepEqual([row.sha, row.keys, row.checks], [sha, keys, checks], id);
+      assert.deepEqual(
+        row.cases.map(c => c.resolution),
+        resolutions,
+        id
+      );
+      const cases = row.cases.map(({ resolution, sources, results }) => {
+        const name = target => directory({ id, resolution, variant, target });
+        for (const target of ['device', ...simulators]) {
+          const source = sources[target];
+          assert.equal(source.report, name(target) + '/run.json', 'Missing or substituted capture ' + name(target));
+          assert.equal(source.sha, tested, name(target));
+          if (target !== 'device') assert.equal(source.head, report.head, name(target));
+        }
+        const item = {
+          resolution,
+          ...map(simulators, simulator => {
+            const result = results[simulator];
+            assert.equal(result.key, name(simulator));
+            assert.equal(result.invalid, false, result.key);
+            for (const [key, value] of Object.entries(scorer.summarize(result.checks)))
+              assert.equal(result[key], value, result.key);
+            return map([...Object.keys(checks), ...Object.keys(inapplicable)], name => {
+              const status = result.checks[name].status;
+              assert.ok(statuses.includes(status), result.key);
+              assert.equal(status === 'inapplicable', name in inapplicable, result.key);
+              return status;
+            });
+          }),
+        };
+        if (extended) {
+          item.images = map(simulators, target =>
+            projectImages(results[target], plan, sources.device, resolution, report, scorer)
+          );
+          const [a, b] = simulators.map(target => results[target].perceptual.frames);
+          if (a.length && b.length)
+            assert.deepEqual(
+              a.map(f => f.deviceSha),
+              b.map(f => f.deviceSha),
+              id
+            );
+        }
+        return item;
+      });
+      const scores = scorer.combine(row.cases);
+      assert.deepEqual(scores, row.scores, id);
+      const output = { id, path, sha: tested, keys, mode, cases, scores };
+      if (extended) {
+        for (const target of simulators)
+          scores[target].pixels = scorer.aggregate(cases.map(item => item.images[target].strict));
+        for (const method of imageMethods) {
+          output[method] = scorer.combine(row.cases, method);
+          assert.deepEqual(output[method], row[method], id);
+        }
       }
+      return output;
+    });
+    assert.deepEqual(scorer.categoryTotals(rows), report[countField]);
+    if (extended) {
+      assert.deepEqual(scorer.categoryTotals(rows, 'calibrated'), report.calibration[countField]);
+      assert.deepEqual(scorer.categoryTotals(rows, 'perceptual'), report.perceptual[countField]);
     }
-    const cases = row.cases.map(({ resolution, results }) => ({
-      resolution,
-      ...map(simulators, simulator => {
-        const result = results[simulator];
-        assert.equal(result.key, [id, resolution, 'original', simulator].join('-'));
-        assert.equal(result.invalid, false, result.key);
-        const summary = summarize(result.checks);
-        for (const [key, value] of Object.entries(summary)) assert.equal(result[key], value, result.key);
-        return map([...Object.keys(checks), ...Object.keys(inapplicable)], name => {
-          const status = result.checks[name].status;
-          assert.ok(statuses.includes(status), result.key);
-          assert.equal(status === 'inapplicable', name in inapplicable, result.key);
-          return status;
-        });
-      }),
-    }));
-    const scores = combine(row.cases);
-    assert.deepEqual(scores, row.scores, id);
-    return { id, path, sha, keys, mode, cases, scores };
-  });
-  assert.deepEqual(categoryTotals(rows), report.counts);
-  return {
+    return rows;
+  }
+
+  const output = {
     head: report.head,
     revision: catalog.revision,
-    digest: createHash('sha256').update(bytes).digest('hex'),
-    rows,
+    digest: hash(bytes),
+    rows: group(report.rows, false),
   };
+  if (extended) {
+    // Restore the scorer's strict-only serialization to verify the reviewed
+    // historical file, including its bindings, independently of the rescore.
+    const strip = (key, value) => (['calibration', ...imageMethods].includes(key) ? undefined : value);
+    output.strictDigest = hash(JSON.stringify(report, strip, 2) + '\n');
+    output.tolerances = catalog.tolerances;
+    output.calibration = { version: calibration.version, validated, maxTileMean: calibration.maxTileMean };
+    output.perceptual = perceptualMetric;
+    output.controls = group(report.controls, true);
+    verifyResults(output);
+  }
+  return output;
 }
 
-// Keep each resolution on one line so reviewers can see which checks changed.
-function print({ rows, ...metadata }) {
-  const formatted = rows.map(({ cases, scores, ...sample }) =>
-    [
-      '    ' + JSON.stringify(sample).slice(0, -1) + ',',
-      '     "cases":[',
-      cases.map(c => '       ' + JSON.stringify(c)).join(',\n'),
-      '     ],',
-      '     "scores":' + JSON.stringify(scores) + '}',
-    ].join('\n')
-  );
+// Format each checkpoint independently so a refresh shows the changed regions.
+function print({ rows, controls, ...metadata }) {
+  const format = data =>
+    data
+      .map(({ cases, scores, calibrated, perceptual, ...sample }) =>
+        [
+          '    ' + JSON.stringify(sample).slice(0, -1) + ',',
+          '     "cases":[',
+          cases
+            .map(({ images, ...c }) => {
+              if (!images) return '       ' + JSON.stringify(c);
+              const targets = simulators.map(target => {
+                const { frames, ...image } = images[target];
+                return (
+                  '         "' +
+                  target +
+                  '":' +
+                  JSON.stringify(image).slice(0, -1) +
+                  ',"frames":[\n' +
+                  frames.map(frame => '           ' + JSON.stringify(frame)).join(',\n') +
+                  '\n         ]}'
+                );
+              });
+              return '       ' + JSON.stringify(c).slice(0, -1) + ',"images":{\n' + targets.join(',\n') + '\n       }}';
+            })
+            .join(',\n'),
+          '     ],',
+          '     "scores":' +
+            JSON.stringify(scores) +
+            (calibrated
+              ? ',\n     "calibrated":' +
+                JSON.stringify(calibrated) +
+                ',\n     "perceptual":' +
+                JSON.stringify(perceptual)
+              : '') +
+            '}',
+        ].join('\n')
+      )
+      .join(',\n');
   console.log(
-    JSON.stringify(metadata, undefined, 2).slice(0, -2) + ',\n  "rows": [\n' + formatted.join(',\n') + '\n  ]\n}'
+    JSON.stringify(metadata, undefined, 2).slice(0, -2) +
+      ',\n  "rows": [\n' +
+      format(rows) +
+      '\n  ]' +
+      (controls ? ',\n  "controls": [\n' + format(controls) + '\n  ]' : '') +
+      '\n}'
   );
 }
 
 // Validate the public metadata against the same plan as the scorecard.
 // A local path, signed redirect or private capture record cannot be published.
-function verifyGallery(entries, rows) {
-  const allowed = ['id', 'resolution', 'variant', 'head', 'sha', 'keys', 'stills', 'video', 'at', 'alignment', 'note', 'frameClock'];
+function verifyGallery(entries, { rows, head: scoredHead, controls }) {
+  const allowed = [
+    'id',
+    'resolution',
+    'variant',
+    'head',
+    'sha',
+    'keys',
+    'stills',
+    'video',
+    'at',
+    'alignment',
+    'note',
+    'frameClock',
+  ];
   const attachments = new Set();
   const builds = new Set();
   for (const entry of entries) {
@@ -111,6 +225,8 @@ function verifyGallery(entries, rows) {
     assert.match(sha, /^[a-f0-9]{64}$/, key);
     assert.equal(variant, row.mode === 'external' ? 'control' : 'original', key);
     assert.equal(sha === row.sha, variant === 'original', key);
+    if (head === scoredHead && variant === 'control')
+      assert.equal(sha, controls.find(control => control.id === id)?.sha, 'Wrong control ZIP ' + key);
     assert.deepEqual(keys, row.keys, key);
     for (const url of [stills, ...('video' in entry ? [video] : [])]) {
       assert.match(
@@ -159,17 +275,26 @@ const snapshot = read('measurements.json');
 if (values.gallery) {
   assert.ok(!candidate && values.candidate, 'Use --gallery with --candidate alone');
   const entries = JSON.parse(readFileSync(values.gallery));
-  verifyGallery(entries, snapshot.rows);
+  verifyGallery(entries, snapshot);
   console.log('[\n' + entries.map(entry => '  ' + JSON.stringify(entry)).join(',\n') + '\n]');
 } else if (values.candidate) {
   assert.ok(candidate, 'Supply --scores with an inspected replay');
   print(candidate);
 } else {
-  verifyGallery(read('../SampleExplorer/gallery.json'), snapshot.rows);
+  verifyGallery(read('../SampleExplorer/gallery.json'), snapshot);
   const observations = read('observations.json');
-  if (candidate) assert.deepEqual(snapshot, candidate, 'The published rows differ from the measured scores');
+  verifyResults(snapshot);
+  if (candidate && !candidate.strictDigest) {
+    assert.equal(snapshot.strictDigest, candidate.digest, 'Historical report changed');
+    const historical = snapshot.rows.map(({ calibrated, perceptual, scores, cases, ...row }) => ({
+      ...row,
+      scores: map(simulators, target => map(['visual', 'behavior', 'combined'], key => scores[target][key])),
+      cases: cases.map(({ images, ...item }) => item),
+    }));
+    assert.deepEqual(historical, candidate.rows, 'Historical verdicts changed');
+  } else if (candidate) assert.deepEqual(snapshot, candidate, 'The published rows differ from the measured scores');
   const page = readFileSync(new URL('../docs/platforms/roku-sample-scorecard.md', import.meta.url), 'utf8');
-  for (const value of [snapshot.head, snapshot.revision, snapshot.digest]) {
+  for (const value of [snapshot.head, snapshot.revision, snapshot.digest, snapshot.strictDigest]) {
     assert.ok(page.includes(value), 'Missing scorecard provenance ' + value);
   }
   assert.equal(snapshot.rows.length, 64);
