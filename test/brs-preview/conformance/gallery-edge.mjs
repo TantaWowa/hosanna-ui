@@ -161,7 +161,9 @@ async function edgeCapture(browser, modules, signal, input, folder, run) {
     const start = performance.now();
     const now = () => Math.round(performance.now() - start);
     if (initial) {
-      clock = sampleSwaps(Date.now(), initial);
+      // Edge reports wall timestamps. Use the same origin for the
+      // compositor trace, checkpoint schedule and unrounded stop.
+      clock = sampleSwaps(performance.timeOrigin + start, initial, viewport);
       await page.screencast.start({ size: viewport, quality: 90, onFrame: clock.onFrame });
     }
     observeConsole(page, run, paths, now);
@@ -225,7 +227,7 @@ async function edgeCapture(browser, modules, signal, input, folder, run) {
     }
     if (clock) {
       await page.screencast.stop();
-      duration = Math.ceil(performance.now() - start);
+      duration = performance.now() - start;
     }
   } finally {
     try {

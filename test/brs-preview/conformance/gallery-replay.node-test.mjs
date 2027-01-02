@@ -97,6 +97,50 @@ test('records the most recent Edge swap at each 40 ms boundary, including idle a
   assert.deepEqual(clock.swapsMs, [31, 48, 64, 81, 120, 141, 315]);
 });
 
+test('keeps the raw stop tail without borrowing future swaps or extending the recording', () => {
+  // Two swaps at or after stop still precede the nominal end of the
+  // WebM. Neither belongs at the 80 ms sample.
+  const clock = sampleSwaps(1000, 'initial');
+  const swaps = [12, 40, 40.25, 79, 80.25, 93.5, 100.1328125];
+  for (const ms of swaps) clock.onFrame({ timestamp: 1000 + ms, data: ms });
+  assert.deepEqual(clock.frames(93.5), ['initial', 40, 79]);
+  assert.deepEqual(clock.swapsMs, swaps);
+  assert.deepEqual(clock.selectedSwapIndices, [-1, 1, 3]);
+});
+
+test('samples every boundary strictly before stop and holds the latest eligible image', () => {
+  const clock = sampleSwaps(0, 'initial');
+  for (const ms of [0, 15, 15.5, 120, 128]) clock.onFrame({ timestamp: ms, data: ms });
+  assert.deepEqual(clock.frames(120), [0, 15.5, 15.5]);
+  assert.deepEqual(clock.selectedSwapIndices, [0, 2, 2]);
+  assert.deepEqual(clock.frames(120.01), [0, 15.5, 15.5, 120]);
+  assert.deepEqual(clock.selectedSwapIndices, [0, 2, 2, 3]);
+});
+
+test('rejects a clock with no usable swap, a full period of skew, or a broken tail', () => {
+  for (const times of [[100], [98, 102], [10, 140], [10, 106, 105], [-1, 10], [10, Infinity], [10, '12']]) {
+    const clock = sampleSwaps(0, 'initial');
+    for (const timestamp of times) clock.onFrame({ timestamp, data: 'frame' });
+    assert.throws(() => clock.frames(100), /swap/, JSON.stringify(times));
+  }
+});
+
+test('rejects missing frame data even when a newer swap occupies the same slot', () => {
+  for (const data of [undefined, Buffer.alloc(0)]) {
+    const clock = sampleSwaps(0, 'initial');
+    clock.onFrame({ timestamp: 35, data });
+    clock.onFrame({ timestamp: 38, data: 'frame' });
+    assert.throws(() => clock.frames(100), /frame/i);
+  }
+});
+
+test('validates the viewport even on a pending swap excluded at stop', () => {
+  const clock = sampleSwaps(0, 'initial', { width: 1280, height: 720 });
+  clock.onFrame({ timestamp: 32, data: 'good', viewportWidth: 1280, viewportHeight: 720 });
+  clock.onFrame({ timestamp: 103, data: 'bad', viewportWidth: 1272, viewportHeight: 636 });
+  assert.throws(() => clock.frames(100), /1272x636/);
+});
+
 test('rejects invalid swap clocks instead of manufacturing held frames', () => {
   assert.throws(() => sampleSwaps(0, 'first').frames(100), /swap/);
   for (const timestamp of [NaN, 119, 100000]) {
@@ -132,7 +176,8 @@ test('preserves a dark flat field through the Edge JPEG to WebM round trip', asy
     .toBuffer();
   const clock = sampleSwaps(0, jpeg);
   clock.onFrame({ timestamp: 16, data: jpeg });
-  await encodeVideo(clock, 120, out, run);
+  clock.onFrame({ timestamp: 122.5, data: jpeg });
+  await encodeVideo(clock, 119.25, out, run);
   const decoded = execFileSync('ffmpeg', [
     '-nostdin',
     '-v',
@@ -150,7 +195,13 @@ test('preserves a dark flat field through the Edge JPEG to WebM round trip', asy
   const expected = await sharp(jpeg).raw().toBuffer();
   assert.equal(decoded.length, expected.length);
   for (let i = 0; i < 3; i++) assert.ok(Math.abs(decoded[i] - expected[i]) <= 4, 'RGB ' + [...decoded.subarray(0, 3)]);
+  clock.frames(130); // Resampling cannot change the saved recording trace.
   assert.equal(run.frameClock.colorRange, 'tv');
+  assert.equal(run.frameClock.durationMs, 119.25);
+  assert.deepEqual(run.frameClock.swapsMs, [16, 122.5]);
+  assert.deepEqual(run.frameClock.selectedSwapIndices, [-1, 0, 0]);
+  assert.equal(run.frameClock.excludedAtOrAfterStop, 1);
+  assert.equal(run.video.frames, 3);
 });
 
 test('classifies absent, blank, stale, unsupported and error observations without inventing a pass', async t => {

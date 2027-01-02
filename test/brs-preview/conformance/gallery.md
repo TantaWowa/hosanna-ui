@@ -161,15 +161,28 @@ The reference receives only exact fixture responses. Hosanna reads those
 bytes from its normal preview asset bundle. A non-pausing Edge logpoint
 counts those lookups. If that binding changes, check the recorded gaps.
 
-For motion cases, the Edge recorder opens a blank document to establish
-the full viewport before starting the launch clock. It writes
-`frameClock.source = "edge-frame-swap"` and `frameClock.swapsMs` in each
-`run.json`. The latter lists the compositor timestamps received from
-Edge, in milliseconds relative to recording start. The 25 fps WebM uses
-the newest available frame at each 40 ms boundary. Several swaps can
-fall in one interval. A gap holds the previous image. Neither case
-establishes whether the renderer dropped a frame. A cropped JPEG or a
-non-monotonic clock fails capture. Keep the private timestamp log.
+For motion cases, the Edge recorder establishes the full viewport on a
+blank document. Recording starts on the launch clock and ends when Edge
+acknowledges stop. Read `frameClock` in the private `run.json` for each
+`edge-frame-swap` recording.
+
+- `durationMs` is the measured interval. The 25 fps WebM has a frame at
+  zero and every 40 ms **strictly before** stop. Its encoded duration
+  rounds up to a whole frame. Use the measured stop for comparisons.
+- `swapsMs` retains every compositor timestamp relative to start, in
+  arrival order. `selectedSwapIndices[i]` points to the last swap at or
+  before `i * periodMs`. A value of `-1` means the initial image. Repeated
+  indices show held images. Skipped indices indicate intervening swaps.
+- Edge can report a pending presentation at or after stop.
+  `excludedAtOrAfterStop` counts those trailing swaps. They cannot
+  extend the video or replace a frame. A swap between the last boundary
+  and stop also has no eligible sample. Keep the raw times unchanged.
+
+A lead of a full 40 ms period or more is a clock error. So are negative,
+nonfinite or decreasing times and a trace without any usable swap.
+Missing images, inconsistent viewports and cropped video frames fail
+capture. Check the clock before interpreting a gap as a dropped frame.
+
 The recorder converts full-range JPEGs to TV-range VP8 and records
 `frameClock.colorRange` as `tv`. Check the HDMI stream separately before
 making a composite. Even with matching video levels, the HDMI capture
