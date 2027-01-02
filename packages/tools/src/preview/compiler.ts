@@ -1,3 +1,4 @@
+import { basename, isAbsolute } from 'node:path';
 import { Lexer, Parser, TokenKind, WalkMode, type Token, type FunctionStatement } from 'brighterscript';
 import { getBsConst } from 'brighterscript/dist/preprocessor/Manifest';
 import { Preprocessor } from 'brighterscript/dist/preprocessor/Preprocessor';
@@ -56,9 +57,10 @@ export class PreviewCompiler {
   get functions() {
     return Array.from(this.scripts.values()).reduce((n, s) => n + s.names.length, 0);
   }
-  bind(files: Script[]) {
+  bind(files: Script[], component?: { name: string; fields: string[] }) {
     const names = new Set<string>();
     const calls = [];
+    const sources = [];
     for (const file of files) {
       const key = /\.xml$/i.test(file.path) ? file.path + '#' + file.source : file.path;
       let script = this.scripts.get(key);
@@ -71,6 +73,12 @@ export class PreviewCompiler {
         names.add(name);
       }
       calls.push(script.id + '(R,F);');
+      if (script.source) sources.push(script.source);
+    }
+    if (this.sourceMap?.debug) {
+      // A script can belong to several components. Record its owner at bind
+      // time, even for a derived component with no declarations of its own.
+      calls.push('_register(F,' + JSON.stringify({ component, sources }) + ');');
     }
     return { code: 'function(R,F={...R}){' + calls.join('') + 'return F;}', names };
   }
@@ -182,7 +190,9 @@ function compileFile(
     ['mod', 'remainder'],
     ['^', 'power'],
   ]);
-  let locals: Map<string, string>,
+  const members = new Set<string>();
+  let locals: Map<string, { id: string; name: string }>,
+    argumentCount: number,
     integers: Set<string>,
     typed: Set<string>,
     temporaries: string[],
@@ -359,25 +369,34 @@ function compileFile(
   const key = t => (t.startsWith('"') ? JSON.parse(jsstr(t)) : t);
   let receiver = 'm';
   const ref = k =>
-    watch ? '_lookup(' + JSON.stringify(k) + ')[0]' : (locals.get(k) ?? (k === 'm' ? receiver : '(0,F.' + k + ')'));
+    watch ? '_lookup(' + JSON.stringify(k) + ')[0]' : (locals.get(k)?.id ?? (k === 'm' ? receiver : '(0,F.' + k + ')'));
   function declare(token: Token) {
     const { text } = token;
     const key = lower(token);
     if (locals.has(key)) return;
     const original =
       debug && /^[a-z][a-z0-9_]*$/i.test(text) && !reserved.has(text) && !/^(?:F_|(?:step|end)\d+$)/.test(text);
-    locals.set(key, original ? text : '$' + key);
+    locals.set(key, { id: original ? text : '$' + key, name: text });
   }
   // Keep a lazy binding in the actual paused invocation, including suspended
   // Tasks. Capture the receiver and raw type tags rather than the inspection
   // proxy. V8 needs a reference to retain this debugger-only local.
   function frameReader() {
-    const entries = [...new Set(['m', ...locals.keys()])].map(
+    const bindings = [...locals].filter(([key]) => key !== 'm');
+    const entries = ['m', ...bindings.map(([key]) => key)].map(
       key => '[' + JSON.stringify(key) + ',' + ref(key) + (typed.has(key) ? ',_type_' + key : '') + ']'
     );
     // Keep the reference inside the reader. A statement in the outer
     // prologue would be a separate Step Into stop in Edge.
-    return 'function _hstFrame(_run){void _hstFrame;return _watch(R,F,[' + entries.join(',') + '],_run)}';
+    return (
+      'function _hstFrame(_run){void _hstFrame;return _watch(R,F,[' +
+      entries.join(',') +
+      '],_run,' +
+      JSON.stringify(bindings.map(([, local]) => local.name)) +
+      ',' +
+      argumentCount +
+      ')}'
+    );
   }
 
   const callbacks: string[] = [];
@@ -385,6 +404,7 @@ function compileFile(
     // Each function gets fresh locals. Unbound calls see the script space's m,
     // while methods called through an associative array retain that receiver.
     const outer = locals,
+      outerArguments = argumentCount,
       outerReceiver = receiver,
       outerTyped = typed,
       outerIntegers = integers,
@@ -402,6 +422,7 @@ function compileFile(
     const assignments = [];
     locals = new Map();
     for (const param of n.parameters) declare(param.name);
+    argumentCount = locals.size - Number(locals.has('m'));
     n.body.walk(
       s => {
         if (kind(s) === 'AssignmentStatement') {
@@ -540,6 +561,7 @@ function compileFile(
     }
     receiver = outerReceiver;
     locals = outer;
+    argumentCount = outerArguments;
     typed = outerTyped;
     integers = outerIntegers;
     temporaries = outerTemporaries;
@@ -626,6 +648,8 @@ function compileFile(
       }
       case 'IndexedSetStatement':
       case 'DottedSetStatement':
+        if (debug && n.name && kind(n.obj) === 'VariableExpression' && lower(n.obj.name) === 'm')
+          members.add(n.name.text);
         return (
           (sceneGraph ? 'R.assign(' : 'R.set(') +
           emit(n.obj) +
@@ -901,6 +925,13 @@ function compileFile(
   return {
     id,
     names,
+    source: debug
+      ? {
+          file: isAbsolute(file) ? basename(file) : file,
+          functions: Array.from(functions.values(), f => [f.name.text, f.name.range.start.line + 1]),
+          members: [...members],
+        }
+      : undefined,
     code:
       'function ' +
       id +

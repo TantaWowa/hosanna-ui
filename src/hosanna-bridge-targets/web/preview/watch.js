@@ -1,9 +1,11 @@
-import { numberString } from './valueTypes.js';
+import { scalarText, scopeRows } from './scopes.js';
 import { ro } from './values.js';
 
 // Debug-only. The compiler supplies a direct expression for this invocation.
 // Look up names lazily, so short-circuited operands never cause a failure.
-export function watch(runtime, functions, entries, evaluate) {
+export function watch(runtime, functions, entries, evaluate, names, argumentCount) {
+  if (typeof evaluate !== 'function')
+    return JSON.stringify(scopeRows(runtime, functions, entries, names, argumentCount, evaluate));
   const values = new Map(entries.map(([key, value, tag]) => [key, [value, tag]]));
   function lookup(name) {
     if (values.has(name)) return values.get(name);
@@ -57,9 +59,7 @@ export function watch(runtime, functions, entries, evaluate) {
     // The extension unwraps the type prefix from scalar string results.
     if (value && (typeof value === 'object' || typeof value === 'function')) return value;
     const type = runtime.typed(runtime.type, value, tag);
-    if (type === '<uninitialized>') return '@<uninitialized>:<uninitialized>';
-    const text = value === undefined ? 'invalid' : numberString(value, tag);
-    return '@' + type + ':' + text;
+    return '@' + type + ':' + scalarText(value, type, tag);
   } catch (error) {
     return '@Error:' + error.message;
   }
