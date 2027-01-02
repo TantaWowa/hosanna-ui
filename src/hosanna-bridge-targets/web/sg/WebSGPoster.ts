@@ -5,6 +5,7 @@ import { ISGNEffect, ISGNNode, ISGNPoster, SGImageLoadDisplayMode, SGImageLoadSt
 import { DebugErrorFieldOwner } from '../../common/debug/debug-utils-api';
 import { modifyImageByBlendColor, parseNinePatch } from '../utils/imageManipulationUtils';
 import { updateOpacity, WebSGGroup } from './WebSGGroup';
+import { extent, transform } from './WebSGBounds';
 import { WebSGEffect } from './WebSGEffect';
 import { effectColor, effectGradient, effectRadii } from './posterEffectStyles';
 import { isLocalUri, isNinePatch, resolveImageUri } from '@hs-src/hosanna-ui/lib/image-utils';
@@ -131,6 +132,7 @@ export class WebSGPoster extends WebSGGroup implements ISGNPoster {
   private childrenDiv: HTMLDivElement | null = null;
   private _uri = '';
   private isNinePatch = false;
+  private resolvedNinePatch?: string;
   private _loadingUri = ''; // Track URI used to start current load to detect changes
   private _loadingSourceUri = ''; // Track logical URI, since tmp:/ can resolve to a fresh blob: URL each time
   private _lastRenderedUri = ''; // Track last successfully rendered URI
@@ -286,36 +288,23 @@ export class WebSGPoster extends WebSGGroup implements ISGNPoster {
     border.backgroundImage = effect.gradientFillBorder ? gradient : 'none';
   }
 
-  protected override setPosition(): void {
-    const [x, y] = this.translation;
-    const [scaleX, scaleY] = this.scale;
-    const d = this.getDpiScale();
-
-    const hasScale = scaleX !== 1 || scaleY !== 1;
-    const [centerX, centerY] = hasScale
-      ? this.scaleRotateCenter ?? [this._width / 2, this._height / 2]
-      : [0, 0];
-
-    let compensatedX = x;
-    let compensatedY = y;
-
-    if (hasScale && (centerX !== 0 || centerY !== 0)) {
-      compensatedX -= centerX * (scaleX - 1);
-      compensatedY -= centerY * (scaleY - 1);
-    }
-
-    this._style.left = `${Math.round(compensatedX * d)}px`;
-    this._style.top = `${Math.round(compensatedY * d)}px`;
-    this._style.position = 'absolute';
+  // Package blobs have no filename. Retain the image kind for this URL only.
+  setResolvedUri(source: string, url: string): void {
+    this.resolvedNinePatch = url && isNinePatch(source) ? url : undefined;
+    this.uri = url;
   }
 
-  /*******************************************************************
-   * Initialization
-   *******************************************************************/
+  override localBoundingRect() {
+    if (!this.isNinePatch) return super.localBoundingRect();
+    // The nine-patch element is already scaled to preserve its fixed caps.
+    return { x: 0, y: 0, width: this.patchWidth, height: this.patchHeight };
+  }
 
-  /*******************************************************************
-   * Rendering
-   *******************************************************************/
+  override boundingRect() {
+    // A parent's rotation and scale cannot be undone from a screen-space
+    // bounding box. Transform the unscaled local box directly into its parent.
+    return extent([this.localBoundingRect()], transform(this));
+  }
 
   override render(): void {
     if (!this.div) {
@@ -326,7 +315,8 @@ export class WebSGPoster extends WebSGGroup implements ISGNPoster {
 
     // Detect if content-related fields changed since last render
     const resolvedUri = resolveImageUri(this.uri);
-    const ninePatch = isNinePatch(this.uri) || isNinePatch(resolvedUri);
+    const ninePatch = (this.resolvedNinePatch !== undefined && this.uri === this.resolvedNinePatch) ||
+      isNinePatch(this.uri) || isNinePatch(resolvedUri);
     const contentChanged = this._contentDirty ||
       resolvedUri !== this._lastRenderedUri ||
       this.blendColor !== this._lastRenderedBlendColor ||
@@ -342,6 +332,8 @@ export class WebSGPoster extends WebSGGroup implements ISGNPoster {
     if (contentChanged) {
       this.renderContent(resolvedUri, ninePatch);
     }
+    // Loading a nine-patch can create the child host on this very render.
+    this.imageStrategy.setRotationAndScale();
     this.renderEffect();
   }
 
@@ -362,7 +354,6 @@ export class WebSGPoster extends WebSGGroup implements ISGNPoster {
 
     this.imageStrategy = ninePatch ? this.imageStrategyNP : this.imageStrategyNonNP;
     this.setScaleRotateCenter();
-    this.imageStrategy.setRotationAndScale();
     this.imageStrategy.setDimensions();
     this.setPosition();
     this.updateRenderedBackgroundSize(ninePatch);
@@ -759,17 +750,31 @@ export class WebSGPoster extends WebSGGroup implements ISGNPoster {
 
   // Nine-patch image methods
   private setRotationAndScaleNP() {
-    this._style.transform = `rotate(${(-this.rotation * 180) / Math.PI}deg)`;
+    // Scale is baked into width and height, so apply just its pivot offset
+    // in local space before the Group rotation. Children scale from (0, 0).
+    const [cx, cy] = this.scaleRotateCenter;
+    const d = this.getDpiScale();
+    const dx = cx * (1 - this.scale[0]) * d;
+    const dy = cy * (1 - this.scale[1]) * d;
+    this._style.transform = `rotate(${(-this.rotation * 180) / Math.PI}deg) translate(${dx}px, ${dy}px)`;
     const childrenStyle = this.childrenDiv?.style;
     if (childrenStyle) {
       childrenStyle.transform = `scale(${this.scale[0]}, ${this.scale[1]})`;
-      childrenStyle.transformOrigin = this._style.transformOrigin;
+      childrenStyle.transformOrigin = '0 0';
     }
   }
 
+  private get patchWidth(): number {
+    return this.width > 0 ? this.width : this.bitmapWidth;
+  }
+
+  private get patchHeight(): number {
+    return this.height > 0 ? this.height : this.bitmapHeight;
+  }
+
   private setDimensionsNP(): void {
-    this._width = (this.width > 0 ? this.width : this.bitmapWidth) * this.scale[0];
-    this._height = (this.height > 0 ? this.height : this.bitmapHeight) * this.scale[1];
+    this._width = this.patchWidth * this.scale[0];
+    this._height = this.patchHeight * this.scale[1];
     const d = this.getDpiScale();
     this._style.width = `${this._width * d}px`;
     this._style.height = `${this._height * d}px`;
