@@ -2,14 +2,69 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import {
+  compareRuns,
   firstDifference,
   formatReading,
   imageChange,
   regionStatus,
 } from '../src/components/SampleScorecard/outcomes.mjs';
-import { verifyResults } from './sample-images.mjs';
+import { verifyCoverage, verifyHistory, verifyResults } from './sample-images.mjs';
 
 const data = JSON.parse(readFileSync(new URL('../src/components/SampleScorecard/measurements.json', import.meta.url)));
+const previous = JSON.parse(readFileSync(new URL('../src/components/SampleScorecard/baseline.json', import.meta.url)));
+
+test('compare the same package and metric without counting new evidence as a fix', () => {
+  const row = (id, status) => ({ id, perceptual: { hosanna: { pixels: status } } });
+  const before = [row('gain', 'mismatch'), row('loss', 'pass'), row('gap', 'unmeasured'), row('same', 'mismatch')];
+  const after = [row('gap', 'pass'), row('loss', 'mismatch'), row('same', 'mismatch'), row('gain', 'pass')];
+  assert.deepEqual(compareRuns(before, after, 'perceptual', 'hosanna', 'pixels'), {
+    from: 1,
+    to: 2,
+    gain: 1,
+    loss: 1,
+    tie: 1,
+    unavailable: 1,
+  });
+});
+
+test('keep the same 64 original inputs, checks and image thresholds across builds', () => {
+  verifyHistory(previous, data);
+  for (const mutate of [
+    next => {
+      next.head = previous.head;
+    },
+    next => {
+      next.rows[0].sha = '0'.repeat(64);
+    },
+    next => {
+      next.rows[0].keys.reverse();
+    },
+    next => {
+      next.tolerances.maxChangedFractionPerRegion = 0.04;
+    },
+    next => {
+      next.perceptual.minWindow = 0.2;
+    },
+    next => {
+      next.controls[0].sha = next.rows[0].sha;
+    },
+  ]) {
+    const next = structuredClone(data);
+    mutate(next);
+    assert.throws(() => verifyHistory(previous, next), assert.AssertionError);
+  }
+  for (const group of ['rows', 'controls']) {
+    for (const method of ['strict', 'calibrated', 'perceptual']) {
+      for (const target of ['hosanna', 'engine']) {
+        for (const check of ['pixels', 'visual', 'behavior', 'combined']) {
+          const { gain, loss, tie, unavailable } = compareRuns(previous[group], data[group], method, target, check);
+          assert.equal(gain + loss + tie + unavailable, group === 'rows' ? 64 : 15);
+        }
+      }
+    }
+  }
+});
+
 const perfect = {
   rect: [10, 10, 100, 100],
   changed: 0,
@@ -112,4 +167,18 @@ test('do not round a measured failure onto the published limit', () => {
   assert.equal(formatReading(0.98498, 0.985, 4), '0.984980');
   assert.equal(formatReading(0.74999999, 0.75, 4), '<0.7500');
   assert.equal(formatReading(2.000001, 2, 2), '>2.00');
+});
+
+test('require both full runs even when the explorer has a separate focused replay', () => {
+  const gallery = JSON.parse(readFileSync(new URL('../src/components/SampleExplorer/gallery.json', import.meta.url)));
+  const check = entries => verifyCoverage(entries, [data, previous]);
+  check(gallery);
+  for (const snapshot of [data, previous]) {
+    const index = gallery.findIndex(e => e.id === 'AdvancedRowList' && e.head === snapshot.head);
+    const entry = gallery[index];
+    assert.throws(() => check(gallery.filter(e => e !== entry)), assert.AssertionError);
+    assert.throws(() => check(gallery.with(index, { ...entry, sha: '0'.repeat(64) })), /Wrong control ZIP/);
+    assert.throws(() => check(gallery.with(index, { ...entry, video: undefined })), /Missing video/);
+  }
+  assert.throws(() => check(gallery.toReversed()), /current recording first/);
 });

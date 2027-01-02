@@ -1,9 +1,28 @@
 // A missing comparison is never an advantage. Count only transitions
-// between two measured results when comparing an image test with strict.
+// between measured results, for both method and build comparisons.
 export function imageChange(strict, selected) {
   if (![strict, selected].every(status => status === 'pass' || status === 'mismatch')) return 'unavailable';
   if (strict === selected) return 'tie';
   return selected === 'pass' ? 'gain' : 'loss';
+}
+
+// The controls use different URL substitutions across captures. Pair their
+// rows by the original sample name in a separate series, never by ZIP alone.
+export function compareRuns(before, after, method, target, category) {
+  const field = method === 'strict' ? 'scores' : method;
+  const status = row => row?.[field][target][category];
+  const earlier = new Map(before.map(row => [row.id, status(row)]));
+  const counts = { gain: 0, loss: 0, tie: 0, unavailable: 0 };
+  let from = 0;
+  let to = 0;
+  for (const row of after) {
+    const a = earlier.get(row.id);
+    const b = status(row);
+    if (a === 'pass') from++;
+    if (b === 'pass') to++;
+    counts[imageChange(a, b)]++;
+  }
+  return { from, to, ...counts };
 }
 
 // A region describes one native crop. The combined verdict also depends on

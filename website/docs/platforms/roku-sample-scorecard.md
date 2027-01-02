@@ -8,19 +8,101 @@ import {SampleResults, SampleTotals} from '@site/src/components/SampleScorecard'
 
 # Roku sample scorecard
 
-On the **strict** test, one of 64 original packages passed every check
-in both previews. Hosanna matched Roku’s behavior on **19** samples and
-brs-engine on **20**. Switch image tests to see which conclusions change.
+On January 2, 2027, Hosanna matched the Roku Ultra’s behavior on
+**22 of 64** original packages and brs-engine on **20 of 64**.
+Only [ExtendingCustomComponents](/roku-comparisons?sample=ExtendingCustomComponents)
+passed every applicable check in both previews. It draws a red square
+and reports initialization and color changes in order.
 
 <SampleTotals />
 
-These are [January 1, 2027 measurements](#revisions-and-evidence) against
-a Roku Ultra 4850X running OS 16.0.4. We applied all three tests to the
-same recordings. A gain or loss counts a change between a measured image
-match and mismatch. Ties include two measured mismatches. Unavailable
-comparisons include unsupported previews and missing evidence.
-See [what improved since this run](#later-measurements) or check the
-[current node inventory](./scenegraph-coverage.md#node-inventory).
+### What changed between runs
+
+Select January 1 or 2 for that run’s results. **Compare** shows paired
+changes across the same packages. Each preview ran independently against
+the device. The image method changes the pixel test only. A mismatch on
+text, clipping, movement or any other required check still counts.
+
+- **Behavior.** Hosanna went from 19 to 22 passes. Four previously
+  unmeasured packages passed (ContentNode, InfoPane, Panel and SimpleBusySpinner).
+  AnimationSequential became unmeasured because the recording held frames.
+  Among the 25 packages with a measured result on both dates, every result
+  tied. For brs-engine, MultiStyleLabel moved to pass and PosterAnimation,
+  SimpleTask and Timer moved to mismatch. There were 21 ties. The 39
+  unavailable pairs in each preview remain in the denominator.
+- **Images.** Hosanna went from one perceptual pass to three. It gained
+  [inherited rectangles](/roku-comparisons?sample=PCRectanglesInheritExample&metric=perceptual&step=0&region=2)
+  and [z-order](/roku-comparisons?sample=ZORectanglesExample&metric=perceptual).
+  The pinned preview kept its two passes. Both previews still failed
+  the strict color limit on these rectangles. Calibration covered the
+  four matched FHD packages. All four failed in both previews.
+- **Focus and timing.** Hosanna changed from mismatch to pass on the focus
+  check in CheckList, RadioButtonList, KeyboardDialog, Keyboard and ZoomRowList.
+  In [TwoRowFixedFocus](/roku-comparisons?sample=TwoRowFixedFocus&view=video)
+  the blue 300 × 376 focus area matched all seven settled positions.
+  Midway through the first Right, Roku’s progress was 0.135 and Hosanna’s
+  was about 0.456. We could not resolve the Down duration because HDMI
+  showed no intermediate frame. brs-engine omitted the blue focus area.
+
+These are changes in observations. The capture clock and available
+evidence also changed. A higher pass count alone cannot identify the
+cause. The [run details](#revisions-and-evidence) and
+[separate focused tests](#later-measurements) give the context for each.
+
+### Text and focus against the Ultra
+
+Each percentage is the **largest changed share of a foreground region**
+over all checkpoints. Lower is closer to Roku. All of these samples
+still exceeded the 2% strict limit in both previews.
+
+| Original package | Hosanna Jan 1 | Hosanna Jan 2 | brs-engine both dates |
+| --- | ---: | ---: | ---: |
+| [CheckList](/roku-comparisons?sample=CheckListExample&step=5) | 82.99% | 10.83% | 14.11% |
+| [RadioButtonList](/roku-comparisons?sample=RadioButtonListExample&step=4) | 83.03% | 10.17% | 13.14% |
+| [LabelList](/roku-comparisons?sample=LabelListExample&step=4) | 10.29% | 7.77% | 13.05% |
+| [LabelListFocusStyle](/roku-comparisons?sample=LabelListFocusStyleExample) | 8.91% | 6.43% | 10.12% |
+| [LabelListFocusFont](/roku-comparisons?sample=LabelListFocusFontExample) | 10.06% | 7.92% | 11.33% |
+| [ZoomRowList](/roku-comparisons?sample=zoomRowListDefaultLayoutTest&view=video) | 100.00% | 7.48% | 10.28% |
+
+The default LabelList and CheckList focus strip measured 380 × 52 at
+(426, 244) across all eleven Roku and Hosanna checkpoints. In brs-engine
+it measured 376 × 44 at (428, 250). The last focused LabelList title
+was 238 px wide on the Ultra, 237 in Hosanna and 235 in brs-engine.
+In [the first scroll](/roku-comparisons?sample=LabelListExample&view=video)
+the moving title still crossed the focus area early in Hosanna.
+
+### Remaining differences
+
+- In [boundingRecttest](/roku-comparisons?sample=boundingRecttest&step=2)
+  both Up presses produced stripes and numeric labels on Roku. Hosanna
+  kept the solid yellow rectangle and omitted the coordinates. brs-engine
+  drew the guides but printed a width of 243.8084 instead of 243.8085.
+- In [variableWidthRowList](/roku-comparisons?sample=variableWidthRowList&step=3)
+  Roku and Hosanna moved to item 1 of 3. brs-engine moved to item 2.
+  Hosanna printed six content-change notifications where the other
+  two printed one. The [SimpleRowList control](/roku-comparisons?sample=SimpleRowList)
+  exposed a shared ordering gap. Roku first reported focus after three item
+  initializations. Both previews waited for six.
+- [BusySpinner](/roku-comparisons?sample=BusySpinnerExample&view=video)
+  took about two seconds per turn on Roku and one in Hosanna.
+  [SimpleBusySpinner](/roku-comparisons?sample=SimpleBusySpinner&view=video)
+  took about two seconds on all three, but Hosanna’s 128 px ring was
+  larger than Roku’s 85–86 px ring. The pinned ring was about 80 px.
+
+### Separate BrightScript checks
+
+A [receiver](./scenegraph-coverage.md#how-it-runs) probe compared the same
+ZIP against an archived Ultra 4850X trace on OS 16.0.4. Both previews
+matched all five lines. Calling with the first and second receivers,
+then reassigning `m` inside a method, left the two original objects and
+the calling scene intact. Hosanna matched in fast and native timing modes.
+
+In a separate Edge debugger test, a breakpoint in `locals.brs` at
+line 5, column 3 hit before and after reload. The original arguments
+were `key = "right"`, `scale = 11`, `layout = 22` and `color = 33`.
+`scale + layout + color` evaluated to 66 on both pauses. These probes
+sit outside the 64 originals. They do not establish all component,
+observer or Task scope behavior.
 
 ## Inspect a sample
 
@@ -38,8 +120,8 @@ one preview and a mismatch or unsupported result in the other.
 
 Try the [nested rectangles](/roku-comparisons?sample=PCRectanglesInheritExample&metric=perceptual&step=0&region=2).
 At checkpoint 0, both previews pass the perceptual test in region 1.
-In region 2 Hosanna scores 0.9734 and brs-engine scores 0.9945 against
-a minimum of 0.985. The brs-engine image passes. The original content
+In region 2 Hosanna improved from 0.9734 to 0.9968 against a minimum
+of 0.985. brs-engine scored 0.9945 both times. The original content
 check still fails for both previews, so both fail the sample.
 
 Open a row to inspect checks and source. **First miss** jumps to a failed
@@ -48,10 +130,17 @@ Use the arrow keys to step through checkpoints. **Link to this view** keeps
 the build, image test, region and checkpoint. An outline only appears on
 a matching ZIP, resolution and build. Some recordings show a later build
 or a substituted control. Check the build label before comparing them.
+The January 1 → 2 filters find gains, losses, ties or unavailable pairs
+in either preview for the selected check. Expand an offline control to
+inspect its own results separately from the original.
 
 <SampleResults />
 
 ## Later measurements
+
+These focused replays followed the January 1 baseline. Each uses its
+own build and checkpoints. The January 2 full run above has separate
+scores and evidence.
 
 We reran six unchanged packages in both previews at Hosanna
 `3ce7ac85fd`, using the original keys and Ultra frames. The
@@ -77,7 +166,7 @@ still exceeded the 2% limit in at least one region.
   in #177 restored [all 90 visible posters](https://github.com/user-attachments/assets/17709a1c-1e5c-4792-a9f0-6e959cdefcf7).
   In the main artwork region alone, the worst difference fell from 100% to
   1.43% in Hosanna. It reached 4.79% in brs-engine.
-  In [a later replay](/roku-comparisons?sample=zoomRowListDefaultLayoutTest&view=video)
+  In [a later replay](/roku-comparisons?sample=zoomRowListDefaultLayoutTest&view=video&head=0d50ebdb054ae3ab5bbf2a443c1d275d1988bc8a)
   at `0d50ebdb05`, Hosanna [slides the posters](./scenegraph-coverage.md#zoomrowlist-horizontal-motion)
   and updates the counter at landing. All seven settled positions matched
   Roku. The strict image check stayed at 50 of 90 regions for Hosanna
@@ -91,8 +180,7 @@ still exceeded the 2% limit in at least one region.
   on Roku and 40 ms in Edge. A [separate motion check](./scenegraph-coverage.md#maskgroup-motion)
   found that both previews exceeded the movement and timing limits.
 
-These comparisons cover selected checks. The totals above keep the
-original build and all 64 packages together.
+These comparisons cover selected checks and leave both full runs intact.
 
 ### LabelList rerun
 
@@ -104,9 +192,9 @@ foreground pixel difference from the Ultra across the same checkpoints.
 
 | Original package | Hosanna width error | brs-engine width error | Hosanna pixels | brs-engine pixels |
 | --- | ---: | ---: | ---: | ---: |
-| [LabelListExample](/roku-comparisons?sample=LabelListExample) | 0.4 px (0–1) | 2.8 px (2–4) | 8.36% | 13.05% |
-| [LabelListFocusStyleExample](/roku-comparisons?sample=LabelListFocusStyleExample) | 1.8 px (1–3) | 3.8 px (3–5) | 6.81% | 10.12% |
-| [LabelListFocusFontExample](/roku-comparisons?sample=LabelListFocusFontExample) | 1.0 px (1–1) | 3.8 px (0–8) | 8.23% | 11.33% |
+| [LabelListExample](/roku-comparisons?sample=LabelListExample&head=d9ee665fca82a7d6fe208bbb8cdee215b4ef43a3) | 0.4 px (0–1) | 2.8 px (2–4) | 8.36% | 13.05% |
+| [LabelListFocusStyleExample](/roku-comparisons?sample=LabelListFocusStyleExample&head=d9ee665fca82a7d6fe208bbb8cdee215b4ef43a3) | 1.8 px (1–3) | 3.8 px (3–5) | 6.81% | 10.12% |
+| [LabelListFocusFontExample](/roku-comparisons?sample=LabelListFocusFontExample&head=d9ee665fca82a7d6fe208bbb8cdee215b4ef43a3) | 1.0 px (1–1) | 3.8 px (0–8) | 8.23% | 11.33% |
 
 In that order, Hosanna averaged 7.2, 7.8 and 1.6 px at `f8bc796a91`.
 The first shared font measurements at `491d4d7217` brought default and
@@ -130,8 +218,7 @@ and 7.92% for enlarged text. The brs-engine maxima matched the table.
 
 Both previews still exceeded the 2% pixel limit in all three samples.
 The original channels expose no selection log, so the separate callback
-control cannot give them a combined pass. The 64-package totals remain
-on the original revision.
+control cannot give them a combined pass.
 
 ### Stock input rerun
 
@@ -202,7 +289,7 @@ We also rescored the **existing January 1 recordings** without changing
 the original results. On the perceptual image check alone, Hosanna
 had 1 pass, 31 mismatches, 2 unsupported and 30 unmeasured out of 64.
 brs-engine had 2 passes, 31 mismatches and 31 unmeasured. Its extra pass
-was [PCRectanglesInheritExample](/roku-comparisons?sample=PCRectanglesInheritExample),
+was [PCRectanglesInheritExample](/roku-comparisons?sample=PCRectanglesInheritExample&head=60816856310829d1c453178eefc3a27d8ee19b08&metric=perceptual),
 which still exceeded the strict pixel limit. Both previews retained
 one combined pass. See the [refresh guide](./contribute-scenegraph.md#refresh-the-sample-scorecard)
 to reproduce all three scores.
@@ -249,13 +336,14 @@ those gaps.
 - **Behavior.** Verify state, focus, navigation, selection, events and
   timing. Match values, counts and order exactly. A screenshot cannot
   confirm a callback. For example, [FloatingFocusWrap](https://github.com/user-attachments/assets/48dd8367-30c9-4cf0-a03c-9e70836161f2)
-  reached item 24 on Roku and Hosanna, and 23 on brs-engine. Hosanna
-  still missed Roku’s initial focus callback.
+  reached item 24 on Roku and Hosanna, and 23 on brs-engine. The
+  January 2 replay includes the initial Hosanna callback, but the complete
+  startup logs still differ.
 - **Movement and timing.** Align recordings once on the first common event.
   Check positions at 25%, 50% and 75%, plus holds, reversals and endpoints.
   Allow 6 scene pixels of displacement and 134 ms of timing difference.
   Require at least 15 fps and no more than 100 ms between matched key
-  sends. The largest paired difference was 12 ms. The [checklist video](https://github.com/user-attachments/assets/1cceda36-b39e-4021-a15a-af27c5fdaf82)
+  sends. The maximum was 12 ms on January 1 and 10 ms on January 2. The [checklist video](https://github.com/user-attachments/assets/1cceda36-b39e-4021-a15a-af27c5fdaf82)
   pairs 15 fps HDMI with 25 fps Edge footage.
 
 **Timing limit on the recorded baseline.** In a later Edge 159 test,
@@ -281,22 +369,51 @@ on all three targets. These 15 controls contribute no passes or failures
 to the original totals. Choose **External hosts** in the sample filter to
 find them.
 
-The Ultra produced JPEG stills and Edge produced PNGs. In
+The Ultra produced JPEG stills and Edge produced PNGs. On January 1 in
 `ZORectanglesExample` both previews matched each other exactly in one
 180 × 60 crop. Against Roku, 874 pixels differed, all within 2 px of an
 edge. Re-encoding the PNG as JPEG reproduced that count. We kept the
 mismatch because the test cannot isolate every cause. A
 [follow-up rectangle comparison](./roku-rectangle-capture.md) separates
 encoding from placement and shows a difference in inherited opacity
-that the pixel threshold missed.
+that the pixel threshold missed. On January 2 the same crop had
+838 changed pixels in Hosanna and 874 in brs-engine.
 
 ## Revisions and evidence
 
 The [original examples](https://github.com/rokudev/samples/tree/35f8dcb7a1e0840f950920e7a635e45542c94d01/ux%20components)
 ran with empty launch arguments and a 1080p display profile. Each sample
-links to its source revision, ZIP digest and one of eight reviewed still
-sheets from #178. The [three-way comparison](https://github.com/user-attachments/assets/86c1a3cf-87f9-4e5f-9760-2bf1ac7d4ca9)
+links to the original source and ZIP digest. The January 1 rows also
+link to the eight reviewed overview sheets from #178. The [three-way comparison](https://github.com/user-attachments/assets/86c1a3cf-87f9-4e5f-9760-2bf1ac7d4ca9)
 from #182 shows the passing square, CheckList and FloatingFocusWrap.
+
+### January 2, 2027 UTC
+
+- Hosanna and the recording and scoring tools used
+  `3e912e268163a0508ea1a70ae5d513be33bd5a4b`. The Ultra 4850X ran
+  OS 16.0.4 at 1080p. Both Edge 159.0.4402.72 sessions used the same
+  package and inputs as the device in each matched run. brs-engine
+  stayed at 2.7.4 with brs-scenegraph 0.7.4.
+- We recorded 297 device checkpoints across 48 originals and 15
+  offline controls, including 51 HDMI recordings. Edge used compositor
+  timestamps. Scheduled key times differed by at most 10 ms, still
+  requests by at most 35 ms. The [SimpleAnimatedSprite](/roku-comparisons?sample=SimpleAnimatedSprite)
+  reference preview reported a different scene resolution. Its comparison
+  remains unmeasured.
+- For ContentNode, HDMI became ready 1,449 ms after the first scheduled
+  checkpoint. The RadioButtonList and boundingRecttest recordings stopped
+  before the final checkpoint. We retained those three attempts privately
+  and used the first complete device rerun of each whole sequence. The
+  ZIPs, OS and schedules stayed the same. No frames were spliced.
+- The 119 reviews bind to the new capture hashes. The SHA-256 of the
+  three-test report is
+  `6f4a263e3c68311f98a1a7aff273b988c30403804821dc4fd3d1666c46753cf4`.
+  The independent strict-only run matched the reconstructed report at
+  `f0a92feb54e4896155ac6fa06bc796f0a435e9764525fa388b823be8e4710858`.
+- The separate receiver ZIP had SHA-256
+  `1241203224e6b79db17410232679e6197f66135ee4876ecbb5765054b9c6e04c`.
+
+### January 1, 2027 UTC and focused replays
 
 - **Hosanna and the capture harness** used
   `60816856310829d1c453178eefc3a27d8ee19b08`. Only the Ultra recording
