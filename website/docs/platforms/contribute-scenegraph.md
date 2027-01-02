@@ -757,6 +757,13 @@ node "$suite/replay.mjs" \
 
 ## Choose the owner
 
+When only one browser mode reproduces a defect, check
+`test/brs-preview/conformance/ownership.md` in the repository. It maps both
+factories, preview subclasses and generic fallbacks. Follow its setup steps
+and run `node test/brs-preview/conformance/ownership.mjs` to compare
+LabelList pixels, focus and callbacks in Edge. A constructor returning the
+expected subtype still needs a separate behavior check.
+
 | Symptom | Where to start |
 | --- | --- |
 | The CLI rejects a script or XML declaration | `packages/tools/src/preview` owns package loading, parsing and JavaScript emission. |
