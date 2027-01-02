@@ -43,7 +43,7 @@ function gridOffset(n: number): number {
 
 // On the 1080p Ultra, HD positions and sizes are truncated separately at
 // display resolution. Apply the correction in local units to paint alone.
-export function hdClip(node: WebSGGroup, left: number, top: number, width: number, height: number, pad = 0): string {
+export function hdPaintBox(node: WebSGGroup, left: number, top: number, width: number, height: number): I2DRectangle {
   let x = left;
   let y = top;
   let sx = 1;
@@ -77,7 +77,11 @@ export function hdClip(node: WebSGGroup, left: number, top: number, width: numbe
     width -= gridOffset(width * sx) / sx;
     height -= gridOffset(height * sy) / sy;
   }
-  return `xywh(${pad + left}px ${pad + top}px ${width}px ${height}px)`;
+  return { x: left, y: top, width, height };
+}
+
+export function xywh({ x, y, width, height }: I2DRectangle, pad = 0): string {
+  return `xywh(${pad + x}px ${pad + y}px ${width}px ${height}px)`;
 }
 
 export class WebSGGroup extends WebSGNode implements ISGNGroup {
@@ -402,7 +406,7 @@ export class WebSGGroup extends WebSGNode implements ISGNGroup {
       this.watchOrigin();
       this[gridClip] = true;
       this.setStyleValue('clip', 'auto');
-      this.setStyleValue('clipPath', hdClip(this, x, y, width, height));
+      this.setStyleValue('clipPath', xywh(hdPaintBox(this, x, y, width, height)));
       return;
     }
     if (this[gridClip]) {

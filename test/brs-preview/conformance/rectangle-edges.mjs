@@ -84,6 +84,9 @@ async function draw(board) {
   addWebGlobals();
   SetGlobalAA({ __hs_design_width: 1280, __hs_design_height: 720 });
   document.body.style.background = '#202020';
+  const background = CreateObject('roSGNode', 'Rectangle');
+  document.body.append(background.div);
+  background.update({ width: 1280, height: 720, color: '#202020FF' });
   let target;
   function add({ type, fields, children = [] }, parent) {
     const node = CreateObject('roSGNode', type);
@@ -158,7 +161,12 @@ async function check(browser, server, js) {
       if (key) await page.keyboard.press(key);
       else {
         await page.goto(origin);
-        if (js) await page.evaluate(draw, board);
+        if (js) {
+          await page.evaluate(draw, board);
+          assert.deepEqual(await page.evaluate(() => [
+            document.documentElement.scrollWidth, document.documentElement.scrollHeight,
+          ]), [view.width, view.height]);
+        }
       }
       const bounds = (await event).text().split('EDGE ').at(-1).trim();
       assert.equal(bounds, moved ? '181 140.5 102 77' : '180 139.5 102 77');

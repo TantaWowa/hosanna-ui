@@ -1,7 +1,7 @@
 import type { I2DRectangle } from '@hs-src/hosanna-bridge-core/brs-api';
 import { sgField } from '@hs-src/hosanna-bridge-lib/decorators';
 import { ISGNEffect, ISGNRectangle } from '../../common/sg-api';
-import { hdClip, isHdSurface, updateOpacity, WebSGGroup } from './WebSGGroup';
+import { hdPaintBox, isHdSurface, updateOpacity, WebSGGroup, xywh } from './WebSGGroup';
 import { WebSGEffect } from './WebSGEffect';
 import { effectColor, effectGradient, effectRadii } from './posterEffectStyles';
 import { toAncestor } from './WebSGBounds';
@@ -124,6 +124,7 @@ export class WebSGRectangle extends WebSGGroup implements ISGNRectangle {
     this.div?.removeAttribute('data-sg-solid');
     this._style.removeProperty('--sg-fill');
     this._style.removeProperty('--sg-rect');
+    this._style.removeProperty('--sg-tail');
   }
 
   private paintGrid(): void {
@@ -133,11 +134,10 @@ export class WebSGRectangle extends WebSGGroup implements ISGNRectangle {
     }
     if (!this.aligned) {
       // Paint behind children without adding a node to every solid draw.
-      // Either edge can extend past the logical box at negative world coordinates.
       if (!fillStyles?.isConnected) {
         fillStyles = document.createElement('style');
         fillStyles.textContent = `[data-sg-solid]::before {
-          content: ""; position: absolute; pointer-events: none; inset: -1px;
+          content: ""; position: absolute; pointer-events: none; inset: -1px var(--sg-tail) -1px;
           background: var(--sg-fill); clip-path: var(--sg-rect);
         }`;
         document.head.appendChild(fillStyles);
@@ -151,8 +151,13 @@ export class WebSGRectangle extends WebSGGroup implements ISGNRectangle {
   }
 
   private alignFill(): void {
-    const clip = hdClip(this, 0, 0, Math.max(0, this.width), Math.max(0, this.height), 1);
-    this._style.setProperty('--sg-rect', clip);
+    const box = hdPaintBox(this, 0, 0, Math.max(0, this.width), Math.max(0, this.height));
+    // Truncation toward zero can extend a negative origin's trailing edge.
+    // Padding every side unconditionally makes a full-screen fill scrollable.
+    const right = box.x > 0 && box.x + box.width > this.width ? '-1px' : '0';
+    const bottom = box.y > 0 && box.y + box.height > this.height ? '-1px' : '0';
+    this._style.setProperty('--sg-tail', right + ' ' + bottom);
+    this._style.setProperty('--sg-rect', xywh(box, 1));
   }
 
   @sgField blendingEnabled = false;

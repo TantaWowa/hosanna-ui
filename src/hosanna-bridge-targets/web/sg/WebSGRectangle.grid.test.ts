@@ -68,6 +68,7 @@ describe('HD solid rectangle paint', () => {
     expect(rect.div!.style.clipPath).toContain('xywh(');
     rect.effect = new WebSGEffect();
     expect(box(rect)).toBeUndefined();
+    expect(rect.div!.style.getPropertyValue('--sg-tail')).toBe('');
     expect(rect.div!.querySelector('[data-rectangle-effect="content"]')).toBeTruthy();
     rect.effect = undefined;
     rect.clippingRect = [0, 0, 0, 0];
@@ -93,6 +94,7 @@ describe('HD solid rectangle paint', () => {
     surface(profile);
     rect.render();
     expect(box(rect)).toBeUndefined();
+    expect(rect.div!.style.getPropertyValue('--sg-tail')).toBe('');
     expect(rect.div!.hasAttribute('data-sg-solid')).toBe(false);
     expect(rect.div!.style.backgroundColor).toBe('rgb(255, 255, 255)');
     expect(rect.div!.style.width).toBe('__hs_dpi_scale' in profile ? '74px' : '37px');
