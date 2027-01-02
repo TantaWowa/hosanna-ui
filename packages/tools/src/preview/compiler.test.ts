@@ -68,6 +68,49 @@ describe('direct BrightScript generation', () => {
     });
     expect(total().next().value).toBe(10000);
   });
+  it('keeps ownership readers off ordinary calls and resolves a transfer imported after the caller', () => {
+    const compiler = new PreviewCompiler('', true);
+    compiler.bind([
+      {
+        path: 'components/Moves.brs',
+        source: `function sendData(n, bag)
+  return helper(n, bag)
+end function
+function size(n)
+  return n.getChildCount()
+end function`,
+      },
+      {
+        path: 'components/Extra.brs',
+        source: 'function helper(n, bag)\n  return n.moveIntoField("data", bag)\nend function',
+      },
+    ]);
+    expect(compiler.code).toContain('R.moveCall');
+    expect(compiler.code).toContain('R.withOwners');
+    expect(compiler.code.split('function* F_size')[1].split('F_senddata.brs')[0]).not.toMatch(/owners|moveCall|withOwners/);
+    const ordinary = new PreviewCompiler('', true);
+    ordinary.bind([{ path: 'main.brs', source: 'sub Main()\n  m.n.findNode("a")\nend sub' }]);
+    expect(ordinary.code).not.toMatch(/owners|moveCall|withOwners/);
+  });
+  it.each([false, true])('emits a shared move caller once in both import orders (move first: %s)', moveFirst => {
+    const map = new PreviewSourceMap(true);
+    const compiler = new PreviewCompiler('', true, map);
+    const shared = {
+      path: 'source/Shared.brs',
+      source: 'function sendData(n, payload)\n  return helper(n, payload)\nend function',
+    };
+    const move = {
+      path: 'components/Move.brs',
+      source: 'function helper(n, payload)\n  return n.moveIntoField("data", payload)\nend function',
+    };
+    const plain = { path: 'components/Plain.brs', source: 'function helper(n, payload)\n  return 2\nend function' };
+    for (const variant of moveFirst ? [move, plain] : [plain, move]) compiler.bind([shared, variant]);
+    expect(compiler.functions).toBe(3);
+    const code = map.entry(compiler.code);
+    expect(code.match(/function\* F_senddata\(/g)).toHaveLength(1);
+    expect(code).toContain('R.moveCall');
+    expect(code).toContain('R.withOwners');
+  });
   it('evaluates receivers and indexes once when querying a field type', () => {
     const code = compile(`function Main()
       return [type(nextNode().Value), type(nextNode()[key()])]

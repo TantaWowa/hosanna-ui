@@ -193,6 +193,31 @@ export function prepareCloneProbe(checkout) {
   };
 }
 
+// These two offline packages publish device findings in their READMEs only.
+// Keep the original output order and the two contexts, including caught failures.
+export function prepareIdentityProbe(checkout, id) {
+  const plan = {
+    'node-container-copy-probe': { components: ['Agent.xml', 'MainScene.xml'] },
+    'clone-and-setref-probe': {
+      components: ['Agent.xml', 'MainScene.xml', 'MainScene.brs'],
+      assets: ['source/probelib.brs'],
+    },
+  };
+  if (!Object.hasOwn(plan, id)) throw Error('Unknown identity case');
+  const root = PROBE_ROOT + '/' + id;
+  return {
+    id,
+    revision: REVISION,
+    resolution: 'fhd',
+    steps: [],
+    capture: /^(?:\s*[SC]\d+\.\d+\s|--- C\d+ \[|.*ABORTED|=== .* Probe Complete ===)/,
+    stop: /^=== .* Probe Complete ===/,
+    timeout: 12_000,
+    zip: packageProbe(root, plan[id], path => readBlob(checkout, path)),
+    verdict: readBlob(checkout, root + '/README.md').toString('utf8').split('## Device output').slice(1),
+  };
+}
+
 // The Task probes use README verdicts or print their own results. Keep
 // the allow-list independent of replay cases with paired trace files.
 const fanout = new Set([

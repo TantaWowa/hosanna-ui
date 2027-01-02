@@ -92,6 +92,63 @@ describe('VirtualSGNode addField copy-on-read', () => {
     expect(context.getField('command').sequence).toBe(2);
   });
 
+  it('stores an explicit reference while keeping snapshots and later ordinary writes isolated', () => {
+    const node = new VirtualSGNode();
+    node.addField('payload', 'assocarray', false);
+    const port = new VirtualRoMessagePort();
+    node.observeFieldScopedEx('payload', port);
+    const original = { nested: { value: 1 } };
+    expect(node.CanGetRef('payload')).toBe(false);
+    expect(node.SetRef('Payload', original)).toBe(true);
+    expect(node.GetRef('payload')).toBe(original);
+    const snapshot = node.getField('payload');
+    original.nested.value = 2;
+    expect(node.getField('payload').nested.value).toBe(2);
+    expect(snapshot.nested.value).toBe(1);
+    expect((port.GetMessage() as IROSGNodeEvent<typeof original>).getData()).toEqual(snapshot);
+    expect(node.MoveFromField('payload')).toBeUndefined();
+    expect(node.CanGetRef('payload')).toBe(true);
+    node.setField('payload', original);
+    original.nested.value = 3;
+    expect(node.GetRef('payload')).toBeUndefined();
+    expect(node.getField('payload').nested.value).toBe(2);
+    expect(node.SetRef('payload', original)).toBe(true);
+    node.removeField('payload');
+    expect(node.GetRef('payload')).toBeUndefined();
+  });
+
+  it('moves cyclic field contents once, preserves nodes and leaves the declaration in place', () => {
+    const node = new VirtualSGNode();
+    const child = new VirtualSGNode();
+    node.addField('payload', 'assocarray', false);
+    node.addField('other', 'array', false);
+    const original: Record<string, unknown> = { child };
+    original.loop = original;
+    expect(node.SetRef('other', original)).toBe(false);
+    expect(node.SetRef('payload', [])).toBe(false);
+    expect(node.MoveIntoField('other', original)).toBe(-1);
+    expect(node.MoveIntoField('missing', original)).toBe(-1);
+    expect(node.MoveIntoField('payload', child)).toBe(-1);
+    const locked = Object.seal({ value: 3 });
+    expect(node.MoveIntoField('payload', locked)).toBe(-1);
+    expect(locked.value).toBe(3);
+    expect(original.child).toBe(child);
+    expect(node.SetRef('payload', { old: true })).toBe(true);
+    const observed: boolean[] = [];
+    node.observeField('payload', () => {
+      observed.push(!node.CanGetRef('payload') && Object.keys(original).length === 0);
+    });
+    expect(node.MoveIntoField('payload', original)).toBe(0);
+    expect(original).toEqual({});
+    const result = node.MoveFromField('payload') as typeof original;
+    expect(result.loop).toBe(result);
+    expect(result.child).toBe(child);
+    expect(node.getField('payload')).toBeUndefined();
+    expect(node.MoveFromField('payload')).toBeUndefined();
+    expect(node.hasField('payload')).toBe(true);
+    expect(observed).toEqual([true, true]);
+  });
+
   // A physical Roku OS 15.3 probe emitted one event for every container write
   // below with either alwaysNotify setting. Equal primitives are different.
   it.each([

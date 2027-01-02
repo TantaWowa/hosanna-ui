@@ -114,6 +114,10 @@ git -C "$reference" sparse-checkout add --stdin <<'PATTERNS'
 /test/simulator/probes/port-observer-leak-probe/components/
 /test/simulator/probes/clone-basetype-probe/source/
 /test/simulator/probes/clone-basetype-probe/components/
+/test/simulator/probes/node-container-copy-probe/source/
+/test/simulator/probes/node-container-copy-probe/components/
+/test/simulator/probes/clone-and-setref-probe/source/
+/test/simulator/probes/clone-and-setref-probe/components/
 /test/simulator/probes/float-field-read-paths-probe/source/
 /test/simulator/probes/float-field-read-paths-probe/components/
 /test/simulator/probes/field-coercion-probe/source/
@@ -322,6 +326,20 @@ verdict, so it stays separate from the replay CLI. The field regression
 test checks all 2,400 rows, including return values, observer counts,
 large number formatting, LongInteger handling and reported bitmap sizes.
 It also checks the two fallback rectangles in the final frame.
+
+For the two FHD identity probes, compare the ordered observation IDs and
+values, including the refusal paths. Both original apps catch exceptions,
+so check for aborted blocks as well as the completion marker.
+
+```sh
+BRS_ENGINE_CHECKOUT="$reference" node --test \
+  --test-name-pattern='node-container-copy|clone-and-setref' "$suite/nodes.node-test.mjs"
+```
+
+The 3810X OS 15.3 READMEs supply S1–S12 and the two C1–C7 runs. The
+4850X OS 16.0.4 replay on January 2, 2027 confirmed the values and supplied
+the exact order of C4–C7 refusals in Main. Keep the 108 S observations
+separate from the 39 C observations per thread.
 
 The float field trace has no start or end markers. Compare 33 render
 records (including function observers), four port records and 14 Task

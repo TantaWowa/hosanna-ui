@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import sharp from 'sharp';
 import { readCatalog } from './catalog.mjs';
-import { prepareCloneProbe, prepareProbe } from './probes.mjs';
+import { prepareCloneProbe, prepareIdentityProbe, prepareProbe } from './probes.mjs';
 import { traceResult } from './replay.mjs';
 import { runSimulator } from './simulators.mjs';
 
@@ -91,4 +91,45 @@ test('custom component clones reproduce D0–D6 from the pinned clone-basetype v
   }
   assert.deepEqual(block(5, 5), ['D5-id', '11', '22', '0.5', 'false']);
   assert.deepEqual(block(6, 6), ['2', '3', '0', '3', 'GroupAgent', 'Rectangle']);
+});
+
+// Only device sections, never the engine examples preceding them. Compare both
+// the observation number and value so a dropped or reordered row cannot pass.
+function observations(lines) {
+  return lines.flatMap(line => {
+    const match = /^\s*([SC]\d+\.\d+)\s+.+?\s+=\s*(.*?)\s*$/.exec(line);
+    return match ? [match[1] + ' ' + match[2]] : [];
+  });
+}
+
+test('node-container-copy matches S1–S12 including alias identity and cycles', options, async t => {
+  const probe = prepareIdentityProbe(checkout, 'node-container-copy-probe');
+  const expected = observations(probe.verdict[0].split('\n'));
+  assert.equal(expected.length, 108);
+  const { lines } = await run(t, probe);
+  assert.ok(!lines.some(line => line.includes('ABORTED')));
+  assert.deepEqual(observations(lines), expected);
+});
+
+test('clone-and-setref matches C1–C7 independently in Main and render', options, async t => {
+  const probe = prepareIdentityProbe(checkout, 'clone-and-setref-probe');
+  const [first, second] = probe.verdict;
+  const clone = observations(first.split('\n')).filter(line => /^C[123]\./.test(line));
+  const render = observations(second.split('\n'));
+  // The 3810X OS 15.3 second run describes the Main refusals in prose.
+  // The 4850X OS 16.0.4 FHD rerun recorded these 21 Main results in full.
+  const main = [
+    ['true', 'false', 'invalid', 'invalid', 'false', 'invalid', 'false', 'n/a (getRef returned invalid)'],
+    ['false', 'false', 'false'],
+    ['false', 'false', 'false', 'false', 'false', 'false'],
+    ['false', 'false', 'false', 'false'],
+  ].flatMap((row, i) => row.map((value, j) => 'C' + (4 + i) + '.' + (1 + j) + ' ' + value));
+  assert.equal(clone.length, 18);
+  assert.equal(render.length, 21);
+  const { lines } = await run(t, probe);
+  assert.ok(!lines.some(line => line.includes('ABORTED')));
+  const split = lines.findIndex(line => line.startsWith('--- C1 [render]'));
+  assert.ok(lines[0].startsWith('--- C1 [main]') && split > 0);
+  assert.deepEqual(observations(lines.slice(0, split)), [...clone, ...main]);
+  assert.deepEqual(observations(lines.slice(split)), [...clone, ...render]);
 });
