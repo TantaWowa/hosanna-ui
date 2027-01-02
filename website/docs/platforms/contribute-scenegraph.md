@@ -577,17 +577,22 @@ in `test/brs-preview/typography.mjs` cover live font edits, truncation,
 visible ink, inactive highlights and callback order. Test ordinary
 JavaScript construction with `WebSGLabelList.test.ts`.
 
-The BrightScript `roSGScreen.show()` binding has one timing exception.
-On the Ultra, a list observer attached just after `setFocus(true)` in
-`init()` still saw `itemFocused` after `show()` returned. The binding
-queues this notification and delivers it only if the same list still
-has focus and the screen stays open. The `list-show-transfer` case in
-`test/brs-preview/focus.mjs` checks that a synchronous transfer keeps
-focus on the new list.
-Keep the exception out of the shared node. The Ultra initializes the
+The BrightScript `roSGScreen.show()` binding queues one initial list
+notification. On the Ultra, an observer attached just after
+`setFocus(true)` in `init()` still saw `itemFocused` after `show()`
+returned. Check both cases in `test/brs-preview/focus.mjs`.
+
+- `list-show-transfer` immediately focuses another list. The first
+  list reports item 0 before the second reports item 0. Both callbacks
+  run before startup finishes. Only the second list retains focus.
+- `list-show-still` leaves focus in place. Startup finishes before the
+  first list reports item 0.
+
+Deliver the queued event directly, without refocusing the list.
+Keep this timing exception in the binding. The Ultra initializes the
 scene during `show()` and applies earlier writes after initialization.
-The preview still initializes during `CreateScene()`. Revisit the
-exception with the broader scene timing change.
+The preview still initializes during `CreateScene()`. Revisit this
+exception when the binding handles scene startup in device order.
 
 ### Check a zooming row or program guide
 

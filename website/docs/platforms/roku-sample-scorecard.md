@@ -96,6 +96,11 @@ at `d9ee665fca` includes the HD font rounding fix. The regular title
 immediately below focus averaged 1.2 px of width error in each sample
 in Hosanna and 2.6, 2.6 and 2.4 px in brs-engine.
 
+After the startup callback fix at `d942e70671`, we reran both Edge
+previews with the same packages and inputs. All 30 checkpoint images
+matched their earlier captures byte for byte. The explorer retains the
+recorded build `d9ee665fca`.
+
 Both previews still exceeded the 2% pixel limit in all three samples.
 The original channels expose no selection log, so the separate callback
 control cannot give them a combined pass. The 64-package totals remain

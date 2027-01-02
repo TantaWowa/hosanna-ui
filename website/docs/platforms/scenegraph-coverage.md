@@ -921,6 +921,14 @@ notifications matched, and its list pixels matched Hosanna’s BrightScript
 output in all 30 captures. The FHD enlarged title still sat about 2 px
 below the Ultra’s baseline.
 
+A [separate startup check](./contribute-scenegraph.md#measure-labellist-text)
+at `d942e70671` matched the Ultra's list notifications after `show()`
+returned. In three transfers on the Ultra, the old list reported its
+item just before the new list did. Focus stayed on the new list.
+With no transfer the first event arrived after startup. brs-engine
+delivered the first item before `show()` returned in both cases.
+Hosanna still runs scene initialization earlier than Roku.
+
 ### List and grid motion
 
 The following [Edge replays](./contribute-scenegraph.md#check-a-moving-list-or-grid)
