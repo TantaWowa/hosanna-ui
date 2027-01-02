@@ -161,6 +161,22 @@ The reference receives only exact fixture responses. Hosanna reads those
 bytes from its normal preview asset bundle. A non-pausing Edge logpoint
 counts those lookups. If that binding changes, check the recorded gaps.
 
+The Hosanna gallery driver and probe replay use `--timing native`.
+To reproduce one launch outside the recorder, run
+`node packages/tools/dist/cli.js preview "$ROKU_GALLERY_ZIPS/PosterAnimation.zip" --timing native`.
+The 1,000 ms splash minimum runs on the page navigation clock.
+Measure entry, scene initialization, the return from `show()` and visible
+content separately. Console arrival does not establish first paint.
+
+For `PosterAnimation`, check all seven foreground crops against the same
+device recording. The first checkpoint is due at 4,950 ms and the last
+at 18,150 ms. Check the actual `originMs` on both targets. If starting
+HDMI delayed the first checkpoint, retain that run as a late capture
+and collect a separate on-time reference. Do not shift individual frames
+or infer two complete ten-second cycles from seven stills. For two cycles,
+start a separate recording before launch and run through at least 22 seconds.
+Keep any footage of the player home screen private.
+
 For motion cases, the Edge recorder establishes the full viewport on a
 blank document. Recording starts on the launch clock and ends when Edge
 acknowledges stop. Read `frameClock` in the private `run.json` for each

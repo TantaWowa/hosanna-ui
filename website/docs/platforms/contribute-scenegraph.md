@@ -43,7 +43,9 @@ and describe its contents. Keep the application source unchanged.
 
 Run `npm --prefix packages/tools test -- src/preview/channel.test.ts` for
 the offline package checks. In an HST integration, call
-`previewFiles(input, undefined, true, launch)` once. Pass its result to
+`previewFiles(input, undefined, false, launch, 'native')` once. Native
+timing honors the [manifest minimum](./scenegraph-coverage.md#compare-startup-timing)
+in the simulator. Pass the result to
 `listenPreview` and append `preview.search` to the loopback URL.
 Inside the existing `withRoku` reservation in
 `test/brs-preview/conformance/device.mjs`, pass `preview.channel` and the
