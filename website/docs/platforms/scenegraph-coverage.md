@@ -544,8 +544,15 @@ reported 0 is the upper list's initial selection. To check the active
 row, we also observed each list separately. Across 24 presses with
 50–420 ms delays, Hosanna matched 24 selections, up from 15 at `b5bfbf9`,
 and retained all 24 callback sequences. The pinned simulator matched
-15 selections and six sequences. The [regression cases](https://github.com/TantaWowa/hosanna-ui/blob/5821273854d6fb6a39eb02ef120e92eca4536db2/src/hosanna-bridge-targets/web/sg/WebSGTargetGroup.test.ts)
-give the directions, delays and expected values.
+15 selections and six sequences. To repeat the checks, start each row
+below on item 0 of a five-item list. Press OK after each direction,
+then let the move finish before the next key. Only the last row wraps.
+
+| Directions | Delay to OK in ms | Selections on Roku and Hosanna |
+| --- | --- | --- |
+| Right and Left, four times | 50, 50, 135, 135, 215, 215, 420, 420 | 0, 0, 0, 0, 0, 0, 1, 0 |
+| Four Rights, four Lefts | 420, 55, 135, 215, 55, 135, 215, 420 | 1, 1, 2, 3, 3, 2, 1, 0 |
+| Left and Right, four times | 80, 80, 135, 135, 230, 230, 420, 420 | 4, 4, 4, 4, 4, 4, 4, 0 |
 
 The final blue highlights matched the Ultra to within a pixel on each
 edge. The heading crops still differed on 8.36% and 6.81% of pixels,
