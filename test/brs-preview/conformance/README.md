@@ -330,14 +330,28 @@ the requested name array after registration and the source fields before
 draining. Each event keeps the original list and its own metadata snapshot.
 
 For `MemberKinds`, count each query on Node and Label separately. Of the
-95 per type, Hosanna recognized 66, agreed on 15 absent names and left
-14 device methods unavailable. These are `getFieldType`, `removeField`,
-`signalBeacon`, `threadInfo`, `queueFields`, `getHttpAgent`, `setHttpAgent`,
+95 per type, Hosanna recognized 67, agreed on 15 absent names and left
+13 device methods unavailable. These are `getFieldType`, `removeField`,
+`threadInfo`, `queueFields`, `getHttpAgent`, `setHttpAgent`,
 `clear`, `delete`, `getSubtype`, `addHeader`, `setHeaders`,
 `setCertificatesFile` and `initClientCertificates`. Add discovery only
 alongside callable bindings. Roku reports `update` on `ifSGNodeChildren`
 and `signalBeacon` and `threadInfo` on `ifSGNodeDict`. The reference
 engine reports `ifSGNodeField` for those three on each node.
+
+### Replay launch beacons
+
+Run `node test/brs-preview/run.mjs` after building Tools. The two sequences
+in `nodes.mjs` start with a Scene and alternate with a Group. Check each
+integer in order on a fresh launch per sequence. On a 4850X with OS
+16.0.4 and a 1920 × 1080 UI, Hosanna matched 18/18 and 15/15. The pinned
+engine matched 7/18 and 5/15. Compare both the code and the reported type.
+A second dialog start returned 3 even though another completion returned 0.
+
+For the original Solid catalog control, run `hst preview --debug` on
+`brightscript-only.zip` and bind a breakpoint on `msg = wait(0, port)` in
+`source/Main.brs`. Confirm `scene.subtype()` is `MainScene`. The mounted
+log precedes the beacon and cannot establish that the call returned.
 
 ### Check interface handles and generated configuration reads
 

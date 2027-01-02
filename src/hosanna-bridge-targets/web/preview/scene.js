@@ -357,6 +357,7 @@ export function sceneGraph(
       ...nodeObservers(state, () => activeCall, lifetime),
       change: undefined,
       issamenode: other => nodes.get(other) === state,
+      signalbeacon: beacon => view.signalBeacon(beacon),
       clone: deep =>
         node(component && base === 'node' ? 'Node' : name, {}, undefined, [], {
           clone: { source: state, deep, bare: !!component && base === 'node' },

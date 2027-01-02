@@ -21,6 +21,9 @@ function refreshNeighbors(children: ISGNNode[], index: number): void {
   }
 }
 
+// A screen's host owns the launch. Keep the history out of node fields and observers.
+const launchBeacons = new WeakMap<object, Set<string>>();
+
 let uniqueSGId = 0;
 
 /**
@@ -759,7 +762,36 @@ export class VirtualSGNode implements IObservableWebSGNode, ISGNNode {
   }
 
   signalBeacon(beacon: string): number {
-    throw new Error('Method not implemented.');
+    let host = GetGlobalAA();
+    while (host.__hs_parent_aa) host = host.__hs_parent_aa;
+    let sent = launchBeacons.get(host);
+    if (!sent) {
+      sent = new Set<string>();
+      launchBeacons.set(host, sent);
+    }
+
+    const name = beacon.toLowerCase();
+    const launched = sent.has('applaunchcomplete');
+    switch (name) {
+      case 'applaunchcomplete':
+        break;
+      case 'appdialoginitiate':
+        if (launched) return 4;
+        break;
+      case 'appdialogcomplete':
+        // On OS 16.0.4 repeated completion is accepted until launch finishes.
+        return !launched && sent.has('appdialoginitiate') ? 0 : 4;
+      case 'epglaunchinitiate':
+      case 'epglaunchcomplete':
+        if (!launched) return 1;
+        if (name === 'epglaunchcomplete' && !sent.has('epglaunchinitiate')) return 4;
+        break;
+      default:
+        return 2;
+    }
+    if (sent.has(name)) return 3;
+    sent.add(name);
+    return 0;
   }
 
   threadinfo() {

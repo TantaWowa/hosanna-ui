@@ -631,9 +631,38 @@ requested fields at delivery. Stopping a Task removes its run's observers.
 
 The HD `ScopedMember` probe matched all 12 log lines on both Edge
 previews. Across 95 queries each on Node and Label, Hosanna matched
-162 of 190 Roku results and brs-engine 2.7.4 matched 184. Hosanna
-returns `invalid` for 14 unavailable methods per node, including
-`signalBeacon` and `getHttpAgent`.
+164 of 190 Roku results and brs-engine 2.7.4 matched 184. Hosanna
+returns `invalid` for 13 unavailable methods per node, including
+`threadInfo` and `getHttpAgent`.
+
+### Check launch, dialog and guide beacons
+
+Keep [`signalBeacon`](https://developer.roku.com/dev/docs/ifsgnodedict)
+calls in your channel. The preview returns an integer and sends no
+telemetry. Nodes share the result history for one launch. For example,
+a Scene can start a guide and a Group can complete it.
+
+```brightscript
+print scene.signalBeacon("AppLaunchComplete")   ' 0
+print group.signalBeacon("applaunchcomplete")   ' 3
+print scene.signalBeacon("EPGLaunchInitiate")   ' 0
+print group.signalBeacon("EPGLaunchComplete")   ' 0
+```
+
+| Code | When the Ultra returned it |
+| --- | --- |
+| 0 | The call succeeded. After `AppDialogInitiate`, even repeated `AppDialogComplete` calls succeeded until launch finished. |
+| 1 | A guide beacon preceded `AppLaunchComplete`. |
+| 2 | The name was unknown, empty or padded with spaces. Letter case did not matter. |
+| 3 | A launch completion, dialog start or guide beacon had already succeeded. |
+| 4 | A dialog beacon followed launch, or a completion lacked its required start. |
+
+Two fresh Full HD launches alternated Scene and Group calls on an Ultra
+4850X running Roku OS 16.0.4. Hosanna in Edge matched **33 of 33** codes
+and types. The brs-engine 2.7.4 and brs-scenegraph 0.7.4 combination
+matched **12 of 33**. The unchanged BrightScript-only Solid catalog control reached the
+message loop after launch. These checks cover the return values and
+control flow. Use a device for certification timing.
 
 ### Check an interface before using a value
 
@@ -1157,6 +1186,7 @@ trace came from a 3930X.
 | Probe | Scene | Roku OS | Hosanna | brs-engine |
 | --- | --- | --- | ---: | ---: |
 | [Tracked constructors](./scenegraph-scenarios.md#constructor-results) | HD | 16.0.4 | 29 matches + 14 base / 72 | 39/72 |
+| [Launch, dialog and guide beacons](#check-launch-dialog-and-guide-beacons) | FHD | 16.0.4 | 33/33 | 12/33 |
 | [Focus return](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/setfocus-return-probe) | HD | 16.0 | 13/13 | 12/13 |
 | [Focus chain](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/focus-flag-probe) | HD | 16.0 | 20/20 | 11/20 |
 | [Observer changes](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes/observer-dispatch-mutation-probe) | HD | 16.1 | 16/16 | 16/16 |
@@ -2081,7 +2111,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | MiniKeyboard | Partial | Six columns and three bottom actions. No device preferences. |
 | MonospaceLabel | Tested | characterWidth, byte-counted cells and fixed dots. Multibyte sequences take blank cells. Additional catalog entry. |
 | MultiStyleLabel | Partial | Mixed-size lines, hard breaks, named styles and packaged fonts. Complex markup and tight trailing spaces still differ. |
-| Node | Base | Field observers, child moves, cloning and focus links. See [numeric limits](#numeric-types). |
+| Node | Base | Field observers, child moves, cloning, focus links and [launch beacons](#check-launch-dialog-and-guide-beacons). See [numeric limits](#numeric-types). |
 | Overhang | Partial | Title, options and clock. Uses text for branding. |
 | OverhangPanelSetScene | Partial | Header updates, initial detail and focus return. Browser clock styling differs. |
 | Panel | Partial | HD sizes, left position, full-screen takeover and child focus. |
