@@ -415,7 +415,10 @@ function compareLaunchTiming(row, device, simulator) {
 
 export function scoreMeasurements(row, device, simulator, measurements, refreshTiming = false) {
   const launchTiming =
-    refreshTiming || device.launchTimingVersion || simulator.launchTimingVersion || measurements.motion?.rampCycleVersion
+    refreshTiming ||
+    device.launchTimingVersion ||
+    simulator.launchTimingVersion ||
+    measurements.motion?.rampCycleVersion
       ? compareLaunchTiming(row, device, simulator)
       : undefined;
   // Leave all recorded pixels, callbacks and relative durations available
@@ -558,7 +561,12 @@ export async function scoreGallery(
     for (const control of row.mode === 'external' ? [false, true] : [false]) {
       const group = control ? [] : original;
       for (const item of cases([row.id], control)) {
-        const result = await scoreCase(root, row, item, head, reviews, { calibrated, perceptual, launchTiming, rampCycles });
+        const result = await scoreCase(root, row, item, head, reviews, {
+          calibrated,
+          perceptual,
+          launchTiming,
+          rampCycles,
+        });
         group.push(result);
         for (const target of simulators) if (result.results[target].invalid) rejected.push(result.results[target].key);
       }

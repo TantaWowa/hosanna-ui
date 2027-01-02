@@ -4,10 +4,10 @@ import { gallery } from './gallery.mjs';
 import { compareMotion, trackRamp } from './gallery-motion.mjs';
 import { scoreMeasurements } from './gallery-score.mjs';
 
-// The first midpoint of the unmodified ten-second poster fade is frame 63.
+// Reproduce the first midpoint of a recorded ten-second poster fade at frame 63.
 // The source duration stays fixed even when the observed speed changes.
 function ramp(period = 250, count = 456) {
-  return Array.from({ length: count }, (_, i) => 56 + Math.floor(84 * (1 - Math.abs(2 * (i % period) / period - 1))));
+  return Array.from({ length: count }, (_, i) => 56 + Math.floor(84 * (1 - Math.abs((2 * (i % period)) / period - 1))));
 }
 
 const clip = levels => trackRamp(levels, 25, 10000);
@@ -43,10 +43,11 @@ test('held frames and skipped levels keep their clock, including a falling-only 
   assert.equal(result.simulator.points.length, 9);
 });
 
-function verdict(motion) {
+function verdict(motion, originMs = 4950) {
   const poster = gallery.find(row => row.id === 'PosterAnimation');
   const run = { originMs: 4950, firstCheckpointMs: 4950, events: [], commands: [], frames: [{ requested: 4950 }] };
-  return scoreMeasurements(poster, run, run, { frames: [{ regions: [], whole: { changed: 0, total: 1 } }], motion });
+  const device = { ...run, originMs, frames: [{ requested: originMs }] };
+  return scoreMeasurements(poster, device, run, { frames: [{ regions: [], whole: { changed: 0, total: 1 } }], motion });
 }
 
 test('real reversals remain visible, including two five-second cycles inside a ten-second clock', () => {
@@ -65,7 +66,7 @@ test('real reversals remain visible, including two five-second cycles inside a t
 test('a partial fade, midpoint dithering or clips with only opposite cycle directions stay unmeasured', () => {
   const partial = ramp(250, 256);
   partial.splice(190, 5, 97, 97, 97, 98, 97);
-  const dither = ramp(250, 130).concat(Array.from({ length: 180 }, (_, i) => 98 + i % 3 - 1));
+  const dither = ramp(250, 130).concat(Array.from({ length: 180 }, (_, i) => 98 + (i % 3) - 1));
   for (const [a, b] of [
     [reference, clip(partial)],
     [reference, clip(dither)],
@@ -87,4 +88,26 @@ test('a sustained partial reversal near the midpoint is not a complete trip to b
   const motion = compareMotion(reference, clip(partial));
   assert.equal(motion.simulator.periodMs, undefined);
   assert.equal(verdict(motion).checks.timing.status, 'unmeasured');
+});
+
+test('one dropped or repeated frame changes the observed period by its own frame time', () => {
+  const dropped = ramp();
+  dropped.splice(130, 1);
+  const repeated = ramp();
+  repeated.splice(130, 0, repeated[130]);
+  assert.equal(compareMotion(reference, clip(dropped)).simulator.periodMs, 9960);
+  assert.equal(compareMotion(reference, clip(repeated)).simulator.periodMs, 10040);
+});
+
+test('refreshing older ramps also checks the launch schedule and keeps genuine timing failures', () => {
+  const fast = clip(ramp(125));
+  const legacy = compareMotion(reference, fast, { rampCycles: false });
+  assert.equal(verdict(legacy, 5942).checks.timing.status, 'mismatch');
+  const motion = compareMotion(reference, fast);
+  assert.equal(motion.rampCycleVersion, 1);
+  const late = verdict(motion, 5942);
+  assert.equal(late.launchTiming.status, 'unmeasured');
+  assert.equal(late.checks.timing.status, 'unmeasured');
+  assert.equal(late.binding, undefined);
+  assert.equal(verdict(motion).checks.timing.status, 'mismatch');
 });

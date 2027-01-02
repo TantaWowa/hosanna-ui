@@ -438,6 +438,50 @@ directory. Repeat `capture_gallery --source device PosterAnimation` and
 using the same inputs. Check all seven timestamps before inspecting pixel
 errors. Never move a frame or select an offset to improve agreement.
 
+### Measure a complete fade or color cycle
+
+Use `PosterAnimation` and `AnimationColorExample` for an offline check of
+both durations. Capture each original ZIP on Roku and both Edge targets
+using the commands above. Check all seven poster requests and all four
+color requests against launch. Retain late captures separately.
+
+New ramp recordings carry `rampCycleVersion: 1`. Either side of the pair
+enables this measurement. Two older recordings keep their original
+scores and review bindings by default. To remeasure those recordings,
+keep the reports separate and inspect the new binding before reviewing.
+
+```sh
+node "$suite/gallery-score.mjs" --out "$evidence" --head "$head" > "$out/original.json"
+node "$suite/gallery-score.mjs" --out "$evidence" --head "$head" \
+  --ramp-cycles --launch-timing > "$out/cycles.json"
+node --test "$suite/gallery-motion.node-test.mjs"
+```
+
+In `measurements.motion`, compare `device` and `simulator` separately.
+Each profile keeps the decoded patch `values`, raw midpoint `crossings`
+and `confirmed` crossings as zero-based frame indices. After the initial
+1.25 seconds, the observed range must span at least 20 levels. Two
+consecutive frames at least two levels beyond the midpoint establish
+each side. Keep the first crossing frame that reaches the other side
+without crossing back, even if confirmation comes later.
+
+Use the first two confirmed rising crossings on both recordings, or
+falling if only that direction has two on each. Both outer quarters of
+each observed range must appear between those crossings. Divide their
+frame difference by the recording's own frame rate. For example, a
+25 fps poster trace had rising frames 63, 193 and 313. A one-frame
+rebound from 97 to 98 at frame 193 interrupted a falling leg. The
+confirmed interval was 250 frames (10,000 ms), up from 130 frames
+(5,200 ms) in the original report.
+
+The declared duration only sets the offsets for the nine `points`.
+Check the endpoints, intermediate levels and reversals on that shared
+clock. Keep the 134 ms timing limit. An in-range period alone cannot
+establish a match. HDMI processing can alter color and opacity levels.
+No complete cycle in a common direction leaves motion and timing
+unmeasured and prevents a signed verdict. The launch check also applies
+when refreshing ramps, even if both recordings predate it.
+
 ### Check sensitivity to JPEG edges
 
 Keep the original pixel score when investigating recording artifacts.
