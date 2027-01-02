@@ -30,7 +30,10 @@ import { WebSGZoomRowList } from '../sg/WebSGZoomRowList';
 import { bindZoomRows } from './zoomRows.js';
 import { WebSGTimeGrid, guideDefaults } from './timeGrid';
 import { WebSGButton, WebSGButtonGroup, WebSGChoiceList } from './choices';
-import { WebSGEntry, WebPreviewTextEditBox } from './entry';
+import './controls.css';
+import { WebSGEntry, WebSGEntryEditBox } from '../sg/WebSGEntry';
+import { WebSGDialog } from '../sg/WebSGDialog';
+import { sceneKeys as keys } from '../sg/sceneKeys';
 import { WebPreviewDialog } from './dialog';
 import { rectMethods, layout } from './geometry.js';
 import { aa, ro } from './values.js';
@@ -68,9 +71,8 @@ const native = nativeNodeRegistry({
   WebSGOverhang,
   WebSGOverhangPanelSetScene: WebSGGroup,
   WebSGEntry: { byKind: WebSGEntry },
-  WebSGTextEditBox: WebPreviewTextEditBox,
-  WebSGDialog: { byKind: WebPreviewDialog },
-  WebSGStandardMessageDialog: { byKind: WebPreviewDialog },
+  WebSGTextEditBox: WebSGEntryEditBox,
+  WebSGStandardMessageDialog: WebPreviewDialog,
   WebSGButton,
   WebSGButtonGroup,
   WebSGChoiceList: { byKind: WebSGChoiceList },
@@ -163,19 +165,6 @@ const fields = [
   'active',
   ...collectionFields,
 ];
-const keys = {
-  Enter: 'OK',
-  Escape: 'back',
-  Backspace: 'back',
-  ArrowUp: 'up',
-  ArrowDown: 'down',
-  ArrowLeft: 'left',
-  ArrowRight: 'right',
-  PageUp: 'rewind',
-  PageDown: 'fastforward',
-  ' ': 'play',
-  '*': 'options',
-};
 function parse(value, type) {
   switch (type?.toLowerCase()) {
     case 'node':
@@ -244,23 +233,36 @@ export function sceneGraph(
   function showDialog(next) {
     const current = modal;
     const record = nodes.get(next);
-    if (next && !(record?.view instanceof WebPreviewDialog)) throw Error('Expected a Dialog node');
+    if (next && !(record?.view instanceof WebPreviewDialog || record?.view instanceof WebSGDialog))
+      throw Error('Expected a Dialog node');
     if (record === current) return;
     if (current) {
       modal = undefined;
       current.view.hide();
       focus.release(current);
-      if (current.input) nodes.get(current.input).view.setFocus(false);
+      if (current.background) URL.revokeObjectURL(current.background);
     }
     if (record) {
       modal = record;
       const uri = next.backgrounduri;
-      record.view.show(stage, uri ? bytes(uri) : undefined);
-      if (record.input) nodes.get(record.input).view.setFocus(true);
-      (record.input ?? next).setfocus(true);
+      const data = uri && bytes(uri);
+      if (record.view instanceof WebSGDialog) {
+        record.background = data && URL.createObjectURL(new Blob([data]));
+        record.view.show(stage, record.background || '');
+        if (record.input) {
+          record.input.setfocus(true);
+          if (record.view.inputKind === 'pinpad') {
+            nodes.get(record.input).observers.notifyChange('focusvisible', record.input.focusvisible);
+          }
+        }
+      } else {
+        record.view.show(stage, data);
+        next.setfocus(true);
+      }
     }
     // An observer may immediately show another dialog.
-    if (current) current.top.wasclosed = true;
+    if (current?.view instanceof WebSGDialog) current.observers.notifyChange('wasclosed', undefined);
+    else if (current) current.top.wasclosed = true;
   }
 
   // XML and createChild initialize ordinary components before insertion.
@@ -390,7 +392,7 @@ export function sceneGraph(
         return view.focusable;
       },
       hasfocus: () => state.link === state,
-      isinfocuschain: () => focus.contains(state),
+      isinfocuschain: () => (view instanceof WebSGDialog && modal === state) || focus.contains(state),
       callfunc(key, ...args) {
         if (!component?.methods.includes(key.toLowerCase())) return;
         return call(key, ...args);
@@ -425,12 +427,9 @@ export function sceneGraph(
       if (notify) observers.notifyChange(key, value);
       if (notify && key === 'vertfocusanimationstyle' && view instanceof WebSGChoiceList && view.hasFocus())
         observers.notifyChange('itemfocused', top.itemfocused);
-      if (view instanceof WebPreviewDialog || view instanceof WebPreviewTextEditBox) view.refresh(key);
+      if (view instanceof WebPreviewDialog || view instanceof WebSGEntryEditBox) view.refresh(key);
       if (isScene && key === 'dialog') showDialog(value);
-      if (view instanceof WebPreviewDialog) {
-        if (key === 'close' && value && modal === state) showDialog(undefined);
-        if (state.input && (key === 'pin' || key === 'text')) state.input[key] = value;
-      }
+      if (key === 'close' && value && modal === state) showDialog(undefined);
     });
     state.root = component ? top : parent?.root;
     if (base === 'timer') target.fire = false;
@@ -460,7 +459,7 @@ export function sceneGraph(
       if (base === 'checklist') state.fields.declare({ name: 'checkedstate', type: 'boolarray' });
       else state.fields.declare({ name: 'checkeditem', type: 'integer' });
     }
-    if (view instanceof WebPreviewTextEditBox) {
+    if (view instanceof WebSGEntryEditBox) {
       view.bind(top);
       for (const name of ['hinttextcolor', 'textcolor']) state.fields.declare({ name, type: 'color' });
       for (const name of ['active', 'clearondownkey', 'securemode']) state.fields.declare({ name, type: 'boolean' });
@@ -502,21 +501,31 @@ export function sceneGraph(
         },
       });
     }
-    if (view instanceof WebPreviewDialog) {
-      Object.assign(target, { close: false, wasclosed: false, backgrounduri: '', buttons: [] });
-      const kind = base === 'keyboarddialog' ? 'keyboard' : base === 'pindialog' ? 'pinpad' : undefined;
+    if (view instanceof WebSGDialog) {
+      Object.assign(target, { close: false, wasclosed: undefined, iconuri: '', buttons: [] });
+      const kind = view.inputKind;
+      const properties = ['title', 'message', 'optionsDialog', 'backgroundUri'];
       if (kind) {
         const key = kind === 'keyboard' ? 'text' : 'pin';
         state.input = target[kind] = node(kind);
-        target[key] = '';
-        nodes.get(state.input).parent = state;
-        nodes.get(state.input).observers.observeField(key, event => {
+        if (key === 'pin') properties.push(key);
+        const input = nodes.get(state.input);
+        input.parent = state;
+        view.bindInput(input.view);
+        input.observers.observeField(key, event => {
           if (top[key] !== event.getData()) top[key] = event.getData();
         });
       }
-      view.bind(top, nodes.get(state.input)?.view);
+      for (const field of properties) {
+        Object.defineProperty(target, field.toLowerCase(), {
+          get: () => view[field],
+          set: value => { view[field] = value; },
+        });
+      }
     }
     if (base === 'standardmessagedialog') {
+      Object.assign(target, { close: false, wasclosed: false, backgrounduri: '', buttons: [] });
+      view.bind(top);
       // The composite owns rendering and key handling. Its selected button
       // has its own script identity and a real self-link.
       const buttons = [];
@@ -551,12 +560,13 @@ export function sceneGraph(
       if (view instanceof PreviewSimpleLabel && (field === 'width' || field === 'height')) continue;
       if (view instanceof WebSGMeasuredMonoLabel && field === 'ellipsisText') continue;
       if (field === 'width' && view instanceof WebSGButton) continue;
+      if (view instanceof WebSGDialog && (field === 'height' || (field === 'text' && base !== 'keyboarddialog'))) continue;
       if (
         (field === 'height' || field === 'width') &&
         (view instanceof WebSGButtonGroup ||
           view instanceof WebSGChoiceList ||
           view instanceof WebSGEntry ||
-          view instanceof WebPreviewTextEditBox)
+          view instanceof WebSGEntryEditBox)
       )
         continue;
       if (!(field in view) || component?.fields.get(field.toLowerCase())?.alias) continue;
@@ -883,8 +893,8 @@ export function sceneGraph(
         event.preventDefault();
         if (pressed) {
           intercepted.add(event.key);
-          if (action === 'back' || (action === 'options' && modal.top.optionsdialog)) showDialog(undefined);
-          else if (modal.input) nodes.get(modal.input).view.handleKey(action);
+          if (modal.view instanceof WebSGDialog) modal.view.handleKey(action, () => showDialog(undefined));
+          else if (action === 'back' || (action === 'options' && modal.top.optionsdialog)) showDialog(undefined);
         }
         return;
       }
@@ -934,6 +944,7 @@ export function sceneGraph(
       for (const dispose of cleanup.values()) dispose();
       cleanup.clear();
       modal?.view.hide();
+      if (modal?.background) URL.revokeObjectURL(modal.background);
       modal = undefined;
       if (background) URL.revokeObjectURL(background);
       stage.replaceWith(canvas);

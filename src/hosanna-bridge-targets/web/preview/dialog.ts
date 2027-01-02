@@ -1,5 +1,4 @@
 import { WebSGStandardDialog } from '../sg/WebSGStandardDialog';
-import { WebSGEntry } from './entry';
 
 interface DialogFields {
   title: string;
@@ -15,11 +14,7 @@ export class WebPreviewDialog extends WebSGStandardDialog {
   private readonly message = document.createElement('div');
   private uri?: string;
 
-  constructor(private readonly kind: string) {
-    super();
-  }
-
-  bind(fields: DialogFields, entry?: WebSGEntry) {
+  bind(fields: DialogFields) {
     this.fields = fields;
     this.width = 1280;
     this.height = 720;
@@ -31,17 +26,6 @@ export class WebPreviewDialog extends WebSGStandardDialog {
     this.title.className = 'hs-dialog-title';
     this.message.className = 'hs-dialog-message';
     this.panel.append(this.title, this.message);
-    if (entry) {
-      const grid = entry.div!;
-      grid.style.position = 'relative';
-      grid.style.margin = '18px auto 0';
-      this.panel.append(grid);
-    }
-    if (this.kind === 'progressdialog') {
-      const spinner = document.createElement('div');
-      spinner.setAttribute('role', 'progressbar');
-      this.panel.append(spinner);
-    }
     shade.append(this.panel);
     this.div!.append(shade);
     Object.assign(fields, { title: '', message: '', optionsdialog: false });

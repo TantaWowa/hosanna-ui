@@ -1,7 +1,6 @@
-import './controls.css';
-import './entry.css';
+import './WebSGEntry.css';
 import { getWebDesignHeightFromGlobalAa } from '../lib/web-design-resolution';
-import { WebSGGroup } from '../sg/WebSGGroup';
+import { WebSGGroup } from './WebSGGroup';
 import { entryRows, entrySize, type EntryKind, type Page } from './entryLayout';
 
 const entryScale = () => getWebDesignHeightFromGlobalAa() / 720;
@@ -23,7 +22,7 @@ interface EditFields {
 
 // A native SG TextEditBox displays a buffer. Focus by itself neither opens
 // an editor nor invites the browser to autofill the field.
-export class WebPreviewTextEditBox extends WebSGGroup {
+export class WebSGEntryEditBox extends WebSGGroup {
   private fields?: EditFields;
   private readonly display = document.createElement('div');
   private readonly before = document.createElement('span');
@@ -150,7 +149,53 @@ export class WebSGEntry extends WebSGGroup {
     super();
   }
 
-  bind(fields: EntryFields, edit?: WebPreviewTextEditBox) {
+  // Native JS dialogs have no channel field proxy. Keep the same edit
+  // buffer, cursor ordering and focus renderer for both hosts.
+  static forDialog(kind: 'keyboard' | 'pinpad', changed: (value: string) => void) {
+    const entry = new WebSGEntry(kind);
+    entry.mount();
+    let ready = false;
+    const fields = new Proxy({} as EntryFields, {
+      set(target, key: string, value) {
+        if (Reflect.get(target, key) === value) return true;
+        Reflect.set(target, key, value);
+        entry.refresh(key);
+        if (ready && (key === 'text' || key === 'pin')) changed(value);
+        return true;
+      },
+    });
+    if (kind === 'pinpad') entry.bind(fields);
+    else {
+      const edit = new WebSGEntryEditBox();
+      edit.mount();
+      fields.texteditbox = new Proxy({} as EditFields, {
+        set(target, key: string, value) {
+          if (Reflect.get(target, key) === value) return true;
+          Reflect.set(target, key, value);
+          edit.refresh(key);
+          if (key === 'text') fields.text = value;
+          return true;
+        },
+      });
+      edit.bind(fields.texteditbox);
+      entry.bind(fields, edit);
+    }
+    ready = true;
+    return entry;
+  }
+
+  setDialogValue(value: string) {
+    const f = this.fields!;
+    if (this.kind === 'pinpad') {
+      if (f.pin !== value) f.pin = value;
+    } else if (f.text !== value) f.text = value;
+  }
+
+  toggleHighlight() {
+    if (this.kind === 'pinpad') this.fields!.focusvisible = !this.fields!.focusvisible;
+  }
+
+  bind(fields: EntryFields, edit?: WebSGEntryEditBox) {
     const unit = entryScale();
     this.width = entrySize(this.kind, unit === 1.5)[0];
     this.grid.className = 'hs-entry-keys hs-' + this.kind;
@@ -298,11 +343,14 @@ export class WebSGEntry extends WebSGGroup {
         button.style.left = left + 'px';
         button.style.top = (this.kind === 'pinpad' ? 1 + 55 * y : 56 * y) + 'px';
         button.style.width = width + 'px';
+        // The full keyboard has a 56-unit pitch but its final row ends
+        // one unit short of the next pitch, including inside a dialog.
+        if (this.kind === 'keyboard' && y === this.rows.length - 1) button.style.height = '55px';
         const label = document.createElement('span');
         if (name.length === 1) {
           label.textContent = name;
           // The label stays centered in the focus tile as the row advances.
-          if (this.kind === 'minikeyboard') label.style.left = focusLeft + focusWidth / 2 - (left + width / 2) + 'px';
+          if (this.kind !== 'pinpad') label.style.left = focusLeft + focusWidth / 2 - (left + width / 2) + 'px';
           if (this.kind !== 'pinpad' && /[0-9]/.test(name)) label.className = 'hs-key-digit';
         } else {
           label.className = 'hs-key-' + name;
@@ -339,7 +387,10 @@ export class WebSGEntry extends WebSGGroup {
       this.display.hidden = !(f.showtexteditbox ?? f.showpindisplay);
       const offset = this.display.hidden ? 48 : 0;
       this.height = entrySize(this.kind, entryScale() === 1.5)[1] - offset * entryScale();
-      this.grid.style.top = this.toCssPx((63 - offset) * entryScale()) + 'px';
+      // A full FHD keyboard starts the keys 94 display pixels below the
+      // node, truncating the half pixel before the per-row transform.
+      const top = (63 - offset) * entryScale();
+      this.grid.style.top = this.toCssPx(this.kind === 'keyboard' ? Math.trunc(top) : top) + 'px';
     }
     if (field === 'text' && f.texteditbox && f.texteditbox.text !== f.text) {
       if (this.kind === 'minikeyboard') f.texteditbox.cursorposition = f.text.length;

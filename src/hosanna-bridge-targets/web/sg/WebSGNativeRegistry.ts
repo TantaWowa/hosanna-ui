@@ -3,6 +3,7 @@ import { nativeTypes, type NativeOwner } from './VirtualNodeUtils';
 import { WebSGCollection } from './WebSGCollection';
 import { WebSGColorFieldInterpolator } from './WebSGColorFieldInterpolator';
 import { WebSGContentNode } from './WebSGContentNode';
+import { WebSGDialog } from './WebSGDialog';
 import { WebSGGroup } from './WebSGGroup';
 import { WebSGLabelList } from './WebSGLabelList';
 import { WebSGLayoutGroup } from './WebSGLayoutGroup';
@@ -29,6 +30,7 @@ const shared = {
   WebSGRenderableNode: WebSGGroup.bind(undefined, 'RenderableNode'),
   WebSGColorFieldInterpolator,
   WebSGContentNode,
+  WebSGDialog: { byKind: WebSGDialog },
   WebSGTask,
   WebSGLayoutGroup,
   WebSGMaskGroup,
