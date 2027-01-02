@@ -1161,6 +1161,39 @@ delivered the first item before `show()` returned in both cases.
 The [scene startup checks](#scene-startup) also cover when
 initialization runs relative to those callbacks.
 
+#### Letter placement in list titles
+
+A title can have the right width and still have uneven gaps. At
+`64a1c6db70`, the shared renderer uses measured Roku advances to place
+letters in simple system-font titles. The [replay](./contribute-scenegraph.md#measure-labellist-text)
+covered each focused title and the next regular title at all five
+checkpoints. The figures below are mean absolute horizontal distances
+from the Ultra in HD pixels, estimated from the centers of 151 visible
+characters per sample, counting repeated frames. They include any shift
+of the whole title.
+
+| Sample | Hosanna at `6bc59f4940` | Hosanna at `64a1c6db70` | brs-engine 2.7.4 |
+| --- | ---: | ---: | ---: |
+| Default | 1.55 | 0.97 | 2.20 |
+| Enlarged | 1.48 | 0.80 | 27.17 |
+| Floating | 1.37 | 0.65 | 26.43 |
+
+All three averages fell, though individual letters still vary. No title
+was clipped. Hosanna's estimated baselines stayed within 1 px of Roku.
+Mean focused width error rose from 0.4 to 0.8 px for the default list
+and from 1 to 2 px for enlarged text. It stayed at 1.8 px for floating
+focus. The [strict pixel check](./roku-sample-scorecard.md#labellist-rerun)
+still fails on every frame.
+
+For a separate scrolling check in Edge 159, we alternated four paired
+20-key runs on the default list at `6bc59f4940` and `251fc3a507`,
+repeating Down, Down, Up, Up. Both
+builds handled every key. Four live titles used eight extra elements
+in total, with no growth. Mean browser task time per key rose from
+7.97 to 9.53 ms. The median interval between animation callbacks stayed
+at 16.7 ms. These timings describe one machine and exclude input-to-paint
+latency.
+
 ### List and grid motion
 
 The following [Edge replays](./contribute-scenegraph.md#check-a-moving-list-or-grid)

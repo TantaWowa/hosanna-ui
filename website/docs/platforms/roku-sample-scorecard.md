@@ -96,8 +96,8 @@ foreground pixel difference from the Ultra across the same checkpoints.
 
 In that order, Hosanna averaged 7.2, 7.8 and 1.6 px at `f8bc796a91`.
 The first shared font measurements at `491d4d7217` brought default and
-floating errors down to their current values but increased the enlarged
-error to 5.8 px. The [new run](./scenegraph-coverage.md#labellist-text-and-focus)
+floating errors down to the values above but increased the enlarged
+error to 5.8 px. The [run shown in the table](./scenegraph-coverage.md#labellist-text-and-focus)
 at `d9ee665fca` includes the HD font rounding fix. The regular title
 immediately below focus averaged 1.2 px of width error in each sample
 in Hosanna and 2.6, 2.6 and 2.4 px in brs-engine.
@@ -106,6 +106,13 @@ After the startup callback fix at `d942e70671`, we reran both Edge
 previews with the same packages and inputs. All 30 checkpoint images
 matched their earlier captures byte for byte. The explorer retains the
 recorded build `d9ee665fca`.
+
+The [letter placement rerun](./scenegraph-coverage.md#letter-placement-in-list-titles)
+on the Ultra and both Edge previews used the same three original packages.
+From `6bc59f4940` to `64a1c6db70`, Hosanna's changed pixels fell from
+144,341 to 135,884 across the 15 foreground regions. Every checkpoint
+improved. The worst differences were 7.77% for default, 6.43% for floating
+and 7.92% for enlarged text. The brs-engine maxima matched the table.
 
 Both previews still exceeded the 2% pixel limit in all three samples.
 The original channels expose no selection log, so the separate callback
