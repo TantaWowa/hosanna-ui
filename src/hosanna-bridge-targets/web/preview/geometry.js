@@ -1,44 +1,12 @@
 import { WebSGCollection } from '../sg/WebSGCollection';
 import { WebSGLabel } from '../sg/WebSGLabel';
-
-function transform(view) {
-  const [x, y] = view.translation;
-  const [cx, cy] = view.scaleRotateCenter;
-  return new DOMMatrix()
-    .translate(x + cx, y + cy)
-    .rotate((-view.rotation * 180) / Math.PI)
-    .scale(...view.scale)
-    .translate(-cx, -cy);
-}
-
-// A BrightScript rotation is a single-precision angle. Preserve the exact
-// edges of a quarter turn without rounding fractional layout coordinates.
-function edge(value) {
-  return Math.abs(value - Math.round(value)) < 0.00001 ? Math.round(value) : value;
-}
-
-function extent(rects, matrix) {
-  let left = Infinity,
-    top = Infinity,
-    right = -Infinity,
-    bottom = -Infinity;
-  for (const rect of rects) {
-    for (const x of [rect.x, rect.x + rect.width]) {
-      for (const y of [rect.y, rect.y + rect.height]) {
-        const point = matrix ? matrix.transformPoint({ x, y }) : { x, y };
-        left = Math.min(left, point.x);
-        right = Math.max(right, point.x);
-        top = Math.min(top, point.y);
-        bottom = Math.max(bottom, point.y);
-      }
-    }
-  }
-  return { x: edge(left), y: edge(top), width: edge(right - left), height: edge(bottom - top) };
-}
+import { extent, transform } from '../sg/WebSGBounds';
+import { setType } from './valueTypes.js';
 
 // Group children can overflow. Collection cells are an implementation
 // detail, and the grid's own extent already includes the reported outset.
 export function bounds(view, local = false) {
+  if (view instanceof WebSGCollection) return local ? view.localBoundingRect() : view.boundingRect();
   const own = view.localBoundingRect();
   // A component can measure its label in init or onChange before appendChild.
   // Detached elements have zero client dimensions. Measure the rendered
@@ -53,10 +21,11 @@ export function bounds(view, local = false) {
     label.remove();
   }
   const rects = own.width || own.height ? [own] : [];
-  if (!(view instanceof WebSGCollection)) {
-    for (const child of view.children) {
-      if (child.div && child.visible) rects.push(bounds(child));
-    }
+  for (const child of view.children) {
+    if (!child.div || !child.visible) continue;
+    const childBounds = bounds(child);
+    if (child instanceof WebSGCollection && !childBounds.width && !childBounds.height) continue;
+    rects.push(childBounds);
   }
   // An empty label has no ink, but its zero-size box still has a
   // parent-space origin. A local query keeps the untransformed origin.
@@ -69,6 +38,26 @@ export function bounds(view, local = false) {
 // Apply each intervening transform exactly once, stopping before ancestor.
 export function rectMethods(state, nodes) {
   const { view } = state;
+  if (view instanceof WebSGCollection) {
+    const owner = handle => nodes.get(handle)?.view;
+    const scene = () => owner(state.top.getscene());
+    // The numeric values stay in the virtual node. BrightScript sees
+    // Float members even when the coordinates happen to be whole numbers.
+    const rect = value => {
+      for (const key of Object.keys(value)) setType(value, key, 'Float');
+      return value;
+    };
+    return {
+      boundingrect: () => rect(view.boundingRect()),
+      localboundingrect: () => rect(view.localBoundingRect()),
+      sceneboundingrect: () => rect(view.sceneBoundingRect(scene())),
+      ancestorboundingrect: ancestor => rect(view.ancestorBoundingRect(owner(ancestor))),
+      subboundingrect: part => rect(view.subBoundingRect(part)),
+      localsubboundingrect: part => rect(view.localSubBoundingRect(part)),
+      scenesubboundingrect: part => rect(view.sceneSubBoundingRect(part, scene())),
+      ancestorsubboundingrect: (part, ancestor) => rect(view.ancestorSubBoundingRect(part, owner(ancestor))),
+    };
+  }
   function relative(part, ancestor, scene = false) {
     const sub = part !== undefined;
     let rect;
