@@ -222,6 +222,37 @@ describe('WebSGNode', () => {
     });
   });
 
+  it('shares launch beacons across Task observers and starts fresh in another app', () => {
+    const task = createWebTaskGlobalAA('launch', GetGlobalAA());
+    const results: number[] = [];
+    node.addField('ready', 'boolean', false);
+    runWithGlobalAA(task, () => {
+      node.observeFieldScoped('ready', () => {
+        const group = new WebSGNode();
+        results.push(group.signalBeacon('appdialogcomplete'));
+        results.push(group.signalBeacon('AppLaunchComplete'));
+      });
+    });
+
+    expect(node.signalBeacon(' AppDialogInitiate')).toBe(2);
+    expect(node.signalBeacon('AppDialogComplete')).toBe(4);
+    expect(node.signalBeacon('APPDIALOGINITIATE')).toBe(0);
+    expect(node.signalBeacon('AppDialogComplete')).toBe(0);
+    node.setField('ready', true);
+    expect(results).toEqual([0, 0]);
+    expect(node.signalBeacon('AppLaunchComplete')).toBe(3);
+    expect(node.signalBeacon('AppDialogComplete')).toBe(4);
+    expect(node.signalBeacon('epglaunchinitiate')).toBe(0);
+
+    runWithGlobalAA({}, () => {
+      const fresh = new WebSGNode();
+      expect(fresh.signalBeacon('EPGLaunchComplete')).toBe(1);
+      expect(fresh.signalBeacon('AppLaunchComplete')).toBe(0);
+      expect(fresh.signalBeacon('EPGLaunchComplete')).toBe(4);
+    });
+    expect(node.signalBeacon('EPGLaunchComplete')).toBe(0);
+  });
+
   describe('focus', () => {
     it('should set and get focus correctly', () => {
       node.setFocus(true);
