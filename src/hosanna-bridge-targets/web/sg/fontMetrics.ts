@@ -126,7 +126,15 @@ export function metrics(face: Face, fractional = false, listItem = false) {
     if (!text || size <= 1) return 0;
     return design(family ? packageWidth(text) : systemWidth(text, heavy, advancePixels, fallback));
   }
-  return { css, height, offset, width, measure, size };
+  function listRun(text: string) {
+    // Only assign origins where a glyph maps to one measured character.
+    // Keep browser shaping for ligatures, grapheme clusters and other faces.
+    if (!listItem || family || size <= 1 || /[^\x20-\x7e]|f[fil]/.test(text)) return;
+    const origins: number[] = [];
+    const total = systemWidth(text, heavy, advancePixels, fallback, x => origins.push(x / scale));
+    return { origins, width: design(total) };
+  }
+  return { css, height, offset, width, measure, size, listRun };
 }
 
 export type FontMetrics = ReturnType<typeof metrics>;

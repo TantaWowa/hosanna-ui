@@ -119,7 +119,13 @@ function pairTable() {
   return result;
 }
 
-export function systemWidth(text: string, bold: boolean, size: number, fallback: (glyph: string) => number) {
+export function systemWidth(
+  text: string,
+  bold: boolean,
+  size: number,
+  fallback: (glyph: string) => number,
+  onOrigin?: (x: number) => void
+) {
   const weights = advances[Number(bold)];
   const deltas = (pairs ??= pairTable())[Number(bold)];
   let width = 0;
@@ -133,6 +139,8 @@ export function systemWidth(text: string, bold: boolean, size: number, fallback:
       const delta = previous >= 0 && ascii ? deltas[previous * 95 + index] : 0;
       width += Math.floor(((weights[last] + delta) * size) / 10000);
     }
+    // The preceding advance includes the current glyph's pair adjustment.
+    onOrigin?.(width);
     if (!ascii) width += fallback(glyph);
     last = ascii ? index : -1;
     // An accented glyph can receive kerning but starts a fresh pair.

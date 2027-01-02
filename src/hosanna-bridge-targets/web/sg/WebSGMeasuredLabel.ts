@@ -15,6 +15,25 @@ export function paintLine(text: string, font: FontMetrics, y = 0) {
   line.style.top = y + font.offset + 'px';
   line.style.lineHeight = font.height + 'px';
   if (text) {
+    const run = font.listRun(text);
+    if (run) {
+      // Anchor one text run to the same inline baseline as ordinary text.
+      // The 1px viewport keeps the line box intact, including descenders.
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      svg.style.cssText = 'vertical-align:baseline;overflow:visible;pointer-events:none';
+      svg.setAttribute('role', 'presentation');
+      svg.setAttribute('width', String(run.width));
+      svg.setAttribute('height', '1');
+      const label = document.createElementNS(ns, 'text');
+      label.setAttribute('fill', 'currentColor');
+      label.setAttribute('x', run.origins.join(' '));
+      label.setAttribute('y', '1');
+      label.textContent = text;
+      svg.appendChild(label);
+      line.appendChild(svg);
+      return line;
+    }
     const spacing = (font.width(text) - font.measure(text)) / Array.from(text).length;
     line.style.letterSpacing = spacing + 'px';
     line.textContent = text;

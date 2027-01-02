@@ -723,6 +723,33 @@ at 100%. For a baseline estimate, take the median bottom pixel across
 columns with coverage above 45%. JPEG compression and antialiasing can
 change these estimates. Inspect the title and highlight edges as well.
 
+For individual letters, collect a second set of rulers on the Ultra in
+FHD. For each font and title, subtract each successive suffix width from
+the full width using `Label.boundingRect()`. This keeps the contribution
+of a neighboring pair. On each HD still, scale those distances to the
+visible title width and use the leftmost ink column as the starting
+point. Use the predicted positions only to split adjacent letters.
+
+1. Sum the normalized coverage in each column. Skip spaces and search
+   within 3 px of the midpoint between adjacent letter boxes for a gap.
+   Minimize the mean of the two adjoining column sums plus 0.13 times
+   the squared distance from that midpoint. Keep at least 48% of each
+   predicted letter on its own side.
+2. Take the weighted mean screen x coordinate of the columns with summed
+   coverage above 0.15 in each segment. Compare absolute screen positions
+   to Roku without shifting either image. Average absolute differences
+   across the focused and next regular titles at all five steps.
+3. Check individual letters and row edges visually. Touching letters,
+   stroke weight and JPEG artifacts can move these estimates. Keep the
+   strict foreground comparison on the original 440 × 288 region at
+   (420, 198).
+
+Run `node test/brs-preview/run.mjs` to check the glyph origins for
+`AVATAR 17:45` at HD and FHD in Edge. The shared renderer positions one
+text run per eligible title. Keep browser shaping for packaged fonts,
+non-ASCII text and common f ligatures. Check that repeated navigation
+leaves the number of live elements stable.
+
 `WebSGLabelList` in `web/sg` lays out both JavaScript and BrightScript
 titles. Keep script handles in the BrightScript binding. The Edge checks
 in `test/brs-preview/typography.mjs` cover live font edits, truncation,
