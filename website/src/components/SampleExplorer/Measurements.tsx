@@ -10,12 +10,13 @@ import {
   evidenceLink,
 } from '../SampleScorecard/results';
 import type { Method, Region, Sample, Status } from '../SampleScorecard/results';
-import { firstDifference, regionStatus } from '../SampleScorecard/outcomes.mjs';
+import { firstDifference, formatReading, regionStatus } from '../SampleScorecard/outcomes.mjs';
 import measurements from '../SampleScorecard/measurements.json';
 import colors from '../SampleScorecard/styles.module.css';
 import styles from './styles.module.css';
 
-const percentage = (count: number, total: number) => ((count * 100) / total).toFixed(2) + '%';
+const percentage = (count: number, total: number) =>
+  formatReading((count * 100) / total, measurements.tolerances.maxChangedFractionPerRegion * 100, 2) + '%';
 
 function Reading({ region, method }: { region?: Region; method: Method }) {
   if (!region) return <span>Unmeasured</span>;
@@ -24,9 +25,10 @@ function Reading({ region, method }: { region?: Region; method: Method }) {
   if (method === 'perceptual')
     return perceptual ? (
       <>
-        <strong>{perceptual.mean.toFixed(4)} mean</strong>
+        <strong>{formatReading(perceptual.mean, measurements.perceptual.minMean, 4)} mean</strong>
         <span>
-          {perceptual.worst.toFixed(4)} lowest · at ({perceptual.window[0]}, {perceptual.window[1]})
+          {formatReading(perceptual.worst, measurements.perceptual.minWindow, 4)} lowest · at ({perceptual.window[0]},{' '}
+          {perceptual.window[1]})
         </span>
       </>
     ) : (
@@ -37,7 +39,8 @@ function Reading({ region, method }: { region?: Region; method: Method }) {
       <>
         <strong>{percentage(calibrated.changed, total)} residual</strong>
         <span>
-          {calibrated.changed} of {total} pixels · worst tile {calibrated.tile.toFixed(2)}
+          {calibrated.changed} of {total} pixels · worst tile{' '}
+          {formatReading(calibrated.tile, measurements.calibration.maxTileMean, 2)}
         </span>
       </>
     ) : (

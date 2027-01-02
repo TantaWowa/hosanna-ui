@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { firstDifference, imageChange, regionStatus } from '../src/components/SampleScorecard/outcomes.mjs';
+import {
+  firstDifference,
+  formatReading,
+  imageChange,
+  regionStatus,
+} from '../src/components/SampleScorecard/outcomes.mjs';
 import { verifyResults } from './sample-images.mjs';
 
 const data = JSON.parse(readFileSync(new URL('../src/components/SampleScorecard/measurements.json', import.meta.url)));
@@ -99,4 +104,12 @@ test('reject a launch-relative timing gap or missing region data hidden by a pas
     corrupt(pair.images.engine);
     assert.throws(() => verifyResults(snapshot), assert.AssertionError);
   }
+});
+
+test('do not round a measured failure onto the published limit', () => {
+  assert.equal(formatReading((100 * 866) / 43200, 2, 2), '2.0046');
+  assert.equal(formatReading((100 * 864) / 43200, 2, 2), '2.00');
+  assert.equal(formatReading(0.98498, 0.985, 4), '0.984980');
+  assert.equal(formatReading(0.74999999, 0.75, 4), '<0.7500');
+  assert.equal(formatReading(2.000001, 2, 2), '>2.00');
 });

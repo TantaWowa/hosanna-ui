@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import { chromium } from 'playwright';
-import { firstDifference } from '../src/components/SampleScorecard/outcomes.mjs';
+import { firstDifference, formatReading } from '../src/components/SampleScorecard/outcomes.mjs';
 
 const base = new URL(process.argv[2]);
 assert.equal(base.hostname, '127.0.0.1', 'Serve the website build on loopback');
@@ -113,9 +113,15 @@ try {
   for (const target of ['hosanna', 'engine']) {
     const { mean } = images[target].frames[0][1].perceptual;
     await readings
-      .getByText(mean.toFixed(4) + ' mean')
+      .getByText(formatReading(mean, snapshot.perceptual.minMean, 4) + ' mean')
       .first()
       .waitFor();
+  }
+  await button('Strict').click();
+  for (const target of ['hosanna', 'engine']) {
+    const { changed, rect } = images[target].frames[0][1];
+    const label = formatReading((100 * changed) / (rect[2] * rect[3]), 2, 2) + '% changed';
+    await readings.getByText(label, { exact: true }).first().waitFor();
   }
   await button('Calibrated').click();
   await readings.getByText(/HD calibration failed validation/).waitFor();

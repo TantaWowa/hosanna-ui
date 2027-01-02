@@ -30,3 +30,12 @@ export function firstDifference(frames, method, rules) {
     if (index >= 0) return { step, region: index + 1 };
   }
 }
+
+// Keep a value on the same side of the test boundary after rounding.
+export function formatReading(value, limit, digits) {
+  const shown = value.toFixed(digits);
+  if (value === limit || Number(shown) !== limit) return shown;
+  const exact = value.toFixed(digits + 2);
+  if (Number(exact) !== limit) return exact;
+  return (value < limit ? '<' : '>') + shown;
+}
