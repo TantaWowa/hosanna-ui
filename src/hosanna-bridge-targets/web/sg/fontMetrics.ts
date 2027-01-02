@@ -1,6 +1,6 @@
 import { getWebDesignHeightFromGlobalAa } from '../lib/web-design-resolution';
 import { SystemDefaultBoldFontUri, SystemDefaultRegularFontUri } from '../lib/WebFontService';
-import { WebSGFont } from '../sg/WebSGFont';
+import { WebSGFont } from './WebSGFont';
 import { systemWidth } from './systemAdvances';
 
 export const hdScene = () => getWebDesignHeightFromGlobalAa() === 720;
@@ -54,7 +54,7 @@ export function faceForUri(uri: string, size: number, lookup: PackageFont, exact
 
 // Keep application URLs out of CSS and the browser font loader. The preview
 // resolves TTF/OTF bytes once, before launching the channel.
-export class PreviewFont extends WebSGFont {
+export class WebSGPackageFont extends WebSGFont {
   source = '';
   lookup: PackageFont = () => undefined;
 
@@ -67,17 +67,22 @@ export class PreviewFont extends WebSGFont {
 }
 
 export function labelFace(font: WebSGFont): Face | undefined {
-  if (font instanceof PreviewFont && font.source) return faceForUri(font.source, font.size, font.lookup, false);
-  if (!font.uri || (font.size === 1 && font instanceof PreviewFont)) return;
+  if (font instanceof WebSGPackageFont && font.source) return faceForUri(font.source, font.size, font.lookup, false);
+  if (!font.uri || (font.size === 1 && font instanceof WebSGPackageFont)) return;
   return { size: font.size, bold: font.uri === SystemDefaultBoldFontUri };
 }
 
 let canvas: CanvasRenderingContext2D | undefined;
-export function metrics(face: Face, fractional = false) {
+export function metrics(face: Face, fractional = false, listItem = false) {
   const { size, family, bold: heavy = false } = face;
   const scale = hdScene() ? 1.5 : 1;
+  // Roku truncates the em size before computing individual advances.
+  // For example a 29-unit font in an HD scene uses 43 display pixels.
+  const advancePixels = Math.floor(size * scale);
   const pixels = Math.round(size * scale);
-  const css = family ? size + 'px ' + family : (heavy ? '475 ' : '250 ') + size + 'px system-ui';
+  // Native list rows use a lighter regular face than standalone Labels.
+  const regular = listItem ? (hdScene() ? 200 : 225) : 250;
+  const css = family ? size + 'px ' + family : (heavy ? 475 : regular) + ' ' + size + 'px system-ui';
   canvas ??= document.createElement('canvas').getContext('2d')!;
   const context = canvas;
   context.font = css;
@@ -119,7 +124,7 @@ export function metrics(face: Face, fractional = false) {
   }
   function width(text: string) {
     if (!text || size <= 1) return 0;
-    return design(family ? packageWidth(text) : systemWidth(text, heavy, pixels, fallback));
+    return design(family ? packageWidth(text) : systemWidth(text, heavy, advancePixels, fallback));
   }
   return { css, height, offset, width, measure, size };
 }

@@ -1,7 +1,7 @@
 import { WebSGMultiStyleLabel, parseMultiStyleFragments } from '../sg/WebSGMultiStyleLabel';
-import { faceForUri, hdScene, metrics, type FontMetrics } from './fontMetrics';
-import { paintBox, paintLine } from './labels';
-import { cut, wrapParagraph } from './textLayout';
+import { faceForUri, hdScene, metrics, type FontMetrics } from '../sg/fontMetrics';
+import { paintBox, paintLine } from '../sg/WebSGMeasuredLabel';
+import { cut, wrapParagraph } from '../sg/textLayout';
 
 interface Run {
   text: string;

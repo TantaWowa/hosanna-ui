@@ -542,6 +542,58 @@ node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" \
    The [list measurements](./scenegraph-coverage.md#list-and-grid-motion)
    show why the original observations stay separate.
 
+### Measure LabelList text
+
+Use a fresh output directory and the [scorecard setup](#refresh-the-sample-scorecard).
+Run the unmodified HD packages in Edge and on a leased Ultra with the
+same 1080p display profile. Use Device Deck on `ms`. The launcher returns
+Home and releases each lease.
+
+```bash
+lists=(LabelListExample LabelListFocusStyleExample LabelListFocusFontExample)
+capture_gallery --source device "${lists[@]}"
+capture_gallery --source edge --modules "$BRS_ENGINE_MODULES" "${lists[@]}"
+```
+
+Use the native JPEG and PNG stills for [text measurements](./scenegraph-coverage.md#labellist-text-and-focus).
+At each checkpoint measure the outermost ink columns of the focused
+title and its next visible neighbor. For black focus text inside the
+bar, require every channel below 95. For yellow focus text, require
+red above 185, green above 178 and blue below 151, with red and green
+exceeding blue by more than 65 and 50 respectively. Count the width
+inclusively and average the absolute differences from Roku.
+
+Estimate weight separately. Expand each title box by 9 px on the sides
+and 7 px vertically. Within each scanline use median luma as background,
+and normalize each pixel’s contrast to the declared ink color. Use
+0.299 R + 0.587 G + 0.114 B for luma. Sum coverage above 10%, capped
+at 100%. For a baseline estimate, take the median bottom pixel across
+columns with coverage above 45%. JPEG compression and antialiasing can
+change these estimates. Inspect the title and highlight edges as well.
+
+`WebSGLabelList` in `web/sg` lays out both JavaScript and BrightScript
+titles. Keep script handles in the BrightScript binding. The Edge checks
+in `test/brs-preview/typography.mjs` cover live font edits, truncation,
+visible ink, inactive highlights and callback order. Test ordinary
+JavaScript construction with `WebSGLabelList.test.ts`.
+
+The BrightScript `roSGScreen.show()` binding queues one initial list
+notification. On the Ultra, an observer attached just after
+`setFocus(true)` in `init()` still saw `itemFocused` after `show()`
+returned. Check both cases in `test/brs-preview/focus.mjs`.
+
+- `list-show-transfer` immediately focuses another list. The first
+  list reports item 0 before the second reports item 0. Both callbacks
+  run before startup finishes. Only the second list retains focus.
+- `list-show-still` leaves focus in place. Startup finishes before the
+  first list reports item 0.
+
+Deliver the queued event directly, without refocusing the list.
+Keep this timing exception in the binding. The Ultra initializes the
+scene during `show()` and applies earlier writes after initialization.
+The preview still initializes during `CreateScene()`. Revisit this
+exception when the binding handles scene startup in device order.
+
 ### Check a zooming row or program guide
 
 After bootstrapping the checkout, run `node test/brs-preview/run.mjs`.

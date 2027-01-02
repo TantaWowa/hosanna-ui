@@ -1,5 +1,7 @@
 import { getWebDesignHeightFromGlobalAa } from '../lib/web-design-resolution';
-import { WebSGCollection, type CollectionRow } from '../sg/WebSGCollection';
+import type { WebSGCollection, CollectionRow } from '../sg/WebSGCollection';
+import { WebSGLabelList } from '../sg/WebSGLabelList';
+import type { WebSGFont } from '../sg/WebSGFont';
 import { WebSGGroup } from '../sg/WebSGGroup';
 
 const scale = () => getWebDesignHeightFromGlobalAa() / 720;
@@ -183,14 +185,22 @@ interface ListFields {
 }
 
 // Choice lists inherit LabelList's window, wrap divider, motion and key clock.
-export class WebSGChoiceList extends WebSGCollection {
+export class WebSGChoiceList extends WebSGLabelList {
+  private readonly defaultFonts = new Map([
+    [this.font, this.font.size],
+    [this.focusedFont, this.focusedFont.size],
+  ]);
   private values?: ListFields;
   private fields?: ListFields;
   private readonly radio: boolean;
 
   constructor(kind: string) {
-    super('labellist');
+    super();
     this.radio = kind === 'radiobuttonlist';
+  }
+
+  protected override get standaloneLabelList() {
+    return false;
   }
 
   bind(values: ListFields, fields: ListFields) {
@@ -233,7 +243,8 @@ export class WebSGChoiceList extends WebSGCollection {
     return check;
   }
 
-  paintChoice(row: HTMLElement, index: number) {
+  protected override decorateRow(row: HTMLElement, index: number, font: WebSGFont) {
+    row.classList.toggle('hs-default-face', this.defaultFonts.get(font) === font.size);
     const values = this.values!;
     const checked = this.radio ? values.checkeditem === index : !!values.checkedstate[index];
     if (!row.hasAttribute('role')) {
