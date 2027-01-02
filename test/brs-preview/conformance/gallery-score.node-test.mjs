@@ -237,7 +237,10 @@ test('blank output cannot supply parity, even when the run claims it was capture
   run.status = 'captured';
   for (const f of run.frames) f.blank = false;
   writeFileSync(file, JSON.stringify(run));
-  const result = await measured(out);
+  const scored = await scoreGallery(out, head, [], { perceptual: true });
+  const result = scored.rows.find(r => r.id === id).cases[0].results.hosanna;
+  assert.equal(result.perceptual.pixels, 'unmeasured');
+  assert.equal(result.perceptual.combined, 'unmeasured');
   assert.equal(result.combined, 'unmeasured');
   assert.equal(result.binding, undefined);
   assert.match(result.checks.content.detail, /Blank/);
@@ -313,4 +316,37 @@ test('equal per-key counts cannot conceal the wrong callback in that window', ()
   const difference = compareEvents(run(50, 150), run(150, 250));
   assert.deepEqual(difference.perKey[0].timings, [[50], [50]]);
   assert.equal(difference.wrongWindow, 1);
+});
+
+test('perceptual replays preserve the complete strict and calibrated reports, even with missing evidence', async t => {
+  const out = scratch(t);
+  await rectangle(out, 'device');
+  const path = await rectangle(out, 'hosanna');
+  const score = () => scoreGallery(out, head, [], { calibrated: true, perceptual: true });
+  const before = await scoreGallery(out, head, [], { calibrated: true });
+  const after = await score();
+  assert.equal(
+    JSON.stringify(after, (key, v) => (key === 'perceptual' ? undefined : v)),
+    JSON.stringify(before)
+  );
+  const { counts, controlCounts } = after.perceptual;
+  assert.equal(counts.hosanna.pixels.pass, 1);
+  assert.equal(counts.hosanna.combined.unmeasured, 63);
+  assert.equal(counts.engine.pixels.unmeasured, 64);
+  assert.equal(controlCounts.hosanna.visual.unmeasured, 15);
+  const result = report => report.rows.find(r => r.id === id).cases[0].results.hosanna;
+  const { measurements, perceptual } = result(after);
+  assert.equal(perceptual.combined, 'pass');
+  for (const { index, regions, simulatorSha } of perceptual.frames) {
+    assert.deepEqual(
+      regions.map(r => r.rect),
+      measurements.frames[index].regions.map(r => r.rect)
+    );
+    assert.equal(simulatorSha, JSON.parse(readFileSync(path)).frames[index].sha);
+  }
+  writeFileSync(join(out, directory({ ...input, target: 'hosanna' }), 'frame-1.png'), 'corrupt');
+  const rejected = result(await score());
+  assert.equal(rejected.invalid, true);
+  assert.equal(rejected.perceptual.pixels, 'unmeasured');
+  assert.equal(rejected.perceptual.combined, 'unmeasured');
 });

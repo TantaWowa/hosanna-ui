@@ -62,3 +62,89 @@ For each trial retain the clean baseline, numeric outcome and any gap.
 Report rejected repeats, missed alterations and inconclusive trials.
 Do not tune the cutoffs on these inputs or count a mismatch on an
 already failing baseline as a detection.
+
+## Score the original captures
+
+Use the [gallery setup](gallery.md#score-an-existing-replay). Set `head`
+to the full simulator revision from the capture. Supply the same
+`--review FILE` to both commands when using signed observations.
+
+```sh
+node "$suite/gallery-score.mjs" --out "$evidence" --head "$head" \
+  --perceptual > "$out/foreground.json"
+node "$suite/gallery-score.mjs" --out "$evidence" --head "$head" \
+  --calibrated --perceptual > "$out/all-scores.json"
+node --test "$suite/gallery-perceptual.node-test.mjs" "$suite/gallery-score.node-test.mjs"
+```
+
+- Read `perceptual.version`, thresholds and `counts` at the top level.
+  Inspect the separate `controlCounts` for the 15 offline replacements.
+  Every original row stays in the denominator of 64.
+- `rows[].perceptual` aggregates each simulator across the planned
+  resolutions. Under each case read `results.hosanna.perceptual` and
+  `results.engine.perceptual`. The `pixels` decision concerns foregrounds
+  alone. The `visual` decision also requires the existing inspections.
+  The `combined` decision additionally requires behavioral evidence.
+  Read `detail` and the individual checks when those decisions differ.
+- Match `frames[].index`, `deviceSha` and `simulatorSha` to the run files
+  in the case’s `sources`. Each region has the strict `rect` in native
+  pixels, its window count, `mean`, `worst.score`, `worst.rect` and
+  `exceeds`. The first lowest window in row-major order wins ties.
+  A `gap` prevents a pass. Inspect the whole viewport and every region,
+  including those outside the worst window.
+
+## Reproduce the sensitivity study
+
+Use the environment and `capture_gallery` function from
+[the capture procedure](gallery.md#capture-matching-journeys).
+The device steps replace the developer channel. Each package uses the
+exclusive `ms` Device Deck wrapper, which checks Home and releases in
+`finally`. Use fresh private directories. To reuse two complete device
+runs, set the two reference variables to their paths and skip capture.
+
+```sh
+export ROKU_PERCEPTUAL_REFERENCE=$(mktemp -d)
+export ROKU_PERCEPTUAL_REPEAT=$(mktemp -d)
+set -- LabelExample ExtendingCustomComponents CheckListExample MultiStyleLabelExample
+evidence="$ROKU_PERCEPTUAL_REFERENCE"
+capture_gallery --source device "$@"
+capture_gallery --source edge --modules "$BRS_ENGINE_MODULES" "$@"
+evidence="$ROKU_PERCEPTUAL_REPEAT"
+capture_gallery --source device "$@"
+evidence="$ROKU_PERCEPTUAL_REFERENCE"
+node "$suite/gallery-perceptual-check.mjs" --reference "$evidence" \
+  --repeat "$ROKU_PERCEPTUAL_REPEAT" > "$out/sensitivity.json"
+node --test "$suite/gallery-perceptual.node-test.mjs"
+```
+
+The January 2, 2027 runs used `1e1c97f844d94f28f78e55d8ac4980c220cb9b94`,
+an Ultra 4850X running OS 16.0.4 on a 1080p display and Edge 159.0.4402.72.
+The pinned simulator used brs-engine 2.7.4 and brs-scenegraph 0.7.4.
+[Gallery hashes](gallery-inputs.mjs) fix each original ZIP. The report
+also records the package digests, capture times, revisions and still
+hashes. All 13 pairs of stills were byte-identical, with 16 foreground
+comparisons including the two Full HD label regions at each checkpoint.
+
+| Altered device repeat | Mean | Lowest window | Result |
+| --- | ---: | ---: | --- |
+| Shift label right one pixel | 0.8738 | 0.2597 | Detected |
+| Remove text | 0.6391 | 0.0057 | Detected |
+| Replace first letter | 0.9838 | 0 | Detected |
+| Blur label, sigma 1.2 | 0.9187 | 0.4221 | Detected |
+| Clip one column | 0.9926 | 0.6378 | Detected |
+| Replace red with RGB (0, 131, 0) | 0.0465 | 0.0464 | Detected |
+| Replace red with RGB (254, 2, 0) | 0.9976 | 0.9308 | Missed |
+| Remove focus | 0.8214 | 0 | Detected |
+| Restore previous focus | 0.7829 | 0 | Detected |
+
+The [sensitivity check](gallery-perceptual-check.mjs) uses fixed coordinates
+on these originals. Review the altered regions if their content changes.
+The separate 15 fps motion control compares the first Down transition’s
+middle frame (66) with itself and with frame 63 before movement. It
+scored 1 and 0.7291 respectively. No HDMI frame enters a still score.
+The tests also reject a uniform blank even with a forged capture status.
+
+Repeated stills on one device do not establish a capture noise floor
+across devices. A local color average can miss fine patterns of equal
+luma or tiny changes. The [sample results](../../../website/docs/platforms/roku-sample-scorecard.md#perceptual-foreground-score)
+include a perceptual pass that still failed the strict check.
