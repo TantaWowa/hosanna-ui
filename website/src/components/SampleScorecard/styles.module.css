@@ -423,3 +423,49 @@
     font-size: 0.78rem;
   }
 }
+
+.history {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+  color: var(--hos-text-muted);
+  font-size: 0.8rem;
+}
+
+.history strong {
+  color: var(--hos-ink);
+}
+
+.pair .deltas {
+  display: table;
+  width: 100%;
+  margin: 0.5rem 0 0;
+  font-size: 0.76rem;
+}
+
+.pair .deltas th,
+.pair .deltas td {
+  padding: 0.4rem 0.12rem;
+  font: inherit;
+  text-align: center;
+  border: 0;
+}
+
+.pair .deltas th:first-child {
+  text-align: start;
+}
+
+@container (max-width: 25rem) {
+  .pair .deltas {
+    font-size: 0.675rem;
+  }
+  .pair .deltas th:last-child {
+    overflow-wrap: anywhere;
+  }
+}
+
+.other {
+  display: block;
+  color: var(--hos-text-muted);
+}
