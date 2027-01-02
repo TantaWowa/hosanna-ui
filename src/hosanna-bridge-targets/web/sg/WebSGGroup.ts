@@ -1,10 +1,12 @@
 import { WebSGNode } from './WebSGNode';
 import { I2DRectangle } from '@hs-src/hosanna-bridge-core/brs-api';
-import { ISGNGroup, ISGROSGNode } from '../../common/sg-api';
+import { ISGNGroup, ISGNNode, ISGROSGNode } from '../../common/sg-api';
 import { sgField } from '@hs-src/hosanna-bridge-lib/decorators';
 import { getWebDpiScaleFromGlobalAa } from '../lib/web-design-resolution';
 // App fields may be named "alias". Keep native identity out of their namespace.
 const nativeAlias = Symbol('nativeAlias');
+const childOpacity = Symbol('childOpacity');
+export const updateOpacity = Symbol('updateOpacity');
 const GROUP_DIRTY_NONE = 0;
 const GROUP_DIRTY_POSITION = 1 << 0;
 const GROUP_DIRTY_TRANSFORM = 1 << 1;
@@ -46,6 +48,7 @@ export class WebSGGroup extends WebSGNode implements ISGNGroup {
   private hasScheduledVisualCommit = false;
   private visualCommitVersion = 0;
 
+  private [childOpacity] = 1;
   private readonly [nativeAlias]?: 'RenderableNode';
 
   constructor(alias?: 'RenderableNode') {
@@ -71,6 +74,52 @@ export class WebSGGroup extends WebSGNode implements ISGNGroup {
     if (this.parent instanceof WebSGGroup) {
       this.parent.div?.appendChild(this.div);
     }
+  }
+
+  override setParent(parent: ISGNNode, index?: number): void {
+    const old = this.parent;
+    const previous = old instanceof WebSGGroup ? old[childOpacity] : 1;
+    super.setParent(parent, index);
+    // The first child can turn a translucent leaf into two independent draws.
+    // Opaque branches need no traversal or extra DOM on attach or detach.
+    if (previous !== 1 && !old.children.length) old[updateOpacity]();
+    if (parent instanceof WebSGGroup && parent.children.length === 1) {
+      // A Poster placeholder may differ from its SG opacity in either direction.
+      if (parent.opacity !== 1 || parent._style.opacity !== '1') parent[updateOpacity]();
+    }
+    if (previous !== 1 || (parent instanceof WebSGGroup && parent[childOpacity] !== 1)) {
+      this[updateOpacity]();
+    }
+  }
+
+  override reparent(newParent: ISGNNode, _adjustTransform: boolean): boolean {
+    if (!newParent) return false;
+    for (let node: ISGNNode | undefined = newParent; node; node = node.getParent()) {
+      if (node === this) return false;
+    }
+    // Use the same attach path as appendChild, including the DOM and opacity.
+    return newParent.appendChild(this);
+  }
+
+  // CSS opacity flattens a subtree before blending it. Roku multiplies each
+  // draw instead. Cache only what the next node must apply, never SG fields.
+  [updateOpacity](): void {
+    const inherited = this.inheritParentOpacity && this.parent instanceof WebSGGroup
+      ? this.parent[childOpacity] : 1;
+    const next = this.paintOpacity(this.opacity * inherited, inherited);
+    if (next === this[childOpacity]) return;
+    this[childOpacity] = next;
+    for (const child of this.children) {
+      if (child instanceof WebSGGroup && child.parent === this && child.inheritParentOpacity) child[updateOpacity]();
+    }
+  }
+
+  protected paintOpacity(value: number, _inherited: number): number {
+    // Subtypes with their own compound artwork remain a single draw unless
+    // they isolate their paint from their SceneGraph children.
+    const separate = this.constructor === WebSGGroup && this.children.length > 0;
+    this.setStyleValue('opacity', separate ? '1' : String(value));
+    return separate ? value : 1;
   }
 
   override unmount(): void {
@@ -187,7 +236,7 @@ export class WebSGGroup extends WebSGNode implements ISGNGroup {
         this.applyClippingRect();
       }
       if (domains & GROUP_DIRTY_OPACITY) {
-        this.setStyleValue('opacity', this.opacity.toString());
+        this[updateOpacity]();
       }
       if (domains & GROUP_DIRTY_SIZE) {
         const d = this.getDpiScale();
@@ -214,6 +263,7 @@ export class WebSGGroup extends WebSGNode implements ISGNGroup {
       case 'clippingRect':
         return GROUP_DIRTY_CLIPPING;
       case 'opacity':
+      case 'inheritParentOpacity':
         return GROUP_DIRTY_OPACITY;
       case 'width':
       case 'height':
@@ -222,7 +272,6 @@ export class WebSGGroup extends WebSGNode implements ISGNGroup {
         return GROUP_DIRTY_VISIBILITY;
       case 'childRenderOrder':
       case 'enableRenderTracking':
-      case 'inheritParentOpacity':
       case 'inheritParentTransform':
       case 'muteAudioGuide':
       case 'renderPass':
@@ -259,7 +308,7 @@ export class WebSGGroup extends WebSGNode implements ISGNGroup {
     }
   }
 
-  private applyClippingRect() {
+  protected applyClippingRect() {
     const [x, y, width, height] = this.clippingRect;
     if (x === 0 && y === 0 && width === 0 && height === 0) {
       this.setStyleValue('clip', 'auto');

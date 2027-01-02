@@ -1,6 +1,7 @@
 import { sgField } from '@hs-src/hosanna-bridge-lib/decorators';
 import { WebSGFont } from './WebSGFont';
 import { WebSGLabel } from './WebSGLabel';
+import { updateOpacity } from './WebSGGroup';
 import { hdScene, labelFace, metrics, type FontMetrics } from './fontMetrics';
 import { labelLayout, monoLayout } from './textLayout';
 
@@ -32,7 +33,7 @@ export function paintBox(node: WebSGLabel, width: number, height: number, font?:
   style.color = node.color;
   if (font) style.font = font.css;
   style.overflow = node.displayPartialLines ? 'hidden' : 'visible';
-  style.opacity = node.opacity.toString();
+  node[updateOpacity]();
   style.visibility = node.visible ? 'visible' : 'hidden';
 }
 
@@ -61,7 +62,8 @@ export class WebSGMeasuredLabel extends WebSGLabel {
       case 'scaleRotateCenter':
         return this.setScaleRotateCenter();
       case 'opacity':
-        return this.setStyleValue('opacity', String(this.opacity));
+      case 'inheritParentOpacity':
+        return this[updateOpacity]();
       case 'visible':
         return this.setStyleValue('visibility', this.visible ? 'visible' : 'hidden');
       case 'color':

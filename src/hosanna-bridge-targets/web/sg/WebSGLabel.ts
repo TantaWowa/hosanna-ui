@@ -2,7 +2,7 @@ import { sgField, sgFieldReadOnly } from '@hs-src/hosanna-bridge-lib/decorators'
 import { I2DRectangle } from '@hs-src/hosanna-bridge-core/brs-api';
 import { ISGNLabel, SGHorizontalAlignment, SGVerticalAlignment, ISGNFont, FontLoadStatus, ISGROSGNode } from '../../common/sg-api';
 import { DebugErrorFieldOwner } from '../../common/debug/debug-utils-api';
-import { WebSGGroup } from './WebSGGroup';
+import { updateOpacity, WebSGGroup } from './WebSGGroup';
 import { getResolvableFont, WebSGFont } from './WebSGFont';
 import { SystemDefaultBoldFontUri, SystemDefaultRegularFontUri, onFontLoad, removeFontLoadListener, getFontStatus } from '../lib/WebFontService';
 import { normalizePkgUri } from '@hs-src/hosanna-ui/lib/image-utils';
@@ -115,6 +115,7 @@ export class WebSGLabel extends WebSGGroup implements ISGNLabel {
     switch (fieldName) {
       case 'color':
       case 'opacity':
+      case 'inheritParentOpacity':
       case 'visible':
         return;
       case 'translation':
@@ -152,7 +153,8 @@ export class WebSGLabel extends WebSGGroup implements ISGNLabel {
         this.setStyleValue('color', this.color);
         return;
       case 'opacity':
-        this.setStyleValue('opacity', this.opacity.toString());
+      case 'inheritParentOpacity':
+        this[updateOpacity]();
         return;
       case 'visible':
         this.setStyleValue('visibility', this.visible ? 'visible' : 'hidden');
@@ -238,7 +240,7 @@ export class WebSGLabel extends WebSGGroup implements ISGNLabel {
       style.overflow = this._height && this._height >= this._lineHeight ? 'hidden' : 'visible';
       style.color = this.color;
       style.visibility = this.visible ? 'visible' : 'hidden';
-      style.opacity = this.opacity.toString();
+      this[updateOpacity]();
 
       if (this.truncateOnDelimiter) {
         this.applyTruncateOnDelimiter();
