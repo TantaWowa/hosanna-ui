@@ -37,7 +37,7 @@ import { WebSGEntry, WebSGEntryEditBox } from '../sg/WebSGEntry';
 import { WebSGDialog } from '../sg/WebSGDialog';
 import { sceneKeys as keys } from '../sg/sceneKeys';
 import { WebPreviewDialog } from './dialog';
-import { rectMethods, layout } from './geometry.js';
+import { rectMethods } from './geometry.js';
 import { aa, ro } from './values.js';
 import { callResult, callType, nodeHandle, newBox, sgType } from './valueTypes.js';
 import { nodeType } from './nodeTypes.js';
@@ -420,7 +420,6 @@ export function sceneGraph(
     });
     const top = nodeFields(state, target, createUpdateNode, nodes, rendering, (key, value, notify) => {
       if (lifetime.closed || (key === 'control' && (view instanceof WebSGTask || view instanceof WebSGTimer))) return;
-      if (view instanceof WebSGLayoutGroup && key === 'change') layout(view);
       if (view instanceof WebSGCollection && key === 'content') {
         bindCollection(state, value, { node, nodes, cleanup, dispose, focus });
       }
@@ -883,7 +882,6 @@ export function sceneGraph(
       view.render();
       if (view instanceof WebSGPanel) parent?.addPanel?.(state);
       if (base === 'overhangpanelsetscene') top.panelset.setfocus(true);
-      if (view instanceof WebSGLayoutGroup) layout(view);
     }
   }
 

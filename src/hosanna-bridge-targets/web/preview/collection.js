@@ -1,7 +1,7 @@
 import { WebSGLayoutGroup } from '../sg/WebSGLayoutGroup';
 import { perRow } from '../sg/WebSGGridLayout';
 import { getWebDesignHeightFromGlobalAa } from '../lib/web-design-resolution';
-import { bounds, layout } from './geometry.js';
+import { bounds } from '../sg/WebSGNodeBounds';
 
 export const collectionFields = [
   'itemComponentName',
@@ -34,7 +34,7 @@ export const collectionFields = [
 
 function relayout(view) {
   for (const child of view.children) relayout(child);
-  if (view instanceof WebSGLayoutGroup) layout(view);
+  if (view instanceof WebSGLayoutGroup) view.arrange();
 }
 
 // BrightScript also accepts one value in place of a per-row array.
