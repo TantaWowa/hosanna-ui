@@ -116,16 +116,14 @@ export async function platform(canvas, { components, libraries, debug, timing },
   if (timing === 'native') await waitForSplash(canvas, manifest, bitmap, signal);
   // GetUIResolution reports the display even for an HD Scene. The Ultra
   // treats whitespace before '=' as part of the manifest key.
-  const display = { width: 1920, height: 1080, name: 'FHD' };
   const resolutions = /^ui_resolutions=([^\r\n]*)/im.exec(manifest)?.[1];
   const resolution = resolutions
     ?.toLowerCase()
     .split(/[\s,]+/)
     .includes('fhd')
-    ? display
+    ? { width: 1920, height: 1080, name: 'FHD' }
     : { width: 1280, height: 720, name: 'HD' };
   const device = {
-    getuiresolution: () => ({ ...display }),
     getmodel: () => '4850X',
     // Emulated Ultra profile, independent of the host OS or a connected Roku.
     getosversion: () => ({ major: '16', minor: '0', revision: '4', build: '00000' }),
@@ -133,7 +131,6 @@ export async function platform(canvas, { components, libraries, debug, timing },
     getversion: () => '489.04E00000A',
     getgraphicsplatform: () => 'opengl',
     hasfeature: k => k === 'simulation_engine',
-    getdisplayaspectratio: () => '16:9',
     getrandomuuid: () => crypto.randomUUID(),
     ismulticontrollerssupported: yes,
     getipaddrs: () => ({}),
@@ -142,7 +139,7 @@ export async function platform(canvas, { components, libraries, debug, timing },
   const store = new WebSessionStore();
 
   let graph, events;
-  const localDevice = () => (events ??= deviceEvents(environment, () => graph, nativeList, signal));
+  const localDevice = () => (events ??= deviceEvents(environment, () => graph, nativeList, signal, resolution));
   function make(t, a, b, c, d, e) {
     const obj = methods => Object.assign(Object.create(null), { [ro]: t }, methods);
     switch (t.toLowerCase()) {
@@ -243,6 +240,8 @@ export async function platform(canvas, { components, libraries, debug, timing },
         return localDevice().speech();
       case 'roappmemorymonitor':
         return localDevice().monitor();
+      case 'rohdmistatus':
+        return localDevice().hdmi();
       case 'rodeviceinfo':
         return localDevice().device(device);
       case 'rofilesystem':

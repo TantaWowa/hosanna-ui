@@ -44,6 +44,7 @@ const interfaces = {
   roAudioGuide: ['ifAudioGuide'],
   roTextToSpeech: ['ifTextToSpeech'],
   roDeviceInfo: ['ifDeviceInfo'],
+  roHdmiStatus: ['ifHdmiStatus'],
   roAppMemoryMonitor: ['ifAppMemoryMonitor', 'ifSetMessagePort', 'ifGetMessagePort'],
 };
 
@@ -115,6 +116,7 @@ const methods = {
   },
   ifSGNodeEvent: { getdata: 0, getinfo: 0, getfield: 0, getnode: 0, getrosgnode: 0 },
   ifroDeviceInfoEvent: { getinfo: 0 },
+  ifHdmiStatus: { isconnected: 0, ishdcpactive: 1, gethdcpversion: 0, setmessageport: 1, getmessageport: 0 },
   ifAssociativeArray: {
     count: 0,
     doesexist: 1,

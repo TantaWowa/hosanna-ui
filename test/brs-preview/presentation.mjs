@@ -4,6 +4,57 @@ import sharp from 'sharp';
 import { checkTypography } from './typography.mjs';
 
 export async function checkPresentation(sceneCheck) {
+  // Ultra 4850X, OS 16.0.4. The display stays at 1080p across both
+  // projects. Only the scene and GetDisplayMode follow the manifest.
+  for (const design of ['hd', 'fhd']) {
+    const hd = design === 'hd';
+    await sceneCheck(
+      'device-profile-' + design,
+      '<Label id="display" />',
+      `sub init()
+        device = CreateObject("roDeviceInfo")
+        ui = device.GetUIResolution()
+        if ui.name <> "FHD" or ui.width <> 1920 or ui.height <> 1080 then throw "display"
+        if type(ui.width) <> "roInt" or type(ui.name) <> "roString" then throw "display types"
+        if m.top.currentDesignResolution.resolution <> "${design.toUpperCase()}" then throw "scene"
+        if device.GetDisplayMode() <> "${hd ? '720p' : '1080p'}" or device.GetVideoMode() <> "1080p" then throw "mode"
+        if device.GetDisplayAspectRatio() <> "16x9" then throw "aspect"
+        if device.GetModelType() <> "STB" then throw "model"
+        list = device.GetSupportedGraphicsResolutions()
+        if type(list) <> "roArray" or list.count() <> 3 then throw "graphics"
+        expected = [["SD", 720, 480], ["HD", 1280, 720], ["FHD", 1920, 1080]]
+        for i = 0 to 2
+          item = list[i]
+          if item.name <> expected[i][0] or item.width <> expected[i][1] or item.height <> expected[i][2] then throw "order"
+          if item.ui <> (i = 2) or item.preferred <> (i = 2) then throw "current"
+          if type(item.ui) <> "roBoolean" or type(item.width) <> "roInt" then throw "types"
+        end for
+        ui.name = "edited"
+        list[0].height = 0
+        if device.GetUIResolution().name <> "FHD" or device.GetSupportedGraphicsResolutions()[0].height <> 480 then throw "shared data"
+        hdmi = CreateObject("roHdmiStatus")
+        if type(hdmi) <> "roHdmiStatus" or type(hdmi.IsHdcpActive("2.2")) <> "Boolean" then throw "HDMI"
+        if not hdmi.IsConnected() or hdmi.IsHdcpActive("2.2") then throw "HDCP"
+        if type(FindMemberFunction(hdmi, "IsConnected")) <> "ifHdmiStatus" then throw "HDMI interface"
+        if type(FindMemberFunction(device, "GetVideoMode")) <> "ifDeviceInfo" then throw "device interface"
+        for each fmt in [{Codec:"hevc", Profile:"main", Level:"5.1"}, {Codec:"vp9", Profile:"profile 0"}]
+          video = device.CanDecodeVideo(fmt)
+          if type(video) <> "roAssociativeArray" or type(video.result) <> "roBoolean" or not video.result then throw "codec"
+        end for
+        if device.CanDecodeVideo({ Codec: "unknown" }).result then throw "unknown codec"
+        flags = device.GetDrmInfoEx()
+        if type(flags) <> "roAssociativeArray" or type(flags.playready) <> "Invalid" then throw "flags"
+        if type(flags.widevine) <> "roAssociativeArray" then throw "descriptor"
+        m.top.findNode("display").text = m.top.currentDesignResolution.resolution + " on " + device.GetUIResolution().name
+      end sub`,
+      async page => {
+        assert.equal(await page.locator('#display').textContent(), design.toUpperCase() + ' on FHD');
+        const size = await page.locator('body > div').first().evaluate(el => [el.offsetWidth, el.offsetHeight]);
+        assert.deepEqual(size, hd ? [1280, 720] : [1920, 1080]);
+      },
+      { files: { manifest: strToU8('title=Display test\nui_resolutions=' + design + '\n') } }
+    );
+  }
   await checkTypography(sceneCheck);
   await sceneCheck(
     'fhd-stage',

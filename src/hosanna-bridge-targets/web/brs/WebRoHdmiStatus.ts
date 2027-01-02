@@ -1,3 +1,5 @@
+import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
+import type { IWebDeviceEmulationState } from '../device-emulation/WebDeviceEmulationState';
 import { injectFlag } from '@hs-src/hosanna-bridge-core/decorators';
 import { ISGROHdmiStatus } from '@hs-src/hosanna-bridge-core/brs-api';
 import { WebBrsComponent } from "./WebBrsComponent";
@@ -18,7 +20,7 @@ export class WebRoHdmiStatus extends WebBrsComponent implements ISGROHdmiStatus 
    */
   private port?: WebRoMessagePort;
 
-  constructor() {
+  constructor(private readonly localStatus?: IForcedHdmiStatus) {
     super("roHdmiStatus");
   }
 
@@ -28,10 +30,10 @@ export class WebRoHdmiStatus extends WebBrsComponent implements ISGROHdmiStatus 
    * @returns True if connected, false otherwise.
    */
   IsConnected(): boolean {
-    if (this.forcedDeviceInfo?.isConnected !== undefined) {
-      return this.forcedDeviceInfo.isConnected;
-    }
-    return false;
+    const connected = (this.localStatus ?? this.forcedDeviceInfo)?.isConnected;
+    if (connected !== undefined) return connected;
+    const state = AppUtils.resolveOptional?.<IWebDeviceEmulationState>('webDeviceEmulationState');
+    return state?.getSnapshot().runtime.output.hdmiConnected ?? false;
   }
 
   /**
@@ -40,10 +42,7 @@ export class WebRoHdmiStatus extends WebBrsComponent implements ISGROHdmiStatus 
    * @returns The HDCP version.
    */
   GetHdcpVersion(): string {
-    if (this.forcedDeviceInfo?.hdcpVersion !== undefined) {
-      return this.forcedDeviceInfo.hdcpVersion;
-    }
-    return '';
+    return (this.localStatus ?? this.forcedDeviceInfo)?.hdcpVersion ?? '';
   }
 
   /**
@@ -53,13 +52,8 @@ export class WebRoHdmiStatus extends WebBrsComponent implements ISGROHdmiStatus 
    * @returns True if active, false otherwise.
    */
   IsHdcpActive(version: string): boolean {
-    if (this.forcedDeviceInfo?.isConnected === false) {
-      return false;
-    }
-    if (this.forcedDeviceInfo?.isHdcpActive !== undefined) {
-      return this.forcedDeviceInfo.isHdcpActive[version] || false;
-    }
-    return false;
+    const status = this.localStatus ?? this.forcedDeviceInfo;
+    return status?.isConnected !== false && status?.isHdcpActive?.[version] === true;
   }
 
   /**

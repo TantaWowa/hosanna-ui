@@ -144,7 +144,19 @@ function resolutionName(width: number, height: number): string {
   return 'SD';
 }
 
-function videoModeForHeight(height: number): string {
+// Roku graphics modes describe the device, independently of the manifest's
+// Scene dimensions and the CSS scale of the browser window.
+const graphicsModes = [
+  { width: 720, height: 480, name: 'SD' },
+  { width: 1280, height: 720, name: 'HD' },
+  { width: 1920, height: 1080, name: 'FHD' },
+];
+
+function presetResolution(presetId?: string) {
+  return graphicsModes.find(mode => 'roku' + mode.name.toLowerCase() === presetId);
+}
+
+export function videoModeForHeight(height: number): string {
   if (height >= 2160) return '2160p';
   if (height >= 1080) return '1080p';
   if (height >= 720) return '720p';
@@ -246,11 +258,21 @@ export class WebRoDeviceInfo extends WebBrsComponent implements ISGRODeviceInfo 
     this.pushDeviceInfoEvent('linkStatus', { linkStatus: false });
   };
 
-  @injectFlag('device.forcedDeviceInfo') forcedDeviceInfo?: IForcedDeviceInfo;
+  @injectFlag('device.forcedDeviceInfo') private configuredDeviceInfo?: IForcedDeviceInfo;
+
+  // Standalone channels have no Hosanna IoC container. Their overrides are
+  // local to this instance, never stored in the shared flag decorator.
+  get forcedDeviceInfo(): IForcedDeviceInfo | undefined {
+    return this.overrides ?? this.configuredDeviceInfo;
+  }
+
+  set forcedDeviceInfo(value: IForcedDeviceInfo | undefined) {
+    this.overrides = value;
+  }
 
   _isAudioGuideEnabled = false;
 
-  constructor(emulationState?: IWebDeviceEmulationState) {
+  constructor(emulationState?: IWebDeviceEmulationState, private overrides?: IForcedDeviceInfo) {
     super('roDeviceInfo');
     this.emulationState = emulationState ?? this.resolveEmulationState();
     this.removeEmulationStateListener = this.emulationState?.addListener((change) => {
@@ -268,8 +290,9 @@ export class WebRoDeviceInfo extends WebBrsComponent implements ISGRODeviceInfo 
     const screenObject = typeof window !== 'undefined' ? window.screen : undefined;
     const uiWidth = readPositiveNumber(aa?.__hs_design_width) ?? DEFAULT_DESIGN_WIDTH;
     const uiHeight = readPositiveNumber(aa?.__hs_design_height) ?? DEFAULT_DESIGN_HEIGHT;
-    const displayWidth = readPositiveNumber(screenInfo?.screenWidth) ?? readPositiveNumber(screenInfo?.viewportWidth) ?? readPositiveNumber(screenObject?.width) ?? uiWidth;
-    const displayHeight = readPositiveNumber(screenInfo?.screenHeight) ?? readPositiveNumber(screenInfo?.viewportHeight) ?? readPositiveNumber(screenObject?.height) ?? uiHeight;
+    const display = presetResolution(emulated?.presetId);
+    const displayWidth = display?.width ?? readPositiveNumber(screenInfo?.screenWidth) ?? readPositiveNumber(screenInfo?.viewportWidth) ?? readPositiveNumber(screenObject?.width) ?? uiWidth;
+    const displayHeight = display?.height ?? readPositiveNumber(screenInfo?.screenHeight) ?? readPositiveNumber(screenInfo?.viewportHeight) ?? readPositiveNumber(screenObject?.height) ?? uiHeight;
     const language = emulated?.identity.locale.replace('_', '-') ?? navigator.languages?.[0] ?? navigator.language ?? 'en-US';
     const resolvedIntl = Intl.DateTimeFormat().resolvedOptions();
     const hourCycle = (resolvedIntl as any).hourCycle;
@@ -462,6 +485,16 @@ export class WebRoDeviceInfo extends WebBrsComponent implements ISGRODeviceInfo 
     if (this.forcedDeviceInfo?.CanDecodeVideo !== undefined) {
       return this.forcedDeviceInfo.CanDecodeVideo;
     }
+    if (this.emulationState?.getSnapshot().presetId) {
+      // Offline Roku capability answers, never host playback or EME probes.
+      const codec = String(video_format?.Codec ?? video_format?.codec ?? '').toLowerCase();
+      const profile = String(video_format?.Profile ?? video_format?.profile ?? '').toLowerCase();
+      const level = String(video_format?.Level ?? video_format?.level ?? '');
+      const result = (codec === 'h264' && !profile && !level) ||
+        (codec === 'hevc' && (!profile || profile === 'main') && (!level || level === '5.1')) ||
+        (codec === 'vp9' && (!profile || profile === 'profile 0') && !level);
+      return { result };
+    }
     return canPlay('video', video_format);
   }
 
@@ -634,6 +667,9 @@ export class WebRoDeviceInfo extends WebBrsComponent implements ISGRODeviceInfo 
     if (this.forcedDeviceInfo?.GetDrmInfoEx !== undefined) {
       return this.forcedDeviceInfo.GetDrmInfoEx;
     }
+    // Only reproduce the Ultra's descriptor shape. No key system, licence
+    // server, or secure playback capability is available in this simulation.
+    if (this.emulationState?.getSnapshot().presetId) return { widevine: {} };
     return { playready: false, widevine: false, fairplay: false, known: false };
   }
 
@@ -678,25 +714,19 @@ export class WebRoDeviceInfo extends WebBrsComponent implements ISGRODeviceInfo 
     if (this.forcedDeviceInfo?.GetSupportedGraphicsResolutions !== undefined) {
       return this.forcedDeviceInfo.GetSupportedGraphicsResolutions;
     }
-    const snapshot = this.getSnapshot();
-    const resolutions = [
-      { width: 1280, height: 720, name: 'HD' },
-      { width: 1920, height: 1080, name: 'FHD' },
-      { width: snapshot.uiWidth, height: snapshot.uiHeight, name: resolutionName(snapshot.uiWidth, snapshot.uiHeight) },
-    ];
-    const unique = new Map<string, { width: number; height: number; name: string }>();
-    resolutions.forEach((resolution) => unique.set(`${resolution.width}x${resolution.height}`, resolution));
-    return [...unique.values()].map((resolution) => ({
-      ...resolution,
-      ui: resolution.width === snapshot.uiWidth && resolution.height === snapshot.uiHeight,
-      preferred: resolution.width === snapshot.uiWidth && resolution.height === snapshot.uiHeight,
-    }));
+    const current = this.GetUIResolution();
+    const modes = this.emulationState?.getSnapshot().presetId ? graphicsModes : graphicsModes.slice(1);
+    const active = (mode: (typeof graphicsModes)[number]) => mode.width === current.width && mode.height === current.height;
+    const supported = modes.some(active) ? modes : [...modes, current];
+    return supported.map(mode => ({ ...mode, ui: active(mode), preferred: active(mode) }));
   }
 
   GetUIResolution(): any {
     if (this.forcedDeviceInfo?.GetUIResolution !== undefined) {
       return this.forcedDeviceInfo.GetUIResolution;
     }
+    const display = presetResolution(this.emulationState?.getSnapshot().presetId);
+    if (display) return { ...display };
     const snapshot = this.getSnapshot();
     return {
       width: snapshot.uiWidth,
@@ -719,7 +749,8 @@ export class WebRoDeviceInfo extends WebBrsComponent implements ISGRODeviceInfo 
     if (this.forcedDeviceInfo?.GetVideoMode !== undefined) {
       return this.forcedDeviceInfo.GetVideoMode;
     }
-    return videoModeForHeight(this.getSnapshot().displayHeight);
+    const display = presetResolution(this.emulationState?.getSnapshot().presetId);
+    return videoModeForHeight(display?.height ?? this.getSnapshot().displayHeight);
   }
 
   IsAdIdTrackingDisabled(): boolean {
@@ -885,6 +916,7 @@ export class WebRoDeviceInfo extends WebBrsComponent implements ISGRODeviceInfo 
     if (this.forcedDeviceInfo?.GetDisplayMode !== undefined) {
       return this.forcedDeviceInfo.GetDisplayMode;
     }
+    if (this.emulationState?.getSnapshot().presetId) return videoModeForHeight(this.getSnapshot().uiHeight);
     return this.GetVideoMode();
   }
 

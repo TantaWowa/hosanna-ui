@@ -1,3 +1,5 @@
+import { WebRoDeviceInfo, videoModeForHeight } from '../brs/WebRoDeviceInfo';
+import { WebRoHdmiStatus } from '../brs/WebRoHdmiStatus';
 import { WebDeviceEmulationState } from '../device-emulation/WebDeviceEmulationState';
 import {
   readWebDeviceEmulationCommandEvent,
@@ -12,8 +14,14 @@ import { sgMembers } from './valueTypes.js';
 const budget = 128 * 1024 * 1024;
 const silent = { say: () => -1, silence: () => -1, flush() {} };
 
-export function deviceEvents(environment, graph, list, signal) {
-  const state = new WebDeviceEmulationState('roku-tv', 'rokufhd');
+export function deviceEvents(environment, graph, list, signal, resolution) {
+  const state = new WebDeviceEmulationState('roku-tv');
+  if (!state.getSnapshot().presetId) state.applyProfile('roku-tv', 'rokufhd');
+  const info = new WebRoDeviceInfo(state, {
+    GetDisplayMode: videoModeForHeight(resolution.height),
+  });
+  signal.addEventListener('abort', () => info.dispose(), { once: true });
+  const displayRecord = value => sgMembers(environment.fromData(value));
   const subscriptions = new Set();
   let snapshot = state.getSnapshot();
 
@@ -136,11 +144,27 @@ export function deviceEvents(environment, graph, list, signal) {
         setrate: () => false,
         setvolume: () => false,
       }),
+    hdmi() {
+      return new WebRoHdmiStatus({
+        get isConnected() {
+          return info.IsHDMIConnected();
+        },
+      });
+    },
     device: profile =>
       aa({
         [ro]: 'roDeviceInfo',
         ...profile,
         ...registration(false),
+        getuiresolution: () => displayRecord(info.GetUIResolution()),
+        getsupportedgraphicsresolutions: () => info.GetSupportedGraphicsResolutions().map(displayRecord),
+        getvideomode: () => info.GetVideoMode(),
+        getdisplaymode: () => info.GetDisplayMode(),
+        getdisplayaspectratio: () => info.GetDisplayAspectRatio(),
+        getmodeltype: () => info.GetModelType(),
+        ishdmiconnected: () => info.IsHDMIConnected(),
+        candecodevideo: format => environment.fromData(info.CanDecodeVideo(format)),
+        getdrminfoex: () => environment.fromData(info.GetDrmInfoEx()),
         isaudioguideenabled: guideEnabled,
         getinternetstatus: () => snapshot.runtime.network.internetReachable,
         getlinkstatus: () => snapshot.runtime.network.linkStatus,
