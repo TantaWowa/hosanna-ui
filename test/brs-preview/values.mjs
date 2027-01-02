@@ -1,4 +1,7 @@
 import { strict as assert } from 'node:assert';
+import { pathToFileURL } from 'node:url';
+import { compileWatch } from '../../packages/tools/dist/preview/compiler.js';
+import { debug } from './breakpoints.mjs';
 
 // Ultra 4850X, Roku OS 16.0.4. Compare both versions of Type in the same
 // expression frame as the result. Keep the cases usable for paused watches.
@@ -141,6 +144,7 @@ const expressions = [
 ];
 
 export async function checkValues(sceneCheck, check) {
+  await checkIntrinsicCalls(sceneCheck, check);
   await checkRecordKeys(sceneCheck, check);
   const checks = expressions.map(
     ([expr], index) =>
@@ -335,4 +339,80 @@ end function`;
     (page, logs) => verify(page, logs, ['clippingRect Label mixedKey', '4 roInt']),
     { debug: true }
   );
+}
+
+// Ultra 4850X, OS 16.0.4. Only a bare call selects the intrinsic.
+// The same name can hold a value, including a callable, at that statement.
+async function checkIntrinsicCalls(sceneCheck, check) {
+  const body = `
+  m.calls = 0
+  len = 17
+  n = LeN(tick())
+  print n;len;m.calls;" ";type(n)
+  instr = InStr(1, "East Bay", "B")
+  ucase = UCase("venue")
+  print instr;" ";ucase;" ";ucase("again")
+  m.order = ""
+  index = InStr(mark(1), mark("East Bay"), mark("B"))
+  print m.order;index
+  add = function(x)
+    return 96
+  end function
+  print add(3)
+  len = function(s)
+    return 85
+  end function
+  alias = len
+  print len("abc");alias("abc");len?("abc");(len)("abc")
+  record = {len: function(s)
+    return 90
+  end function}
+  print record.len("abc");record["len"]("abc")
+  checkArg(23)
+  checkArg(alias)
+  for each word in ["", "North", "שבת"]
+    shape(word)
+  end for
+end sub
+function tick()
+  m.calls++
+  return "film"
+end function
+function mark(value)
+  m.order += value.toStr()
+  return value
+end function
+sub checkArg(len)
+  print type(len);Len("north")
+end sub
+sub shape(text as String)
+  len = len(text)
+  print len;len("mm")
+end sub`;
+  const verify = async (page, logs) => {
+    await page.waitForLoadState('networkidle');
+    assert.deepEqual(logs.map(s => s.trim()), [
+      '4 17 1 Integer', '6 VENUE AGAIN', '1East BayB 6', '96', '3 85 85 85', '90 90',
+      'Integer 5', 'Function 5', '0 2', '5 2', '3 2',
+    ]);
+  };
+  await sceneCheck('intrinsics', '', 'sub init()' + body, verify);
+  await check('intrinsics.brs', 'sub Main()' + body, async (page, logs, file) => {
+    await verify(page, logs);
+    await debug(page, async (send, bind, paused) => {
+      const source = pathToFileURL(file).href;
+      const id = await bind(source, 4);
+      assert.ok(id);
+      const watches = ['len', 'Len("abc")', 'InStr(1, "East Bay", "B")', 'len?("abc")'].map(compileWatch);
+      const hit = await paused(
+        () => page.reload({ waitUntil: 'commit' }),
+        source, 4, 'Main',
+        '[' + ['len', 'm.calls', ...watches].join(',') + ']',
+        [17, 0, '@Integer:17', '@Integer:3', '@Integer:6', '@Error:Unsupported Watch call: len'], 3
+      );
+      assert.deepEqual(hit.hits, [id]);
+      await send('resume');
+      await hit.done;
+    });
+  }, false, undefined, true);
 }

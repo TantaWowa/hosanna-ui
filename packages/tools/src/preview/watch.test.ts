@@ -15,7 +15,7 @@ describe('BrightScript Watch compilation', () => {
     expect(compileWatch('9 \\ 2')).toContain('R.quotient(');
     expect(compileWatch('Type(10#, 3)')).toContain('R.typedPair(F.type');
     expect(compileWatch('Type(aa["FLAG"])')).toContain('R.readField(');
-    expect(compileWatch('Str(1 / 7)')).toContain('R.invoke(F["str"]');
+    expect(compileWatch('Str(1 / 7)')).toContain('R.invoke(R["str"]');
     expect(compileWatch('(1 / 7).toStr()')).toContain('R.readMethod(');
   });
 

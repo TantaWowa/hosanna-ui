@@ -11,6 +11,7 @@ import {
   type Token,
   type FunctionStatement,
 } from 'brighterscript';
+import { globalCallableMap } from 'brighterscript/dist/globalCallables';
 import { getBsConst } from 'brighterscript/dist/preprocessor/Manifest';
 import { Preprocessor } from 'brighterscript/dist/preprocessor/Preprocessor';
 import { PreprocessorParser } from 'brighterscript/dist/preprocessor/PreprocessorParser';
@@ -109,6 +110,23 @@ export class PreviewCompiler {
     return { code: 'function(R,F={...R}){' + calls.join('') + 'return F;}', names };
   }
 }
+
+// BrighterScript registers these Library helpers alongside native globals.
+// A library name follows normal script and local lookup on Roku.
+const libraryHelpers = new Set([
+  'roku_ads',
+  'bslbrightscripterrorcodes',
+  'bslgeneralconstants',
+  'bsluniversalcontroleventcodes',
+  'asciitohex',
+  'hextoascii',
+  'hextointeger',
+  'dfnewbitmapset',
+  'dfdrawmessage',
+  'dfdrawimage',
+  'dfsetupdisplayregions',
+  'dfsetbackground',
+]);
 
 // Preserve source spelling for watches. A reserved JS identifier, a type
 // suffix or a generated binding still needs an escaped name in the bundle.
@@ -469,6 +487,18 @@ function compileFile(
     for (const key of typed) values.push('_type_' + key);
     return 'function _live(_self){return [' + values.join(',') + ']}\n';
   }
+  // A bare Len(text) binds the intrinsic even when len is also a value.
+  // (len)(text) and len?(text) explicitly call that value.
+  // Resolve at compile time. A conditional at the call adds an extra step
+  // location in the debugger.
+  function callRef(name: string) {
+    return globalCallableMap.has(name) && !libraryHelpers.has(name) ? '(0,R.' + name + ')' : ref(name);
+  }
+  function callTarget(call, target = call.callee) {
+    if (!isVariableExpression(call.callee) || optionalCall(call)) return emit(target);
+    const name = call.callee.name;
+    return at(name, callRef(lower(name)), debug ? undefined : name.text);
+  }
   function taggedCall(n): string {
     let c = n.callee;
     while (kind(c) === 'GroupingExpression') c = c.expression;
@@ -502,7 +532,9 @@ function compileFile(
         : 'R.invoke(' + target + ',undefined';
       return '(yield* ' + start + args + '))';
     };
-    const callee = watch ? 'F[' + JSON.stringify(lower(c.name)) + ']' : emit(c);
+    // Watch permits only read-only intrinsics. Optional calls read a value,
+    // so keep their guard against invoking a local or script function.
+    const callee = watch ? (optional ? 'F' : 'R') + '[' + JSON.stringify(lower(c.name)) + ']' : callTarget(n, c);
     if (!optional) return at(n, invoke(callee));
     // Named functions are resolved through the current script space.
     // A missing name or a built-in used as a variable is not an invalid local.
@@ -851,7 +883,7 @@ function compileFile(
           const key = fieldKey(c);
           return '(yield* R.result(R.method(' + emit(c.obj) + ',' + key + tail + ')))';
         }
-        const call = emit(c) + '(' + args + ')';
+        const call = callTarget(n) + '(' + args + ')';
         if (debug && kind(c) === 'VariableExpression' && !n.args.length) {
           // The initial yield* and function lookup both have earlier V8
           // break locations. Bind a no-argument call inside an expression
@@ -890,7 +922,7 @@ function compileFile(
             })
             .join(',');
           const bindings = needsBindings(target) ? ',' + moveBindings() : '';
-          const start = sceneGraph ? `_prepare(R,F.${name},[${args}]${bindings})` : `${ref(name)}(${args})`;
+          const start = sceneGraph ? `_prepare(R,${callRef(name)},[${args}]${bindings})` : `${callRef(name)}(${args})`;
           const setup = sourceMap.generated('const ' + iterator + '=' + start + ';\n', 'unmapped');
           return setup + at(target, 'yield* ' + iterator + ';', target.name.text);
         }
