@@ -1,12 +1,14 @@
 import { WebSGCollection } from '../sg/WebSGCollection';
-import { bindCollection, bindListStyle, collectionField, collectionFields } from './collection.js';
+import { WebSGLabelList } from '../sg/WebSGLabelList';
+import { WebSGMeasuredLabel, WebSGMeasuredMonoLabel } from '../sg/WebSGMeasuredLabel';
+import { bindCollection, collectionField, collectionFields } from './collection.js';
 import { HOSANNA_DEFAULT_DESIGN_HEIGHT } from '@hs-src/hosanna-bridge-core/api';
 import { componentSpace, taskRunner } from './scripts.js';
 import { resumeScript, portBinding } from './draw.js';
 import { WebSGFont } from '../sg/WebSGFont';
 import { SystemDefaultRegularFontUri, SystemDefaultBoldFontUri } from '../lib/WebFontService';
-import { PreviewFont, namedFont, defaultSize } from './fontMetrics';
-import { PreviewInfoPane, PreviewLabel, PreviewMonoLabel, PreviewSimpleLabel, PreviewScrollingLabel } from './labels';
+import { WebSGPackageFont, namedFont, defaultSize } from '../sg/fontMetrics';
+import { PreviewInfoPane, PreviewSimpleLabel, PreviewScrollingLabel } from './labels';
 import { WebSGPoster } from '../sg/WebSGPoster';
 import { WebSGBusySpinner } from '../sg/WebSGBusySpinner';
 import { WebSGTask } from '../sg/WebSGTask';
@@ -54,9 +56,9 @@ const types = {
   zoomrowlist: WebSGZoomRowList,
   timegrid: WebSGTimeGrid,
   task: WebSGTask,
-  font: PreviewFont,
+  font: WebSGPackageFont,
   simplelabel: PreviewSimpleLabel,
-  monospacelabel: PreviewMonoLabel,
+  monospacelabel: WebSGMeasuredMonoLabel,
   infopane: PreviewInfoPane,
   infolabel: PreviewInfoPane,
   poster: WebSGPoster,
@@ -72,7 +74,7 @@ const types = {
   keyboarddialog: WebPreviewDialog,
   button: WebSGButton,
   buttongroup: WebSGButtonGroup,
-  labellist: WebSGCollection,
+  labellist: WebSGLabelList,
   checklist: WebSGChoiceList,
   radiobuttonlist: WebSGChoiceList,
   contentnode: WebSGContentNode,
@@ -80,7 +82,7 @@ const types = {
   maskgroup: WebSGMaskGroup,
   scene: WebSGGroup,
   group: WebSGGroup,
-  label: PreviewLabel,
+  label: WebSGMeasuredLabel,
   multistylelabel: PreviewMultiStyleLabel,
   scrollinglabel: PreviewScrollingLabel,
   scrollabletext: WebSGScrollableText,
@@ -140,6 +142,9 @@ const fields = [
   'maskBitmapHeight',
   'color',
   'font',
+  'focusedFont',
+  'focusedColor',
+  'textHorizAlign',
   'fontUri',
   'fontSize',
   'horizOrigin',
@@ -215,7 +220,7 @@ export function sceneGraph(
   let global;
   const nodes = new WeakMap();
   const focus = focusChain();
-  let activeCall, background, modal;
+  let activeCall, background, modal, pendingListFocus;
   const clock = motionClock();
   const lifetime = observerLifetime();
   const tasks = taskRunner(lifetime);
@@ -300,8 +305,8 @@ export function sceneGraph(
     const view = new Owner(base);
     if (attributes.id) view.id = attributes.id;
     if (['node', 'group', 'renderablenode', 'contentnode'].includes(base)) view.focusable = false;
-    if (view instanceof PreviewSimpleLabel || view instanceof PreviewFont) view.lookup = font;
-    const nativeLabel = view instanceof PreviewLabel || view instanceof PreviewScrollingLabel;
+    if (view instanceof PreviewSimpleLabel || view instanceof WebSGPackageFont) view.lookup = font;
+    const nativeLabel = view instanceof WebSGMeasuredLabel || view instanceof PreviewScrollingLabel;
     // The JS bridge's system font sizes are in FHD units.
     const scaleFont = () => {
       view.font.size = Math.round((view.font.size * resolution.height) / HOSANNA_DEFAULT_DESIGN_HEIGHT);
@@ -311,7 +316,7 @@ export function sceneGraph(
       view.lineSpacing = Math.round((12 * resolution.height) / HOSANNA_DEFAULT_DESIGN_HEIGHT);
       if (nativeLabel) {
         view.font = systemFont(
-          view instanceof PreviewMonoLabel ? (resolution.height === 720 ? 24 : 36) : defaultSize()
+          view instanceof WebSGMeasuredMonoLabel ? (resolution.height === 720 ? 24 : 36) : defaultSize()
         );
         view.ellipsisText = '';
       } else {
@@ -348,7 +353,7 @@ export function sceneGraph(
     const observers = new WebNodeFieldObserverManager(view);
     observers.observers = aa();
     const isList = view instanceof WebSGZoomRowList || view instanceof WebSGCollection || view instanceof WebSGTimeGrid;
-    const labelList = view instanceof WebSGCollection && view.kind === 'labellist';
+    const labelList = view instanceof WebSGLabelList;
     const state = { view, parent, call, observers, base, isScene, isList, initialFocus: component?.initialFocus };
     state.internal = clone?.source.internal;
     const target = aa({
@@ -366,6 +371,7 @@ export function sceneGraph(
         }),
       ...rectMethods(state, nodes),
       setfocus(on) {
+        pendingListFocus?.();
         if (!on) return focus.set(state, false);
         const initial = state.initialFocus;
         state.initialFocus = undefined;
@@ -412,8 +418,7 @@ export function sceneGraph(
       if (view instanceof WebSGCollection && key === 'content') {
         bindCollection(state, value, { node, nodes, cleanup, dispose, focus });
       }
-      if (labelList && ['color', 'focusedcolor', 'texthorizalign', 'checkeditem', 'checkedstate'].includes(key))
-        view.paint();
+      if (view instanceof WebSGChoiceList && ['checkeditem', 'checkedstate'].includes(key)) view.paint();
       state.refreshZoom?.(key, value);
       if (view instanceof WebSGTimeGrid) view.refresh(key);
       if (isList && key === 'content') focus.mounted(state);
@@ -454,7 +459,6 @@ export function sceneGraph(
       };
     }
     if (view instanceof WebSGChoiceList) {
-      state.defaultListFonts = new Map();
       view.bind(target, top);
       state.fields.declare({ name: 'checkonselect', type: 'boolean' });
       if (base === 'checklist') state.fields.declare({ name: 'checkedstate', type: 'boolarray' });
@@ -550,7 +554,7 @@ export function sceneGraph(
     }
     for (const field of fields) {
       if (view instanceof PreviewSimpleLabel && (field === 'width' || field === 'height')) continue;
-      if (view instanceof PreviewMonoLabel && field === 'ellipsisText') continue;
+      if (view instanceof WebSGMeasuredMonoLabel && field === 'ellipsisText') continue;
       if (field === 'width' && view instanceof WebSGButton) continue;
       if (
         (field === 'height' || field === 'width') &&
@@ -564,12 +568,16 @@ export function sceneGraph(
       Object.defineProperty(top, field.toLowerCase(), {
         get: () => {
           if (field === 'isTextEllipsized' && nativeLabel && stage.style.opacity === '0') return false;
-          if (field === 'font') return nodes.get(view.font)?.top ?? view.font;
-          if (field === 'color') return convertField('color', view.color);
+          if (field === 'font' || field === 'focusedFont') return nodes.get(view[field])?.top ?? view[field];
+          if (field === 'color' || field === 'focusedColor') return convertField('color', view[field]);
           if (field === 'clippingRect') return convertField('rect2d', view.clippingRect);
           return view[field];
         },
         set: v => {
+          if (labelList && (field === 'font' || field === 'focusedFont')) {
+            view[field] = nodes.get(v)?.view ?? v;
+            return;
+          }
           if (field === 'font' && nativeLabel) {
             if (typeof v === 'number' || typeof v === 'boolean') return;
             const preset = typeof v === 'string' && namedFont(v);
@@ -590,7 +598,7 @@ export function sceneGraph(
             return;
           }
           const value =
-            field === 'color'
+            field === 'color' || field === 'focusedColor'
               ? '#' + (v >>> 0).toString(16).padStart(8, '0')
               : /color$/i.test(field)
                 ? String(v).replace(/^0x/i, '#')
@@ -668,10 +676,7 @@ export function sceneGraph(
       });
     }
     if (view instanceof WebSGCollection) {
-      if (labelList) {
-        bindListStyle(state, target, nodes);
-        state.fields.declare({ name: 'focusedcolor', type: 'color' });
-      }
+      if (labelList) state.fields.declare({ name: 'focusedcolor', type: 'color' });
       Object.defineProperty(target, 'skipfocusanimations', {
         get: () => view.skipFocusAnimations,
         set: value => {
@@ -743,7 +748,7 @@ export function sceneGraph(
       cleanup.set(view, () => view.unmount());
     }
     if (view instanceof WebSGTask) tasks.bind(state, scope, bindSpace, resume);
-    if (view instanceof PreviewFont) {
+    if (view instanceof WebSGPackageFont) {
       view.uri = SystemDefaultRegularFontUri;
       Object.defineProperty(top, 'uri', {
         get: () => view.source,
@@ -924,7 +929,20 @@ export function sceneGraph(
       show() {
         if (lifetime.closed) return;
         stage.style.opacity = '1';
-        if (focus.current?.panelControl) focus.current.top.setfocus(true);
+        const current = focus.current;
+        if (current?.panelControl) current.top.setfocus(true);
+        // Roku delivers this item after show() returns. A synchronous
+        // setFocus flushes it first. Dispatch the event without refocusing.
+        else if (current?.base === 'labellist' && current.top.content?.getchildcount()) {
+          const index = current.top.itemfocused;
+          const publish = () => {
+            if (pendingListFocus !== publish) return;
+            pendingListFocus = undefined;
+            if (!lifetime.closed && !current.disposed) current.observers.notifyChange('itemfocused', index);
+          };
+          pendingListFocus = publish;
+          queueMicrotask(publish);
+        }
         window.addEventListener('blur', releaseKeys);
         window.addEventListener('keydown', key, true);
         window.addEventListener('keyup', key, true);

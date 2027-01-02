@@ -890,12 +890,46 @@ custom cells and reuses hidden items under pressure. The device creates
 more items ahead of time. An app should refresh every badge and image
 on `itemContent` changes.
 
-### List and grid motion
+### LabelList text and focus
 
-In `LabelListExample`, press Down twice and Up. The labels scroll under a
-fixed highlight. In `LabelListFocusFontExample`, the larger type moves
-between rows. Both run from the original ZIP. The browser font still
-renders narrower than the Ultra's font.
+In [the default list](/roku-comparisons?sample=LabelListExample&view=video),
+press **Down**, **Down**, **OK**, **Up**. Watch the text scroll under the
+fixed highlight. The Ultra and Hosanna drew it at (426, 244) with a size
+of 380 × 52 through all five checkpoints. The reference drew 376 × 44 at
+(428, 250). The [floating list](/roku-comparisons?sample=LabelListFocusStyleExample&view=video)
+and [enlarged text](/roku-comparisons?sample=LabelListFocusFontExample&view=video)
+move the yellow title without drawing a bar.
+
+At `d9ee665fca`, Hosanna matched the visible focus destination at all
+15 checkpoints on a Roku Ultra 4850X running OS 16.0.4. In the original
+HD scenes, the largest focused width error was 3 px in Hosanna and
+8 px in brs-engine 2.7.4. No title was cut off. The [scorecard](./roku-sample-scorecard.md#labellist-rerun)
+keeps the stricter pixel check separate.
+
+Stroke weight still differs. For example, in the default list the next
+regular title had 17% more measured ink than Roku in Hosanna and 7% more
+in brs-engine. For the enlarged focused title the excess was 8% and 38%
+respectively. The [baseline estimate](./contribute-scenegraph.md#measure-labellist-text)
+differed by at most 1 px on focused rows in Hosanna and 10 px in brs-engine.
+
+The original samples do not log selection callbacks. A separate HD and FHD
+control observed focus, loss of focus and selection. Both BrightScript
+previews matched the Ultra’s 25 notifications at each resolution, including
+a second announcement of the focused item after the screen appeared.
+The JavaScript control had no `roSGScreen.show()` step. Its other 24
+notifications matched, and its list pixels matched Hosanna’s BrightScript
+output in all 30 captures. The FHD enlarged title still sat about 2 px
+below the Ultra’s baseline.
+
+A [separate startup check](./contribute-scenegraph.md#measure-labellist-text)
+at `d942e70671` matched the Ultra's list notifications after `show()`
+returned. In three transfers on the Ultra, the old list reported its
+item just before the new list did. Focus stayed on the new list.
+With no transfer the first event arrived after startup. brs-engine
+delivered the first item before `show()` returned in both cases.
+Hosanna still runs scene initialization earlier than Roku.
+
+### List and grid motion
 
 The following [Edge replays](./contribute-scenegraph.md#check-a-moving-list-or-grid)
 count ordered event groups, including any repeated callbacks within a step.
@@ -1080,7 +1114,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | KeyboardDialog | Partial | Opening, input and dismissal. No arbitrary button layouts. |
 | Label | Tested | System and packaged fonts, wrapping, alignment, opacity and grapheme-safe truncation. |
 | LabelBase | Base | Basic text via Label. |
-| LabelList | Tested | Floating focus, fixed wrap, held keys, reversal, selection and focus fonts. |
+| LabelList | Tested | [Regular and focused text, inactive highlights](#labellist-text-and-focus), floating focus, fixed wrap, held keys, reversal and selection. |
 | LayoutGroup | Partial | Initial placement and float array spacing. No general live reflow. |
 | ListPanel | Partial | Initial detail requests, fixed list focus and return from a grid. Highlight artwork differs. |
 | MarkupGrid | Partial | Custom items, row and column sizes, jumps, animated keys, early OK and [recycling after page edits](#returning-to-a-replaced-page). |

@@ -137,13 +137,13 @@ function sceneCheck(
   children,
   script,
   verify,
-  { initialFocus = '', controlClock = false, files = {}, resources } = {}
+  { initialFocus = '', controlClock = false, files = {}, resources, main = source } = {}
 ) {
   return check(
     name + '.zip',
     zipSync({
       ...files,
-      'source/main.brs': strToU8(source),
+      'source/main.brs': strToU8(main),
       'components/ScopeScene.xml': strToU8(`<component name="ScopeScene" extends="Scene" initialFocus="${initialFocus}">
       <script type="text/brightscript"><![CDATA[${script}]]></script>
       <children>${children}</children>
