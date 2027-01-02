@@ -5,6 +5,8 @@ import { sgField } from '@hs-src/hosanna-bridge-lib/decorators';
 export class WebSGContentNode extends WebSGNode implements ISGNContentNode {
   @sgField uri?: string;
   @sgField title?: string;
+  @sgField hdPosterUrl?: string;
+  @sgField hdGridPosterUrl?: string;
 
   override get _subType(): string {
     return 'ContentNode';

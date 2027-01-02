@@ -207,6 +207,52 @@ export async function checkGrids(sceneCheck) {
     { controlClock: true }
   );
 
+  // A default row stretches the complete image. A custom element keeps
+  // its explicit crop or letterbox, even when it uses the same asset.
+  const portrait = await sharp({
+    create: { width: 100, height: 200, channels: 3, background: '#00ff00' },
+  })
+    .composite([{ input: { create: { width: 100, height: 30, channels: 3, background: '#ff0000' } }, top: 0, left: 0 }])
+    .png()
+    .toBuffer();
+  await sceneCheck(
+    'row-poster-sizing',
+    `<RowList id="standard" translation="[100,100]" itemSize="[200,200]" rowItemSize="[[200,200]]"/>
+     <RowList id="custom" translation="[320,100]" itemSize="[440,200]" rowItemSize="[[440,200]]" itemComponentName="Photos"/>
+     <PosterGrid id="grid" translation="[780,100]" basePosterSize="[200,200]" numColumns="1" numRows="1"/>`,
+    `sub init()
+      m.top.backgroundUri = ""
+      m.top.backgroundColor = "0x000000ff"
+      data = CreateObject("roSGNode","ContentNode")
+      row = data.createChild("ContentNode")
+      row.createChild("ContentNode").hdPosterUrl = "pkg:/portrait.png"
+      m.top.findNode("standard").content = data
+      m.top.findNode("custom").content = data
+      m.top.findNode("grid").content = row
+    end sub`,
+    async page => {
+      await page.locator('[style*="background-image"]').nth(3).waitFor();
+      const line = await sharp(await page.screenshot({ clip: { x: 0, y: 112, width: 1000, height: 1 } }))
+        .removeAlpha()
+        .raw()
+        .toBuffer();
+      const colors = [105, 420, 545, 640, 785].map(x => line.readUIntBE(x * 3, 3));
+      assert.deepEqual(colors, [0xff0000, 0x00ff00, 0, 0xff0000, 0xff0000]);
+    },
+    {
+      files: {
+        'portrait.png': portrait,
+        'components/Photos.xml': strToU8(`<component name="Photos" extends="Group">
+          <interface><field id="itemContent" type="node"/></interface>
+          <children>
+            <Poster width="200" height="200" loadDisplayMode="scaleToZoom" uri="pkg:/portrait.png"/>
+            <Poster width="200" height="200" translation="[220,0]" loadDisplayMode="scaleToFit" uri="pkg:/portrait.png"/>
+          </children>
+        </component>`),
+      },
+    }
+  );
+
   await sceneCheck(
     'poster-outline',
     `<PosterGrid id="posters" translation="[130,160]" basePosterSize="[512,288]"

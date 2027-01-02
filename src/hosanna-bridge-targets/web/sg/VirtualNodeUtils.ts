@@ -47,7 +47,7 @@ const definitions = [
   ['MarkupGrid', 'ArrayGrid', 'WebSGCollection'],
   ['MarkupList', 'ArrayGrid', 'WebSGCollection'],
   ['PosterGrid', 'ArrayGrid', 'WebSGCollection'],
-  ['RowList', 'ArrayGrid', 'WebSGCollection'],
+  ['RowList', 'ArrayGrid', 'WebSGRowList'],
   ['LabelList', 'ArrayGrid', 'WebSGLabelList'],
   ['TimeGrid', 'ArrayGrid', 'WebSGTimeGrid'],
   ['ItemScrollerBase', 'Group'],
