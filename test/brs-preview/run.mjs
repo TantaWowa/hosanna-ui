@@ -23,6 +23,7 @@ import { checkLibraries } from './libraries.mjs';
 import { checkGrids } from './grids.mjs';
 import { checkBreakpoints } from './breakpoints.mjs';
 import { checkStaged } from './staged.mjs';
+import { checkSplash } from './splash.mjs';
 import { checkSourceMaps } from './source-maps.mjs';
 
 const source = `sub Main()
@@ -94,12 +95,12 @@ const browser = await chromium.launch({
   channel: 'msedge',
   env: { ...process.env, HOME: userInfo().homedir },
 });
-async function check(file, contents, verify, controlClock = false, resources, debug = false) {
+async function check(file, contents, verify, controlClock = false, resources, debug = false, timing = 'fast') {
   const path = join(dir, file);
   writeFileSync(path, contents);
   const responses = join(dir, 'offline.zip');
   if (resources) writeFileSync(responses, zipSync(resources));
-  const start = port => servePreview(path, port, resources ? responses : undefined, debug);
+  const start = port => servePreview(path, port, resources ? responses : undefined, debug, timing);
   let server = await start(0);
   async function rebuild(bytes) {
     const { port } = server.address();
@@ -159,6 +160,7 @@ function sceneCheck(
 }
 
 try {
+  await checkSplash(check);
   await checkStaged(browser, dir);
   await checkBreakpoints(check);
   await checkSourceMaps(check);

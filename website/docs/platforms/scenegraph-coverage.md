@@ -78,6 +78,35 @@ The [comparison workflow](./contribute-scenegraph.md#verify-the-channel-package)
 uses the same build for both targets. Running `hst preview` by itself
 only starts a local server. Standalone scripts run without a channel ZIP.
 
+### Compare startup timing
+
+Use `--timing native` when comparing an animation that starts on launch.
+The terminal prints the active timing mode and channel hash.
+
+```bash
+npx hst preview ./channel.zip --timing native
+```
+
+For a ZIP, staged channel or built project, the simulator waits until
+`splash_min_time` milliseconds after page navigation before entering
+`RunUserInterface` or `Main`. Loading assets counts toward that minimum.
+An omitted value or zero adds no wait. A Roku may still spend longer
+starting the channel. For example, on an Ultra running OS 16.0.4,
+three controls with the field omitted, zero and 500 ms took 744–760 ms
+to reach the first print. The 1,000 and 2,000 ms controls took 1,049
+and 2,052 ms.
+
+The emulated 1080p display prefers packaged `splash_screen_fhd` artwork
+and falls back to `splash_screen_hd`, even for an HD scene. Smaller
+images are centered over `splash_color`. Without a local image, the
+preview stays black. It does not reproduce the player's wallpaper or
+launch transition.
+
+Leave off the flag or use `--timing fast` to skip the splash during
+development. Standalone `.brs` and `.js` files always start immediately.
+The timing setting stays separate from URL arguments and works with
+`--debug`.
+
 ### Launch and send input
 
 Open the printed loopback URL in Edge. Use the arrows to move, Enter for

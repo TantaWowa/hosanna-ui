@@ -107,7 +107,15 @@ loopback responses identify it with `X-HST-Channel-SHA256`. The browser's
 `/assets.zip` contains runtime resources only. HST never serves the full
 channel archive. To check a supplied ZIP, use `shasum -a 256 ./channel.zip`.
 
-Inside Tools, `previewFiles(input, resources, debug, launch)` returns the
+The default `--timing fast` starts the script as soon as its assets are
+ready. To compare a packaged channel with a device, run
+`"$HST" preview ./channel.zip --timing native`. The CLI prints the active
+timing mode. Native timing counts page load and asset decoding toward the
+manifest's `splash_min_time` in milliseconds. Missing and zero values add
+no wait. Standalone BRS and JavaScript files always use fast timing.
+You can still add `--debug` or pass launch arguments in the URL.
+
+Inside Tools, `previewFiles(input, resources, debug, launch, timing)` returns the
 server routes, an encoded `search` string and a channel snapshot for project,
 staged and ZIP inputs. The snapshot retains the manifest, package and asset
 paths, source URLs, local maps and build diagnostics. The Roku launcher in
