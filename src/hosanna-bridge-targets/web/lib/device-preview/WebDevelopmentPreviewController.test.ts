@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WebDeviceSimulationBridge } from './WebDeviceSimulationBridge';
 import { setCurrentWebLaunchSearch } from '../web-launch-state';
 
 const mocks = vi.hoisted(() => ({
@@ -108,6 +109,7 @@ describe('WebDevelopmentPreviewController', () => {
       document.getElementById('mainScene') as HTMLDivElement,
       vi.fn(),
       navigation,
+      new WebDeviceSimulationBridge(),
     );
     controller.refresh();
   });

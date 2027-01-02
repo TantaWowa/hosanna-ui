@@ -1,7 +1,7 @@
 import { stripVTControlCharacters } from 'node:util';
 import { util, type Position, type Range } from 'brighterscript';
 import { SourceMapConsumer } from 'source-map';
-import type { Script } from './compiler';
+import type { Script } from './input';
 
 export interface ScriptScope {
   range: Range;
@@ -16,7 +16,7 @@ function frame(source: string, lines: string[], position: Position, scopes: Scri
   const { line, character } = position;
   // BrighterScript records outer functions first. A nested anonymous
   // function must not acquire the enclosing function's name.
-  const scope = scopes.findLast(fn => fn.range && util.rangeContains(fn.range, position));
+  const scope = [...scopes].reverse().find(fn => fn.range && util.rangeContains(fn.range, position));
   const location = plain(source) + ':' + (line + 1) + ':' + (character + 1);
   const header = '  at ' + (scope?.name ? plain(scope.name) + ' (' + location + ')' : location);
   const excerpt = lines[line];
@@ -50,7 +50,7 @@ export async function runtimeDiagnostic(
 ) {
   const generated: { line: number; column: number }[] = [];
   for (const line of stack.split('\n')) {
-    const match = /^ +at (?:[^()]* \()?(http:\/\/127\.0\.0\.1:\d+\/app\.js):([1-9]\d{0,8}):([1-9]\d{0,8})\)?$/.exec(
+    const match = /^ +at (?:[^()]* \()?(https?:\/\/[^()\s?#]+\/app\.js):([1-9]\d{0,8}):([1-9]\d{0,8})\)?$/.exec(
       line
     );
     if (match?.[1] === bundle) generated.push({ line: Number(match[2]), column: Number(match[3]) - 1 });
@@ -62,6 +62,7 @@ export async function runtimeDiagnostic(
         const files = new Map<string, string[]>();
         for (const pos of generated) {
           const { source, line, column } = consumer.originalPositionFor(pos);
+          if (!source) continue;
           const functions = scopes.get(source);
           if (!functions || !line || column == null) continue;
           if (!files.has(source)) files.set(source, consumer.sourceContentFor(source, true)?.split(/\r\n?|\n/) ?? []);

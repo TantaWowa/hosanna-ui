@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import os from 'os';
 import path from 'path';
 import { WebSocketServer as WsWebSocketServer } from 'ws';
+import { createSimulator, simulatorProject } from './preview/simulator.js';
 import { resolveBuildConfig } from './support-tools/build-config-resolver.js';
 
 export { hosannaAppArtworkPlugin, renderHosannaLoadingScreenFunction } from './vite-app-artwork.js';
@@ -61,8 +62,9 @@ type VitePlugin = {
   name: string;
   apply?: 'serve' | 'build';
   config?(config: ViteUserConfigInput, env: { command: 'serve' | 'build'; mode: string }): ViteUserConfigResult | null;
-  configResolved?(config: { root: string }): void;
+  configResolved?(config: { root: string; server?: { host?: string | boolean; https?: unknown } }): void;
   configureServer?(server: ViteServer): void;
+  transformIndexHtml?(html: string): string;
   configurePreviewServer?(server: ViteServer): void;
   handleHotUpdate?(ctx: ViteHotUpdateContext): void;
   buildStart?(this: {
@@ -164,6 +166,9 @@ export function hosannaBuildConfigPlugin(options: HosannaBuildConfigPluginOption
   const configuredPlatform = options.platform ?? 'web';
   let projectRoot = process.cwd();
   let runtimeConfig: Record<string, unknown> | undefined;
+  let simulator: ReturnType<typeof createSimulator> | undefined;
+  let simulatorMode: string | undefined;
+  let local = false;
   let stagedAssets: string | undefined;
   const packageUrls = new Map<string, string>();
 
@@ -172,6 +177,7 @@ export function hosannaBuildConfigPlugin(options: HosannaBuildConfigPluginOption
     config(config, viteEnv) {
       const root = path.resolve(config.root ?? process.cwd());
       runtimeConfig = undefined;
+      simulatorMode = viteEnv.command === 'serve' ? viteEnv.mode : undefined;
       if (viteEnv.command === 'serve') {
         if (config.server?.watch === null) return null;
         // The compatibility link can point at a development monorepo whose rigs
@@ -181,7 +187,7 @@ export function hosannaBuildConfigPlugin(options: HosannaBuildConfigPluginOption
         return {
           server: {
             watch: {
-              ignored: [file => excludedRoots.some(directory => {
+              ignored: [file => path.relative(root, file).startsWith('.hst-preview-') || excludedRoots.some(directory => {
                 const relative = path.relative(directory, path.resolve(file));
                 return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
               })],
@@ -221,6 +227,8 @@ export function hosannaBuildConfigPlugin(options: HosannaBuildConfigPluginOption
     },
     configResolved(config) {
       projectRoot = config.root;
+      const host = config.server?.host;
+      local = !config.server?.https && (!host || host === 'localhost' || host === '127.0.0.1' || host === '::1');
     },
     async buildStart() {
       packageUrls.clear();
@@ -257,7 +265,19 @@ export function hosannaBuildConfigPlugin(options: HosannaBuildConfigPluginOption
         if (url) return `export default ${JSON.stringify(url)};`;
       },
     },
+    transformIndexHtml(html) {
+      return simulator?.html(html) ?? html;
+    },
+    buildEnd() {
+      simulator?.close();
+      simulator = undefined;
+    },
     configureServer(server) {
+      const project = local && simulatorMode && simulatorProject(projectRoot, simulatorMode);
+      if (project) {
+        simulator = createSimulator(projectRoot, project);
+        server.middlewares.use(simulator.handle);
+      }
       attachCompiledAppConfigPackageMiddleware(server, projectRoot);
       server.middlewares.use(BUILD_CONFIG_ASSET_PATH, (req, res) => {
         try {

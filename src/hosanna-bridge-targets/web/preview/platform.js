@@ -63,8 +63,8 @@ function dateTime(clock = new WebRoDateTime()) {
   });
 }
 
-export async function platform(canvas, { components, libraries, debug, timing }, signal) {
-  const zip = unzipSync(new Uint8Array(await (await fetch('/assets.zip', { signal })).arrayBuffer()));
+export async function platform(canvas, { components, libraries, debug, timing }, signal, mountSimulator) {
+  const zip = unzipSync(new Uint8Array(await (await fetch('./assets.zip', { signal })).arrayBuffer()));
   const { paths, resolve, bytes, filesystem } = packageAssets(zip);
   function text(uri) {
     const data = bytes(uri);
@@ -131,6 +131,8 @@ export async function platform(canvas, { components, libraries, debug, timing },
         graph ??= sceneGraph(canvas, components, environment, {
           debug,
           libraries,
+          mountSimulator,
+          signal,
           resolution,
           onClose() {
             events?.disconnect();

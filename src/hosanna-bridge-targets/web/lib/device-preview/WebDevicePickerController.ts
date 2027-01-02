@@ -3,6 +3,7 @@ import {
   getDevicePresetDefaultOrientation,
   type DevicePreset,
 } from '@hs-src/hosanna-ui/lib/device-presets';
+import { mountExecutionPicker } from './WebExecutionPicker';
 import { getCurrentWebLaunchParams } from '../web-launch-state';
 import {
   getPresetMetrics,
@@ -75,6 +76,7 @@ export class WebDevicePickerController {
   private readonly searchInput: HTMLInputElement;
   private readonly results: HTMLDivElement;
   private readonly closeButton: HTMLButtonElement;
+  private readonly removeExecutionPicker?: () => void;
   private readonly capabilitySettingsController?: WebDeviceCapabilitySettingsController;
   private chromePresentation: WebDevicePickerPresentation = { visible: false };
   private disposed = false;
@@ -205,6 +207,7 @@ export class WebDevicePickerController {
     this.dialog.appendChild(this.results);
 
     document.documentElement.appendChild(this.root);
+    this.removeExecutionPicker = mountExecutionPicker(this.rail, () => this.positionNextToPreview());
     window.addEventListener('keydown', this.globalKeydownHandler, true);
     sceneDiv.addEventListener('pointerdown', this.scenePointerDownHandler, true);
   }
@@ -241,6 +244,7 @@ export class WebDevicePickerController {
     if (this.dialog.open) {
       this.closeDialog(false);
     }
+    this.removeExecutionPicker?.();
     this.capabilitySettingsController?.dispose();
     this.root.remove();
   }
@@ -422,7 +426,8 @@ export class WebDevicePickerController {
     const presentation = this.chromePresentation;
     const layout = presentation.visible ? presentation.layout : undefined;
     if (!layout) {
-      this.setRootPosition(Math.max(gap, viewportWidth - railWidth - 12), 12);
+      const anchor = this.removeExecutionPicker ? (viewportWidth - railWidth) / 2 : viewportWidth - railWidth - 12;
+      this.setRootPosition(Math.max(gap, anchor), 12);
       return;
     }
     const outer: Rectangle = {
@@ -559,7 +564,12 @@ function createStyles(): HTMLStyleElement {
       color: #f8fafc;
       font: 600 13px/1.25 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
+    #${HOSANNA_DEVICE_PREVIEW_CONTROLS_ID}:has(.hosanna-execution) {
+      width: max-content;
+      max-width: calc(100vw - 16px);
+    }
     #${HOSANNA_DEVICE_PREVIEW_CONTROLS_ID} .hosanna-device-preview-rail {
+      box-sizing: border-box;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -607,6 +617,68 @@ function createStyles(): HTMLStyleElement {
     #${HOSANNA_DEVICE_PREVIEW_CONTROLS_ID} button:disabled {
       cursor: not-allowed;
       opacity: .42;
+    }
+    #${HOSANNA_DEVICE_PREVIEW_CONTROLS_ID} .hosanna-execution,
+    #${HOSANNA_DEVICE_PREVIEW_CONTROLS_ID} .hosanna-execution [role=radiogroup] {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    #${HOSANNA_DEVICE_PREVIEW_CONTROLS_ID} .hosanna-execution {
+      padding-right: 8px;
+      border-right: 1px solid #ffffff38;
+    }
+    #${HOSANNA_DEVICE_PREVIEW_CONTROLS_ID} .hosanna-execution label {
+      position: relative;
+      display: grid;
+      gap: 2px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    #${HOSANNA_DEVICE_PREVIEW_CONTROLS_ID} .hosanna-execution input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: inherit;
+    }
+    #${HOSANNA_DEVICE_PREVIEW_CONTROLS_ID} .hosanna-execution label:hover,
+    #${HOSANNA_DEVICE_PREVIEW_CONTROLS_ID} .hosanna-execution label:has(:checked) {
+      background: #33475e;
+    }
+    #${HOSANNA_DEVICE_PREVIEW_CONTROLS_ID} .hosanna-execution label:has(:focus-visible) {
+      outline: 2px solid #87caff;
+      outline-offset: -2px;
+    }
+    #${HOSANNA_DEVICE_PREVIEW_CONTROLS_ID} .hosanna-execution label span {
+      font-size: 11px;
+      color: #bdcce2;
+    }
+    #${HOSANNA_DEVICE_PREVIEW_CONTROLS_ID} .hosanna-execution [role=status] {
+      color: #91efcf;
+    }
+    #${HOSANNA_DEVICE_PREVIEW_CONTROLS_ID} .hosanna-execution > button {
+      background: #204a74;
+      min-width: 70px;
+    }
+    #${HOSANNA_DEVICE_PREVIEW_CONTROLS_ID} .hosanna-execution-error {
+      position: fixed;
+      top: calc(100% + 10px);
+      left: 0;
+      max-width: min(480px, 90vw);
+      box-sizing: border-box;
+      padding: 16px;
+      color: #fee2e2;
+      background: #311920;
+      border: 1px solid #e88b96;
+      border-radius: 10px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
     }
     #${HOSANNA_DEVICE_PREVIEW_CONTROLS_ID} .hosanna-device-preview-device-button {
       max-width: 240px;

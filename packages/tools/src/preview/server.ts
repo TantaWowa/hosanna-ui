@@ -12,7 +12,7 @@ import { compileComponents } from './components';
 import { compileLibraries } from './libraries';
 import { PreviewCompiler } from './compiler';
 import { PreviewSourceMap } from './source-map';
-import { reportError } from './diagnostics-server';
+import { respondToPreview } from './http';
 import { PreviewInputError, readStagedChannel, resolvePreviewInput } from './input';
 
 function errorPanel(id: string) {
@@ -85,7 +85,8 @@ export async function previewFiles(
   resources?: string,
   debug = false,
   launch: Record<string, string> = {},
-  timing: PreviewTiming = 'fast'
+  timing: PreviewTiming = 'fast',
+  simulator = false
 ) {
   const query = new URLSearchParams(launch).toString();
   // Keep spaces unambiguous in both the ECP launch and browser URL.
@@ -164,8 +165,9 @@ export async function previewFiles(
    ${channelCode ? 'import {registerSpace} from "@hs-src/hosanna-bridge-targets/web/preview/scopes.js";' : ''}
    import {installDiagnostics} from "@hs-src/hosanna-bridge-targets/web/preview/diagnostics.js";
    ${channelCode ? '' : compiler.code}
+   ${simulator ? 'import {mountSimulator} from "@hs-src/hosanna-bridge-targets/web/lib/device-preview/WebDevelopmentPreviewController";' : ''}
    const report = installDiagnostics();
-   start(${channelCode ? '_channel(inspectionView(),prepareCall,watch,registerSpace)' : app}).catch(report);`;
+   start(${channelCode ? '_channel(inspectionView(),prepareCall,watch,registerSpace)' : app}${simulator ? ',mountSimulator' : ''}).catch(report);`;
   const inlineMap = channelCode ? undefined : sourceMap;
   const bundle = await build({
     absWorkingDir: src ?? process.cwd(),
@@ -200,9 +202,9 @@ export async function previewFiles(
       '</script>'
     : '';
   const html = `<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><title>Hosanna UI Roku preview</title>
-${css ? '<link rel="stylesheet" href="/app.css">' : ''}
+${css ? `<link rel="stylesheet" href="${simulator ? '.' : ''}/app.css">` : ''}
 <style>body{margin:0;background:black;color:white}canvas{display:block;width:min(100vw,177.7778vh);margin:auto}body>output{position:absolute;left:1em;top:1em;font:20px monospace;white-space:pre-wrap}</style>
-<canvas width="1280" height="720"></canvas>${js ? '<output></output>' : errorPanel(previewId)}${frames}<script type="module" src="/app.js"></script>`;
+<canvas width="1280" height="720"></canvas>${js ? '<output></output>' : errorPanel(previewId)}${frames}<script type="module" src="${simulator ? '.' : ''}/app.js"></script>`;
   const routes = new Map<string, [string, string | Uint8Array]>([
     ...(js ? [] : ['Regular', 'Bold']).map((weight): [string, [string, Uint8Array]] => {
       const path = '/assets/fonts/NotoSans_Condensed-' + weight + '.ttf';
@@ -262,24 +264,7 @@ export async function listenPreview(preview: Awaited<ReturnType<typeof previewFi
       res.writeHead(404).end();
       return;
     }
-    if (req.url === '/diagnostics' && preview.previewId && req.headers['x-preview'] === preview.previewId) {
-      const map = preview.routes.get('/app.js.map')?.[1];
-      return reportError(req, res, typeof map === 'string' ? map : undefined, preview.scopes);
-    }
-    const route = preview.routes.get(req.url.split('?')[0]);
-    if (!route) {
-      res.writeHead(404).end();
-      return;
-    }
-    if (preview.channel) res.setHeader('X-HST-Channel-SHA256', preview.channel.sha256);
-    res.writeHead(200, {
-      'Content-Type': route[0],
-      'Cache-Control': 'no-store',
-      'Cross-Origin-Resource-Policy': 'same-origin',
-      'Content-Security-Policy':
-        "default-src 'self'; img-src 'self' blob: data:; media-src blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
-    });
-    res.end(route[1]);
+    return respondToPreview(req, res, preview);
   });
   server.listen(port, '127.0.0.1');
   await once(server, 'listening');

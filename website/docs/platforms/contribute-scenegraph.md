@@ -69,12 +69,35 @@ repository. Keep the SDK and compiler versions selected by the starter.
 HST="$PWD/node_modules/.bin/hst"
 app="$(mktemp -d)/media"
 "$HST" template:create "$app" --template app --no-git
+npm --prefix "$app" run dev
+```
+
+Open the URL with `?case=Preview&device=rokufhd&deviceChrome=off` in
+Edge at 1920 × 1080. Run the journey below in **JavaScript**, choose
+**BrightScript** and **Restart**, then repeat after switching back.
+Use [the simulator controls](./scenegraph-coverage.md#compare-javascript-and-generated-hosanna-brightscript)
+to cancel a pending build and check that focus stays put. A successful
+restart should return to the featured journey with the query intact.
+Toggle the device frame and check it survives a restart. Turn it off
+before measuring focus.
+
+In Edge Sources, break on the `getViews` return statements in
+`AppShell.ts` and `HomeScreen.ts`. Check the actual pauses in both
+modes and match embedded source text against the working files.
+The toolbar requests a build from the HST server with no path or command.
+HST stages the channel in an isolated directory. The browser loads one
+build's script, map and assets under the same prefix. The host cancels
+work on disconnect or shutdown and discards the staging directory.
+The focused tests are in `packages/tools/src/preview/simulator.test.ts`
+and `src/hosanna-bridge-targets/web/lib/device-preview/WebExecutionPicker.test.ts`.
+
+For a separately staged channel, run these commands from the checkout.
+
+```bash
 npm --prefix "$app" run build:roku
 "$HST" preview "$app" --debug
 ```
 
-Open the URL with `?case=Preview` in Edge. In a second terminal run
-`npm run dev` from the new app for [JavaScript mode](./scenegraph-coverage.md#compare-javascript-and-generated-hosanna-brightscript).
 For a hardware run, use the [same channel snapshot](#verify-the-channel-package)
 and `{ case: 'Preview' }` on both targets. Match the full HD viewport.
 Use only the arrow keys below, waiting for focus to settle at each step.

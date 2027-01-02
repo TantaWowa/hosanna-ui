@@ -45,8 +45,14 @@ function gameLoop(screen, program) {
   };
 }
 
-export async function start(app) {
+export async function start(app, mountSimulator) {
   const args = Object.fromEntries(new URLSearchParams(location.search));
+  // Vite uses these two host settings to request a build configuration.
+  // HST has already resolved and packaged it for the generated channel.
+  if (mountSimulator) {
+    delete args.env;
+    delete args.profile;
+  }
   const canvas = document.querySelector('canvas');
 
   // The channel owns local device subscriptions, including scripts without
@@ -55,7 +61,7 @@ export async function start(app) {
   const cancel = () => launch.abort();
   window.addEventListener('pagehide', cancel);
   try {
-    const R = await platform(canvas, app, launch.signal);
+    const R = await platform(canvas, app, launch.signal, mountSimulator);
     if (!launch.signal.aborted) await run(app, R, args, launch.signal);
   } catch (error) {
     if (!launch.signal.aborted) throw error;

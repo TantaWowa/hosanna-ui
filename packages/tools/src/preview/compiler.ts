@@ -15,16 +15,12 @@ import { globalCallableMap } from 'brighterscript/dist/globalCallables';
 import { getBsConst } from 'brighterscript/dist/preprocessor/Manifest';
 import { Preprocessor } from 'brighterscript/dist/preprocessor/Preprocessor';
 import { PreprocessorParser } from 'brighterscript/dist/preprocessor/PreprocessorParser';
+import type { Script } from './input';
 import { PreviewCompileError, type ScriptScope } from './diagnostics';
 import type { PreviewSourceMap } from './source-map';
 import { watchExpression } from './watch';
 
-export interface Script {
-  path: string;
-  source: string;
-  url?: string;
-  original?: string;
-}
+export type { Script } from './input';
 
 // The lexer consumes the member dot in 42.toStr() as a trailing decimal point.
 // Split adjacent tokens only. Strings, comments and the original offsets stay intact.

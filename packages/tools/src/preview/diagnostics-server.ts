@@ -5,7 +5,8 @@ export async function reportError(
   request: IncomingMessage,
   response: ServerResponse,
   map: string | undefined,
-  scopes: Map<string, ScriptScope[]>
+  scopes: Map<string, ScriptScope[]>,
+  prefix = ''
 ) {
   const origin = 'http://' + request.headers.host;
   if (
@@ -32,7 +33,7 @@ export async function reportError(
       response.writeHead(400).end();
       return;
     }
-    const text = await runtimeDiagnostic(message, stack, origin + '/app.js', map, scopes);
+    const text = await runtimeDiagnostic(message, stack, origin + prefix + '/app.js', map, scopes);
     console.error(text);
     response.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }).end(text);
   } catch {
