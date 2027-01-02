@@ -2,11 +2,17 @@ import { WebSGNode } from './WebSGNode';
 import { I2DRectangle } from '@hs-src/hosanna-bridge-core/brs-api';
 import { ISGNGroup, ISGNNode, ISGROSGNode } from '../../common/sg-api';
 import { sgField } from '@hs-src/hosanna-bridge-lib/decorators';
-import { getWebDpiScaleFromGlobalAa } from '../lib/web-design-resolution';
+import {
+  getWebDesignWidthFromGlobalAa,
+  getWebDpiScaleFromGlobalAa,
+  getWebRendererDesignMetricsFromGlobalAa,
+} from '../lib/web-design-resolution';
 // App fields may be named "alias". Keep native identity out of their namespace.
 const nativeAlias = Symbol('nativeAlias');
 const childOpacity = Symbol('childOpacity');
 export const updateOpacity = Symbol('updateOpacity');
+const watchesOrigin = Symbol('watchesOrigin');
+const gridClip = Symbol('gridClip');
 const GROUP_DIRTY_NONE = 0;
 const GROUP_DIRTY_POSITION = 1 << 0;
 const GROUP_DIRTY_TRANSFORM = 1 << 1;
@@ -23,6 +29,56 @@ const GROUP_DIRTY_ALL =
   GROUP_DIRTY_OPACITY |
   GROUP_DIRTY_SIZE |
   GROUP_DIRTY_VISIBILITY;
+
+export function isHdSurface(): boolean {
+  // A preset can advertise 720p while the app still draws on an FHD stage.
+  if (getWebDesignWidthFromGlobalAa() !== 1280 || getWebDpiScaleFromGlobalAa() !== 1) return false;
+  const metrics = getWebRendererDesignMetricsFromGlobalAa();
+  return metrics.width === 1280 && metrics.height === 720;
+}
+
+function gridOffset(n: number): number {
+  return (n * 1.5 - Math.trunc(n * 1.5)) / 1.5;
+}
+
+// On the 1080p Ultra, HD positions and sizes are truncated separately at
+// display resolution. Apply the correction in local units to paint alone.
+export function hdClip(node: WebSGGroup, left: number, top: number, width: number, height: number, pad = 0): string {
+  let x = left;
+  let y = top;
+  let sx = 1;
+  let sy = 1;
+  for (
+    let view: ISGNNode | undefined = node;
+    view instanceof WebSGGroup && view._subType !== 'Scene';
+    view = view.getParent()
+  ) {
+    const [ax, ay] = view.scale;
+    if (view.rotation !== 0 || ax <= 0 || ay <= 0) {
+      // Keep the ordinary CSS transform for rotated or mirrored shapes.
+      sx = 0;
+      break;
+    }
+    if (ax !== 1 || ay !== 1) {
+      const [cx, cy] = view.scaleRotateCenter;
+      x = cx + (x - cx) * ax;
+      y = cy + (y - cy) * ay;
+      sx *= ax;
+      sy *= ay;
+    }
+    const [dx, dy] = view.translation;
+    x += dx;
+    y += dy;
+  }
+  // One local pixel of padding covers one display pixel at this scale.
+  if (sx >= 2 / 3 && sy >= 2 / 3) {
+    left -= gridOffset(x) / sx;
+    top -= gridOffset(y) / sy;
+    width -= gridOffset(width * sx) / sx;
+    height -= gridOffset(height * sy) / sy;
+  }
+  return `xywh(${pad + left}px ${pad + top}px ${width}px ${height}px)`;
+}
 
 export class WebSGGroup extends WebSGNode implements ISGNGroup {
   @sgField childRenderOrder = 'renderLast';
@@ -49,6 +105,8 @@ export class WebSGGroup extends WebSGNode implements ISGNGroup {
   private visualCommitVersion = 0;
 
   private [childOpacity] = 1;
+  private [watchesOrigin]?: boolean;
+  private [gridClip]?: boolean;
   private readonly [nativeAlias]?: 'RenderableNode';
 
   constructor(alias?: 'RenderableNode') {
@@ -80,6 +138,10 @@ export class WebSGGroup extends WebSGNode implements ISGNGroup {
     const old = this.parent;
     const previous = old instanceof WebSGGroup ? old[childOpacity] : 1;
     super.setParent(parent, index);
+    if (this[watchesOrigin] && old !== parent) {
+      if (parent instanceof WebSGGroup) parent.watchOrigin();
+      this.refreshOrigin();
+    }
     // The first child can turn a translucent leaf into two independent draws.
     // Opaque branches need no traversal or extra DOM on attach or detach.
     if (previous !== 1 && !old.children.length) old[updateOpacity]();
@@ -132,6 +194,21 @@ export class WebSGGroup extends WebSGNode implements ISGNGroup {
     }
   }
 
+  // An HD solid fill depends on the sum of translations above it. Mark
+  // only paths to those draws, leaving ordinary Group motion on its fast path.
+  protected watchOrigin(): void {
+    if (this[watchesOrigin]) return;
+    this[watchesOrigin] = true;
+    if (this.parent instanceof WebSGGroup) this.parent.watchOrigin();
+  }
+
+  protected refreshOrigin(): void {
+    if (this[gridClip]) this.applyClippingRect();
+    for (const child of this.children) {
+      if (child instanceof WebSGGroup && child[watchesOrigin]) child.refreshOrigin();
+    }
+  }
+
   protected getDpiScale(): number {
     return getWebDpiScaleFromGlobalAa();
   }
@@ -151,6 +228,12 @@ export class WebSGGroup extends WebSGNode implements ISGNGroup {
    * render() for operational side effects in addition to visual styling.
    */
   protected override prepareRenderAfterFieldChange(fieldName?: string): void {
+    if (
+      this[watchesOrigin] && (this.children.length || this[gridClip]) &&
+      (fieldName === 'translation' || fieldName === 'rotation' || fieldName === 'scale' || fieldName === 'scaleRotateCenter')
+    ) {
+      this.refreshOrigin();
+    }
     if (this.constructor === WebSGGroup) {
       this.pendingVisualDomains |= this.dirtyDomainsForField(fieldName);
     }
@@ -312,6 +395,20 @@ export class WebSGGroup extends WebSGNode implements ISGNGroup {
 
   protected applyClippingRect() {
     const [x, y, width, height] = this.clippingRect;
+    if (
+      width > 0 && height > 0 && (this.constructor === WebSGGroup || this._subType === 'Rectangle') &&
+      (this[gridClip] || !this._style.clipPath) && isHdSurface()
+    ) {
+      this.watchOrigin();
+      this[gridClip] = true;
+      this.setStyleValue('clip', 'auto');
+      this.setStyleValue('clipPath', hdClip(this, x, y, width, height));
+      return;
+    }
+    if (this[gridClip]) {
+      this[gridClip] = false;
+      this.setStyleValue('clipPath', '');
+    }
     if (x === 0 && y === 0 && width === 0 && height === 0) {
       this.setStyleValue('clip', 'auto');
     } else {
