@@ -716,10 +716,35 @@ These are separate measurements from the 64-sample scorecard.
 On a Roku Ultra 4850X running OS 16.0.4 with an HD scene on an FHD
 display, `Type(value, 3)` returned `Float` for a scalar float field and
 `roFloat` for its observer payload and for a vector member. Both can hold
-the same whole number. The preview keeps those types alongside JavaScript
-numbers. Integers beyond JavaScript's safe range can still lose precision.
-These results cover SceneGraph value transfers. They do not establish
-binary32 rounding for every BrightScript arithmetic operation.
+the same whole number. The preview keeps these types alongside JavaScript numbers. For an exact
+signed 64-bit integer outside the safe range of a JavaScript number, it
+uses a `bigint`. Converting that value to `Double` can lose precision.
+
+### BrightScript expressions
+
+The same BrightScript rules apply to standalone files, `roScreen` scripts
+and SceneGraph components. For example, `2147483647% + 1` wraps to
+`-2147483648`, while `2147483647& + 1` produces `2147483648`.
+`5& / 2` yields a `LongInteger` of 2. A float divisor in `5& / 2.0`
+yields a `Float` of 2.5. Use `try` and `catch` to check errors such as
+division by zero and comparing a string to a number.
+
+We compared two unchanged offline packages with a Roku Ultra 4850X
+running OS 16.0.4. Both previews used Edge 159, an HD scene and the same
+launch arguments. The Ultra used a 1920 × 1080 display. Counts show
+matching expression records, including reported types and caught errors.
+
+| Package | Hosanna at `2a050a8` | Hosanna at `835943b` | brs-engine 2.7.4 with brs-scenegraph 0.7.4 |
+| --- | ---: | ---: | ---: |
+| BoxedValues | 47/61 | 61/61 | 59/61 |
+| FrameValues | 20/21 | 21/21 | 21/21 |
+
+The reference simulator returned a result for mixed string and number
+equality and division by zero. The Ultra caught both as errors. These
+counts cover expression behavior only. Text rendering and untested
+numeric conversions can still differ. See
+[Check BrightScript expressions](./contribute-scenegraph.md#check-brightscript-expressions)
+for the inputs, expected values and debugger checks.
 
 ### Typed arrays
 

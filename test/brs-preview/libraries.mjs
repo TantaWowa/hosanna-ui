@@ -26,6 +26,8 @@ function library(name, step) {
           throw "base implementation"
         end function
         sub changed()
+          ' A fresh script scope can receive an alias change before init.
+          if m.events = invalid then m.events = 0
           m.events++
         end sub
         function measure(n) as float

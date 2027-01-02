@@ -53,6 +53,8 @@ const expressions = [
   ['exact["One"]', 'roString String updated'],
   ['word[1]', 'caught'],
   ['missing.key', 'caught'],
+  ['missingIncrement()', 'caught'],
+  ['invalidIncrement()', 'caught'],
   ['box(invalid) = invalid', 'Boolean Boolean true'],
   ['invalid = bag', 'Boolean Boolean false'],
   ['aliasValue = bag', 'caught'],
@@ -147,6 +149,8 @@ export async function checkValues(sceneCheck, check) {
     'function identity(x)\n return x\nend function',
     'function asText(x as String) as String\n return x\nend function',
     'function asObject(x as Object)\n return x\nend function',
+    'function missingIncrement()\n m.noSuchCounter++\n return m.noSuchCounter\nend function',
+    'function invalidIncrement()\n m.noSuchCounter = invalid\n m.noSuchCounter++\n return m.noSuchCounter\nend function',
     'function zero()\n m.calls++\n return 0\nend function',
   ];
   const script = [
