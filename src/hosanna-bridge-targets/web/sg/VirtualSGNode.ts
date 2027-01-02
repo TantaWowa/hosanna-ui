@@ -8,6 +8,7 @@ import {
   IObservableWebSGNode,
   VirtualNodeFieldObserverManager,
 } from './VirtualNodeFieldObserverManager';
+import { SGAssociativeField, type FieldTransfer } from './SGAssociativeField';
 import { isSGSubtype, nativeParent, nativeSubtype } from './VirtualNodeUtils';
 
 let uniqueSGId = 0;
@@ -87,6 +88,7 @@ export class VirtualSGNode implements IObservableWebSGNode, ISGNNode {
    * A record of custom fields associated with the node.
    */
   protected customFields: Record<string, any> = {};
+  private associativeFields?: Map<string, SGAssociativeField>;
 
   /**
    * A set of observed fields for the node.
@@ -602,23 +604,31 @@ export class VirtualSGNode implements IObservableWebSGNode, ISGNNode {
   addField(fieldName: string, type: string, alwaysNotify: boolean): boolean {
     // Only add the field if it hasn't been added before
     if (!this.customFields.hasOwnProperty(fieldName)) {
-      this.customFields[fieldName] = type;
-
-      // Define property with getter and setter for observing changes
+      let transfer: SGAssociativeField | undefined;
+      const write = (value: any, mode?: FieldTransfer) => {
+        // JS can supply a sealed record or host object. A move must not
+        // partially empty it or clear a value the copier kept by identity.
+        if (mode === 'move' && Object.keys(value).some(key => !Object.getOwnPropertyDescriptor(value, key)?.configurable))
+          return false;
+        const oldValue = this.customFields[fieldName];
+        // Roku notifies every container assignment, including equal contents.
+        const stored = mode === 'reference' ? value : copyOnReadForSGField(value);
+        if (mode === 'move' && stored === value) return false;
+        this.customFields[fieldName] = stored;
+        transfer?.commit(value, mode);
+        if (alwaysNotify || oldValue !== value || (value && typeof value === 'object' && transfer)) {
+          this.nodeFieldObserverManager.notifyChange(fieldName, this.customFields[fieldName]);
+        }
+        return true;
+      };
+      if (typeof type === 'string' && type.toLowerCase() === 'assocarray') {
+        transfer = new SGAssociativeField(() => this.getField(fieldName), write);
+        (this.associativeFields ??= new Map()).set(fieldName.toLowerCase(), transfer);
+      }
+      this.customFields[fieldName] = transfer ? undefined : type;
       Object.defineProperty(this, fieldName, {
-        get: function () {
-          const val = this.customFields[fieldName];
-          return copyOnReadForSGField(val);
-        },
-        set: function (value) {
-          const oldValue = this.customFields[fieldName];
-          // Roku notifies every container assignment, including equal contents.
-          // Keep copied arrays/records distinct instead of using structural equality.
-          if (alwaysNotify || oldValue !== value) {
-            this.customFields[fieldName] = copyOnReadForSGField(value);
-            this.nodeFieldObserverManager.notifyChange(fieldName, this.customFields[fieldName]);
-          }
-        },
+        get: () => copyOnReadForSGField(this.customFields[fieldName]),
+        set: write,
         enumerable: true,
         configurable: true,
       });
@@ -655,43 +665,24 @@ export class VirtualSGNode implements IObservableWebSGNode, ISGNNode {
     return this.customFields.hasOwnProperty(fieldName);
   }
 
-  /**
-   * Moves (transfers ownership of) data into a field; returns number of bytes moved (approximate for web).
-   */
-  MoveIntoField(field_name: string, data: object): number {
-    this.setField(field_name, data);
-    // Approximate: JSON size in bytes
-    try { return new Blob([JSON.stringify(data)]).size; } catch { return 0; }
+  MoveIntoField(fieldName: string, data: object): number {
+    return this.associativeFields?.get(fieldName.toLowerCase())?.moveInto(data) ?? -1;
   }
 
-  /**
-   * Moves (extracts) data from a field and clears the field.
-   */
-  MoveFromField(field_name: string): object | undefined {
-    const value = this.getField(field_name);
-    this.removeField(field_name);
-    return value;
+  MoveFromField(fieldName: string): object | undefined {
+    return this.associativeFields?.get(fieldName.toLowerCase())?.moveFrom();
   }
 
-  /**
-   * Stores a reference to an object in a field without copying.
-   */
-  SetRef(field_name: string, data: object): void {
-    this.setField(field_name, data);
+  SetRef(fieldName: string, data: object): boolean {
+    return this.associativeFields?.get(fieldName.toLowerCase())?.setRef(data) ?? false;
   }
 
-  /**
-   * Returns true if a reference can be retrieved for the field.
-   */
-  CanGetRef(field_name: string): boolean {
-    return this.hasField(field_name);
+  CanGetRef(fieldName: string): boolean {
+    return this.GetRef(fieldName) !== undefined;
   }
 
-  /**
-   * Gets the referenced object for the field (no copy).
-   */
-  GetRef(field_name: string): object | undefined {
-    return this.getField(field_name);
+  GetRef(fieldName: string): object | undefined {
+    return this.associativeFields?.get(fieldName.toLowerCase())?.reference;
   }
 
   queueFields(queueNode: boolean): boolean {
@@ -700,6 +691,7 @@ export class VirtualSGNode implements IObservableWebSGNode, ISGNNode {
 
   removeField(fieldName: string): boolean {
     if (this.customFields.hasOwnProperty(fieldName)) {
+      this.associativeFields?.delete(fieldName.toLowerCase());
       delete this.customFields[fieldName];
       delete this[fieldName];
     }

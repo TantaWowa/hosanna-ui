@@ -1,5 +1,15 @@
 import { basename, isAbsolute } from 'node:path';
-import { Lexer, Parser, TokenKind, WalkMode, type Token, type FunctionStatement } from 'brighterscript';
+import {
+  Lexer,
+  Parser,
+  TokenKind,
+  WalkMode,
+  isCallExpression,
+  isDottedGetExpression,
+  isVariableExpression,
+  type Token,
+  type FunctionStatement,
+} from 'brighterscript';
 import { getBsConst } from 'brighterscript/dist/preprocessor/Manifest';
 import { Preprocessor } from 'brighterscript/dist/preprocessor/Preprocessor';
 import { PreprocessorParser } from 'brighterscript/dist/preprocessor/PreprocessorParser';
@@ -40,6 +50,7 @@ function tokensFor(tokens: Token[]): Token[] {
 export class PreviewCompiler {
   private scripts = new Map<string, ReturnType<typeof compileFile>>();
   private readonly constants: Map<string, boolean>;
+  private prepared = 0;
 
   constructor(
     manifest = '',
@@ -52,7 +63,21 @@ export class PreviewCompiler {
   }
 
   get code() {
-    return Array.from(this.scripts.values(), s => s.code).join('\n');
+    const scripts = [...this.scripts.values()];
+    if (this.prepared !== scripts.length && this.sceneGraph && scripts.some(s => /moveintofield/i.test(s.input.source))) {
+      // The same caller can be shared by two components with different
+      // implementations. Only the complete channel knows all the possible
+      // helpers. Re-lower just their callers, keeping the original map and
+      // script identities. No second pass or retained ASTs in ordinary apps.
+      const parsed = scripts.map(s => parseScript(s.input, this.constants));
+      const graph = transferCallers(parsed);
+      for (const [index, script] of scripts.entries()) {
+        if (script.names.some(name => graph.movers.has(name)))
+          script.code = compileFile(script.input, index, parsed[index], true, this.sourceMap, graph, script.at).code;
+      }
+    }
+    this.prepared = scripts.length;
+    return scripts.map(s => s.code).join('\n');
   }
   get functions() {
     return Array.from(this.scripts.values()).reduce((n, s) => n + s.names.length, 0);
@@ -65,7 +90,7 @@ export class PreviewCompiler {
       const key = /\.xml$/i.test(file.path) ? file.path + '#' + file.source : file.path;
       let script = this.scripts.get(key);
       if (!script) {
-        script = compileFile(file, this.scripts.size, this.constants, this.sceneGraph, this.sourceMap);
+        script = compileFile(file, this.scripts.size, parseScript(file, this.constants), this.sceneGraph, this.sourceMap);
         this.scripts.set(key, script);
       }
       for (const name of script.names) {
@@ -100,18 +125,10 @@ export function compileWatch(expression: string) {
   if (!expression.trim() || expression.length > 4096 || /[\r\n\0]/.test(expression))
     throw Error('Expected a single Watch expression of up to 4096 characters');
   const script = { path: 'Watch', source: 'result = (' + expression + ')' };
-  return compileFile(script, 0, new Map(), true, undefined, true).code;
+  return compileFile(script, 0, parseScript(script, new Map(), true), true).code;
 }
 
-function compileFile(
-  script: Script,
-  index: number,
-  constants: Map<string, boolean>,
-  sceneGraph: boolean,
-  sourceMap?: PreviewSourceMap,
-  watch = false
-) {
-  const debug = sourceMap?.debug;
+function parseScript(script: Script, constants: Map<string, boolean>, watch = false) {
   const scopes: ScriptScope[] = [];
   const functions = new Map<string, FunctionStatement>();
   const file = script.path;
@@ -154,7 +171,6 @@ function compileFile(
     scopes.push({ range: fn.range, name: fn.functionStatement?.name?.text });
   }
   for (const d of parser.diagnostics) fail(d, d.message);
-  const at = sourceMap?.addScript(script, scopes) ?? ((_node, code: string) => code);
   for (const stmt of watch ? [] : parser.ast.statements) {
     if (stmt.constructor.name === 'CommentStatement' || stmt.constructor.name === 'LibraryStatement') continue;
     if (stmt.constructor.name !== 'FunctionStatement') fail(stmt, 'Unsupported ' + stmt.constructor.name);
@@ -163,6 +179,56 @@ function compileFile(
     if (functions.has(name)) fail(f, 'Duplicate function ' + name);
     functions.set(name, f);
   }
+  return { file, scopes, tokens, parser, fail, functions, watch };
+}
+
+// An alias can be held by a caller of a helper in another imported script.
+// Follow references as well as calls: a function can be stored in a local or
+// an AA and invoked under another name. Never change runtime name resolution.
+function transferCallers(scripts: Iterable<ReturnType<typeof parseScript>>) {
+  const movers = new Set<string>();
+  const indirect = new Set<string>();
+  const callers = new Map<string, { name: string; alias: boolean }[]>();
+  for (const { functions } of scripts) {
+    for (const [name, fn] of functions) {
+      fn.func.body.walk(
+        node => {
+          if (
+            isCallExpression(node) &&
+            isDottedGetExpression(node.callee) &&
+            node.callee.name.text.toLowerCase() === 'moveintofield'
+          )
+            movers.add(name);
+          if (isVariableExpression(node)) {
+            const key = node.name.text.toLowerCase();
+            if (!callers.has(key)) callers.set(key, []);
+            const alias = !isCallExpression(node.parent) || node.parent.callee !== node;
+            callers.get(key).push({ name, alias });
+          }
+        },
+        { walkMode: WalkMode.visitAll }
+      );
+    }
+  }
+  for (const key of movers) {
+    for (const caller of callers.get(key) ?? []) {
+      movers.add(caller.name);
+      if (caller.alias) indirect.add(caller.name);
+    }
+  }
+  return { movers, indirect };
+}
+
+function compileFile(
+  script: Script,
+  index: number,
+  { file, scopes, tokens, parser, fail, functions, watch }: ReturnType<typeof parseScript>,
+  sceneGraph: boolean,
+  sourceMap?: PreviewSourceMap,
+  transfers?: ReturnType<typeof transferCallers>,
+  at = sourceMap?.addScript(script, scopes) ?? ((_node, code: string) => code)
+) {
+  const debug = sourceMap?.debug;
   const lower = t => t.text.toLowerCase().replace(/([a-z0-9_])[%!#$&]$/, '$1');
   const kind = n => n?.constructor.name;
   const op = {
@@ -199,6 +265,10 @@ function compileFile(
     declared: string,
     uid = 0;
   const isFieldRead = value => kind(value) === 'DottedGetExpression' || kind(value) === 'IndexedGetExpression';
+  let indirect = false;
+  const needsBindings = c =>
+    kind(c) === 'VariableExpression' &&
+    (transfers?.movers.has(lower(c.name)) || (indirect && locals.has(lower(c.name))));
   const isTypeCall = call =>
     kind(call.callee) === 'VariableExpression' &&
     lower(call.callee.name) === 'type' &&
@@ -357,9 +427,26 @@ function compileFile(
     const { value, tag } = scalar(node, true);
     return '[' + value + (tag ? ',' + tag : '') + ']';
   }
+  function moveBindings() {
+    // A lazy reader sees reassignment and reentrant writes. No caller is
+    // inspected until an actual transfer of a nested container.
+    if (!temporaries.includes('_owners')) temporaries.push('_owners');
+    return '(_owners??=[_frame,()=>_live(' + ref('m') + ')])';
+  }
+  function liveValues() {
+    if (!temporaries.includes('_owners')) return '';
+    const values = ['R.global', '_self', ...[...locals.keys()].filter(key => key !== 'm').map(ref)];
+    for (const key of typed) values.push('_type_' + key);
+    return 'function _live(_self){return [' + values.join(',') + ']}\n';
+  }
   function taggedCall(n): string {
     const c = n.callee;
     const args = n.args.map(arg => ',' + pair(arg)).join('');
+    if (!watch && isFieldRead(c) && (indirect || (c.name && lower(c.name) === 'moveintofield'))) {
+      const target = 'R.readMethod(R.withOwners(' + pair(c.obj) + ',' + moveBindings() + '),' + fieldKey(c);
+      return at(n, '(yield* ' + target + args + '))');
+    }
+    if (needsBindings(c)) return at(n, '(yield* R.moveCall(' + emit(c) + ',undefined,' + moveBindings() + args + '))');
     const target = isFieldRead(c)
       ? 'R.readMethod(' + pair(c.obj) + ',' + fieldKey(c)
       : 'R.invoke(' + (watch ? 'F[' + JSON.stringify(lower(c.name)) + ']' : emit(c)) + ',undefined';
@@ -409,7 +496,9 @@ function compileFile(
       outerTyped = typed,
       outerIntegers = integers,
       outerTemporaries = temporaries,
-      outerDeclared = declared;
+      outerDeclared = declared,
+      outerIndirect = indirect;
+    indirect = !!transfers?.movers.size && (!name || transfers.indirect.has(lower(name)));
     receiver = 'm';
     temporaries = [];
     declared = JSON.stringify(n.returnTypeToken?.text.toLowerCase() ?? 'dynamic');
@@ -525,13 +614,13 @@ function compileFile(
       // A default expression can itself call a suspending function.
       const suspend = n.parameters.some(p => p.defaultValue && kind(p.defaultValue) !== 'LiteralExpression');
       const prepare = `function${suspend ? '*' : ''} _${id}(${paramsFor(params)}){
-        ${setup}
+        ${setup}${defaults.includes('_owners') ? liveValues() : ''}
         return ${suspend ? 'yield* ' : ''}${id}.call(m,_inspect(m),${[...internal, ...params].join(',')});
       }\n`;
       // Keep the real receiver as JS this. The visible m is a separate
       // watch view, never an input to a BrightScript operation.
       const implicit = sourceMap.generated(['m', ...internal].join(','), 'unmapped');
-      const prologue = sourceMap.generated('var ' + declarations.join(',') + ';\n' + frameReader(), 'unmapped');
+      const prologue = sourceMap.generated('var ' + declarations.join(',') + ';\n' + liveValues() + frameReader(), 'unmapped');
       // js-debug reads the V8 frame name directly. Keep the collision-safe
       // JS binding even when the original spelling is a reserved identifier.
       const owner = n.parent?.value === n ? n.parent : undefined;
@@ -557,7 +646,7 @@ function compileFile(
         output = factory + '()';
       }
     } else {
-      output = header + '(' + paramsFor(signature) + '){\n' + setup + body + '\n}';
+      output = header + '(' + paramsFor(signature) + '){\n' + setup + liveValues() + body + '\n}';
     }
     receiver = outerReceiver;
     locals = outer;
@@ -566,6 +655,7 @@ function compileFile(
     integers = outerIntegers;
     temporaries = outerTemporaries;
     declared = outerDeclared;
+    indirect = outerIndirect;
     return output;
   }
   const list = a =>
@@ -675,7 +765,7 @@ function compileFile(
             return '(yield* R.result(R.typed(F.type,' + emit(arg) + ',_type_' + lower(arg.name) + version + ')))';
           }
         }
-        if (watch || (sceneGraph && (isFieldRead(c) || n.args.some(arg => scalar(arg).tag))))
+        if (watch || (sceneGraph && (isFieldRead(c) || needsBindings(c) || n.args.some(arg => scalar(arg).tag))))
           return taggedCall(n) + '[0]';
         const args = list(n.args);
         const tail = args ? ',' + args : '';
@@ -720,7 +810,8 @@ function compileFile(
               return '[' + value + (tag ? ',' + tag : '') + ']';
             })
             .join(',');
-          const start = sceneGraph ? `_prepare(R,F.${name},[${args}])` : `${ref(name)}(${args})`;
+          const bindings = needsBindings(target) ? ',' + moveBindings() : '';
+          const start = sceneGraph ? `_prepare(R,F.${name},[${args}]${bindings})` : `${ref(name)}(${args})`;
           const setup = sourceMap.generated('const ' + iterator + '=' + start + ';\n', 'unmapped');
           return setup + at(target, 'yield* ' + iterator + ';', target.name.text);
         }
@@ -911,7 +1002,7 @@ function compileFile(
     temporaries = ['_left'];
     const result = pair(watchExpression(parser, tokens));
     const code = '_hstFrame.call(this,function*(R,F,_lookup){let ' + temporaries.join(',') + ';return ' + result + '})';
-    return { code, id: '', names: [] as string[] };
+    return { code, id: '', names: [] as string[], input: script, at };
   }
 
   const declarations = Array.from(functions.values(), f => fn(f.func, f.name));
@@ -923,6 +1014,8 @@ function compileFile(
   const id = (debug ? '_script' : 'script') + index;
   const bindings = assignments.join('');
   return {
+    input: script,
+    at,
     id,
     names,
     source: debug

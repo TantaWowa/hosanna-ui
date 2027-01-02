@@ -34,7 +34,7 @@ import { WebSGEntry, WebPreviewTextEditBox } from './entry';
 import { WebPreviewDialog } from './dialog';
 import { rectMethods, layout } from './geometry.js';
 import { aa, ro } from './values.js';
-import { callResult, callType } from './valueTypes.js';
+import { callResult, callType, nodeHandle, newBox, sgType } from './valueTypes.js';
 import { nodeType } from './nodeTypes.js';
 import { nativeTypes } from '../sg/VirtualNodeUtils';
 import { nativeNodeRegistry } from '../sg/WebSGNativeRegistry';
@@ -210,6 +210,7 @@ export function sceneGraph(
   const nodes = new WeakMap();
   const focus = focusChain();
   let activeCall, background, modal, pendingListFocus;
+  const rendering = () => !!activeCall && !activeCall.job;
   const clock = motionClock();
   const lifetime = observerLifetime();
   const tasks = taskRunner(lifetime);
@@ -398,10 +399,15 @@ export function sceneGraph(
         const name = key.toLowerCase();
         if (lifetime.closed || state.disposed || !component?.methods.includes(name) || !component.functions[name])
           return [undefined];
-        return callResult(finish(environment.invoke(component.functions[name], scope, ...args), key));
+        const parameters = args.map(([value, tag]) => [
+          nodeHandle(value), sgType(value, tag) === 'roInt' ? newBox(value, tag) : tag,
+        ]);
+        const result = finish(environment.invoke(component.functions[name], scope, ...parameters), key);
+        result[0] = nodeHandle(result[0]);
+        return callResult(result);
       },
     });
-    const top = nodeFields(state, target, node, (key, value, notify) => {
+    const top = nodeFields(state, target, node, nodes, rendering, (key, value, notify) => {
       if (lifetime.closed || (view instanceof WebSGTask && key === 'control')) return;
       if (view instanceof WebSGLayoutGroup && key === 'change') layout(view);
       if (view instanceof WebSGCollection && key === 'content') {
@@ -482,7 +488,6 @@ export function sceneGraph(
         state.fields.declare({ name: 'showtexteditbox', type: 'boolean' });
       }
     }
-    nodes.set(top, state);
     nodes.set(view, state);
     state.top = scope.top = top;
     Object.defineProperty(top, 'focusedchild', { get: () => focus.child(state) });
@@ -938,7 +943,7 @@ export function sceneGraph(
     return aa({
       [ro]: 'roSGScreen',
       ...binding,
-      getglobalnode: () => global,
+      getglobalnode: () => nodeHandle(global),
       createscene: name => (scene = node(name, {}, undefined, [], { defer: true })),
       close,
       show() {

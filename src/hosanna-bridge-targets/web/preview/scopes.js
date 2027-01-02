@@ -1,6 +1,6 @@
 // Imported only by a debug channel. A script shared by two XML files has
 // one source location but a different dispatch table for each instance.
-import { numberString } from './valueTypes.js';
+import { nodeState, numberString } from './valueTypes.js';
 import { ro } from './values.js';
 
 const spaces = new WeakMap();
@@ -21,7 +21,12 @@ export function registerSpace(functions, { component, sources }) {
   spaces.set(functions, space);
 }
 
+// A repeated read can produce a fresh BRS handle for the same live node.
+// Keep instance numbers and expansion cycle guards stable across reads.
+const instance = value => value?.[nodeState]?.top ?? value;
+
 function identity(value) {
+  value = instance(value);
   if (!identities.has(value)) identities.set(value, nextId++);
   return '#' + identities.get(value);
 }
@@ -75,11 +80,12 @@ export function scopeRows(runtime, functions, entries, names, argumentCount, { p
 
   const seen = new Set();
   function children(owner, expression) {
-    seen.add(owner);
+    seen.add(instance(owner));
     const array = Array.isArray(owner);
     const node = owner[ro] === 'roSGNode';
+    const isTop = top && instance(owner) === top;
     const first =
-      owner === top ? ['id', 'content', 'focusedchild'] : owner === runtime.global && top ? ['top', 'global'] : [];
+      isTop ? ['id', 'content', 'focusedchild'] : owner === runtime.global && top ? ['top', 'global'] : [];
     // The regular AA iterator preserves indexed key spelling. A thrown
     // error's message is readable in BrightScript but non-enumerable in JS.
     const fields = () => (node ? owner.keys() : owner instanceof Error ? ['message'] : runtime.each(owner));
@@ -89,7 +95,7 @@ export function scopeRows(runtime, functions, entries, names, argumentCount, { p
       array,
       read(i) {
         const key = array ? i : keys[i];
-        const spelling = owner === top ? space.fields.get(key) : owner === runtime.global && space.members.get(key);
+        const spelling = isTop ? space.fields.get(key) : owner === runtime.global && space.members.get(key);
         const name = spelling || (node && key === 'focusedchild' ? 'focusedChild' : String(key));
         if (node && !Object.hasOwn(owner, key)) return { name };
         // An AA can contain both "Flag" and "FLAG". A dotted lookup would
@@ -135,7 +141,7 @@ export function scopeRows(runtime, functions, entries, names, argumentCount, { p
         : value[ro] === 'roSGNode'
           ? nodeName(value)
           : type;
-      if (seen.has(value)) row.value += ' (cycle)';
+      if (seen.has(instance(value))) row.value += ' (cycle)';
       else {
         row.expandable = true;
         if (Array.isArray(value)) row.indexedVariables = value.length;
@@ -151,7 +157,7 @@ export function scopeRows(runtime, functions, entries, names, argumentCount, { p
   let branch = variables();
   for (const i of indexes) {
     const { pair, expression } = branch.read(i);
-    if (!pair || seen.has(pair[0]) || !expandable(pair[0])) return [];
+    if (!pair || seen.has(instance(pair[0])) || !expandable(pair[0])) return [];
     branch = children(pair[0], expression);
   }
   if (filter && (filter === 'indexed') !== !!branch.array) return [];

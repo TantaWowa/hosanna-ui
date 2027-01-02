@@ -1,5 +1,6 @@
-import { aa, ro } from './values.js';
-import { copyTypes, fieldType, memberType, setType, sgType } from './valueTypes.js';
+import { SGAssociativeField } from '../sg/SGAssociativeField';
+import { aa, clearRecord, ro, type as valueType } from './values.js';
+import { copyTypes, fieldType, memberType, nodeHandle, nodeState, setType, sgType } from './valueTypes.js';
 import {
   boxed,
   convertField,
@@ -58,7 +59,7 @@ const lower = name => name.toLowerCase();
 
 // Use the same storage for XML declarations, script field APIs and direct
 // assignments. A view-backed field retains its existing renderer accessor.
-export function nodeFields(state, target, create, afterWrite) {
+export function nodeFields(state, target, create, nodes, rendering, afterWrite) {
   const declarations = new Map();
   const metadata = state.base === 'contentnode';
   let bound = false;
@@ -75,12 +76,23 @@ export function nodeFields(state, target, create, afterWrite) {
   function kind(key) {
     return declarations.get(key)?.type ?? (Object.hasOwn(builtins, key) ? builtins[key] : undefined);
   }
+  function declare(key, field) {
+    if (field.type === 'assocarray') {
+      field.transfer = new SGAssociativeField(
+        () => read(key),
+        (value, mode) => write(key, value, false, undefined, mode),
+        clearRecord
+      );
+    }
+    declarations.set(key, field);
+  }
+  const transfer = name => declarations.get(lower(name))?.transfer;
   function add(key, type, alwaysNotify = false) {
     if (Object.hasOwn(target, key) || !key) return false;
     const name = type.toLowerCase();
     const value = defaultValue(name);
     if (value === rejected) return false;
-    declarations.set(key, { type: name, alwaysNotify, dynamic: true });
+    declare(key, { type: name, alwaysNotify, dynamic: true });
     target[key] = value;
     return true;
   }
@@ -96,11 +108,12 @@ export function nodeFields(state, target, create, afterWrite) {
     if (kind(key) === 'array' && value && value !== target[key]) copyTypes(target[key], copy);
     return fieldMembers(kind(key), copy);
   }
-  function write(key, value, update = false, tag) {
+  function write(key, value, update = false, tag, mode) {
     if (bound && !touch(key)) return false;
     if (state.beforeShow) {
       // Freeze mutable containers now, preserving references to SG nodes.
       const snapshot = copyField(value);
+      if (mode === 'move') transfer(key).commit(value, mode);
       state.beforeShow.push(() => write(key, snapshot, update, tag));
       return true;
     }
@@ -134,10 +147,14 @@ export function nodeFields(state, target, create, afterWrite) {
       value = allowed.includes(String(value).toLowerCase()) ? String(value).toLowerCase() : '';
     }
     const field = declarations.get(key);
-    value = convertField(type, value, field?.subtype, tag);
+    const source = value;
+    if (mode !== 'reference') value = convertField(type, value, field?.subtype, tag);
+    // Keep canonical nodes in the renderer. Script handles are transient.
+    if (value && typeof value === 'object' && value[nodeState]) value = value[nodeState].top;
     if (value === rejected) return false;
     const notify = always.has(key) || field?.alwaysNotify || !equalField(type, before, value);
     target[key] = value;
+    field?.transfer?.commit(source, mode);
     afterWrite(key, value, notify);
     return true;
   }
@@ -191,6 +208,13 @@ export function nodeFields(state, target, create, afterWrite) {
     doesexist: name => touch(lower(name)),
     getfield: name => (touch(lower(name)) ? read(lower(name)) : undefined),
     getfields: getFields,
+    setref: (name, value) =>
+      rendering() && valueType(value) === 'roAssociativeArray' && !!transfer(name)?.setRef(value),
+    cangetref: name => rendering() && !!transfer(name)?.reference,
+    getref: name => (rendering() ? transfer(name)?.reference : undefined),
+    moveintofield: (name, value, external) =>
+      valueType(value) === 'roAssociativeArray' ? (transfer(name)?.moveInto(value, external) ?? -1) : -1,
+    movefromfield: name => transfer(name)?.moveFrom(),
     getfieldtypes: () => aa(Object.fromEntries(keys().map(key => [key, kind(key) ?? inferredType(target[key])]))),
     keys,
     count: () => keys().length,
@@ -216,6 +240,7 @@ export function nodeFields(state, target, create, afterWrite) {
   });
   state.fields = {
     copyValue,
+    transfer,
     declare(field) {
       const key = field.name;
       const declared = field.type?.toLowerCase();
@@ -224,7 +249,7 @@ export function nodeFields(state, target, create, afterWrite) {
         const value = defaultValue(type);
         target[key] = value === rejected ? undefined : value;
       }
-      declarations.set(key, { type, subtype: field.subtype, alwaysNotify: field.alwaysNotify });
+      declare(key, { type, subtype: field.subtype, alwaysNotify: field.alwaysNotify });
       if (!field.alias && field.value !== undefined) write(key, field.value);
     },
     bindAlias(field, nodes, clone) {
@@ -233,7 +258,9 @@ export function nodeFields(state, target, create, afterWrite) {
       const node = state.top.findnode(id);
       if (!key || !node?.hasfield(key)) throw Error('Missing alias target ' + alias + ' for ' + name);
       const targetKey = lower(key);
-      declarations.get(name).alias = { node, key: targetKey };
+      const declaration = declarations.get(name);
+      declaration.alias = { node, key: targetKey };
+      declaration.transfer = nodes.get(node).fields.transfer(targetKey);
       Object.defineProperty(target, name, { get: () => node[targetKey] });
       if (!clone && value !== undefined) node.setfield(targetKey, value);
       nodes.get(node).observers.observeField(targetKey, event => {
@@ -248,22 +275,30 @@ export function nodeFields(state, target, create, afterWrite) {
         if (key === 'change' || key === 'focusedchild' || key === 'control') continue;
         const field = declarations.get(key);
         if (!bare && field?.dynamic) other.top.addfield(key, field.type, field.alwaysNotify);
-        if (other.top.hasfield(key)) other.top.setfield(key, copyField(target[key]));
+        if (field?.transfer?.reference) other.fields.transfer(key)?.setRef(field.transfer.reference);
+        else if (other.top.hasfield(key)) other.top.setfield(key, copyField(target[key]));
       }
     },
   };
-  return new Proxy(target, {
+  const handler = {
     get(obj, key) {
+      if (key === nodeState) return state;
       if (metadata && !Object.hasOwn(obj, key)) touch(key);
       if (state.beforeShow && typeof key === 'string' && isField(key)) return read(key);
       return declarations.has(key) || ['translation', 'scale', 'scalerotatecenter', 'clippingrect'].includes(key)
         ? read(key)
-        : obj[key];
+        : nodeHandle(obj[key]);
     },
     set(obj, key, value) {
       // A rejected BRS assignment is a no-op, not a JS strict-mode error.
       write(key, value);
       return true;
     },
-  });
+  };
+  state.handle = () => {
+    const handle = new Proxy(target, handler);
+    nodes.set(handle, state);
+    return handle;
+  };
+  return state.handle();
 }
