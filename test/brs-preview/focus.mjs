@@ -3,7 +3,6 @@ import { strict as assert } from 'node:assert';
 export async function checkFocus(sceneCheck) {
   // Ultra 4850X, OS 16.0.4. A transfer flushes the initial list event
   // before the new one. Without a transfer, startup finishes first.
-  // Revisit the show() binding with https://app.clickup.com/t/1247bx0p8mg.
   for (const transfer of [true, false]) {
     await sceneCheck(
       transfer ? 'list-show-transfer' : 'list-show-still',
@@ -14,6 +13,7 @@ export async function checkFocus(sceneCheck) {
          <ContentNode role="content"><ContentNode title="Second"/></ContentNode>
        </LabelList>`,
       `sub init()
+        print "list init"
         first = m.top.findNode("first")
         first.setFocus(true)
         first.observeField("itemFocused", "report")
@@ -29,8 +29,16 @@ export async function checkFocus(sceneCheck) {
         assert.deepEqual(
           logs.filter(line => line.startsWith('list ')),
           transfer
-            ? ['list returned', 'list first 0', 'list second 0', 'list started', 'list focus false true']
-            : ['list returned', 'list started', 'list first 0', 'list focus true false']
+            ? [
+                'list show',
+                'list init',
+                'list returned',
+                'list first 0',
+                'list second 0',
+                'list started',
+                'list focus false true',
+              ]
+            : ['list show', 'list init', 'list returned', 'list started', 'list first 0', 'list focus true false']
         );
       },
       {
@@ -40,9 +48,11 @@ export async function checkFocus(sceneCheck) {
           port = CreateObject("roMessagePort")
           screen.setMessagePort(port)
           scene = screen.CreateScene("ScopeScene")
+          print "list show"
           screen.show()
           print "list returned"
           ${transfer ? 'scene.findNode("second").setFocus(true)' : ''}
+          screen.show()
           print "list started"
           sleep(50)
           print "list focus " + scene.findNode("first").hasFocus().toStr() + " " + scene.findNode("second").hasFocus().toStr()
@@ -51,6 +61,25 @@ export async function checkFocus(sceneCheck) {
       }
     );
   }
+
+  await sceneCheck(
+    'list-show-empty',
+    '<LabelList id="empty"/>',
+    `sub init()
+      menu = m.top.findNode("empty")
+      menu.setFocus(true)
+      menu.observeField("itemFocused", "report")
+    end sub
+    sub report()
+      throw "empty list published an item"
+    end sub`,
+    async page => {
+      await page.waitForLoadState('networkidle');
+      assert.equal(await page.locator('#empty > [data-focused=true]').count(), 0);
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('canvas');
+    }
+  );
 
   await sceneCheck(
     'dialog-transfer',
