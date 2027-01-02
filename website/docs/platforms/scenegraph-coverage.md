@@ -592,8 +592,60 @@ The HD `ScopedMember` probe matched all 12 log lines on both Edge
 previews. Across 95 queries each on Node and Label, Hosanna matched
 162 of 190 Roku results and brs-engine 2.7.4 matched 184. Hosanna
 returns `invalid` for 14 unavailable methods per node, including
-`signalBeacon` and `getHttpAgent`. The returned interface is for
-discovery. Calling methods through that handle remains unsupported.
+`signalBeacon` and `getHttpAgent`.
+
+### Check an interface before using a value
+
+`GetInterface` takes an interface name. `FindMemberFunction` takes a
+method name. Both ignore case and return the interface with its Roku
+spelling, or `invalid` when the preview cannot find it. Call the method
+on the original value.
+
+```brightscript
+config = ParseJson(ReadAsciiFile("pkg:/config.json"))
+parent = config["$extendFile"]
+if GetInterface(parent, "ifStringOps") <> invalid
+    print parent.trim()
+end if
+```
+
+The generated Media starter uses this check before loading its parent
+configuration. On the Ultra, a string read from parsed JSON reports
+`String` with `Type(value)` and `roString` with `Type(value, 3)`. A string
+assigned to a record reports the reverse. Both support `ifStringOps`.
+
+For a node named `view`, either query below returns an `ifSGNodeField`
+handle. The handle has no bound receiver. Calling `fields.getField("id")`
+raises error 237 on the Ultra. Calling `fields.getField()`, passing an
+extra node argument, or asking for `fields.getChildCount()` raises 244.
+Assigning the handle to another variable does not bind it to the node.
+
+```brightscript
+fields = GetInterface(view, "ifSGNodeField")
+member = FindMemberFunction(view, "getField")
+if fields <> invalid and member <> invalid then print view.getField("id")
+```
+
+Three offline HD probes ran on an Ultra 4850X with Roku OS 16.0.4 and
+a 1080p display. Both simulators ran in Edge 159. Each score counts
+matching output lines in order, including input and result types, values
+and caught error numbers. Only spacing and startup markers are excluded.
+
+| Probe | ZIP SHA-256 prefix | Hosanna `2b888a3` | Hosanna `43dec0f` | brs-engine 2.7.4 with SceneGraph 0.7.4 |
+| --- | --- | ---: | ---: | ---: |
+| ValueInterfaces | `d81b7c82abd0` | 6/12 | 12/12 | 12/12 |
+| ForwardCalls | `c8de888afe18` | 14/26 | 26/26 | 14/26 |
+| DispatchTarget | `a96ca94ea9b7` | 4/23 | 23/23 | 6/23 |
+
+Counting only interface results gave the earlier preview 8/12 on
+`ValueInterfaces`. Two more lines differed in the input string type.
+brs-engine returned error 236 for the unbound calls above.
+
+A separate `InterfaceComponents` check (`3cc58f9b210c`) found seven
+queries where brs-engine matched the Ultra and Hosanna returned `invalid`.
+These were `ifString` on `roPath` and `ifArrayGet`, `ifArraySet` and
+`ifArraySizeInfo` on each of `roArray` and `roByteArray`. The preview
+does not yet implement the corresponding operations.
 
 ## Provide offline responses
 
