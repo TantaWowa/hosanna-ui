@@ -30,7 +30,7 @@ export function bindPoster(state, bytes, bitmap, cleanup, pixelScale) {
       if (!view.width) view.width = image.width;
       if (!view.height) view.height = image.height;
     }
-    view.uri = local(data);
+    view.setResolvedUri(value, local(data));
     if (data) return;
     view.loadStatus = 'loading';
     // A cleared URI fails synchronously. Other misses fail after the
