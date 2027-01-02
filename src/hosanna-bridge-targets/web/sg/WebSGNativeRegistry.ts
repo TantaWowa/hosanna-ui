@@ -1,0 +1,64 @@
+import type { ISGNNode } from '../../common/sg-api';
+import { nativeTypes, type NativeOwner } from './VirtualNodeUtils';
+import { WebSGCollection } from './WebSGCollection';
+import { WebSGContentNode } from './WebSGContentNode';
+import { WebSGGroup } from './WebSGGroup';
+import { WebSGLabelList } from './WebSGLabelList';
+import { WebSGLayoutGroup } from './WebSGLayoutGroup';
+import { WebSGMaskGroup } from './WebSGMaskGroup';
+import { WebSGNode } from './WebSGNode';
+import { WebSGPoster } from './WebSGPoster';
+import { WebSGRectangle } from './WebSGRectangle';
+import { WebSGTask } from './WebSGTask';
+import { WebSGZoomRowList } from './WebSGZoomRowList';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type WebSgNodeConstructor = new (...args: any[]) => ISGNNode;
+
+// A family shares a renderer that needs the lower-case native kind.
+// Bind only that argument, leaving ordinary and custom constructors untouched.
+type Owner = WebSgNodeConstructor | { byKind: WebSgNodeConstructor };
+
+const shared = {
+  WebSGNode,
+  WebSGGroup,
+  WebSGRenderableNode: WebSGGroup.bind(undefined, 'RenderableNode'),
+  WebSGContentNode,
+  WebSGTask,
+  WebSGLayoutGroup,
+  WebSGMaskGroup,
+  WebSGRectangle,
+  WebSGPoster,
+  WebSGCollection: { byKind: WebSGCollection },
+  WebSGLabelList,
+  WebSGZoomRowList,
+} satisfies Partial<Record<NativeOwner, Owner>>;
+
+type Adapters = Partial<Record<Exclude<NativeOwner, keyof typeof shared>, Owner>> & {
+  baseFallback?: WebSgNodeConstructor;
+};
+
+// Resolve once per host. Keep the synchronous JS constructor API, including
+// direct new SGFactoryFunctions[key](), without loading the other host.
+export function nativeNodeRegistry(adapters: Adapters) {
+  const owners: Partial<Record<NativeOwner, Owner>> = { ...adapters, ...shared };
+  const constructors: Record<string, WebSgNodeConstructor> = Object.create(null);
+  for (const [key, type] of nativeTypes) {
+    const owner = type.owner && owners[type.owner];
+    if (owner) constructors[key] = typeof owner === 'function' ? owner : owner.byKind.bind(undefined, key);
+  }
+
+  function create(key: string, Constructor = constructors[key]) {
+    const type = nativeTypes.get(key);
+    if (!Constructor) {
+      if (!adapters.baseFallback || !type?.base) return undefined;
+      console.warn('Only base SceneGraph behavior is available for ' + type.name);
+      return new adapters.baseFallback();
+    }
+    const node = new Constructor();
+    if (Constructor === constructors[key] && type?.focusable !== undefined) node.focusable = type.focusable;
+    return node;
+  }
+
+  return { constructors, create };
+}
