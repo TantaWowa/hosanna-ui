@@ -8,7 +8,8 @@ describe('WebSGEffect', () => {
 
     expect(effect).toBeInstanceOf(WebSGGroup);
     expect(effect.subtype()).toBe('Effect');
-    expect(effect.parentSubtype('effect')).toBe('Group');
+    // The renderer reuses Group, but Roku OS 16.0.4 reports Node as the parent.
+    expect(effect.parentSubtype('effect')).toBe('Node');
     expect(effect.supported).toBe(true);
     expect(effect.borderRadius).toEqual([]);
     expect(effect.borderWidth).toBe(0);

@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { nativeNodeRegistry } from './WebSGNativeRegistry';
+import { WebSGGroup } from './WebSGGroup';
+import { WebSGNode } from './WebSGNode';
 import { RoFactoryFunctions, SGFactoryFunctions } from './WebFactoryFunctions';
 import { WebSGAudio } from './WebSGAudio';
 import { WebSGAnimatedImage } from './WebSGAnimatedImage';
@@ -8,6 +11,25 @@ import { WebRoAudioGuide } from '../brs/WebRoAudioGuide';
 import { WebRoDeviceInfo } from '../brs/WebRoDeviceInfo';
 
 describe('WebFactoryFunctions', () => {
+  it('shares native classes, isolates host bindings and warns only for declared base fallbacks', () => {
+    const js = nativeNodeRegistry({});
+    const channel = nativeNodeRegistry({ WebSGComponentLibrary: WebSGNode, baseFallback: WebSGGroup });
+    expect(js.constructors.labellist).toBe(channel.constructors.labellist);
+    expect(channel.create('componentlibrary')).toBeInstanceOf(WebSGNode);
+    expect(js.create('componentlibrary')).toBeUndefined();
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      expect(js.create('dynamicpinpad')).toBeUndefined();
+      expect(channel.create('unknown')).toBeUndefined();
+      expect(channel.create('constructor')).toBeUndefined();
+      expect(channel.create('arraygrid')).toBeUndefined();
+      expect(channel.create('dynamicpinpad')).toBeInstanceOf(WebSGGroup);
+      expect(warning).toHaveBeenCalledExactlyOnceWith('Only base SceneGraph behavior is available for DynamicPinPad');
+    } finally {
+      warning.mockRestore();
+    }
+  });
+
   it('constructs the Effect subtype through its registered factory', () => {
     const effect = new SGFactoryFunctions.effect();
 

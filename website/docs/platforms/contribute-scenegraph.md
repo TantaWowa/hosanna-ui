@@ -882,11 +882,18 @@ expected subtype still needs a separate behavior check.
 | Symptom | Where to start |
 | --- | --- |
 | The CLI rejects a script or XML declaration | `packages/tools/src/preview` owns package loading, parsing and JavaScript emission. |
-| The browser reports an unsupported node | Check `src/hosanna-bridge-targets/web/sg` for a virtual node, then check the type bindings in `web/preview/scene.js`. |
+| The browser reports an unsupported node | Look up its name, parent and construction policy in `web/sg/VirtualNodeUtils.ts`. Check that the active host provides its renderer. |
 | An item draws in the wrong place or ignores input | Inspect the virtual node's layout, focus and input methods under `web/sg`. |
 | A callback sees the wrong instance | Check XML bindings in `web/preview/scene.js` and script scope in `web/preview/scripts.js`. |
 
 Here `web/` is short for `src/hosanna-bridge-targets/web/`.
+Both paths resolve native constructors in `web/sg/WebSGNativeRegistry.ts`.
+Register a common class there once. Keep app overrides in
+`web/sg/WebFactoryFunctions.ts`. The BrightScript host in
+`web/preview/scene.js` resolves XML and library names before requesting
+the native base. A name used for ancestry alone can lack a constructor.
+Check warnings for generic base behavior before counting a node as supported.
+
 Reuse an existing virtual class where possible. For a new visual node,
 extend the closest virtual base, use `@sgField` for observable properties
 and release timers, image URLs and listeners when the node leaves the scene.

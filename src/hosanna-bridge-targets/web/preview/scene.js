@@ -15,19 +15,17 @@ import { WebSGTask } from '../sg/WebSGTask';
 import { WebSGGroup } from '../sg/WebSGGroup';
 import { WebSGOverhang } from '../sg/WebSGOverhang';
 import { WebSGPanel, WebSGPanelSet } from '../sg/WebSGPanel';
-import { panelTypes, bindPanel } from './panels.js';
+import { bindPanel } from './panels.js';
 import { focusChain } from './focus.js';
-import { targetTypes, bindTarget } from './targets.js';
+import { bindTarget } from './targets.js';
 import { WebSGLabel } from '../sg/WebSGLabel';
 import { PreviewMultiStyleLabel } from './styledLabels';
 import { WebSGScrollingLabel } from '../sg/WebSGScrollingLabel';
 import { WebSGScrollableText } from '../sg/WebSGScrollableText';
-import { WebSGRectangle } from '../sg/WebSGRectangle';
 import { WebSGLayoutGroup } from '../sg/WebSGLayoutGroup';
 import { WebSGMaskGroup } from '../sg/WebSGMaskGroup';
-import { WebSGContentNode } from '../sg/WebSGContentNode';
 import { WebNodeFieldObserverManager } from '../sg/WebNodeFieldObserverManager';
-import { motionTypes, motionClock } from './motion.js';
+import { motionClock } from './motion.js';
 import { WebSGZoomRowList } from '../sg/WebSGZoomRowList';
 import { bindZoomRows } from './zoomRows.js';
 import { WebSGTimeGrid, guideDefaults } from './timeGrid';
@@ -37,7 +35,12 @@ import { WebPreviewDialog } from './dialog';
 import { rectMethods, layout } from './geometry.js';
 import { aa, ro } from './values.js';
 import { callResult, callType } from './valueTypes.js';
-import { baseView, nodeType } from './nodeTypes.js';
+import { nodeType } from './nodeTypes.js';
+import { nativeTypes } from '../sg/VirtualNodeUtils';
+import { nativeNodeRegistry } from '../sg/WebSGNativeRegistry';
+import { WebSGNode } from '../sg/WebSGNode';
+import { WebSGTargetSet } from '../sg/WebSGTargetSet';
+import { WebSGTargetGroup, WebSGTargetList } from '../sg/WebSGTargetGroup';
 import { nodeObservers, observerLifetime } from './nodeObservers.js';
 import { nodeChildren } from './nodeChildren.js';
 import { nodeFields } from './nodeFields.js';
@@ -45,49 +48,38 @@ import { convertField } from './nodeValues.js';
 import { bindPoster } from './poster.js';
 import { libraryRegistry } from './libraries.js';
 
-const types = {
-  ...targetTypes,
-  ...panelTypes,
-  ...motionTypes,
-  markuplist: WebSGCollection,
-  markupgrid: WebSGCollection,
-  postergrid: WebSGCollection,
-  rowlist: WebSGCollection,
-  zoomrowlist: WebSGZoomRowList,
-  timegrid: WebSGTimeGrid,
-  task: WebSGTask,
-  font: WebSGPackageFont,
-  simplelabel: PreviewSimpleLabel,
-  monospacelabel: WebSGMeasuredMonoLabel,
-  infopane: PreviewInfoPane,
-  infolabel: PreviewInfoPane,
-  poster: WebSGPoster,
-  busyspinner: WebSGBusySpinner,
-  keyboard: WebSGEntry,
-  minikeyboard: WebSGEntry,
-  pinpad: WebSGEntry,
-  texteditbox: WebPreviewTextEditBox,
-  dialog: WebPreviewDialog,
-  standardmessagedialog: WebPreviewDialog,
-  progressdialog: WebPreviewDialog,
-  pindialog: WebPreviewDialog,
-  keyboarddialog: WebPreviewDialog,
-  button: WebSGButton,
-  buttongroup: WebSGButtonGroup,
-  labellist: WebSGLabelList,
-  checklist: WebSGChoiceList,
-  radiobuttonlist: WebSGChoiceList,
-  contentnode: WebSGContentNode,
-  layoutgroup: WebSGLayoutGroup,
-  maskgroup: WebSGMaskGroup,
-  scene: WebSGGroup,
-  group: WebSGGroup,
-  label: WebSGMeasuredLabel,
-  multistylelabel: PreviewMultiStyleLabel,
-  scrollinglabel: PreviewScrollingLabel,
-  scrollabletext: WebSGScrollableText,
-  rectangle: WebSGRectangle,
-};
+// Package-specific renderers and nonvisual bindings. Keep the JS host,
+// services and app wrappers out of the direct-compiled channel.
+const native = nativeNodeRegistry({
+  WebSGScene: WebSGGroup,
+  WebSGComponentLibrary: WebSGNode,
+  WebSGFont: WebSGPackageFont,
+  WebSGLabel: WebSGMeasuredLabel,
+  WebSGMonoSpaceLabel: WebSGMeasuredMonoLabel,
+  WebSGSimpleLabel: PreviewSimpleLabel,
+  WebSGInfoPane: PreviewInfoPane,
+  WebSGMultiStyleLabel: PreviewMultiStyleLabel,
+  WebSGScrollingLabel: PreviewScrollingLabel,
+  WebSGScrollableText,
+  WebSGBusySpinner,
+  WebSGTimeGrid,
+  WebSGTargetSet,
+  WebSGTargetGroup,
+  WebSGTargetList,
+  WebSGPanelSet,
+  WebSGPanel: { byKind: WebSGPanel },
+  WebSGOverhang,
+  WebSGOverhangPanelSetScene: WebSGGroup,
+  WebSGEntry: { byKind: WebSGEntry },
+  WebSGTextEditBox: WebPreviewTextEditBox,
+  WebSGDialog: { byKind: WebPreviewDialog },
+  WebSGStandardMessageDialog: { byKind: WebPreviewDialog },
+  WebSGButton,
+  WebSGButtonGroup,
+  WebSGChoiceList: { byKind: WebSGChoiceList },
+  motion: WebSGNode,
+  baseFallback: WebSGGroup,
+});
 const fields = [
   'id',
   'focusable',
@@ -294,14 +286,13 @@ export function sceneGraph(
     const component = definition ? bindSpace(scope) : undefined;
     const base = component?.base ?? type;
     const isScene = base === 'scene' || base === 'overhangpanelsetscene';
-    if (base === 'arraygrid') return undefined; // abstract on Roku
-    const Owner = Object.hasOwn(types, base) ? types[base] : baseView(base);
-    if (!Owner && !component && loaders.isLibraryName(type)) return;
-    if (!Owner)
+    const nativeType = nativeTypes.get(base);
+    if (nativeType?.abstract) return undefined;
+    const view = native.create(base);
+    if (!view && !component && loaders.isLibraryName(type)) return;
+    if (!view)
       throw Error('Unsupported SceneGraph node ' + (component ? component.base + ' extended by ' : '') + name);
-    const view = new Owner(base);
     if (attributes.id) view.id = attributes.id;
-    if (['node', 'group', 'renderablenode', 'contentnode'].includes(base)) view.focusable = false;
     if (view instanceof PreviewSimpleLabel || view instanceof WebSGPackageFont) view.lookup = font;
     const nativeLabel = view instanceof WebSGMeasuredLabel || view instanceof PreviewScrollingLabel;
     // The JS bridge's system font sizes are in FHD units.
@@ -437,7 +428,7 @@ export function sceneGraph(
     state.root = component ? top : parent?.root;
     if (base === 'timer') target.fire = false;
     if (view instanceof WebSGCollection) target.content = undefined;
-    if (Object.hasOwn(motionTypes, base)) clock.bind(top, parent?.root ?? state.root, base);
+    if (nativeType.owner === 'motion') clock.bind(top, parent?.root ?? state.root, base);
     if (view instanceof WebSGButton || view instanceof WebSGButtonGroup) {
       view.bind(top);
       for (const name of ['minwidth', 'maxwidth']) state.fields.declare({ name, type: 'float' });
@@ -646,7 +637,7 @@ export function sceneGraph(
       cleanup.set(view, () => view.unmount());
     }
     if (view instanceof WebSGLayoutGroup) state.fields.declare({ name: 'itemspacings', type: 'floatarray', value: [] });
-    if (Object.hasOwn(targetTypes, base)) bindTarget(state, node, nodes, dispose, cleanup);
+    if (view instanceof WebSGTargetSet || view instanceof WebSGTargetGroup) bindTarget(state, node, nodes, dispose, cleanup);
     if (view instanceof WebSGScrollingLabel) cleanup.set(view, () => view.unmount());
     if (view instanceof PreviewMultiStyleLabel) {
       let styles;

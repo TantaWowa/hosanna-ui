@@ -8,7 +8,7 @@ import {
   IObservableWebSGNode,
   VirtualNodeFieldObserverManager,
 } from './VirtualNodeFieldObserverManager';
-import { SGComponentHierarchy } from './VirtualNodeUtils';
+import { isSGSubtype, nativeParent, nativeSubtype } from './VirtualNodeUtils';
 
 let uniqueSGId = 0;
 
@@ -586,22 +586,15 @@ export class VirtualSGNode implements IObservableWebSGNode, ISGNNode {
   }
 
   isSubtype(nodeType: string): boolean {
-    let currentType = this._subType;
-    while (currentType in SGComponentHierarchy) {
-      if (currentType === nodeType) {
-        return true;
-      }
-      currentType = SGComponentHierarchy[currentType];
-    }
-    return false;
+    return isSGSubtype(this._subType, nodeType);
   }
 
   parentSubtype(nodeType: string): string {
-    return SGComponentHierarchy[nodeType] || '';
+    return nativeParent(nodeType);
   }
 
   subtype(): string {
-    return this._subType;
+    return nativeSubtype(this._subType);
   }
 
   // hs:ignore-next-line

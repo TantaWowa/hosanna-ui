@@ -1,16 +1,4 @@
 import { inOutExpo } from '../sg/sceneGraphMotion';
-import { WebSGNode } from '../sg/WebSGNode';
-
-// These nodes participate in the SG tree, but have no visual backing.
-export const motionTypes = {
-  timer: WebSGNode,
-  animation: WebSGNode,
-  parallelanimation: WebSGNode,
-  sequentialanimation: WebSGNode,
-  colorfieldinterpolator: WebSGNode,
-  floatfieldinterpolator: WebSGNode,
-  vector2dfieldinterpolator: WebSGNode,
-};
 
 function interpolator(node, root) {
   const { key, keyvalue, fieldtointerp } = node;

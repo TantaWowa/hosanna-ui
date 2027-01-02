@@ -1,11 +1,5 @@
 import { WebSGTargetSet } from '../sg/WebSGTargetSet';
-import { WebSGTargetGroup, WebSGTargetList } from '../sg/WebSGTargetGroup';
-
-export const targetTypes = {
-  targetset: WebSGTargetSet,
-  targetgroup: WebSGTargetGroup,
-  targetlist: WebSGTargetList,
-};
+import { WebSGTargetList } from '../sg/WebSGTargetGroup';
 
 export function bindTarget(state, node, nodes, dispose, cleanup) {
   const { top, view, observers } = state;

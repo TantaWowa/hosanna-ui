@@ -1,130 +1,169 @@
-/**
- * `SGComponentHierarchy` is a mapping of SG component types to their respective parent types.
- * This hierarchy defines the relationship between various SG components and their base types,
- * providing a structure for understanding component inheritance and grouping.
- */
-export const SGComponentHierarchy: Record<string, string> = {
-  /**
-   * Animation components and their base types.
-   */
-  'animation': 'AnimationBase',
-  'animationbase': 'Node',
-  'animatedimage': 'Group',
+// Keep type identity independent of renderer imports. VirtualSGNode needs this
+// information even for directly constructed nodes. A host supplies only the
+// owners it can run (see WebSGNativeRegistry). Names without owners describe
+// ancestry, not permission to silently construct a generic Group.
+//
+// [canonical name, Roku parent, renderer slot, optional construction policy]
+// Source: group-subtype-hierarchy-probe on OS 16 and the 4850X constructor
+// observations in test/brs-preview/conformance/constructors.mjs.
+const definitions = [
+  ['Node', '', 'WebSGNode', { focusable: false }],
+  ['Group', 'Node', 'WebSGGroup', { focusable: false }],
+  ['RenderableNode', 'Node', 'WebSGRenderableNode', { focusable: false, subtype: 'Group' }],
+  ['ContentNode', 'Node', 'WebSGContentNode', { focusable: false }],
+  ['ComponentLibrary', 'Node', 'WebSGComponentLibrary'],
+  ['TaskNode', 'Node'],
+  ['Task', 'TaskNode', 'WebSGTask'],
+  ['PaletteGroup', 'Group'],
+  ['Scene', 'PaletteGroup', 'WebSGScene'],
+  ['LayoutGroup', 'Group', 'WebSGLayoutGroup'],
+  ['MaskGroup', 'Group', 'WebSGMaskGroup'],
+  ['Rectangle', 'Group', 'WebSGRectangle'],
+  ['Poster', 'Group', 'WebSGPoster'],
+  ['BusySpinner', 'Group', 'WebSGBusySpinner'],
+  ['ProgressBar', 'Group'],
+  ['AnimatedImage', 'Group', 'WebSGAnimatedImage'],
+  ['Effect', 'Node', 'WebSGEffect'],
+  ['RSGPalette', 'ContextualNode'],
+  ['Audio', 'Node', 'WebSGAudio'],
+  ['Video', 'Group', 'PlatformSGVideo'],
+  ['BifDisplay', 'Group'],
+  ['TrickPlayBar', 'Group'],
+  ['SoundEffect', 'Node', 'WebSGSoundEffect'],
+  ['ChannelStore', 'Node', 'WebSGChannelStore'],
 
-  /**
-   * Grid and layout components.
-   */
-  'arraygrid': 'Group',
-  'gridpanel': 'Panel',
-  'listpanel': 'Panel',
-  'labellist': 'ArrayGrid',
-  'layoutgroup': 'Group',
-  'markupgrid': 'ArrayGrid',
-  'markuplist': 'ArrayGrid',
-  'rowlist': 'ArrayGrid',
-  'zoomrowlist': 'ArrayGrid',
+  ['Font', 'Node', 'WebSGFont'],
+  ['LabelBase', 'Group'],
+  ['Label', 'LabelBase', 'WebSGLabel'],
+  ['MultiStyleLabel', 'LabelBase', 'WebSGMultiStyleLabel'],
+  ['MonospaceLabel', 'Group', 'WebSGMonoSpaceLabel'],
+  ['ScrollingLabel', 'Group', 'WebSGScrollingLabel'],
+  ['SimpleLabel', 'Group', 'WebSGSimpleLabel'],
+  ['ScrollableText', 'Group', 'WebSGScrollableText'],
+  ['InfoLabel', 'Group', 'WebSGInfoPane'],
+  ['InfoPane', 'Group', 'WebSGInfoPane', { subtype: 'InfoLabel' }],
 
-  /**
-   * Audio and video components.
-   */
-  'audio': 'Node',
-  'video': 'Group',
+  ['ArrayGrid', 'Group', undefined, { abstract: true }],
+  ['MarkupGrid', 'ArrayGrid', 'WebSGCollection'],
+  ['MarkupList', 'ArrayGrid', 'WebSGCollection'],
+  ['PosterGrid', 'ArrayGrid', 'WebSGCollection'],
+  ['RowList', 'ArrayGrid', 'WebSGCollection'],
+  ['LabelList', 'ArrayGrid', 'WebSGLabelList'],
+  ['TimeGrid', 'ArrayGrid', 'WebSGTimeGrid'],
+  ['ItemScrollerBase', 'Group'],
+  ['ZoomRowList', 'ItemScrollerBase', 'WebSGZoomRowList'],
+  ['CheckList', 'LabelList', 'WebSGChoiceList'],
+  ['RadioButtonList', 'LabelList', 'WebSGChoiceList'],
+  ['TargetSet', 'Node', 'WebSGTargetSet'],
+  ['TargetGroup', 'Group', 'WebSGTargetGroup'],
+  ['TargetList', 'TargetGroup', 'WebSGTargetList'],
+  ['PanelSet', 'Group', 'WebSGPanelSet'],
+  ['Overhang', 'Group', 'WebSGOverhang'],
+  ['OverhangPanelSetScene', 'Scene', 'WebSGOverhangPanelSetScene'],
+  ['Panel', 'MaskGroup', 'WebSGPanel'],
+  ['ArrayGridPanel', 'Panel'],
+  ['GridPanel', 'ArrayGridPanel', 'WebSGPanel'],
+  ['ListPanel', 'ArrayGridPanel', 'WebSGPanel'],
 
-  /**
-   * Button and input components.
-   */
-  'button': 'Group',
-  'buttongroup': 'LayoutGroup',
-  'keyboard': 'Group',
-  'dynamiccustomkeyboard': 'DynamicKeyboardBase',
-  'dynamickeyboard': 'DynamicKeyboardBase',
-  'dynamickeyboardbase': 'Group',
-  'dynamickeygrid': 'Group',
-  'dynamicminikeyboard': 'DynamicKeyboardBase',
-  'dynamicpinpad': 'DynamicKeyboardBase',
-  'minikeyboard': 'Group',
-  'pinpad': 'Group',
-  'texteditbox': 'Group',
-  'voicetexteditbox': 'TextEditBox',
+  ['Button', 'Group', 'WebSGButton'],
+  ['ButtonGroup', 'LayoutGroup', 'WebSGButtonGroup'],
+  ['Keyboard', 'Group', 'WebSGEntry'],
+  ['MiniKeyboard', 'Group', 'WebSGEntry'],
+  ['PinPad', 'Group', 'WebSGEntry'],
+  ['TextEditBox', 'PaletteGroup', 'WebSGTextEditBox'],
+  ['VoiceTextEditBox', 'TextEditBox', 'WebSGVoiceTextEditBox', { base: true }],
+  ['DynamicKeyGrid', 'PaletteGroup'],
+  ['DynamicKeyboardBase', 'PaletteGroup', undefined, { base: true }],
+  ['DynamicCustomKeyboard', 'DynamicKeyboardBase', undefined, { base: true }],
+  ['DynamicKeyboard', 'DynamicKeyboardBase', 'WebSGDynamicKeyboard', { base: true }],
+  ['DynamicMiniKeyboard', 'DynamicKeyboardBase', 'WebSGDynamicMiniKeyboard', { base: true }],
+  ['DynamicPinPad', 'DynamicKeyboardBase', undefined, { base: true }],
+  ['ParentalControlPinPad', 'SceneGraph::RenderableNode', undefined, { base: true }],
 
-  /**
-   * Dialog components.
-   */
-  'dialog': 'Group',
-  'keyboarddialog': 'Dialog',
-  'pindialog': 'Dialog',
-  'progressdialog': 'Dialog',
-  'standardkeyboarddialog': 'StandardDialog',
-  'standardmessagedialog': 'StandardDialog',
-  'standardpinpaddialog': 'StandardDialog',
-  'standardprogressdialog': 'StandardDialog',
+  ['DialogBase', 'Group'],
+  ['Dialog', 'DialogBase', 'WebSGDialog'],
+  ['KeyboardDialog', 'Dialog', 'WebSGDialog'],
+  ['PinDialog', 'Dialog', 'WebSGDialog'],
+  ['ProgressDialog', 'Dialog', 'WebSGDialog'],
+  ['StandardDialog', 'DialogBase', undefined, { base: true }],
+  ['StandardMessageDialog', 'StandardDialog', 'WebSGStandardMessageDialog'],
+  ['StandardKeyboardDialog', 'StandardDialog', 'WebSGStandardKeyboardDialog', { base: true }],
+  ['StandardPinPadDialog', 'StandardDialog', undefined, { base: true }],
+  ['StandardProgressDialog', 'StandardDialog', undefined, { base: true }],
+  ['StdDlgButton', 'Group', undefined, { base: true }],
+  ['StdDlgButtonArea', 'StdDlgAreaBase', undefined, { base: true }],
+  ['StdDlgAreaBase', 'Group'],
+  ['StdDlgItemBase', 'Group'],
+  ['StdDlgActionCardItem', 'StdDlgItemBase'],
+  ['StdDlgBulletTextItem', 'StdDlgItemBase'],
+  ['StdDlgContentArea', 'StdDlgAreaBase'],
+  ['StdDlgCustomItem', 'StdDlgItemBase'],
+  ['StdDlgDeterminateProgressItem', 'StdDlgItemBase'],
+  ['StdDlgGraphicItem', 'StdDlgItemBase'],
+  ['StdDlgItemGroup', 'StdDlgItemBase'],
+  ['StdDlgKeyboardItem', 'StdDlgItemBase'],
+  ['StdDlgMultiStyleTextItem', 'StdDlgItemBase'],
+  ['StdDlgProgressItem', 'StdDlgItemBase'],
+  ['StdDlgSideCardArea', 'StdDlgAreaBase'],
+  ['StdDlgTextItem', 'StdDlgItemBase'],
+  ['StdDlgTitleArea', 'StdDlgAreaBase'],
 
-  /**
-   * Label and text components.
-   */
-  'label': 'LabelBase',
-  'labelbase': 'Group',
-  'monospacelabel': 'LabelBase',
-  'multistylelabel': 'LabelBase',
-  'scrollabletext': 'Group',
-  'scrollinglabel': 'Group',
-  'simplelabel': 'Group',
+  ['AnimationBase', 'Node'],
+  ['Animation', 'AnimationBase', 'motion'],
+  ['ParallelAnimation', 'AnimationBase', 'motion'],
+  ['SequentialAnimation', 'AnimationBase', 'motion'],
+  ['Timer', 'Node', 'motion'],
+  ['ColorFieldInterpolator', 'Node', 'motion'],
+  ['FloatFieldInterpolator', 'Node', 'motion'],
+  ['FloatArrayFieldInterpolator', 'BaseFieldInterpolator'],
+  ['Vector2DFieldInterpolator', 'Node', 'motion'],
+] as const;
 
-  /**
-   * Animation components.
-   */
-  'parallelanimation': 'AnimationBase',
-  'sequentialanimation': 'AnimationBase',
+export type NativeOwner = NonNullable<(typeof definitions)[number][2]>;
 
-  /**
-   * Group and panel components.
-   */
-  'group': 'Node',
-  'maskgroup': 'Group',
-  'panel': 'Group',
-  'panelset': 'Group',
-  'overhang': 'Group',
-  'overhangpanelsetscene': 'Scene',
-  'targetgroup': 'Group',
-  'targetlist': 'TargetGroup',
-  'targetset': 'Node',
+interface NativeType {
+  name: string;
+  parent: string;
+  owner?: NativeOwner;
+  focusable?: boolean;
+  subtype?: string;
+  abstract?: boolean;
+  base?: boolean;
+}
 
-  /**
-   * Miscellaneous components.
-   */
-  'busyspinner': 'Group',
-  'channelstore': 'Node',
-  'checklist': 'LabelList',
-  'colorfieldinterpolator': 'Node',
-  'componentlibrary': 'Node',
-  'contentnode': 'Node',
-  'effect': 'Group',
-  'floatfieldinterpolator': 'Node',
-  'font': 'Node',
-  'poster': 'Group',
-  'postergrid': 'ArrayGrid',
-  'rectangle': 'Group',
-  'rsgpalette': 'Node',
-  'scene': 'Group',
-  'soundeffect': 'Node',
-  'stddlgactioncarditem': 'StdDlgItemBase',
-  'stddlgareabase': 'Group',
-  'stddlgbullettextitem': 'StdDlgItemBase',
-  'stddlgbutton': 'Group',
-  'stddlgbuttonarea': 'StdDlgAreaBase',
-  'stddlgcontentarea': 'StdDlgAreaBase',
-  'stddlgcustomitem': 'StdDlgItemBase',
-  'stddlgdeterminateprogressitem': 'StdDlgItemBase',
-  'stddlggraphicitem': 'StdDlgItemBase',
-  'stddlgitembase': 'Group',
-  'stddlgitemgroup': 'StdDlgItemBase',
-  'stddlgkeyboarditem': 'StdDlgItemBase',
-  'stddlgmultistyletextitem': 'StdDlgItemBase',
-  'stddlgprogressitem': 'StdDlgItemBase',
-  'stddlgsidecardarea': 'StdDlgAreaBase',
-  'stddlgtextitem': 'StdDlgItemBase',
-  'stddlgtitlearea': 'StdDlgAreaBase',
-  'task': 'Node',
-  'timer': 'Node',
-  'vector2dfieldinterpolator': 'Node',
-};
+export const nativeTypes: ReadonlyMap<string, NativeType> = new Map(
+  definitions.map(([name, parent, owner, options]) => [name.toLowerCase(), { name, parent, owner, ...options }])
+);
+
+export const SGComponentHierarchy: Record<string, string> = Object.fromEntries(
+  [...nativeTypes].map(([key, type]) => [key, type.parent])
+);
+
+export function nativeParent(name: string): string {
+  return nativeTypes.get(name.toLowerCase())?.parent ?? '';
+}
+
+export function nativeSubtype(name: string): string {
+  const type = nativeTypes.get(name.toLowerCase());
+  return type?.subtype ?? type?.name ?? name;
+}
+
+// The legacy RenderableNode reports Group but does not inherit Group.
+// InfoPane, in contrast, behaves as InfoLabel even for isSubtype().
+export function isSGSubtype(
+  type: string,
+  name: string,
+  component?: (key: string) => { name: string; base: string } | undefined
+): boolean {
+  const expected = name.toLowerCase();
+  const seen = component && new Set<string>();
+  for (let key = type.toLowerCase(); key && !seen?.has(key);) {
+    seen?.add(key);
+    const spec = component?.(key);
+    if (!spec && key === 'infopane') key = 'infolabel';
+    const declared = spec?.name.toLowerCase() ?? key;
+    if (declared === expected || (key === 'group' && expected === 'renderablenode')) return true;
+    key = (spec?.base ?? nativeTypes.get(key)?.parent ?? '').toLowerCase();
+  }
+  return false;
+}

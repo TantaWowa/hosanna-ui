@@ -15,35 +15,26 @@ import { WebRoRegistrySection } from '../brs/WebRoRegistrySection';
 import { WebRoTimespan } from '../brs/WebRoTimespan';
 import { WebRoUrlEvent } from '../brs/WebRoUrlEvent';
 import { WebRoUrlTransfer } from '../brs/WebRoUrlTransfer';
-import { WebSGContentNode } from './WebSGContentNode';
 import { WebSGComponentLibrary } from './WebSGComponentLibrary';
 import { WebSGFont } from './WebSGFont';
-import { WebSGGroup } from './WebSGGroup';
 import { WebSGLabel } from './WebSGLabel';
-import { WebSGLabelList } from './WebSGLabelList';
 import { WebSGMonoSpaceLabel } from './WebSGMonoSpaceLabel';
 import { WebSGMultiStyleLabel } from './WebSGMultiStyleLabel';
 import { WebSGSimpleLabel } from './WebSGSimpleLabel';
-import { WebSGLayoutGroup } from './WebSGLayoutGroup';
 import { WebSGNode } from './WebSGNode';
-import { WebSGPoster } from './WebSGPoster';
 import { WebSGEffect } from './WebSGEffect';
 import { WebSGAnimatedImage } from './WebSGAnimatedImage';
-import { WebSGRectangle } from './WebSGRectangle';
 import { HsShape } from './HsShape';
 import { WebSGScene } from './WebSGScene';
-import { WebSGTask } from './WebSGTask';
 import { PlatformSGVideo } from '@hs-platform/PlatformSGVideo';
 import { WebSGAudio } from './WebSGAudio';
-import { ISGNNode } from '../../common/sg-api';
+import { nativeNodeRegistry, type WebSgNodeConstructor } from './WebSGNativeRegistry';
 import { WebBrsComponent } from '../brs/WebBrsComponent';
 import { WebSGStandardKeyboardDialog } from './WebSGStandardKeyboardDialog';
 import { WebSGDynamicKeyboard } from './WebSGDynamicKeyboard';
 import { WebSGDynamicPinPad } from './WebSGDynamicPinPad';
 import { WebSGDynamicMiniKeyboard } from './WebSGDynamicMiniKeyboard';
 import { WebSGChannelStore } from './WebSGChannelStore';
-import { WebSGZoomRowList } from './WebSGZoomRowList';
-import { WebSGMaskGroup } from './WebSGMaskGroup';
 import { WebSgYBPluginRokuVideo } from '../sg-custom/analytics/npaw/WebSgYBPluginRokuVideo';
 import { WebRoEVPCipher } from '../brs/WebRoEVPCipher';
 import { PlatformRoAudioGuide } from '@hs-platform/PlatformRoAudioGuide';
@@ -69,55 +60,51 @@ import { WebRoAudioPlayer } from '../brs/WebRoAudioPlayer';
 import { WebRoChannelStore } from '../brs/WebRoChannelStore';
 import { WebRoList } from '../brs/WebRoList';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type WebSgNodeConstructor = new (...args: any[]) => ISGNNode;
-type SGNodeConstructor = WebSgNodeConstructor;
+export type { WebSgNodeConstructor } from './WebSGNativeRegistry';
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type RoObjectConstructor = new (...args: any[]) => WebBrsComponent | any;
 
-// Factory functions for SG nodes
-export const SGFactoryFunctions: Record<string, SGNodeConstructor> = {
-  '': WebSGNode,
-  node: WebSGNode,
-  group: WebSGGroup,
-  label: WebSGLabel,
-  labellist: WebSGLabelList,
-  multistylelabel: WebSGMultiStyleLabel,
-  simplelabel: WebSGSimpleLabel,
-  monospacelabel: WebSGMonoSpaceLabel,
-  rectangle: WebSGRectangle,
-  hs_shape: HsShape,
-  poster: WebSGPoster,
-  effect: WebSGEffect,
-  animatedimage: WebSGAnimatedImage,
-  scene: WebSGScene,
-  dynamickeyboard: WebSGDynamicKeyboard,
-  dynamicminikeyboard: WebSGDynamicMiniKeyboard,
-  dynamicminipinpad: WebSGDynamicPinPad,
-  layoutgroup: WebSGLayoutGroup,
-  video: PlatformSGVideo,
-  audio: WebSGAudio,
-  soundeffect: WebSGSoundEffect,
-  contentnode: WebSGContentNode,
-  componentlibrary: WebSGComponentLibrary,
-  font: WebSGFont,
-  task: WebSGTask,
-  asyncmanagertask: WebAsyncManagerTask,
-  standardkeyboarddialog: WebSGStandardKeyboardDialog,
-  standardmessagedialog: WebSGStandardMessageDialog,
-  channelstore: WebSGChannelStore,
-  maskgroup: WebSGMaskGroup,
-  zoomrowlist: WebSGZoomRowList,
-  websocketclient: WebSocketClient,
-  texteditbox: WebSGTextEditBox,
-  voicetexteditbox: WebSGVoiceTextEditBox,
+// These owners depend on the JS app host or have a separate package adapter.
+// Common virtual classes are registered in WebSGNativeRegistry.
+const native = nativeNodeRegistry({
+  WebSGScene,
+  WebSGComponentLibrary,
+  WebSGLabel,
+  WebSGMonoSpaceLabel,
+  WebSGMultiStyleLabel,
+  WebSGSimpleLabel,
+  WebSGFont,
+  WebSGEffect,
+  WebSGAnimatedImage,
+  PlatformSGVideo,
+  WebSGAudio,
+  WebSGSoundEffect,
+  WebSGChannelStore,
+  WebSGDynamicKeyboard,
+  WebSGDynamicMiniKeyboard,
+  WebSGStandardKeyboardDialog,
+  WebSGStandardMessageDialog,
+  WebSGTextEditBox,
+  WebSGVoiceTextEditBox,
+});
 
-  /*******************************************************************
-  * Custom Nodes
-  *******************************************************************/
-  // NPAW Analytics
-  ybpluginrokuvideo: WebSgYBPluginRokuVideo,
-};
+export const createWebSgNode = native.create;
+
+// Overrides are local to the JS app. A registration must never replace the
+// native owner used by a ZIP, or accidentally inherit Object.prototype.
+export const SGFactoryFunctions: Record<string, WebSgNodeConstructor> = Object.assign(
+  Object.create(null),
+  native.constructors,
+  {
+    '': WebSGNode,
+    dynamicminipinpad: WebSGDynamicPinPad,
+    hs_shape: HsShape,
+    asyncmanagertask: WebAsyncManagerTask,
+    websocketclient: WebSocketClient,
+    ybpluginrokuvideo: WebSgYBPluginRokuVideo,
+  }
+);
 
 /**
  * Register an SG node constructor for web CreateObject('roSGNode', '<Subtype>', ...).
