@@ -352,7 +352,7 @@ export function assessPerceptual(row, frames, checks) {
   return imageAssessment(checks, frames, gap, miss, 'Within foreground limits', 'Foreground differs');
 }
 
-async function measure(row, device, simulator, predictions, similarities) {
+async function measure(row, device, simulator, predictions, similarities, rampCycles) {
   const { width, height } = dimensions(device.run.resolution);
   const frames = [];
   let previous;
@@ -370,7 +370,9 @@ async function measure(row, device, simulator, predictions, similarities) {
     previous = pair;
   }
   const events = compareEvents(device.run, simulator.run);
-  const motion = compareMotion(device.clip, simulator.clip);
+  const motion = compareMotion(device.clip, simulator.clip, {
+    rampCycles: rampCycles || Boolean(device.run.rampCycleVersion || simulator.run.rampCycleVersion),
+  });
   return { frames, events, motion };
 }
 
@@ -413,7 +415,7 @@ function compareLaunchTiming(row, device, simulator) {
 
 export function scoreMeasurements(row, device, simulator, measurements, refreshTiming = false) {
   const launchTiming =
-    refreshTiming || device.launchTimingVersion || simulator.launchTimingVersion
+    refreshTiming || device.launchTimingVersion || simulator.launchTimingVersion || measurements.motion?.rampCycleVersion
       ? compareLaunchTiming(row, device, simulator)
       : undefined;
   // Leave all recorded pixels, callbacks and relative durations available
@@ -428,6 +430,10 @@ export function scoreMeasurements(row, device, simulator, measurements, refreshT
     motion,
     device.events.map(e => e.line)
   );
+  if (motion?.rampCycleVersion && !motion.device.periodMs) {
+    checks.motion = checks.timing = unknown('No complete cycle in a common direction');
+    return { launchTiming, checks };
+  }
   const binding = digest(JSON.stringify([catalog, row, device, simulator, measurements]));
   return { launchTiming, checks, binding };
 }
@@ -436,7 +442,7 @@ function skew(device, simulator) {
   return Math.max(0, ...device.commands.map((key, i) => Math.abs(key.skewMs - simulator.commands[i].skewMs)));
 }
 
-async function scoreCase(root, row, item, head, reviews, { calibrated, perceptual, launchTiming }) {
+async function scoreCase(root, row, item, head, reviews, { calibrated, perceptual, launchTiming, rampCycles }) {
   const runs = map(['device', ...simulators], target => load(root, { ...item, target }, head));
   for (const entry of Object.values(runs)) {
     if (!entry.run?.video || !runs.device.run) continue;
@@ -471,7 +477,7 @@ async function scoreCase(root, row, item, head, reviews, { calibrated, perceptua
       checks = checksFor(row, unknown('Paired key skew exceeds tolerance'));
     } else {
       try {
-        measurements = await measure(row, device, simulator, predictions, similarities);
+        measurements = await measure(row, device, simulator, predictions, similarities, rampCycles);
         ({
           checks,
           binding,
@@ -534,7 +540,7 @@ export async function scoreGallery(
   root,
   head,
   observations = [],
-  { calibrated = false, perceptual = false, launchTiming = false } = {}
+  { calibrated = false, perceptual = false, launchTiming = false, rampCycles = false } = {}
 ) {
   assert.match(head, /^[0-9a-f]{40}$/, 'Specify the complete simulator commit');
   const reviews = new Map(observations.map(r => [r.key, r]));
@@ -552,7 +558,7 @@ export async function scoreGallery(
     for (const control of row.mode === 'external' ? [false, true] : [false]) {
       const group = control ? [] : original;
       for (const item of cases([row.id], control)) {
-        const result = await scoreCase(root, row, item, head, reviews, { calibrated, perceptual, launchTiming });
+        const result = await scoreCase(root, row, item, head, reviews, { calibrated, perceptual, launchTiming, rampCycles });
         group.push(result);
         for (const target of simulators) if (result.results[target].invalid) rejected.push(result.results[target].key);
       }
@@ -603,6 +609,7 @@ if (import.meta.main) {
       calibrated: { type: 'boolean' },
       perceptual: { type: 'boolean' },
       'launch-timing': { type: 'boolean' },
+      'ramp-cycles': { type: 'boolean' },
     },
   });
   const reviews = values.review ? JSON.parse(readFileSync(values.review)) : [];
@@ -610,6 +617,7 @@ if (import.meta.main) {
     calibrated: values.calibrated,
     perceptual: values.perceptual,
     launchTiming: values['launch-timing'],
+    rampCycles: values['ramp-cycles'],
   });
   console.log(JSON.stringify(result, undefined, 2));
   if (result.rejected.length) process.exitCode = 1;
