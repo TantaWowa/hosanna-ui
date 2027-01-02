@@ -28,6 +28,8 @@ function channel() {
   <script type="text/brightscript"><![CDATA[
     sub init()
       m.top.backgroundURI = ""
+      m.notice = CreateObject("roSGNode","StandardMessageDialog")
+      m.entry = CreateObject("roSGNode","StandardKeyboardDialog")
       m.top.backgroundColor = "0x502A82FF"
       menu = m.top.findNode("menu")
       menuBounds = menu.boundingRect()
@@ -94,14 +96,15 @@ async function buildList({ fields, titles, view }) {
   menu.translation = [(view.width - menuBounds.width) / 2, (view.height - menuBounds.height) / 2];
   for (const field of fields)
     menu.observeField(field, event => console.log('EVENT|' + event.getField() + '|' + event.getData()));
+  // Detached standard dialogs must leave navigation with the caller.
   menu.setFocus(true);
+  CreateObject('roSGNode', 'StandardMessageDialog');
+  CreateObject('roSGNode', 'StandardKeyboardDialog');
   const keys = { ArrowDown: 'down', ArrowUp: 'up', Enter: 'OK' };
   addEventListener('keydown', event => menu.handleKey(keys[event.key], true));
   addEventListener('keyup', event => menu.releaseKey(keys[event.key]));
 }
 
-// Run inventory last. Constructing detached JS dialogs can install
-// document-level capture listeners, even when the dialog was never shown.
 function inspectConstructors(requests) {
   for (const name of requests) {
     let result = 'exception';
@@ -335,6 +338,24 @@ await withBridgePair(channel(), async ({ build, browser, jsServer, channelServer
       'Task',
       'Audio',
       'SoundEffect',
+      'StandardDialog',
+      'StandardKeyboardDialog',
+      'StandardMessageDialog',
+      'StandardPinPadDialog',
+      'StandardProgressDialog',
+      'StdDlgActionCardItem',
+      'StdDlgBulletTextItem',
+      'StdDlgButton',
+      'StdDlgButtonArea',
+      'StdDlgContentArea',
+      'StdDlgCustomItem',
+      'StdDlgDeterminateProgressItem',
+      'StdDlgKeyboardItem',
+      'StdDlgMultiStyleTextItem',
+      'StdDlgProgressItem',
+      'StdDlgSideCardArea',
+      'StdDlgTextItem',
+      'StdDlgTitleArea',
       'DynamicCustomKeyboard',
       'DynamicKeyboard',
       'DynamicKeyGrid',

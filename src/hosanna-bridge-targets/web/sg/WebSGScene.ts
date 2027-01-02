@@ -9,6 +9,7 @@ import {
 import { ISGNGroup, ISGNScene, ISGNStandardDialog, ISGNRectangle } from '../../common/sg-api';
 import { WebSGGroup } from './WebSGGroup';
 import { WebSGSceneSurface } from './WebSGSceneSurface';
+import { WebSGStandardModal } from './WebSGStandardModal';
 import { WebSGDialog } from './WebSGDialog';
 import { closeAudio } from './audioResources';
 import { WebSGTimer } from './WebSGTimer';
@@ -16,6 +17,10 @@ import { sceneKeys } from './sceneKeys';
 import { runWithGlobalAA } from './sg-global-functions-web';
 import { sgField } from '@hs-src/hosanna-bridge-lib/decorators';
 import { getCurrentWebLaunchParams } from '../lib/web-launch-state';
+
+function sceneDialog(value?: ISGNStandardDialog): value is WebSGDialog | WebSGStandardModal {
+  return value instanceof WebSGDialog || (value instanceof WebSGStandardModal && !value.usesHostInput);
+}
 
 interface WebDevelopmentPreviewOwner {
   refresh(): void;
@@ -26,6 +31,7 @@ export class WebSGScene extends WebSGSceneSurface implements ISGNScene {
   backExitsScene = false;
   @sgField
   currentDesignResolution = {};
+  private clearingDialog = false;
   private _dialog: ISGNStandardDialog | undefined = undefined;
   palete = undefined;
 
@@ -211,7 +217,7 @@ export class WebSGScene extends WebSGSceneSurface implements ISGNScene {
   override unmount(): void {
     closeAudio(this);
     WebSGTimer.close(this);
-    if (this._dialog instanceof WebSGDialog) this.dialog = undefined;
+    if (sceneDialog(this._dialog)) this.dialog = undefined;
     this._isUnmounted = true;
     this._developmentPreviewLoadGeneration += 1;
     if (this._webScaleResizeHandler) {
@@ -277,10 +283,10 @@ export class WebSGScene extends WebSGSceneSurface implements ISGNScene {
     return this._debugOverlay;
   }
 
-  // Only a presented legacy dialog can intercept the JS host's remote.
+  // Only a presented dialog can intercept the JS host's remote.
   // A detached constructor must not install a listener or steal focus.
   private readonly dialogKey = (event: KeyboardEvent) => {
-    if (!(this._dialog instanceof WebSGDialog) || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (!sceneDialog(this._dialog) || event.metaKey || event.ctrlKey || event.altKey) return;
     const action = sceneKeys[event.key];
     if (!action) return;
     event.preventDefault();
@@ -290,13 +296,13 @@ export class WebSGScene extends WebSGSceneSurface implements ISGNScene {
 
   set dialog(value: ISGNStandardDialog | undefined) {
     const previous = this._dialog;
-    if (previous instanceof WebSGDialog) {
+    if (sceneDialog(previous)) {
       if (previous === value) return;
       window.removeEventListener('keydown', this.dialogKey, true);
       window.removeEventListener('keyup', this.dialogKey, true);
     }
     if (this._dialog && this._dialog !== value) {
-      if (!(previous instanceof WebSGDialog)) this._dialog.unobserveFieldScoped('close');
+      if (!sceneDialog(previous)) this._dialog.unobserveFieldScoped('close');
       this.dialogHolder.removeChild(this._dialog);
       if (this.dialogHolder.getChildCount() === 0) {
         this.dialogGroup.visible = false;
@@ -305,6 +311,7 @@ export class WebSGScene extends WebSGSceneSurface implements ISGNScene {
         }
       }
     }
+    this._dialog = value;
     if (value) {
       this.dialogGroup.visible = true;
       if (this.dialogGroup instanceof WebSGGroup) {
@@ -312,18 +319,28 @@ export class WebSGScene extends WebSGSceneSurface implements ISGNScene {
       }
       this.dialogHolder.appendChild(value);
       const shade = this.dialogGroup.getChild(0) as ISGNRectangle;
-      shade.visible = !(value instanceof WebSGDialog);
-      if (value instanceof WebSGDialog) {
+      shade.visible = !sceneDialog(value);
+      if (sceneDialog(value)) {
         value.watchClose(() => {
           if (value.close && this._dialog === value) this.dialog = undefined;
         });
-        value.show();
         window.addEventListener('keydown', this.dialogKey, true);
         window.addEventListener('keyup', this.dialogKey, true);
+        if (value instanceof WebSGStandardModal) value.show(undefined, this);
+        else value.show();
       } else value.observeFieldScoped('close', this.onDialogClose.bind(this, value));
     }
-    this._dialog = value;
-    if (previous instanceof WebSGDialog) previous.hide();
+    if (sceneDialog(previous)) previous.hide(this.clearingDialog);
+    // Roku clears Scene.dialog after wasClosed. A replacement assigned
+    // synchronously in that callback is transient. A later one stays open.
+    if (!value && previous instanceof WebSGStandardModal && this._dialog && !this.clearingDialog) {
+      this.clearingDialog = true;
+      try {
+        this.dialog = undefined;
+      } finally {
+        this.clearingDialog = false;
+      }
+    }
   }
 
   get dialog(): ISGNStandardDialog | undefined {
