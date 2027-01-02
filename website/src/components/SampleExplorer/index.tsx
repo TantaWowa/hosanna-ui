@@ -4,12 +4,14 @@ import { useHistory, useLocation } from '@docusaurus/router';
 import measurements from '../SampleScorecard/measurements.json';
 import observations from '../SampleScorecard/observations.json';
 import gallery from './gallery.json';
+import { controls, methodFrom, originals } from '../SampleScorecard/results';
+import { Measurements } from './Measurements';
 import styles from './styles.module.css';
 import { Movie, Stills } from './Media';
 
 const views = { side: 'Side by side', wipe: 'Wipe', overlay: 'Opacity', difference: 'Difference', video: 'Video' };
 const movies = new Set(gallery.filter(entry => entry.video).map(entry => entry.id));
-const rows = measurements.rows;
+const rows = originals;
 const scorecard = '/docs/platforms/platforms-roku-sample-scorecard';
 
 export default function Explorer() {
@@ -20,6 +22,7 @@ export default function Explorer() {
   const [films, setFilms] = useState(false);
   const [failed, setFailed] = useState<string>();
   const player = useRef<HTMLVideoElement>(null);
+  const method = methodFrom(params);
   const matches = rows.filter(
     ({ id }) => (!films || movies.has(id)) && id.toLowerCase().includes(query.toLowerCase().trim())
   );
@@ -35,6 +38,14 @@ export default function Explorer() {
   const video = view === 'video';
   const keys = ['Start', ...row.keys];
   const step = keys[Number(params.get('step'))] ? Number(params.get('step')) : 0;
+  const proof = controls.find(control => control.id === row.id) ?? row;
+  const item = proof.cases.find(c => c.resolution === resolution)!;
+  const regions = item.images.hosanna.frames[step] ?? item.images.engine.frames[step];
+  const requested = Number(params.get('region'));
+  const number = regions?.[requested - 1] ? requested : 1;
+  const outline = params.has('region') && params.get('outline') !== 'off';
+  const matched = entry?.head === measurements.head && entry.sha === proof.sha;
+  const rect = matched && outline ? regions?.[number - 1]?.rect : undefined;
   const asset = video ? entry?.video : entry?.stills;
   const unavailable = asset && asset === failed;
   const canStep = !!entry && !unavailable && (!video || !!entry.at);
@@ -53,7 +64,7 @@ export default function Explorer() {
 
   function select(id: string) {
     if (!id) return;
-    change({ sample: id, step: 0, resolution: '', head: '' });
+    change({ sample: id, step: 0, resolution: '', head: '', region: '', outline: '' });
   }
 
   function go(i: number) {
@@ -78,12 +89,15 @@ export default function Explorer() {
     return () => window.removeEventListener('keydown', shortcut);
   });
 
-  const permalink = new URLSearchParams({ sample: row.id, resolution, view, step: String(step) });
+  const permalink = new URLSearchParams({ sample: row.id, resolution, view, step: String(step), metric: method });
+  if (regions && params.has('region')) {
+    permalink.set('region', String(number));
+    if (!outline) permalink.set('outline', 'off');
+  }
   if (entry) permalink.set('head', entry.head);
   if (view !== 'side' && !video) permalink.set('pair', left + right);
   if (view === 'wipe' || view === 'overlay') permalink.set('amount', String(amount));
   const original = entry?.variant === 'original';
-  const baseline = entry?.head === measurements.head;
 
   return (
     <main className={styles.explorer} data-sample-explorer=''>
@@ -95,7 +109,7 @@ export default function Explorer() {
           </div>
           <h1>{row.id}</h1>
           <div className={styles.links}>
-            <Link to={scorecard + '#' + row.id}>Sample scorecard</Link>
+            <Link to={scorecard + '?metric=' + method + '#' + row.id}>Sample scorecard</Link>
             <a href={pathname + '?' + permalink}>Link to this view</a>
           </div>
         </div>
@@ -221,13 +235,14 @@ export default function Explorer() {
           </p>
         )
       ) : (
-        <Stills key={entry.stills} {...{ entry, step, view, left, right, amount, change, onError }} />
+        <Stills key={entry.stills} {...{ entry, step, view, left, right, amount, change, onError, rect }} />
       )}
+      <Measurements {...{ row: proof, item, method, matched, step, number, outline, video, change }} />
       <aside className={styles.notes}>
         {entry && (
           <div>
             <h2>
-              {baseline ? 'Scorecard build' : 'Separate replay'} · {entry.head.slice(0, 10)}
+              {matched ? 'Scorecard build' : 'Separate replay'} · {entry.head.slice(0, 10)}
             </h2>
             {!original && <p>All three targets used local replacements for external URLs.</p>}
             <p>

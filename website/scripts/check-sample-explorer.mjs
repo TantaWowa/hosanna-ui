@@ -4,10 +4,14 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import { chromium } from 'playwright';
+import { firstDifference, formatReading } from '../src/components/SampleScorecard/outcomes.mjs';
 
 const base = new URL(process.argv[2]);
 assert.equal(base.hostname, '127.0.0.1', 'Serve the website build on loopback');
 const gallery = JSON.parse(readFileSync(new URL('../src/components/SampleExplorer/gallery.json', import.meta.url)));
+const snapshot = JSON.parse(
+  readFileSync(new URL('../src/components/SampleScorecard/measurements.json', import.meta.url))
+);
 const secureInput = () =>
   process.platform === 'darwin' &&
   execFileSync('ioreg', ['-n', 'Root', '-d', '1'], { encoding: 'utf8' }).includes('kCGSSessionSecureInputPID');
@@ -51,6 +55,81 @@ try {
   assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
   await page.setViewportSize({ width: 1440, height: 940 });
 
+  // Follow an original, measured region from the scorecard. Derive the
+  // verdicts from this revision so a genuine rerun can change the outcome.
+  const card = new URL('docs/platforms/platforms-roku-sample-scorecard', base);
+  await page.goto(card.href);
+  const method = button('Perceptual');
+  await method.focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('combobox', { name: 'Check', exact: true }).selectOption('pixels');
+  const verdict = page.getByRole('combobox', { name: 'Result in either preview' });
+  await verdict.selectOption('engine');
+  const passes = snapshot.rows.filter(
+    ({ perceptual: { hosanna, engine } }) =>
+      engine.pixels === 'pass' && ['mismatch', 'unsupported'].includes(hosanna.pixels)
+  );
+  await page.getByText(passes.length + ' of 64 samples', { exact: true }).waitFor();
+  await verdict.selectOption('external');
+  await page.getByText('15 of 64 samples', { exact: true }).waitFor();
+  await verdict.selectOption('');
+  const row = snapshot.rows.find(r => r.id === 'PCRectanglesInheritExample');
+  const details = page.locator('details#' + row.id);
+  await details.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth), 'Scorecard overflow at ' + width);
+  }
+  await details.getByRole('link', { name: '0 Start' }).click();
+  const region = page.getByRole('combobox', { name: 'Region' });
+  await region.waitFor();
+  assert.equal(await method.getAttribute('aria-pressed'), 'true');
+  const images = row.cases[0].images;
+  const readings = page.getByRole('region', { name: 'Roku measurements' });
+  const first = firstDifference(images.hosanna.frames, 'perceptual', snapshot);
+  if (first) {
+    const jump = readings.getByRole('button', { name: /First miss/ }).first();
+    await jump.focus();
+    await page.keyboard.press('Enter');
+    await page.waitForURL(
+      url =>
+        url.searchParams.get('region') === String(first.region) && url.searchParams.get('step') === String(first.step)
+    );
+    await readings
+      .getByText('Region ' + first.region + ' · Mismatch')
+      .first()
+      .waitFor();
+  }
+  await region.selectOption('1');
+  await button('Start').click();
+  await page.locator('a[href*="region=2"][href*="metric=perceptual"]').waitFor();
+  const shared = await page.getByRole('link', { name: 'Link to this view' }).getAttribute('href');
+  await page.goto(new URL(shared, base).href);
+  assert.equal(await region.inputValue(), '1');
+  assert.equal(await button('Outline').getAttribute('aria-pressed'), 'true');
+  await button('Outline').click();
+  assert.equal(await region.inputValue(), '1');
+  for (const target of ['hosanna', 'engine']) {
+    const { mean } = images[target].frames[0][1].perceptual;
+    await readings
+      .getByText(formatReading(mean, snapshot.perceptual.minMean, 4) + ' mean')
+      .first()
+      .waitFor();
+  }
+  await button('Strict').click();
+  for (const target of ['hosanna', 'engine']) {
+    const { changed, rect } = images[target].frames[0][1];
+    const label = formatReading((100 * changed) / (rect[2] * rect[3]), 2, 2) + '% changed';
+    await readings.getByText(label, { exact: true }).first().waitFor();
+  }
+  await button('Calibrated').click();
+  await readings.getByText(/HD calibration failed validation/).waitFor();
+  await page.setViewportSize({ width: 320, height: 760 });
+  assert.ok(await page.evaluate(() => document.body.scrollWidth <= innerWidth), 'Explorer overflow at 320');
+  await page.setViewportSize({ width: 1440, height: 940 });
+  console.log('Verified keyboard filters, HD calibration gap, region selection, first miss and share link');
+
   for (const entry of gallery) {
     const { id, resolution, head, keys, stills, video, at } = entry;
     await page.goto(url + '?' + new URLSearchParams({ sample: id, resolution, head }));
@@ -62,9 +141,17 @@ try {
     assert.equal(src, stills, id);
     assert.equal(width * 9 * (keys.length + 1), height * 3 * 16, id);
     assert.equal(await page.locator('video').count(), 0, id);
+    const label = entry.variant === 'control' ? 'Offline control · excluded from totals' : 'Original ZIP';
+    await readings.getByRole('heading', { name: label + ' · ' + snapshot.head.slice(0, 10), exact: true }).waitFor();
+    if (entry.head !== snapshot.head) {
+      await readings.getByText(/apply only to the scorecard build/).waitFor();
+      assert.equal(await button('Outline').count(), 0);
+    }
     if (!video) continue;
     await button('Video').click();
-    const timing = entry.frameClock ? /Edge uses compositor timestamps/ : /cannot establish precise duration or latency/;
+    const timing = entry.frameClock
+      ? /Edge uses compositor timestamps/
+      : /cannot establish precise duration or latency/;
     await page.getByText(timing).waitFor();
     const player = page.locator('video');
     await page.waitForFunction(() => document.querySelector('video')?.readyState >= 1);
@@ -96,7 +183,7 @@ try {
   await samples.selectOption('RectangleRotatedExample');
   await page.getByText(/No verified recording/).waitFor();
   await samples.selectOption('RectangleExample');
-  await page.getByLabel('Resolution').selectOption('fhd');
+  await page.getByLabel('Resolution', { exact: true }).selectOption('fhd');
   await page.getByText(/No verified recording/).waitFor();
   const pending = Promise.withResolvers();
   const assets = 'https://github.com/user-attachments/**';
