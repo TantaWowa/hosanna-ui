@@ -165,6 +165,53 @@ observed frame or establish a correction for transparent content, text
 or posters. The same 2% test missed a removed line in the independent
 chart. See [Roku capture limits](./roku-capture.md) for HDMI color shifts.
 
+## Calibrated capture score
+
+**Use the capture model for Full HD stills on the measured Ultra.
+Leave HD calibration unmeasured.** The same encoding can remove a
+capture artifact in one region and make a real rendering difference
+more obvious in another. Every original strict score stays visible.
+
+We froze `ultra-jpeg-v1` at `5991059ebf` before making two new offline
+charts. The [signal chart](./roku-capture.md) and an earlier Full HD
+rectangle pattern supplied the fit. Encode the complete Edge image
+once at quality 75 with 4:2:0 chroma, then use the original foreground
+regions and the same 2% limit. Also check each 8 × 8 tile, including
+partial tiles along the bottom and right. A mean absolute error above
+two levels in any RGB channel fails that region. This catches small
+errors that occupy less than 2% of a large region.
+
+On January 2, both previews matched the source RGB of each new chart
+exactly. Each had eight regions, observed at startup, after Right and
+after Left. All three targets logged the same focus sequence and
+returned to their original images. We then introduced eight defects
+one at a time in copies of each browser image. The following numbers
+apply separately to each preview on the Ultra 4850X, OS 16.0.4.
+
+| Design | Raw differences | After prediction | Clean regions rejected | Defects detected |
+| --- | ---: | ---: | ---: | ---: |
+| Full HD | 59,442 | 0 | 0 of 24 | 8 of 8 |
+| HD | 84,288 | 55,906 | 24 of 24 | 8 inconclusive |
+
+Differences are pixel counts summed over 24 region observations. The
+Full HD model caught a small tint, a missing line, an E changed to F,
+a one-pixel shift, reversed stacking, a clipped column, a missing item
+and stale focus. Six of those would have passed the 2% test on the
+predicted image alone. The letter shapes were made from rectangles.
+Real font metrics and motion still require separate checks.
+
+The HD model rejected all eight altered patches, but it also rejected
+every clean patch, so none of those rejections demonstrates detection.
+A separate calculation using the known shapes on a 3:2 grid brought
+the residual below 25 levels everywhere. That calculation depends on
+knowing the scene. It cannot stand in for what the browser drew.
+
+For an unchanged Full HD [InfoPane](/roku-comparisons?sample=InfoPaneExample)
+run at the same commit, the 812 × 490 crop went from 42,994 to 43,877
+changed pixels in Hosanna and from 60,512 to 61,550 in brs-engine at
+each of two checkpoints. Both still failed. The [refresh guide](./contribute-scenegraph.md#refresh-the-sample-scorecard)
+explains how to request the additional score and retain every observation.
+
 ## Repeat the diagnosis
 
 The January 2, 2027 replay used Hosanna `f223b6f590`, brs-engine 2.7.4

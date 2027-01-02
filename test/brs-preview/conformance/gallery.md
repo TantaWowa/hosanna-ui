@@ -386,6 +386,13 @@ experiment shows how easily JPEG can affect thin colored edges. It
 cannot isolate every cause of the difference. Keep both mismatches,
 include every edge pixel and apply the original 2% threshold.
 
+### Add the capture-calibrated score
+
+Pass `--calibrated` to the same scoring command. The strict report and
+review bindings stay intact. Read the [calibration protocol](gallery-calibration.md)
+for the version, per-region fields, held-out controls and limitations.
+Only the validated Full HD profile can receive a calibrated pass.
+
 ### Separate encoding and drawing differences
 
 Keep the gallery variables and the `capture_gallery` function from
