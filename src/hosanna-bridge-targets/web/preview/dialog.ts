@@ -1,4 +1,5 @@
 import { WebSGStandardDialog } from '../sg/WebSGStandardDialog';
+import type { WebSGSceneSurface } from '../sg/WebSGSceneSurface';
 
 interface DialogFields {
   title: string;
@@ -13,6 +14,7 @@ export class WebPreviewDialog extends WebSGStandardDialog {
   private readonly title = document.createElement('div');
   private readonly message = document.createElement('div');
   private uri?: string;
+  private scene?: WebSGSceneSurface;
 
   bind(fields: DialogFields) {
     this.fields = fields;
@@ -39,7 +41,13 @@ export class WebPreviewDialog extends WebSGStandardDialog {
     this.shade.setAttribute('aria-label', this.fields.title);
   }
 
-  show(stage: HTMLElement, background?: Uint8Array) {
+  protected override refreshPalette(): void {
+    this.paintMessagePalette(this.panel, [this.title, this.message], this.scene);
+  }
+
+  show(stage: HTMLElement, background?: Uint8Array, scene?: WebSGSceneSurface) {
+    this.scene = scene;
+    this.refreshPalette();
     if (background) {
       this.uri = URL.createObjectURL(new Blob([background]));
       this.panel.style.backgroundImage = 'url(' + this.uri + ')';
@@ -48,6 +56,7 @@ export class WebPreviewDialog extends WebSGStandardDialog {
   }
 
   hide() {
+    this.scene = undefined;
     this.div!.remove();
     if (this.uri) URL.revokeObjectURL(this.uri);
     this.uri = undefined;

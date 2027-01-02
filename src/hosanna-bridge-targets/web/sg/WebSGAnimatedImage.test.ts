@@ -281,6 +281,21 @@ describe('WebSGAnimatedImage', () => {
     expect(node.mediaWidth).toBe(0);
   });
 
+  it('does not decode a local request cleared by an init observer or fetch missing assets', async () => {
+    const decode = vi.spyOn(node as any, 'decodeWebPAnimation');
+    node.packageBytes = uri => uri === 'pkg:/first.webp' ? new Uint8Array([1]) : undefined;
+    node.observeField('playbackState', () => {
+      if (node.playbackState === 'init') node.uri = '';
+    });
+    node.uri = 'pkg:/first.webp';
+    await vi.waitFor(() => expect(node.playbackState).toBe('stop'));
+    expect(decode).not.toHaveBeenCalled();
+    node.uri = 'https://example.test/missing.webp';
+    await vi.waitFor(() => expect(node.playbackState).toBe('error'));
+    expect(fetch).not.toHaveBeenCalled();
+    expect(node.mediaWidth).toBe(0);
+  });
+
   it('releases decoded WebP patches when an asynchronous decode is superseded', async () => {
     let resolveDecode!: (animation: any) => void;
     const pendingDecode = new Promise<any>((resolve) => {

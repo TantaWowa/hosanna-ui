@@ -1358,6 +1358,50 @@ keep intermediate frames. Neither control logs selection. Verify callbacks
 separately with a two-column grid and a two-row list of three items each.
 The same sequences select grid index 3 and row/item `[1, 1]`.
 
+### Check animated images and effects
+
+After the setup in `test/brs-preview/conformance/ownership.md`, run
+the paired checks in Microsoft Edge.
+
+```sh
+node test/brs-preview/conformance/visual-fields.mjs
+node test/brs-preview/conformance/ownership.mjs
+node test/brs-preview/conformance/poster-pivots.mjs
+node test/brs-preview/run.mjs
+```
+
+The [visual fields check](./scenegraph-coverage.md#animated-images-effects-and-palettes)
+uses the rig's three-frame WebP with 140 ms per frame. It compares the
+decoded pixels in both hosts, including all four edges and the half-opacity
+image. A repeated mask can differ by one channel level at an antialiased
+edge. The array values must match exactly. The dialog must show at least
+1,000 pixels of the local fill, then of the scene fill after clearing
+the local palette.
+
+To repeat the external cases, use the
+[pinned probes](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/test/simulator/probes).
+Package only each probe's original manifest, source, components and images.
+Do not change its files. A different ZIP writer or timestamp can change the
+archive hash. Reuse a single archive across all three targets. Keep the
+ZIP and captures outside Git. Reserve a physical Ultra on Device Deck
+`ms` with `withRoku` from `test/brs-preview/conformance/device.mjs`.
+Use its leased host and release even after failure.
+
+| Probe | Recorded SHA-256 prefix | Check |
+| --- | --- | --- |
+| `animated-image-node-probe` | `baf0a672f615` | Compare seven lines at init and seven at 2 seconds. Treat signed zero as zero. Inspect the white idle and cyan completed frames. |
+| `animation-control-probe` | `078ab7701aec` | Keep the full run through row 034. Match child and group states by row number. Compare target opacity separately, including the held frame and the final writes. |
+| `effect-demo` | `4042168cec54` | Leave the multiline call at line 17 intact. Inspect all nine panels, the animated corner order and the poster fade. |
+| `animated-image-tint-probe` | `bdda82e077b6` | Record the separate 2D constructor failure in Hosanna. The pinned engine matched all eight manual records in the upstream device trace. Its first automatic tint differed. |
+
+For an HD animation check, drive `Effect.borderRadius` with keys
+`[0, 0.5, 1]` and arrays `[90, 0, 50, 0]`, `[0, 80, 0, 100]` and
+`[90, 0, 50, 0]`. Write fractions 0.25, 0.375, 0.5, 0.75, 1 and 0
+before starting a linear four-second repeat. Loop, pause, hold, resume
+for one pass, stop, restart and finish. Record both the immediate reads
+and subsequent state events. Compare frames at the same elapsed time.
+A difference at a timed pause counts even when the final still matches.
+
 ### Check color interpolation
 
 After the rig setup in `test/brs-preview/conformance/ownership.md`, run

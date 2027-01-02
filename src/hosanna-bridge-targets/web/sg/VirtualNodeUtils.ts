@@ -22,9 +22,9 @@ const definitions = [
   ['Poster', 'Group', 'WebSGPoster'],
   ['BusySpinner', 'Group', 'WebSGBusySpinner'],
   ['ProgressBar', 'Group', 'WebSGProgressBar', { focusable: false }],
-  ['AnimatedImage', 'Group', 'WebSGAnimatedImage'],
-  ['Effect', 'Node', 'WebSGEffect'],
-  ['RSGPalette', 'ContextualNode'],
+  ['AnimatedImage', 'Group', 'WebSGAnimatedImage', { focusable: false }],
+  ['Effect', 'Node', 'WebSGEffect', { focusable: false }],
+  ['RSGPalette', 'ContextualNode', 'WebSGRSGPalette', { focusable: false }],
   ['Audio', 'Node', 'WebSGAudio'],
   ['Video', 'Group', 'PlatformSGVideo'],
   ['BifDisplay', 'Group'],
@@ -120,7 +120,8 @@ const definitions = [
   ['Timer', 'Node', 'WebSGTimer'],
   ['ColorFieldInterpolator', 'Node', 'WebSGColorFieldInterpolator'],
   ['FloatFieldInterpolator', 'Node', 'motion'],
-  ['FloatArrayFieldInterpolator', 'BaseFieldInterpolator'],
+  ['BaseFieldInterpolator', 'Node'],
+  ['FloatArrayFieldInterpolator', 'BaseFieldInterpolator', 'WebSGFloatArrayFieldInterpolator', { focusable: false }],
   ['Vector2DFieldInterpolator', 'Node', 'motion'],
 ] as const;
 

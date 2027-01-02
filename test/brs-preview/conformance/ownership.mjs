@@ -282,7 +282,7 @@ async function exercise(browser, server, js) {
 await withBridgePair(channel(), async ({ build, browser, jsServer, channelServer }) => {
   assert.deepEqual(
     build.inputs.filter(path =>
-      /^(hosanna-ui\/views|hosanna-list)\/|\/sg\/(WebFactoryFunctions|sg-global-functions-web)\./.test(path)
+      /^(hosanna-ui\/views|hosanna-list)\/|\/lottie-web\/|\/sg\/(WebFactoryFunctions|sg-global-functions-web)\./.test(path)
     ),
     []
   );
@@ -325,6 +325,10 @@ await withBridgePair(channel(), async ({ build, browser, jsServer, channelServer
       'TargetGroup',
       'TargetList',
       'TargetSet',
+      'AnimatedImage',
+      'Effect',
+      'RSGPalette',
+      'FloatArrayFieldInterpolator',
       'ColorFieldInterpolator',
       'Rectangle',
       'Poster',

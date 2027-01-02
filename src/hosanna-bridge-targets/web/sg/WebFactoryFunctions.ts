@@ -23,8 +23,6 @@ import { WebSGMonoSpaceLabel } from './WebSGMonoSpaceLabel';
 import { WebSGMultiStyleLabel } from './WebSGMultiStyleLabel';
 import { WebSGSimpleLabel } from './WebSGSimpleLabel';
 import { WebSGNode } from './WebSGNode';
-import { WebSGEffect } from './WebSGEffect';
-import { WebSGAnimatedImage } from './WebSGAnimatedImage';
 import { HsShape } from './HsShape';
 import { WebSGScene } from './WebSGScene';
 import { PlatformSGVideo } from '@hs-platform/PlatformSGVideo';
@@ -50,6 +48,7 @@ import { WebSGStandardMessageDialog } from './WebSGStandardMessageDialog';
 import { WebSGTextEditBox } from './WebSGTextEditBox';
 import { WebSGVoiceTextEditBox } from './WebSGVoiceTextEditBox';
 import { WebRoPerfetto } from '../brs/WebRoPerfetto';
+import { WebSGAnimatedImage } from './WebSGAnimatedImage';
 import { WebSGSoundEffect } from './WebSGSoundEffect';
 import { WebRoScreen } from '../brs/WebRoScreen';
 import { WebRoBitmap } from '../brs/WebRoBitmap';
@@ -66,6 +65,8 @@ export type { WebSgNodeConstructor } from './WebSGNativeRegistry';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type RoObjectConstructor = new (...args: any[]) => WebBrsComponent | any;
 
+WebSGAnimatedImage.loadPlayer = async () => (await import('lottie-web')).default;
+
 // These owners depend on the JS app host or have a separate package adapter.
 // Common virtual classes are registered in WebSGNativeRegistry.
 const native = nativeNodeRegistry({
@@ -76,8 +77,6 @@ const native = nativeNodeRegistry({
   WebSGMultiStyleLabel,
   WebSGSimpleLabel,
   WebSGFont,
-  WebSGEffect,
-  WebSGAnimatedImage,
   PlatformSGVideo,
   WebSGAudio,
   WebSGSoundEffect,

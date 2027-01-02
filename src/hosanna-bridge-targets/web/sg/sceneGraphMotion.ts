@@ -1,5 +1,6 @@
 /*!
- * Easing curves adapted from SGTransition.ts and SGUtil.ts under src/extensions/scenegraph in
+ * Easing and array interpolation adapted from SGTransition.ts, SGUtil.ts,
+ * nodes/Interpolator.ts and nodes/FloatArrayFieldInterpolator.ts under src/extensions/scenegraph in
  * https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158
  *
  * MIT License
@@ -54,4 +55,27 @@ export function fieldTrack<T, R>(keys: number[], values: T[], blend: (a: T, b: T
     const t = Math.max(0, Math.min(1, (fraction - keys[start]) / (keys[end] - keys[start])));
     return blend(values[start], values[end], t);
   };
+}
+
+export function inOutQuad(progress: number): number {
+  return progress < 0.5 ? 2 * progress * progress : 1 - 2 * (1 - progress) ** 2;
+}
+
+// Preserve key/value pairing for descending tracks. Validate once on a
+// field change and allocate just the resulting array on each frame.
+export function floatArrayTrack(keys: number[], values: number[][]) {
+  if (!values.length || values.some(row => !Array.isArray(row) || !row.length || !row.every(Number.isFinite)))
+    return undefined;
+  if (values.length === 1) return () => values[0].slice();
+  if (!keys.length && values.length === 2) keys = [0, 1];
+  if (keys.length !== values.length) return undefined;
+  if (keys[0] > keys[keys.length - 1]) {
+    keys = keys.slice().reverse();
+    values = values.slice().reverse();
+  }
+  if (keys.some((key, i) => !Number.isFinite(key) || (i && key <= keys[i - 1]))) return undefined;
+  return fieldTrack(keys, values, (start, end, t) => {
+    if (start.length !== end.length) return undefined;
+    return start.map((value, i) => Math.fround(value + (end[i] - value) * t));
+  });
 }

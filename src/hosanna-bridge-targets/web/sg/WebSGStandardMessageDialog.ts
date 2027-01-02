@@ -1,6 +1,7 @@
 import { ISGNStandardMessageDialog } from '../../common/sg-api';
 import { sgField } from '@hs-src/hosanna-bridge-lib/decorators';
 import { WebSGStandardDialog } from './WebSGStandardDialog';
+import type { WebSGSceneSurface } from './WebSGSceneSurface';
 import './KeyboardDialogStyle.css';
 
 export class WebSGStandardMessageDialog extends WebSGStandardDialog implements ISGNStandardMessageDialog {
@@ -86,7 +87,16 @@ export class WebSGStandardMessageDialog extends WebSGStandardDialog implements I
           this.focusButtons();
         }
       }
-      //update other dialog fields here because it's hidden
+    }
+  }
+
+  protected override refreshPalette(): void {
+    if (this._containerElement) {
+      this.paintMessagePalette(
+        this._containerElement,
+        [this._titleElement, this._messageElement, this._bulletTextElement, this._bottomMessageElement],
+        this.getScene() as WebSGSceneSurface,
+      );
     }
   }
 
@@ -149,6 +159,7 @@ export class WebSGStandardMessageDialog extends WebSGStandardDialog implements I
     });
 
     containerDiv.appendChild(buttonsDiv);
+    this.refreshPalette();
   }
 
   handleButtonClick(buttonElement: HTMLButtonElement) {
