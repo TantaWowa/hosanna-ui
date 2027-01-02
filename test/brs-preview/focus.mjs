@@ -1,6 +1,43 @@
 import { strict as assert } from 'node:assert';
 
 export async function checkFocus(sceneCheck) {
+  // A synchronous transfer must suppress the queued callback from the old list.
+  // Revisit the show() binding with https://app.clickup.com/t/1247bx0p8mg.
+  await sceneCheck(
+    'list-show-transfer',
+    `<LabelList id="first">
+       <ContentNode role="content"><ContentNode title="First"/></ContentNode>
+     </LabelList>
+     <LabelList id="second" translation="[400,0]">
+       <ContentNode role="content"><ContentNode title="Second"/></ContentNode>
+     </LabelList>`,
+    `sub init()
+      first = m.top.findNode("first")
+      first.setFocus(true)
+      first.observeField("itemFocused", "report")
+      m.top.findNode("second").observeField("itemFocused", "report")
+    end sub
+    sub report(event)
+      print "list focus " + event.getNode()
+    end sub`,
+    async (page, logs) => {
+      await page.getByText('Second').waitFor();
+      assert.equal(await page.locator('[data-focused=true]').innerText(), 'Second');
+      assert.deepEqual(logs.filter(line => line.startsWith('list focus ')), ['list focus second']);
+    },
+    {
+      main: `sub Main()
+        screen = CreateObject("roSGScreen")
+        port = CreateObject("roMessagePort")
+        screen.setMessagePort(port)
+        scene = screen.CreateScene("ScopeScene")
+        screen.show()
+        scene.findNode("second").setFocus(true)
+        wait(0, port)
+      end sub`,
+    }
+  );
+
   await sceneCheck(
     'dialog-transfer',
     '<ButtonGroup id="actions"/><LabelList id="menu"/>',
