@@ -1,5 +1,6 @@
 import { WebRoDeviceInfo, videoModeForHeight } from '../brs/WebRoDeviceInfo';
 import { WebRoHdmiStatus } from '../brs/WebRoHdmiStatus';
+import { WebRoInput } from '../brs/WebRoInput';
 import { WebDeviceEmulationState } from '../device-emulation/WebDeviceEmulationState';
 import {
   readWebDeviceEmulationCommandEvent,
@@ -23,6 +24,7 @@ export function deviceEvents(environment, graph, list, signal, resolution) {
   signal.addEventListener('abort', () => info.dispose(), { once: true });
   const displayRecord = value => sgMembers(environment.fromData(value));
   const subscriptions = new Set();
+  const inputs = new Set();
   let snapshot = state.getSnapshot();
 
   function command(event) {
@@ -30,7 +32,8 @@ export function deviceEvents(environment, graph, list, signal, resolution) {
     const previous = snapshot.runtime;
     if (input?.type === 'patch') snapshot = state.patch(input.patch);
     else if (input?.type === 'reset') snapshot = state.reset();
-    else if (input?.type === 'trigger' && input.trigger.type === 'memoryPressure') {
+    else if (input?.type === 'trigger') {
+      if (input.trigger.type !== 'memoryPressure') return state.trigger(input.trigger);
       if (!snapshot.capabilities.memoryPressure.available) return;
       state.trigger(input.trigger);
       snapshot = state.getSnapshot();
@@ -44,6 +47,7 @@ export function deviceEvents(environment, graph, list, signal, resolution) {
 
   function disconnect() {
     for (const entry of subscriptions) entry.detach();
+    for (const detach of inputs) detach();
   }
   signal.addEventListener('abort', disconnect, { once: true });
 
@@ -126,6 +130,28 @@ export function deviceEvents(environment, graph, list, signal, resolution) {
   const usage = () => Math.round(snapshot.runtime.memory.usagePercent);
   return {
     disconnect,
+    input() {
+      const source = new WebRoInput(state, environment.fromData);
+      let cleanup;
+      function detach() {
+        inputs.delete(detach);
+        cleanup?.delete(detach);
+        cleanup = undefined;
+        source.SetMessagePort(undefined);
+      }
+      return aa({
+        [ro]: 'roInput',
+        getmessageport: () => source.GetMessagePort(),
+        setmessageport(value) {
+          detach();
+          source.SetMessagePort(value);
+          if (!source.GetMessagePort()) return;
+          cleanup = graph()?.activeTask?.cleanup;
+          cleanup?.add(detach);
+          inputs.add(detach);
+        },
+      });
+    },
     guide: () => aa({ [ro]: 'roAudioGuide', ...silent }),
     speech: () =>
       aa({

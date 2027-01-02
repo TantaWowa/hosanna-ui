@@ -7,6 +7,7 @@ import { WebRoDeviceCrypto } from '../brs/WebRoDeviceCrypto';
 import { PlatformRoDeviceInfo } from '@hs-platform/PlatformRoDeviceInfo';
 import { WebRoFont } from '../brs/WebRoFont';
 import { WebRoFontRegistry } from '../brs/WebRoFontRegistry';
+import { WebRoInput } from '../brs/WebRoInput';
 import { WebRoInputEvent } from '../brs/WebRoInputEvent';
 import { WebRoMessagePort } from '../brs/WebRoMessagePort';
 import { WebRoRegex } from '../brs/WebRoRegex';
@@ -133,7 +134,7 @@ export const RoFactoryFunctions: Record<string, RoObjectConstructor> = {
   rofilesystem: WebRoFileSystem,
   rofont: WebRoFont,
   rofontregistry: WebRoFontRegistry,
-  // 'roinput': WebRoInput,
+  roinput: WebRoInput,
   roinputevent: WebRoInputEvent,
   romessageport: WebRoMessagePort,
   rolist: WebRoList,

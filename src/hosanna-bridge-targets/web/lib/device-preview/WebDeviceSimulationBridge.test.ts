@@ -7,6 +7,8 @@ import { InputAdapterManager } from '@hs-src/hosanna-ui/lib/input/InputAdapterMa
 import { KeyState, type HsInputEvent } from '@hs-src/hosanna-ui/lib/input/input-api';
 import { RokuRemoteInputAdapter } from '@hs-src/hosanna-bridge-targets/roku/lib/input/RokuRemoteInputAdapter';
 import { WebDeviceEmulationState } from '../../device-emulation/WebDeviceEmulationState';
+import { WebRoInput } from '../../brs/WebRoInput';
+import { WebRoMessagePort } from '../../brs/WebRoMessagePort';
 import { dispatchWebDeviceEmulationCommand, WEB_DEVICE_EMULATION_COMMAND_EVENT } from '../../device-emulation/web-device-emulation-commands';
 import { WebKeyboardRokuInputAdapter } from '../input/WebKeyboardRokuInputAdapter';
 import { WebKeyboardInputAdapter } from '../input/WebKeyboardInputAdapter';
@@ -177,8 +179,52 @@ describe('WebDeviceSimulationBridge', () => {
     bridge.capabilitySettingsActions.invokeAction('trigger.deepLink');
     expect(events).toContainEqual(expect.objectContaining({
       type: SystemEventType.RoInputEvent,
-      data: expect.objectContaining({ mediaType: 'episode', contentId: 'emulated-content' }),
+      data: { url: 'hosanna://content/emulated-content', mediaType: 'episode', contentId: 'emulated-content' },
     }));
+  });
+
+  it('delivers one independent input per bound handle and per system event', () => {
+    const first = new WebRoMessagePort();
+    const second = new WebRoMessagePort();
+    const input = new WebRoInput(state);
+    const other = new WebRoInput(state);
+    const send = (contentId: string) => dispatchWebDeviceEmulationCommand({
+      type: 'trigger', trigger: { type: 'input', parameters: { contentId, note: 'Two words' } },
+    }, target);
+    input.SetMessagePort(first);
+    input.SetMessagePort(first);
+    other.SetMessagePort(second);
+    send('one');
+    const received = first.GetMessage();
+    expect(received.type).toBe('roInputEvent');
+    expect(received.IsInput()).toBe(true);
+    const data = received.GetInfo();
+    expect(data).toEqual({ contentId: 'one', note: 'Two words', displayMode: '1080p', source_ip_addr: '127.0.0.1' });
+    const otherData = second.GetMessage().GetInfo();
+    expect(otherData).toEqual(data);
+    data.contentId = 'edited';
+    expect(received.GetInfo()).toBe(data);
+    expect(otherData.contentId).toBe('one');
+    expect(events).toEqual([{ type: SystemEventType.RoInputEvent, data: expect.objectContaining({ contentId: 'one' }) }]);
+    other.SetMessagePort(undefined);
+    input.SetMessagePort(second);
+    send('two');
+    input.SetMessagePort(undefined);
+    send('dropped');
+    input.SetMessagePort(first);
+    state.patch({ capabilities: { deepLinks: false } });
+    send('disabled');
+    state.patch({ capabilities: { deepLinks: true } });
+    bridge.capabilitySettingsActions.invokeAction('trigger.deepLink');
+    expect(second.GetMessage().GetInfo().contentId).toBe('two');
+    expect(second.PeekMessage()).toBeNull();
+    expect(first.GetMessage().GetInfo().mediaType).toBe('episode');
+    expect(first.PeekMessage()).toBeNull();
+    expect(events.filter(event => event.type === SystemEventType.RoInputEvent)).toHaveLength(4);
+    state.applyProfile('roku-tv', 'rokuhd');
+    send('low resolution');
+    expect(first.GetMessage().GetInfo().displayMode).toBe('720p');
+    input.SetMessagePort(undefined);
   });
 
   it('resolves the app event host lazily and replays the full snapshot when launch completes', () => {

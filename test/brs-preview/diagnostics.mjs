@@ -139,6 +139,14 @@ end function`),
   );
   assert.match(optional, /Cannot read a field of invalid[\s\S]*item\?\.child\.name/);
 
+  const transport = await checkFailure(
+    browser,
+    join(dir, 'Input.zip'),
+    zipSync({ 'source/Main.brs': strToU8('sub Main()\n  input = CreateObject("roInput")\n  input.EnableTransportEvents()\nend sub') }),
+    ['Main (pkg:/source/Main.brs:3:3)']
+  );
+  assert.match(transport, /roInput\.enableTransportEvents[\s\S]*input\.EnableTransportEvents\(\)/i);
+
   // One real throw traverses two upstream links. The caller has no map.
   const generated = 'function ShowCard() {\n  throw "upstream";\n}';
   const original = 'const Caption = () => {\n    const label = <label />;\n    throw "upstream";\n};';

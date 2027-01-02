@@ -10,6 +10,7 @@ export { WebRoBitmap, WebRoRegion, WebRoScreen, WebRoCompositor, WebRoFont };
 import { VirtualBrsComponent } from '../brs/VirtualBrsComponent';
 import { WebRoAppInfo } from '../brs/WebRoAppInfo';
 import { WebRoHdmiStatus } from '../brs/WebRoHdmiStatus';
+import { WebRoInputEvent } from '../brs/WebRoInputEvent';
 import { WebRoByteArray } from '../brs/WebRoByteArray';
 import { WebRoUniversalControlEvent } from '../brs/WebRoUniversalControlEvent';
 
@@ -38,6 +39,7 @@ const methods = new Map();
 for (const cls of [
   WebRoAppInfo,
   WebRoHdmiStatus,
+  WebRoInputEvent,
   WebRoScreen,
   WebRoBitmap,
   WebRoRegion,
