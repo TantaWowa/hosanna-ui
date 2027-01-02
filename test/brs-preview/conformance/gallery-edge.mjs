@@ -129,6 +129,21 @@ async function presentNativeFrame(page, viewport) {
   }
 }
 
+// Playwright's viewport can already report HD while the first compositor
+// swap still comes from a 1272 × 636 native surface. Size the page's content
+// area before drawing the pre-roll or starting the launch clock.
+export async function recordingPreRoll(page, viewport) {
+  const session = await page.context().newCDPSession(page);
+  try {
+    const { windowId } = await session.send('Browser.getWindowForTarget');
+    await session.send('Browser.setContentsSize', { windowId, ...viewport });
+  } finally {
+    await session.detach();
+  }
+  await page.goto('data:text/html,<body style="margin:0;background:white"></body>');
+  return page.screenshot({ type: 'jpeg' });
+}
+
 async function edgeCapture(browser, modules, signal, input, folder, run) {
   const engine = run.target === 'engine';
   const viewport = dimensions(run.resolution);
@@ -153,11 +168,8 @@ async function edgeCapture(browser, modules, signal, input, folder, run) {
     await routeOffline(context, origin, engine ? responses : {}, run.requests);
     page = await context.newPage();
     page.setDefaultTimeout(6000);
-    // Edge can present a smaller initial surface (1272 × 636 for HD)
-    // until the first navigation. Establish the viewport before timing.
-    if (run.recordMotion) await page.goto('data:text/html,<body style="margin:0;background:white"></body>');
+    const initial = run.recordMotion && (await recordingPreRoll(page, viewport));
     if (!engine && input.fixture) await watchLookups(page, origin, paths, run);
-    const initial = run.recordMotion && (await page.screenshot({ type: 'jpeg' }));
     const start = performance.now();
     const now = () => Math.round(performance.now() - start);
     if (initial) {
