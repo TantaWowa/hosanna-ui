@@ -1359,6 +1359,62 @@ numeric conversions can still differ. See
 [Check BrightScript expressions](./contribute-scenegraph.md#check-brightscript-expressions)
 for the inputs, expected values and debugger checks.
 
+### Associative array keys
+
+Quote a key when its spelling matters to a later lookup. An ordinary
+BrightScript associative array accepts either case for reads. A quoted
+key keeps its spelling when enumerated. A bare identifier or dotted
+assignment writes a lowercase name. A bracket assignment keeps the
+spelling of the supplied string, including on a replacement.
+
+```brightscript
+spec = {"clippingRect": [1,2,3,4], "Label": 4, mixedKey: 7}
+print spec.Keys().Join(" ")  ' clippingRect Label mixedkey
+spec.SetModeCaseSensitive()
+print spec["Label"]         ' 4
+print spec["label"]         ' invalid
+print spec.label            ' 4
+```
+
+Objects from `ParseJson` already use exact keys for bracket reads, including
+objects inside arrays. Dotted reads and `LookupCI` ignore case. When both
+`timerService` and `timerservice` exist, the most recently inserted spelling
+won the dotted read in both insertion orders we tested. Changing the
+value of an existing entry kept its place.
+
+We replayed the same offline HD ZIPs in Edge 159 and on a Roku Ultra
+4850X running OS 16.0.4 with a 1080p display. The table counts matching
+output lines against the Ultra. It excludes launch markers and shows
+`for each` order separately. The reference used brs-scenegraph 0.7.4.
+
+| Check | Hosanna `4464304` | Hosanna `669e780` | brs-engine 2.7.4 |
+| --- | ---: | ---: | ---: |
+| RecordKeys, ordered `Keys()` and field operations | 7/11 | 11/11 | 7/11 |
+| RecordKeys, exact position in two `for each` loops | 1/6 | 1/6 | 0/6 |
+| CaseAccess, indexed and dotted reads, writes and calls | 7/7 | 7/7 | 5/7 |
+
+The Ultra and Hosanna now find **two of three fields** after copying the
+JSON into a case-sensitive record. Only the two quoted names match.
+The reference finds three because it also preserves the bare `mixedKey`.
+
+Three more packages tested changes to existing records. These counts
+exclude launch markers and loop order. The one Hosanna mismatch in
+`KeyCopy` was the spelling left after an `Append` collision.
+
+| Check | Hosanna `669e780` | brs-engine 2.7.4 |
+| --- | ---: | ---: |
+| KeyEdits, writes, types and JSON | 27/27 | 20/27 |
+| KeyModes, changing case mode and evaluation order | 22/22 | 19/22 |
+| KeyCopy, SceneGraph fields, events and copies | 14/15 | 11/15 |
+
+**Traversal remains different.** Both loops now visit the same names as
+the Ultra in Hosanna, but in a different order. This can affect
+`Append` when a case-sensitive source has several spellings of one key
+and the destination ignores case. In 19 collision cases, each target
+kept its own loop's last value and spelling. Hosanna matched the Ultra's
+winner in 6 cases and brs-engine in 8. Use explicit key selection when
+a specific spelling must win.
+
 ### Optional access
 
 Each question mark guards one operation. With `gone = invalid`,
