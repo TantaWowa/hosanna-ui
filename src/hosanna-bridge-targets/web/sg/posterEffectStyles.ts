@@ -15,6 +15,8 @@ export function effectRadii(effect: ISGNEffect, dpiX: number, outset = 0, dpiY =
   const radii = values.length >= 4
     ? [values[0], values[1], values[2], values[3]]
     : [values[0] ?? 0, values[0] ?? 0, values[0] ?? 0, values[0] ?? 0];
+  // An unset radius keeps both layers square even with a padded border.
+  if (!values.length) outset = 0;
   const horizontal = radii.map(radius => `${Math.max(0, radius + outset) * dpiX}px`).join(' ');
   if (dpiX === dpiY) return horizontal;
   const vertical = radii.map(radius => `${Math.max(0, radius + outset) * dpiY}px`).join(' ');

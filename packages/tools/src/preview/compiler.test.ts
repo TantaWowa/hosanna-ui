@@ -42,6 +42,27 @@ describe('direct BrightScript generation', () => {
     const { main: second } = bind(testRuntime());
     expect(second({}).next().value[2]).toBe(1);
   });
+  it('accepts Roku multiline argument lists while retaining ordinary call binding and diagnostics', () => {
+    const source = `function Main()
+      return describeShape(
+        [1, 2],
+        {label: "corners"}
+      )
+    end function
+    function describeShape(radii, options)
+      return [radii, options]
+    end function`;
+    const bind = new Function('"use strict"; ' + compile(source))();
+    const { main } = bind({
+      aa: x => x,
+      *result(value) {
+        if (value?.next) return yield* value;
+        return value;
+      },
+    });
+    expect(main().next().value).toEqual([[1, 2], { label: 'corners' }]);
+    expect(() => compile(source.replace('{label: "corners"}', ']'))).toThrow('pkg:/source/start.brs:4:9');
+  });
   it('selects a built-in only for a bare call, keeping local and script function values intact', () => {
     const code = compile(`function Main(len)
       alias = len
