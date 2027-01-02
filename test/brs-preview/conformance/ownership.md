@@ -24,6 +24,7 @@ node test/brs-preview/conformance/opacity.mjs
 node test/brs-preview/conformance/color-interpolation.mjs
 node test/brs-preview/conformance/rectangle-edges.mjs
 node test/brs-preview/conformance/positions.mjs
+node test/brs-preview/conformance/font-activation.mjs
 node test/brs-preview/conformance/poster-pivots.mjs
 node test/brs-preview/conformance/row-posters.mjs
 ```
@@ -36,6 +37,16 @@ the focused title, ordered field callbacks and equal decoded frames at five
 checkpoints. BrightScript has an extra initial focus notification on showing
 the screen, also seen on Roku. The JS check calls the node's input methods.
 Only the ZIP enters through the Scene event dispatcher.
+
+The [font check](font-activation.mjs) blocks a JavaScript font response
+until the first measurement, then compares the settled FHD image with an
+equivalent channel that changes a missing font URI to the same packaged
+face. The shared `sg/textLayout.ts` and `sg/labelPaint.ts` own fitting
+and painting. `WebFontService` coalesces JS requests by family and
+notifies the labels still waiting for that face. The channel loader
+registers its package fonts before executing BrightScript. Use
+`replaceLabelText` to preserve child nodes during a row repaint.
+The ordinary single-line JS path still writes text directly.
 
 The [position check](positions.mjs) moves a Group and its Label together
 in both hosts. It checks logical fields, layout, retained text, style
@@ -300,7 +311,7 @@ beginning with `WebSG` do not guarantee shared ownership.
 | ComponentLibrary | WebSGComponentLibrary | Node | Host exports versus compiled package loader |
 | Scene | WebSGScene | WebSGGroup | Stage, input, background and modal handling |
 | Font | WebSGFont | WebSGPackageFont | Package URI lookup, HD and FHD metrics |
-| Label | WebSGLabel | WebSGMeasuredLabel | Both in `sg/`, different text layout and measurement |
+| Label | WebSGLabel | WebSGMeasuredLabel | Shared fitting and painting for wrapped text of known width. Single-line JS retains DOM measurement. |
 | MonospaceLabel | WebSGMonoSpaceLabel | WebSGMeasuredMonoLabel | Same split for fixed pitch |
 | MultiStyleLabel | WebSGMultiStyleLabel | PreviewMultiStyleLabel | Styled runs and wrapping |
 | SimpleLabel | WebSGSimpleLabel | PreviewSimpleLabel | Font lookup and paint |
