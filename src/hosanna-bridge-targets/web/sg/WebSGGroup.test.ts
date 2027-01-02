@@ -51,6 +51,34 @@ describe('WebSGGroup', () => {
     expect(group.div!.style.transform).not.toContain('translate3d');
   });
 
+  it('restores exact positions when fractional and final values serialize identically', async () => {
+    const group = new WebSGGroup();
+    group.render();
+    const style = group.div!.style;
+    const pixels = [0, 0];
+    // Simulate CSSOM's six significant digits without quantizing the stored value.
+    for (const [axis, property] of ['left', 'top'].entries()) {
+      Object.defineProperty(style, property, {
+        configurable: true,
+        get: () => Number(pixels[axis].toPrecision(6)) + 'px',
+        set: (value: string) => { pixels[axis] = Number.parseFloat(value); },
+      });
+    }
+    group.translation = [47.99998, 167.99998];
+    await Promise.resolve();
+    expect(pixels).toEqual([47.99998, 167.99998]);
+    expect([style.left, style.top]).toEqual(['48px', '168px']);
+
+    group.translation = [48, 168];
+    await Promise.resolve();
+    expect(pixels).toEqual([48, 168]);
+
+    style.left = '47.99998px';
+    group.translation = [48, 168.25];
+    await Promise.resolve();
+    expect(pixels).toEqual([48, 168.25]);
+  });
+
   it('writes transform as a normalized single-line value for stable style guards', () => {
     const group = new WebSGGroup();
     group.rotation = Math.PI / 2;
