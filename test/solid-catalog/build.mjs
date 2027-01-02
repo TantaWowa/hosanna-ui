@@ -109,7 +109,7 @@ function compile(name) {
   const channel = join(build, 'channel');
   const generated = join(build, 'src/solid');
   console.log('Building', name, 'in', build);
-  execFileSync(process.execPath, [join(root, 'packages/tools/dist/cli.js'), 'generate:solid', entry, '--project',
+  execFileSync(process.execPath, [join(root, 'packages/tools/dist/cli.js'), 'generate:solid', entry, '--project', '--source-map',
     '--outDir', generated], { cwd: build, stdio: 'inherit' });
   const project = JSON.parse(text(join(generated, 'solid-project.json')));
   const runtime = ['solid.ts', 'properties.ts', 'navigation.ts', 'bindings.ts'];
@@ -151,6 +151,9 @@ function compile(name) {
   const copy = (from, to) => {
     if (existsSync(from)) cpSync(from, join(channel, to), { recursive: true });
   };
+  // The local preview can follow HSC's embedded TS through these sidecars.
+  // archive() packages only the channel files allowed above.
+  for (const file of project.files) copy(join(generated, file + '.map'), 'src/solid/' + file + '.map');
   if (asyncRuntime) {
     cpSync(join(root, 'src/hosanna-bridge-targets/roku/solid/HsSolidAsync.brs.template'),
       join(channel, 'components/solid/HsSolidAsync.brs'));

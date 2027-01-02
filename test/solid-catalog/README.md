@@ -47,7 +47,30 @@ On 2 January 2027, all ten targets packaged. At `a9a5c042`, three packaged and H
 
 `brightscript-only` is the tenth target and bypasses HSC. All ten generated anchors across the nine Solid apps passed strict XML parsing before and after HSC inserted their 40 script references. Every script resolved inside its ZIP. The nine HSC maps contained the generated TypeScript sources and stayed outside the ZIPs. A separate control reading `value().count` from `createSignal<any>()` still failed with HS-1163. This check covers packaging only. Runtime and visual behavior need separate preview and device runs.
 
-For standalone projects, the generator reads the application's installed Roku SDK types. The catalog can also use the matching declarations in Tools' development dependencies. With a packed CLI, install the SDK packages your app imports in the app itself. Local type-only modules stay under the source directory and do not enter the runtime file list. The generator uses TypeScript's intermediate maps to recover types for the lowered calls and callbacks. The staged HSC maps identify the generated TypeScript. They do not provide an original TSX debugging chain.
+For standalone projects, the generator reads the application's installed Roku SDK types. The catalog can also use the matching declarations in Tools' development dependencies. With a packed CLI, install the SDK packages your app imports in the app itself. Local type-only modules stay under the source directory and do not enter the runtime file list. The generator uses TypeScript's intermediate maps to recover types for the lowered calls and callbacks. The staged HSC maps identify the generated TypeScript. The local TSX sidecars extend that chain for supported expressions.
+
+### Replay standalone screens in Edge
+
+Build a fresh catalog with the pinned checkout above. Keep that checkout and the catalog outside Git.
+
+```sh
+export SOLID_OUTPUT="$(mktemp -d)"
+node test/solid-catalog/build.mjs ../rsg-sdk baseline-app key-handler dynamic-component
+node test/solid-catalog/preview.mjs ../rsg-sdk
+node packages/tools/dist/cli.js preview "$SOLID_OUTPUT/dynamic-component.zip"
+```
+
+The [focused check](preview.mjs) opens the ZIPs directly in Microsoft Edge, blocks external requests and verifies that local maps stay out of the channel. It uses the following checkpoints from an Ultra 4850X running Roku OS 16.0.4 at 1920×1080. Use Device Deck for an exclusive reservation on `ms` before repeating the hardware run and return the device home and release it in cleanup.
+
+| ZIP | Keys | Expected observations |
+| --- | --- | --- |
+| `baseline-app` | Launch and relaunch | Baseline App above Roku RSG. The 100 and 80 pixel labels meet at y=550, with the full stack centered on y=540. |
+| `key-handler` | Right, Down, Select, Play, Right, Left, Play, Left, Play, Right | Modifier, Inner, Inner, Outer, Outer, Modifier, Outer, Outer, Outer, Modifier. Play cycles the modifier filter. Reload clears the last event. |
+| `dynamic-component` | Down, Right, Select, Select, Left, Select, Up, Select, Select, Select | Focus enters the intrinsic section. Props change in place and switching types removes the previous node. The router then visits Settings, About and Home. |
+
+Use Space for Play and Enter for Select. The [four-stack regression](../brs-preview/conformance/vertical-layout.mjs) verifies the shared layout on both browser paths. These observations cover the listed interactions. The measured Ultra background differed from the browser background. This check does not establish typography or motion parity.
+
+For a breakpoint, follow the [staged debug recipe](../../website/docs/solid-standalone.md#pause-in-your-tsx). The builder copies local `.ts.map` files beside the package identities referenced by the HSC map. The replay verifies an actual pause at `dynamic-node.tsx` line 33, column 13, inspects the live key and focus, and resumes to variant B. It calls the anchor's generated `hsDisposeAnchor` twice and mounts a new instance in the same session. A write to the old key handler must leave the callback silent. The next live key must fire on the new instance. The test also removes only the TSX sidecars in a separate temporary copy and verifies generated TypeScript fallback. The original ZIPs and external sources stay untouched.
 
 ### Try an external Solid project
 
