@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { catalog, gallery, isBlankFrame, tolerances } from './gallery.mjs';
 import { digest, dimensions, videoMetadata } from './gallery-capture.mjs';
-import { cases, directory, readCapture } from './gallery-replay.mjs';
+import { cases, directory, launchTimingVersion, readCapture } from './gallery-replay.mjs';
 import { calibratedFrame, calibration, calibrationGap, validated } from './gallery-calibration.mjs';
 import { perceptualFrame, perceptualGap, perceptualMetric } from './gallery-perceptual.mjs';
 import { compareStill, decodeStill } from './gallery-pixels.mjs';
@@ -226,13 +226,13 @@ function eventAssessment(row, events, lines) {
     : unknown('Confirm applicable callbacks separately');
 }
 
-function freeRunning(row) {
+export function freeRunning(row) {
   return Boolean(
     row.checks.motion && (!row.checkpoints.some(c => c.type === 'press') || row.id === 'SimpleAnimatedSprite')
   );
 }
 
-function firstMiss(row, frames) {
+export function firstMiss(row, frames) {
   // A clock can change a few glyphs in the header. The raw whole-frame
   // count remains in the report. Only automatically fail it when even the
   // entire possible clock box cannot account for the excess. Review the
@@ -374,11 +374,69 @@ async function measure(row, device, simulator, predictions, similarities) {
   return { frames, events, motion };
 }
 
+// Capture starts can slip while waiting for HDMI. Local skew then looks
+// perfect even though all requests moved relative to the channel launch.
+function compareLaunchTiming(row, device, simulator) {
+  const clock = run => ({
+    originMs: run.originMs,
+    firstMessageMs: run.events[0]?.ms,
+    activeMs: run.activeMs,
+    loadedMs: run.loadedMs,
+    recordRequestedMs: run.recordRequestedMs,
+    recordReadyMs: run.recordReadyMs,
+    recordStopMs: run.recordStopMs,
+    videoDurationMs: run.video?.durationMs,
+    requestsMs: run.frames.map(frame => frame.requested),
+    inputsMs: run.commands.map(key => key.sent),
+  });
+  const a = clock(device);
+  const b = clock(simulator);
+  const delta = (left, right) => Math.max(0, ...left.map((ms, i) => Math.abs(ms - right[i])));
+  const maxRequestDeltaMs = delta(a.requestsMs, b.requestsMs);
+  const maxInputDeltaMs = delta(a.inputsMs, b.inputsMs);
+  const maxOriginDelayMs = Math.max(a.originMs, b.originMs) - device.firstCheckpointMs;
+  const matched =
+    maxOriginDelayMs <= tolerances.maxTimingDeltaMs &&
+    maxRequestDeltaMs <= tolerances.maxTimingDeltaMs &&
+    maxInputDeltaMs <= tolerances.maxKeySkewMs;
+  return {
+    version: launchTimingVersion,
+    basis: freeRunning(row) ? 'launch' : device.commands.length ? 'input' : 'settled',
+    status: matched ? 'matched' : 'unmeasured',
+    maxOriginDelayMs,
+    maxRequestDeltaMs,
+    maxInputDeltaMs,
+    device: a,
+    simulator: b,
+  };
+}
+
+export function scoreMeasurements(row, device, simulator, measurements, refreshTiming = false) {
+  const launchTiming =
+    refreshTiming || device.launchTimingVersion || simulator.launchTimingVersion
+      ? compareLaunchTiming(row, device, simulator)
+      : undefined;
+  // Leave all recorded pixels, callbacks and relative durations available
+  // for diagnosis. An unmatched phase cannot receive a signed verdict.
+  if (launchTiming?.basis === 'launch' && launchTiming.status === 'unmeasured')
+    return { launchTiming, checks: checksFor(row, unknown('Launch-relative timing outside tolerance')) };
+  const { frames, events, motion } = measurements;
+  const checks = assess(
+    row,
+    frames,
+    events,
+    motion,
+    device.events.map(e => e.line)
+  );
+  const binding = digest(JSON.stringify([catalog, row, device, simulator, measurements]));
+  return { launchTiming, checks, binding };
+}
+
 function skew(device, simulator) {
   return Math.max(0, ...device.commands.map((key, i) => Math.abs(key.skewMs - simulator.commands[i].skewMs)));
 }
 
-async function scoreCase(root, row, item, head, reviews, { calibrated, perceptual }) {
+async function scoreCase(root, row, item, head, reviews, { calibrated, perceptual, launchTiming }) {
   const runs = map(['device', ...simulators], target => load(root, { ...item, target }, head));
   for (const entry of Object.values(runs)) {
     if (!entry.run?.video || !runs.device.run) continue;
@@ -402,6 +460,7 @@ async function scoreCase(root, row, item, head, reviews, { calibrated, perceptua
     const predictions = calibrated ? [] : undefined;
     const similarities = perceptual ? [] : undefined;
     let binding;
+    let timing;
     let maxKeySkewMs;
     let invalid = pair.some(r => r.invalid);
     if (device.gap) checks = checksFor(row, unknown('Roku · ' + device.gap));
@@ -413,14 +472,11 @@ async function scoreCase(root, row, item, head, reviews, { calibrated, perceptua
     } else {
       try {
         measurements = await measure(row, device, simulator, predictions, similarities);
-        checks = assess(
-          row,
-          measurements.frames,
-          measurements.events,
-          measurements.motion,
-          device.run.events.map(e => e.line)
-        );
-        binding = digest(JSON.stringify([catalog, row, device.run, simulator.run, measurements]));
+        ({
+          checks,
+          binding,
+          launchTiming: timing,
+        } = scoreMeasurements(row, device.run, simulator.run, measurements, launchTiming));
       } catch (error) {
         const blank = error.message.startsWith('Blank checkpoint');
         invalid = !blank;
@@ -443,6 +499,7 @@ async function scoreCase(root, row, item, head, reviews, { calibrated, perceptua
       reviews.delete(key);
     }
     results[target] = { key, binding, maxKeySkewMs, invalid, ...summarize(checks), checks, measurements };
+    if (timing) results[target].launchTiming = timing;
     if (calibrated)
       results[target].calibrated = assessCalibration(row, device.run, measurements ? predictions : [], checks);
     if (perceptual) results[target].perceptual = assessPerceptual(row, measurements ? similarities : [], checks);
@@ -473,7 +530,12 @@ export function combine(cases, metric = 'scores') {
   });
 }
 
-export async function scoreGallery(root, head, observations = [], { calibrated = false, perceptual = false } = {}) {
+export async function scoreGallery(
+  root,
+  head,
+  observations = [],
+  { calibrated = false, perceptual = false, launchTiming = false } = {}
+) {
   assert.match(head, /^[0-9a-f]{40}$/, 'Specify the complete simulator commit');
   const reviews = new Map(observations.map(r => [r.key, r]));
   assert.equal(reviews.size, observations.length, 'Duplicate observation');
@@ -490,7 +552,7 @@ export async function scoreGallery(root, head, observations = [], { calibrated =
     for (const control of row.mode === 'external' ? [false, true] : [false]) {
       const group = control ? [] : original;
       for (const item of cases([row.id], control)) {
-        const result = await scoreCase(root, row, item, head, reviews, { calibrated, perceptual });
+        const result = await scoreCase(root, row, item, head, reviews, { calibrated, perceptual, launchTiming });
         group.push(result);
         for (const target of simulators) if (result.results[target].invalid) rejected.push(result.results[target].key);
       }
@@ -540,12 +602,14 @@ if (import.meta.main) {
       review: { type: 'string' },
       calibrated: { type: 'boolean' },
       perceptual: { type: 'boolean' },
+      'launch-timing': { type: 'boolean' },
     },
   });
   const reviews = values.review ? JSON.parse(readFileSync(values.review)) : [];
   const result = await scoreGallery(externalDirectory(values.out), values.head, reviews, {
     calibrated: values.calibrated,
     perceptual: values.perceptual,
+    launchTiming: values['launch-timing'],
   });
   console.log(JSON.stringify(result, undefined, 2));
   if (result.rejected.length) process.exitCode = 1;
