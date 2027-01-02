@@ -1,5 +1,5 @@
 import { SGAssociativeField } from '../sg/SGAssociativeField';
-import { SGNodeUpdate } from '../sg/SGNodeUpdate';
+import { SGNodeUpdate, recordSubtype } from '../sg/SGNodeUpdate';
 import { aa, clearRecord, ro, type as valueType } from './values.js';
 import { copyTypes, fieldType, memberType, nodeHandle, nodeState, setType, sgType } from './valueTypes.js';
 import {
@@ -172,20 +172,27 @@ export function nodeFields(state, target, create, nodes, rendering, afterWrite) 
     }
     return result;
   }
+  function populateNode(node, fields, update) {
+    nodes.get(node).fields.update(fields, update);
+  }
   function setFields(values, update) {
     for (const [name, value] of Object.entries(values)) {
       const key = lower(name);
       if (update && key === 'children') {
         if (!Array.isArray(value)) continue;
         for (const item of value) {
-          const child = update.node(item, state.top.subtype());
+          const child = nodes.has(item) ? item : update.node(item, state.top.subtype());
           if (child) state.top.appendchild(child);
         }
         continue;
       }
       if (update && key === 'subtype') continue;
       const tag = memberType(values, name, value);
-      if (update?.addFields && !touch(key)) add(key, inferredType(value, tag));
+      if (update?.addFields && !touch(key)) {
+        const type = inferredType(value, tag);
+        const node = type === 'assocarray' && typeof recordSubtype(value) === 'string';
+        add(key, node ? 'node' : type);
+      }
       write(key, value, update, tag);
     }
     return true;
@@ -237,9 +244,10 @@ export function nodeFields(state, target, create, nodes, rendering, afterWrite) 
     },
     setfield: (name, value, tag) => write(lower(name), value, false, tag),
     setfields: values => setFields(values),
-    update: (values, addFields = false, operation = new SGNodeUpdate(addFields, create)) => setFields(values, operation),
+    update: (values, addFields = false) => setFields(values, new SGNodeUpdate(addFields, create, populateNode)),
   });
   state.fields = {
+    update: setFields,
     copyValue,
     transfer,
     declare(field) {

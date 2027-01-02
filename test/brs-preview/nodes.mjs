@@ -39,12 +39,21 @@ export async function checkNodes(sceneCheck) {
         q = CreateObject("roSGNode","Group")
         q.addField("held","node",false)
         q.addField("raw","assocarray",false)
-        q.update({held:a, raw:a},add)
+        q.update({held:a, raw:a, extra:a},add)
         if q.held.subtype() <> "Badge" or q.held.hasField("extra") <> add then throw "node field"
         if type(q.raw) <> "roAssociativeArray" or q.held.isSameNode(c) then throw "record"
+        if q.hasField("extra") <> add then throw "addFields"
+        if add and not q.extra.isSameNode(q.held) then throw "new node field"
         q.update({held:{subtype:"Missing"}},add)
         if q.held <> invalid then throw "missing type"
       end for
+      child = CreateObject("roSGNode","Rectangle")
+      cyclic = {children:[child]}
+      cyclic.children.push(cyclic)
+      g = CreateObject("roSGNode","Group")
+      g.update({children:[cyclic]},false,{node:"not a constructor"})
+      nested = g.getChild(0)
+      if nested.getChildCount() <> 1 or not nested.getChild(0).isSameNode(child) then throw "live handle"
       m.top.findNode("declared").text = "Record checks passed"
     end sub`,
     async page => page.getByText('Record checks passed').waitFor(),

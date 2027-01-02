@@ -167,6 +167,39 @@ describe('Web Global Functions', () => {
   describe('native node resolution', () => {
     const create = (name: string) => CreateObject<WebSGNode>('rOsGnOdE', name);
 
+    it('keeps live child identity and stops cycles in update records', () => {
+      const root = create('Group');
+      const handle = create('Rectangle');
+      const record: { children: object[] } = { children: [handle] };
+      record.children.push(record);
+      root.update({ children: [record] });
+      const parent = root.getChild(0);
+      expect(parent.getChildCount()).toBe(1);
+      expect(parent.getChild(0)).toBe(handle);
+      parent.update({ children: [root, parent] });
+      expect(root.getParent()).not.toBe(parent);
+      expect(parent.getChildCount()).toBe(1);
+    });
+
+    it('routes application records through their own constructor and update method', () => {
+      class Badge extends WebSGNode {
+        override update(...args: [fields: object, addFields?: boolean]) {
+          expect(args).toHaveLength(2);
+          super.update(...args);
+        }
+      }
+      SGFactoryFunctions.localbadge = Badge;
+      try {
+        const parent = create('Group');
+        parent.update({ children: [{ SUBTYPE: 'LocalBadge', caption: 'First' }] }, true);
+        const badge = parent.getChild(0);
+        expect(badge).toBeInstanceOf(Badge);
+        expect(badge.getField('caption')).toBe('First');
+      } finally {
+        delete SGFactoryFunctions.localbadge;
+      }
+    });
+
     it.each([false, true])('resolves child records without rewriting keys (addFields=%s)', addFields => {
       const group = create('Group');
       const first = group.createChild('Rectangle');

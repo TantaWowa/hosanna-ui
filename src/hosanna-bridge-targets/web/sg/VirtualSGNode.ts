@@ -536,7 +536,19 @@ export class VirtualSGNode implements IObservableWebSGNode, ISGNNode {
     return true;
   }
 
-  update(fields: any, addFields: boolean = false, operation?: SGNodeUpdate<ISGNNode>) {
+  update(fields: any, addFields: boolean = false) {
+    this.applyUpdate(fields, addFields);
+  }
+
+  // Pass the operation only to our internal path. Custom JS registrations
+  // keep their public two-argument update method.
+  private static populateChild(child: ISGNNode, fields: object, operation: SGNodeUpdate<ISGNNode>) {
+    if (child instanceof VirtualSGNode && child.update === VirtualSGNode.prototype.update) {
+      child.applyUpdate(fields, operation.addFields, operation);
+    } else child.update(fields, operation.addFields);
+  }
+
+  private applyUpdate(fields: any, addFields: boolean, operation?: SGNodeUpdate<ISGNNode>) {
     // Start batch update - disable renders during field updates
     const wasUpdating = this._isUpdating;
     this._isUpdating = true;
@@ -546,10 +558,17 @@ export class VirtualSGNode implements IObservableWebSGNode, ISGNNode {
         const name = key.toLowerCase();
         if (name === 'children') {
           if (!Array.isArray(fields[key])) continue;
-          operation ??= new SGNodeUpdate<ISGNNode>(addFields, type => CreateObject('roSGNode', type, optionalNode));
+          operation ??= new SGNodeUpdate<ISGNNode>(
+            addFields,
+            type => CreateObject('roSGNode', type, optionalNode),
+            VirtualSGNode.populateChild
+          );
           for (const item of fields[key]) {
-            const child = operation.node(item, this._subType);
-            if (child) this.appendChild(child);
+            const child = item instanceof VirtualSGNode ? item : operation.node(item, this._subType);
+            if (!child || child === this) continue;
+            let owner = this.getParent();
+            while (owner instanceof VirtualSGNode && owner !== child) owner = owner.getParent();
+            if (owner !== child) this.appendChild(child);
           }
         } else if (name !== 'subtype') {
           const descriptor = this.getPropertyDescriptor(key);
