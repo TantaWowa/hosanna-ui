@@ -83,10 +83,12 @@ test('replay all 72 HD constructors in both Edge previews', { skip: !modules, ti
 
   // Protect what worked on e3d0842 without treating its gaps as requirements.
   const shared = new Set([
+    'DialogBase', 'StdDlgGraphicItem', 'StdDlgItemGroup',
     'StandardDialog', 'StandardKeyboardDialog', 'StandardPinPadDialog', 'StandardProgressDialog',
     'StdDlgActionCardItem', 'StdDlgBulletTextItem', 'StdDlgButton', 'StdDlgButtonArea', 'StdDlgContentArea',
     'StdDlgCustomItem', 'StdDlgDeterminateProgressItem', 'StdDlgKeyboardItem', 'StdDlgMultiStyleTextItem',
     'StdDlgProgressItem', 'StdDlgSideCardArea', 'StdDlgTextItem', 'StdDlgTitleArea',
+    'Audio', 'SoundEffect',
     'AnimatedImage', 'Effect', 'RSGPalette', 'FloatArrayFieldInterpolator',
     'DynamicCustomKeyboard', 'DynamicKeyboard', 'DynamicKeyGrid', 'DynamicMiniKeyboard',
     'DynamicPinPad', 'ParentalControlPinPad', 'VoiceTextEditBox',

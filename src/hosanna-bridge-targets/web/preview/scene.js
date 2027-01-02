@@ -12,6 +12,8 @@ import { PreviewInfoPane, PreviewSimpleLabel, PreviewScrollingLabel } from './la
 import { WebSGPoster } from '../sg/WebSGPoster';
 import { WebSGBusySpinner } from '../sg/WebSGBusySpinner';
 import { WebSGTask } from '../sg/WebSGTask';
+import { closeAudio } from '../sg/audioResources';
+import { bindAudio } from './audio.js';
 import { WebSGTimer } from '../sg/WebSGTimer';
 import { WebSGChannelStore } from '../sg/WebSGChannelStore';
 import { bindChannelStore } from './channelStore.js';
@@ -223,7 +225,8 @@ export function sceneGraph(
     if (state) state.disposed = true;
     for (const child of view.children) dispose(child);
     cleanup.get(view)?.();
-    if (view instanceof WebSGTimer || view instanceof WebSGChannelStore) view.unmount();
+    if (view instanceof WebSGTimer || view instanceof WebSGChannelStore || state?.base === 'audio' || state?.base === 'soundeffect')
+      view.unmount();
     // An item label can share an application font. Drop only this label's
     // listener, without registering every detached label in the cleanup map.
     if (view instanceof WebSGLabel && view.div) view.unmount();
@@ -460,6 +463,7 @@ export function sceneGraph(
       if (key === 'close' && value && modal === state) showDialog(undefined);
     });
     state.root = component ? top : parent?.root;
+    if (base === 'audio' || base === 'soundeffect') bindAudio(state, target, nodes, bytes);
     if (view instanceof WebSGRSGPalette) {
       Object.defineProperty(target, 'colors', {
         get: () => view.colors,
@@ -869,7 +873,11 @@ export function sceneGraph(
     if (clone) {
       clone.source.fields.copyTo(state, clone.bare);
       if (clone.deep) {
-        for (const child of clone.source.view.children) top.appendchild(nodes.get(child).top.clone(true));
+        // Constructors already created the painted dialog background or
+        // graphic Poster. Clone authored children after that native child.
+        for (const child of clone.source.view.children) {
+          if (child !== clone.source.intrinsicChild) top.appendchild(nodes.get(child).top.clone(true));
+        }
       }
     }
     // CreateScene returns this same handle to Main. Only the screen defers
@@ -885,7 +893,19 @@ export function sceneGraph(
         const own = component?.children ?? [];
         for (const [index, child] of [...own, ...children].entries()) {
           const item = node(child.type, child.attributes, state, child.children, childOptions);
-          if (item && index < own.length) nodes.get(item).internal = true;
+          // A literal abstract child leaves the preceding XML on screen.
+          // Roku stops building the tree before the containing scene's init.
+          if (!item && nativeTypes.get(child.type.toLowerCase())?.abstract) {
+            console.warn('Could not create node of unknown type "' + child.type + '"');
+            state.xmlFailed = true;
+            return;
+          }
+          const record = nodes.get(item);
+          if (record?.xmlFailed) {
+            state.xmlFailed = true;
+            return;
+          }
+          if (record && index < own.length) record.internal = true;
           if (child.attributes.role) top[child.attributes.role.toLowerCase()] = item;
         }
       }
@@ -1010,6 +1030,7 @@ export function sceneGraph(
       window.removeEventListener('keyup', key, true);
       window.removeEventListener('resize', resize);
       clock.close();
+      closeAudio(host);
       WebSGTimer.close(host);
       WebSGChannelStore.close(host);
       tasks.close();

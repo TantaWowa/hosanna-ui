@@ -31,7 +31,6 @@ import { WebSGNode } from './WebSGNode';
 import { HsShape } from './HsShape';
 import { WebSGScene } from './WebSGScene';
 import { PlatformSGVideo } from '@hs-platform/PlatformSGVideo';
-import { WebSGAudio } from './WebSGAudio';
 import { nativeNodeRegistry, type WebSgNodeConstructor } from './WebSGNativeRegistry';
 import { WebBrsComponent } from '../brs/WebBrsComponent';
 import { WebSGStandardKeyboardDialog } from './WebSGStandardKeyboardDialog';
@@ -53,7 +52,6 @@ import { WebSGTextEditBox } from './WebSGTextEditBox';
 import { WebSGVoiceTextEditBox } from './WebSGVoiceTextEditBox';
 import { WebRoPerfetto } from '../brs/WebRoPerfetto';
 import { WebSGAnimatedImage } from './WebSGAnimatedImage';
-import { WebSGSoundEffect } from './WebSGSoundEffect';
 import { WebRoScreen } from '../brs/WebRoScreen';
 import { WebRoBitmap } from '../brs/WebRoBitmap';
 import { WebRoCompositor } from '../brs/WebRoCompositor';
@@ -101,8 +99,6 @@ const native = nativeNodeRegistry({
   WebSGSimpleLabel,
   WebSGFont,
   PlatformSGVideo,
-  WebSGAudio,
-  WebSGSoundEffect,
   WebSGStandardKeyboardDialog: WebSGStandardKeyboardDialog.bind(undefined, true),
   WebSGTextEditBox,
 });

@@ -989,6 +989,43 @@ For a reproduction from the pinned checkout, use the
 Check all 22 positions and 221 events in order. Parsing the strings back
 into numbers can hide a formatting regression.
 
+### Check offline audio
+
+Run these checks from the repository root with the tools built and the
+rig dependencies installed.
+
+```sh
+node test/brs-preview/conformance/audio.mjs
+npx vitest run src/hosanna-bridge-targets/web/sg/WebSGAudio.test.ts \
+  src/hosanna-bridge-targets/web/sg/WebSGSoundEffect.test.ts \
+  src/hosanna-bridge-targets/web/lib/audio/WebSoundEffectPlayer.test.ts
+```
+
+The Edge check generates one second of quiet PCM noise in memory and
+refuses unmuted playback. It sends the same keys through the rig bridge
+and a compiled channel ZIP. It checks repeated controls, completion,
+resource cleanup and the channel's response to an unavailable URL. The
+JavaScript graph must remain independent of the preview compiler.
+
+To repeat the hardware comparison, reserve an Ultra through Device Deck
+on `ms` and use one unchanged offline package on every target. Keep the
+ZIP, traces and captures outside Git. Leave system volume alone. Before
+playback verify `Audio.mute` is true and every effect has volume zero.
+Return Home and release the lease even if a check fails.
+
+- **Audition** (`fe0cc08c`) used an eight-second MP3 and a 1.25-second
+  WAV of synthetic noise. Set the notification interval to one second.
+  Start idle. Press OK eight times to play both, pause and play the
+  effect twice, resume and stop the effect, stop Audio, replay through
+  completion, request absent files, restore the files and release both.
+  Compare state, control, position, duration, error code and load status
+  in observer order at each checkpoint. HD design ran at 1080p on
+  Ultra 4850X OS 16.0.4. One Edge replay matched all 77 probe lines.
+- **Intervals** (`59152966`) checked default fields, repeated controls,
+  six simultaneous effects and seeking during playback. Compare the
+  sixth result separately. Record position and timing differences
+  [alongside the callback results](./scenegraph-coverage.md#muted-audio-and-soundeffect).
+
 ### Check Timer callbacks
 
 Use the [offline probe setup](#replay-a-probe). For the paired JavaScript
@@ -1694,7 +1731,41 @@ Compare opening, focus, selection and close messages in order. Preserve
 the app's own log labels even where several dialogs print the same
 closing message. Record the actual OS, resolution, package hash and
 browser revisions. The 4850X reference used Roku OS 16.0.4 at 1920 × 1080.
-Use the separate HD controls for the action card and side card.
+Use the separate HD controls for the checkbox and side card.
+
+For the radio card example, relaunch the same ZIP. Press Down 11 times
+from the first row. Press OK, Up, Up, Down, OK, Down, OK, Back. Keep
+the initial screen and each of the 19 resulting frames. Look for the
+button highlight, focus entering the first card, the end stop, focus
+moving independently of the selected dot, two changes of selection
+and the restored menu. The twelfth entry opens `RadioButtonActionCardsDialog`.
+It can be tested without opening the broken tenth entry.
+
+Run `node test/brs-preview/conformance/dialog-items.mjs` for a smaller
+paired check. The generated HD control contains a packaged color swatch,
+three radio cards and two buttons. It checks the Poster pixels, group
+rectangle, child order, focus and observer sequence in both hosts.
+Use separate XML cases for an extension of `DialogBase` and a literal
+`<DialogBase/>`. The former returns `invalid` when constructed. The latter
+retains earlier siblings, reports the unknown type and skips scene init.
+
+For a device refresh, use the same three HD inputs on all targets.
+Keep these controls outside the repository. Verify the SHA-256 prefixes
+and launch each control separately. The reference run used a 1280 × 720
+design on the Ultra's 1080p display and Edge 159.0.4402.72. Compare
+graphics in design coordinates.
+
+| Input | SHA-256 prefix | Keys after launch |
+| --- | --- | --- |
+| CardChoices | `90b002271c124b6d` | OK Up OK Up OK Down Down OK Back OK Up Back OK Up Back |
+| CardChoices3, XML extension | `c60cebf6844950b9` | None |
+| CardChoices4, literal XML | `d8946ca95a3744b6` | None |
+
+Compare every non-rectangle probe line in order. For the geometry
+check, compare the panel, background, graphic, both Posters, group and
+three radio cards at each open checkpoint. Accept a one-pixel difference
+per HD coordinate and require the same focus flag. Keep differences in
+private labels and divider children separate.
 
 The following reuse decisions refer to
 [brs-engine at `1871042`](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/src/extensions/scenegraph).
@@ -1706,6 +1777,7 @@ The MIT notice is in `web/sg/WebSGStandardModal.ts`.
 | Standard, message, keyboard, PIN and progress dialogs | `nodes/StandardDialog.ts` and `nodes/StandardMessageDialog.ts` | Adapt focus targets, widget-first navigation and message ordering. Check repeated OK, cancellation, caller focus and the separate progress Back rule. |
 | Title, content, side card, button areas and buttons | `nodes/StdDlgContentArea.ts`, `nodes/StdDlgSideCardArea.ts` and `nodes/StandardDialog.ts` | Adapt column layout, side extent and button traversal. Use measured device spacing. Check the side swatch and skipped action. |
 | Text, bullets, styled text, action cards and custom items | `nodes/StdDlgTextItem.ts` and `nodes/StdDlgBulletTextItem.ts` | Reuse the measured-height and delimiter rules. Use the shared text layout, styled runs and SG children. Check scrolling, checked state, custom width and ink. |
+| Graphic, group and dialog base | `factory/NodeFactory.ts` and `nodes/StdDlgActionCardItem.ts` | Adapt repeated OK delivery. The two Group aliases lack the measured Poster and radio behavior. Use shared dialog parts, keep the base abstract and test child identity, alignment and selection order. |
 | Keyboard, busy and determinate items | `nodes/StandardDialog.ts` | Use the existing dynamic key grid and a browser-painted ring. Check the `h` event and visible progress changes. |
 
 Keep layout, rendering and key handling in `WebSGStandardModal` and
