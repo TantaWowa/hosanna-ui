@@ -1694,7 +1694,41 @@ Compare opening, focus, selection and close messages in order. Preserve
 the app's own log labels even where several dialogs print the same
 closing message. Record the actual OS, resolution, package hash and
 browser revisions. The 4850X reference used Roku OS 16.0.4 at 1920 × 1080.
-Use the separate HD controls for the action card and side card.
+Use the separate HD controls for the checkbox and side card.
+
+For the radio card example, relaunch the same ZIP. Press Down 11 times
+from the first row. Press OK, Up, Up, Down, OK, Down, OK, Back. Keep
+the initial screen and each of the 19 resulting frames. Look for the
+button highlight, focus entering the first card, the end stop, focus
+moving independently of the selected dot, two changes of selection
+and the restored menu. The twelfth entry opens `RadioButtonActionCardsDialog`.
+It can be tested without opening the broken tenth entry.
+
+Run `node test/brs-preview/conformance/dialog-items.mjs` for a smaller
+paired check. The generated HD control contains a packaged color swatch,
+three radio cards and two buttons. It checks the Poster pixels, group
+rectangle, child order, focus and observer sequence in both hosts.
+Use separate XML cases for an extension of `DialogBase` and a literal
+`<DialogBase/>`. The former returns `invalid` when constructed. The latter
+retains earlier siblings, reports the unknown type and skips scene init.
+
+For a device refresh, use the same three HD inputs on all targets.
+Keep these controls outside the repository. Verify the SHA-256 prefixes
+and launch each control separately. The reference run used a 1280 × 720
+design on the Ultra's 1080p display and Edge 159.0.4402.72. Compare
+graphics in design coordinates.
+
+| Input | SHA-256 prefix | Keys after launch |
+| --- | --- | --- |
+| CardChoices | `90b002271c124b6d` | OK Up OK Up OK Down Down OK Back OK Up Back OK Up Back |
+| CardChoices3, XML extension | `c60cebf6844950b9` | None |
+| CardChoices4, literal XML | `d8946ca95a3744b6` | None |
+
+Compare every non-rectangle probe line in order. For the geometry
+check, compare the panel, background, graphic, both Posters, group and
+three radio cards at each open checkpoint. Accept a one-pixel difference
+per HD coordinate and require the same focus flag. Keep differences in
+private labels and divider children separate.
 
 The following reuse decisions refer to
 [brs-engine at `1871042`](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/src/extensions/scenegraph).
@@ -1706,6 +1740,7 @@ The MIT notice is in `web/sg/WebSGStandardModal.ts`.
 | Standard, message, keyboard, PIN and progress dialogs | `nodes/StandardDialog.ts` and `nodes/StandardMessageDialog.ts` | Adapt focus targets, widget-first navigation and message ordering. Check repeated OK, cancellation, caller focus and the separate progress Back rule. |
 | Title, content, side card, button areas and buttons | `nodes/StdDlgContentArea.ts`, `nodes/StdDlgSideCardArea.ts` and `nodes/StandardDialog.ts` | Adapt column layout, side extent and button traversal. Use measured device spacing. Check the side swatch and skipped action. |
 | Text, bullets, styled text, action cards and custom items | `nodes/StdDlgTextItem.ts` and `nodes/StdDlgBulletTextItem.ts` | Reuse the measured-height and delimiter rules. Use the shared text layout, styled runs and SG children. Check scrolling, checked state, custom width and ink. |
+| Graphic, group and dialog base | `factory/NodeFactory.ts` and `nodes/StdDlgActionCardItem.ts` | Adapt repeated OK delivery. The two Group aliases lack the measured Poster and radio behavior. Use shared dialog parts, keep the base abstract and test child identity, alignment and selection order. |
 | Keyboard, busy and determinate items | `nodes/StandardDialog.ts` | Use the existing dynamic key grid and a browser-painted ring. Check the `h` event and visible progress changes. |
 
 Keep layout, rendering and key handling in `WebSGStandardModal` and
