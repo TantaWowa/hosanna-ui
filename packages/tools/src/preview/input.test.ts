@@ -95,3 +95,52 @@ it('diagnoses a broken component at its editable workspace location', async () =
   );
   await expect(previewFiles(root)).rejects.toThrow(pathToFileURL(script).href + ':2:7');
 });
+
+it('previews the configured generated Hosanna channel without running the app build', async () => {
+  const output = 'platforms/out/TV app/';
+  const config = write('platforms/hsconfig-roku.json', JSON.stringify({ cwd: '..', outDir: output + 'components' }));
+  write('package.json', '{"scripts":{"build:roku":"node build.js"},"devDependencies":{"@tantawowa/hosanna-ui":"*"}}');
+  write('build.js', 'throw Error("Do not load")');
+  stage(output);
+  write(output + 'assets/demo.txt', 'sample');
+  write(
+    output + 'components/View.xml',
+    '<component name="View" extends="Scene"><script uri="pkg:/source/app.brs"/></component>'
+  );
+  write(output + 'source/app.brs', 'sub init()\n  print "mounted"\nend sub');
+  const selected = { kind: 'generated BrightScript', path: join(root, 'platforms/out/TV app') };
+  expect(resolvePreviewInput(root)).toEqual(selected);
+  expect(resolvePreviewInput(config)).toEqual(selected);
+  const generated = await previewFiles(root, undefined, true, { id: '1 + 2' });
+  const staged = await previewFiles(selected.path);
+  expect(generated.channel.sha256).toBe(staged.channel.sha256);
+  expect(generated.channel.search).toBe('?id=1%20%2B%202');
+  expect(generated.channel.sources).toHaveProperty(['components/View.xml']);
+  expect(generated.channel.assets).toEqual(['assets/demo.txt']);
+  expect(generated.scripts).toBe(2);
+  expect(generated.functions).toBeGreaterThan(1);
+  expect(generated.channel.paths).toEqual(staged.channel.paths);
+});
+
+it('requires an explicit choice when both a native project and HSC output exist', () => {
+  const config = write('platforms/hsconfig-roku.json', '{"outDir":"roku/src/components"}');
+  stage('platforms/roku/src/');
+  mkdirSync(join(root, 'platforms/roku/src/components'));
+  write('bsconfig.json', '{}');
+  expect(() => resolvePreviewInput(root)).toThrow(/Ambiguous.*BrighterScript.*Hosanna/);
+  expect(resolvePreviewInput(config).path).toBe(join(root, 'platforms/roku/src'));
+});
+
+it('rejects missing, malformed, untrusted or linked Hosanna output instead of selecting another build', () => {
+  const name = 'platforms/hsconfig-roku.json';
+  stage('platforms/roku/src/');
+  write(name, '{"outDir":"other/components"}');
+  expect(() => resolvePreviewInput(root)).toThrow(/Hosanna.*build:roku/);
+  write(name, '{');
+  expect(() => resolvePreviewInput(root)).toThrow(/Hosanna.*hsconfig-roku.json/);
+  write(name, '{"outDir":"../../outside/components"}');
+  expect(() => resolvePreviewInput(root)).toThrow(/outside/i);
+  write(name, '{"outDir":"link/components"}');
+  symlinkSync(join(root, 'platforms/roku/src'), join(root, 'platforms/link'), 'dir');
+  expect(() => resolvePreviewInput(root)).toThrow(/link/i);
+});

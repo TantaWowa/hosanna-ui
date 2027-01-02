@@ -60,6 +60,45 @@ checkpoints. Matching hashes show which package was used. A behavior or
 rendering difference still needs its own evidence. Keep the original ZIP,
 maps and captures outside Git.
 
+### Compare the unchanged Media starter
+
+From a bootstrapped checkout, create a disposable app outside the
+repository. Keep the SDK and compiler versions selected by the starter.
+
+```bash
+HST="$PWD/node_modules/.bin/hst"
+app="$(mktemp -d)/media"
+"$HST" template:create "$app" --template app --no-git
+npm --prefix "$app" run build:roku
+"$HST" preview "$app" --debug
+```
+
+Open the URL with `?case=Preview` in Edge. In a second terminal run
+`npm run dev` from the new app for [JavaScript mode](./scenegraph-coverage.md#compare-javascript-and-generated-hosanna-brightscript).
+For a hardware run, use the [same channel snapshot](#verify-the-channel-package)
+and `{ case: 'Preview' }` on both targets. Match the full HD viewport.
+Use only the arrow keys below, waiting for focus to settle at each step.
+
+| Keys | Expected focus after each press |
+| --- | --- |
+| Launch | Featured journey |
+| Down, Right, Right, Left | Beyond the blue, A quieter world, Where the tide goes, A quieter world |
+| Up, Up, Right, Left, Down | Featured journey, Home, Browse, Home, Featured journey |
+
+HSC 2.4.2 produced 24 BrightScript files for this comparison. Both Edge
+modes matched all ten settled focus targets on a Roku Ultra 4850X
+running OS 16.0.4. The first three poster outlines
+started at x = 96, 534 and 972, each 414 pixels wide. The starter's
+published SDK 2.8.1 could wrap the hero text differently during font
+loading. With the local SDK and generated BrightScript, both previews
+showed the same two lines as Roku. Check motion separately. The HDMI
+capture repeated frames, so these observations establish no latency
+result.
+
+Run `node test/brs-preview/run.mjs` for a smaller offline check. It
+loads a staged channel via HSC configuration, exercises a key handler
+and verifies a missing method points back to the TypeScript in its map.
+
 ### Check app metadata without reading a device registry
 
 `node test/brs-preview/run.mjs` runs the same BrightScript against a staged

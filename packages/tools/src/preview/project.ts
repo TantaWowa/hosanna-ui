@@ -8,7 +8,7 @@ import { DefaultFiles, RokuDeploy } from 'roku-deploy/dist/RokuDeploy';
 import { flattenDiagnosticMessageText, parseConfigFileTextToJson } from 'typescript';
 import type { ComponentSource } from './components';
 import { PreviewCompileError } from './diagnostics';
-import { channelFiles, PreviewInputError } from './input';
+import { channelFiles, checkedPath, insideProject, PreviewInputError } from './input';
 import type { ProjectMap } from './upstream';
 
 interface Project {
@@ -17,23 +17,6 @@ interface Project {
   maps: Map<string, ProjectMap>;
   originalXml: Map<string, ComponentSource>;
   diagnostics: string[];
-}
-
-function inside(root: string, path: string) {
-  const name = relative(root, path);
-  if (isAbsolute(name) || name === '..' || name.startsWith('..' + sep))
-    throw new PreviewInputError('Path outside the selected project: ' + path);
-  return name;
-}
-
-function checkedPath(root: string, path: string) {
-  const name = inside(root, path);
-  let folder = root;
-  for (const segment of name.split(sep)) {
-    folder = join(folder, segment);
-    if (lstatSync(folder).isSymbolicLink()) throw new PreviewInputError('Unsafe project link: ' + name);
-  }
-  return name;
 }
 
 // Read JSON with comments without asking a build runner to discover or load
@@ -88,7 +71,7 @@ function mappedFiles(root: string, rootDir: string, config: BsConfig, configs: S
   for (const entry of entries) {
     const src = pattern(entry).replace(/^!/, '');
     if (isAbsolute(src)) throw new PreviewInputError('Expected a relative project file pattern: ' + src);
-    inside(root, resolve(rootDir, src));
+    insideProject(root, resolve(rootDir, src));
     if (typeof entry !== 'string' && entry.dest) packagePath(entry.dest.replace(/[/\\]+$/, ''));
   }
 

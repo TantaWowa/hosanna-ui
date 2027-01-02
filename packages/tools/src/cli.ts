@@ -381,9 +381,9 @@ yargs(hideBin(process.argv))
   })
   .command(
     'preview [input]',
-    'Preview a trusted Roku or BrighterScript project, staged channel, ZIP, BRS file or JavaScript module',
+    'Preview a trusted Roku or BrighterScript project, generated Hosanna channel, ZIP, BRS file or JavaScript module',
     yargs => yargs
-      .positional('input', { type: 'string', default: '.', describe: 'Project folder, bsconfig.json, rokudeploy.json, staged channel, manifest or file' })
+      .positional('input', { type: 'string', default: '.', describe: 'Project folder, bsconfig.json, rokudeploy.json, hsconfig-roku.json, staged channel, manifest or file' })
       .option('debug', { type: 'boolean', default: false, describe: 'Expose original BrightScript scopes and skip generated code when stepping in Edge' })
       .option('timing', {
         choices: ['fast', 'native'] as const,
