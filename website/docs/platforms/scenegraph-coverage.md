@@ -1325,6 +1325,47 @@ numeric conversions can still differ. See
 [Check BrightScript expressions](./contribute-scenegraph.md#check-brightscript-expressions)
 for the inputs, expected values and debugger checks.
 
+### Encode and decode URI components
+
+Call `EncodeURIComponent()` on each query key and value separately.
+The method escapes spaces as `%20` and plus signs as `%2B`. Decoding
+preserves a literal plus sign. Each call handles one layer of escaping.
+
+```brightscript
+place = "East Bay + 2/3"
+print place.EncodeURIComponent()       ' East%20Bay%20%2B%202%2F3
+print "%2B+".DecodeURIComponent()       ' ++
+print "%252F".DecodeURIComponent()      ' %2F
+print "ab%2".DecodeURIComponent()       ' empty string
+print "a%00b".DecodeURIComponent()      ' a
+```
+
+The preview and the Ultra both return an empty string for a malformed
+escape and continue running. A decoded zero byte ends the result.
+`FindMemberFunction` finds both methods on `ifStringOps` for plain and
+boxed strings. Call them on the string with no arguments.
+
+We ran two unchanged offline HD packages in Edge 159 and on an Ultra
+4850X running Roku OS 16.0.4 at 1080p. Each match requires the exact
+value and type at the same position in the output. The reference used
+brs-scenegraph 0.7.4.
+
+| Probe | ZIP SHA-256 prefix | Hosanna `edacd38` | Hosanna `3417c51` | brs-engine 2.7.4 |
+| --- | --- | ---: | ---: | ---: |
+| UriPlain, valid inputs | `ab6c71323ab5` | 0/21 | 21/21 | 21/21 |
+| UriFields, mixed inputs | `db33a9f16655` | 0/25 | 25/25 | 16/25 |
+
+The earlier preview raised error 244 on each call. In `UriFields`,
+brs-engine stopped at a lone `%`. A separate remote test showed all
+six expected labels in Hosanna. The reference kept the third label
+after a malformed escape. The unchanged Media starter now encodes
+both sides of a configuration parameter at `source_5.brs` line 9198.
+
+**Unicode limits.** In a separate 21-case decode, length and re-encode
+check, Hosanna matched 19 results. The preview combined two independently
+escaped surrogate halves into one character on re-encoding. It also
+counted two UTF-16 units for U+10FFFF where the Ultra reported one.
+
 ### Associative array keys
 
 Quote a key when its spelling matters to a later lookup. An ordinary

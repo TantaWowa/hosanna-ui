@@ -357,6 +357,30 @@ display and record the full ordered output, excluding the launch markers
 only. Compare each simulator with the Ultra separately. A matching label
 cannot prove that a caught error has the right number.
 
+### Check string URI methods
+
+Build Tools and run `node test/brs-preview/run.mjs`. The `values.mjs`
+cases cover strings in a standalone script, an `roScreen` and a packaged
+SceneGraph component with debugging on and off. `interfaces.mjs` checks
+the errors for extra arguments, calling a detached interface and using
+a different receiver.
+
+For the [device comparison](../../../website/docs/platforms/scenegraph-coverage.md#encode-and-decode-uri-components),
+verify the two ZIP hashes and launch each with no arguments or keys.
+Compare the original `[probe] URI` lines in order, including spaces
+inside the result and missing lines after an error. Exclude the launch
+marker. Both packages set their completion label even if the channel
+catches error 244 on every call, so check the log as well as the pixels.
+
+For `UriJourney` (`ae468d034e64`), capture launch, OK, Right, Left,
+Down and Up. After Left decodes `ab%2`, verify that Down displays
+`++` and Up displays `%E2%9C%93`. Keep the final 21 length and
+round-trip records separate from the 46 original calls. In a generated
+Media starter debug run (`3336a1fe888e`), break at `source_5.brs` line
+9198. Check both encoder hits, the pair count at 9202 and the joined
+query at 9211. Block outbound requests and log only counts, positions
+and boolean results.
+
 ### Check associative array key spelling
 
 Run `node test/brs-preview/run.mjs` after building Tools. The
