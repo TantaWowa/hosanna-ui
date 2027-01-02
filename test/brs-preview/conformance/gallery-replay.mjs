@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { assertOriginalCapture, catalog, gallery, readGallery, resources, revision } from './gallery.mjs';
 import { classify, digest, dimensions } from './gallery-capture.mjs';
+import { isRamp, rampCycleVersion } from './gallery-motion.mjs';
 import { makeControl } from './gallery-controls.mjs';
 import { captureDevice } from './gallery-device.mjs';
 import { engineVersion, externalDirectory, sceneGraphVersion } from './probes.mjs';
@@ -59,6 +60,8 @@ export function readCapture(root, item) {
   assert.equal(run.firstCheckpointMs, catalog.firstCheckpointMs, 'Stale checkpoint time');
   if (run.launchTimingVersion !== undefined)
     assert.equal(run.launchTimingVersion, launchTimingVersion, 'Unknown launch timing version');
+  if (run.rampCycleVersion !== undefined)
+    assert.ok(isRamp(run.id) && run.rampCycleVersion === rampCycleVersion, 'Invalid ramp cycle version');
   assert.deepEqual(run.launch, catalog.launch, 'Stale launch arguments');
   if (run.motionFailure) {
     assert.ok(
@@ -135,6 +138,7 @@ export async function capture(paths, item, driver) {
       capturedAt: new Date().toISOString(),
       firstCheckpointMs: paths.firstCheckpointMs,
       launchTimingVersion,
+      ...(isRamp(item.id) && { rampCycleVersion }),
       launch: paths.launch,
       commands: [],
       frames: [],

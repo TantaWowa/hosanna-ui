@@ -210,6 +210,10 @@ const ramps = {
   PosterAnimation: [255, 164, 0, 10000],
 };
 
+export const rampCycleVersion = 1;
+export const isRamp = id => Object.hasOwn(ramps, id);
+const rampStart = fps => Math.ceil(1.25 * fps);
+
 function ramp(frames, fps, [x, y, channel, cycle]) {
   const values = frames.map(pixels => {
     let sum = 0;
@@ -217,7 +221,11 @@ function ramp(frames, fps, [x, y, channel, cycle]) {
       for (let b = x - 1; b <= x + 1; b++) sum += pixels[(a * 320 + b) * 3 + channel];
     return Math.round(sum / 9);
   });
-  const first = Math.ceil(1.25 * fps);
+  return trackRamp(values, fps, cycle);
+}
+
+export function trackRamp(values, fps, cycle) {
+  const first = rampStart(fps);
   const settled = values.slice(first);
   const min = Math.min(...settled),
     max = Math.max(...settled);
@@ -232,19 +240,61 @@ function ramp(frames, fps, [x, y, channel, cycle]) {
   return { cycle, fps, crossings, values, min, max };
 }
 
-function compareRamp(a, b) {
-  const direction = ['rising', 'falling'].find(key => [a, b].every(q => q.crossings[key].length >= 2));
-  const profile = q => {
-    const [first, next] = q.crossings[direction] ?? [];
+// Require two consecutive levels at least two steps beyond the midpoint on
+// each side. Date the transition at its actual crossing, not its confirmation.
+// A return to the original side cancels a candidate. Confirmed edges alternate.
+function confirmRamp({ values, fps, min, max }) {
+  const confirmed = { rising: [], falling: [] };
+  if (max - min < 20) return confirmed;
+  const midpoint = (min + max) / 2;
+  let side = 0;
+  let crossing;
+  let previous = 0;
+  for (let i = rampStart(fps); i < values.length; i++) {
+    const delta = values[i] - midpoint;
+    if (side * delta > 0) crossing = undefined;
+    else crossing ??= i;
+    const current = Math.abs(delta) >= 2 ? Math.sign(delta) : 0;
+    if (current && current === previous && current !== side) {
+      if (side) confirmed[current > 0 ? 'rising' : 'falling'].push(crossing);
+      side = current;
+      crossing = undefined;
+    }
+    previous = current;
+  }
+  return confirmed;
+}
+
+function compareRamp(a, b, rampCycles) {
+  const edges = [a, b].map(q => (rampCycles ? confirmRamp(q) : q.crossings));
+  const common = ['rising', 'falling'].find(key => edges.every(pair => pair[key].length >= 2));
+  // A brief reversal can cross the midpoint twice. The first candidate
+  // must also visit both outer quarters of the observed range. Never
+  // search for a later pair that fits the declared duration better.
+  const complete = (q, i) => {
+    const [first, next] = edges[i][common];
+    const levels = q.values.slice(first, next);
+    const quarter = (q.max - q.min) / 4;
+    return Math.min(...levels) <= q.min + quarter && Math.max(...levels) >= q.max - quarter;
+  };
+  const direction = common && (!rampCycles || [a, b].every(complete)) ? common : undefined;
+  const profile = (q, confirmed) => {
+    const [first, next] = confirmed[direction] ?? [];
     const points = [];
     if (direction)
       for (let i = 0; i <= 8; i++) {
         const at = (i * q.cycle) / 8;
         points.push({ at, level: q.values[first + Math.round((at * q.fps) / 1000)] });
       }
-    return { direction, min: q.min, max: q.max, periodMs: direction ? ms(next - first, q.fps) : undefined, points };
+    const periodMs = direction ? ms(next - first, q.fps) : undefined;
+    const trace = rampCycles ? { ...q, confirmed } : { min: q.min, max: q.max };
+    return { direction, ...trace, periodMs, points };
   };
-  return { device: profile(a), simulator: profile(b) };
+  return {
+    ...(rampCycles && { rampCycleVersion }),
+    device: profile(a, edges[0]),
+    simulator: profile(b, edges[1]),
+  };
 }
 
 function trackInk(frames, fps, [, , width, height], label) {
@@ -300,9 +350,9 @@ export async function measureClip(folder, run) {
   return pixelActivity(frames, video.fps, run.commands, startMs);
 }
 
-export function compareMotion(device, simulator) {
+export function compareMotion(device, simulator, { rampCycles = true } = {}) {
   if (!device || !simulator) return;
-  if (device.crossings) return compareRamp(device, simulator);
+  if (device.crossings) return compareRamp(device, simulator, rampCycles);
   if (device.samples) {
     const offsets = device.samples.map(({ at, points }, i) => {
       const other = simulator.samples[i]?.points;
