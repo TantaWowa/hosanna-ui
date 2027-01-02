@@ -20,6 +20,15 @@ const cases = new Map([
   ...arrayGridCases,
   ...refreshCases,
   [
+    'timer-control-probe',
+    {
+      resolution: 'hd',
+      components: ['TimerProbeScene.xml', 'TimerProbeScene.brs'],
+      stop: /^PROBE\|999\|boot\|end$/,
+      timeout: 20_000,
+    },
+  ],
+  [
     'alias-component-scope-probe',
     {
       resolution: 'hd',

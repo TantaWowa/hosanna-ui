@@ -80,6 +80,8 @@ npm --prefix packages/tools run build
 npm install --prefix "$out/engine" --ignore-scripts --no-save --package-lock=false \
   brs-engine@2.7.4 brs-scenegraph@0.7.4
 git -C "$reference" sparse-checkout add --stdin <<'PATTERNS'
+/test/simulator/probes/timer-control-probe/source/
+/test/simulator/probes/timer-control-probe/components/
 /test/simulator/probes/setfocus-return-probe/source/
 /test/simulator/probes/setfocus-return-probe/components/
 /test/simulator/probes/focus-flag-probe/source/
@@ -173,7 +175,7 @@ engine_modules="$out/engine/node_modules"
 BRS_ENGINE_CHECKOUT="$reference" BRS_ENGINE_MODULES="$engine_modules" node --test "$suite"/*.node-test.mjs
 node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --out "$out" text-fitting-probe
 node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --out "$out" \
-  setfocus-return-probe focus-flag-probe observer-dispatch-mutation-probe
+  setfocus-return-probe focus-flag-probe observer-dispatch-mutation-probe timer-control-probe
 node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --out "$out" \
   group-subtype-hierarchy-probe move-child-probe field-coercion-probe float-field-read-paths-probe
 ```
@@ -184,6 +186,7 @@ node "$suite/replay.mjs" --checkout "$reference" --modules "$engine_modules" --o
 | `monospace-grapheme-probe` | FHD cell widths and ellipsis state during initialization and after rendering. |
 | `system-font-file-probe` | FHD XML fonts, dynamic changes and the spelling grid for three node types. |
 | `label-newline-probe` | FHD. Press Play 15 times and compare all 381 records including alignment and clipping. |
+| `timer-control-probe` | HD replay, no keys. Compare 62 events through the boot end marker and report the 100 ms buckets separately. The original device trace omits the model row and gives no display resolution. |
 | `setfocus-return-probe` | HD focus return, final node and focus chain, through the done event. |
 | `focus-flag-probe` | HD nested `focusedChild` callbacks, field values and focus flags through the done event. Allow the eight-second startup delay. |
 | `observer-dispatch-mutation-probe` | Seven field observer cases. Both previews use HD. The recorded display resolution is unknown. |

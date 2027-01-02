@@ -78,7 +78,7 @@ export function motionClock() {
         task.start = now - time;
         task.previous = -1;
       }
-      if (!node.issubtype('timer')) task.draw(time, task.previous);
+      task.draw(time, task.previous);
       task.previous = time;
     }
     schedule();
@@ -125,14 +125,7 @@ export function motionClock() {
         const resume = command === 'resume' && node.issubtype('animation');
         if (command !== 'start' && !resume) throw Error('Unsupported control ' + command);
         const suspended = resume ? paused.get(node) : undefined;
-        const track = node.issubtype('timer')
-          ? {
-              duration: node.duration * 1000,
-              draw() {
-                node.fire = true;
-              },
-            }
-          : (suspended ?? timeline(node, root));
+        const track = suspended ?? timeline(node, root);
         if (!(track.duration > 0)) throw Error('Expected positive duration');
         paused.delete(node);
         // Resume at the last presented position. Time spent paused must not skip keys.

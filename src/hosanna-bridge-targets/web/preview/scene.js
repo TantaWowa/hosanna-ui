@@ -12,6 +12,7 @@ import { PreviewInfoPane, PreviewSimpleLabel, PreviewScrollingLabel } from './la
 import { WebSGPoster } from '../sg/WebSGPoster';
 import { WebSGBusySpinner } from '../sg/WebSGBusySpinner';
 import { WebSGTask } from '../sg/WebSGTask';
+import { WebSGTimer } from '../sg/WebSGTimer';
 import { WebSGGroup } from '../sg/WebSGGroup';
 import { WebSGOverhang } from '../sg/WebSGOverhang';
 import { WebSGPanel, WebSGPanelSet } from '../sg/WebSGPanel';
@@ -210,6 +211,7 @@ export function sceneGraph(
     if (state) state.disposed = true;
     for (const child of view.children) dispose(child);
     cleanup.get(view)?.();
+    if (view instanceof WebSGTimer) view.unmount();
     // An item label can share an application font. Drop only this label's
     // listener, without registering every detached label in the cleanup map.
     if (view instanceof WebSGLabel && view.div) view.unmount();
@@ -412,7 +414,7 @@ export function sceneGraph(
       },
     });
     const top = nodeFields(state, target, createUpdateNode, nodes, rendering, (key, value, notify) => {
-      if (lifetime.closed || (view instanceof WebSGTask && key === 'control')) return;
+      if (lifetime.closed || (key === 'control' && (view instanceof WebSGTask || view instanceof WebSGTimer))) return;
       if (view instanceof WebSGLayoutGroup && key === 'change') layout(view);
       if (view instanceof WebSGCollection && key === 'content') {
         bindCollection(state, value, { node, nodes, cleanup, dispose, focus });
@@ -434,7 +436,17 @@ export function sceneGraph(
       if (key === 'close' && value && modal === state) showDialog(undefined);
     });
     state.root = component ? top : parent?.root;
-    if (base === 'timer') target.fire = false;
+    if (view instanceof WebSGTimer) {
+      for (const [name, type] of Object.entries({ duration: 'time', repeat: 'boolean', control: 'string', fire: 'string' })) {
+        Object.defineProperty(target, name, {
+          get: () => view[name],
+          set: name === 'fire' ? undefined : value => { view[name] = value; },
+        });
+        state.fields.declare({ name, type });
+      }
+      for (const key of ['control', 'fire'])
+        view.observeField(key, event => observers.notifyChange(key, event.getData()));
+    }
     if (view instanceof WebSGCollection) target.content = undefined;
     if (nativeType.owner === 'motion' || nativeType.owner === 'WebSGColorFieldInterpolator')
       clock.bind(top, parent?.root ?? state.root, base);
@@ -942,6 +954,7 @@ export function sceneGraph(
       window.removeEventListener('keyup', key, true);
       window.removeEventListener('resize', resize);
       clock.close();
+      WebSGTimer.close(host);
       tasks.close();
       for (const dispose of cleanup.values()) dispose();
       cleanup.clear();

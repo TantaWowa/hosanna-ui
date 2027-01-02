@@ -32,6 +32,21 @@ test('compares observer order and values, retaining the first difference includi
   assert.equal(traceResult(focus, expected, undefined).status, 'missing');
 });
 
+test('Timer compares event order separately from timing and excludes only the boot profile', () => {
+  const expected = ['PROBE|000|boot|start', 'PROBE|001|x.onFire|control=start at=5', 'PROBE|002|x.onControl|data=stop'];
+  const compare = lines => traceResult('timer-control-probe', expected, lines);
+  const actual = [expected[0], 'PROBE|000|boot|device model=Ultra os=16.0', ...expected.slice(1)];
+  assert.equal(compare(actual).matching, 3);
+  assert.equal(compare(actual).timing.status, 'pass');
+  actual[2] = actual[2].replace('at=5', 'at=6');
+  assert.equal(compare(actual).status, 'pass');
+  assert.equal(compare(actual).timing.status, 'mismatch');
+  assert.equal(compare(actual.slice(0, -1)).status, 'mismatch');
+  assert.equal(compare([...actual, actual[3]]).status, 'mismatch');
+  assert.equal(compare([actual[0], actual[3], actual[2]]).status, 'mismatch');
+  assert.equal(compare([actual[0], actual[2].replace('start', 'stop'), actual[3]]).status, 'mismatch');
+});
+
 test('float reads allow interleaving but catch missing, duplicate, mistyped and reordered deliveries', () => {
   const id = 'float-field-read-paths-probe';
   const [a, b, c, d] = ['fn.getData|a', 'port.getData|a', 'task.direct|a', 'task.direct|b'].map(
