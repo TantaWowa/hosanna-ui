@@ -42,8 +42,8 @@ export function fieldStorage(node: Fields, name: string): Fields {
 // No descriptor allocation or getter reads on the ordinary JS node path.
 export function fieldTarget(node: Fields, name: string): Fields | undefined {
   const fields = methodFields.get(node);
-  if (fields && Object.hasOwn(fields, name)) return fields;
+  if (fields && name in fields) return fields;
   if (!(name in node)) return undefined;
-  if (!Object.hasOwn(node, name) && isMethod(Object.getPrototypeOf(node), name)) return undefined;
+  if (!Object.prototype.hasOwnProperty.call(node, name) && isMethod(Object.getPrototypeOf(node), name)) return undefined;
   return node;
 }
