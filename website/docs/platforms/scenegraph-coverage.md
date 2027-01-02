@@ -746,6 +746,22 @@ numeric conversions can still differ. See
 [Check BrightScript expressions](./contribute-scenegraph.md#check-brightscript-expressions)
 for the inputs, expected values and debugger checks.
 
+### Number formatting
+
+The Roku Ultra 4850X on OS 16.0.4 returned `" 0.1428571"` for
+`Str(1 / 7)`. The same value's `toStr()` returned `"0.142857"`.
+In Edge 159, we compared both strings and the input type on every
+row of two offline HD packages against the Ultra on a 1080p display.
+
+| Package | Hosanna at `fc9cf55` | Hosanna at `b62ef06` | brs-engine 2.7.4 with brs-scenegraph 0.7.4 |
+| --- | ---: | ---: | ---: |
+| NumberText | 1/23 | 23/23 | 23/23 |
+| RoundBoundary | 6/36 | 36/36 | 36/36 |
+
+Only the `Str` column differed in the earlier Hosanna run. These are
+[exact string checks](./contribute-scenegraph.md#check-number-formatting).
+They do not measure glyph shapes or animation.
+
 ### Typed arrays
 
 Fields declared in XML or with `addField()` copy the array on write and
