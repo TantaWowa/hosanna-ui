@@ -107,6 +107,7 @@ function onKeyEvent(key as string,press as boolean) as boolean
    txt=d.findNode("styles")
    txt.drawingStyles={default:{color:"#EFEFEFFF",fontSize:22,fontUri:"font:SystemFontFile"},accent:{color:"#24EAB9FF",fontSize:22,fontUri:"font:BoldSystemFontFile"}}
    txt.text="Choose the <accent>preferred</accent> view."
+   d.findNode("custom").observeField("width","observe")
    d.findNode("card").observeField("selected","toggled")
  else if n="StandardMessageDialog"
    d.title=Tr("Resume listening")
@@ -161,6 +162,10 @@ sub toggled(event)
 end sub
 sub observe(event)
  f=lcase(event.getField())
+ if f="width"
+   print "EVENT|custom|width|";int(event.getData())
+   return
+ end if
  print "EVENT|";event.getNode();"|";f;"|";event.getData()
  if f="buttonselected"
    m.count=m.count+1
@@ -237,6 +242,9 @@ async function install({ view, names, components }) {
         accent: { color: '#24EAB9FF', fontSize: 22, fontUri: 'font:BoldSystemFontFile' },
       };
       txt.text = 'Choose the <accent>preferred</accent> view.';
+      d.findNode('custom').observeField('width', event =>
+        console.log('EVENT|custom|width|' + Math.trunc(event.getData()))
+      );
       const card = d.findNode('card');
       card.observeField('selected', event => {
         console.log('EVENT|toggle|' + event.getData() + '|' + card.iconStatus);
@@ -256,11 +264,14 @@ async function install({ view, names, components }) {
       Object.assign(d, { title: 'Search episodes', message: ['Find a topic'], buttons: ['Done'] });
       d.textEditBox.hintText = 'Search here';
     }
-    if (name === 'Keys') d.findNode('entry').observeField('text', event => console.log('EVENT|entry|text|' + event.getData()));
-    if (name === 'ExtendedButtons') Object.assign(d, {
-      title: 'Confirm renewal', message: ['Please continue or cancel'],
-      buttonsEx: [{ text: 'Accept', disabled: true }, { text: 'Wait' }, { text: 'Back' }],
-    });
+    if (name === 'Keys')
+      d.findNode('entry').observeField('text', event => console.log('EVENT|entry|text|' + event.getData()));
+    if (name === 'ExtendedButtons')
+      Object.assign(d, {
+        title: 'Confirm renewal',
+        message: ['Please continue or cancel'],
+        buttonsEx: [{ text: 'Accept', disabled: true }, { text: 'Wait' }, { text: 'Back' }],
+      });
     if (name === 'Options') Object.assign(d, { title: 'No choices', message: ['Unselected'], optionsDialog: true });
     if (name === 'StandardPinPadDialog') Object.assign(d, { title: 'Offline test', buttons: ['Cancel'] });
     if (name === 'StandardProgressDialog') Object.assign(d, { title: 'Refreshing', message: 'Loading episodes' });
@@ -276,9 +287,9 @@ async function install({ view, names, components }) {
         console.log('EVENT|' + event.getNode() + '|' + field.toLowerCase() + '|' + (event.getData() ?? 'invalid'));
         if (field === 'buttonSelected') {
           if (name === 'Standard' && ++count === 1) d.findNode('progress').percent = 73;
-          else if (!['StandardMessageDialog','ExtendedButtons'].includes(name)) d.close = true;
+          else if (!['StandardMessageDialog', 'ExtendedButtons'].includes(name)) d.close = true;
         }
-        if (field === 'wasClosed') console.log('EVENT|restored|' + scene.hasFocus()+'|'+d.isInFocusChain());
+        if (field === 'wasClosed') console.log('EVENT|restored|' + scene.hasFocus() + '|' + d.isInFocusChain());
       });
     }
     scene.dialog = d;
@@ -321,6 +332,9 @@ async function exercise(browser, server, js) {
     await open('Offline library', [219, 72, 842, 574]);
     assert.equal(await dialog.getByRole('button', { disabled: true }).count(), 1);
     assert.equal(await dialog.getByRole('progressbar').getAttribute('aria-valuenow'), '35');
+    assert.equal(await dialog.locator('[data-part=textitem] .hs-std-ink > span').count(), 3);
+    const bulletRows = await dialog.locator('[data-part=bullettextitem]').textContent();
+    assert.equal(bulletRows, '1.Travel journals2.Field recordings');
     const intro = await capture();
     const swatch = inkBounds(intro, view.width, [600, 72, 460, 200], (r, g, b) => r < 90 && g > 180 && b > 195);
     assert.ok(
@@ -344,6 +358,8 @@ async function exercise(browser, server, js) {
     await press('ArrowUp');
     await press('Enter');
     assert.equal(await dialog.getByRole('checkbox').getAttribute('aria-checked'), 'true');
+    const accent = dialog.locator('[data-part=multistyletextitem] span').getByText('preferred', { exact: true });
+    assert.equal(await accent.evaluate(el => getComputedStyle(el).color), 'rgb(36, 234, 185)');
     const choices = await capture();
     const custom = inkBounds(choices, view.width, [330, 314, 255, 40], (r, g, b) => r < 60 && g > 132 && b > 203);
     assert.ok(custom.count > 2700);
@@ -358,7 +374,7 @@ async function exercise(browser, server, js) {
     await open('Search episodes', [124, 88, 1030, 542]);
     const buffer = dialog.getByRole('textbox');
     assert.equal(await buffer.getAttribute('aria-placeholder'), 'Search here');
-    assert.equal(await buffer.evaluate(el => getComputedStyle(el, '::after').color),'rgb(255, 255, 255)');
+    assert.equal(await buffer.evaluate(el => getComputedStyle(el, '::after').color), 'rgb(255, 255, 255)');
     await press('ArrowRight');
     await press('ArrowDown');
     await press('Enter');
@@ -375,7 +391,7 @@ async function exercise(browser, server, js) {
     assert.equal(await dialog.getByRole('progressbar').count(), 1);
     await dialog.waitFor({ state: 'hidden' });
     await open('Browse by letter', [124, 73, 1030, 573]);
-    assert.equal(await button.textContent(),'Done');
+    assert.equal(await button.textContent(), 'Done');
     await press('ArrowUp');
     await press('ArrowRight');
     await press('ArrowDown');
@@ -388,18 +404,19 @@ async function exercise(browser, server, js) {
     assert.equal(await button.textContent(), 'Wait');
     await press('Enter');
     await press('Escape');
-    await open('No choices', [294,256,692,206]);
+    await open('No choices', [294, 256, 692, 206]);
     await press('*');
-    await open('Scrollable terms', [294,36,692,648]);
+    await open('Scrollable terms', [294, 36, 692, 648]);
     await press('ArrowUp');
-    const offset = () => dialog.locator('[data-part=textitem]').evaluate(el =>
-      Math.max(...[...el.querySelectorAll('div')].map(child => child.scrollTop))
-    );
-    assert.equal(await offset(),0);
+    const offset = () =>
+      dialog
+        .locator('[data-part=textitem]')
+        .evaluate(el => Math.max(...[...el.querySelectorAll('div')].map(child => child.scrollTop)));
+    assert.equal(await offset(), 0);
     await press('ArrowDown');
-    assert.ok(await offset() > 0);
+    assert.ok((await offset()) > 0);
     await press('ArrowUp');
-    assert.equal(await offset(),0);
+    assert.equal(await offset(), 0);
     await press('Escape');
     if (js) assert.ok(![...scripts].some(path => path.includes('/web/preview/')));
     const focus = ['buttonfocused|0', 'buttonfocused|0'];
@@ -416,6 +433,7 @@ async function exercise(browser, server, js) {
         'buttonselected|2',
         ...finish
       ),
+      'custom|width|573',
       ...focus.map(value => 'Choices|' + value),
       'toggle|true|false',
       ...check('Choices', 'buttonfocused|0', 'buttonselected|0', ...finish),
@@ -432,10 +450,10 @@ async function exercise(browser, server, js) {
       ...check('StandardProgressDialog', ...finish),
       ...focus.map(value => 'Keys|' + value),
       'entry|text|h',
-      ...check('Keys','wasclosed|invalid'),
-      ...check('ExtendedButtons', ...focus, 'buttonfocused|1', 'buttonselected|1','wasclosed|invalid'),
-      ...check('Options','wasclosed|invalid'),
-      ...check('Scrolling', ...focus,'wasclosed|invalid'),
+      ...check('Keys', 'wasclosed|invalid'),
+      ...check('ExtendedButtons', ...focus, 'buttonfocused|1', 'buttonselected|1', 'wasclosed|invalid'),
+      ...check('Options', 'wasclosed|invalid'),
+      ...check('Scrolling', ...focus, 'wasclosed|invalid'),
     ]);
     return frames;
   });
@@ -446,7 +464,11 @@ await withBridgePair(channel(), async ({ browser, jsServer, channelServer }) => 
   const brs = await exercise(browser, channelServer, false);
   // JS Label and SimpleLabel have different default typefaces in HD.
   // Assert every dialog-owned pixel independently of the child glyphs.
-  const childLabels = [[846, 223, 155, 42], [846, 223, 155, 42], [420, 384, 320, 50]];
+  const childLabels = [
+    [846, 223, 155, 42],
+    [846, 223, 155, 42],
+    [420, 384, 320, 50],
+  ];
   for (const [index, frame] of js.entries()) {
     if (index >= childLabels.length) {
       assert.ok(frame.equals(brs[index]), 'JS/BRS frame ' + index);
@@ -465,8 +487,8 @@ await withBridgePair(channel(), async ({ browser, jsServer, channelServer }) => 
         assert.ok(row(frame, right, last).equals(row(brs[index], right, last)), 'Card row ' + y);
       }
     }
-    for (const pixels of [frame,brs[index]]) {
-      const text = inkBounds(pixels, view.width, [left,top,width,height], (r,g,b)=>Math.min(r,g,b)>190);
+    for (const pixels of [frame, brs[index]]) {
+      const text = inkBounds(pixels, view.width, [left, top, width, height], (r, g, b) => Math.min(r, g, b) > 190);
       assert.ok(text.count > 120, 'Custom label must draw visible text');
     }
   }

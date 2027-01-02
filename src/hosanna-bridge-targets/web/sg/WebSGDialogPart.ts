@@ -5,7 +5,7 @@ import { WebSGScrollableText } from './WebSGScrollableText';
 import { WebSGPoster } from './WebSGPoster';
 import { WebSGGroup } from './WebSGGroup';
 import { WebSGStandardDialog } from './WebSGStandardDialog';
-import { WebSGEntry } from './WebSGEntry';
+import { WebSGDynamicEntry } from './WebSGDynamicEntry';
 import { nativeSubtype } from './VirtualNodeUtils';
 import { metrics } from './fontMetrics';
 import { wrapParagraph } from './textLayout';
@@ -18,12 +18,24 @@ import { bounds } from './WebSGNodeBounds';
 const item = { scrollable: false };
 const text = { ...item, text: '' };
 const defaults = {
-  stddlgtitlearea: { primaryTitle: '', primaryIcon: '', secondaryIcon: '', primaryIconVertOffset: 0, secondaryIconVertOffset: 0 },
+  stddlgtitlearea: {
+    primaryTitle: '',
+    primaryIcon: '',
+    secondaryIcon: '',
+    primaryIconVertOffset: 0,
+    secondaryIconVertOffset: 0,
+  },
   stddlgcontentarea: {},
   stddlgsidecardarea: { horizAlign: 'right', width: 0, extendToDialogEdge: true, showDivider: false },
   stddlgbuttonarea: { numVisibleButtons: 0 },
   stddlgbutton: { text: '', disabled: false },
-  stddlgtextitem: { ...text, namedTextStyle: 'normal', audioGuideText: '', scrollbarThumbColor: -1, scrollbarFocusedThumbColor: -1 },
+  stddlgtextitem: {
+    ...text,
+    namedTextStyle: 'normal',
+    audioGuideText: '',
+    scrollbarThumbColor: -1,
+    scrollbarFocusedThumbColor: -1,
+  },
   stddlgbullettextitem: { ...item, bulletText: [] as string[], bulletType: 'bullet' },
   stddlgmultistyletextitem: { ...text, drawingStyles: {}, numLines: 0, audioGuideText: '' },
   stddlgactioncarditem: { ...item, iconType: 'none', iconStatus: false, selected: false },
@@ -36,6 +48,7 @@ export type DialogPartKind = keyof typeof defaults;
 type DrawingStyle = { color?: string; fontSize?: number | { hd?: number; fhd?: number }; fontUri?: string };
 
 export function installDialogFields(node: WebSGGroup, values: Record<string, unknown>) {
+  sgField(node, 'focusedChild');
   for (const [name, value] of Object.entries(values)) {
     if (!(name in node)) sgField(node, name);
     Reflect.set(node, name, Array.isArray(value) ? [] : value && typeof value === 'object' ? {} : value);
@@ -44,8 +57,8 @@ export function installDialogFields(node: WebSGGroup, values: Record<string, unk
 }
 
 function prefix(type: string, index: number) {
-  if (type === 'numbered') return (index + 1) + '.';
-  if (type === 'lettered') return String.fromCodePoint(97 + index % 26) + '.';
+  if (type === 'numbered') return index + 1 + '.';
+  if (type === 'lettered') return String.fromCodePoint(97 + (index % 26)) + '.';
   return '•';
 }
 
@@ -70,7 +83,9 @@ export class WebSGDialogPart extends WebSGGroup {
   declare fixedWidth: number;
   declare scrollable: boolean;
   declare keyLayoutType: string;
-  entry?: WebSGEntry;
+  entry?: WebSGDynamicEntry;
+  declare textEditBox?: WebSGDynamicEntry['textEditBox'];
+  onEntry?: (entry: WebSGDynamicEntry) => void;
   private scrolling?: WebSGScrollableText;
   private box = { width: 0, height: 0 };
   private readonly paint = document.createElement('span');
@@ -100,6 +115,14 @@ export class WebSGDialogPart extends WebSGGroup {
     return { x: 0, y: 0, ...this.box };
   }
 
+  override isInFocusChain() {
+    return this.hasFocus() || this.children.some(child => child.hasFocus() || child.isInFocusChain());
+  }
+
+  protected override renderAfterFieldChange(field?: string) {
+    if (field !== 'focusedChild') super.renderAfterFieldChange();
+  }
+
   override render() {
     super.render();
     let parent = this.getParent();
@@ -122,13 +145,22 @@ export class WebSGDialogPart extends WebSGGroup {
     return super.setFocus(on);
   }
 
+  attachEntry(entry: WebSGDynamicEntry) {
+    if (this.entry === entry) return;
+    if (this.entry) this.removeChild(this.entry);
+    this.entry = entry;
+    this.appendChild(entry);
+    this.onEntry?.(entry);
+    this.textEditBox = entry.textEditBox;
+  }
+
   handleKey(key: string) {
     if (this.scrolling?.div?.isConnected) return this.scrolling.handleKey(key);
     return this.entry?.handleKey(key) ?? false;
   }
 
   scrollViewport(width: number, height: number, unit: number) {
-    const label = this.scrolling ??= new WebSGScrollableText();
+    const label = (this.scrolling ??= new WebSGScrollableText());
     if (!label.div) label.mount();
     this.paint.replaceChildren(label.div!);
     label.width = width;
@@ -195,7 +227,7 @@ export class WebSGDialogPart extends WebSGGroup {
     switch (this.kind) {
       case 'stddlgtitlearea':
         surface.append(line(this.primaryTitle, 30));
-        return 68 * unit / 1.5;
+        return (68 * unit) / 1.5;
       case 'stddlgbutton': {
         div.setAttribute('aria-disabled', String(this.disabled));
         const label = line(this.text, 22);
@@ -250,7 +282,10 @@ export class WebSGDialogPart extends WebSGGroup {
         const card = this.kind === 'stddlgactioncarditem';
         if (card) {
           div.dataset.icon = this.iconType;
-          div.setAttribute('role', this.iconType === 'checkbox' ? 'checkbox' : this.iconType === 'radiobutton' ? 'radio' : 'button');
+          div.setAttribute(
+            'role',
+            this.iconType === 'checkbox' ? 'checkbox' : this.iconType === 'radiobutton' ? 'radio' : 'button'
+          );
           div.setAttribute('aria-checked', String(this.iconStatus));
         } else if (this.width !== (this.fixedWidth || width)) this.width = this.fixedWidth || width;
         height = this.childExtent().height;
@@ -258,8 +293,11 @@ export class WebSGDialogPart extends WebSGGroup {
       }
       case 'stddlgkeyboarditem':
         if (!this.entry && (this.keyLayoutType === 'keyboard' || this.keyLayoutType === 'pinpad')) {
-          this.entry = WebSGEntry.forDialog(this.keyLayoutType, value => { this.text = value; });
-          div.append(this.entry.div!);
+          this.attachEntry(
+            WebSGDynamicEntry.forDialog(this.keyLayoutType, value => {
+              this.text = value;
+            })
+          );
         }
         if (this.entry) {
           this.entry.setDialogValue(this.text);

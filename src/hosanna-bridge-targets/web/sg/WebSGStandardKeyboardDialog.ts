@@ -15,7 +15,6 @@ export class WebSGStandardKeyboardDialog extends WebSGStandardModal implements I
 
   constructor(private readonly registered = false) {
     super('standardkeyboarddialog');
-    this.textEditBox = CreateObject<ISGNTextEditBox>('roSGNode', 'Group');
   }
 
   // The keyboard utility opts into the desktop editor and its history

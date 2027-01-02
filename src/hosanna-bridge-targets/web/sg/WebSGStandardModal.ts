@@ -31,8 +31,9 @@ import { getWebDesignHeightFromGlobalAa, getWebDesignWidthFromGlobalAa } from '.
 import { nativeSubtype } from './VirtualNodeUtils';
 import { WebSGStandardDialog } from './WebSGStandardDialog';
 import { WebSGDialogPart, installDialogFields, type DialogPartKind } from './WebSGDialogPart';
+import type { ISGNNode, ISGNTextEditBox } from '../../common/sg-api';
 import type { WebSGGroup } from './WebSGGroup';
-import { WebSGEntry } from './WebSGEntry';
+import { WebSGDynamicEntry } from './WebSGDynamicEntry';
 import { metrics } from './fontMetrics';
 import './WebSGStandardModal.css';
 
@@ -79,7 +80,10 @@ export class WebSGStandardModal extends WebSGStandardDialog {
   private active = false;
   private arranging = false;
   private closing?: () => void;
-  private entry?: WebSGEntry;
+  readonly entry?: WebSGDynamicEntry;
+  declare textEditBox?: ISGNTextEditBox;
+  declare keyGrid?: WebSGDynamicEntry['keyGrid'];
+  declare keyboardDomain: string;
   private current?: Part;
   private presentationScene?: WebSGGroup;
   initialFocus?: string;
@@ -93,8 +97,26 @@ export class WebSGStandardModal extends WebSGStandardDialog {
     return child;
   };
   removePart = (part: Part) => { part.getParent()?.removeChild(part); };
-  // The direct-compiled host also publishes the focusedChild chain.
-  focusPart?: (part?: Part) => void;
+  // The compiled host substitutes its scoped focus transaction. In the
+  // JS host expose the same leaf, area and dialog through focusedChild.
+  private links: ISGNNode[] = [];
+  focusPart = (part?: Part) => {
+    const path: ISGNNode[] = [];
+    let node: ISGNNode | undefined = part?.entry?.keyGrid ?? part ?? this;
+    while (node) {
+      path.push(node);
+      if (node === this) break;
+      node = node.getParent();
+    }
+    for (const previous of this.links) {
+      if (!path.includes(previous)) previous.focusedChild = undefined;
+    }
+    this.links = path;
+    path.forEach((parent, i) => {
+      const child = i ? path[i - 1] : parent;
+      if (parent.focusedChild !== child) parent.focusedChild = child;
+    });
+  };
 
   constructor(readonly kind: Kind = 'standarddialog') {
     super();
@@ -104,6 +126,14 @@ export class WebSGStandardModal extends WebSGStandardDialog {
       ignoreMaxHeight: false, width: kind === 'standardpinpaddialog' ? 504 * this.unit : 0, height: 0,
       palette: undefined, buttonSelected: 0, buttonFocused: 0, ...variants[kind],
     });
+    if (this.inputKind) {
+      const key = this.inputKind === 'pinpad' ? 'pin' : 'text';
+      this.entry = WebSGDynamicEntry.forDialog(this.inputKind, value => {
+        if (this[key] !== value) this[key] = value;
+      });
+      this.textEditBox = this.entry.textEditBox;
+      if (key === 'pin') this.keyGrid = this.entry.keyGrid;
+    }
     this.shade.className = 'hs-std-shade';
     this.panel.className = 'hs-std-panel';
   }
@@ -120,10 +150,6 @@ export class WebSGStandardModal extends WebSGStandardDialog {
     if (this.kind === 'standardkeyboarddialog') return 'keyboard';
     if (this.kind === 'standardpinpaddialog') return 'pinpad';
     return undefined;
-  }
-
-  bindInput(entry: WebSGEntry) {
-    this.entry = entry;
   }
 
   override mount() {
@@ -156,12 +182,6 @@ export class WebSGStandardModal extends WebSGStandardDialog {
   show(stage?: HTMLElement, scene?: WebSGGroup) {
     this.presentationScene = scene;
     if (!this.div) this.mount();
-    if (this.inputKind && !this.entry) {
-      const key = this.inputKind === 'pinpad' ? 'pin' : 'text';
-      this.entry = WebSGEntry.forDialog(this.inputKind, value => {
-        if (this[key] !== value) this[key] = value;
-      });
-    }
     this.resetFocus();
     stage?.append(this.div!);
     this.active = true;
@@ -205,7 +225,7 @@ export class WebSGStandardModal extends WebSGStandardDialog {
   protected override renderAfterFieldChange(field?: string) {
     // Navigation updates only the outgoing/incoming focus ink. Rebuilding
     // the whole dialog here would also reset scrollers and progress motion.
-    if (!this.usesHostInput && (field === 'buttonFocused' || field === 'buttonSelected' || field === 'close')) return;
+    if (!this.usesHostInput && (field === 'buttonFocused' || field === 'buttonSelected' || field === 'close' || field === 'focusedChild')) return;
     super.renderAfterFieldChange();
   }
 
@@ -237,9 +257,8 @@ export class WebSGStandardModal extends WebSGStandardDialog {
     this.bottomMessage?.forEach((value, i) => addText(value, 'bottom' + i));
     if (this.entry) {
       const item = make('stddlgkeyboarditem', body);
-      item.entry = this.entry;
+      item.attachEntry(this.entry);
       item.keyLayoutType = this.inputKind!;
-      item.div!.append(this.entry.div!);
       if (this.canToggleFocus) addText('(press ✱ to hide/show highlight in keypad)', 'hint', true);
     }
     const actions = this.buttonsEx ?? this.buttons?.map(text => ({ text }));
@@ -274,6 +293,9 @@ export class WebSGStandardModal extends WebSGStandardDialog {
     try {
       this.populate();
       const input = this.generated.get('stddlgkeyboarditem');
+      if (this.entry && this.keyboardDomain && this.entry.domain !== this.keyboardDomain) {
+        this.entry.domain = this.keyboardDomain;
+      }
       if (input) {
         const value = this.inputKind === 'pinpad' ? this.pin : this.text;
         if (input.text !== value) input.text = value;
@@ -422,7 +444,7 @@ export class WebSGStandardModal extends WebSGStandardDialog {
     this.current = next;
     this.setFocus(!next);
     next?.setFocus(true);
-    this.focusPart?.(next);
+    this.focusPart(next);
     if (next?.kind === 'stddlgbutton') this.buttonFocused = this.actions.indexOf(next);
   }
 

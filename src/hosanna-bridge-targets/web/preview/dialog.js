@@ -13,7 +13,7 @@ const types = {
 // Bind only the fields of the requested subtype, including values generated
 // by the shared control when it handles a remote press or a layout change.
 export function bindStandardDialog(state, target, node, nodes, focus) {
-  const { view, observers, top } = state;
+  const { view, observers } = state;
   if (!(view instanceof WebSGStandardModal || view instanceof WebSGDialogPart)) return;
   for (const field of view.dialogFields) {
     const name = field.toLowerCase();
@@ -56,6 +56,14 @@ export function bindStandardDialog(state, target, node, nodes, focus) {
       });
     }
   }
+  // Entry nodes belong to the shared SG implementation. Attach script
+  // handles to those same objects, including the actual focused key grid.
+  function bindEntry(entry) {
+    const input = nodes.get(entry) ?? nodes.get(node(entry.subtype(), {}, state, [], { nativeView: entry }));
+    input.parent = state;
+    input.internal = true;
+  }
+  if (view instanceof WebSGDialogPart && view.kind === 'stddlgkeyboarditem') view.onEntry = bindEntry;
   if (view instanceof WebSGStandardModal) {
     Object.defineProperty(target, 'wasclosed', { get: () => undefined });
     state.fields.declare({ name: 'wasclosed', type: 'string' });
@@ -67,18 +75,8 @@ export function bindStandardDialog(state, target, node, nodes, focus) {
     };
     view.focusPart = part => {
       focus.release(state);
-      focus.set(nodes.get(part) ?? state, true);
+      focus.set(nodes.get(part?.entry?.keyGrid ?? part) ?? state, true);
     };
-    if (view.inputKind) {
-      const input = node(view.inputKind);
-      const key = view.inputKind === 'pinpad' ? 'pin' : 'text';
-      const record = nodes.get(input);
-      record.parent = state;
-      view.bindInput(record.view);
-      if (input.texteditbox) view.textEditBox = nodes.get(input.texteditbox).view;
-      record.observers.observeField(key, event => {
-        if (top[key] !== event.getData()) top[key] = event.getData();
-      });
-    }
+    if (view.entry) bindEntry(view.entry);
   }
 }
