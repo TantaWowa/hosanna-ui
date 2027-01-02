@@ -563,12 +563,13 @@ try {
       await page.locator('#shape').waitFor();
       const color = () => rectangleColor(page.locator('#shape'));
       await page.clock.runFor(96);
-      // Translation runs alongside both color tracks.
-      assert.match(await color(), /^rgb\(2\d\d, 0, 0\)$/);
+      // Translation continues while the Ultra holds black until the pure red key.
+      assert.equal(await color(), 'rgb(0, 0, 0)');
       const midway = await page.locator('#shape').boundingBox();
       assert.ok(midway.x > 24 && midway.x < 32);
       await page.clock.runFor(64);
-      assert.match(await color(), /^rgb\(1\d\d, 1\d\d, 0\)$/);
+      // The 159 ms frame is 59% through red to green, just past yellow.
+      assert.equal(await color(), 'rgb(209, 255, 0)');
       await page.clock.runFor(176);
       assert.equal(await page.locator('#counter').innerText(), '3');
       assert.deepEqual(await page.locator('#shape').boundingBox(), { x: 60, y: 30, width: 40, height: 40 });

@@ -1,30 +1,20 @@
-import { inOutExpo } from '../sg/sceneGraphMotion';
+import { WebSGColorFieldInterpolator } from '../sg/WebSGColorFieldInterpolator';
+import { fieldTrack, inOutExpo } from '../sg/sceneGraphMotion';
+
+const linear = (a, b, t) => a + (b - a) * t;
+const vector = (a, b, t) => a.map((n, i) => linear(n, b[i], t));
 
 function interpolator(node, root) {
   const { key, keyvalue, fieldtointerp } = node;
   const [id, field] = fieldtointerp.split('.');
   const target = root.findnode(id);
-  if (!target || !field || !(field.toLowerCase() in target)) throw Error('Unknown animation target ' + fieldtointerp);
-  if (key.length < 2 || key.length !== keyvalue.length || key.some((value, i) => i && value <= key[i - 1]))
-    throw Error('Invalid animation keys');
-  const vector = node.issubtype('vector2dfieldinterpolator');
-  const scalar = node.issubtype('floatfieldinterpolator');
-  const values = scalar
-    ? keyvalue.map(n => [n])
-    : vector
-      ? keyvalue
-      : keyvalue.map(color => [24, 16, 8, 0].map(shift => (color >>> shift) & 255));
+  const name = field?.toLowerCase();
+  if (!target || !name || !(name in target)) throw Error('Unknown animation target ' + fieldtointerp);
+  const sample = node.issubtype('colorfieldinterpolator')
+    ? WebSGColorFieldInterpolator.track(key, keyvalue)
+    : fieldTrack(key, keyvalue, node.issubtype('floatfieldinterpolator') ? linear : vector);
   return fraction => {
-    let end = 1;
-    while (end < key.length - 1 && fraction > key[end]) end++;
-    const start = end - 1;
-    const t = Math.max(0, Math.min(1, (fraction - key[start]) / (key[end] - key[start])));
-    const result = values[start].map((a, i) => a + (values[end][i] - a) * t);
-    target[field.toLowerCase()] = scalar
-      ? result[0]
-      : vector
-        ? result
-        : '0x' + result.map(n => Math.round(n).toString(16).padStart(2, '0')).join('');
+    target[name] = sample(fraction);
   };
 }
 

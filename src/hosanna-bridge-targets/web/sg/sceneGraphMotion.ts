@@ -41,3 +41,17 @@ export function inOutExpo(progress: number): number {
   const distance = 0.5 * 2 ** (-20 * Math.abs(progress - 0.5));
   return progress < 0.5 ? distance : 1 - distance;
 }
+
+// A keyed field can be driven by a clock or a direct fraction write.
+// Resolve a late frame against the active interval and clamp outside it.
+export function fieldTrack<T, R>(keys: number[], values: T[], blend: (a: T, b: T, t: number) => R) {
+  if (keys.length < 2 || keys.length !== values.length || keys.some((key, i) => i && key <= keys[i - 1]))
+    throw Error('Invalid animation keys');
+  return (fraction: number) => {
+    let end = 1;
+    while (end < keys.length - 1 && fraction > keys[end]) end++;
+    const start = end - 1;
+    const t = Math.max(0, Math.min(1, (fraction - keys[start]) / (keys[end] - keys[start])));
+    return blend(values[start], values[end], t);
+  };
+}
