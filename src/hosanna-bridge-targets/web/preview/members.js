@@ -98,6 +98,7 @@ const methods = {
   ifSGNodeDict: {
     findnode: 1,
     issamenode: 1,
+    signalbeacon: 1,
     subtype: 0,
     callfunc: [1, Infinity],
     issubtype: 1,

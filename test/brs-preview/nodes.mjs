@@ -211,6 +211,52 @@ export async function checkNodes(sceneCheck) {
       );
     }
   );
+  // Ultra 4850X, OS 16.0.4. Scene and Group alternate, starting with Scene.
+  // Each sequence is a fresh launch. Dialog completion can succeed more than once.
+  const launch = 'AppLaunchComplete';
+  const dialog = 'AppDialogInitiate';
+  const dismiss = 'AppDialogComplete';
+  const guide = 'EPGLaunchInitiate';
+  const ready = 'EPGLaunchComplete';
+  const sequences = [
+    {
+      name: 'beacon-order',
+      calls: [
+        'UnexpectedBeacon', guide, ready, dismiss, dialog, dismiss, dialog, dismiss, launch, launch,
+        'applaunchcomplete', dialog, dismiss, ready, guide, ready, guide, ready,
+      ],
+      codes: [2, 1, 1, 4, 0, 0, 3, 0, 0, 3, 3, 4, 4, 4, 0, 0, 3, 3],
+    },
+    {
+      name: 'beacon-cold',
+      calls: [
+        launch, launch, ready, guide, guide, ready, ready, dismiss, dialog, 'appdialogcomplete',
+        dismiss, guide, ready, 'ColdStart', '',
+      ],
+      codes: [0, 3, 4, 0, 3, 0, 3, 4, 4, 4, 4, 3, 3, 2, 2],
+    },
+  ];
+  for (const { name, calls, codes } of sequences) {
+    await sceneCheck(
+      name,
+      '<Group id="holder"/><Label id="status"/>',
+      `sub init()
+        group = m.top.findNode("holder")
+        nodes = [m.top, group]
+        i = 0
+        for each beacon in ${JSON.stringify(calls)}
+          code = nodes[i mod 2].signalBeacon(beacon)
+          print beacon + "=" + code.toStr() + ":" + type(code)
+          i++
+        next
+        m.top.findNode("status").text = "beacons complete"
+      end sub`,
+      async (page, logs) => {
+        await page.getByText('beacons complete').waitFor();
+        assert.deepEqual(logs, calls.map((beacon, i) => `${beacon}=${codes[i]}:Integer`));
+      }
+    );
+  }
   await sceneCheck(
     'member-queries',
     '<Label id="status" height="210"/>',
@@ -224,6 +270,7 @@ export async function checkNodes(sceneCheck) {
         if type(FindMemberFunction(node, "SeTfOcUs")) <> "ifSGNodeFocus" then throw "focus"
         if type(FindMemberFunction(node, "update")) <> "ifSGNodeChildren" then throw "update"
         if type(FindMemberFunction(node, "findNode")) <> "ifSGNodeDict" then throw "dict"
+        if type(FindMemberFunction(node, "SIGNALBEACON")) <> "ifSGNodeDict" then throw "beacon"
         if type(FindMemberFunction(node, "boundingRect")) <> "ifSGNodeBoundingRect" then throw "bounds"
         if type(FindMemberFunction(node, "keys")) <> "ifAssociativeArray" then throw "keys"
         node.addField("extra", "string", false)
