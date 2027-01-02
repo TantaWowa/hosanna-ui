@@ -2508,6 +2508,30 @@ was on Left. Both builds had a maximum frame interval of 16.8 ms.
 These timings describe one local run on the unchanged ZIP. Task time
 includes idle frames during the test.
 
+### Offline ChannelStore
+
+`ChannelStore` runs strictly offline in both direct JavaScript and compiled
+BrightScript previews using synthetic local fixtures (`pkg:/csfake/*.xml`,
+`pkg:/csfake/fixtures.json`, or `setOfflineFixtures`). Every offline response
+labels itself with `simulated = true` and descriptive status text; no real
+accounts, credentials, live transactions, external requests or hardware store
+commands are ever issued.
+
+A read-only metadata probe on a leased Ultra 4850X (Roku OS 16.0.4, 1920 × 1080,
+without issuing any store command) verified construction, `subtype() = "ChannelStore"`,
+`parentSubtype("ChannelStore") = "SceneGraph::Node"`, `isSubtype("Node") = false`,
+`focusable = false`, and all 34 fields (4 inherited `Node` fields plus 30
+`ChannelStore` fields, including `storeChannelCredDataStatus` typed as `ContentNode`
+and `deltaOrder`, `request`, and `requestStatus` defaulting to `invalid`).
+
+Regression suites verify matching JS (`WebSGChannelStore.test.ts`) and Edge
+BrightScript (`test/brs-preview/channel-store.mjs`) behavior for catalog,
+cancellation (`status = 2`), unavailable (`fakeServer = false` and fixture
+outages), error (`-3` empty/invalid/mismatched orders, malformed XML, `-4`
+invalid generic requests), incremental `deltaOrder` updates, exact-case
+`GetRokuCustomerId`, event order (synchronous input write, asynchronous response),
+chained retries, and teardown timer cancellation on `unmount()` / screen close.
+
 ### Outside this replay
 
 Of the 132 probe directories, 85 have both device and engine traces,
@@ -2551,7 +2575,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | BusySpinner | Tested | Poster rotation and visibility after image load. |
 | Button | Tested | [Single and repeated OK](#buttons-and-choice-lists) report invalid buttonSelected data. |
 | ButtonGroup | Tested | Managed buttons, focus links, end stops and group and child [selection order](#buttons-and-choice-lists). |
-| ChannelStore | Missing | Browser bridge class exists. ZIP binding needed. |
+| ChannelStore | Partial | [Offline simulation](#offline-channelstore). Synthetic catalog, cancellation, unavailable, error, retry, deltaOrder, partner-order, credential and `GetRokuCustomerId` responses across JS and ZIP preview; 34 Ultra OS 16.0.4 fields. No live store transactions. |
 | CheckList | Tested | [Fixed focus and wrap](#buttons-and-choice-lists), initial checks and toggles before itemSelected. |
 | ColorFieldInterpolator | Tested | [Packed colors and painted fills](#color-interpolation) across multiple keys, alpha changes and reversal. Some channels differ by one level. |
 | ComponentLibrary | Partial | [Local ZIPs](#load-a-component-library), provider names, load events and replacement. No live downloads. |

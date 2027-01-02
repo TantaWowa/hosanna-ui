@@ -15,6 +15,8 @@ import { WebSGTask } from '../sg/WebSGTask';
 import { closeAudio } from '../sg/audioResources';
 import { bindAudio } from './audio.js';
 import { WebSGTimer } from '../sg/WebSGTimer';
+import { WebSGChannelStore } from '../sg/WebSGChannelStore';
+import { bindChannelStore } from './channelStore.js';
 import { WebSGGroup } from '../sg/WebSGGroup';
 import { WebSGRSGPalette } from '../sg/WebSGRSGPalette';
 import { WebSGSceneSurface } from '../sg/WebSGSceneSurface';
@@ -223,7 +225,8 @@ export function sceneGraph(
     if (state) state.disposed = true;
     for (const child of view.children) dispose(child);
     cleanup.get(view)?.();
-    if (view instanceof WebSGTimer || state?.base === 'audio' || state?.base === 'soundeffect') view.unmount();
+    if (view instanceof WebSGTimer || view instanceof WebSGChannelStore || state?.base === 'audio' || state?.base === 'soundeffect')
+      view.unmount();
     // An item label can share an application font. Drop only this label's
     // listener, without registering every detached label in the cleanup map.
     if (view instanceof WebSGLabel && view.div) view.unmount();
@@ -440,6 +443,7 @@ export function sceneGraph(
       if (lifetime.closed || state.inputFields?.has(key) || (key === 'control' && (view instanceof WebSGTask || view instanceof WebSGTimer))) return;
       // Both assignments and changes to a referenced palette notify via the virtual node.
       if ((paletteOwner && key === 'palette') || (view instanceof WebSGRSGPalette && key === 'colors')) return;
+      if (state.channelStoreOutputs?.has(key)) return;
       if (view instanceof WebSGCollection && key === 'content') {
         bindCollection(state, value, { node, nodes, cleanup, dispose, focus });
       }
@@ -487,6 +491,7 @@ export function sceneGraph(
       for (const key of ['control', 'fire'])
         view.observeField(key, event => observers.notifyChange(key, event.getData()));
     }
+    if (view instanceof WebSGChannelStore) bindChannelStore(state, target, { node, bytes, cleanup });
     if (view instanceof WebSGCollection) target.content = undefined;
     // Dynamically constructed animations can be attached after binding.
     function motionScope() {
@@ -604,7 +609,7 @@ export function sceneGraph(
     for (const field of fields) {
       if ((view instanceof WebSGStandardModal || view instanceof WebSGDialogPart) &&
         (view.dialogFields.includes(field) || field === 'width' || field === 'height')) continue;
-      if (base === 'effect' && field !== 'id' && field !== 'focusable') continue;
+      if ((base === 'effect' || base === 'channelstore') && field !== 'id' && field !== 'focusable') continue;
       if (base === 'animatedimage' && field === 'loadDisplayMode') continue;
       if (state.inputFields && (state.inputFields.has(field.toLowerCase()) ||
           ['width', 'height', 'hintText', 'maxTextLength'].includes(field))) continue;
@@ -1027,6 +1032,7 @@ export function sceneGraph(
       clock.close();
       closeAudio(host);
       WebSGTimer.close(host);
+      WebSGChannelStore.close(host);
       tasks.close();
       for (const dispose of cleanup.values()) dispose();
       cleanup.clear();

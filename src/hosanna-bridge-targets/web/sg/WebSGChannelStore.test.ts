@@ -10,6 +10,8 @@ vi.mock('@hs-platform/PlatformAppInitializer', () => ({ default: {} }));
 import { describe, it, expect, beforeEach, beforeAll, afterEach } from 'vitest';
 import { isChannelStoreTestOutcomeEnabled, WebSGChannelStore } from './WebSGChannelStore';
 import { addWebGlobals } from './sg-global-functions-web';
+import { nativeNodeRegistry } from './WebSGNativeRegistry';
+import { WebSGContentNode } from './WebSGContentNode';
 import { SGNChannelStoreCommands, SGNChannelStoreV2Commands, type ISGNChannelStoreRequest, type IRokuChannelStoreRequestStatus } from '../../common/sg-api';
 
 describe('WebSGChannelStore', () => {
@@ -22,7 +24,7 @@ describe('WebSGChannelStore', () => {
   beforeAll(() => {
     addWebGlobals();
     (globalThis as any).SetGlobalAA({
-      scene: { appendChild: vi.fn() },
+      scene: { appendChild: vi.fn(), removeChild: vi.fn() },
       __hs_pre_init_commands: [],
     });
   });
@@ -344,6 +346,257 @@ describe('WebSGChannelStore', () => {
       vi.advanceTimersByTime(150);
       const result = store.requestStatus?.result as { statusMessage?: string };
       expect(result?.statusMessage).toBe('Mocked response is undefined, returning empty response');
+    });
+  });
+
+  describe('Ultra 4850X metadata and shared offline ChannelStore contracts', () => {
+    function createOfflineStore(packageFiles: Record<string, string> = {}): WebSGChannelStore {
+      (globalThis as any).CreateObject = (_type: string, kind: string) =>
+        kind.toLowerCase() === 'contentnode' ? new WebSGContentNode() : nativeNodeRegistry({}).create(kind.toLowerCase());
+      const offline = nativeNodeRegistry({}).create('channelstore') as WebSGChannelStore;
+      offline.interactiveConfirm = false;
+      offline.readPackageFile = (uri: string) => packageFiles[uri];
+      return offline;
+    }
+
+    it('matches Ultra 4850X OS 16.0.4 subtype, parentSubtype, focusable, and shared registry ownership', () => {
+      const offline = createOfflineStore();
+      expect(offline).toBeInstanceOf(WebSGChannelStore);
+      expect(offline.subtype()).toBe('ChannelStore');
+      expect(offline.parentSubtype('ChannelStore')).toBe('SceneGraph::Node');
+      expect(offline.isSubtype('ChannelStore')).toBe(true);
+      expect(offline.isSubtype('SceneGraph::Node')).toBe(true);
+      expect(offline.isSubtype('Node')).toBe(false);
+      expect(offline.focusable).toBe(false);
+      expect(offline.requestedUserData).toBe('all');
+      expect(offline.fakeServer).toBe(false);
+      expect(offline.appLogEvent).toBe(0);
+      expect(offline.appContext).toBe('');
+      expect(offline.deltaOrder).toBeUndefined();
+      expect(offline.methodOfPaymentStatus).toBeUndefined();
+      expect(offline.upgrade).toBeUndefined();
+      expect(offline.userPaymentConsent).toBeUndefined();
+      expect(offline.validatePinStatus).toBeUndefined();
+    });
+
+    it('returns labeled simulated unavailable, catalog, cancellation, error, and retry responses in event order', () => {
+      const offline = createOfflineStore();
+      const events: string[] = [];
+      offline.observeFieldScoped('command', (e: any) => events.push(`command:${e.getData()}`));
+      offline.observeFieldScoped('catalog', (e: any) => {
+        const node = e.getData();
+        events.push(`catalog:${node?.status}:${node?.simulated}:${node?.getChildCount?.()}`);
+      });
+      offline.observeFieldScoped('orderStatus', (e: any) => {
+        const node = e.getData();
+        events.push(`orderStatus:${node?.status}:${node?.simulated}:${node?.getChildCount?.()}`);
+      });
+
+      // Unavailable when fakeServer is false and no fixtures exist
+      offline.command = SGNChannelStoreCommands.GetCatalog;
+      expect(events).toEqual(['command:getCatalog']);
+      vi.advanceTimersByTime(150);
+      expect(events).toEqual(['command:getCatalog', 'catalog:-4:true:0']);
+      expect((offline.catalog as any)?.statusMessage).toContain('Simulated offline');
+
+      // Deterministic retry sequence: unavailable -> cancelled -> error -> success
+      offline.setOfflineFixtures({
+        catalog: [
+          { outcome: 'unavailable' },
+          { outcome: 'error', status: -5, statusMessage: 'Simulated catalog outage' },
+          {
+            outcome: 'success',
+            items: [{ code: 'plan_monthly', name: 'Monthly Plan', cost: '$4.99' }],
+          },
+        ],
+        order: [
+          { outcome: 'cancelled' },
+          { outcome: 'error', status: -9, statusMessage: 'Simulated billing error' },
+          { outcome: 'success' },
+        ],
+      });
+
+      offline.command = SGNChannelStoreCommands.GetCatalog;
+      vi.advanceTimersByTime(150);
+      expect((offline.catalog as any)?.status).toBe(-1);
+      expect((offline.catalog as any)?.simulated).toBe(true);
+
+      offline.command = SGNChannelStoreCommands.GetCatalog;
+      vi.advanceTimersByTime(150);
+      expect((offline.catalog as any)?.status).toBe(-5);
+
+      offline.command = SGNChannelStoreCommands.GetCatalog;
+      vi.advanceTimersByTime(150);
+      expect((offline.catalog as any)?.status).toBe(1);
+      expect(offline.catalog?.getChildCount()).toBe(1);
+      expect((offline.catalog?.getChild(0) as any)?.code).toBe('plan_monthly');
+
+      // Build order incrementally via deltaOrder and retry through cancelled -> error -> success
+      offline.deltaOrder = { code: 'plan_monthly', qty: 2 };
+      expect(offline.order?.getChildCount()).toBe(1);
+      offline.deltaOrder = { code: 'plan_monthly', qty: -1 };
+      expect((offline.order?.getChild(0) as any)?.qty).toBe(1);
+
+      offline.command = SGNChannelStoreCommands.DoOrder;
+      vi.advanceTimersByTime(150);
+      expect((offline.orderStatus as any)?.status).toBe(2);
+      expect((offline.orderStatus as any)?.statusMessage).toContain('Simulated');
+
+      offline.command = SGNChannelStoreCommands.DoOrder;
+      vi.advanceTimersByTime(150);
+      expect((offline.orderStatus as any)?.status).toBe(-9);
+
+      offline.command = SGNChannelStoreCommands.DoOrder;
+      vi.advanceTimersByTime(150);
+      expect((offline.orderStatus as any)?.status).toBe(1);
+      expect(offline.orderStatus?.getChildCount()).toBe(1);
+    });
+
+    it('supports fakeServer csfake XML fixtures, malformed XML errors, partner orders, credentials, user data, and GetRokuCustomerId', () => {
+      const offline = createOfflineStore({
+        'pkg:/csfake/GetCatalog.xml':
+          '<result><products><product><code>sub_hd</code><name>HD Monthly</name><cost>$5.99</cost></product></products></result>',
+        'pkg:/csfake/GetPurchases.xml':
+          '<result><products><product><code>sub_hd</code><qty>1</qty><purchaseId>sim-p-1</purchaseId></product></products></result>',
+        'pkg:/csfake/PlaceOrder.xml':
+          '<result><id>ord-100</id><order><item><code>sub_hd</code><qty>1</qty><purchaseId>sim-p-2</purchaseId></item></order></result>',
+        'pkg:/csfake/CheckOrder.xml': '<result><id>ord-100</id></result>',
+      });
+      offline.fakeServer = true;
+
+      offline.command = SGNChannelStoreCommands.GetCatalog;
+      vi.advanceTimersByTime(150);
+      expect((offline.catalog as any)?.status).toBe(1);
+      expect(offline.catalog?.getChildCount()).toBe(1);
+
+      // Empty cart error (-3)
+      offline.command = SGNChannelStoreCommands.DoOrder;
+      vi.advanceTimersByTime(150);
+      expect((offline.orderStatus as any)?.status).toBe(-3);
+
+      // Invalid product code error (-3)
+      offline.deltaOrder = { code: 'unknown_sku', qty: 1 };
+      offline.command = SGNChannelStoreCommands.DoOrder;
+      vi.advanceTimersByTime(150);
+      expect((offline.orderStatus as any)?.status).toBe(-3);
+
+      // Remove invalid item and add valid item -> order succeeds
+      offline.deltaOrder = { code: 'unknown_sku', qty: -1 };
+      expect(offline.order?.getChildCount()).toBe(0);
+      offline.deltaOrder = { code: 'sub_hd', qty: 1 };
+      offline.command = SGNChannelStoreCommands.DoOrder;
+      vi.advanceTimersByTime(150);
+      expect((offline.orderStatus as any)?.status).toBe(1);
+      expect((offline.orderStatus?.getChild(0) as any)?.purchaseId).toBe('sim-p-2');
+
+      // Partner order handshake is single-use
+      const partnerReq = new WebSGContentNode();
+      partnerReq.update({ code: 'movie_rent', price: '3.99' }, true);
+      offline.requestPartnerOrder = partnerReq as any;
+      offline.command = SGNChannelStoreCommands.RequestPartnerOrder;
+      vi.advanceTimersByTime(150);
+      expect((offline.requestPartnerOrderStatus as any)?.status).toBe('Success');
+      const orderId = (offline.requestPartnerOrderStatus as any)?.orderId;
+      expect(orderId).toBeTruthy();
+
+      const partnerConfirm = new WebSGContentNode();
+      partnerConfirm.update({ orderId }, true);
+      offline.confirmPartnerOrder = partnerConfirm as any;
+      offline.command = SGNChannelStoreCommands.ConfirmPartnerOrder;
+      vi.advanceTimersByTime(150);
+      expect((offline.confirmPartnerOrderStatus as any)?.status).toBe('Success');
+
+      // Replaying same partner orderId fails (-3)
+      offline.command = SGNChannelStoreCommands.ConfirmPartnerOrder;
+      vi.advanceTimersByTime(150);
+      expect((offline.confirmPartnerOrderStatus as any)?.status).toBe('Failure');
+      expect((offline.confirmPartnerOrderStatus as any)?.errorCode).toBe('-3');
+
+      // User data signin filter + region data
+      const info = new WebSGContentNode();
+      info.update({ context: 'signin' }, true);
+      offline.requestedUserData = 'email,firstname,phone';
+      offline.requestedUserDataInfo = info as any;
+      offline.command = SGNChannelStoreCommands.GetUserData;
+      vi.advanceTimersByTime(150);
+      expect((offline.userData as any)?.email).toBe('simulated.user@example.invalid');
+      expect((offline.userData as any)?.phone).toBe('0005550100');
+      expect((offline.userData as any)?.firstName).toBeUndefined();
+
+      offline.command = SGNChannelStoreCommands.GetUserRegionData;
+      vi.advanceTimersByTime(150);
+      expect((offline.userRegionData as any)?.country).toBe('US');
+
+      // Channel credentials round trip
+      offline.channelCredData = '{"session":"synthetic-token"}';
+      offline.command = SGNChannelStoreCommands.StoreChannelCredData;
+      vi.advanceTimersByTime(150);
+      expect((offline.storeChannelCredDataStatus as any)?.status).toBe(0);
+      offline.command = SGNChannelStoreCommands.GetChannelCred;
+      vi.advanceTimersByTime(150);
+      const parsedCred = JSON.parse((offline.channelCred as any)?.json);
+      expect(parsedCred.channel_data).toBe('{"session":"synthetic-token"}');
+      expect(parsedCred.simulated).toBe(true);
+
+      // Generic request: exact-case GetRokuCustomerId vs invalid command
+      offline.request = { command: 'GetRokuCustomerId' as any, params: {}, context: { n: 7 } };
+      vi.advanceTimersByTime(150);
+      expect(offline.requestStatus?.status).toBe(1);
+      expect(offline.requestStatus?.requestId).toBe(0);
+      expect((offline.requestStatus?.result as any)?.rokuCustomerId).toMatch(/^[0-9a-f]{32}$/);
+      expect(offline.requestStatus?.context).toEqual({ n: 7 });
+
+      offline.request = { command: 'getrokucustomerid' as any, params: {}, context: { n: 8 } };
+      vi.advanceTimersByTime(150);
+      expect(offline.requestStatus?.status).toBe(-4);
+      expect(offline.requestStatus?.statusMessage).toBe('Invalid request');
+      expect(offline.requestStatus?.requestId).toBe(1);
+      expect(offline.requestStatus?.context).toEqual({ n: 8 });
+
+      // Missing command drops context
+      offline.request = { context: { drop: true } } as any;
+      vi.advanceTimersByTime(150);
+      expect(offline.requestStatus?.status).toBe(-4);
+      expect(offline.requestStatus?.command).toBe('');
+      expect(offline.requestStatus?.context).toEqual({});
+
+      // Malformed XML fixture returns error status
+      const broken = createOfflineStore({ 'pkg:/csfake/GetCatalog.xml': '<result><unclosed></result>' });
+      broken.fakeServer = true;
+      broken.command = SGNChannelStoreCommands.GetCatalog;
+      vi.advanceTimersByTime(150);
+      expect((broken.catalog as any)?.status).toBe(-1);
+      expect((broken.catalog as any)?.statusMessage).toContain('Simulated offline catalog error');
+    });
+
+    it('cancels pending responses and ignores commands after unmount or host close', () => {
+      const offline = createOfflineStore({
+        'pkg:/csfake/GetCatalog.xml': '<result><products><product><code>p1</code></product></products></result>',
+      });
+      offline.fakeServer = true;
+      const observed: unknown[] = [];
+      offline.observeFieldScoped('catalog', (e: any) => observed.push(e.getData()));
+      offline.observeFieldScoped('requestStatus', (e: any) => observed.push(e.getData()));
+
+      offline.command = SGNChannelStoreCommands.GetCatalog;
+      offline.request = { command: 'GetRokuCustomerId' as any, params: {}, context: {} };
+      offline.unmount();
+      vi.advanceTimersByTime(500);
+      expect(observed).toEqual([]);
+
+      // Subsequent command after teardown is ignored
+      offline.command = SGNChannelStoreCommands.GetCatalog;
+      vi.advanceTimersByTime(500);
+      expect(observed).toEqual([]);
+
+      // Host close cancels detached instances owned by that global/scene
+      const hostStore = createOfflineStore();
+      const hostObserved: unknown[] = [];
+      hostStore.observeFieldScoped('catalog', (e: any) => hostObserved.push(e.getData()));
+      hostStore.command = SGNChannelStoreCommands.GetCatalog;
+      WebSGChannelStore.close(hostStore.getScene() ?? (globalThis as any).GetGlobalAA());
+      vi.advanceTimersByTime(500);
+      expect(hostObserved).toEqual([]);
     });
   });
 });

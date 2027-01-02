@@ -35,7 +35,7 @@ const definitions = [
   ['BottomHudButtonBar', 'Group'],
   ['Clock', 'Group'],
   ['SoundEffect', 'Node', 'WebSGSoundEffect'],
-  ['ChannelStore', 'Node', 'WebSGChannelStore'],
+  ['ChannelStore', 'SceneGraph::Node', 'WebSGChannelStore', { focusable: false }],
 
   ['Font', 'Node', 'WebSGFont'],
   ['LabelBase', 'Group'],

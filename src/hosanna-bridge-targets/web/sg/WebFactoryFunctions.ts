@@ -1,3 +1,8 @@
+import { AppUtils } from '@hs-src/hosanna-bridge-core/AppUtils';
+import type { IDeviceRegistry } from '@hs-src/hosanna-bridge-core/api';
+import type { IAppConfig } from '@hs-src/hosanna-ui/views/lib/AppConfig';
+import type { IDeveloperUtils } from '@hs-src/hosanna-ui/views/lib/DeveloperUtils';
+import { WebPersistentStore } from '../device/WebPersistentStore';
 import { WebAsyncManagerTask } from '@hs-src/hosanna-ui/targets/web/app/WebAsyncManagerTask';
 import { WebRoAppInfo } from '../brs/WebRoAppInfo';
 import { WebRoAppManager } from '../brs/WebRoAppManager';
@@ -63,6 +68,25 @@ export type { WebSgNodeConstructor } from './WebSGNativeRegistry';
 type RoObjectConstructor = new (...args: any[]) => WebBrsComponent | any;
 
 WebSGAnimatedImage.loadPlayer = async () => (await import('lottie-web')).default;
+WebSGChannelStore.resolveHostServices = () => ({
+  developerUtils: AppUtils.resolve<IDeveloperUtils>('developerUtils', false),
+  deviceRegistry: AppUtils.resolve<IDeviceRegistry>('deviceRegistry', false),
+  readStorePackages: () => {
+    const appConfig = AppUtils.resolve<IAppConfig>('appConfig', false);
+    const store = appConfig?.get<{ packages?: Array<Record<string, unknown>> }>('store');
+    const packages = store?.packages;
+    return Array.isArray(packages) ? packages : [];
+  },
+  readPersistentPurchases: () => {
+    try {
+      const value = AppUtils.resolve<WebPersistentStore>('persistentStore', false)?.read('hsWebChannelStore', 'purchases');
+      const parsed = value ? JSON.parse(value) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  },
+});
 
 // These owners depend on the JS app host or have a separate package adapter.
 // Common virtual classes are registered in WebSGNativeRegistry.
@@ -75,7 +99,6 @@ const native = nativeNodeRegistry({
   WebSGSimpleLabel,
   WebSGFont,
   PlatformSGVideo,
-  WebSGChannelStore,
   WebSGStandardKeyboardDialog: WebSGStandardKeyboardDialog.bind(undefined, true),
   WebSGTextEditBox,
 });
