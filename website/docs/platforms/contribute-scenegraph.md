@@ -629,11 +629,11 @@ JavaScript construction with `WebSGLabelList.test.ts`.
 Use `boundingRect()` to center the list in both paths. The browser's DOM
 box omits the focus outsets and wrap divider. `WebSGGridLayout` computes
 the local extent and `WebSGBounds` projects it through parent transforms.
-The [paired Edge check](https://github.com/TantaWowa/hosanna-ui/blob/brs-support/test/brs-preview/conformance/ownership.mjs)
-checks all five focus positions. Follow the
-[measurement steps](https://github.com/TantaWowa/hosanna-ui/blob/brs-support/test/brs-preview/conformance/ownership.md#recheck-all-three-coordinate-spaces)
-for the HD and FHD controls. Include both a new empty list and a list
-cleared after showing rows. Only the latter keeps its previous local bounds.
+Run `node test/brs-preview/conformance/ownership.mjs` to check all five
+focus positions in Edge. Follow “Recheck all three coordinate spaces” in
+`test/brs-preview/conformance/ownership.md` for the HD and FHD controls.
+Include both a new empty list and a list cleared after showing rows.
+Only the latter keeps its previous local bounds.
 
 The BrightScript `roSGScreen.show()` binding queues one initial list
 notification. On the Ultra, an observer attached just after
