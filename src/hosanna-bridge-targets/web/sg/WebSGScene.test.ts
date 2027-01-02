@@ -60,6 +60,33 @@ describe('WebSGScene task system event bridge', () => {
     expect(observedAA).toBe(appAA);
   });
 
+  it('keeps user observers and routes keys only to the current legacy dialog', () => {
+    const scene = new WebSGScene();
+    const first = CreateObject('roSGNode', 'Dialog');
+    const second = CreateObject('roSGNode', 'ProgressDialog');
+    const closed = vi.fn();
+    const changed = vi.fn();
+    first.observeField('close', changed);
+    first.observeField('wasClosed', closed);
+    const back = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+    try {
+      expect(back()).toBe(true);
+      scene.dialog = first;
+      scene.dialog = second;
+      expect(closed).toHaveBeenCalledOnce();
+      first.close = true;
+      expect(changed).toHaveBeenCalledOnce();
+      expect(scene.dialog).toBe(second);
+      expect(back()).toBe(false);
+      expect(scene.dialog).toBeUndefined();
+      expect(back()).toBe(true);
+      scene.dialog = second;
+    } finally {
+      scene.unmount();
+    }
+    expect(back()).toBe(true);
+  });
+
   it('unobserves close on previous dialog when scene.dialog is cleared or replaced', () => {
     const scene = new WebSGScene();
     const firstDialog = {

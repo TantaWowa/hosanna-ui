@@ -1,7 +1,6 @@
-import './controls.css';
-import './entry.css';
+import './WebSGEntry.css';
 import { getWebDesignHeightFromGlobalAa } from '../lib/web-design-resolution';
-import { WebSGGroup } from '../sg/WebSGGroup';
+import { WebSGGroup } from './WebSGGroup';
 import { entryRows, entrySize, type EntryKind, type Page } from './entryLayout';
 
 const entryScale = () => getWebDesignHeightFromGlobalAa() / 720;
@@ -23,7 +22,7 @@ interface EditFields {
 
 // A native SG TextEditBox displays a buffer. Focus by itself neither opens
 // an editor nor invites the browser to autofill the field.
-export class WebPreviewTextEditBox extends WebSGGroup {
+export class WebSGEntryEditBox extends WebSGGroup {
   private fields?: EditFields;
   private readonly display = document.createElement('div');
   private readonly before = document.createElement('span');
@@ -150,7 +149,53 @@ export class WebSGEntry extends WebSGGroup {
     super();
   }
 
-  bind(fields: EntryFields, edit?: WebPreviewTextEditBox) {
+  // Native JS dialogs have no channel field proxy. Keep the same edit
+  // buffer, cursor ordering and focus renderer for both hosts.
+  static forDialog(kind: 'keyboard' | 'pinpad', changed: (value: string) => void) {
+    const entry = new WebSGEntry(kind);
+    entry.mount();
+    let ready = false;
+    const fields = new Proxy({} as EntryFields, {
+      set(target, key: string, value) {
+        if (Reflect.get(target, key) === value) return true;
+        Reflect.set(target, key, value);
+        entry.refresh(key);
+        if (ready && (key === 'text' || key === 'pin')) changed(value);
+        return true;
+      },
+    });
+    if (kind === 'pinpad') entry.bind(fields);
+    else {
+      const edit = new WebSGEntryEditBox();
+      edit.mount();
+      fields.texteditbox = new Proxy({} as EditFields, {
+        set(target, key: string, value) {
+          if (Reflect.get(target, key) === value) return true;
+          Reflect.set(target, key, value);
+          edit.refresh(key);
+          if (key === 'text') fields.text = value;
+          return true;
+        },
+      });
+      edit.bind(fields.texteditbox);
+      entry.bind(fields, edit);
+    }
+    ready = true;
+    return entry;
+  }
+
+  setDialogValue(value: string) {
+    const f = this.fields!;
+    if (this.kind === 'pinpad') {
+      if (f.pin !== value) f.pin = value;
+    } else if (f.text !== value) f.text = value;
+  }
+
+  toggleHighlight() {
+    if (this.kind === 'pinpad') this.fields!.focusvisible = !this.fields!.focusvisible;
+  }
+
+  bind(fields: EntryFields, edit?: WebSGEntryEditBox) {
     const unit = entryScale();
     this.width = entrySize(this.kind, unit === 1.5)[0];
     this.grid.className = 'hs-entry-keys hs-' + this.kind;

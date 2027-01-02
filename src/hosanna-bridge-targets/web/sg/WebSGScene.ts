@@ -8,6 +8,8 @@ import {
 } from '../lib/web-design-resolution';
 import { ISGNGroup, ISGNScene, ISGNStandardDialog, ISGNRectangle } from '../../common/sg-api';
 import { WebSGGroup } from './WebSGGroup';
+import { WebSGDialog } from './WebSGDialog';
+import { sceneKeys } from './sceneKeys';
 import { runWithGlobalAA } from './sg-global-functions-web';
 import { sgField } from '@hs-src/hosanna-bridge-lib/decorators';
 import { getCurrentWebLaunchParams } from '../lib/web-launch-state';
@@ -207,6 +209,7 @@ export class WebSGScene extends WebSGGroup implements ISGNScene {
   }
 
   override unmount(): void {
+    if (this._dialog instanceof WebSGDialog) this.dialog = undefined;
     this._isUnmounted = true;
     this._developmentPreviewLoadGeneration += 1;
     if (this._webScaleResizeHandler) {
@@ -272,9 +275,26 @@ export class WebSGScene extends WebSGGroup implements ISGNScene {
     return this._debugOverlay;
   }
 
+  // Only a presented legacy dialog can intercept the JS host's remote.
+  // A detached constructor must not install a listener or steal focus.
+  private readonly dialogKey = (event: KeyboardEvent) => {
+    if (!(this._dialog instanceof WebSGDialog) || event.metaKey || event.ctrlKey || event.altKey) return;
+    const action = sceneKeys[event.key];
+    if (!action) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.type === 'keydown') this._dialog.handleKey(action, () => { this.dialog = undefined; });
+  };
+
   set dialog(value: ISGNStandardDialog | undefined) {
+    const previous = this._dialog;
+    if (previous instanceof WebSGDialog) {
+      if (previous === value) return;
+      window.removeEventListener('keydown', this.dialogKey, true);
+      window.removeEventListener('keyup', this.dialogKey, true);
+    }
     if (this._dialog && this._dialog !== value) {
-      this._dialog.unobserveFieldScoped('close');
+      if (!(previous instanceof WebSGDialog)) this._dialog.unobserveFieldScoped('close');
       this.dialogHolder.removeChild(this._dialog);
       if (this.dialogHolder.getChildCount() === 0) {
         this.dialogGroup.visible = false;
@@ -289,9 +309,19 @@ export class WebSGScene extends WebSGGroup implements ISGNScene {
         this.dialogGroup.render();
       }
       this.dialogHolder.appendChild(value);
-      value.observeFieldScoped('close', this.onDialogClose.bind(this, value));
+      const shade = this.dialogGroup.getChild(0) as ISGNRectangle;
+      shade.visible = !(value instanceof WebSGDialog);
+      if (value instanceof WebSGDialog) {
+        value.watchClose(() => {
+          if (value.close && this._dialog === value) this.dialog = undefined;
+        });
+        value.show();
+        window.addEventListener('keydown', this.dialogKey, true);
+        window.addEventListener('keyup', this.dialogKey, true);
+      } else value.observeFieldScoped('close', this.onDialogClose.bind(this, value));
     }
     this._dialog = value;
+    if (previous instanceof WebSGDialog) previous.hide();
   }
 
   get dialog(): ISGNStandardDialog | undefined {

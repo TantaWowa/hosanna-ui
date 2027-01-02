@@ -1,0 +1,116 @@
+.hs-legacy-dialog {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #090019cc;
+  color: white;
+}
+
+.hs-legacy-panel {
+  position: relative;
+  text-align: center;
+}
+
+.hs-legacy-artwork {
+  position: absolute;
+  inset: 0;
+  transform-origin: top left;
+}
+
+.hs-legacy-panel:not([data-artwork])::before {
+  content: '';
+  position: absolute;
+  inset: calc(5.5 * var(--unit));
+  border-radius: calc(4 * var(--unit));
+  background: #303030;
+  box-shadow: 0 0 0 1px #777;
+}
+
+.hs-legacy-panel::after {
+  content: '';
+  position: absolute;
+  inset: calc(69 * var(--unit)) calc(57 * var(--unit)) auto;
+  height: calc(1.333 * var(--unit));
+  background: #fff9;
+}
+
+.hs-legacy-dialog[data-hd] .hs-legacy-panel::after {
+  background: #fff5;
+}
+
+.hs-legacy-dialog[data-hd][data-kind='progressdialog'] .hs-legacy-panel::after {
+  height: calc(2 * var(--unit));
+  background: linear-gradient(#ffffffa8, transparent);
+}
+
+.hs-legacy-dialog[data-kind='dialog'] .hs-legacy-panel::after {
+  inset-inline: calc(77 * var(--unit));
+}
+
+.hs-legacy-title,
+.hs-legacy-hint {
+  position: absolute;
+  width: max-content;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.hs-legacy-title {
+  top: calc(27 * var(--unit));
+  color: #eee;
+}
+
+.hs-legacy-dialog[data-hd] .hs-legacy-title {
+  top: calc(30 * var(--unit));
+  left: calc(50% + 0.5 * var(--unit));
+}
+
+.hs-legacy-dialog[data-hd] .hs-legacy-message {
+  top: calc(103 * var(--unit));
+}
+
+.hs-legacy-dialog[data-hd] .hs-legacy-title::before {
+  margin-top: calc(-1 * var(--unit));
+}
+
+.hs-legacy-dialog[data-kind='dialog'] .hs-legacy-title::before {
+  content: 'i';
+  position: absolute;
+  right: calc(100% + 15 * var(--unit));
+  top: 0;
+  width: calc(28 * var(--unit));
+  height: calc(28 * var(--unit));
+  border: calc(2 * var(--unit)) solid currentColor;
+  border-radius: 50%;
+  color: #fff8;
+  font: 500 calc(23 * var(--unit)) / calc(28 * var(--unit)) system-ui;
+}
+
+.hs-legacy-message {
+  position: absolute;
+  inset: calc(102 * var(--unit)) calc(59 * var(--unit)) auto;
+  text-align: left;
+}
+
+.hs-legacy-hint {
+  bottom: calc(13 * var(--unit));
+}
+
+.hs-legacy-panel [role='progressbar'] {
+  position: absolute;
+  top: calc(102 * var(--unit));
+  left: calc(50% - 40 * var(--unit));
+  width: calc(80 * var(--unit));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: conic-gradient(transparent, white);
+  mask: radial-gradient(closest-side, transparent 88%, black 91%);
+  animation: hs-dialog-spin 2s linear infinite;
+}
+
+@keyframes hs-dialog-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}

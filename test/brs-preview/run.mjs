@@ -441,9 +441,11 @@ try {
        popup.message = "Dismiss me"
        popup.observeField("wasClosed", "dismissed")
        m.top.dialog = popup
+       if not popup.isInFocusChain() or popup.hasFocus() or not m.top.hasFocus() then throw "modal focus"
        return true
      end function
-     sub dismissed()
+     sub dismissed(event)
+       if event.getData() <> invalid or not m.top.hasFocus() then throw "unexpected dismissal"
        print "dismissed"
      end sub`,
     async (page, logs) => {
@@ -479,6 +481,8 @@ try {
     async page => {
       const progress = page.getByRole('dialog');
       await progress.waitFor();
+      const ring = progress.getByRole('progressbar');
+      assert.equal(await ring.evaluate(element => element.offsetWidth), 80);
       await page.clock.runFor(2900);
       assert.equal(await progress.count(), 1);
       await page.clock.runFor(150);
