@@ -167,6 +167,71 @@ describe('Web Global Functions', () => {
   describe('native node resolution', () => {
     const create = (name: string) => CreateObject<WebSGNode>('rOsGnOdE', name);
 
+    it('keeps live child identity and stops cycles in update records', () => {
+      const root = create('Group');
+      const handle = create('Rectangle');
+      const record: { children: object[] } = { children: [handle] };
+      record.children.push(record);
+      root.update({ children: [record] });
+      const parent = root.getChild(0);
+      expect(parent.getChildCount()).toBe(1);
+      expect(parent.getChild(0)).toBe(handle);
+      parent.update({ children: [root, parent] });
+      expect(root.getParent()).not.toBe(parent);
+      expect(parent.getChildCount()).toBe(1);
+    });
+
+    it('routes application records through their own constructor and update method', () => {
+      class Badge extends WebSGNode {
+        override update(...args: [fields: object, addFields?: boolean]) {
+          expect(args).toHaveLength(2);
+          super.update(...args);
+        }
+      }
+      SGFactoryFunctions.localbadge = Badge;
+      try {
+        const parent = create('Group');
+        parent.update({ children: [{ SUBTYPE: 'LocalBadge', caption: 'First' }] }, true);
+        const badge = parent.getChild(0);
+        expect(badge).toBeInstanceOf(Badge);
+        expect(badge.getField('caption')).toBe('First');
+      } finally {
+        delete SGFactoryFunctions.localbadge;
+      }
+    });
+
+    it.each([false, true])('resolves child records without rewriting keys (addFields=%s)', addFields => {
+      const group = create('Group');
+      const first = group.createChild('Rectangle');
+      const record = Object.freeze({ subType: 'Label', SUBTYPE: 'Rectangle', id: 'two', extra: 31 });
+      const leaf = { SuBtYpE: 'rECTangle', width: 42 };
+      group.update({
+        children: [
+          record, { subtype: '' }, { subtype: 'Unknown' }, { subtype: 'constructor' },
+          { subtype: undefined }, { subType: 12 }, { CHILDREN: [leaf] }, { children: [leaf, { ...leaf }] },
+        ],
+      }, addFields);
+      expect(group.children.map(item => item.subtype())).toEqual([
+        'Rectangle', 'Rectangle', 'Group', 'Group', 'Group', 'Group',
+      ]);
+      expect(group.getChild(0)).toBe(first);
+      const second = group.getChild(1);
+      expect(second.getParent()).toBe(group);
+      expect(second.getField('id')).toBe('two');
+      expect(second.hasField('extra')).toBe(addFields);
+      expect(second.hasField('SUBTYPE')).toBe(false);
+      expect(group.getChild(4).getChildCount()).toBe(0);
+      const last = group.getChild(5);
+      expect(last.getChildCount()).toBe(2);
+      expect(last.getChild(0).subtype()).toBe('Rectangle');
+      expect(last.getChild(0).getField('width')).toBe(42);
+      expect(last.getChild(0).getParent()).toBe(last);
+      expect(last.getChild(1)).not.toBe(last.getChild(0));
+      group.update({ children: [record, record] });
+      expect(group.getChildCount()).toBe(7);
+      expect(group.getChild(6)).not.toBe(second);
+    });
+
     it.each(['MarkupGrid', 'MarkupList', 'PosterGrid', 'RowList'])('constructs %s with its native kind', name => {
       const node = create(name.toUpperCase());
       expect(node).toBeInstanceOf(WebSGCollection);
