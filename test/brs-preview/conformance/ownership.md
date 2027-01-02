@@ -21,6 +21,7 @@ npm --prefix rigs run assets:precompile
 node test/brs-preview/conformance/ownership.mjs
 node test/brs-preview/conformance/opacity.mjs
 node test/brs-preview/conformance/positions.mjs
+node test/brs-preview/conformance/poster-pivots.mjs
 ```
 
 The [paired check](ownership.mjs) runs the rig's real Vite import graph in
@@ -52,6 +53,21 @@ leased Ultra and brs-engine. The sample logs no field callbacks. Use a
 separate four-item CheckList with `checkedState` set to
 `[true, false, true, false]` and observe `itemFocused`, `itemUnfocused`,
 `itemSelected`, `checkedState` and `scrollingStatus` before setting focus.
+
+The [Poster check](poster-pivots.mjs) builds eight Full HD tiles in both
+hosts. JavaScript updates scale on animation frames. The channel uses
+`Animation` and `Vector2DFieldInterpolator`. Compare the painted parent
+and child edges separately from the three reported rectangles. Follow
+[Check Poster pivots](../../../website/docs/platforms/contribute-scenegraph.md#check-poster-pivots)
+to refresh the reference or replay the grid and list controls.
+
+Leave translation to `WebSGGroup`. Ordinary Posters use its transform
+origin directly. For a nine-patch, `WebSGPoster` sizes the box to preserve
+the caps, applies the pivot offset once before rotation and scales children
+from the local origin. Measure the unscaled box in local coordinates.
+Project it into the parent before applying any ancestor transforms.
+The BrightScript adapter passes the original image name alongside the
+package URL so the shared node can recognize a nine-patch even for a blob.
 
 The [opacity check](opacity.mjs) builds the same eight trees from JavaScript
 fields and generated XML. Each runs through its usual renderer. It compares

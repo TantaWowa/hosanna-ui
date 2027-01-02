@@ -902,6 +902,31 @@ its pixels differ from Roku by more than 24 in any RGB channel.
 After Down, the second slot in the bottom row is blank on Roku.
 Keep this missing-file check separate from the 90 image comparisons.
 
+### Check Poster pivots
+
+After the rig setup in `test/brs-preview/conformance/ownership.md`, run
+`node test/brs-preview/conformance/poster-pivots.mjs`. It compares both
+browser paths with the [Ultra measurements](./scenegraph-coverage.md#poster-pivots).
+The green edges and yellow child markers must each match within one pixel.
+The mask clips the green image at x = 1628. Its scene bounds still reach
+x = 1740.
+
+To refresh the reference, use the module's exported `channel` bytes on an
+exclusively leased Ultra on `ms`. Press Play to print the eight local,
+parent and scene rectangles. Press Right, then Play while the image grows.
+Press Left before two seconds elapse. Compare the next Play report and
+screenshot with another pair after the original animation would have ended.
+Check the center throughout, since the hardware and browser clocks differ.
+
+For the two HD controls, follow `test/brs-preview/conformance/gallery.md`
+with `--control` on the device first and then in Edge. Capture startup and
+every settled frame. In MarkupGridExample press Right, Down, OK, Left.
+In RowListExample press Right, Right, Down, Left, OK. Compare each heading
+and content crop separately. Align recordings once at the first Right and
+keep intermediate frames. Neither control logs selection. Verify callbacks
+separately with a two-column grid and a two-row list of three items each.
+The same sequences select grid index 3 and row/item `[1, 1]`.
+
 ### Check ZoomRowList motion
 
 The JavaScript factory and the BrightScript binding use

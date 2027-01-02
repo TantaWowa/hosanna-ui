@@ -71,6 +71,26 @@ describe('WebSGPoster Effect rendering', () => {
     document.body.replaceChildren();
   });
 
+  it('keeps fractional translation independent of the scaled and rotated image origin', () => {
+    GetGlobalAA().__hs_dpi_scale = 2;
+    _resetCachedDpiScale();
+    const poster = newPoster();
+    poster.translation = [10.25, 12.75];
+    poster.scaleRotateCenter = [80, 48];
+    poster.rotation = Math.PI / 2;
+    poster.scale = [1.5, 1.25];
+    poster.render();
+    const style = poster.div!.style;
+    expect([style.left, style.top]).toEqual(['20.5px', '25.5px']);
+    expect(style.transformOrigin).toBe('160px 96px');
+    expect(style.transform).toBe('rotate(-90deg) scale(1.5, 1.25)');
+    poster.scale = [1.25, 1.5];
+    poster.scaleRotateCenter = [0, 0];
+    expect([style.left, style.top]).toEqual(['20.5px', '25.5px']);
+    expect(poster.translation).toEqual([10.25, 12.75]);
+    expect(style.transformOrigin).toBe('0px 0px');
+  });
+
   it('keeps the default Poster path until shader compatibility is set before its URI', () => {
     const effect = new WebSGEffect();
     effect.borderRadius = [20];
@@ -429,15 +449,21 @@ describe('WebSGPoster Effect rendering', () => {
     const poster = newPoster();
     poster.loadSync = true;
     poster.scale = [2, 3];
+    poster.scaleRotateCenter = [60, 20];
+    poster.rotation = Math.PI / 2;
     poster.mount();
     const child = new WebSGGroup();
     poster.appendChild(child);
-    poster.setFields({ shaderCompatible: true, effect: new WebSGEffect(), uri: '/nine.9.png' });
+    poster.setFields({ shaderCompatible: true, effect: new WebSGEffect() });
+    poster.setResolvedUri('pkg:/nine.9.png', 'blob:panel');
 
     const childHost = child.div!.parentElement!;
     expect(childHost).not.toBe(poster.div);
     expect(childHost.style.transform).toBe('scale(2, 3)');
-    poster.uri = '/ordinary.png';
+    expect(childHost.style.transformOrigin).toBe('0 0');
+    expect(poster.div!.style.transform).toBe('rotate(-90deg) translate(-60px, -40px)');
+    expect(poster.localBoundingRect()).toEqual({ x: 0, y: 0, width: 200, height: 100 });
+    poster.setResolvedUri('pkg:/ordinary.png', 'blob:ordinary');
     ControlledImage.requests[0].complete();
 
     expect(child.div!.parentElement).toBe(childHost);

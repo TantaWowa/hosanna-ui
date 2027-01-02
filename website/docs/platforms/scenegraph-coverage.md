@@ -646,6 +646,38 @@ Roku and 0.475 in this Edge run. The 15 fps HDMI recording cannot resolve
 every intermediate frame. These checks leave the full sample scorecard
 unchanged.
 
+### Poster pivots
+
+Set a Poster's `translation` to place the image and `scaleRotateCenter` to
+choose the point that stays fixed as it grows. In the [Full HD check](./contribute-scenegraph.md#check-poster-pivots),
+a 160 × 96 image at (120, 168) scales by (1.5, 1.25) about its center.
+Its top left moves to (80, 156) in the parent. The preview used to apply
+that offset twice and land at (40, 144).
+
+Both JavaScript and BrightScript now place all eight test images and their
+child markers within one pixel of a Roku Ultra 4850X on OS 16.0.4. That
+includes a rotated nine-patch, a transformed parent and an alpha mask.
+After interrupting a scale animation, the image stayed centered at
+(240, 286) in scene coordinates.
+
+Here is the share of foreground pixels that differed from Roku across
+11 HD checkpoints. These are **offline controls** with local image feeds.
+They leave the original 64-sample scorecard unchanged.
+
+| Control | Hosanna `1b1d061` | Hosanna `491525e` | brs-engine 2.7.4 |
+| --- | --- | --- | --- |
+| MarkupGridExample | 7.74% | 1.01% | 2.27% |
+| RowListExample | 5.28% | 1.61% | 2.33% |
+
+The strict check still fails individual crops in both simulators.
+Two of five grid crops exceeded 2% after Down and OK. All six RowList
+headings and the content after the second Right exceeded 2%. Hosanna's
+first heading no longer clips at the bottom, but the next extends three
+pixels below Roku's. RowList motion ended 80–187 ms earlier in Hosanna
+after aligning the first move. The Ultra recording sampled at 15 fps
+and Edge at 25 fps. A separate custom-cell probe matched all 19 focus
+and selection notifications on both simulators.
+
 ### MaskGroup motion
 
 Run the original HD `control/MaskGroup` from the [Roku samples](#try-the-samples)
@@ -1477,7 +1509,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | ParentalControlPinPad | Missing | No ZIP binding. Additional catalog entry. |
 | PinDialog | Partial | Opening, input and dismissal. No arbitrary button layouts. |
 | PinPad | Partial | Three-column navigation, masked slots, deletion and clear. |
-| Poster | Partial | Local and offline images with load status and [package path lookup](#packaged-posters). No live downloads. |
+| Poster | Partial | Local and offline images, load status, [package path lookup](#packaged-posters) and [scale and rotation pivots](#poster-pivots). No live downloads. |
 | PosterGrid | Partial | Poster and first caption heights, row spacing, jumps and animated arrow navigation. Custom caption metrics remain open. |
 | ProgressBar | Missing | No ZIP binding. Additional catalog entry. |
 | ProgressDialog | Partial | Spinner and dismissal by timer. |
