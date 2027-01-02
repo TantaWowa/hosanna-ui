@@ -174,7 +174,8 @@ The recorder converts full-range JPEGs to TV-range VP8 and records
 `frameClock.colorRange` as `tv`. Check the HDMI stream separately before
 making a composite. Even with matching video levels, the HDMI capture
 can differ from the Ultra’s own screenshot. Use native stills for
-pixel comparisons.
+pixel comparisons. See [measure the signal path](gallery-signal.md) to
+check color, spatial detail and timing before comparing new recordings.
 
 Use a fresh output directory to refresh an older clip. Replaying into
 the original directory reuses verified observations. Without this

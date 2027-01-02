@@ -54,12 +54,22 @@ const nativeAreas = {
   SimpleTask: [520, 340, 224, 60],
 };
 
-async function decode(folder, run, area, track) {
+function decode(folder, run, area, track) {
   const { video } = run;
   const [left, top, width, height] = area ?? [0, 0, 320, 180];
   if (area) assert.ok(video.width === 1280 && video.height === 720, 'Native tracking requires HD');
   const filter = area ? 'crop=' + [width, height, left, top].join(':') : 'scale=320:180:flags=area';
   const stride = width * height * 3;
+  return decodeFrames(
+    join(folder, video.file),
+    { filter, stride, count: video.frames },
+    track ? frame => corners(frame, width, height) : undefined
+  );
+}
+
+// A sampler consumes a borrowed RGB frame synchronously. Without one the
+// caller owns every buffer, as required for pairwise change detection.
+export async function decodeFrames(file, { filter, stride, count }, sample) {
   // Set an explicit bound for local media and let ffmpeg read only that file.
   const child = spawn(
     'ffmpeg',
@@ -72,7 +82,7 @@ async function decode(folder, run, area, track) {
       '-protocol_whitelist',
       'file',
       '-i',
-      join(folder, video.file),
+      file,
       '-an',
       '-filter_threads',
       '1',
@@ -89,6 +99,7 @@ async function decode(folder, run, area, track) {
     { timeout: 60000, stdio: ['ignore', 'pipe', 'ignore'] }
   );
   const closed = once(child, 'close');
+  let code;
   const frames = [];
   let frame = Buffer.allocUnsafe(stride),
     offset = 0;
@@ -99,19 +110,19 @@ async function decode(folder, run, area, track) {
         offset += size;
         pos += size;
         if (offset !== stride) continue;
-        frames.push(track ? corners(frame, width, height) : frame);
-        assert.ok(frames.length <= video.frames, 'Unexpected video frame');
-        if (!track) frame = Buffer.allocUnsafe(stride);
+        frames.push(sample ? sample(frame) : frame);
+        assert.ok(frames.length <= count, 'Unexpected video frame');
+        if (!sample) frame = Buffer.allocUnsafe(stride);
         offset = 0;
       }
     }
   } finally {
     if (child.exitCode === null && !child.stdout.readableEnded) child.kill();
-    const [code] = await closed;
-    assert.equal(code, 0, 'Video decode failed');
+    [code] = await closed;
   }
+  assert.equal(code, 0, 'Video decode failed');
   assert.equal(offset, 0, 'Truncated video frame');
-  assert.equal(frames.length, video.frames, 'Incomplete clip');
+  assert.equal(frames.length, count, 'Incomplete clip');
   return frames;
 }
 
