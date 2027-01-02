@@ -15,6 +15,11 @@ services belong in the emulation bridge, not in shared views or models.
 
 ## Browser factories and nodes
 
+Trace both entry points in the [browser SceneGraph ownership
+inventory](../../test/brs-preview/conformance/ownership.md). It includes
+the paired Edge check and separates native behavior from component and
+language bindings.
+
 [`WebFactoryFunctions`](../../src/hosanna-bridge-targets/web/sg/WebFactoryFunctions.ts)
 maps Roku component and node requests to browser implementations.
 [`WebSGNode`](../../src/hosanna-bridge-targets/web/sg/WebSGNode.ts)
