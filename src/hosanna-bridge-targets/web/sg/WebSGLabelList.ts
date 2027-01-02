@@ -1,7 +1,8 @@
+import type { I2DRectangle } from '@hs-src/hosanna-bridge-core/brs-api';
 import { sgField } from '@hs-src/hosanna-bridge-lib/decorators';
 import { SGHorizontalAlignment, SGVerticalAlignment } from '../../common/sg-api';
 import { getWebDesignHeightFromGlobalAa } from '../lib/web-design-resolution';
-import { WebSGCollection, type CollectionCell } from './WebSGCollection';
+import { WebSGCollection, type CollectionCell, type CollectionRow } from './WebSGCollection';
 import type { WebSGContentNode } from './WebSGContentNode';
 import { getResolvableFont, WebSGFont } from './WebSGFont';
 import { WebSGMeasuredLabel } from './WebSGMeasuredLabel';
@@ -25,6 +26,7 @@ export class WebSGLabelList extends WebSGCollection {
   private focused = listFont('font:MediumBoldSystemFont');
   private data?: WebSGContentNode;
   private titles: WebSGMeasuredLabel[] = [];
+  private clearedBounds?: I2DRectangle;
 
   constructor() {
     super('labellist');
@@ -54,6 +56,18 @@ export class WebSGLabelList extends WebSGCollection {
     if (key === 'color' || key === 'focusedColor' || key === 'textHorizAlign' || key === 'drawFocusFeedback')
       this.paint();
     else super.renderAfterFieldChange();
+  }
+
+  // Ultra 4850X, OS 16.0.4: an unpopulated list has a Float sentinel
+  // origin. Clearing an existing list retains its last local extent only.
+  override setRows(rows: CollectionRow[], options?: Parameters<WebSGCollection['setRows']>[1]) {
+    if (!rows.length && this.hasRows) this.clearedBounds = super.localBoundingRect();
+    super.setRows(rows, options);
+  }
+
+  override localBoundingRect(): I2DRectangle {
+    if (this.hasRows) return super.localBoundingRect();
+    return this.clearedBounds ? { ...this.clearedBounds } : { x: 2 ** 31, y: 2 ** 31, width: 0, height: 0 };
   }
 
   get content() {
