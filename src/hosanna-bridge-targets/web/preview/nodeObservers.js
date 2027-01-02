@@ -28,7 +28,7 @@ function nodeEvent(field, data, id, node, info) {
     getfield: () => field,
     getnode: () => id,
     getrosgnode: () => nodeHandle(node),
-    getinfo: () => copyField(info),
+    getinfo: () => (info ??= aa()),
   });
 }
 
@@ -74,6 +74,9 @@ export function nodeObservers(state, current, lifetime) {
     const port = callback instanceof WebRoMessagePort;
     if (lifetime.closed || !state.top.hasfield(key) || (!port && (!owner || typeof callback !== 'string')))
       return false;
+    // Snapshot the requested names now, including registrations queued by Main.
+    if (info !== undefined && !Array.isArray(info)) return false;
+    if (info) info = info.slice();
     if (state.beforeShow) {
       state.beforeShow.push(() => observe(field, callback, info, scoped, internal, context));
       return true;
@@ -108,20 +111,26 @@ export function nodeObservers(state, current, lifetime) {
       state.beforeShow.push(() => remove(field, scoped, owner));
       return true;
     }
-    const entries = lifetime.groups?.get(fields.get(field.toLowerCase()))?.subscriptions;
-    if (!entries) return false;
-    const before = entries.size;
-    for (const entry of entries) {
-      if (!entry.internal && entry.scoped === scoped && (!scoped || entry.owner === owner)) entry.remove();
+    if (lifetime.closed) return false;
+    const entries = lifetime.groups.get(fields.get(field.toLowerCase()))?.subscriptions;
+    // Roku accepts even a no-op removal. A scoped match needs both the
+    // original field spelling and the registering component's script space.
+    if (entries) {
+      for (const entry of entries) {
+        if (entry.internal || entry.scoped !== scoped) continue;
+        if (!scoped || (entry.owner === owner && entry.field === field)) entry.remove();
+      }
     }
-    return entries.size !== before;
+    return true;
   }
   state.observeChange = (key, callback) => observe(key, callback, undefined, false, true);
   state.removeFieldObservers = key =>
     lifetime.groups?.get(fields.get(key))?.subscriptions.forEach(entry => entry.remove());
+  const scoped = (key, callback, info) => observe(key, callback, info, true);
   return {
     observefield: (key, callback, info) => observe(key, callback, info, false),
-    observefieldscoped: (key, callback, info) => observe(key, callback, info, true),
+    observefieldscoped: scoped,
+    observefieldscopedex: scoped,
     unobservefield: key => remove(key, false),
     unobservefieldscoped: key => remove(key, true),
   };

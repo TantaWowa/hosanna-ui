@@ -1,3 +1,4 @@
+import { memberInterface } from './members.js';
 import { componentType, invokeComponent, taskSliceExpired } from './draw.js';
 import {
   add,
@@ -118,8 +119,20 @@ function compare(a, b, flags = '') {
 }
 const left = (s, n) => s.slice(0, Math.max(0, n)),
   right = (s, n) => (n > 0 ? s.slice(-n) : '');
+// FindMemberFunction returns an interface descriptor, never the original
+// object. Calling a method on a descriptor must not fall through to AA helpers.
+const descriptor = Symbol('interface');
+function findMemberFunction(value, name, tag) {
+  const kind = typeof value === 'number' ? (numericType(tag) ?? type(value)) : type(value);
+  const member = memberInterface(value, kind, name);
+  if (member) return Object.freeze(aa({ [ro]: member, [descriptor]: true }));
+}
+function methodName(owner, key) {
+  if (owner?.[descriptor]) throw Error('Unsupported interface call ' + owner[ro] + '.' + key);
+  return norm(owner, key);
+}
 function method(o, key, ...args) {
-  const name = norm(o, key);
+  const name = methodName(o, key);
   const [a, b] = args;
   if (name === 'waitmessage' && componentType(o) === 'roMessagePort') return wait(a, o);
   if (componentType(o)) return invokeComponent(o, name, args);
@@ -366,6 +379,7 @@ export function runtime(createobject, readasciifile, matchfiles) {
     dim: ([n, ...rest]) => Array.from({ length: n + 1 }, () => (rest.length ? Array(rest[0] + 1) : undefined)),
     not,
     logical,
+    findmemberfunction: findMemberFunction,
     getinterface: (x, t) => {
       if (x == null) return;
       const kind = type(x);
@@ -488,6 +502,7 @@ function* invokePairs(runtime, fn, receiver, pairs, bindings) {
     const value = yield* fn.apply(receiver, [...args, frame]);
     return [value, frame.result];
   }
+  if (fn === findMemberFunction) return [findMemberFunction(args[0], args[1], pairs[0]?.[1])];
   const value = yield* runtime.result(fn.apply(receiver, args));
   if (fn === runtime.box) return [value, newBox(value, pairs[0][1])];
   if (fn === runtime.formatjson || fn === runtime.left || fn === runtime.str) return [value, textResult];
@@ -540,7 +555,7 @@ function externalReferences(source, bindings) {
 }
 
 function* readMethod([owner, tag, bindings], key, ...pairs) {
-  const name = norm(owner, key);
+  const name = methodName(owner, key);
   if (name === 'callfunc' && owner[callType]) return owner[callType](...pairs);
   if (Object.hasOwn(owner, name) && owner[name]?.brs) return yield* invokePairs(this, owner[name], owner, pairs, bindings);
   if (name === 'tostr' && !pairs.length && typeof owner === 'number') return [numberString(owner, tag), textResult];

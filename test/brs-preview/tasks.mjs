@@ -19,6 +19,7 @@ export async function checkTasks(check, sceneCheck) {
       w.observeField("control","changed")
       w.observeField("result","changed")
       w.observeField("ready","cancel")
+      m.initialPort = w.callFunc("initialPort")
       w.runNo = 1
       w.control = "RUN"
       w.control = "run"
@@ -37,7 +38,8 @@ export async function checkTasks(check, sceneCheck) {
       if not press or key <> "OK" then return false
       w = m.worker
       if w.state = "run" then w.control = "STOP"
-      w.callFunc("assertDetached")
+      w.request = w.request + 1
+      if m.initialPort.getMessage() <> invalid then throw "init port retained"
       w.runNo++
       w.control = "RUN"
       return true
@@ -68,7 +70,7 @@ export async function checkTasks(check, sceneCheck) {
       files: {
         'components/Worker.xml': strToU8(`<component name="Worker" extends="Task">
           <interface>
-            <function name="assertDetached"/>
+            <function name="initialPort"/>
             <field id="runNo" type="integer"/>
             <field id="ready" type="boolean"/>
             <field id="request" type="integer"/>
@@ -78,15 +80,17 @@ export async function checkTasks(check, sceneCheck) {
             sub init()
               m.top.functionName = "work"
               m.port = createObject("roMessagePort")
-              m.top.observeFieldScoped("request",m.port)
+              if not m.top.observeFieldScopedEx("request",m.port,["runNo"]) then throw "init registration"
               m.list = [m.global]
               m.cache = { nested: m.list, values: [7&, 2.0, 4.0#] }
               m.cache.self = m.cache
               m.count = 0
             end sub
-            sub assertDetached()
-              if m.top.unobserveFieldScoped("request") then throw "init port retained"
-              if m.top.unobserveFieldScoped("runNo") then throw "Task observer retained"
+            function initialPort()
+              return m.port
+            end function
+            sub leaked()
+              throw "Task observer retained"
             end sub
             sub inspectRender()
               if m.count <> 0 or m.port <> invalid or m.list.count() <> 1 then throw "run leaked"
@@ -101,17 +105,26 @@ export async function checkTasks(check, sceneCheck) {
             end sub
             sub work()
               n = m.top.runNo
-              m.top.observeFieldScoped("runNo","inspectRender")
+              m.top.observeFieldScoped("runNo","leaked")
               m.count++
               m.list.push(m.top)
               inspectRun()
               if n = 1
                 event = wait(0,m.port)
+                if event.getInfo().runNo <> 1 then throw "init metadata"
                 if event.getData() <> 7 or not event.getRoSGNode().isSameNode(m.top) then throw "launch event"
               else if m.port <> invalid
                 throw "replayed init port"
               end if
-              if n = 2 then sleep(180)
+              if n = 2 or n = 3
+                port = createObject("roMessagePort")
+                if FindMemberFunction(m.top, "observeFieldScopedEx") = invalid then throw "missing member"
+                if not m.top.observeFieldScopedEx("request",port,["runNo"]) then throw "run registration"
+                if n = 2 then sleep(180)
+                m.top.request = 30
+                evt = wait(0,port)
+                if evt.getData() <> 30 or evt.getInfo().runNo <> 3 then throw "stale event"
+              end if
               if n = 4 then m.top.ready = true
               m.top.result = n
             end sub

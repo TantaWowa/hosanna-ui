@@ -157,6 +157,127 @@ export async function checkNodes(sceneCheck) {
     }
   );
   await sceneCheck(
+    'member-queries',
+    '<Label id="status" height="210"/>',
+    `sub init()
+      view = m.top.findNode("status")
+      port = createObject("roMessagePort")
+      for each node in [view, createObject("roSGNode","Node")]
+        for each name in ["observeFieldScopedEx", "OBSERVEFIELDSCOPEDEX", "observeFieldScoped", "getField"]
+          if type(FindMemberFunction(node, name)) <> "ifSGNodeField" then throw name
+        next
+        if type(FindMemberFunction(node, "SeTfOcUs")) <> "ifSGNodeFocus" then throw "focus"
+        if type(FindMemberFunction(node, "update")) <> "ifSGNodeChildren" then throw "update"
+        if type(FindMemberFunction(node, "findNode")) <> "ifSGNodeDict" then throw "dict"
+        if type(FindMemberFunction(node, "boundingRect")) <> "ifSGNodeBoundingRect" then throw "bounds"
+        if type(FindMemberFunction(node, "keys")) <> "ifAssociativeArray" then throw "keys"
+        node.addField("extra", "string", false)
+        for each name in ["text","extra","getTitle","notThere","constructor","__proto__","toString","then","mount","div"]
+          if FindMemberFunction(node, name) <> invalid then throw name
+        next
+      next
+      if type(FindMemberFunction(port, "getMessage")) <> "ifMessagePort" then throw "port"
+      if FindMemberFunction(port, "pushMessage") <> invalid then throw "private method"
+      if type(FindMemberFunction([], "slice")) <> "ifArraySlice" then throw "array"
+      if type(FindMemberFunction([], "sortBy")) <> "ifArraySort" then throw "sort"
+      if type(FindMemberFunction([], "join")) <> "ifArrayJoin" then throw "join"
+      if type(FindMemberFunction({}, "addReplace")) <> "ifAssociativeArray" then throw "record"
+      if type(FindMemberFunction("text", "len")) <> "ifStringOps" then throw "string"
+      if type(FindMemberFunction(1, "toStr")) <> "ifIntOps" then throw "integer"
+      if type(FindMemberFunction(1.0, "toStr")) <> "ifToStr" then throw "float"
+      if FindMemberFunction(invalid, "count") <> invalid then throw "invalid"
+      ref = FindMemberFunction(view, "getField")
+      if FindMemberFunction(ref, "getField") <> invalid then throw "recursive lookup"
+      failed = 0
+      try
+        ref.getField("id")
+      catch e
+        failed++
+      end try
+      try
+        ref.count()
+      catch e
+        failed++
+      end try
+      if failed <> 2 then throw "interface dispatched"
+      if view.observeFieldScopedEx("absent",port) or view.observeFieldScopedEx("text",invalid) then throw "registration"
+      if not view.observeFieldScopedEx("TeXt",port) then throw "register"
+      view.text = "Ready"
+      view.unobserveFieldScoped("text")
+      view.text = "Second"
+      if not view.unobserveFieldScoped("TeXt") or not view.unobserveFieldScoped("TeXt") then throw "remove"
+      view.text = "Done"
+      event = port.getMessage()
+      if type(FindMemberFunction(event, "getInfo")) <> "ifSGNodeEvent" then throw "event"
+      if event.getField() <> "TeXt" or event.getData() <> "Ready" then throw "spelling"
+      if type(event.getInfo()) <> "roAssociativeArray" or event.getInfo().count() <> 0 then throw "empty info"
+      if port.getMessage().getData() <> "Second" or port.getMessage() <> invalid then throw "scoped removal"
+      print "members verified"
+    end sub`,
+    async (page, logs) => {
+      await page.getByText('Done').waitFor();
+      assert.ok(logs.includes('members verified'));
+    }
+  );
+  await sceneCheck(
+    'scoped-port-snapshots',
+    '<Label id="sender" height="210"/><Listener id="a"/><Listener id="b"/>',
+    `sub init()
+      view = m.top.findNode("sender")
+      a = m.top.findNode("a")
+      b = m.top.findNode("b")
+      a.callFunc("attach", view)
+      b.callFunc("attach", view)
+      view.text = "Ready"
+      view.id = "changed"
+      view.height = 80
+      a.callFunc("drop")
+      view.text = "Next"
+      b.callFunc("drop")
+      view.text = "Done"
+      a.callFunc("drain")
+      b.callFunc("drain")
+    end sub`,
+    async (page, logs) => {
+      await page.getByText('Done').waitFor();
+      assert.deepEqual(logs.filter(line => line.startsWith('port ')), [
+        'port a Ready sender 210',
+        'port b Ready sender 210',
+        'port b Next changed 80',
+      ]);
+    },
+    {
+      files: {
+        'components/Listener.xml': strToU8(`<component name="Listener" extends="Group">
+          <interface><function name="attach"/><function name="drop"/><function name="drain"/></interface>
+          <script type="text/brightscript"><![CDATA[
+            sub attach(source)
+              m.source = source
+              m.port = CreateObject("roMessagePort")
+              names = ["id", "height", "absent"]
+              if not source.observeFieldScopedEx("text",m.port,names) then throw "attach"
+              names[1] = "width"
+            end sub
+            sub drop()
+              m.source.unobserveFieldScoped("text")
+            end sub
+            sub drain()
+              while true
+                evt = m.port.getMessage()
+                if evt = invalid then return
+                info = evt.getInfo()
+                if info.count() <> 2 or info.id <> evt.getNode() then throw "info"
+                if not evt.getRoSGNode().isSameNode(m.source) then throw "source"
+                print "port " + m.top.id + " " + evt.getData() + " " + info.id + " " + info.height.toStr()
+                info.id = "local"
+                if evt.getInfo().id <> "local" or m.source.id <> "changed" then throw "snapshot"
+              end while
+            end sub
+          ]]></script></component>`),
+      },
+    }
+  );
+  await sceneCheck(
     'observer-scopes',
     '<Emitter id="sender"/><Listener id="a"/><Listener id="b"/><Label id="status"/>',
     `sub init()
