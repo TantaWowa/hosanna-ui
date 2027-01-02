@@ -626,6 +626,15 @@ in `test/brs-preview/typography.mjs` cover live font edits, truncation,
 visible ink, inactive highlights and callback order. Test ordinary
 JavaScript construction with `WebSGLabelList.test.ts`.
 
+Use `boundingRect()` to center the list in both paths. The browser's DOM
+box omits the focus outsets and wrap divider. `WebSGGridLayout` computes
+the local extent and `WebSGBounds` projects it through parent transforms.
+Run `node test/brs-preview/conformance/ownership.mjs` to check all five
+focus positions in Edge. Follow “Recheck all three coordinate spaces” in
+`test/brs-preview/conformance/ownership.md` for the HD and FHD controls.
+Include both a new empty list and a list cleared after showing rows.
+Only the latter keeps its previous local bounds.
+
 The BrightScript `roSGScreen.show()` binding queues one initial list
 notification. On the Ultra, an observer attached just after
 `setFocus(true)` in `init()` still saw `itemFocused` after `show()`

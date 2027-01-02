@@ -40,6 +40,35 @@ describe('LabelList typography and feedback', () => {
     list.unmount();
   });
 
+  it('retains only the previous extent when populated content is cleared', () => {
+    const list = new WebSGLabelList();
+    list.render();
+    const empty = new WebSGContentNode();
+    list.content = empty;
+    const initial = { x: 2 ** 31, y: 2 ** 31, width: 0, height: 0 };
+    expect(list.localBoundingRect()).toEqual(initial);
+    const full = new WebSGContentNode();
+    full.appendChild(new WebSGContentNode());
+    full.appendChild(new WebSGContentNode());
+    list.content = full;
+    const two = list.localBoundingRect();
+    expect(two.height).toBeGreaterThan(2 * list.itemSize[1]);
+    list.content = empty;
+    expect(list.children).toEqual([]);
+    expect(list.handleKey('OK')).toBe(false);
+    expect(list.localBoundingRect()).toEqual(two);
+    list.localBoundingRect().width = 0;
+    expect(list.localBoundingRect()).toEqual(two);
+
+    // An unmeasured replacement must supersede the last queried size.
+    const single = new WebSGContentNode();
+    single.appendChild(new WebSGContentNode());
+    list.content = single;
+    list.content = undefined;
+    expect(list.localBoundingRect()).toEqual({ ...two, height: two.height - list.itemSize[1] });
+    list.unmount();
+  });
+
   it('leaves no footprint when a MarkupList loses focus', () => {
     const list = new WebSGCollection('markuplist');
     list.render();

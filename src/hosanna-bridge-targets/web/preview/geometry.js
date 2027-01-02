@@ -1,44 +1,12 @@
 import { WebSGCollection } from '../sg/WebSGCollection';
 import { WebSGLabel } from '../sg/WebSGLabel';
-
-function transform(view) {
-  const [x, y] = view.translation;
-  const [cx, cy] = view.scaleRotateCenter;
-  return new DOMMatrix()
-    .translate(x + cx, y + cy)
-    .rotate((-view.rotation * 180) / Math.PI)
-    .scale(...view.scale)
-    .translate(-cx, -cy);
-}
-
-// A BrightScript rotation is a single-precision angle. Preserve the exact
-// edges of a quarter turn without rounding fractional layout coordinates.
-function edge(value) {
-  return Math.abs(value - Math.round(value)) < 0.00001 ? Math.round(value) : value;
-}
-
-function extent(rects, matrix) {
-  let left = Infinity,
-    top = Infinity,
-    right = -Infinity,
-    bottom = -Infinity;
-  for (const rect of rects) {
-    for (const x of [rect.x, rect.x + rect.width]) {
-      for (const y of [rect.y, rect.y + rect.height]) {
-        const point = matrix ? matrix.transformPoint({ x, y }) : { x, y };
-        left = Math.min(left, point.x);
-        right = Math.max(right, point.x);
-        top = Math.min(top, point.y);
-        bottom = Math.max(bottom, point.y);
-      }
-    }
-  }
-  return { x: edge(left), y: edge(top), width: edge(right - left), height: edge(bottom - top) };
-}
+import { extent, toAncestor, transform } from '../sg/WebSGBounds';
+import { setType } from './valueTypes.js';
 
 // Group children can overflow. Collection cells are an implementation
 // detail, and the grid's own extent already includes the reported outset.
 export function bounds(view, local = false) {
+  if (view instanceof WebSGCollection) return local ? view.localBoundingRect() : view.boundingRect();
   const own = view.localBoundingRect();
   // A component can measure its label in init or onChange before appendChild.
   // Detached elements have zero client dimensions. Measure the rendered
@@ -53,10 +21,11 @@ export function bounds(view, local = false) {
     label.remove();
   }
   const rects = own.width || own.height ? [own] : [];
-  if (!(view instanceof WebSGCollection)) {
-    for (const child of view.children) {
-      if (child.div && child.visible) rects.push(bounds(child));
-    }
+  for (const child of view.children) {
+    if (!child.div || !child.visible) continue;
+    const childBounds = bounds(child);
+    if (child instanceof WebSGCollection && !childBounds.width && !childBounds.height) continue;
+    rects.push(childBounds);
   }
   // An empty label has no ink, but its zero-size box still has a
   // parent-space origin. A local query keeps the untransformed origin.
@@ -65,40 +34,42 @@ export function bounds(view, local = false) {
   return extent(rects, local ? undefined : transform(view));
 }
 
-// Subparts start in the grid's space, whole nodes in their parent's.
-// Apply each intervening transform exactly once, stopping before ancestor.
 export function rectMethods(state, nodes) {
   const { view } = state;
+  const collection = view instanceof WebSGCollection;
   function relative(part, ancestor, scene = false) {
     const sub = part !== undefined;
+    const target = nodes.get(scene ? state.top.getscene() : ancestor)?.view;
     let rect;
     if (scene && !sub && state.rowItem && state.parent) {
       const item = state.rowItem;
       const { local, ...frame } = state.parent.view.itemFrame(item.row, item.column);
       if (local) return frame;
       rect = frame;
+    } else if (collection) {
+      if (scene) return sub ? view.sceneSubBoundingRect(part, target) : view.sceneBoundingRect(target);
+      return sub ? view.ancestorSubBoundingRect(part, target) : view.ancestorBoundingRect(target);
     } else rect = sub ? view.subBoundingRect(part) : bounds(view);
-    let current = sub ? state : state.parent;
-    const target = nodes.get(ancestor);
-    if (!scene && (!target || target === state)) return rect;
-    let matrix;
-    while (current && (scene ? !current.isScene : current !== target)) {
-      const step = transform(current.view);
-      matrix = matrix ? step.multiply(matrix) : step;
-      current = current.parent;
-    }
-    if (!matrix || (!scene && !current)) return rect;
-    return extent([rect], matrix);
+    if (!scene && (!target || target === view)) return rect;
+    // Subparts start in the node's space, whole nodes in their parent's.
+    return toAncestor(rect, sub ? view : state.parent?.view, target);
+  }
+
+  // The Ultra reports Float members for collection bounds even when
+  // the coordinates happen to be whole numbers.
+  function result(rect) {
+    if (collection) for (const key of Object.keys(rect)) setType(rect, key, 'Float');
+    return rect;
   }
   return {
-    boundingrect: () => bounds(view),
-    localboundingrect: () => bounds(view, true),
-    sceneboundingrect: () => relative(undefined, undefined, true),
-    ancestorboundingrect: ancestor => relative(undefined, ancestor),
-    subboundingrect: part => view.subBoundingRect(part),
-    localsubboundingrect: part => view.localSubBoundingRect(part),
-    scenesubboundingrect: part => relative(part, undefined, true),
-    ancestorsubboundingrect: (part, ancestor) => relative(part, ancestor),
+    boundingrect: () => result(bounds(view)),
+    localboundingrect: () => result(bounds(view, true)),
+    sceneboundingrect: () => result(relative(undefined, undefined, true)),
+    ancestorboundingrect: ancestor => result(relative(undefined, ancestor)),
+    subboundingrect: part => result(view.subBoundingRect(part)),
+    localsubboundingrect: part => result(view.localSubBoundingRect(part)),
+    scenesubboundingrect: part => result(relative(part, undefined, true)),
+    ancestorsubboundingrect: (part, ancestor) => result(relative(part, ancestor)),
   };
 }
 

@@ -1,6 +1,8 @@
 import { sgField } from '@hs-src/hosanna-bridge-lib/decorators';
 import type { I2DRectangle } from '@hs-src/hosanna-bridge-core/brs-api';
 import { getWebDesignHeightFromGlobalAa } from '../lib/web-design-resolution';
+import type { ISGROSGNode } from '../../common/sg-api';
+import { extent, toAncestor, transform } from './WebSGBounds';
 import { WebSGGroup } from './WebSGGroup';
 import { WebSGGridLayout, perRow, type Pair } from './WebSGGridLayout';
 import { GridHold, WebSGGridMotion, type GridFrame, gridStepMs, weight, wrapIndex } from './WebSGGridMotion';
@@ -284,6 +286,10 @@ export class WebSGCollection extends WebSGGroup {
     if (row === this.current && column === this.columns[row]) return;
     this.held = undefined;
     this.move(row, column, this.wrapRows ? 'down' : '');
+  }
+
+  protected get hasRows() {
+    return this.rows.length > 0;
   }
 
   get isList() {
@@ -594,6 +600,30 @@ export class WebSGCollection extends WebSGGroup {
 
   override localBoundingRect(): I2DRectangle {
     return this.layout.extent();
+  }
+
+  override boundingRect(): I2DRectangle {
+    const rect = this.localBoundingRect();
+    return rect.width || rect.height ? extent([rect], transform(this)) : rect;
+  }
+
+  override sceneBoundingRect(scene = this.getScene()): I2DRectangle {
+    const rect = this.boundingRect();
+    return rect.width || rect.height ? toAncestor(rect, this.getParent(), scene) : rect;
+  }
+
+  override ancestorBoundingRect(ancestor?: ISGROSGNode | null): I2DRectangle {
+    const rect = this.boundingRect();
+    return ancestor && (rect.width || rect.height) ? toAncestor(rect, this.getParent(), ancestor) : rect;
+  }
+
+  override sceneSubBoundingRect(part: string, scene = this.getScene()): I2DRectangle {
+    return toAncestor(this.subBoundingRect(part), this, scene);
+  }
+
+  override ancestorSubBoundingRect(part: string, ancestor: ISGROSGNode): I2DRectangle {
+    const rect = this.subBoundingRect(part);
+    return ancestor ? toAncestor(rect, this, ancestor) : rect;
   }
 
   private rowTop(row: number) {

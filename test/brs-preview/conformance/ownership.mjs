@@ -39,6 +39,8 @@ function channel() {
       m.top.backgroundURI = ""
       m.top.backgroundColor = "0x502A82FF"
       menu = m.top.findNode("menu")
+      menuBounds = menu.boundingRect()
+      menu.translation = [(${view.width} - menuBounds.width) / 2, (${view.height} - menuBounds.height) / 2]
       for each field in ${JSON.stringify(fields)}
         menu.observeField(field, "report")
       end for
@@ -68,7 +70,7 @@ function channel() {
     end sub
   ]]></script>
   <children>
-    <LabelList id="menu" translation="[72,74]" numRows="5">
+    <LabelList id="menu" numRows="5">
       <ContentNode role="content">${titles.map(title => `<ContentNode title="${title}"/>`).join('')}</ContentNode>
     </LabelList>
   </children></component>`;
@@ -126,11 +128,12 @@ async function buildList({ fields, titles, view }) {
   const menu = CreateObject('roSGNode', 'LabelList');
   document.body.append(menu.div);
   menu.id = 'menu';
-  menu.translation = [72, 74];
   menu.numRows = 5;
   const data = CreateObject('roSGNode', 'ContentNode');
   for (const title of titles) data.createChild('ContentNode').title = title;
   menu.content = data;
+  const menuBounds = menu.boundingRect();
+  menu.translation = [(view.width - menuBounds.width) / 2, (view.height - menuBounds.height) / 2];
   for (const field of fields)
     menu.observeField(field, event => console.log('EVENT|' + event.getField() + '|' + event.getData()));
   menu.setFocus(true);
@@ -207,9 +210,10 @@ async function exercise(browser, server, js) {
         titles[index]
       );
       const rgb = await decodeStill(await page.screenshot(), view.width, view.height);
-      const focus = inkBounds(rgb, view.width, [44, 60, 398, 76], (r, g, b) => Math.min(r, g, b) > 180);
-      const ink = inkBounds(rgb, view.width, [72, 74, 340, 48], (r, g, b) => Math.max(r, g, b) < 64);
+      const focus = inkBounds(rgb, view.width, [416, 234, 400, 64], (r, g, b) => Math.min(r, g, b) > 180);
+      const ink = inkBounds(rgb, view.width, [446, 246, 340, 48], (r, g, b) => Math.max(r, g, b) < 64);
       assert.ok(focus.count > 14000 && ink.count > 250, 'Missing focus fill or title');
+      assert.deepEqual(focus.bounds, [426, 244, 806, 296], 'Ultra HD highlight after boundingRect() centering');
       frames.push(rgb);
     }
     // Console delivery and keyboard dispatch use different protocol messages.
