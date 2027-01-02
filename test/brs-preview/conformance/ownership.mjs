@@ -165,6 +165,66 @@ function inspectConstructors(requests) {
   }
 }
 
+// Use the real JS registry and the same item factory boundary as the XML
+// host. A held step can change the item under selection before it lands.
+async function checkTargetList(page) {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
+  const control = await page.evaluateHandle(() => {
+    const list = CreateObject('roSGNode', 'TargetList');
+    const set = CreateObject('roSGNode', 'TargetSet');
+    const upper = CreateObject('roSGNode', 'TargetGroup');
+    document.body.append(list.div);
+    set.targetRects = [
+      [120, 0, 96, 64],
+      [220, 0, 96, 64],
+      [320, 0, 96, 64],
+    ];
+    set.focusIndex = 1;
+    list.advanceKey = 'right';
+    list.reverseKey = 'left';
+    list.setTargetSet(set);
+    const cells = new Map();
+    list.setItems(5, index => {
+      const view = CreateObject('roSGNode', 'Rectangle');
+      view.width = 96;
+      view.height = 64;
+      list.appendChild(view);
+      cells.set(index, view);
+      return {
+        view,
+        update() {},
+        dispose() {
+          list.removeChild(view);
+          cells.delete(index);
+        },
+      };
+    });
+    const picks = [];
+    list.observeField('itemSelected', event => picks.push(event.getData()));
+    list.setFocus(true);
+    list.handleKey('right', true);
+    return { list, upper, cells, picks };
+  });
+  await page.clock.runFor(1200);
+  await control.evaluate(({ list }) => list.releaseKey('right'));
+  await page.clock.runFor(800);
+  assert.equal(await control.evaluate(({ list }) => list.itemFocused), 4);
+  await control.evaluate(({ list }) => list.handleKey('left'));
+  await page.clock.runFor(135);
+  const result = await control.evaluate(({ list, upper, cells, picks }) => {
+    list.handleKey('OK');
+    list.handleKey('OK');
+    return { picks, upper: upper.itemSelected, x: cells.get(4).div.getBoundingClientRect().x };
+  });
+  assert.deepEqual(result.picks, [3, 3]);
+  assert.equal(result.upper, 0);
+  assert.ok(result.x > 220 && result.x < 320, 'Item 4 should still be between slots during reversal');
+  await page.clock.runFor(400);
+  assert.equal(await control.evaluate(({ list }) => list.itemFocused), 3);
+  await control.dispose();
+}
+
 async function exercise(browser, server, js) {
   const context = await browser.newContext({ viewport: view, serviceWorkers: 'block' });
   try {
@@ -220,6 +280,7 @@ async function exercise(browser, server, js) {
       assert.deepEqual(focus.bounds, [426, 244, 806, 296], 'Ultra HD highlight after boundingRect() centering');
       frames.push(rgb);
     }
+    if (js) await checkTargetList(page);
     // Console delivery and keyboard dispatch use different protocol messages.
     await Promise.all([
       page.waitForEvent('console', message => message.text().startsWith('NODE|' + requests.at(-1) + '|')),
