@@ -10,6 +10,18 @@ const fps = 25;
 const periodMs = 1000 / fps;
 const maxFrames = 720;
 
+// Read headers asynchronously as swaps arrive so we can release superseded
+// JPEGs between video frames. Defer failure until stop.
+async function frameSize(data) {
+  if (!Buffer.isBuffer(data)) return 'invalid';
+  try {
+    const { width, height } = await sharp(data).metadata();
+    return width + 'x' + height;
+  } catch {
+    return 'unreadable';
+  }
+}
+
 // A burst of 60 Hz swaps followed by idle time can play too slowly in
 // Playwright's 25 fps recording. Sample the latest *presented* frame at
 // each boundary, dropping intervening swaps and holding only through gaps.
@@ -17,14 +29,17 @@ export function sampleSwaps(start, initial, viewport) {
   const slots = [];
   const swapsMs = [];
   const selectedSwapIndices = [];
+  const sizes = [frameSize(initial)];
   let frameError;
   if (!initial || initial.length === 0) frameError = 'Missing initial Edge frame';
   return {
     swapsMs,
     selectedSwapIndices,
+    sizes,
     onFrame({ timestamp, data, viewportWidth, viewportHeight }) {
       const ms = Number.isFinite(timestamp) ? timestamp - start : NaN;
       const swap = swapsMs.push(ms) - 1;
+      sizes.push(frameSize(data));
       if ((data ?? '').length === 0) frameError = 'Missing Edge frame data';
       if (viewport && (viewportWidth !== viewport.width || viewportHeight !== viewport.height)) {
         frameError = 'Unexpected Edge viewport ' + viewportWidth + 'x' + viewportHeight;
@@ -71,12 +86,12 @@ export async function encodeVideo(clock, duration, folder, run) {
   const frames = clock.frames(duration);
   const swapsMs = clock.swapsMs.slice();
   const selectedSwapIndices = clock.selectedSwapIndices.slice();
-  // Check the JPEG headers after playback. An encoder can silently pad
-  // or resize a smaller intermediate frame to match the first one.
-  for (const frame of new Set(frames)) {
-    const { width, height } = await sharp(frame).metadata();
-    const size = width + 'x' + height;
-    if (size !== run.viewport) throw Error('Unexpected Edge frame ' + size + ', expected ' + run.viewport);
+  const sizes = await Promise.all(clock.sizes);
+  for (const [index, size] of sizes.entries()) {
+    if (size !== run.viewport) {
+      const source = index === 0 ? 'pre-roll' : 'swap ' + (index - 1);
+      throw Error(`Unexpected Edge frame ${size}, expected ${run.viewport} at ${source}`);
+    }
   }
   await writeFile(raw, frames, { flag: 'wx', mode: 0o600 });
   try {

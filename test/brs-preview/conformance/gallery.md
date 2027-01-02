@@ -177,9 +177,14 @@ or infer two complete ten-second cycles from seven stills. For two cycles,
 start a separate recording before launch and run through at least 22 seconds.
 Keep any footage of the player home screen private.
 
-For motion cases, the Edge recorder establishes the full viewport on a
-blank document. Recording starts on the launch clock and ends when Edge
-acknowledges stop. Read `frameClock` in the private `run.json` for each
+For motion cases, the recorder sets the Edge window's **content area** to
+the scene size with `Browser.setContentsSize` before drawing the blank
+pre-roll. A Playwright viewport of 1280 × 720 can still yield a 1272 × 636
+first swap. An outer window size does not guarantee a matching content
+area. If Edge rejects the command, capture fails before launch.
+
+Recording starts on the launch clock and ends when Edge acknowledges
+stop. Read `frameClock` in the private `run.json` for each
 `edge-frame-swap` recording.
 
 - `durationMs` is the measured interval. The 25 fps WebM has a frame at
@@ -197,9 +202,21 @@ acknowledges stop. Read `frameClock` in the private `run.json` for each
 A lead of a full 40 ms period or more is a clock error. So are negative,
 nonfinite or decreasing times and a trace without any usable swap.
 Missing images, inconsistent viewports and cropped video frames fail
-capture. For a bad swap, keep the command error with the raw index,
+capture. The recorder checks the pre-roll JPEG and every swap's JPEG,
+including superseded swaps and the stop tail. A size error identifies
+the pre-roll or zero-based swap index. Keep failed attempts separate
+from fresh runs. For a bad clock, keep the command error with the raw index,
 timestamp, previous time and stop time. The incomplete directory is
 removed. Check the clock before interpreting a gap as a dropped frame.
+
+To check startup at both sizes, run
+`capture_gallery --source edge --modules "$BRS_ENGINE_MODULES" MaskGroupExample MultiStyleLabelExample`
+twice, assigning a new `evidence=$(mktemp -d)` before each run. Check
+both targets' `viewport`, `sceneResolution`, first `swapsMs`, video
+dimensions and checkpoint frames. Expect HD for the mask and FHD for
+the labels. Verify mapped artwork on the mask and two Select presses
+with four ellipsis messages on the labels. A complete recording alone
+cannot establish visual or behavioral parity.
 
 The recorder converts full-range JPEGs to TV-range VP8 and records
 `frameClock.colorRange` as `tv`. Check the HDMI stream separately before
