@@ -67,13 +67,15 @@ end function]]></script></component>`
     let errors = '';
     child.stderr.on('data', buf => (errors += buf));
     try {
-      let origin, sha256;
+      let origin, sha256, timing;
       for await (const line of createInterface({ input: child.stdout })) {
+        if (line.startsWith('Launch timing: ')) timing = line.split(' ').at(-1);
         if (line.startsWith('Channel ZIP SHA-256: ')) sha256 = line.split(' ').at(-1);
         origin = line.match(/^Hosanna preview (http:\/\/127\.0\.0\.1:\d+)\//)?.[1];
         if (origin) break;
       }
       assert.ok(origin, errors);
+      assert.equal(timing, input.includes('native') ? 'native' : 'fast');
       assert.match(sha256, /^[a-f0-9]{64}$/);
       const response = await fetch(origin + '/assets.zip');
       assert.equal(response.headers.get('x-hst-channel-sha256'), sha256);
@@ -123,7 +125,7 @@ end function]]></script></component>`
     assert.deepEqual(logs, ['07 East', 'a']);
   });
   write('rokudeploy.json', JSON.stringify({ files: ['manifest', 'source/**/*', 'components/**/*', 'images/**/*'] }));
-  await check(['rokudeploy.json'], async (page, _origin, files, logs) => {
+  await check(['rokudeploy.json', '--timing', 'native'], async (page, _origin, files, logs) => {
     assert.deepEqual(Object.keys(files).sort(), ['images/sub dir/logo.png', 'manifest']);
     const printed = page.waitForEvent('console', { predicate: message => message.text() === 'a', timeout: 5000 });
     await page.keyboard.press('ArrowRight');

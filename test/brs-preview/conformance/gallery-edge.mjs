@@ -16,7 +16,7 @@ async function preview(input, folder) {
   writeFileSync(zip, input.zip, { mode: 0o600, flag: 'wx' });
   try {
     if (resources) writeFileSync(resources, input.fixture, { mode: 0o600, flag: 'wx' });
-    return await servePreview(realpathSync(zip), 0, resources);
+    return await servePreview(realpathSync(zip), 0, resources, false, 'native');
   } finally {
     unlinkSync(zip);
     if (resources) unlinkSync(resources);

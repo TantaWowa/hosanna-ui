@@ -49,7 +49,20 @@ export async function start(app) {
   const args = Object.fromEntries(new URLSearchParams(location.search));
   const canvas = document.querySelector('canvas');
 
-  const R = await platform(canvas, app.components, app.libraries, app.debug);
+  // A navigation during native startup must not enter the old channel.
+  const launch = app.timing === 'native' ? new AbortController() : undefined;
+  const cancel = () => launch.abort();
+  if (launch) window.addEventListener('pagehide', cancel);
+  let R;
+  try {
+    R = await platform(canvas, app, launch?.signal);
+  } catch (error) {
+    if (launch?.signal.aborted) return;
+    throw error;
+  } finally {
+    if (launch) window.removeEventListener('pagehide', cancel);
+  }
+  if (launch?.signal.aborted) return;
   const { main } = app.bind(R);
   if (!main) throw Error('Missing Main in source scripts');
   const program = main(R.fromData(args));

@@ -385,6 +385,11 @@ yargs(hideBin(process.argv))
     yargs => yargs
       .positional('input', { type: 'string', default: '.', describe: 'Project folder, bsconfig.json, rokudeploy.json, staged channel, manifest or file' })
       .option('debug', { type: 'boolean', default: false, describe: 'Expose original BrightScript scopes and skip generated code when stepping in Edge' })
+      .option('timing', {
+        choices: ['fast', 'native'] as const,
+        default: 'fast' as const,
+        describe: 'Use native to honor the channel manifest splash minimum. Standalone scripts always start immediately.'
+      })
       .option('resources', { type: 'string', describe: 'Offline response ZIP with http/host/path or https/host/path entries' })
       .option('port', { type: 'number', default: 0, describe: 'Loopback port (0 selects a free port)' }),
     async args => {
@@ -392,7 +397,7 @@ yargs(hideBin(process.argv))
       const { PreviewCompileError } = await import('./preview/diagnostics.js');
       const { PreviewInputError } = await import('./preview/input.js');
       try {
-        await servePreview(args.input, args.port, args.resources, args.debug);
+        await servePreview(args.input, args.port, args.resources, args.debug, args.timing);
       } catch (error) {
         if (args.verbose || !(error instanceof PreviewCompileError || error instanceof PreviewInputError)) throw error;
         console.error(error.message);

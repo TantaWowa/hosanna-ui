@@ -89,6 +89,21 @@ it('publishes the original ZIP once and launches both targets with the same capt
   }
 });
 
+it('keeps launch timing out of the package and the app arguments', async () => {
+  const input = write('timing.zip', archive({ manifest: strToU8(manifest + '\nsplash_min_time=1000') }));
+  const args = { timing: 'user' };
+  const fast = await previewFiles(input, undefined, true, args);
+  const native = await previewFiles(input, undefined, true, args, 'native');
+  expect(fast.timing).toBe('fast');
+  expect(native.timing).toBe('native');
+  expect(native.channel.sha256).toBe(fast.channel.sha256);
+  expect(native.search).toBe('?timing=user');
+  expect(native.routes.get('/assets.zip')).toEqual(fast.routes.get('/assets.zip'));
+  for (const file of [write('main.brs', code), write('main.js', 'export function main() {}')]) {
+    expect((await previewFiles(file, undefined, false, args, 'native')).timing).toBe('fast');
+  }
+});
+
 it('includes ZIP byte identity in debug reuse even when decompressed contents are identical', async () => {
   const input = write('original.zip', archive());
   const request = { workspace: root, input, launch: {} };
