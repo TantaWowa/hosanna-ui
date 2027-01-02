@@ -568,8 +568,13 @@ try {
       const midway = await page.locator('#shape').boundingBox();
       assert.ok(midway.x > 24 && midway.x < 32);
       await page.clock.runFor(64);
-      // The 159 ms frame is 59% through red to green, just past yellow.
-      assert.equal(await color(), 'rgb(209, 255, 0)');
+      // The last frame can be just before 160 ms. Read its time from
+      // the parallel 60 px translation. After yellow, red falls in 50 ms.
+      const { x } = await page.locator('#shape').boundingBox();
+      const frameMs = Math.round((x * 200) / 60);
+      assert.ok(frameMs >= 158 && frameMs <= 160);
+      const red = Math.trunc(510 * (1 - Math.fround((frameMs - 100) / 100)));
+      assert.equal(await color(), `rgb(${red}, 255, 0)`);
       await page.clock.runFor(176);
       assert.equal(await page.locator('#counter').innerText(), '3');
       assert.deepEqual(await page.locator('#shape').boundingBox(), { x: 60, y: 30, width: 40, height: 40 });
