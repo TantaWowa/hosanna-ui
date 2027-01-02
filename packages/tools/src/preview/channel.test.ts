@@ -89,6 +89,18 @@ it('publishes the original ZIP once and launches both targets with the same capt
   }
 });
 
+it('includes backtrace data only in the local preview of scripts with catch blocks', async () => {
+  for (const file of [write('main.brs', code), write('main.js', 'export function main() {}')]) {
+    expect((await previewFiles(file)).routes.get('/')[1]).not.toContain('id="brs-frames"');
+  }
+  const source = 'sub Main()\n try\n  throw "offline"\n catch e\n  print e.message\n end try\nend sub';
+  const original = archive({ 'source/main.brs': strToU8(source) });
+  const preview = await previewFiles(write('original.zip', original));
+  expect(preview.routes.get('/')[1]).toContain('id="brs-frames"');
+  expect(preview.channel.sha256).toBe(hash(original));
+  expect(Object.keys(unzipSync(preview.routes.get('/assets.zip')[1] as Uint8Array))).toEqual(['manifest']);
+});
+
 it('keeps launch timing out of the package and the app arguments', async () => {
   const input = write('timing.zip', archive({ manifest: strToU8(manifest + '\nsplash_min_time=1000') }));
   const args = { timing: 'user' };

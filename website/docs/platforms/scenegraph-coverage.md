@@ -544,6 +544,43 @@ Reports can contain source excerpts and local paths. Review them before
 sharing. This command runs independently of the Hosanna debugger and MCP.
 Use its terminal or Edge console to collect the report.
 
+### Inspect a caught error
+
+A handled error stays in your program. Set a breakpoint inside the handler
+or print the fields you need. For example, this reports the location of the
+original throw even if another handler has already rethrown the error.
+
+```brightscript
+try
+  LoadRows()
+catch problem
+  print problem.message
+  print problem.number
+  for each frame in problem.backtrace
+    print frame.filename
+    print frame.line_number
+  end for
+end try
+```
+
+The oldest caller comes first. The last frame is the throw site. A field
+observer or resumed Task starts its own stack. The entries point to the
+packaged BrightScript or inline XML, even when DevTools can show an
+upstream TypeScript source. The preview requests 256 JavaScript frames in
+Edge. A BrightScript call consumes several of these frames. The tested
+38-frame BrightScript stack retained its oldest caller, but deeper stacks
+can lose callers. If no locations are available, the array can be empty.
+
+On a Roku Ultra 4850X running OS 16.0.4, throwing a string supplied a
+`String` message and `Integer` number 40. Throwing an associative array
+kept its own fields, including a supplied `roString` message and
+`roInteger` number. The preview matched the device when a handler edited
+and rethrew that same array. The original variable and the catch variable
+both saw the edits after the handler returned. The comparison simulator
+(brs-engine 2.7.4 with SceneGraph 0.7.4) kept the nested edit but lost the
+top-level edit on the original variable. Text for malformed error records
+can still differ from Roku.
+
 ## Task behavior
 
 Each run starts with a copy of the component's `m`. Arrays and associative

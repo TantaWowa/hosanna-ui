@@ -1,14 +1,13 @@
-// Only BrightScript preview uses this handler. A generator call can add four
-// JavaScript frames, so V8's usual limit of ten loses even a short call chain.
+import { errorDetails } from './exceptions.js';
+
+// The 38-frame Roku probe exceeds 150 JS frames with generator helpers.
+// Keep room for debug wrappers while bounding the cost of capturing a throw.
 export function installDiagnostics() {
-  Error.stackTraceLimit = Math.max(Error.stackTraceLimit ?? 0, 100);
+  Error.stackTraceLimit = Math.max(Error.stackTraceLimit ?? 0, 256);
   const panel = document.querySelector('#brs-error');
 
   async function report(error) {
-    const header = error instanceof Error || typeof error === 'string' ? String(error) : 'Unhandled preview exception';
-    const stack = error?.stack;
-    // The message can itself contain newlines that look like stack frames.
-    const frames = typeof stack === 'string' && stack.startsWith(header + '\n') ? stack.slice(header.length + 1) : '';
+    const { header, frames } = errorDetails(error);
     // Mask complete values before shorter ones, including repeated keys.
     const values = [...new Set(new URLSearchParams(location.search).values())];
     let message = header;
