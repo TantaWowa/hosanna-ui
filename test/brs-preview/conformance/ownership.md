@@ -336,6 +336,19 @@ scrolling and custom content in both hosts. Check the
 [device procedure and reuse decisions](../../../website/docs/platforms/contribute-scenegraph.md#check-standard-dialogs).
 The historical detached-input result below predates this change.
 
+Run `node test/brs-preview/conformance/dialog-items.mjs` for the paired
+graphic and radio example. The shared parts own the artwork Poster,
+the background's painted Poster, the card order and the radio selection.
+The BrightScript binding maps script handles to those same objects.
+Deep clones retain one copy of each intrinsic child. The native registry
+marks `DialogBase` abstract. The XML loader retains earlier siblings
+and stops before scene init on an invalid literal base.
+
+Refresh the FHD card example and the separate HD controls using
+[the original inputs and key sequences](../../../website/docs/platforms/contribute-scenegraph.md#check-standard-dialogs).
+Keep the paired Edge recording separate from the Ultra's settled stills
+when measuring motion.
+
 At `63f9553`, Edge 159.0.4402.72 kept all 49 keys on both
 `StandardKeyboardDialog` and `KeyboardDialog` during navigation.
 Open each through an HD JS Scene. Dispatch Right three times and Left

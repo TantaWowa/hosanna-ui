@@ -1371,10 +1371,12 @@ keyboard artwork can differ.
 | --- | --- | --- |
 | Custom download panel | 842 × 574 | Three lines of text, numbered bullets, side card and progress from 35% to 73% |
 | Custom settings panel | 692 × 360 | Two text styles, app rectangle and a checkbox updated by its observer |
-| StandardMessageDialog | Partial | [Messages, bullets, extended actions and repeated OK](#standard-dialogs). |
-| StandardKeyboardDialog | Partial | [Prompt, typed text, buttons and Back](#standard-dialogs). |
-| StandardPinPadDialog | Partial | [Masked slots, navigation, highlight and Back](#standard-dialogs). |
-| StandardProgressDialog | Partial | [Busy indicator, message and timed close](#standard-dialogs). |
+| StandardMessageDialog | 692 × 449 | Message, bullets, extended actions and repeated OK |
+| StandardKeyboardDialog | 1030 × 542 | Prompt, typed text, buttons and Back |
+| StandardPinPadDialog | 504 × 518 | Masked slots, navigation, highlight and Back |
+| StandardProgressDialog | 692 × 222 | Busy indicator, message and timed close |
+| Graphic above three radio cards | 692 × 573 | Centered or right-aligned 216 × 74 artwork |
+| Smaller graphic above three radio cards | 692 × 554 | Left-aligned 162 × 55 artwork with the second card selected |
 | Custom keyboard | 1030 × 573 | Up moves from the first button into the keyboard |
 | Disabled first extended action | 692 × 354 | First action starts highlighted. Down reaches the second. |
 | Options message | 692 × 206 | Options closes the dialog without an action |
@@ -1385,6 +1387,35 @@ The preview matched all 20 recorded app log lines for those five paths.
 On a longer run, the tenth menu entry requested `CustomItems` but its XML
 declared `TwoColumnCustomItemExample`. Both Roku and the preview stopped
 there. The custom settings control above tests a separate example.
+
+For grouped choices, put `StdDlgActionCardItem` children with
+`iconType="radiobutton"` inside `StdDlgItemGroup`. The group starts with
+`selectedIndex = 0`. In the sample's twelfth menu entry, Up from the
+first button entered the first card. Moving focus left the selection
+alone. OK selected the focused card, cleared the old indicator, set
+the new indicator and then notified `selectedIndex`. Repeating OK
+sent the card and index events again without toggling the indicators.
+
+`StdDlgGraphicItem` starts with a Poster child, left alignment and zero
+width and height. Set `graphicUri`, `graphicWidth`, `graphicHeight` and
+`graphicAlign` for packaged artwork. In the HD control, the three
+573 × 66 cards had 10 px gaps. The graphic and cards were within one
+design pixel of the Ultra. Check text and icon appearance separately.
+
+In the [16-checkpoint HD replay](./contribute-scenegraph.md#check-standard-dialogs),
+Hosanna `77a2026` matched all 60 construction, focus and event lines.
+Of 99 panel, artwork, group and card rectangles, 45 matched exactly
+and the rest differed by one pixel. All 99 focus flags matched. This
+comparison excludes private label and divider geometry. The pinned
+brs-engine `1871042` run stopped on the missing Poster child. In the
+original FHD sample, it showed the checkbox and buttons but omitted the
+three radio cards. The Ultra and Hosanna showed all three.
+
+Extend `StandardDialog` for a custom dialog. It reports
+`isSubtype("DialogBase") = true`. On this Ultra, constructing
+`DialogBase` or an XML component extending it returned `invalid`. A
+literal `<DialogBase/>` stopped XML loading before the scene's `init()`.
+Earlier siblings remained visible.
 
 The preview draws some internal decoration without exposing Roku's
 private children. Title icons, long action stacks, custom fonts and
@@ -2526,7 +2557,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | ComponentLibrary | Partial | [Local ZIPs](#load-a-component-library), provider names, load events and replacement. No live downloads. |
 | ContentNode | Tested | Children, titles and field updates. |
 | Dialog | Partial | [Information icon, divider, Options and reopening](#legacy-dialogs). |
-| DialogBase | Missing | No ZIP binding. Additional catalog entry. |
+| DialogBase | Base | [Dialog ancestry](#standard-dialogs). Direct construction and an XML subclass returned invalid on OS 16.0.4. |
 | DynamicCustomKeyboard | Partial | [Packaged key layouts](#dynamic-keyboards-and-local-text-entry) and selection overrides. No suggestion popups. |
 | DynamicKeyboard | Partial | [Shift, Caps Lock, pages, wrapping and editing](#dynamic-keyboards-and-local-text-entry). Key artwork differs. |
 | DynamicKeyboardBase | Base | Shared keyboard fields and focus delegation through the four concrete controls. |
@@ -2577,11 +2608,11 @@ memory, media playback and services on Roku. No row promises complete API covera
 | SimpleLabel | Tested | fontUri, fontSize, horizontal and vertical origins and local bounds. |
 | SoundEffect | Partial | [Muted WAV playback, overlap, failure and cleanup](#muted-audio-and-soundeffect). Audible output unverified. |
 | StandardDialog | Partial | [XML areas, initial focus, dismissal and caller input](#standard-dialogs). |
-| StandardKeyboardDialog | Missing | Browser bridge class exists. ZIP binding needed. |
-| StandardMessageDialog | Partial | Modal key capture and dismissal. Standard button layout and actions remain open. |
-| StandardPinPadDialog | Missing | No ZIP binding. |
-| StandardProgressDialog | Missing | No ZIP binding. |
-| StdDlgActionCardItem | Partial | Checkbox selection and observer-controlled status. |
+| StandardKeyboardDialog | Partial | [Prompt, typed text, buttons and Back](#standard-dialogs). |
+| StandardMessageDialog | Partial | [Messages, bullets, extended actions and repeated OK](#standard-dialogs). |
+| StandardPinPadDialog | Partial | [Masked slots, navigation, highlight and Back](#standard-dialogs). |
+| StandardProgressDialog | Partial | [Busy indicator, message and timed close](#standard-dialogs). |
+| StdDlgActionCardItem | Partial | [Checkbox selection, radio focus and repeated selection](#standard-dialogs). |
 | StdDlgAreaBase | Base | Parent type for dialog areas. |
 | StdDlgBulletTextItem | Partial | Numbered bullets and wrapped rows. |
 | StdDlgButton | Partial | Text, disabled state and focus highlight. |
@@ -2589,9 +2620,9 @@ memory, media playback and services on Roku. No row promises complete API covera
 | StdDlgContentArea | Partial | Measured child rows and scrollable text. |
 | StdDlgCustomItem | Partial | App rectangle and assigned content width. |
 | StdDlgDeterminateProgressItem | Partial | Progress ring and percentage update. |
-| StdDlgGraphicItem | Missing | No ZIP binding. |
+| StdDlgGraphicItem | Partial | [Poster child and sized artwork](#standard-dialogs) at left, center and right. Intrinsic image sizing needs more comparison. |
 | StdDlgItemBase | Base | Parent type for dialog items. |
-| StdDlgItemGroup | Missing | No ZIP binding. |
+| StdDlgItemGroup | Partial | [Three radio cards](#standard-dialogs), focus, selection and notification order. Mixed item groups remain unverified. |
 | StdDlgKeyboardItem | Partial | Embedded keyboard, focus transfer and text event. |
 | StdDlgMultiStyleTextItem | Partial | Inline color and bold style runs. |
 | StdDlgProgressItem | Partial | Busy ring and adjacent message. |

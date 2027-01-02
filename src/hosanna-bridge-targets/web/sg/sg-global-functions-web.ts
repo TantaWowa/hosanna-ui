@@ -6,6 +6,7 @@ import { getArchiveComponentLibraryNodeFactory } from '../../web/sg/ComponentLib
 import { IGlobalAA } from '@hs-src/hosanna-bridge-core/brs-api';
 import { createWebSgNode, SGFactoryFunctions, RoFactoryFunctions } from './WebFactoryFunctions';
 import { optionalNode } from './SGNodeUpdate';
+import { nativeTypes } from './VirtualNodeUtils';
 import { getWebComponentLibraryNodeFactory } from './WebComponentLibraryRegistry';
 import { Buffer } from 'buffer';
 import { HsDate } from '@hs-src/hosanna-bridge-core/hs-date';
@@ -77,7 +78,7 @@ function CreateObject(objectType: string, ...args: any[]): any {
       }
       return node;
     } else {
-      if (args[1] === optionalNode) return undefined;
+      if (args[1] === optionalNode || nativeTypes.get(key)?.abstract) return undefined;
       throw new Error('No constructor found for SGNode: ' + args[0]);
     }
   } else {

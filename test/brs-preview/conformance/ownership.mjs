@@ -310,6 +310,7 @@ await withBridgePair(channel(), async ({ build, browser, jsServer, channelServer
       []
     );
     assert.equal(result.nodes.get('RenderableNode'), 'Group');
+    assert.equal(result.nodes.get('DialogBase'), 'invalid');
     for (const name of [
       'Node',
       'Group',
@@ -350,6 +351,8 @@ await withBridgePair(channel(), async ({ build, browser, jsServer, channelServer
       'StdDlgContentArea',
       'StdDlgCustomItem',
       'StdDlgDeterminateProgressItem',
+      'StdDlgGraphicItem',
+      'StdDlgItemGroup',
       'StdDlgKeyboardItem',
       'StdDlgMultiStyleTextItem',
       'StdDlgProgressItem',

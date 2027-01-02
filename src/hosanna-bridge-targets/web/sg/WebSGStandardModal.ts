@@ -1,7 +1,7 @@
 /*!
  * Dialog layout, focus traversal and item composition adapted from
  * StandardDialog.ts, StandardMessageDialog.ts, StdDlgContentArea.ts,
- * StdDlgSideCardArea.ts, StdDlgBulletTextItem.ts and StdDlgTextItem.ts in
+ * StdDlgSideCardArea.ts, StdDlgActionCardItem.ts, StdDlgBulletTextItem.ts and StdDlgTextItem.ts in
  * https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/src/extensions/scenegraph/nodes
  *
  * MIT License
@@ -89,7 +89,7 @@ export class WebSGStandardModal extends WebSGStandardDialog {
   private readonly screenWidth = getWebDesignWidthFromGlobalAa();
   private readonly screenHeight = getWebDesignHeightFromGlobalAa();
   private readonly shade = document.createElement('div');
-  private readonly panel = document.createElement('div');
+  readonly background = new WebSGDialogPart('stddlgbackground');
   private box = { width: 0, height: 0 };
   private active = false;
   private arranging = false;
@@ -159,7 +159,7 @@ export class WebSGStandardModal extends WebSGStandardDialog {
       if (key === 'pin') this.keyGrid = this.entry.keyGrid;
     }
     this.shade.className = 'hs-std-shade';
-    this.panel.className = 'hs-std-panel';
+    this.appendChild(this.background);
   }
 
   override get _subType() {
@@ -179,7 +179,7 @@ export class WebSGStandardModal extends WebSGStandardDialog {
   override mount() {
     super.mount();
     this.div!.classList.add('hs-std-dialog');
-    this.div!.prepend(this.shade, this.panel);
+    this.div!.prepend(this.shade, this.background.div!);
     this.div!.style.display = this.active ? 'block' : 'none';
   }
 
@@ -422,8 +422,10 @@ export class WebSGStandardModal extends WebSGStandardDialog {
       for (const item of parts(group)) {
         if (dy) dy += gutter;
         const size = heights.get(item)!;
-        const w = item.entry?.width ?? inner;
-        item.place((inner - w) / 2, dy, w, size);
+        const w = item.graphic ? item.graphicWidth || item.graphic.bitmapWidth : (item.entry?.width ?? inner);
+        const align = item.graphic ? item.graphicAlign : 'center';
+        const left = align === 'center' ? (inner - w) / 2 : align === 'right' ? inner - w : 0;
+        item.place(left, dy, w, size);
         dy += size;
       }
       group.place(x, y, inner, dy);
@@ -433,7 +435,13 @@ export class WebSGStandardModal extends WebSGStandardDialog {
     }
     // As in StandardDialog.getFocusTargets, widgets get the key before
     // focus crosses to the next widget or the enabled button stack.
-    const controls = content.filter(item => item.focusable || item === tallest);
+    const controls = content.flatMap(item =>
+      item.kind === 'stddlgitemgroup'
+        ? parts(item).filter(card => card.focusable)
+        : item.focusable || item === tallest
+          ? [item]
+          : []
+    );
     this.choices = [...controls, ...buttons];
     if (!this.current || !this.choices.includes(this.current)) {
       const preferred =
@@ -470,6 +478,7 @@ export class WebSGStandardModal extends WebSGStandardDialog {
       side.div!.toggleAttribute('data-left', onLeft);
     }
     this.box = { width, height };
+    this.background.place(0, 0, width, height);
     const left = (this.screenWidth - width) / 2;
     const top = (this.screenHeight - height) / 2;
     if (this.translation[0] !== left || this.translation[1] !== top) this.translation = [left, top];
@@ -497,9 +506,12 @@ export class WebSGStandardModal extends WebSGStandardDialog {
 
   private activate(next?: Part) {
     if (next && next === this.current) return;
+    const group = next?.itemGroup;
+    const previous = this.current?.itemGroup;
     this.current?.setFocus(false);
     this.current = next;
     this.setFocus(!next);
+    if (group && previous !== group) this.focusPart(group);
     next?.setFocus(true);
     this.focusPart(next);
     if (next?.kind === 'stddlgbutton') this.buttonFocused = this.actions.indexOf(next);
@@ -515,10 +527,18 @@ export class WebSGStandardModal extends WebSGStandardDialog {
     if (item.handleKey(key)) return;
     if (key === 'OK') {
       if (item.kind === 'stddlgbutton' && !item.disabled) this.buttonSelected = this.actions.indexOf(item);
-      if (item.kind === 'stddlgactioncarditem') item.selected = true;
+      if (item.kind === 'stddlgactioncarditem') {
+        item.selected = true;
+        const group = item.itemGroup;
+        if (group) group.selectedIndex = group.children.indexOf(item);
+      }
     } else if (key === 'up' || key === 'down') {
       const index = this.choices.indexOf(item);
-      const next = this.choices[index + (key === 'down' ? 1 : -1)];
+      let next = this.choices[index + (key === 'down' ? 1 : -1)];
+      // The first Up from the button area enters the first content control,
+      // even when a later radio card is selected or a checkbox follows it.
+      if (item.kind === 'stddlgbutton' && key === 'up' && next?.kind !== 'stddlgbutton' && this.choices[0]?.itemGroup)
+        next = this.choices[0];
       if (next) this.activate(next);
     }
   }

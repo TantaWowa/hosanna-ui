@@ -92,11 +92,13 @@ export function focusChain() {
     return removed;
   }
 
-  function release(state) {
+  function release(state, next) {
     if (!state.link) return;
     let leaf = state;
     while (leaf.link && leaf.link !== leaf) leaf = leaf.link;
-    const removed = unlink(leaf);
+    // A detached dialog moving between siblings retains the common
+    // focus chain. The group must not publish an intermediate blur.
+    const removed = unlink(leaf, next ? pathToRoot(next) : []);
     if (current === leaf) {
       owner = extension = last = undefined;
       route(undefined);
