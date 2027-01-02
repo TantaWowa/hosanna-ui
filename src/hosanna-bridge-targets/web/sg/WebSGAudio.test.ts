@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AudioControl, AudioState, IROSGNodeEvent, ISGNContentNode } from '../../common/sg-api';
 import { WebSGAudio } from './WebSGAudio';
-import { closeAudio } from './audioResources';
+import { audioSession, closeAudio } from './audioResources';
 
 class MockAudioElement {
   src = '';
@@ -229,5 +229,34 @@ describe('WebSGAudio', () => {
     node.control = AudioControl.Play;
     await Promise.resolve();
     expect(created).toHaveLength(0);
+  });
+
+  it('lets a buffering observer stop without a late player or retained pending start', async () => {
+    const node = new WebSGAudio();
+    node.mute = true;
+    node.content = content('pkg:/noise.wav');
+    const session = audioSession(node.getScene() ?? GetGlobalAA());
+    node.control = AudioControl.Play;
+    node.control = AudioControl.Pause;
+    await Promise.resolve();
+    expect(session.active.has(node)).toBe(false);
+    node.observeField('bufferingStatus', () => { node.control = AudioControl.Stop; });
+    node.control = AudioControl.Play;
+    await Promise.resolve();
+    expect(created).toHaveLength(0);
+    expect(node.state).not.toBe(AudioState.Buffering);
+  });
+
+  it('does not publish a previous decoder on the next track', async () => {
+    const node = new WebSGAudio();
+    node.mute = true;
+    node.content = content('pkg:/noise.mp3');
+    node.control = AudioControl.Play;
+    await Promise.resolve();
+    expect(node.audioFormat).toBe('mpg123');
+    node.content = content('pkg:/pulse.wav');
+    node.control = AudioControl.Play;
+    await Promise.resolve();
+    expect(node.audioFormat).not.toBe('mpg123');
   });
 });

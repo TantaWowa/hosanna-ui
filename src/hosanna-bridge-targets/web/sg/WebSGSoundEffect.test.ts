@@ -57,4 +57,36 @@ describe('WebSGSoundEffect', () => {
       play.mockRestore();
     }
   });
+
+  it('allows a failed source to be restored at the same path', () => {
+    const sound = new WebSGSoundEffect();
+    sound.volume = 0;
+    sound.readPackage = () => undefined;
+    sound.uri = 'pkg:/pulse.wav';
+    expect(sound.loadStatus).toBe('failed');
+    sound.readPackage = () => new Blob(['restored']);
+    sound.uri = 'pkg:/pulse.wav';
+    expect(sound.loadStatus).toBe('ready');
+  });
+
+  it('keeps replacement playback when a failure observer immediately retries', () => {
+    const play = vi.spyOn(WebSoundEffectPlayer, 'play').mockImplementation(() => ({ stop: vi.fn(), isPlaying: () => true }));
+    const sound = new WebSGSoundEffect();
+    try {
+      sound.volume = 0;
+      sound.uri = 'pkg:/unavailable.wav';
+      sound.observeField('loadStatus', () => {
+        if (sound.loadStatus === 'failed') {
+          sound.uri = 'pkg:/restored.wav';
+          sound.control = 'play';
+        }
+      });
+      sound.control = 'play';
+      play.mock.calls[0][2]?.(true);
+      expect([sound.loadStatus, sound.state]).toEqual(['ready', 'playing']);
+    } finally {
+      sound.unmount();
+      play.mockRestore();
+    }
+  });
 });

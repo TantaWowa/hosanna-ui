@@ -376,6 +376,32 @@ were running, 60 while paused and 0 after closing the screen. Count
 `requestAnimationFrame` callbacks separately from presented frames.
 These values describe one session on a 60 Hz display.
 
+## Offline audio ownership
+
+`WebSGNativeRegistry.ts` constructs the same Audio and SoundEffect nodes
+in both hosts. The channel adapter `preview/audio.js` translates fields,
+ContentNode handles and package bytes. `sg/audioResources.ts` tracks
+active resources by scene. Closing either host releases detached players
+and cancels pending starts. Keep media operations in the shared nodes and
+`lib/audio/WebSoundEffectPlayer.ts`.
+
+Compared `factory/NodeFactory.ts` and the following node implementations in
+[brs-engine at 187104278b5f98eff0e6e0b363f65935812a1158](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/src/extensions/scenegraph).
+Keep the MIT notices with the adapted defaults and control dispatch.
+
+| Node and source | Reuse and device differences | Checks |
+| --- | --- | --- |
+| `nodes/Audio.ts` | Adapted field defaults, case-insensitive control dispatch and rounded duration. Used the Ultra's zero notification interval, stopped state and missing-file sequence. | `WebSGAudio.test.ts`, [Edge playback](audio.mjs) and the [Audition replay](../../../website/docs/platforms/contribute-scenegraph.md#check-offline-audio) |
+| `nodes/SoundEffect.ts` | Adapted defaults and control handling. Reused Hosanna's browser player with the measured five-stream limit. A muted stop leaves the Ultra's published state unchanged. | `WebSGSoundEffect.test.ts`, `WebSoundEffectPlayer.test.ts`, Edge playback and the Intervals replay |
+
+In Edge 159, time 2,000 calls to `CreateObject("roSGNode", name)`,
+`subtype()` and `unmount()` in the JS bridge. Discard two warmup batches
+and take the median of eleven. On `e066db22`, Audio took 7.4 ms,
+SoundEffect 0.8 ms and Node 0.3 ms. With the shared nodes these measured
+2.8, 0.6 and 0.4 ms. Across all 26,000 idle Audio constructions the count
+of created media elements fell from 26,000 to zero. Neither run requested
+animation frames. This measures idle allocation only.
+
 ## Dynamic input ownership
 
 Both hosts use `sg/WebSGDynamicEntry.ts`, `WebSGDynamicKeyGrid.ts`,
@@ -430,7 +456,7 @@ can still have different host behavior.
 | [X5 input](https://app.clickup.com/t/1247bx0p8hr) | Choice lists, buttons, standalone entry and text edits, standard dialogs and base-only controls. The [dynamic input check](#dynamic-input-ownership) exercises the shared grid, and the ownership check covers the JS DynamicMiniPinPad alias. |
 | [X6 drawing](https://app.clickup.com/t/1247bx0p8ht) | Scene versus stage, bounds, poster and mask assets, WebSGBusySpinner, JS Effect and AnimatedImage. |
 | [X7 state](https://app.clickup.com/t/1247bx0p8hu) | Field defaults, children, focus and observer ordering. |
-| [X8 lifecycle](https://app.clickup.com/t/1247bx0p8hv) | Motion and Timer, ComponentLibrary and Task lifetime. Audio, Video, SoundEffect and ChannelStore still use JS service adapters. |
+| [X8 lifecycle](https://app.clickup.com/t/1247bx0p8hv) | Motion and Timer, ComponentLibrary and Task lifetime. Check Video and ChannelStore separately from [shared audio](#offline-audio-ownership). |
 | [X9 integration](https://app.clickup.com/t/1247bx0p8hy) | Check both graphs again, including the HST server's eager `PreviewCompiler.bind([])` on the JS path. Keep app integrations outside native channels. |
 
 ## Registration inventory at `dfba1b4`

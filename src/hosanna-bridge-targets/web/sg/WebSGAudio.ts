@@ -32,8 +32,6 @@ import { AudioControl, AudioState, ISGNAudio, ISGNContentNode, ISGNNode } from '
 import { audioSession } from './audioResources';
 import { WebSGNode } from './WebSGNode';
 
-const commands = new Set<string>(Object.values(AudioControl));
-
 export class WebSGAudio extends WebSGNode implements ISGNAudio {
   override focusable = false;
   @sgField content: ISGNNode | undefined = undefined;
@@ -93,7 +91,7 @@ export class WebSGAudio extends WebSGNode implements ISGNAudio {
   set control(value: AudioControl | undefined) {
     if (this.session.closed) return;
     const command = (value ?? AudioControl.None).toLowerCase();
-    this.customFields.control = commands.has(command) ? command : '';
+    this.customFields.control = command;
     switch (command) {
       case AudioControl.Play:
       case AudioControl.Replay:
@@ -102,7 +100,8 @@ export class WebSGAudio extends WebSGNode implements ISGNAudio {
         break;
       case AudioControl.Pause:
         this.revision++;
-        this.audioElement?.pause();
+        if (this.audioElement) this.audioElement.pause();
+        else this.session.active.delete(this);
         break;
       case AudioControl.Stop:
         this.release();
@@ -114,6 +113,8 @@ export class WebSGAudio extends WebSGNode implements ISGNAudio {
       case AudioControl.SkipContent:
         this.skipContent();
         break;
+      default:
+        if (command !== AudioControl.None) this.customFields.control = '';
     }
     this.nodeFieldObserverManager.notifyChange('control', this.control);
   }
@@ -122,13 +123,19 @@ export class WebSGAudio extends WebSGNode implements ISGNAudio {
     return this.customFields.seek;
   }
 
-  set seek(value: number) {
-    if (this.session.closed || !Number.isFinite(value)) return;
+  set seek(value: number | undefined) {
+    if (this.session.closed || value === undefined || !Number.isFinite(value)) return;
     this.customFields.seek = Math.max(0, value);
     this.nodeFieldObserverManager.notifyChange('seek', this.seek);
-    if (this.audioElement) {
-      this.audioElement.currentTime = this.seek;
-      this.position = this.seek;
+    const audio = this.audioElement;
+    if (audio) {
+      const seek = this.seek;
+      audio.currentTime = seek;
+      if (this.state === AudioState.Playing) {
+        queueMicrotask(() => {
+          if (audio === this.audioElement && this.seek === seek) this.position = seek;
+        });
+      } else this.position = seek;
     }
   }
 
@@ -180,6 +187,7 @@ export class WebSGAudio extends WebSGNode implements ISGNAudio {
         if (this.position !== 0) this.position = 0;
         if (revision !== this.revision) return;
         this.bufferingStatus = { percentage: 0 };
+        if (revision !== this.revision) return;
         this.state = AudioState.Buffering;
         if (revision !== this.revision) return;
       }
@@ -211,7 +219,8 @@ export class WebSGAudio extends WebSGNode implements ISGNAudio {
     };
     const metadata = () => {
       if (!Number.isFinite(audio.duration)) return;
-      if (/\.mp3(?:[?#]|$)/i.test(uri) && this.audioFormat !== 'mpg123') this.audioFormat = 'mpg123';
+      const format = /\.mp3(?:[?#]|$)/i.test(uri) ? 'mpg123' : '';
+      if (this.audioFormat !== format) this.audioFormat = format;
       const duration = Math.round(audio.duration);
       if (audio === this.audioElement && duration !== this.duration) this.duration = duration;
     };
@@ -232,7 +241,7 @@ export class WebSGAudio extends WebSGNode implements ISGNAudio {
       }
       if (audio !== this.audioElement) return;
       this.bufferingStatus = { percentage: 100 };
-      if (this.state !== AudioState.Playing) this.state = AudioState.Playing;
+      if (audio === this.audioElement && !audio.paused && this.state !== AudioState.Playing) this.state = AudioState.Playing;
     });
     on('pause', () => {
       if (audio.paused && !audio.ended && this.state !== AudioState.Paused) this.state = AudioState.Paused;
@@ -258,6 +267,7 @@ export class WebSGAudio extends WebSGNode implements ISGNAudio {
     this.release();
     const revision = this.revision;
     this.errorMsg = code === -3 ? 'Audio source unavailable' : 'Audio source failed';
+    if (revision !== this.revision) return;
     if (this.errorCode !== code) this.errorCode = code;
     if (revision !== this.revision) return;
     this.state = AudioState.Error;

@@ -87,6 +87,7 @@ test('replay all 72 HD constructors in both Edge previews', { skip: !modules, ti
     'StdDlgActionCardItem', 'StdDlgBulletTextItem', 'StdDlgButton', 'StdDlgButtonArea', 'StdDlgContentArea',
     'StdDlgCustomItem', 'StdDlgDeterminateProgressItem', 'StdDlgKeyboardItem', 'StdDlgMultiStyleTextItem',
     'StdDlgProgressItem', 'StdDlgSideCardArea', 'StdDlgTextItem', 'StdDlgTitleArea',
+    'Audio', 'SoundEffect',
     'AnimatedImage', 'Effect', 'RSGPalette', 'FloatArrayFieldInterpolator',
     'DynamicCustomKeyboard', 'DynamicKeyboard', 'DynamicKeyGrid', 'DynamicMiniKeyboard',
     'DynamicPinPad', 'ParentalControlPinPad', 'VoiceTextEditBox',

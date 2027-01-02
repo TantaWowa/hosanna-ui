@@ -69,7 +69,7 @@ export class WebSGSoundEffect extends WebSGNode implements ISGNSoundEffect {
   }
 
   set uri(value: string) {
-    if (this.session.closed || this.uri === value) return;
+    if (this.session.closed || (this.uri === value && this.loadStatus !== 'failed')) return;
     this.stop();
     this.customFields.uri = value;
     this.blob = value ? this.readPackage?.(value) : undefined;
@@ -115,7 +115,7 @@ export class WebSGSoundEffect extends WebSGNode implements ISGNSoundEffect {
       // neither the end nor stop clears its last published playing state.
       if (failed) {
         this.loadStatus = 'failed';
-        this.state = 'notready';
+        if (this.loadStatus === 'failed') this.state = 'notready';
       } else if (this.volume) this.state = 'finished';
     });
     if (!handle) {
