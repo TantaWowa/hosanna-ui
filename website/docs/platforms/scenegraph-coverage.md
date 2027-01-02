@@ -382,8 +382,12 @@ To handle a missing node, use optional access in an expression such as
 A missing key can return `invalid`. A syntax error, division by zero or
 a comparison like `"7" = 7` shows a BrightScript error instead.
 
+If a local has the same name as a built-in, add both expressions to
+Watch. With `len = 17`, the expression `len` reads 17 and `Len("abc")`
+returns 3. The same rule applies when a function argument is named `len`.
+
 Watch accepts one read-only expression per entry. It supports
-`Box`, `Str`, `Len`, `Left`, `Right`, `Mid`, `LCase`, `UCase`, `Abs`, `Int`,
+`Box`, `Str`, `Len`, `InStr`, `Left`, `Right`, `Mid`, `LCase`, `UCase`, `Abs`, `Int`,
 `Fix`, `FormatJson` and selected methods such as `count()`, `lookupCI()`,
 `findNode()`, `getChild()` and `getData()`. App function calls, updates
 such as `count++`, setters and waits are rejected. Step over the app's
