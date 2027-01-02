@@ -1,8 +1,10 @@
+import { createRequire } from 'node:module';
 import { userInfo } from 'node:os';
 import { basename, resolve } from 'node:path';
 import { findPreviewWorker, previewInputForEditor, startPreviewSession, type PreviewSession, type PreviewTarget } from './previewSession';
 import type { RawSourceMap } from 'source-map';
 import * as vscode from 'vscode';
+import { previewWatch } from './previewWatch';
 import { checkSavedSource, fetchPreviewMap, preparePreview, previewURL, rebindLocations } from './previewSources';
 
 type Preview = Awaited<ReturnType<typeof preparePreview>>;
@@ -152,10 +154,14 @@ export function registerPreviewDebugger(context: vscode.ExtensionContext) {
     return { name, edited, rebound, skipped: points.length - rebound.length };
   }
 
-  async function startHost(target: PreviewTarget, previous?: PreviewSession, request?: vscode.CancellationToken) {
+  function previewWorker() {
     const configured = vscode.workspace.getConfiguration('vsc-hosanna-ui').get<string>('previewToolsPath', '');
-    const worker = findPreviewWorker(configured, context.extensionMode === vscode.ExtensionMode.Production ?
+    return findPreviewWorker(configured, context.extensionMode === vscode.ExtensionMode.Production ?
       undefined : resolve(context.extensionPath, '../../packages/tools'));
+  }
+
+  async function startHost(target: PreviewTarget, previous?: PreviewSession, request?: vscode.CancellationToken) {
+    const worker = previewWorker();
     return vscode.window.withProgress({
       location: vscode.ProgressLocation.Notification, title: 'Building BrightScript preview', cancellable: true
     }, async (_, token) => {
@@ -306,6 +312,22 @@ export function registerPreviewDebugger(context: vscode.ExtensionContext) {
   context.subscriptions.push(
     vscode.workspace.onDidGrantWorkspaceTrust(updatePreviewContext),
     vscode.workspace.onDidChangeWorkspaceFolders(updatePreviewContext),
+    vscode.debug.registerDebugAdapterTrackerFactory('pwa-msedge', {
+      createDebugAdapterTracker(session) {
+        let root = session;
+        while (root.parentSession) { root = root.parentSession; }
+        const run = Array.from(runs.values()).find(item => root.configuration.userDataDir === item.preview.profile);
+        if (!run) { return; }
+        // Resolve the local HST compiler from the same trusted installation as
+        // the debugger worker. No code comes from the channel or its map.
+        let compiler: { compileWatch(expression: string): string } | undefined;
+        return previewWatch(run.preview.files, expression => {
+          compiler ??= createRequire(run.host?.worker ?? previewWorker())('./compiler.js');
+          if (!compiler?.compileWatch) { throw new Error('Watch requires matching Hosanna Tools.'); }
+          return compiler.compileWatch(expression);
+        });
+      }
+    }),
     vscode.debug.registerDebugConfigurationProvider('hosanna-simulator', {
       async resolveDebugConfiguration(_folder, config, token) {
         // The existing launcher awaits Edge's acceptance and releases the

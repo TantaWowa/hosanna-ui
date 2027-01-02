@@ -143,8 +143,9 @@ those frames intentionally, select **Show ignore-listed frames** in
 In a debug build, arguments and locals such as `scale` and `layout` keep
 their names even when the preview uses helpers with the same names.
 Check **Scope** in Edge or **Variables** in VS Code for the current frame.
-Watches evaluate JavaScript and spelling matters. Use the displayed name
-for a type suffix, a reserved word or a generated binding such as `R`.
+In Edge DevTools, Watch uses JavaScript and spelling matters. Use the
+displayed name for a type suffix, a reserved word or a generated binding
+such as `R`. In VS Code, use [BrightScript in Watch](#brightscript-in-watch).
 
 ### Generated BrightScript
 
@@ -227,6 +228,47 @@ SceneGraph component or in the same standalone script. Calls inside
 expressions, method calls and arguments that read fields or call other
 functions can have additional stops. To pause inside a specific function,
 set a breakpoint there and continue.
+
+### BrightScript in Watch
+
+In VS Code, pause on a `.brs` statement or inline BrightScript in a
+component XML file. Select a frame in **Call Stack**, then use **+** in
+**Watch**. Each expression reads the selected invocation's arguments,
+locals and `m`. This works with a workspace file or a read-only ZIP.
+
+For **FloatingFocusWrap**, pause at `advance()` on line 95 as in the
+[Edge example](#find-the-original-source-in-edge). Try these expressions.
+
+| Expression | What to check |
+| --- | --- |
+| `kEy = "right" and press` | True on Right key down. The comparison leaves `key` unchanged. |
+| `not handled` | True before the handler consumes the key. |
+| `m.currItemIndex <> 0` | False at the first item, then true after advancing. |
+| `Type(m.top)` | `"roSGNode"` |
+| `m.top.subType()` | `"MovingFocusRowWithWrap"` |
+
+Step into the call. At line 39, `key` and `handled` are out of scope.
+Select `onKeyEvent` in **Call Stack** to see them again. Step out to
+line 100 and check that `m.currItemIndex` is now 1.
+Watch reevaluates as you step, change frames or pause after a reload.
+In a shared script, use `m.top.id` to distinguish instances. Read a
+SceneGraph global with `m.global.role` if the app defines it.
+`GetGlobalAA()` reads the current script's global associative array.
+
+Use dotted names, bracketed indexes such as `roster[1].label`,
+parentheses, comparisons, `and`, `or`, `not` and arithmetic including
+integer division (`7 \ 2`) and `mod`. Use `Type(value)` and
+`Type(value, 3)` to check [boxed values](./contribute-scenegraph.md#check-brightscript-expressions).
+A missing key can return `invalid`. A syntax error, division by zero or
+a comparison like `"7" = 7` shows a BrightScript error instead.
+
+Watch accepts one read-only expression per entry. It supports
+`Box`, `Str`, `Len`, `Left`, `Right`, `Mid`, `LCase`, `UCase`, `Abs`, `Int`,
+`Fix`, `FormatJson` and selected methods such as `count()`, `lookupCI()`,
+`findNode()`, `getChild()` and `getData()`. App function calls, updates
+such as `count++`, setters and waits are rejected. Step over the app's
+call and watch its result. The Debug Console and ordinary JavaScript
+sessions still use JavaScript.
 
 ### Reload after editing
 
