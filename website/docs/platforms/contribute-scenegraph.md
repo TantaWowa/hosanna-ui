@@ -236,6 +236,24 @@ cases. Check the last character, number of visible lines, and whether the
 dots split a combining mark. The trace cannot tell you which letters drew.
 Compare with the [published results](./scenegraph-coverage.md#text-size-and-wrapping).
 
+For font loading, follow the rig setup in
+`test/brs-preview/conformance/ownership.md` and run
+`node test/brs-preview/conformance/font-activation.mjs`. The check
+holds the JavaScript font response until the first layout and assigns
+a packaged face to a missing BrightScript font on Right. It compares
+the final text, ink and decoded frames. Left restores the missing face.
+Use a fresh browser context for every cold start. Wait for the specific
+face to register because `document.fonts.ready` can resolve before
+registration starts.
+
+To repeat the [wrapped label comparison](./scenegraph-coverage.md#wrapped-labels-when-a-font-arrives)
+on a leased FHD Roku, use the text and dimensions in that check. Set
+`maxLines` to 3. Vary `lineSpacing` between the default, 12, 9, 8 and
+0. Add heights 117 and 171 with default spacing and a two-line limit at
+height 104. Capture line bounds independently of `boundingRect()`.
+For the shared font sequence, read the fields 480 ms after the initial
+layout and each change. Keep the early and settled observations separate.
+
 To repeat the system font measurements, use a local test scene on a
 reserved Roku. Set a Label's Font URI to `font:SystemFontFile` and then
 `font:BoldSystemFontFile`. Measure each printable ASCII character alone

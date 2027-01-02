@@ -2,59 +2,11 @@ import { sgField } from '@hs-src/hosanna-bridge-lib/decorators';
 import { WebSGFont } from './WebSGFont';
 import { WebSGLabel } from './WebSGLabel';
 import { updateOpacity } from './WebSGGroup';
-import { hdScene, labelFace, metrics, type FontMetrics } from './fontMetrics';
+import { hdScene, labelFace, metrics } from './fontMetrics';
 import { labelLayout, monoLayout } from './textLayout';
+import { paintBox, paintRows, replaceLabelText } from './labelPaint';
 
-function align(value: string) {
-  return value === 'center' ? 'center' : value === 'bottom' || value === 'right' ? 'flex-end' : 'flex-start';
-}
-
-export function paintLine(text: string, font: FontMetrics, y = 0) {
-  const line = document.createElement('span');
-  line.style.cssText = 'position:relative;display:block;white-space:pre;flex:none';
-  line.style.top = y + font.offset + 'px';
-  line.style.lineHeight = font.height + 'px';
-  if (text) {
-    const run = font.listRun(text);
-    if (run) {
-      // Anchor one text run to the same inline baseline as ordinary text.
-      // The 1px viewport keeps the line box intact, including descenders.
-      const ns = 'http://www.w3.org/2000/svg';
-      const svg = document.createElementNS(ns, 'svg');
-      svg.style.cssText = 'vertical-align:baseline;overflow:visible;pointer-events:none';
-      svg.setAttribute('role', 'presentation');
-      svg.setAttribute('width', String(run.width));
-      svg.setAttribute('height', '1');
-      const label = document.createElementNS(ns, 'text');
-      label.setAttribute('fill', 'currentColor');
-      label.setAttribute('x', run.origins.join(' '));
-      label.setAttribute('y', '1');
-      label.textContent = text;
-      svg.appendChild(label);
-      line.appendChild(svg);
-      return line;
-    }
-    const spacing = (font.width(text) - font.measure(text)) / Array.from(text).length;
-    line.style.letterSpacing = spacing + 'px';
-    line.textContent = text;
-  }
-  return line;
-}
-
-export function paintBox(node: WebSGLabel, width: number, height: number, font?: FontMetrics) {
-  const style = node.div!.style;
-  style.display = 'flex';
-  style.flexDirection = 'column';
-  style.alignItems = align(node.horizAlign);
-  style.justifyContent = align(node.vertAlign);
-  style.width = width + 'px';
-  style.height = height + 'px';
-  style.color = node.color;
-  if (font) style.font = font.css;
-  style.overflow = node.displayPartialLines ? 'hidden' : 'visible';
-  node[updateOpacity]();
-  style.visibility = node.visible ? 'visible' : 'hidden';
-}
+export { paintBox, paintLine } from './labelPaint';
 
 export class WebSGMeasuredLabel extends WebSGLabel {
   listItem = false;
@@ -105,9 +57,10 @@ export class WebSGMeasuredLabel extends WebSGLabel {
       this.box.width =
         this.width || (this instanceof WebSGMeasuredMonoLabel && this.font ? this.cellLayout().width : 0);
       this.box.height = this.height || (this.width && !this.font ? this.box.height : 0);
+      if (this.font && this.wrap && this.text) this.wrapped = 1;
       this.isTextEllipsized = false;
       paintBox(this, this.box.width, this.box.height);
-      this.div!.replaceChildren();
+      replaceLabelText(this);
       return;
     }
     const font = metrics(face, false, this.listItem);
@@ -135,16 +88,7 @@ export class WebSGMeasuredLabel extends WebSGLabel {
     this.wrapped = result.wrapped;
     this.box.width = result.width;
     this.box.height = result.height;
-    paintBox(this, result.width, result.height, font);
-    this.div!.style.rowGap = Math.max(0, this.lineSpacing) + 'px';
-    this.div!.replaceChildren(
-      ...result.lines.map((line, index) => {
-        const span = paintLine(line, font);
-        // CSS gaps cannot overlap adjacent rows, whereas SceneGraph allows negative spacing.
-        if (index && this.lineSpacing < 0) span.style.marginTop = result.pitch - font.height + 'px';
-        return span;
-      })
-    );
+    paintRows(this, result, font);
     this.isTextEllipsized = result.ellipsized;
   }
 }

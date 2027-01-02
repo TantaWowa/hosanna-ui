@@ -1220,6 +1220,51 @@ These are separate measurements from the 64-sample scorecard.
 - `EventObserverExample` matched the vertical text bounds at seven
   checkpoints. The horizontal animation phase differed.
 
+#### Wrapped labels when a font arrives
+
+On the Ultra 4850X (OS 16.0.4, 1920 × 1080), a 27 px Medium system
+font needs 29 px per line. In a 620 × 104 Label, three lines fit at
+8 px spacing and only two fit at 9 or 12 px. With the Media starter
+description, the second line ends in `slow down a...`. An explicit
+`ellipsizeOnBoundary` stops at `slow down ...` instead.
+
+The eight layout cases varied height, spacing and `maxLines` in
+`HeroRows` (SHA-256 prefix `d8fb33875e5f`). Both Hosanna modes at
+`72ade6892e` matched all eight painted line counts in Edge
+159.0.4402.72. The pinned brs-engine matched seven and showed an extra
+line at 9 px. At 12 px the second line ended 618 px from the label
+origin on Roku, 616 px in BrightScript preview, 614 px in JavaScript
+and 600 px in brs-engine. JavaScript uses the single ellipsis glyph by
+default. The native channel uses three dots.
+
+The unmodified Media starter held two lines across five normal
+JavaScript starts and three with font responses delayed by 520, 800
+and 970 ms. Previously four of five normal starts and none of the
+delayed starts did. This checks the starter's JavaScript workflow.
+The BrightScript measurements used small native channels.
+
+A second FHD package (`FontDelayed`, `6547563e6e78`) assigned a shared
+packaged font after 900 ms. Right switched it to bold, Left restored
+regular and Down gave one label its own font and the other a
+missing file. Twelve labels covered different text, hard breaks,
+boundary cuts and custom ellipses. In the four settled screenshots,
+all three browser runs matched all 48 line counts. The largest
+difference on any edge of the 88 visible line boxes was 5 px in
+both Hosanna modes and 74 px in brs-engine. We measured the first
+and last bright pixels in each line on black, using grayscale above
+90 and at least two pixels per scanline. Stroke weight still differs.
+
+Check the fields separately. A missing font painted nothing on the
+Ultra but returned `numWrappedLines = 1` and `isTextEllipsized = false`
+after layout. Both fields matched on all 60 settled BrightScript
+reads and all 48 JavaScript reads. The pinned engine returned
+`invalid` for the line count and matched 52 of 60 ellipsis flags.
+The device initially reported zero lines inside `init()`. The
+preview can resolve the field synchronously. The
+[paired test](./contribute-scenegraph.md#check-text-layout) checks
+the settled result. These measurements are separate from the gallery
+scorecard.
+
 ### Local time and calendar dates
 
 Use `roDateTime.ToLocalTime()` once on a UTC value. It changes the stored
