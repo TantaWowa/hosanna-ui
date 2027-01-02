@@ -454,6 +454,32 @@ typed arguments, arrays, associative arrays, JSON and print output.
 See the [offline library example](./scenegraph-coverage.md#load-a-component-library)
 for a visual check.
 
+For inherited XML, follow `inherited-siblings` in `test/brs-preview/libraries.mjs`.
+The [initialization table](./scenegraph-coverage.md#inherited-component-initialization)
+shows what each callback sees. Keep the screen's active scene separate
+from the parent chain used for focus. Check the ID in both languages
+with `node test/brs-preview/conformance/ownership.mjs` after preparing the rigs.
+
+We also ran three unchanged HD packages on an Ultra 4850X with OS 16.0.4
+and a 1080p display, then replayed them in Edge. These counts compare
+printed values in order, with runs of whitespace collapsed.
+
+| Offline case | Hosanna before (`68c5140`) | Hosanna after | brs-engine 2.7.4 with SceneGraph 0.7.4 |
+| --- | ---: | ---: | ---: |
+| InheritedScripts | 16/21 | 21/21 | 21/21 |
+| AttributeOrder | 16/24 | 24/24 | 21/24 |
+| SiblingDispatch | 16/27 | 27/27 | 24/27 |
+
+The first two launch without keys. In SiblingDispatch, send Right, Left,
+Right, OK and Left. Verify each `m.top` against the called instance,
+`GetGlobalAA()` against its private counter and `m.global` against the
+shared screen node. OK replaces the left child. Its next two calls
+return counts one and two. Both browsers drew the same three counter
+bar widths as Roku at all six checkpoints. Text edges still differ.
+The reference simulator returned `invalid` for the parent in all three
+XML title callbacks. Check child counts under a Group to avoid counting
+the Ultra's default Scene background Poster.
+
 ### Check numeric fields
 
 Run the same packages in both previews. The first command checks the

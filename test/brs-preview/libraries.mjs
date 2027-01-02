@@ -61,6 +61,112 @@ function library(name, step) {
 }
 
 export async function checkLibraries(sceneCheck, check) {
+  // Ultra 4850X, OS 16.0.4. The row isolates app children from Scene artwork.
+  await sceneCheck(
+    'inherited-siblings',
+    `<Group id="row">
+       <Derived id="a" title="West" visible="false"/>
+       <Derived title="East" id="b"/>
+       <Base visible="false" id="c" title="Base"/>
+     </Group>
+     <Label id="result"/>`,
+    `sub init()
+      m.rank = "scene"
+      row = m.top.findNode("row")
+      a = row.getChild(0)
+      b = row.getChild(1)
+      c = row.getChild(2)
+      if a.callFunc("missing") <> invalid or a.callFunc("rank") <> invalid then throw "private dispatch"
+      if a.visible or not b.visible or c.visible then throw "final visibility"
+      for each item in [c, b, a, b]
+        print item.callFunc("advance", item, m.global)
+      end for
+      row.removeChild(a)
+      if a.getParent() <> invalid or not a.getScene().isSameNode(m.top) then throw "removed child"
+      nextItem = row.createChild("Derived")
+      if nextItem.isSameNode(a) or nextItem.isSameNode(b) then throw "reused child"
+      nextItem.id = "again"
+      nextItem.title = "New"
+      print nextItem.callFunc("advance", nextItem, m.global)
+      print nextItem.callFunc("advance", nextItem, m.global)
+      m.top.findNode("result").text = m.rank + " " + m.global.total.toStr()
+    end sub`,
+    async (page, logs) => {
+      await page.getByText('scene 6').waitFor();
+      assert.deepEqual(logs, [
+        'base derived',
+        'derived',
+        'change [a] West true 0 derived',
+        'base derived',
+        'derived',
+        'change [] East true 1 derived',
+        'base base',
+        'change [c] Base false 2 base',
+        'c base 1',
+        'b derived 1',
+        'a derived 1',
+        'b derived 2',
+        'base derived',
+        'derived',
+        'change [again] New true 3 derived',
+        'again derived 1',
+        'again derived 2',
+      ]);
+      assert.deepEqual(await page.locator('#row > div').evaluateAll(items => items.map(el => el.id)), ['b', 'c', 'again']);
+    },
+    {
+      files: {
+        'components/Base.xml': strToU8(`<component name="Base" extends="Group">
+          <interface>
+            <field id="title" type="string" onChange="changed"/>
+            <function name="advance"/>
+          </interface>
+          <script uri="shared.brs"/>
+        </component>`),
+        'components/Derived.xml': strToU8(`<component name="Derived" extends="Base">
+          <script><![CDATA[
+            sub init()
+              checkDefaults()
+              if m.rank <> "base" then throw "base did not run"
+              m.rank = rank()
+              print m.rank
+            end sub
+            function rank()
+              return "derived"
+            end function
+          ]]></script>
+        </component>`),
+        'components/shared.brs': strToU8(`sub init()
+          checkDefaults()
+          m.calls = 0
+          m.rank = "base"
+          print "base " + rank()
+        end sub
+        function rank()
+          return "base"
+        end function
+        sub checkDefaults()
+          if m.top.id <> "" or m.top.title <> "" or not m.top.visible then throw "early XML attribute"
+          if m.top.getParent() <> invalid or m.top.getScene().subtype() <> "ScopeScene" then throw "init hierarchy"
+        end sub
+        sub changed()
+          p = m.top.getParent()
+          print "change [" + m.top.id + "] " + m.top.title + " " + m.top.visible.toStr() + " " + p.getChildCount().toStr() + " " + rank()
+        end sub
+        function advance(item, shared)
+          if type(temporary) = "Integer" then throw "stale local"
+          temporary = 99
+          aa = GetGlobalAA()
+          if not aa.top.isSameNode(item) or not m.top.isSameNode(item) then throw "wrong instance"
+          if not aa.global.isSameNode(shared) or not m.global.isSameNode(shared) then throw "wrong global"
+          aa.calls++
+          m.global.total++
+          return m.top.id + " " + m.rank + " " + m.calls.toStr()
+        end function`),
+      },
+    }
+  );
+
   await sceneCheck(
     'library-scope',
     `<ComponentLibrary id="Alpha" uri="pkg:/A.zip"/>
