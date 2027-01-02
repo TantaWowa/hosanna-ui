@@ -118,6 +118,26 @@ describe('local video transport', () => {
     player.unmount();
   });
 
+  it('preserves JS playlist seeking when a parent URL and playable children coexist', () => {
+    const player = new WebSGVideo();
+    player.content = Object.assign(content(), { children: [content('pkg:/videos/next.mp4')] });
+    player.seek = 5;
+    expect(player.position).toBe(5);
+  });
+
+  it('retains only the latest playback when hiding the transport triggers a replay', () => {
+    const { player } = filePlayer();
+    player.setFocus(true);
+    player.handleKey('play');
+    player.trickPlayBar.observeField('visible', () => {
+      if (!player.trickPlayBar.visible) player.control = VideoControl.Replay;
+    });
+    player.control = VideoControl.Replay;
+    expect(player.div!.querySelectorAll('video')).toHaveLength(1);
+    player.unmount();
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(2);
+  });
+
   it('honors paused seeks and discards callbacks after replacement and scene close', () => {
     const scene = new WebSGGroup();
     SetGlobalAA({ scene });

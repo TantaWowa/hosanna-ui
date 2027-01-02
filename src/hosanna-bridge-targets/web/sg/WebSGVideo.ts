@@ -349,7 +349,11 @@ export class WebSGVideo extends WebSGVideoSurface implements ISGNVideo, WebVideo
   // pipeline. A direct SG player with a single packaged MP4 shares the
   // lightweight file player with the ZIP host.
   private get packagePlayback() {
-    return !this.boundView && !this.contentIsPlaylist && /^pkg:\/[^/\\].*\.mp4$/i.test(this.content?.url ?? '');
+    if (this.boundView || this.contentIsPlaylist) return false;
+    const content = this.content;
+    if (!content?.url || !/^pkg:\/[^/\\].*\.mp4$/i.test(content.url)) return false;
+    if (content.getChildCount) return content.getChildCount() === 0;
+    return !('children' in content && Array.isArray(content.children) && content.children.length > 0);
   }
 
   override unmount(): void {

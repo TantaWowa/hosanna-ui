@@ -84,6 +84,7 @@ class Transport {
   show(title: string, position: number, duration: number) {
     if (!this.trickPlay.visible) {
       this.trickPlay.visible = true;
+      if (!this.trickPlay.visible) return;
       const scale = getWebDesignHeightFromGlobalAa() / 720;
       this.trickPlay.translation = [68 * scale, 632 * scale];
       this.header.div!.textContent = title;
@@ -131,6 +132,7 @@ export class WebSGVideoSurface extends WebSGGroup {
   private hideTimer?: ReturnType<typeof setTimeout>;
   private session = 0;
   private paused = false;
+  private closing = false;
 
   readContent = (content?: ISGNContentNode) => content;
   readPackage?: (uri: string) => Blob | string | undefined;
@@ -183,15 +185,15 @@ export class WebSGVideoSurface extends WebSGGroup {
     this._control = value;
     switch (value) {
       case VideoControl.Play:
-        if (this.state === VideoState.Paused) this.resumeFile();
+        if (!this.media) this.startFile();
+        else if (this.state === VideoState.Paused) this.resumeFile();
         else if (this.state !== VideoState.Playing && this.state !== VideoState.Buffering) this.startFile();
         break;
       case VideoControl.Replay:
         this.startFile();
         break;
       case VideoControl.Stop:
-        this.releaseFile();
-        this.changeState(VideoState.Stopped);
+        if (this.releaseFile()) this.changeState(VideoState.Stopped);
         break;
       case VideoControl.Pause:
         this.pauseFile();
@@ -210,8 +212,7 @@ export class WebSGVideoSurface extends WebSGGroup {
 
   protected override prepareRenderAfterFieldChange(key?: string) {
     super.prepareRenderAfterFieldChange(key);
-    if (key === 'content' && this.media) {
-      this.releaseFile();
+    if (key === 'content' && this.media && this.releaseFile()) {
       if (this.state !== VideoState.Finished && this.state !== VideoState.Error) this.changeState(VideoState.Stopped);
     }
     if ((key === 'enableUI' && !this.enableUI) || (key === 'enableTrickPlay' && !this.enableTrickPlay))
@@ -230,8 +231,13 @@ export class WebSGVideoSurface extends WebSGGroup {
   }
 
   override unmount() {
-    this.releaseFile();
-    super.unmount();
+    this.closing = true;
+    try {
+      this.releaseFile();
+      super.unmount();
+    } finally {
+      this.closing = false;
+    }
   }
 
   override setFocus(on: boolean) {
@@ -244,7 +250,7 @@ export class WebSGVideoSurface extends WebSGGroup {
   }
 
   private releaseFile() {
-    this.session++;
+    const session = ++this.session;
     this.players?.delete(this);
     this.players = undefined;
     const video = this.media;
@@ -261,10 +267,12 @@ export class WebSGVideoSurface extends WebSGGroup {
     this.objectUrl = undefined;
     this.paused = false;
     this.hideControls();
+    // Hiding a bar can synchronously notify an app that starts another file.
+    return session === this.session;
   }
 
   private startFile() {
-    this.releaseFile();
+    if (this.closing || !this.releaseFile()) return;
     const scene = this.getScene();
     if (scene) {
       this.players = WebSGVideoSurface.active.get(scene) ?? new Set<WebSGVideoSurface>();
@@ -345,10 +353,7 @@ export class WebSGVideoSurface extends WebSGGroup {
     if (session !== this.session) return;
     this.changeState(VideoState.Error);
     // An error observer can immediately replace the content or retry.
-    if (session === this.session) {
-      this.releaseFile();
-      this.changeState(VideoState.Finished);
-    }
+    if (session === this.session && this.releaseFile()) this.changeState(VideoState.Finished);
   }
 
   private pauseFile() {
