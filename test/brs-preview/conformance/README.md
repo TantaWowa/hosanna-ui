@@ -1,5 +1,9 @@
 # BrightScript probe catalog
 
+Run the [paired browser check](ownership.md) to compare the JavaScript
+and BrightScript construction paths, list pixels and field notifications.
+The same guide maps each registration and preview subclass to its owner.
+
 For the separate original Roku sample set, see [Validate the 64 gallery
 inputs](gallery.md). That inventory pins the input ZIPs and checks for every
 sample before capturing or scoring a run.
