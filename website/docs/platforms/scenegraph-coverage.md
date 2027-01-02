@@ -566,8 +566,10 @@ end try
 The oldest caller comes first. The last frame is the throw site. A field
 observer or resumed Task starts its own stack. The entries point to the
 packaged BrightScript or inline XML, even when DevTools can show an
-upstream TypeScript source. Edge limits the depth of its stack. If no
-locations are available, the array can be empty.
+upstream TypeScript source. The preview requests 256 JavaScript frames in
+Edge. A BrightScript call consumes several of these frames. The tested
+38-frame BrightScript stack retained its oldest caller, but deeper stacks
+can lose callers. If no locations are available, the array can be empty.
 
 On a Roku Ultra 4850X running OS 16.0.4, throwing a string supplied a
 `String` message and `Integer` number 40. Throwing an associative array

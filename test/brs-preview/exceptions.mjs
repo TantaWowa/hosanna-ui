@@ -110,6 +110,28 @@ export async function checkExceptions(check) {
       });
     }, false, undefined, debugging);
 
+    // Ultra 4850X, OS 16.0.4. The oldest frame must still be the
+    // original caller after 36 recursive calls in either compiler mode.
+    await check('depth.brs', `sub Main()
+  for each depth in [24, 36]
+    try
+      walkDown(depth)
+    catch failure
+      frames = failure.backtrace
+      print frames.count(); " "; frames[0].filename; " "; frames[0].line_number; " "; frames[frames.count()-1].line_number
+    end try
+  end for
+end sub
+sub walkDown(depth as integer)
+  if depth <= 0
+    throw "test"
+  end if
+  walkDown(depth-1)
+end sub`, async (page, logs) => {
+      await page.waitForLoadState('networkidle');
+      assert.deepEqual(logs, [' 26 pkg:/depth.brs  4  13', ' 38 pkg:/depth.brs  4  13']);
+    }, false, undefined, debugging);
+
     await check('Contexts.zip', callbacks, async (page, logs) => {
       await page.waitForLoadState('networkidle');
       const expected = (tag, start) => [
