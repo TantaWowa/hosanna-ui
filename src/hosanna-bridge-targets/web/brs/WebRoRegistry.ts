@@ -1,30 +1,34 @@
 import { inject } from '@hs-src/hosanna-bridge-core/decorators';
 import { ISGRORegistry } from '@hs-src/hosanna-bridge-core/brs-api';
-import { WebPersistentStore } from '../device/WebPersistentStore';
+import type { IWebPersistentStore } from '../device/WebPersistentStore';
 import { WebBrsComponent } from './WebBrsComponent';
 
 export class WebRoRegistry extends WebBrsComponent implements ISGRORegistry {
-  @inject() private persistentStore!: WebPersistentStore;
+  @inject() private persistentStore!: IWebPersistentStore;
 
-  constructor() {
+  constructor(private readonly session?: IWebPersistentStore) {
     super('roRegistry');
   }
 
+  private get store(): IWebPersistentStore {
+    return this.session ?? this.persistentStore;
+  }
+
   Delete(section: string): boolean {
-    return this.persistentStore.delete(section);
+    return this.store.delete(section);
   }
 
   Flush(): boolean {
-    this.persistentStore.flush();
+    this.store.flush();
     return true;
   }
 
   GetSectionList(): string[] {
-    return this.persistentStore.getSectionList();
+    return this.store.getSectionList();
   }
 
   GetSpaceAvailable(): number {
-    // Assuming we're not implementing this function yet.
-    return 99999;
+    // The JS default is available before application services are wired.
+    return this.session?.getSpaceAvailable?.() ?? 99999;
   }
 }
