@@ -18,14 +18,11 @@ function requireNumbers(a, b) {
 // integers retain their exact bits, even above Number.MAX_SAFE_INTEGER.
 export function equal(a, b) {
   if (a === undefined || b === undefined) return a === b;
-  if (typeof a === typeof b) {
-    if (typeof a === 'object') throw Error('Type mismatch');
-    return a === b;
-  }
+  if (typeof a === typeof b && typeof a !== 'object') return a === b;
   if (numeric(a) && numeric(b)) return Number(a) === Number(b);
   if (typeof a === 'boolean' && numeric(b)) return a === asBoolean(b);
   if (typeof b === 'boolean' && numeric(a)) return b === asBoolean(a);
-  throw Error('Type mismatch');
+  throw Object.assign(Error('Type mismatch'), { number: 24 });
 }
 
 function asBoolean(value) {

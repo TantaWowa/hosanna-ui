@@ -187,7 +187,7 @@ export async function checkNodes(sceneCheck) {
       if type(FindMemberFunction(1.0, "toStr")) <> "ifToStr" then throw "float"
       if FindMemberFunction(invalid, "count") <> invalid then throw "invalid"
       ref = FindMemberFunction(view, "getField")
-      if FindMemberFunction(ref, "getField") <> invalid then throw "recursive lookup"
+      if type(FindMemberFunction(ref, "getField")) <> "ifSGNodeField" then throw "interface lookup"
       failed = 0
       try
         ref.getField("id")

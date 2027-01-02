@@ -1,4 +1,4 @@
-import { memberInterface } from './members.js';
+import { interfaceName, memberInterface, interfaceCallError } from './members.js';
 import { componentType, hasComponentMethod, invokeComponent, taskSliceExpired } from './draw.js';
 import {
   add,
@@ -64,10 +64,12 @@ function accessError(number, message) {
 function fieldName(owner, key, dotted) {
   if (dotted) {
     if (owner == null) throw accessError(236, 'Cannot read a field of invalid');
-    if (typeof owner !== 'object' || isList(owner)) throw accessError(2, 'Cannot read a field of ' + type(owner));
+    if (typeof owner !== 'object' || isList(owner) || owner[descriptor])
+      throw accessError(2, 'Cannot read a field of ' + type(owner));
     return dotKey(owner, key);
   }
-  if (owner == null || typeof owner !== 'object') throw accessError(231, 'Cannot index ' + type(owner));
+  if (owner == null || typeof owner !== 'object' || owner[descriptor])
+    throw accessError(231, 'Cannot index ' + type(owner));
   if (isList(owner)) {
     if (typeof key !== 'number' && typeof key !== 'bigint') throw accessError(232, 'Expected an array index');
     return Math.trunc(Number(key));
@@ -106,12 +108,19 @@ function increment(value, tag, delta) {
   return [add(value, delta, kind), kind];
 }
 
-function fromData(x) {
+function fromData(x, parsed = false) {
   if (x == null) return undefined;
-  if (isList(x)) return x.map(fromData);
   if (typeof x !== 'object') return x;
-  const o = aa();
-  for (const k in x) set(o, k, fromData(x[k]));
+  const list = isList(x);
+  const o = list ? [] : aa();
+  for (const k in x) {
+    const key = list ? Number(k) : k;
+    const value = fromData(x[k], parsed);
+    set(o, key, value);
+    // ParseJson stores scalars unboxed. A later assignment replaces
+    // this slot tag with the usual literal/assignment type.
+    if (parsed) setType(o, norm(o, key), typeof value === 'string' ? textResult : primitiveType(value));
+  }
   return o;
 }
 export function clearRecord(o) {
@@ -135,20 +144,31 @@ function compare(a, b, flags = '') {
 }
 const left = (s, n) => s.slice(0, Math.max(0, n)),
   right = (s, n) => (n > 0 ? s.slice(-n) : '');
-// FindMemberFunction returns an interface descriptor, never the original
-// object. Calling a method on a descriptor must not fall through to AA helpers.
+// Both queries return opaque interfaces, never the underlying object.
+// A handle can rediscover its own methods but cannot dispatch them.
 const descriptor = Symbol('interface');
-function findMemberFunction(value, name, tag) {
-  const kind = typeof value === 'number' ? (numericType(tag) ?? type(value)) : type(value);
-  const member = memberInterface(value, kind, name);
-  if (member) return Object.freeze(aa({ [ro]: member, [descriptor]: true }));
+function describeInterface(name) {
+  if (name) return Object.freeze(aa({ [ro]: name, [descriptor]: true }));
 }
-function methodName(owner, key) {
-  if (owner?.[descriptor]) throw Error('Unsupported interface call ' + owner[ro] + '.' + key);
+function valueKind(value, tag) {
+  return typeof value === 'number' ? (numericType(tag) ?? type(value)) : type(value);
+}
+function getInterface(value, name, tag) {
+  if (typeof name !== 'string') throw accessError(24, 'Expected an interface name');
+  return describeInterface(interfaceName(value, valueKind(value, tag), name));
+}
+function findMemberFunction(value, name, tag) {
+  return describeInterface(memberInterface(value, valueKind(value, tag), name));
+}
+function methodName(owner, key, args, typed) {
+  if (owner?.[descriptor] && args) {
+    const code = interfaceCallError(owner[ro], key.toLowerCase(), args.length, typed ? args[0]?.[0] : args[0]);
+    throw accessError(code, owner[ro] + '.' + key);
+  }
   return sensitive.has(owner) ? dotKey(owner, key) : norm(owner, key);
 }
 function method(o, key, ...args) {
-  const name = methodName(o, key);
+  const name = methodName(o, key, args);
   const [a, b] = args;
   if (name === 'waitmessage' && componentType(o) === 'roMessagePort') return wait(a, o);
   if (componentType(o)) return invokeComponent(o, name, args);
@@ -400,17 +420,7 @@ export function runtime(createobject, readasciifile, matchfiles) {
     not,
     logical,
     findmemberfunction: findMemberFunction,
-    getinterface: (x, t) => {
-      if (x == null) return;
-      const kind = type(x);
-      if (
-        (t === 'ifToStr' && ['Float', 'Integer', 'String', 'Boolean'].includes(kind)) ||
-        (t === 'ifInt' && kind === 'Integer') ||
-        t === 'if' + kind ||
-        t === 'if' + kind.slice(2)
-      )
-        return x;
-    },
+    getinterface: getInterface,
     // Script AAs and SG objects have no JavaScript prototype and may contain
     // cycles. Printing a handle must not coerce or walk its application data.
     print: (...args) =>
@@ -459,7 +469,7 @@ export function runtime(createobject, readasciifile, matchfiles) {
     val: (s, base) => (base ? parseInt(s, base) || 0 : parseFloat(s) || 0),
     parsejson: s => {
       try {
-        return fromData(JSON.parse(s));
+        return fromData(JSON.parse(s), true);
       } catch {
         return undefined;
       }
@@ -523,11 +533,10 @@ function* invokePairs(runtime, fn, receiver, pairs, bindings) {
     const value = yield* fn.apply(receiver, [...args, frame]);
     return [value, frame.result];
   }
-  if (fn === findMemberFunction) return [findMemberFunction(args[0], args[1], pairs[0]?.[1])];
+  if (fn === findMemberFunction || fn === getInterface) return [fn(args[0], args[1], pairs[0]?.[1])];
   const value = yield* runtime.result(fn.apply(receiver, args));
   if (fn === runtime.box) return [value, newBox(value, pairs[0][1])];
   if (fn === runtime.formatjson || fn === runtime.left || fn === runtime.str) return [value, textResult];
-  if (fn === runtime.getinterface && value !== undefined) return [value, args[1]];
   return [value];
 }
 
@@ -599,7 +608,7 @@ function resolveMethod(receiver, key, indexed, optional) {
   const name = methodName(owner, key);
   const value = Object.getOwnPropertyDescriptor(owner, name)?.value;
   if (typeof value === 'function' && value.brs) return { receiver, key: value };
-  const kind = typeof owner === 'number' ? (numericType(tag) ?? type(owner)) : type(owner);
+  const kind = valueKind(owner, tag);
   if (
     typeof value === 'function' ||
     memberInterface(owner, kind, key) ||
@@ -617,13 +626,15 @@ function* readMethod([owner, tag, bindings], key, ...pairs) {
   if (typeof key === 'function')
     return yield* invokePairs(this, key, isList(owner) ? undefined : owner, pairs, bindings);
   if (owner == null) throw accessError(236, 'Cannot read a field of invalid');
-  const name = methodName(owner, key);
+  const name = methodName(owner, key, pairs, true);
   if (name === 'callfunc' && owner[callType]) return owner[callType](...pairs);
   if (Object.hasOwn(owner, name) && owner[name]?.brs) return yield* invokePairs(this, owner[name], owner, pairs, bindings);
   if (name === 'tostr' && !pairs.length && typeof owner === 'number') return [numberString(owner, tag), textResult];
   const args = pairs.map(pair => pair[0]);
-  if (name === 'issameobject' && owner[ro] === 'roUtils' && explicitBox(pairs[0]?.[1]))
-    return [pairs[0][1] === pairs[1]?.[1]];
+  if (name === 'issameobject' && owner[ro] === 'roUtils') {
+    if (args[0]?.[descriptor]) return [false];
+    if (explicitBox(pairs[0]?.[1])) return [pairs[0][1] === pairs[1]?.[1]];
+  }
   if (name === 'moveintofield' && bindings && owner[ro] === 'roSGNode')
     args[2] = externalReferences(args[1], bindings);
   if (name === 'setfield' && owner[ro] === 'roSGNode') args[2] = pairs[1]?.[1];

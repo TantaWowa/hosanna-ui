@@ -339,6 +339,24 @@ alongside callable bindings. Roku reports `update` on `ifSGNodeChildren`
 and `signalBeacon` and `threadInfo` on `ifSGNodeDict`. The reference
 engine reports `ifSGNodeField` for those three on each node.
 
+### Check interface handles and generated configuration reads
+
+Run `node test/brs-preview/run.mjs` with the built Tools package.
+`interfaces.mjs` exercises a direct script and a packaged SceneGraph
+component. Keep the two lookups separate. For example, `ifSGNodeField` is
+an interface name and `getField` is a method name. A handle can rediscover
+a method of the same interface. It cannot read a node's fields or mutate
+the node through a call.
+
+For the [hardware comparison](../../../website/docs/platforms/scenegraph-coverage.md#check-an-interface-before-using-a-value),
+use the original offline HD ZIPs with
+`lane=East%20Bay&day=07&intent=inspect` and no remote keys. Verify the
+SHA-256 prefix for each input. Capture the settled text on the 1080p
+display and record the full ordered output, excluding the launch markers
+`begin`, `before show`, `finish` and `after show`. Normalize whitespace
+only. Compare each simulator with the Ultra separately. A matching label
+cannot prove that a caught error has the right number.
+
 ### Replay inputs
 
 Use `launch` for URI parameters and `steps` for input after a log marker.
