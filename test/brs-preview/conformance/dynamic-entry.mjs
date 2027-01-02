@@ -75,7 +75,13 @@ function exercise(browser, server, js) {
       assert.equal(await page.locator('.hs-voice-buffer').textContent(), text);
       assert.equal(await tiles.count(), 49);
       // Compare all grid pixels, excluding the independently blinking caret.
-      const frame = await decodeStill(await page.screenshot({ clip, animations: 'disabled' }), clip.width, clip.height);
+      await grid.evaluate(async node => {
+        await document.fonts.ready;
+        // The focus attribute updates before the compositor starts moving the tile.
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        await Promise.all(node.getAnimations({ subtree: true }).map(animation => animation.finished));
+      });
+      const frame = await decodeStill(await page.screenshot({ clip }), clip.width, clip.height);
       const focus = inkBounds(frame, clip.width, [0, 0, clip.width, clip.height], (r, g, b) => Math.min(r, g, b) > 200);
       assert.ok(focus.count > 3000, 'Missing keys or focus fill');
       frames.push(frame);
