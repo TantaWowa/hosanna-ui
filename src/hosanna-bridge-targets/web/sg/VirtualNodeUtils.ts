@@ -24,7 +24,7 @@ const definitions = [
   ['ProgressBar', 'Group'],
   ['AnimatedImage', 'Group', 'WebSGAnimatedImage'],
   ['Effect', 'Node', 'WebSGEffect'],
-  ['RSGPalette', 'ContextualNode'],
+  ['RSGPalette', 'ContextualNode', 'WebSGRSGPalette', { focusable: false }],
   ['Audio', 'Node', 'WebSGAudio'],
   ['Video', 'Group', 'PlatformSGVideo'],
   ['BifDisplay', 'Group'],

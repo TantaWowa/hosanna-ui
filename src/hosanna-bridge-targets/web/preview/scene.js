@@ -14,6 +14,7 @@ import { WebSGBusySpinner } from '../sg/WebSGBusySpinner';
 import { WebSGTask } from '../sg/WebSGTask';
 import { WebSGTimer } from '../sg/WebSGTimer';
 import { WebSGGroup } from '../sg/WebSGGroup';
+import { WebSGRSGPalette } from '../sg/WebSGRSGPalette';
 import { WebSGSceneSurface } from '../sg/WebSGSceneSurface';
 import { WebSGOverhang } from '../sg/WebSGOverhang';
 import { WebSGPanel, WebSGPanelSet } from '../sg/WebSGPanel';
@@ -418,8 +419,11 @@ export function sceneGraph(
         return callResult(result);
       },
     });
+    const paletteOwner = view.paletteBinding && !(view instanceof WebSGDialog);
     const top = nodeFields(state, target, createUpdateNode, nodes, rendering, (key, value, notify) => {
       if (lifetime.closed || (key === 'control' && (view instanceof WebSGTask || view instanceof WebSGTimer))) return;
+      // Both assignments and changes to a referenced palette notify via the virtual node.
+      if ((paletteOwner && key === 'palette') || (view instanceof WebSGRSGPalette && key === 'colors')) return;
       if (view instanceof WebSGCollection && key === 'content') {
         bindCollection(state, value, { node, nodes, cleanup, dispose, focus });
       }
@@ -440,6 +444,22 @@ export function sceneGraph(
       if (key === 'close' && value && modal === state) showDialog(undefined);
     });
     state.root = component ? top : parent?.root;
+    if (view instanceof WebSGRSGPalette) {
+      Object.defineProperty(target, 'colors', {
+        get: () => view.colors,
+        set: value => { view.colors = value; },
+      });
+      state.fields.declare({ name: 'colors', type: 'assocarray' });
+      view.observeField('colors', () => observers.notifyChange('colors', top.colors));
+    }
+    if (paletteOwner) {
+      Object.defineProperty(target, 'palette', {
+        get: () => nodes.get(view.palette)?.top,
+        set: value => { view.palette = nodes.get(value)?.view; },
+      });
+      state.fields.declare({ name: 'palette', type: 'node', subtype: 'RSGPalette' });
+      view.observeField('palette', () => observers.notifyChange('palette', target.palette));
+    }
     if (view instanceof WebSGTimer) {
       for (const [name, type] of Object.entries({ duration: 'time', repeat: 'boolean', control: 'string', fire: 'string' })) {
         Object.defineProperty(target, name, {
