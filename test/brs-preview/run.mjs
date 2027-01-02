@@ -562,14 +562,14 @@ try {
     <Timer id="timer" duration="0.1" repeat="true"/>
     <Rectangle id="shape" width="40" height="40"/>
     <ParallelAnimation id="motion">
-      <Animation duration="0.2">
+      <Animation duration="0.2" easeFunction="linear">
         <Vector2DFieldInterpolator key="[0,1]" keyValue="[[0,0],[60,30]]" fieldToInterp="shape.translation"/>
       </Animation>
       <SequentialAnimation>
-        <Animation duration="0.1">
+        <Animation duration="0.1" easeFunction="linear">
           <ColorFieldInterpolator key="[0,1]" keyValue="[0x000000ff,0xff0000ff]" fieldToInterp="shape.color"/>
         </Animation>
-        <Animation duration="0.1">
+        <Animation duration="0.1" easeFunction="linear">
           <ColorFieldInterpolator key="[0,1]" keyValue="[0xff0000ff,0x00ff00ff]" fieldToInterp="shape.color"/>
         </Animation>
       </SequentialAnimation>

@@ -17,7 +17,6 @@ import {
 } from './WebAnimatedImageWebP';
 
 const LOTTIE_MIME_TYPE = 'video/lottie+json';
-const displayModes = new Map(Object.values(SGImageLoadDisplayMode).map(mode => [mode.toLowerCase(), mode]));
 const NEVER_REQUESTED_KEY = '\u0000';
 
 interface LottieDocument {
@@ -82,7 +81,8 @@ export class WebSGAnimatedImage extends WebSGGroup implements ISGNAnimatedImage 
 
   // Translate the native option to the SDK's camel-case renderer value.
   static displayMode(value: string) {
-    return displayModes.get(value.toLowerCase().replace(/\s/g, '')) ?? '';
+    const normalized = value.toLowerCase().replace(/\s/g, '');
+    return Object.values(SGImageLoadDisplayMode).find(mode => mode.toLowerCase() === normalized) ?? '';
   }
 
   get playbackControl(): string {
@@ -401,6 +401,7 @@ export class WebSGAnimatedImage extends WebSGGroup implements ISGNAnimatedImage 
       throw new Error('AnimatedImage is not mounted');
     }
     this.transition('init');
+    if (!this.isCurrentLoad(generation, loadKey)) return;
     const animation = await this.decodeWebPAnimation(bytes, signal);
     if (!this.isCurrentLoad(generation, loadKey)) {
       disposeDecodedWebPAnimation(animation);
@@ -418,9 +419,11 @@ export class WebSGAnimatedImage extends WebSGGroup implements ISGNAnimatedImage 
     this.webPFrameRenderer = renderer;
     this.contentLayer.appendChild(canvas);
     this.setMediaDimensions(animation.width, animation.height);
+    if (!this.isCurrentLoad(generation, loadKey)) return;
     this.applyContentGeometry();
     renderer.renderAt(0, false);
     this.transition('first');
+    if (!this.isCurrentLoad(generation, loadKey)) return;
     this.setLoadResult(AnimatedImageState.Ready, '');
     this.appliedControlRevision = -1;
     this.applyControlIfNeeded();
