@@ -4,6 +4,9 @@ import { WebSGCollection } from './WebSGCollection';
 import { WebSGColorFieldInterpolator } from './WebSGColorFieldInterpolator';
 import { WebSGContentNode } from './WebSGContentNode';
 import { WebSGDialog } from './WebSGDialog';
+import { WebSGAnimatedImage } from './WebSGAnimatedImage';
+import { WebSGEffect } from './WebSGEffect';
+import { WebSGFloatArrayFieldInterpolator } from './WebSGFloatArrayFieldInterpolator';
 import { WebSGGroup } from './WebSGGroup';
 import { WebSGLabelList } from './WebSGLabelList';
 import { WebSGLayoutGroup } from './WebSGLayoutGroup';
@@ -28,6 +31,9 @@ type Owner = WebSgNodeConstructor | { byKind: WebSgNodeConstructor };
 
 const shared = {
   WebSGNode,
+  WebSGAnimatedImage,
+  WebSGEffect,
+  WebSGFloatArrayFieldInterpolator,
   WebSGGroup,
   WebSGRenderableNode: WebSGGroup.bind(undefined, 'RenderableNode'),
   WebSGColorFieldInterpolator,

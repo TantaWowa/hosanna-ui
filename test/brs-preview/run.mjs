@@ -351,7 +351,11 @@ try {
     'posters',
     `<Poster id="art" width="40" height="20" translation="[10,20]"/>
     <BusySpinner id="busy"/>
-    <Fade id="fade" duration="1"><FloatFieldInterpolator key="[0,1]" keyValue="[1,0]" fieldToInterp="art.opacity"/></Fade>`,
+    <Animation id="fade" easeFunction="linear" duration="1"><FloatFieldInterpolator key="[0,1]" keyValue="[1,0]" fieldToInterp="art.opacity"/></Animation>
+    <Rectangle id="outside" width="10" height="10" />
+    <Fade id="privateFade" duration="1"><FloatFieldInterpolator key="[0,1]" keyValue="[1,0]" fieldToInterp="outside.opacity"/></Fade>
+    <Rectangle id="inside" width="10" height="10" />
+    <Animation id="nativeFade" duration="1"><FloatFieldInterpolator key="[0,1]" keyValue="[1,0]" fieldToInterp="inside.opacity"/></Animation>`,
     `sub init()
       m.image = m.top.findNode("art")
       m.image.observeField("loadStatus","loaded")
@@ -359,6 +363,8 @@ try {
       m.image.uri = "pkg:/pixel.png"
       m.top.findNode("busy").poster.uri = m.image.uri
       m.top.findNode("fade").control = "start"
+      m.top.findNode("privateFade").control = "start"
+      m.top.findNode("nativeFade").control = "start"
     end sub
     sub loaded(event)
       print "poster-" + event.getData()
@@ -376,6 +382,11 @@ try {
       await page.clock.runFor(450);
       assert.notEqual(await transform(), start);
       assert.ok(Math.abs(Number(await art.evaluate(el => el.style.opacity)) - 0.5) < 0.03);
+      // Ultra OS 16.0.4. A native Animation defaults to outCubic. The
+      // Fade component runs but cannot resolve a target in its parent.
+      const opacity = selector => page.locator(selector).evaluate(el => Number(getComputedStyle(el).opacity));
+      assert.ok(Math.abs((await opacity('#inside')) - 0.125) < 0.03);
+      assert.equal(await opacity('#outside'), 1);
     },
     {
       controlClock: true,

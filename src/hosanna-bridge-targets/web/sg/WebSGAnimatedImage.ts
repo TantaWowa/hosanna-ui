@@ -17,6 +17,7 @@ import {
 } from './WebAnimatedImageWebP';
 
 const LOTTIE_MIME_TYPE = 'video/lottie+json';
+const displayModes = new Map(Object.values(SGImageLoadDisplayMode).map(mode => [mode.toLowerCase(), mode]));
 const NEVER_REQUESTED_KEY = '\u0000';
 
 interface LottieDocument {
@@ -42,9 +43,15 @@ export class WebSGAnimatedImage extends WebSGGroup implements ISGNAnimatedImage 
   @sgFieldReadOnly mediaWidth = 0;
   @sgField mimeType = '';
   @sgFieldReadOnly state = AnimatedImageState.None;
+  // Keep the SDK load status separate from the Roku WebP decoder lifecycle.
+  @sgFieldReadOnly playbackState = 'stop';
   @sgField uri = '';
   @sgField width = 0;
 
+  // The JS host loads its optional Lottie player on demand. A compiled
+  // channel cannot resolve external Lottie assets and needs no player.
+  static loadPlayer?: () => Promise<LottiePlayer>;
+  packageBytes?: (uri: string) => Uint8Array | undefined;
   private contentLayer: HTMLDivElement | undefined;
   private placeholderLayer: HTMLDivElement | undefined;
   private publicChildrenLayer: HTMLDivElement | undefined;
@@ -66,6 +73,35 @@ export class WebSGAnimatedImage extends WebSGGroup implements ISGNAnimatedImage 
 
   override get _subType(): string {
     return 'AnimatedImage';
+  }
+
+  override localBoundingRect() {
+    const [width, height] = this.calculateRenderedDimensions();
+    return { x: 0, y: 0, width, height };
+  }
+
+  // Translate the native option to the SDK's camel-case renderer value.
+  static displayMode(value: string) {
+    return displayModes.get(value.toLowerCase().replace(/\s/g, '')) ?? '';
+  }
+
+  get playbackControl(): string {
+    return this.control === AnimatedImageControl.None || this.control === AnimatedImageControl.Stop ? '' : this.control;
+  }
+
+  set playbackControl(value: string) {
+    const command = value.toLowerCase();
+    if (command === AnimatedImageControl.Loop || command === AnimatedImageControl.Pause || command === AnimatedImageControl.Play) {
+      this.control = command;
+    } else {
+      // Roku reads an unsupported command (including "stop") back as
+      // empty. It does not rewind a completed single pass.
+      this.control = AnimatedImageControl.None;
+    }
+  }
+
+  private transition(next: string): void {
+    if (this.playbackState !== next) this.playbackState = next;
   }
 
   protected override prepareRenderAfterFieldChange(fieldName?: string): void {
@@ -252,6 +288,17 @@ export class WebSGAnimatedImage extends WebSGGroup implements ISGNAnimatedImage 
     this.loadAbortController = controller;
 
     try {
+      if (this.packageBytes) {
+        // Do not hand channel-provided URLs or Lottie asset references to
+        // fetch. The package resolver also owns mapped, offline resources.
+        const data = this.packageBytes(logicalUri);
+        await Promise.resolve();
+        if (!this.isCurrentLoad(generation, loadKey)) return;
+        if (!data) throw Error('Missing local AnimatedImage resource');
+        if (mimeType === LOTTIE_MIME_TYPE) throw Error('Lottie is unavailable in channel preview');
+        await this.configureWebP(new Uint8Array(data).buffer, generation, loadKey, controller.signal);
+        return;
+      }
       const resolvedUri = resolveImageUri(logicalUri);
       const response = await fetch(resolvedUri, { signal: controller.signal });
       if (!response.ok) {
@@ -340,8 +387,8 @@ export class WebSGAnimatedImage extends WebSGGroup implements ISGNAnimatedImage 
   }
 
   protected async loadLottiePlayer(): Promise<LottiePlayer> {
-    const module = await import('lottie-web');
-    return module.default;
+    if (!WebSGAnimatedImage.loadPlayer) throw Error('The JS host has no Lottie player');
+    return WebSGAnimatedImage.loadPlayer();
   }
 
   private async configureWebP(
@@ -353,6 +400,7 @@ export class WebSGAnimatedImage extends WebSGGroup implements ISGNAnimatedImage 
     if (!this.contentLayer) {
       throw new Error('AnimatedImage is not mounted');
     }
+    this.transition('init');
     const animation = await this.decodeWebPAnimation(bytes, signal);
     if (!this.isCurrentLoad(generation, loadKey)) {
       disposeDecodedWebPAnimation(animation);
@@ -372,6 +420,7 @@ export class WebSGAnimatedImage extends WebSGGroup implements ISGNAnimatedImage 
     this.setMediaDimensions(animation.width, animation.height);
     this.applyContentGeometry();
     renderer.renderAt(0, false);
+    this.transition('first');
     this.setLoadResult(AnimatedImageState.Ready, '');
     this.appliedControlRevision = -1;
     this.applyControlIfNeeded();
@@ -401,6 +450,9 @@ export class WebSGAnimatedImage extends WebSGGroup implements ISGNAnimatedImage 
   private setLoadResult(state: AnimatedImageState, error: string): void {
     if (this.error !== error) this.error = error;
     if (this.state !== state) this.state = state;
+    if (state === AnimatedImageState.Downloading) this.transition('downloading');
+    else if (state === AnimatedImageState.None) this.transition('stop');
+    else if (state === AnimatedImageState.Failed) this.transition('error');
     this.renderPresentationState();
   }
 
@@ -512,21 +564,25 @@ export class WebSGAnimatedImage extends WebSGGroup implements ISGNAnimatedImage 
         if (
           this.webPFrameRenderer &&
           this.webPElapsedMs >= this.webPFrameRenderer.durationMs
-        ) {
-          this.webPElapsedMs = 0;
-          this.webPFrameRenderer.reset();
-        }
+        ) return;
         this.startWebPPlayback();
         break;
       case AnimatedImageControl.Pause:
+      case AnimatedImageControl.None:
         this.cancelWebPAnimationFrame();
+        if (this.playbackState === 'decode') {
+          const renderer = this.webPFrameRenderer;
+          queueMicrotask(() => {
+            if (this.webPFrameRenderer === renderer && !this.webPAnimationFrame) this.transition('stop');
+          });
+        }
         break;
       case AnimatedImageControl.Stop:
-      case AnimatedImageControl.None:
       default:
         this.cancelWebPAnimationFrame();
         this.webPElapsedMs = 0;
         this.webPFrameRenderer?.reset();
+        this.transition('stop');
         break;
     }
   }
@@ -546,15 +602,16 @@ export class WebSGAnimatedImage extends WebSGGroup implements ISGNAnimatedImage 
     }
     this.webPLastFrameTime = timestamp;
 
+    if (!this.webPSingleShot && renderer.durationMs > 0) this.webPElapsedMs %= renderer.durationMs;
     const reachedEnd = this.webPSingleShot && this.webPElapsedMs >= renderer.durationMs;
-    if (reachedEnd) {
-      this.webPElapsedMs = Math.max(0, renderer.durationMs - 1);
-    }
+    if (reachedEnd) this.webPElapsedMs = renderer.durationMs;
     renderer.renderAt(this.webPElapsedMs, !this.webPSingleShot);
     if (!reachedEnd) {
       this.webPAnimationFrame = this.requestFrame(this.onWebPAnimationFrame);
+      this.transition('decode');
     } else {
       this.webPLastFrameTime = undefined;
+      this.transition('stop');
     }
   };
 

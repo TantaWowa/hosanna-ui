@@ -28,6 +28,7 @@ import { WebSGScrollableText } from '../sg/WebSGScrollableText';
 import { WebSGLayoutGroup } from '../sg/WebSGLayoutGroup';
 import { WebSGMaskGroup } from '../sg/WebSGMaskGroup';
 import { WebNodeFieldObserverManager } from '../sg/WebNodeFieldObserverManager';
+import { bindVisuals } from './visuals.js';
 import { motionClock } from './motion.js';
 import { WebSGZoomRowList } from '../sg/WebSGZoomRowList';
 import { bindZoomRows } from './zoomRows.js';
@@ -472,8 +473,15 @@ export function sceneGraph(
         view.observeField(key, event => observers.notifyChange(key, event.getData()));
     }
     if (view instanceof WebSGCollection) target.content = undefined;
+    // Dynamically constructed animations can be attached after binding.
+    function motionScope() {
+      let current = state;
+      while (current && !current.root) current = current.parent;
+      return current?.root ?? activeScene;
+    }
+    bindVisuals(state, target, nodes, motionScope, bytes, cleanup);
     if (nativeType.owner === 'motion' || nativeType.owner === 'WebSGColorFieldInterpolator')
-      clock.bind(top, parent?.root ?? state.root, base);
+      clock.bind(top, motionScope, base);
     if (view instanceof WebSGButton || view instanceof WebSGButtonGroup) {
       view.bind(top);
       for (const name of ['minwidth', 'maxwidth']) state.fields.declare({ name, type: 'float' });
@@ -595,6 +603,8 @@ export function sceneGraph(
       state.fields.declare({ name: 'bullettext', type: 'stringarray' });
     }
     for (const field of fields) {
+      if (base === 'effect' && field !== 'id' && field !== 'focusable') continue;
+      if (base === 'animatedimage' && field === 'loadDisplayMode') continue;
       if (view instanceof PreviewSimpleLabel && (field === 'width' || field === 'height')) continue;
       if (view instanceof WebSGMeasuredMonoLabel && field === 'ellipsisText') continue;
       if (field === 'width' && view instanceof WebSGButton) continue;
@@ -888,12 +898,13 @@ export function sceneGraph(
       // but the parent still enumerates only previously completed siblings.
       if (pending) state.parent = parent;
       for (const [key, value] of Object.entries(attributes)) {
-        const kind = Array.isArray(top[key]) ? 'array' : typeof top[key];
+        const kind = Array.isArray(top[key]) || (base === 'floatarrayfieldinterpolator' && key === 'keyvalue')
+          ? 'array' : typeof top[key];
         const source =
-          base === 'colorfieldinterpolator' && key === 'keyvalue'
+          (base === 'colorfieldinterpolator' && key === 'keyvalue') || (base === 'effect' && key === 'gradientcolors')
             ? value.replace(/0x[0-9a-f]{8}/gi, hex => String(Number(hex)))
             : value;
-        top[key] = key === 'color' || component?.fields.get(key)?.alias ? source : parse(source, kind);
+        top[key] = key === 'color' || key === 'bordercolor' || component?.fields.get(key)?.alias ? source : parse(source, kind);
       }
       if (pending) {
         parent.view.appendChild(view);
