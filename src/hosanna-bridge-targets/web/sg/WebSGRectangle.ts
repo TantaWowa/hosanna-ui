@@ -32,9 +32,10 @@ function snapOffset(pixel: number): number {
 // coverage leaks the background. Only a full, equal-color edge on the
 // display grid is safe to share. A one-display-pixel gap must survive.
 function sharedSide(fill: Fill, other?: Fill): number {
+  if (!other || !fill.opaqueColor || fill.opaqueColor !== other.opaqueColor) return 0;
   const a = fill.box;
-  const b = other?.box;
-  if (!a?.unscaled || !b?.unscaled || !fill.opaqueColor || fill.opaqueColor !== other.opaqueColor) return 0;
+  const b = other.box;
+  if (!a?.unscaled || !b?.unscaled) return 0;
   if (a.displayY === b.displayY && a.displayBottom === b.displayBottom) {
     if (a.displayRight === b.displayX) return RIGHT;
     if (b.displayRight === a.displayX) return LEFT;
