@@ -45,7 +45,7 @@ const tiles = tracks.map((track, i) => ({
   keyValue: track.slice(0, 3),
 }));
 const hex = color => '0x' + color.toString(16).padStart(8, '0');
-const channel = zipSync({
+export const channel = zipSync({
   manifest: strToU8('title=Color fields\nmajor_version=1\nminor_version=0\nbuild_version=1\nui_resolutions=hd\n'),
   'source/main.brs': strToU8(`sub Main()
     screen = CreateObject("roSGScreen")
@@ -65,7 +65,7 @@ const channel = zipSync({
       m.index = 0
     end sub
     function onKeyEvent(key, press)
-      if not press or key <> "right" then return false
+      if not press or key <> "right" or m.index >= m.phases.count() then return false
       line = "RGBA"
       for i = 0 to ${tiles.length - 1}
         m.top.findNode("track" + i.toStr()).fraction = m.phases[m.index]
@@ -143,9 +143,11 @@ function exercise(browser, server, js) {
   });
 }
 
-await withBridgePair(channel, async ({ browser, jsServer, channelServer }) => {
-  const js = await exercise(browser, jsServer, true);
-  const brs = await exercise(browser, channelServer, false);
-  for (const [i, frame] of js.entries()) assert.ok(frame.equals(brs[i]), 'JS/BRS paint drift at ' + steps[i]);
-  console.log('36 color fields, 36 Ultra fill samples and three paired frames checked in Edge', browser.version());
-});
+if (import.meta.main) {
+  await withBridgePair(channel, async ({ browser, jsServer, channelServer }) => {
+    const js = await exercise(browser, jsServer, true);
+    const brs = await exercise(browser, channelServer, false);
+    for (const [i, frame] of js.entries()) assert.ok(frame.equals(brs[i]), 'JS/BRS paint drift at ' + steps[i]);
+    console.log('36 color fields, 36 Ultra fill samples and three paired frames checked in Edge', browser.version());
+  });
+}

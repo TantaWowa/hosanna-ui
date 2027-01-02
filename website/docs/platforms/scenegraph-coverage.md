@@ -678,6 +678,46 @@ after aligning the first move. The Ultra recording sampled at 15 fps
 and Edge at 25 fps. A separate custom-cell probe matched all 19 focus
 and selection notifications on both simulators.
 
+### Color interpolation
+
+In `AnimationColorExample`, the rectangle fades from `0x1010EBFF` to
+`0x10101FFF` and back. Both red and green rise from 16 to **38** halfway
+through the fade. A linear blend of packed RGB channels would leave
+both at 16. The [paired check](./contribute-scenegraph.md#check-color-interpolation)
+reproduces the Roku midpoint `0x262685FF` in JavaScript and BrightScript.
+
+The Ultra 4850X on Roku OS 16.0.4 interpolated hue directly, including
+across red. Red to cyan passed through `0x7FFF00FF`. Black to pure red
+held black until the red key. Starting with nonblack gray gave a gradual
+fade. The preview blends saturation, brightness and alpha separately
+and keeps the original packed color at each explicit key.
+
+These are exact packed RGBA matches for 12 tracks at 18 direct fraction
+writes. The probe includes uneven intervals, reversal, unequal saturation
+and transparent colors. A match requires all four bytes.
+
+| Edge 159.0.4402.72 | Exact fields out of 216 | Largest channel difference |
+| --- | ---: | ---: |
+| Hosanna BrightScript `2810377` | 47 | 255 |
+| Hosanna BrightScript `c0e85c9` | 199 | 1 |
+| brs-engine 2.7.4 with brs-scenegraph 0.7.4 | 22 | 255 |
+
+Across those 216 writes and 1,336 timed readings replayed at the
+Ultra's reported phases, both Hosanna modes agreed on all 1,552 fields.
+**1,530 matched the Ultra exactly.** The other 22 differed by one level
+in one or more channels. Ten of these readings were at explicit keys
+where the Ultra rounded down. At three held phases both browser modes
+painted identical frames. All 36 interior samples were within three
+levels of the Ultra JPEGs.
+
+On the original HD sample, center scans at all four checkpoints found
+the 512 × 288 rectangle at (384, 216) on all three targets. The first
+complete cycle took 5,067 ms on HDMI at 15 fps and 5,000 ms in both
+Edge recordings at 25 fps. The 67 ms difference is within the existing
+134 ms timing limit. HDMI clipped blue at 255 even though the upper
+key was 235. Use the field readings for color and the videos for timing.
+This focused replay leaves the 64-sample scorecard unchanged.
+
 ### MaskGroup motion
 
 Run the original HD `control/MaskGroup` from the [Roku samples](#try-the-samples)
@@ -1505,7 +1545,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | ButtonGroup | Tested | Managed buttons, focus links, end stops and group and child [selection order](#buttons-and-choice-lists). |
 | ChannelStore | Missing | Browser bridge class exists. ZIP binding needed. |
 | CheckList | Tested | [Fixed focus and wrap](#buttons-and-choice-lists), initial checks and toggles before itemSelected. |
-| ColorFieldInterpolator | Tested | Color changes and return to the initial color. |
+| ColorFieldInterpolator | Tested | [Packed colors and painted fills](#color-interpolation) across multiple keys, alpha changes and reversal. Some channels differ by one level. |
 | ComponentLibrary | Partial | [Local ZIPs](#load-a-component-library), provider names, load events and replacement. No live downloads. |
 | ContentNode | Tested | Children, titles and field updates. |
 | Dialog | Partial | Opening, input and dismissal. No arbitrary button layouts. |
