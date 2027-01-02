@@ -33,6 +33,11 @@ export class PreviewSourceMap {
   }
 
   readonly scopes = new Map<string, ScriptScope[]>();
+  backtrace?: { files: string[]; lines: number[][] };
+
+  includeBacktrace() {
+    this.backtrace ??= { files: [], lines: [] };
+  }
 
   addScript(script: Script, scopes: ScriptScope[] = []) {
     const source = 'hst-preview:/' + this.sources.size;
@@ -78,6 +83,14 @@ export class PreviewSourceMap {
       // closing parenthesis) and Edge advances to the next statement. Each
       // script is emitted once, so retain the first token and its source name.
       const locations = new Map<string, Mapping>();
+      // A caught exception is synchronous. Save only package locations,
+      // before remapping a generated .brs to upstream TypeScript or BS.
+      const ids = new Map<string, number>();
+      if (this.backtrace) {
+        for (const [name, source] of this.sources) {
+          ids.set(name, this.backtrace.files.push('pkg:/' + source.path) - 1);
+        }
+      }
       const ignore = (line: number, column: number) =>
         output.addMapping({
           generated: { line, column },
@@ -96,6 +109,12 @@ export class PreviewSourceMap {
         }
         const source = this.sources.get(m.source);
         if (!source) return;
+        if (this.backtrace) {
+          // One [column, file, line] per change, not per token.
+          const row = (this.backtrace.lines[m.generatedLine] ??= []);
+          const id = ids.get(m.source)!;
+          if (row.at(-2) !== id || row.at(-1) !== m.originalLine) row.push(m.generatedColumn, id, m.originalLine);
+        }
         const key = m.source + ':' + m.originalLine + ':' + m.originalColumn;
         const first = locations.get(key);
         if (first) {
