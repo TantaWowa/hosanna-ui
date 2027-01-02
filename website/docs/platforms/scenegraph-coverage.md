@@ -245,6 +245,13 @@ and selects `RunUserInterface` if both exist. Add `?id=42` to the
 preview URL to pass the string `"42"` as `launch.id` to the selected
 function, for example `sub Main(launch as Object)`.
 
+A component can declare `sub run()` or `function Run()` and use its
+name in `observeField("fire", "run")` or `m.top.functionName = "run"`.
+The callback uses that component's `m`. A direct `Run(...)` calls Roku's
+built-in script loader. The preview warns and returns `invalid` for a
+script path because it executes only the compiled channel. It never loads
+additional code from a path. See the [device checks](./contribute-scenegraph.md#check-brightscript-expressions).
+
 For a first check, point preview at the `ExtendingCustomComponents` folder in the
 [Roku samples](https://github.com/rokudev/samples/tree/35f8dcb7a1e0840f950920e7a635e45542c94d01/ux%20components).
 A red square shows that the inherited initializer called the derived
