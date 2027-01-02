@@ -642,6 +642,42 @@ its pixels differ from Roku by more than 24 in any RGB channel.
 After Down, the second slot in the bottom row is blank on Roku.
 Keep this missing-file check separate from the 90 image comparisons.
 
+### Check ZoomRowList motion
+
+The JavaScript factory and the BrightScript binding use
+`web/sg/WebSGZoomRowList.ts` and `WebSGZoomRow.ts` for motion, layout,
+item lifetime and focus. Keep script handles, aliases and scoped callbacks
+in `web/preview/zoomRows.js`. Run the JavaScript factory tests in
+`WebSGZoomRowList.test.ts` and the Edge pixel checks in
+`test/brs-preview/specialized-grids.mjs` through `node test/brs-preview/run.mjs`.
+
+For the [motion comparison](./scenegraph-coverage.md#zoomrowlist-horizontal-motion),
+record the packaged poster sequence above with the gallery replay tool.
+Keep the original resolutions and decode the HDMI full range and Edge
+limited range separately. Reject a capture if it skips a move. Align all
+three recordings once on the first visible response to Right. Keep the
+2.2 s key spacing. Measure common artwork separately from the stationary
+outline and inspect the first exposed strip on Left. Check the status
+label, counter and focused item independently.
+
+Use a separate FHD probe for events the original ZIP does not report.
+Give the rows 10, 2, 4, 1 and 0 items. Compare scrolling status, row and
+item focus, selection and the custom cell's `itemHasFocus` in order.
+Keep repeated notifications. Select 120 ms into a Left step, reverse a
+Right step after 130 ms, tap Right twice 140 ms apart and hold each
+direction for 1.2 s. Test the seam and the short row's right edge.
+Then blur during motion, restore focus and repeat with removal. Cross
+the two axes in both orders with 110 ms between presses.
+
+For input timing, alternate the base and candidate in Edge. On each
+build run six Rights and six Lefts twice, 550 ms apart. Time each key
+from key-down to the first compositor swap that changes the focused
+row's artwork. Capture at 480 × 270 and compare the 425 × 66 strip at
+(50, 46) with the preceding frame. Count a change when more than
+275 pixels differ by over 75 summed absolute RGB levels. Keep this
+separate from the aligned videos. Report misses and slow frames as
+well as the median.
+
 ### Check a replaced page
 
 Run `node test/brs-preview/run.mjs` from the bootstrapped root. The

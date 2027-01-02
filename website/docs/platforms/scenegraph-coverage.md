@@ -1034,10 +1034,8 @@ files at the [seven checkpoints](./contribute-scenegraph.md#check-packaged-poste
 
 One more slot requested `15.jpeg`, which the ZIP lacks. Roku and both
 previews left it empty. Both previews still differ from Roku in text
-rendering. On Right and Left, Hosanna jumps to the next item while Roku
-and brs-engine slide the row. The scrolling status label first updates
-on Down in Hosanna and on Right in the other two runs. OK left focus
-on row 0, item 1. The sample does not report the selected index on Roku.
+rendering. OK left focus on row 0, item 1. The sample does not report
+the selected index on Roku.
 
 In three HD probes, Hosanna matched all 66 device log records for
 `Poster`, `roBitmap`, `ReadAsciiFile` and `roFileSystem`. With both
@@ -1046,6 +1044,61 @@ and read each exact match. A request for `header.XML` read `HEADER.xml`
 regardless of ZIP order. The preview uses the first spelling in ASCII
 order as a fallback. The comparison engine returned the last entry
 for both exact names.
+
+### ZoomRowList horizontal motion
+
+On the [original FHD sample](/roku-comparisons?sample=zoomRowListDefaultLayoutTest&view=video),
+the row now slides under the stationary outline. In the earlier build the
+first frame already showed the destination, with the next poster missing
+until the following frame. The new preview keeps one more poster ready
+on the focused row. On the first frame of Left that poster reached
+x = 223 in Hosanna, 233 on Roku and 241 in brs-engine. The left
+edge of the outline stayed at x = 181 in both previews and 183 in
+the HDMI capture, measured in FHD pixels.
+
+The first Right press moved the artwork about 604 pixels. These are
+displacements in FHD pixels at the nearest captured frame to each
+quarter of a 333 ms step. Roku sampled those three points at 67, 133
+and 267 ms. Edge sampled at 80, 160 and 240 ms. The final column
+shows the settled position at 400 ms.
+
+| Target | First change | ¼ | ½ | ¾ | Settled |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Roku Ultra | 48 | 289 | 501 | 587 | 604 |
+| Hosanna `5a46f15d5c` | 603 | 603 | 603 | 603 | 603 |
+| Hosanna `0d50ebdb05` | 61 | 385 | 544 | 598 | 603 |
+| brs-engine 2.7.4 | 82 | 387 | 545 | 596 | 604 |
+
+Across Right, Right and Left, the first and last visible changes were
+333–400 ms apart on Roku, 280–320 ms in Hosanna and 280–320 ms in brs-engine.
+The Ultra HDMI recording sampled every 67 ms and repeated some frames.
+Edge sampled every 40 ms. The first counter update followed the first
+movement by 400 ms on Roku and 320 ms in Hosanna. In brs-engine the
+counter changed with the first movement. These recordings cannot
+resolve the timing of individual 60 Hz frames.
+
+Two separate [input probes](./contribute-scenegraph.md#check-zoomrowlist-motion)
+compared ordered scrolling, focus and selection callbacks by key.
+Hosanna matched 24/24 key groups on each, including the item focus flag.
+With that flag included, brs-engine matched 17/24 and 11/24. The first
+two steps took 334 and 342 ms on Roku and 342 and 349 ms in Hosanna
+between scrolling callbacks. Early OK selected the destination before
+focus settled. A 1.2 s
+hold starting on item 2 landed on item 6 in Roku and Hosanna and item 5
+in brs-engine. The preview still approximates repeat acceleration.
+Edits from callbacks and internal row ancestry remain partial.
+
+A separate Edge run measured the cost of drawing intermediate frames.
+All 24 keys on each build produced visible changes. The slowest response
+was on Left. Both builds had a maximum frame interval of 16.8 ms.
+
+| Hosanna build | Median to first change | p95 | Slowest | Median changed frames per key | Mean browser task time per frame |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `397f1967b0` | 19.8 ms | 24.1 ms | 24.1 ms | 2 | 0.32 ms |
+| `0d50ebdb05` | 29.1 ms | 46.4 ms | 47.3 ms | 17 | 0.45 ms |
+
+These timings describe one local run on the unchanged ZIP. Task time
+includes idle frames during the test.
 
 ### Outside this replay
 
@@ -1179,7 +1232,7 @@ memory, media playback and services on Roku. No row promises complete API covera
 | Vector2DFieldInterpolator | Tested | Position in AnimationV2DExample and eased offsets in MaskGroup. |
 | Video | Missing | Browser bridge class exists. ZIP binding needed. |
 | VoiceTextEditBox | Missing | Browser bridge class exists. ZIP binding needed. |
-| ZoomRowList | Partial | Row zoom, [packaged posters](#packaged-posters), custom items, decorations, empty rows, clipping and remembered columns. Horizontal movement jumps. Easing, long holds and edits in observer callbacks remain open. |
+| ZoomRowList | Partial | Row zoom, [packaged posters](#packaged-posters), custom items, decorations, empty rows, clipping and remembered columns. [Horizontal slides and holds](#zoomrowlist-horizontal-motion) include early OK, reversals and the wrap seam. Repeat acceleration and edits in observer callbacks remain partial. |
 
 ## How to check a change
 

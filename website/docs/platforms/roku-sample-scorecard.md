@@ -63,6 +63,12 @@ still exceeded the 2% limit in at least one region.
   in #177 restored [all 90 visible posters](https://github.com/user-attachments/assets/17709a1c-1e5c-4792-a9f0-6e959cdefcf7).
   In the main artwork region alone, the worst difference fell from 100% to
   1.43% in Hosanna. It reached 4.79% in brs-engine.
+  In [a later replay](/roku-comparisons?sample=zoomRowListDefaultLayoutTest&view=video)
+  at `0d50ebdb05`, Hosanna [slides the posters](./scenegraph-coverage.md#zoomrowlist-horizontal-motion)
+  and updates the counter at landing. All seven settled positions matched
+  Roku. The strict image check stayed at 50 of 90 regions for Hosanna
+  and 0 of 90 for brs-engine. This targeted run leaves the original
+  64-sample totals unchanged.
 - **MaskGroup.** The sixth sample [renders after #175](https://github.com/user-attachments/assets/57067444-63c2-447a-9477-fd040b231df8).
   Blank phases fell at different times, leaving its still comparison
   unmeasured. Aligning the [five sweeps](https://github.com/user-attachments/assets/c4146096-42b3-4c4a-a9ba-c627b5b8896b)
