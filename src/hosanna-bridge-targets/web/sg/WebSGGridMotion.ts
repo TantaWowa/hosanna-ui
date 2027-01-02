@@ -102,7 +102,7 @@ export class GridHold {
   }
 }
 
-function progress(time: number, duration: number, pace: Pace) {
+export function gridProgress(time: number, duration: number, pace: Pace) {
   if (!duration || time >= duration) return 1;
   const t = Math.max(0, time / duration);
   if (pace === 'repeat') return t;
@@ -153,8 +153,8 @@ export class WebSGGridMotion {
     if (time <= this.start) return this.previous?.sample(time);
     this.previous = undefined;
     const elapsed = time - this.start;
-    const y = progress(elapsed, this.rowMs, this.pace);
-    const x = this.horizontal ? progress(elapsed, this.columnMs, this.pace) : y;
+    const y = gridProgress(elapsed, this.rowMs, this.pace);
+    const x = this.horizontal ? gridProgress(elapsed, this.columnMs, this.pace) : y;
     const { from, to } = this;
     this.landed = x === 1 && y === 1;
     return {

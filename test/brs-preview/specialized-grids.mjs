@@ -229,6 +229,7 @@ export async function checkSpecializedGrids(sceneCheck) {
       await page.clock.runFor(420);
       assert.equal(await blue(300), true);
       await page.keyboard.press('ArrowRight');
+      await page.clock.runFor(360);
       await page.keyboard.press('Enter');
       await page.keyboard.press('Space');
       assert.deepEqual(events(), [
@@ -262,6 +263,92 @@ export async function checkSpecializedGrids(sceneCheck) {
             <field id="height" type="float" alias="box.height"/>
           </interface>
           <children><Rectangle id="box" color="0x1033ffff"/></children>
+        </component>`),
+      },
+    }
+  );
+
+  await sceneCheck(
+    'zoom-row-slide',
+    `<ZoomRowList id="rows" translation="[50,100]" itemComponentName="Cell" rowWidth="600"
+      rowItemHeight="[100]" rowItemZoomHeight="[100]" rowItemAspectRatio="[1.6]" spacingAfterRowItem="[20]"
+      rowHeight="[150]" rowZoomHeight="[150]" itemClippingRect="[0,0,600,320]" />`,
+    `sub init()
+      m.rows = m.top.findNode("rows")
+      colors = ["0x9077ffff","0x208056ff","0xf03542ff","0x0044e0ff","0xffcc44ff","0x22ccccff"]
+      data = createObject("roSGNode","ContentNode")
+      for each n in [6,2]
+        row = data.createChild("ContentNode")
+        for i = 0 to n - 1
+          row.createChild("ContentNode").description = colors[i]
+        end for
+      end for
+      m.rows.content = data
+      m.rows.setFocus(true)
+      for each field in ["scrollingStatus","rowItemFocused","rowItemSelected","rowSelected"]
+        m.rows.observeField(field,"changed")
+      end for
+    end sub
+    sub changed(event)
+      print "zoom " + lcase(event.getField()) + "=" + formatJson(event.getData())
+    end sub`,
+    async (page, logs) => {
+      const events = () => logs.filter(line => line.startsWith('zoom '));
+      const stripe = async () => {
+        const png = await page.screenshot({ clip: { x: 0, y: 200, width: 700, height: 1 } });
+        const pixels = await sharp(png).removeAlpha().raw().toBuffer();
+        return x => pixels.readUIntBE(3 * x, 3);
+      };
+      await page.getByText('1 of 6', { exact: true }).waitFor();
+      assert.equal((await stripe())(90), 0x9077ff);
+      await page.keyboard.press('ArrowRight');
+      // On Ultra OS 16.0.4 the first step eases out over about 334 ms.
+      // Inspect painted edges, including the next cell entering the clip.
+      for (const expected of [129, 75, 54, 50]) {
+        await page.clock.runFor(80);
+        const color = await stripe();
+        const green = Array.from({ length: 200 }, (_, i) => i + 50).find(x => color(x) === 0x208056);
+        assert.ok(Math.abs(green - expected) <= 2, 'green item starts at ' + green + ', expected ' + expected);
+        assert.equal(color(44), 0xeeeeee);
+        assert.equal(color(215), 0xeeeeee);
+        assert.equal(color(green + 190), 0xf03542);
+        assert.equal(color(green + 370), 0x0044e0);
+        if (expected <= 75) assert.equal(color(635), 0xffcc44);
+        assert.equal(await page.getByText('1 of 6', { exact: true }).count(), 1);
+        if (expected === 75) {
+          assert.deepEqual(events(), ['zoom scrollingstatus=true']);
+          await page.keyboard.press('Enter');
+        }
+      }
+      assert.deepEqual(events(), ['zoom scrollingstatus=true', 'zoom rowitemselected=[0,1]', 'zoom rowselected=0']);
+      await page.clock.runFor(32);
+      assert.deepEqual(events().slice(-2), ['zoom scrollingstatus=false', 'zoom rowitemfocused=[0,1]']);
+      await page.getByText('2 of 6', { exact: true }).waitFor();
+      await page.keyboard.press('ArrowLeft');
+      await page.clock.runFor(352);
+      await page.keyboard.press('ArrowLeft');
+      await page.clock.runFor(80);
+      const seam = await stripe();
+      assert.equal(seam(85), 0x22cccc);
+      assert.equal(seam(170), 0x9077ff);
+      await page.clock.runFor(272);
+      assert.equal(events().at(-1), 'zoom rowitemfocused=[0,5]');
+    },
+    {
+      controlClock: true,
+      files: {
+        'components/Cell.xml': strToU8(`<component name="Cell" extends="Group">
+          <interface>
+            <field id="itemContent" type="node" onChange="paint"/>
+            <field id="width" type="float" alias="box.width"/>
+            <field id="height" type="float" alias="box.height"/>
+          </interface>
+          <script type="text/brightscript"><![CDATA[
+            sub paint()
+              m.top.findNode("box").color = m.top.itemContent.description
+            end sub
+          ]]></script>
+          <children><Rectangle id="box"/></children>
         </component>`),
       },
     }

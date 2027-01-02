@@ -119,20 +119,6 @@
   background: linear-gradient(#7124d9 6px, #fff5 6px);
 }
 
-.hs-zoom-ring {
-  position: absolute;
-  box-sizing: border-box;
-  border: solid #eee;
-  border-radius: 7px;
-  pointer-events: none;
-}
-
-.hs-zoom-divider {
-  position: absolute;
-  height: 1px;
-  background: #ffffff88;
-}
-
 .hs-choice-button {
   box-sizing: border-box;
   color: white;
