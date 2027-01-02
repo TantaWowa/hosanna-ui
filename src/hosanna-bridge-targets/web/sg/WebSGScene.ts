@@ -13,6 +13,7 @@ import { WebSGStandardModal } from './WebSGStandardModal';
 import { WebSGDialog } from './WebSGDialog';
 import { closeAudio } from './audioResources';
 import { WebSGTimer } from './WebSGTimer';
+import { WebSGVideoSurface } from './WebSGVideoSurface';
 import { sceneKeys } from './sceneKeys';
 import { runWithGlobalAA } from './sg-global-functions-web';
 import { sgField } from '@hs-src/hosanna-bridge-lib/decorators';
@@ -217,6 +218,7 @@ export class WebSGScene extends WebSGSceneSurface implements ISGNScene {
   override unmount(): void {
     closeAudio(this);
     WebSGTimer.close(this);
+    WebSGVideoSurface.close(this);
     if (sceneDialog(this._dialog)) this.dialog = undefined;
     this._isUnmounted = true;
     this._developmentPreviewLoadGeneration += 1;

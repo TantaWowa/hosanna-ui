@@ -20,6 +20,7 @@ npm --prefix rigs run setup
 npm --prefix rigs run assets:precompile
 node test/brs-preview/conformance/ownership.mjs
 node test/brs-preview/conformance/visual-fields.mjs
+node test/brs-preview/conformance/video-transport.mjs
 node test/brs-preview/conformance/timers.mjs
 node test/brs-preview/conformance/vertical-layout.mjs
 node test/brs-preview/conformance/dialogs.mjs
@@ -346,6 +347,34 @@ This includes synchronous dispatch and layout, excluding paint and
 animation completion. In the compiled custom download panel, 60 Down
 and Up pairs preserved the paragraph and added no DOM children. It sent
 122 focus events, including the two initial events.
+
+## Local Video, TrickPlayBar and ProgressBar
+
+Both browser paths use `web/sg/WebSGVideoSurface.ts` for single local
+files and `web/sg/WebSGTransportBars.ts` for controls. The JS subclass
+`WebSGVideo.ts` retains app-bound playback, playlists, streams and casting.
+It builds the private transport children on first inspection or file play.
+`web/preview/transport.js` maps package bytes, field types, native child
+handles and observers. A ZIP cannot request remote playback. Replacing
+content or closing a host detaches listeners, revokes owned media URLs
+and invalidates pending callbacks.
+
+We reviewed `src/extensions/scenegraph/factory/NodeFactory.ts` and the
+[upstream nodes at 1871042](https://github.com/lvcabral/brs-engine/tree/187104278b5f98eff0e6e0b363f65935812a1158/src/extensions/scenegraph/nodes).
+The MIT notice accompanies the adapted code.
+
+| Node | Reuse and observations |
+| --- | --- |
+| Video | We checked `Video.ts` for control ownership. The shared player uses browser media events and the Ultra's observed error and retry order. No engine runtime, remote player, boxed values or thumbnail decoder enter the channel. |
+| TrickPlayBar | We adapted `TrickPlayBar.ts` child order, hash-mark reuse, formatting and ticker geometry. The OS 16 trace and a local 4850X on 16.0.4 distinguish the hidden and visible labels. |
+| ProgressBar | `ProgressBar.ts` supplied field defaults. The Ultra exposed four real Poster children and two different progress owners inside Video, so the shared node also lays out and paints the track and fill. |
+
+[video-transport.mjs](video-transport.mjs) uses FFmpeg with libx264 to
+generate a silent temporary control. [The unit tests](../../../src/hosanna-bridge-targets/web/sg/WebSGVideoSurface.test.ts)
+also cover app playlists, callbacks, shutdown and retained child identity.
+See the [capture recipe and limitations](../../../website/docs/platforms/contribute-scenegraph.md#check-local-video)
+before changing the controls. This supersedes the historical registration
+table below for these three types.
 
 ## AnimatedImage, Effect, FloatArrayFieldInterpolator and RSGPalette
 
