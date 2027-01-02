@@ -23,6 +23,7 @@ const declarations = {
   boolean: 'Boolean',
   string: 'String',
 };
+export const textResult = ['String', 'roString'];
 export const fieldType = Symbol('SG field type');
 export const callType = Symbol('SG callFunc');
 export const eventType = Symbol('SG event data type');
@@ -34,6 +35,8 @@ export function typeName(tag, version) {
 
 export function primitiveType(value) {
   switch (typeof value) {
+    case 'bigint':
+      return 'LongInteger';
     case 'number':
       return Number.isInteger(value) ? 'Integer' : 'Float';
     case 'string':
@@ -71,22 +74,30 @@ export function callResult([value, tag]) {
 
 export function boxType(value, tag) {
   const name = typeName(tag) ?? primitiveType(value);
-  return typeName(slot[name]) ?? (name === 'Invalid' ? 'roInvalid' : name);
+  // Explicit boxing is distinct from storage in a container. In particular,
+  // box(1) implements roInt, while the member of [1] reports roInteger.
+  if (name === 'Integer' || name === 'roInteger') return 'roInt';
+  if (typeName(tag, 3) === 'Double') return tag;
+  return typeName(slot[name]) ?? name;
 }
 
 export function declaredType(declared, value, tag) {
-  if (declared === 'object') return tag === 'Double' ? tag : boxType(value, tag);
-  if (declared === 'string' && tag === 'roString') return ['String', 'roString'];
+  if (declared === 'object') return boxType(value, tag);
+  if (declared === 'string' && typeName(tag, 3) === 'roString') return textResult;
   return declarations[declared] ?? tag;
 }
 
-export function numericType(left, right, divide) {
-  if (left === 'Float' && right === 'Float') return left;
+export function numericType(left, right, operator) {
   const a = typeName(left, 3);
   const b = typeName(right, 3);
-  if (a === 'Double' || b === 'Double') return 'Double';
-  if (divide || a === 'Float' || b === 'Float' || a === 'roFloat' || b === 'roFloat') return 'Float';
-  if (a === 'LongInteger' || b === 'LongInteger') return 'LongInteger';
+  const wide = a === 'LongInteger' || b === 'LongInteger';
+  const double = a === 'Double' || b === 'Double';
+  const float = a === 'Float' || b === 'Float' || a === 'roFloat' || b === 'roFloat';
+  if (['\\', 'and', 'or', 'not'].includes(operator)) return wide && !float && !double ? 'LongInteger' : undefined;
+  if (double || (wide && operator === '^')) return 'Double';
+  if (float) return 'Float';
+  if (wide) return 'LongInteger';
+  if (operator === '/') return 'Float';
 }
 
 // Only containers with exceptional slots need storage. Arrays use a parallel
@@ -107,8 +118,11 @@ export function setType(owner, key, tag) {
 export function memberType(owner, key, value) {
   const tags = members.get(owner);
   if (tags && Object.hasOwn(tags, key)) return tags[key];
-  if (Array.isArray(owner)) return slot[primitiveType(value)];
-  return owner[fieldType]?.(key, value);
+  if (Array.isArray(owner)) return Object.hasOwn(owner, key) ? slot[primitiveType(value)] : undefined;
+  if (owner[fieldType]) return owner[fieldType](key, value);
+  // Script m and other BRS associative arrays use null prototypes. Reads
+  // from native objects (e.g. getOSVersion) keep their own value types.
+  if (value !== undefined && Object.getPrototypeOf(owner) === null) return slot[primitiveType(value)];
 }
 
 export function copyTypes(source, target) {
@@ -120,7 +134,15 @@ export function memberTypes(owner) {
   return members.get(owner);
 }
 
+export function associativeType(value, tag) {
+  // A missing or invalid value remains Invalid. Explicit Box(invalid)
+  // carries a real roInvalid, unlike an invalid returned from SG callFunc.
+  if (value === undefined && tag !== 'roInvalid') return;
+  return storedType(tag);
+}
+
 export function storedType(tag) {
+  if (tag === textResult) return 'roString';
   return typeof tag === 'string' ? (slot[tag] ?? tag) : tag;
 }
 

@@ -144,6 +144,11 @@ function asColor(value) {
 export function convertField(kind, value, subtype, tag) {
   if (tag === 'LongInteger' && (kind === 'time' || kind === 'color')) return rejected;
   if (!kind) return value;
+  if (typeof value === 'bigint') {
+    if (kind === 'longinteger') return value;
+    if (kind === 'string') return String(value);
+    value = Number(value);
+  }
   if (value === undefined) {
     if (['uri', 'vector2d', 'rect2d', 'vector2darray', 'rect2darray'].includes(kind)) return rejected;
     if (kind === 'nodearray') return [undefined];
