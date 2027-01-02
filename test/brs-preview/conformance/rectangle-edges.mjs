@@ -34,6 +34,33 @@ const board = group(
   )
 );
 
+// Four origin/extent parity combinations for each axis and contrast.
+// The same one-unit move that changes the exposed edges switches which
+// pair has a real one-display-pixel gap.
+const joins = [];
+for (let row = 0; row < 4; row++) {
+  for (let col = 0; col < 4; col++) {
+    const vertical = row % 2 === 1;
+    const x = 818 + col * 116 + (col >= 2 && !vertical ? 1 : 0);
+    const y = 44 + row * 126 + (col >= 2 && vertical ? 1 : 0);
+    const first = 56 + col % 2;
+    const ink = row < 2 ? '#EBEBEBFF' : '#141414FF';
+    const base = row < 2 ? '#141414FF' : '#EBEBEBFF';
+    const fill = (start, length) => ({
+      type: 'Rectangle',
+      fields: {
+        translation: vertical ? [0, start] : [start, 0],
+        width: vertical ? 104 : length, height: vertical ? length : 104, color: ink,
+      },
+    });
+    board.children.push(group({ translation: [x, y] }, [
+      { type: 'Rectangle', fields: { width: 108, height: 108, color: base } },
+      fill(0, first), fill(first, 48),
+    ]));
+    joins.push({ x, y, first, vertical, sign: row < 2 ? 1 : -1 });
+  }
+}
+
 function xml({ type, fields, children = [] }) {
   const attrs = Object.entries(fields).map(
     ([k, v]) => k + '="' + (Array.isArray(v) ? JSON.stringify(v) : String(v).replace('#', '0x')) + '"'
@@ -77,7 +104,7 @@ const channel = zipSync({
     ]]></script>
     <children>${xml(board)}</children>
   </component>`),
-});
+}, { mtime: new Date(2000, 0, 1) });
 
 async function draw(board) {
   const { addWebGlobals } = await import('/src/hosanna-bridge-targets/web/sg/sg-global-functions-web.ts');
@@ -123,6 +150,22 @@ const edges = [
   [709, 655, 96, 223],
   [984, 655, 94, 31], [985, 655, 224, 29], [1078, 655, 160, 223], [1079, 655, 30, 223],
 ];
+
+// Ultra 4850X, OS 16.0.4. Signed red difference from an interior
+// stripe to the last column or row of the first draw, averaged over 92 px.
+const restJoins = [0, 0, 0, 143, 0, 0, 0, 147, 0, 0, 0, 143, 0, 0, 0, 144];
+const movedJoins = [0, 143, 0, 0, 0, 147.16, 0, 0, 0, 143.03, 0, 0, 0, 144.2, 0, 0];
+
+function contrast(rgb, { x, y, first, vertical, sign }, shift) {
+  const red = (across, along) => {
+    const u = x + shift + (vertical ? along : across);
+    const v = y + shift + (vertical ? across : along);
+    return rgb[(v * view.width + u) * 3];
+  };
+  let delta = 0;
+  for (let i = 6; i < 98; i++) delta += red(first - 7, i) - red(first - 1, i);
+  return sign * delta / 92;
+}
 
 // A child with an Effect must not paint the parent's solid fill. Switch
 // owners in a real browser so the pseudo-element and cascade are exercised.
@@ -176,6 +219,11 @@ async function check(browser, server, js) {
         const expected = key === 'ArrowUp' ? 32 : moved ? shift : rest;
         assert.ok(Math.abs(red - expected) <= 6, `${key} at ${x},${y}: ${red} vs ${expected}`);
       }
+      for (const [index, join] of joins.entries()) {
+        const actual = contrast(rgb, join, moved ? 1 : 0);
+        const expected = key === 'ArrowUp' ? 0 : (moved ? movedJoins : restJoins)[index];
+        assert.ok(Math.abs(actual - expected) <= 10, `${key} join ${index}: ${actual} vs ${expected}`);
+      }
       // An origin of -1 and an even size leave a third of the final
       // design pixel covered. Check both axes against a separate Ultra strip.
       if (!moved) {
@@ -198,5 +246,5 @@ await withBridgePair(channel, async ({ browser, jsServer, channelServer }) => {
   const js = await check(browser, jsServer, true);
   const brs = await check(browser, channelServer, false);
   assert.ok(js.every((image, index) => image.equals(brs[index])));
-  console.log('Matched 25 edge samples and logical bounds in JS and BRS at five checkpoints in Edge', browser.version());
+  console.log('Matched 25 edge samples, 16 joins and logical bounds in JS and BRS at five checkpoints in Edge', browser.version());
 });

@@ -1,12 +1,50 @@
 import type { I2DRectangle } from '@hs-src/hosanna-bridge-core/brs-api';
 import { sgField } from '@hs-src/hosanna-bridge-lib/decorators';
-import { ISGNEffect, ISGNRectangle } from '../../common/sg-api';
+import { ISGNEffect, ISGNNode, ISGNRectangle } from '../../common/sg-api';
 import { hdPaintBox, isHdSurface, updateOpacity, WebSGGroup, xywh } from './WebSGGroup';
 import { WebSGEffect } from './WebSGEffect';
 import { effectColor, effectGradient, effectRadii } from './posterEffectStyles';
 import { toAncestor } from './WebSGBounds';
+import { paintNeighbors } from './VirtualSGNode';
 
 let fillStyles: HTMLStyleElement | undefined;
+const LEFT = 1, RIGHT = 2, TOP = 4, BOTTOM = 8;
+
+// Application fields can be named "before" or "after".
+const grid = Symbol('rectangleGrid');
+const paintEdges = Symbol('paintEdges');
+
+interface Fill {
+  before?: WebSGRectangle;
+  after?: WebSGRectangle;
+  box?: ReturnType<typeof hdPaintBox>;
+  opaqueColor?: string;
+  sharedSides: number;
+}
+
+function snapOffset(pixel: number): number {
+  // Subtract in display pixels to avoid a tiny positive offset at a
+  // whole-pixel boundary triggering an extra pixel of trailing padding.
+  return (Math.round(pixel / 1.5) * 1.5 - pixel) / 1.5;
+}
+
+// CSS antialiases the two clip paths independently. Even complementary
+// coverage leaks the background. Only a full, equal-color edge on the
+// display grid is safe to share. A one-display-pixel gap must survive.
+function sharedSide(fill: Fill, other?: Fill): number {
+  const a = fill.box;
+  const b = other?.box;
+  if (!a?.unscaled || !b?.unscaled || !fill.opaqueColor || fill.opaqueColor !== other.opaqueColor) return 0;
+  if (a.displayY === b.displayY && a.displayBottom === b.displayBottom) {
+    if (a.displayRight === b.displayX) return RIGHT;
+    if (b.displayRight === a.displayX) return LEFT;
+  }
+  if (a.displayX === b.displayX && a.displayRight === b.displayRight) {
+    if (a.displayBottom === b.displayY) return BOTTOM;
+    if (b.displayBottom === a.displayY) return TOP;
+  }
+  return 0;
+}
 
 export class WebSGRectangle extends WebSGGroup implements ISGNRectangle {
   @sgField effect: ISGNEffect | undefined = undefined;
@@ -15,6 +53,7 @@ export class WebSGRectangle extends WebSGGroup implements ISGNRectangle {
   private effectContent: HTMLDivElement | undefined;
   private effectBorder: HTMLDivElement | undefined;
   private aligned = false;
+  private readonly [grid]: Fill = { sharedSides: 0 };
   private childrenDiv: HTMLDivElement | undefined;
 
   override unmount(): void {
@@ -25,7 +64,7 @@ export class WebSGRectangle extends WebSGGroup implements ISGNRectangle {
     this.effectBorder?.remove();
     this.effectContent = undefined;
     this.effectBorder = undefined;
-    this.aligned = false;
+    this.clearFill();
     super.unmount();
     this.childrenDiv = undefined;
   }
@@ -121,6 +160,10 @@ export class WebSGRectangle extends WebSGGroup implements ISGNRectangle {
   private clearFill(): void {
     if (!this.aligned) return;
     this.aligned = false;
+    this[grid].box = undefined;
+    this[grid].sharedSides = 0;
+    this[grid].before?.[paintEdges]();
+    this[grid].after?.[paintEdges]();
     this.div?.removeAttribute('data-sg-solid');
     this._style.removeProperty('--sg-fill');
     this._style.removeProperty('--sg-rect');
@@ -147,11 +190,36 @@ export class WebSGRectangle extends WebSGGroup implements ISGNRectangle {
       this._style.backgroundColor = 'transparent';
       this.aligned = true;
     }
-    this.alignFill();
+  }
+
+  override [paintNeighbors](before?: ISGNNode, after?: ISGNNode): void {
+    this[grid].before = before instanceof WebSGRectangle ? before : undefined;
+    this[grid].after = after instanceof WebSGRectangle ? after : undefined;
+    this[paintEdges]();
   }
 
   private alignFill(): void {
-    const box = hdPaintBox(this, 0, 0, Math.max(0, this.width), Math.max(0, this.height));
+    this[grid].box = hdPaintBox(this, 0, 0, Math.max(0, this.width), Math.max(0, this.height));
+    this[paintEdges](true);
+    this[grid].before?.[paintEdges]();
+    this[grid].after?.[paintEdges]();
+  }
+
+  private [paintEdges](force = false): void {
+    const fill = this[grid];
+    const raw = fill.box;
+    if (!raw) return;
+    const sides = sharedSide(fill, fill.before?.[grid]) | sharedSide(fill, fill.after?.[grid]);
+    if (!force && sides === fill.sharedSides) return;
+    fill.sharedSides = sides;
+    let box: I2DRectangle = raw;
+    if (sides) {
+      const l = sides & LEFT ? snapOffset(raw.displayX) : 0;
+      const t = sides & TOP ? snapOffset(raw.displayY) : 0;
+      const r = sides & RIGHT ? snapOffset(raw.displayRight) : 0;
+      const b = sides & BOTTOM ? snapOffset(raw.displayBottom) : 0;
+      box = { x: raw.x + l, y: raw.y + t, width: raw.width + r - l, height: raw.height + b - t };
+    }
     // Truncation toward zero can extend a negative origin's trailing edge.
     // Padding every side unconditionally makes a full-screen fill scrollable.
     const right = box.x > 0 && box.x + box.width > this.width ? '-1px' : '0';
@@ -182,8 +250,13 @@ export class WebSGRectangle extends WebSGGroup implements ISGNRectangle {
       // blend its descendants into the fill before applying node opacity.
       const fill = separate && value !== 1
         ? `color-mix(in srgb, ${color} ${value * 100}%, transparent)` : color;
-      if (this.aligned) this._style.setProperty('--sg-fill', fill);
-      else this._style.backgroundColor = fill;
+      if (this.aligned) {
+        this._style.setProperty('--sg-fill', fill);
+        this[grid].opaqueColor = !separate && value === 1 && this.visible && this.width >= 1 && this.height >= 1 &&
+          this.clippingRect.every(v => v === 0) && /^#[0-9a-f]{6}(ff)?$/i.test(color)
+          ? color.slice(0, 7).toLowerCase() : undefined;
+        this.alignFill();
+      } else this._style.backgroundColor = fill;
     }
     return separate ? value : 1;
   }
