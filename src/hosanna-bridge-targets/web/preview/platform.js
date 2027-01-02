@@ -13,6 +13,7 @@ import {
 } from './draw.js';
 import { packageAssets } from './packageAssets.js';
 import { sceneGraph } from './scene.js';
+import { waitForSplash } from './splash.js';
 import { bitmapSet, controlEventCodes } from './sprites.js';
 import { aa, runtime, ro } from './values.js';
 const noop = () => {},
@@ -52,8 +53,8 @@ function dateTime(source) {
   });
 }
 
-export async function platform(canvas, components, libraries, debug) {
-  const zip = unzipSync(new Uint8Array(await (await fetch('/assets.zip')).arrayBuffer()));
+export async function platform(canvas, { components, libraries, debug, timing }, signal) {
+  const zip = unzipSync(new Uint8Array(await (await fetch('/assets.zip', { signal })).arrayBuffer()));
   const { paths, resolve, bytes, filesystem } = packageAssets(zip);
   function text(uri) {
     const data = bytes(uri);
@@ -83,10 +84,13 @@ export async function platform(canvas, components, libraries, debug) {
       }
     })
   );
+  const manifest = text('manifest');
+  const bitmap = uri => ready.get(resolve(uri));
+  if (timing === 'native') await waitForSplash(canvas, manifest, bitmap, signal);
   // GetUIResolution reports the display even for an HD Scene. The Ultra
   // treats whitespace before '=' as part of the manifest key.
   const display = { width: 1920, height: 1080, name: 'FHD' };
-  const resolutions = /^ui_resolutions=([^\r\n]*)/im.exec(text('manifest'))?.[1];
+  const resolutions = /^ui_resolutions=([^\r\n]*)/im.exec(manifest)?.[1];
   const resolution = resolutions
     ?.toLowerCase()
     .split(/[\s,]+/)
@@ -138,7 +142,7 @@ export async function platform(canvas, components, libraries, debug) {
             graph = undefined;
           },
           bytes,
-          bitmap: uri => ready.get(resolve(uri)),
+          bitmap,
           font: uri => fonts.get('/' + resolve(uri)),
         });
         return t.toLowerCase() === 'rosgscreen' ? graph.screen() : graph.node(a);

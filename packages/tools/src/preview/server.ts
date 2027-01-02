@@ -77,11 +77,14 @@ export function previewAssets(files: Unzipped, resources?: string) {
   return { pack, libraries };
 }
 
+type PreviewTiming = 'fast' | 'native';
+
 export async function previewFiles(
   request = '.',
   resources?: string,
   debug = false,
-  launch: Record<string, string> = {}
+  launch: Record<string, string> = {},
+  timing: PreviewTiming = 'fast'
 ) {
   const query = new URLSearchParams(launch).toString();
   // Keep spaces unambiguous in both the ECP launch and browser URL.
@@ -133,7 +136,8 @@ export async function previewFiles(
   // Only adapt the launch binding. Calls to Main from RunUserInterface still resolve to the declared Main.
   const bind = hasUI ? `R=>({main:(${program.code})(R).runuserinterface})` : program.code;
   const src = js ? undefined : sdkSource();
-  const app = `{debug:${debug},bind:${bind},components:${components.code},libraries:${libraries.code}}`;
+  const launchTiming = js || standalone ? 'fast' : timing;
+  const app = `{debug:${debug},timing:${JSON.stringify(launchTiming)},bind:${bind},components:${components.code},libraries:${libraries.code}}`;
   // esbuild renames even nested parameters that shadow a bundled helper.
   // Transform the debug channel separately and put it first in the same
   // module. Its map starts at line one and ignores the following runtime.
@@ -216,6 +220,7 @@ ${css ? '<link rel="stylesheet" href="/app.css">' : ''}
   return {
     selected,
     channel,
+    timing: launchTiming,
     search,
     workspaceFiles: standalone
       ? [pathToFileURL(input).href]
@@ -229,8 +234,14 @@ ${css ? '<link rel="stylesheet" href="/app.css">' : ''}
   };
 }
 
-export async function servePreview(input: string, port: number, resources?: string, debug = false) {
-  return listenPreview(await previewFiles(input, resources, debug), port);
+export async function servePreview(
+  input: string,
+  port: number,
+  resources?: string,
+  debug = false,
+  timing: PreviewTiming = 'fast'
+) {
+  return listenPreview(await previewFiles(input, resources, debug, {}, timing), port);
 }
 
 export async function listenPreview(preview: Awaited<ReturnType<typeof previewFiles>>, port: number) {
@@ -263,7 +274,10 @@ export async function listenPreview(preview: Awaited<ReturnType<typeof previewFi
   const address = server.address();
   if (typeof address === 'object') {
     console.log(`Input: ${preview.selected.kind} ${JSON.stringify(preview.selected.path)}`);
-    if (preview.channel) console.log('Channel ZIP SHA-256: ' + preview.channel.sha256);
+    if (preview.channel) {
+      console.log('Channel ZIP SHA-256: ' + preview.channel.sha256);
+      console.log('Launch timing: ' + preview.timing);
+    }
     console.log(
       `Hosanna preview http://127.0.0.1:${address.port}/ (${preview.scripts} BRS files, ${preview.functions} functions)`
     );

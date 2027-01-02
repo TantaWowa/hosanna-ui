@@ -75,7 +75,7 @@ async function serveHosanna(output, zip) {
   const input = join(output, 'probe.zip');
   writeFileSync(input, zip, { flag: 'wx' });
   try {
-    return await servePreview(input, 0);
+    return await servePreview(input, 0, undefined, false, 'native');
   } finally {
     unlinkSync(input);
   }
