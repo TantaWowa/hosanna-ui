@@ -335,6 +335,11 @@ async function exercise(browser, server, js) {
     assert.equal(await dialog.locator('[data-part=textitem] .hs-std-ink > span').count(), 3);
     const bulletRows = await dialog.locator('[data-part=bullettextitem]').textContent();
     assert.equal(bulletRows, '1.Travel journals2.Field recordings');
+    const ring = dialog.getByRole('progressbar');
+    const rect = await ring.boundingBox();
+    const region = [rect.x, rect.y, rect.width, rect.height].map(Math.round);
+    assert.deepEqual(region.slice(2), [80, 80]);
+    const ringInk = pixels => inkBounds(pixels, view.width, region, (r, g, b) => Math.min(r, g, b) > 185).count;
     const intro = await capture();
     const swatch = inkBounds(intro, view.width, [600, 72, 460, 200], (r, g, b) => r < 90 && g > 180 && b > 195);
     assert.ok(
@@ -351,8 +356,8 @@ async function exercise(browser, server, js) {
       assert.equal(await button.textContent(), label);
     }
     await press('Enter');
-    assert.equal(await dialog.getByRole('progressbar').getAttribute('aria-valuenow'), '73');
-    await capture();
+    assert.equal(await ring.getAttribute('aria-valuenow'), '73');
+    assert.ok(ringInk(await capture()) > ringInk(intro) + 100, 'Progress arc did not grow');
     await press('Enter');
     await open('Display settings', [294, 180, 692, 360]);
     await press('ArrowUp');
@@ -388,7 +393,12 @@ async function exercise(browser, server, js) {
     await press('Escape');
     await open('Refreshing', [294, 248, 692, 222]);
     await press('Escape');
-    assert.equal(await dialog.getByRole('progressbar').count(), 1);
+    assert.equal(await ring.count(), 1);
+    const busy = () => ring.screenshot({ animations: 'allow' });
+    const first = await busy();
+    await page.waitForTimeout(300);
+    const next = await busy();
+    assert.ok(!first.equals(next), 'The busy ring did not move');
     await dialog.waitFor({ state: 'hidden' });
     await open('Browse by letter', [124, 73, 1030, 573]);
     assert.equal(await button.textContent(), 'Done');
