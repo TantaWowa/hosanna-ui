@@ -1232,6 +1232,37 @@ the scene. In the early read case, bound the capture externally and record
 the last marker and active app. Keep incomplete traces out of match counts.
 Compare visible rows and focus independently of the console.
 
+### Check scene backgrounds
+
+After setting up Tools and the browser rig, run
+`node test/brs-preview/conformance/scene-background.mjs`. It creates
+a temporary XML channel and exercises the same fields through the rig's
+JavaScript bridge in separate Edge contexts. It checks 13 states at HD
+and Full HD. Keep the Rectangle above the background and verify both
+the observer's child count and the field readback. See the
+[Ultra results](./scenegraph-coverage.md#scene-backgrounds).
+
+For a hardware refresh, reserve an Ultra on the connected Device Deck
+before any device access and release it in a `finally` block. Use a
+1080p display with separate HD and Full HD manifests. Record the OS,
+package hash and keys for each run. Replay the identical package in
+both browsers. Keep original ZIPs and captures outside Git.
+
+- Start with the default Scene, write only the color, clear the URI,
+  recolor, and replace the two packaged images. Repeat a URI, request
+  a missing image, clear it, then write both images in the same key
+  callback. The last image should win.
+- Compare the Poster before and after every change. Check identity,
+  visibility, parent, bitmap dimensions and load status. Read the URI
+  and signed color even while the poster is covering the fill.
+- For the 2027-01-02 captures, average a 32 × 32 region centered on
+  each of (84, 84), (205, 180), (1180, 140) and (952, 530). Multiply
+  the center coordinates by 1.5 for Full HD. The first region samples
+  the opaque Rectangle. The others cover the left, translucent upper
+  right and opaque lower right of the stretched image. Allow three RGB
+  levels per channel for the JPEG still. Check the full frame and
+  gallery foreground crops separately with their existing thresholds.
+
 ### Check a zooming row or program guide
 
 After bootstrapping the checkout, run `node test/brs-preview/run.mjs`.

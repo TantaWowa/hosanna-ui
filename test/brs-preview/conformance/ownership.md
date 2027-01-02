@@ -22,6 +22,7 @@ node test/brs-preview/conformance/ownership.mjs
 node test/brs-preview/conformance/timers.mjs
 node test/brs-preview/conformance/vertical-layout.mjs
 node test/brs-preview/conformance/dialogs.mjs
+node test/brs-preview/conformance/scene-background.mjs
 node test/brs-preview/conformance/opacity.mjs
 node test/brs-preview/conformance/color-interpolation.mjs
 node test/brs-preview/conformance/rectangle-edges.mjs
@@ -211,6 +212,20 @@ arguments. No node is instantiated when building the registry.
   and rejects stale library handles. InfoPane reports InfoLabel.
   RenderableNode reports Group without inheriting Group. The native parent
   of Effect is Node even though its browser class extends Group.
+
+### Scene backgrounds at `b6853e7`
+
+`web/sg/WebSGSceneSurface.ts` owns the initial Poster, image lifetime,
+layer order, fill and field changes. JavaScript's `WebSGScene` adds
+window and app hosting. It hides the initial Poster on the registered
+app Scene just as `BaseApp.prepareScene` does on Roku. A standalone
+JavaScript Scene keeps the default image. Neither imports the compiler.
+
+The BrightScript host binds Scene and OverhangPanelSetScene to that
+same surface. `web/preview/scene.js` supplies package bytes or decoded
+bitmaps, script node handles, child change events and signed color
+conversion. Only the screen's own Scene mounts on the stage.
+[scene-background.mjs](scene-background.mjs) checks both hosts.
 
 ### Color interpolation at `c0e85c9`
 

@@ -8,6 +8,7 @@ import {
 } from '../lib/web-design-resolution';
 import { ISGNGroup, ISGNScene, ISGNStandardDialog, ISGNRectangle } from '../../common/sg-api';
 import { WebSGGroup } from './WebSGGroup';
+import { WebSGSceneSurface } from './WebSGSceneSurface';
 import { WebSGDialog } from './WebSGDialog';
 import { WebSGTimer } from './WebSGTimer';
 import { sceneKeys } from './sceneKeys';
@@ -20,10 +21,8 @@ interface WebDevelopmentPreviewOwner {
   dispose(): void;
 }
 
-export class WebSGScene extends WebSGGroup implements ISGNScene {
+export class WebSGScene extends WebSGSceneSurface implements ISGNScene {
   backExitsScene = false;
-  backgroundColor = '#ffffff';
-  backgroundURI = '';
   @sgField
   currentDesignResolution = {};
   private _dialog: ISGNStandardDialog | undefined = undefined;
@@ -53,10 +52,6 @@ export class WebSGScene extends WebSGGroup implements ISGNScene {
       this.createDialogGroup();
     }
     return this._dialogHolder!;
-  }
-
-  override get _subType(): string {
-    return 'Scene';
   }
 
   hs_onSystemEvent(event: ISystemEvent): unknown {
@@ -203,7 +198,10 @@ export class WebSGScene extends WebSGGroup implements ISGNScene {
       this.div.style.overflow = 'hidden';
       this.div.style.position = 'fixed';
       this.applyStagePositionFromGlobalAa();
-      this.div.style.backgroundColor = this.backgroundColor;
+      this.mountBackground();
+      // BaseApp.prepareScene hides the first Poster on Roku before mounting
+      // app views. Only the app host registers its Scene in the global AA.
+      if (GetGlobalAA().scene === this) this.hideDefaultPoster();
       document.body.appendChild(this.div);
       this.setupWebSceneScalingIfNeeded();
     }

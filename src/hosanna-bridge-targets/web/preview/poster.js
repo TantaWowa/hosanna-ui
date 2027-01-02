@@ -21,6 +21,9 @@ export function bindPoster(state, bytes, bitmap, cleanup, pixelScale) {
   });
   function setUri(value) {
     if (uri === value) return;
+    // Only retain posters which own URLs or pending work. Scene backgrounds
+    // receive a bitmap directly and may be removed many times in one screen.
+    cleanup.set(view, dispose);
     pending?.();
     uri = value;
     release(view.uri);
@@ -55,17 +58,18 @@ export function bindPoster(state, bytes, bitmap, cleanup, pixelScale) {
       get: () => failed,
       set(value) {
         if (failed === value) return;
+        cleanup.set(view, dispose);
         failed = value;
         release(view.failedBitmapUri);
         view.failedBitmapUri = local(value && bytes(value));
       },
     },
   });
-  cleanup.set(view, () => {
+  function dispose() {
     pending = undefined;
     release(view.uri);
     release(view.failedBitmapUri);
     view.uri = view.failedBitmapUri = '';
     view.unmount();
-  });
+  }
 }

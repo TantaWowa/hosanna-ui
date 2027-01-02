@@ -14,6 +14,7 @@ import { WebSGBusySpinner } from '../sg/WebSGBusySpinner';
 import { WebSGTask } from '../sg/WebSGTask';
 import { WebSGTimer } from '../sg/WebSGTimer';
 import { WebSGGroup } from '../sg/WebSGGroup';
+import { WebSGSceneSurface } from '../sg/WebSGSceneSurface';
 import { WebSGOverhang } from '../sg/WebSGOverhang';
 import { WebSGPanel, WebSGPanelSet } from '../sg/WebSGPanel';
 import { bindPanel } from './panels.js';
@@ -55,7 +56,7 @@ import { libraryRegistry } from './libraries.js';
 // Package-specific renderers and nonvisual bindings. Keep the JS host,
 // services and app wrappers out of the direct-compiled channel.
 const native = nativeNodeRegistry({
-  WebSGScene: WebSGGroup,
+  WebSGScene: WebSGSceneSurface,
   WebSGComponentLibrary: WebSGNode,
   WebSGFont: WebSGPackageFont,
   WebSGLabel: WebSGMeasuredLabel,
@@ -70,7 +71,7 @@ const native = nativeNodeRegistry({
   WebSGPanelSet,
   WebSGPanel: { byKind: WebSGPanel },
   WebSGOverhang,
-  WebSGOverhangPanelSetScene: WebSGGroup,
+  WebSGOverhangPanelSetScene: WebSGSceneSurface,
   WebSGEntry: { byKind: WebSGEntry },
   WebSGTextEditBox: WebSGEntryEditBox,
   WebSGStandardMessageDialog: WebPreviewDialog,
@@ -199,7 +200,7 @@ export function sceneGraph(
   let global, activeScene;
   const nodes = new WeakMap();
   const focus = focusChain();
-  let activeCall, background, modal, pendingListFocus;
+  let activeCall, modal, pendingListFocus;
   const rendering = () => !!activeCall && !activeCall.job;
   const clock = motionClock();
   const lifetime = observerLifetime();
@@ -219,7 +220,7 @@ export function sceneGraph(
   }
   const stage = document.createElement('div');
   stage.style.cssText =
-    'position:absolute;left:50%;top:50%;overflow:hidden;opacity:0;background-color:#30303f;background-size:cover';
+    'position:absolute;left:50%;top:50%;overflow:hidden;opacity:0;background-color:black';
   stage.style.width = resolution.width + 'px';
   stage.style.height = resolution.height + 'px';
   const unframed = () => {
@@ -325,7 +326,7 @@ export function sceneGraph(
     }
     view.mount();
     if (parent && !pending) parent.view.appendChild(view);
-    else if (isScene) stage.appendChild(view.div);
+    else if (isScene && defer) stage.appendChild(view.div);
     function create(key, ...args) {
       const fn = component?.functions[key?.toLowerCase()];
       if (!fn) throw Error('Missing component function ' + key);
@@ -801,19 +802,32 @@ export function sceneGraph(
           get: () => aa({ resolution: resolution.name, width: resolution.width, height: resolution.height }),
         },
         backgroundcolor: {
-          set: v => {
-            stage.style.backgroundColor = String(v).replace(/^0x/i, '#');
+          get: () => convertField('color', view.backgroundColor),
+          set: value => {
+            view.backgroundColor = '#' + (value >>> 0).toString(16).padStart(8, '0');
           },
         },
         backgrounduri: {
-          set: uri => {
-            const data = bytes(uri);
-            if (background) URL.revokeObjectURL(background);
-            background = data ? URL.createObjectURL(new Blob([data])) : undefined;
-            stage.style.backgroundImage = background ? 'url(' + background + ')' : 'none';
+          get: () => view.backgroundURI,
+          set: value => {
+            view.backgroundURI = value;
           },
         },
       });
+      state.fields.declare({ name: 'backgroundcolor', type: 'color' });
+      state.fields.declare({ name: 'backgrounduri', type: 'uri', alwaysNotify: true });
+      view.mountBackground({
+        createPoster: () => nodes.get(node('Poster')).view,
+        insert: poster => top.insertchild(nodes.get(poster).top, 0),
+        remove: poster => state.removeChild(nodes.get(poster).top),
+        image: uri => {
+          const image = bitmap(uri);
+          if (image) return image;
+          const data = bytes(uri);
+          return data && new Blob([data]);
+        },
+      });
+      cleanup.set(view, () => view.unmount());
     }
     for (const field of component?.fields.values() ?? []) state.fields.declare(field);
     state.fields.finish();
@@ -968,7 +982,6 @@ export function sceneGraph(
       modal?.view.hide();
       if (modal?.background) URL.revokeObjectURL(modal.background);
       modal = undefined;
-      if (background) URL.revokeObjectURL(background);
       stage.replaceWith(canvas);
       onClose();
       binding.getmessageport()?.pushMessage({ [ro]: 'roSGScreenEvent', isscreenclosed: () => true });

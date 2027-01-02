@@ -116,6 +116,9 @@ async function breakpoint(page) {
     assert.deepEqual(await page.evaluate(() => {
       const old = window.anchor;
       const scene = old.getscene();
+      // The native background Poster survives disposal of the app anchor.
+      const poster = scene.getchild(0);
+      const anchored = scene.getchild(1).issamenode(old);
       window.scene = scene;
       window.oldHandler = old.findnode('dynamic-node').getparent();
       window.oldLabel = old.findnode('dynamic-node-props-status');
@@ -125,8 +128,16 @@ async function breakpoint(page) {
       const fresh = scene.createchild('DynamicComponentApp');
       fresh.id = old.id;
       fresh.setfocus(true);
-      return [removed, old.getchildcount(), window.oldHandler.hasfocus(), fresh.getchildcount(), scene.getchildcount()];
-    }), [true, 0, false, 1, 1]);
+      return {
+        removed, oldChildren: old.getchildcount(), oldFocus: window.oldHandler.hasfocus(),
+        freshChildren: fresh.getchildcount(), sceneChildren: scene.getchildcount(),
+        background: poster.subtype(), retained: scene.getchild(0).issamenode(poster),
+        anchored, replaced: scene.getchild(1).issamenode(fresh),
+      };
+    }), {
+      removed: true, oldChildren: 0, oldFocus: false, freshChildren: 1, sceneChildren: 2,
+      background: 'Poster', retained: true, anchored: true, replaced: true,
+    });
     await caption(page, 'dynamic-node-props-status', 'props variant: A');
     await page.waitForFunction(() => window.scene.findnode('dynamic-router').getparent().hasfocus());
     await page.keyboard.press('ArrowDown', { delay: 100 });
