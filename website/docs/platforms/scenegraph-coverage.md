@@ -59,9 +59,41 @@ the selected project. Preview rejects symbolic links and executable
 build hooks such as BrighterScript `plugins` and `require`. It leaves
 configured output directories and ZIPs untouched. If your project needs
 a plugin or custom build, use your usual build and preview its staged
-manifest or ZIP. For Hosanna and Roku Solid projects, select their built
-channel or use the [Hosanna web simulator](./web.md) for fast JavaScript
-development.
+manifest or ZIP. For standalone Roku Solid projects, select the built channel.
+
+### Compare JavaScript and generated Hosanna BrightScript
+
+For fast JavaScript development, keep using `npm run dev` in your
+[Hosanna project](./web.md). To run the BrightScript that HSC emitted
+for Roku, build the channel first. In a trusted app starter, run the
+following commands with the `HST` path from [Run a package](#run-a-package).
+
+```bash
+npm run build:roku
+"$HST" preview . --debug
+```
+
+Check that HST prints `Input: generated BrightScript`, the channel
+directory and its ZIP hash. Open the printed address in Edge. Append
+`?case=Preview` to pass that launch value to the app. HST compiles
+the staged BrightScript directly to JavaScript and loads the generated
+XML and packaged assets. It never runs the project's build scripts.
+**Rebuild and restart preview after edits** to pick up new output.
+
+HST reads `cwd` and `outDir` from `platforms/hsconfig-roku.json`.
+The starter writes components to `platforms/roku/src/components`.
+The adjacent `manifest` and `source/` identify the channel root.
+If the project also contains a native build, choose the output
+explicitly with `"$HST" preview platforms/hsconfig-roku.json --debug`.
+Keep the output inside the selected directory and free of symbolic links.
+For a custom layout, pass the staged manifest or ZIP directly.
+
+With valid HSC maps, look for `pkg:/src/app/AppShell.ts` in Edge
+Sources. Set a breakpoint in `getViews` and reload. The debugger uses
+the TypeScript embedded at build time. Without those sources, errors
+and breakpoints use the generated BrightScript. See the
+[starter comparison](./contribute-scenegraph.md#compare-the-unchanged-media-starter)
+for a repeatable focus check.
 
 ### Identify the channel build
 

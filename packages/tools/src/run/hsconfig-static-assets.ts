@@ -102,7 +102,7 @@ export function cleanHsconfigGeneratedOutputs(
   };
 }
 
-function loadStaticConfig(
+export function loadStaticConfig(
   cwd: string,
   hsconfig: string,
   defaultOutDir: string | undefined,

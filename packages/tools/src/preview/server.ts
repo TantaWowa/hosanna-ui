@@ -99,7 +99,10 @@ export async function previewFiles(
     selected.kind === 'BrighterScript' || selected.kind === 'Roku project'
       ? await (await import('./project')).buildProject(input, responses)
       : undefined;
-  const staged = selected.kind === 'staged' ? readStagedChannel(input, responses) : project;
+  const staged =
+    selected.kind === 'staged' || selected.kind === 'generated BrightScript'
+      ? readStagedChannel(input, responses)
+      : project;
   if (js && resources) throw Error('Offline resources require BrightScript input');
   const archive = selected.kind === 'ZIP' ? readFileSync(input) : undefined;
   const files: Unzipped = js
@@ -283,6 +286,8 @@ export async function listenPreview(preview: Awaited<ReturnType<typeof previewFi
   const address = server.address();
   if (typeof address === 'object') {
     console.log(`Input: ${preview.selected.kind} ${JSON.stringify(preview.selected.path)}`);
+    if (preview.selected.kind === 'generated BrightScript')
+      console.log('Using existing HSC output. Rebuild the Roku channel after editing your project.');
     if (preview.channel) {
       console.log('Channel ZIP SHA-256: ' + preview.channel.sha256);
       console.log('Launch timing: ' + preview.timing);

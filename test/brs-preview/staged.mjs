@@ -191,6 +191,59 @@ end namespace`
     });
     assert.deepEqual(output, ['07 East', '07 East']);
   });
+  // A generated project runs its built XML and BRS. Only the local sidecar
+  // knows which TypeScript statement made the unsupported call.
+  const channel = 'Media/platforms/roku/src/';
+  write('Media/platforms/hsconfig-roku.json', '{"cwd":"..","outDir":"platforms/roku/src/components"}');
+  write('Media/package.json', '{"scripts":{"build:roku":"node ../touch.js"}}');
+  write(channel + 'manifest', 'title=Media');
+  write(channel + 'assets/title.txt', 'Ready');
+  write(
+    channel + 'components/App.xml',
+    '<component name="App" extends="Scene"><script uri="pkg:/source/source_0.brs"/>' +
+      '<children><Label id="status"/></children></component>'
+  );
+  write(
+    channel + 'source/main.brs',
+    `sub Main(args)
+  screen = CreateObject("roSGScreen")
+  scene = screen.CreateScene("App")
+  screen.show()
+  print args.id
+end sub`
+  );
+  write(
+    channel + 'source/source_0.brs',
+    `sub init()
+  m.top.findNode("status").text = ReadAsciiFile("pkg:/assets/title.txt")
+  m.top.setFocus(true)
+end sub
+function onKeyEvent(key, press)
+  if press and key = "right"
+    items = []
+    items.Missing()
+  end if
+  return true
+end function`
+  );
+  const original = 'src/app/Screen.ts';
+  const hsc = new SourceMapGenerator({ sourceRoot: '../../../..' });
+  hsc.setSourceContent(original, 'function move(items) {\n  items.Missing();\n}');
+  hsc.addMapping({ source: original, generated: { line: 8, column: 4 }, original: { line: 2, column: 2 } });
+  write(channel + 'source/source_0.brs.map', hsc.toString());
+  await check(['Media'], async (page, _origin, assets, logs) => {
+    assert.deepEqual(Object.keys(assets).sort(), ['assets/title.txt', 'manifest']);
+    await page.getByText('Ready', { exact: true }).waitFor({ timeout: 5000 });
+    assert.deepEqual(logs, ['07 East']);
+    await page.keyboard.press('ArrowRight');
+    const report = page.locator('#brs-error output');
+    await report.waitFor({ timeout: 5000 });
+    const message = await report.textContent();
+    assert.match(message, /roArray\.missing/i);
+    assert.ok(message.includes('at move (pkg:/src/app/Screen.ts:2:3)'));
+    assert.ok(message.includes('items.Missing();'));
+  });
+  assert.equal(existsSync(join(root, 'Media/executed')), false);
   assert.equal(existsSync(join(root, 'executed')), false);
   assert.equal(existsSync(join(root, 'out')), false);
 }
