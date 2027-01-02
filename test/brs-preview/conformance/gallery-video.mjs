@@ -13,30 +13,52 @@ const maxFrames = 720;
 // A burst of 60 Hz swaps followed by idle time can play too slowly in
 // Playwright's 25 fps recording. Sample the latest *presented* frame at
 // each boundary, dropping intervening swaps and holding only through gaps.
-export function sampleSwaps(start, initial) {
-  const slots = [initial];
+export function sampleSwaps(start, initial, viewport) {
+  const slots = [];
   const swapsMs = [];
+  const selectedSwapIndices = [];
+  let frameError;
+  if (!initial || initial.length === 0) frameError = 'Missing initial Edge frame';
   return {
     swapsMs,
-    onFrame({ timestamp, data }) {
-      const ms = timestamp - start;
-      swapsMs.push(ms);
+    selectedSwapIndices,
+    onFrame({ timestamp, data, viewportWidth, viewportHeight }) {
+      const ms = Number.isFinite(timestamp) ? timestamp - start : NaN;
+      const swap = swapsMs.push(ms) - 1;
+      if ((data ?? '').length === 0) frameError = 'Missing Edge frame data';
+      if (viewport && (viewportWidth !== viewport.width || viewportHeight !== viewport.height)) {
+        frameError = 'Unexpected Edge viewport ' + viewportWidth + 'x' + viewportHeight;
+      }
       const index = Math.ceil(ms / periodMs);
-      if (index >= 0 && index < maxFrames) slots[index] = data;
+      if (index >= 0 && index < maxFrames) slots[index] = { data, swap };
     },
     frames(duration) {
       const count = Math.ceil(duration / periodMs);
-      if (
-        !(count > 0 && count <= maxFrames) ||
-        !swapsMs.length ||
-        swapsMs.some((ms, i) => !(ms >= (swapsMs[i - 1] ?? 0) && ms <= duration))
-      )
-        throw Error('Invalid Edge swap clock');
-      let current = initial;
+      // Edge can announce a pending presentation just before stop. Check
+      // the entire trace, including the tail. A full video period of lead
+      // is outside the recorder's clock budget, even for an unused swap.
+      if (!Number.isFinite(start) || !Number.isFinite(duration) || count < 1 || count > maxFrames)
+        throw Error(`Invalid Edge swap clock (duration ${duration} ms)`);
+      for (const [index, ms] of swapsMs.entries()) {
+        const previous = swapsMs[index - 1] ?? 0;
+        if (!Number.isFinite(ms) || ms < previous || ms - duration >= periodMs)
+          throw Error(
+            `Invalid Edge swap clock at index ${index} (${ms} ms, previous ${previous} ms, stop ${duration} ms)`
+          );
+      }
+      if (!swapsMs.length || swapsMs[0] > (count - 1) * periodMs)
+        throw Error(`Invalid Edge swap clock (no usable swap, stop ${duration} ms)`);
+      if (frameError) throw Error(frameError);
+
+      // Sample [0, duration). A swap after the last boundary never
+      // advances that boundary or creates an additional output frame.
+      let current = { data: initial, swap: -1 };
       const frames = [];
+      selectedSwapIndices.length = 0;
       for (let i = 0; i < count; i++) {
         current = slots[i] ?? current;
-        frames.push(current);
+        frames.push(current.data);
+        selectedSwapIndices.push(current.swap);
       }
       return frames;
     },
@@ -47,6 +69,8 @@ export async function encodeVideo(clock, duration, folder, run) {
   const raw = join(folder, 'frames.mjpeg');
   const name = 'screen.webm';
   const frames = clock.frames(duration);
+  const swapsMs = clock.swapsMs.slice();
+  const selectedSwapIndices = clock.selectedSwapIndices.slice();
   // Check the JPEG headers after playback. An encoder can silently pad
   // or resize a smaller intermediate frame to match the first one.
   for (const frame of new Set(frames)) {
@@ -96,5 +120,13 @@ export async function encodeVideo(clock, duration, folder, run) {
   }
   run.video = videoMetadata(folder, name);
   if (run.video.frames !== frames.length || run.video.fps !== fps) throw Error('Unexpected encoded Edge cadence');
-  run.frameClock = { source: 'edge-frame-swap', periodMs, swapsMs: clock.swapsMs, colorRange: 'tv' };
+  run.frameClock = {
+    source: 'edge-frame-swap',
+    periodMs,
+    durationMs: duration,
+    swapsMs,
+    selectedSwapIndices,
+    excludedAtOrAfterStop: swapsMs.filter(ms => ms >= duration).length,
+    colorRange: 'tv',
+  };
 }
