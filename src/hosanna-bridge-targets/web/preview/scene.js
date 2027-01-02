@@ -191,7 +191,7 @@ export function sceneGraph(
   canvas,
   definitions,
   environment,
-  { bytes, bitmap, font, resolution, onClose, libraries, debug }
+  { bytes, bitmap, font, resolution, onClose, libraries, debug, mountSimulator, signal }
 ) {
   const components = aa(definitions);
   const host = { __hs_design_width: resolution.width, __hs_design_height: resolution.height };
@@ -222,11 +222,15 @@ export function sceneGraph(
     'position:absolute;left:50%;top:50%;overflow:hidden;opacity:0;background-color:#30303f;background-size:cover';
   stage.style.width = resolution.width + 'px';
   stage.style.height = resolution.height + 'px';
-  const resize = () => {
+  const unframed = () => {
+    stage.style.left = stage.style.top = '50%';
+    stage.style.transformOrigin = 'center';
     const scale = Math.min(innerWidth / resolution.width, innerHeight / resolution.height);
     stage.style.transform = 'translate(-50%,-50%) scale(' + scale + ')';
   };
   canvas.replaceWith(stage);
+  const controls = mountSimulator?.(stage, unframed);
+  const resize = controls ? () => controls.refresh() : unframed;
   window.addEventListener('resize', resize);
   resize();
 
@@ -890,6 +894,9 @@ export function sceneGraph(
     }
     function dispatch(event, pressed = event.type === 'keydown') {
       const grid = held.get(event.key);
+      // A key pressed on the stage can be released over the toolbar.
+      if (controls && event.target?.closest?.('[data-hosanna-host-control]') &&
+          (pressed || (!grid && !intercepted.has(event.key)))) return;
       if (grid) {
         if (!pressed) {
           held.delete(event.key);
@@ -945,6 +952,8 @@ export function sceneGraph(
     }
     function close() {
       if (lifetime.closed) return;
+      signal?.removeEventListener('abort', close);
+      controls?.dispose();
       lifetime.close();
       activeScene = undefined;
       if (scene) nodes.get(scene).beforeShow = undefined;
@@ -966,6 +975,7 @@ export function sceneGraph(
       onClose();
       binding.getmessageport()?.pushMessage({ [ro]: 'roSGScreenEvent', isscreenclosed: () => true });
     }
+    if (controls) signal.addEventListener('abort', close, { once: true });
     return aa({
       [ro]: 'roSGScreen',
       ...binding,

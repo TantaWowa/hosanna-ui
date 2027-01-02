@@ -1,4 +1,5 @@
 // hs:exclude-from-platform roku
+import { WebDeviceSimulationBridge } from './device-preview/WebDeviceSimulationBridge';
 import { WebDevelopmentPreviewController } from './device-preview/WebDevelopmentPreviewController';
 
 export interface WebDevelopmentPreviewOwner {
@@ -15,5 +16,5 @@ export function createWebDevelopmentPreviewController(
   sceneDiv: HTMLDivElement,
   applyUnframedLayout: () => void,
 ): WebDevelopmentPreviewOwner {
-  return new WebDevelopmentPreviewController(sceneDiv, applyUnframedLayout);
+  return new WebDevelopmentPreviewController(sceneDiv, applyUnframedLayout, undefined, new WebDeviceSimulationBridge());
 }

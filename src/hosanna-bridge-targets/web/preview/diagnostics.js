@@ -18,7 +18,7 @@ export function installDiagnostics() {
     const raw = message + '\n' + frames;
     let text = raw;
     try {
-      const response = await fetch('/diagnostics', {
+      const response = await fetch('./diagnostics', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Preview': panel.dataset.preview },
         body: JSON.stringify({ message, stack: frames.slice(0, 16384) }),

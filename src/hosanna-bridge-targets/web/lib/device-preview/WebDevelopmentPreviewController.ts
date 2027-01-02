@@ -1,15 +1,17 @@
 // hs:exclude-from-platform roku
 import { WebDeviceChromeController } from '../device-chrome/WebDeviceChromeController';
 import {
+  applyWebDevicePresetToParams,
   buildWebDevicePresetSelectionUrl,
   getWebDeviceChromeMode,
 } from '../web-device-presets';
-import { getCurrentWebLaunchParams } from '../web-launch-state';
+import { getCurrentWebLaunchParams, setCurrentWebLaunchSearch } from '../web-launch-state';
 import {
   WebDevicePickerController,
   type WebDevicePickerPresentation,
 } from './WebDevicePickerController';
-import { WebDeviceSimulationBridge } from './WebDeviceSimulationBridge';
+import { simulatorFrame } from './WebExecutionPicker';
+import type { WebDeviceSimulationBridge } from './WebDeviceSimulationBridge';
 
 export interface WebDevelopmentPreviewNavigationAdapter {
   getHref(): string;
@@ -31,9 +33,8 @@ interface WebDevelopmentPreviewGlobals {
  */
 export class WebDevelopmentPreviewController {
   private readonly chromeController: WebDeviceChromeController;
-  private readonly simulationBridge: WebDeviceSimulationBridge;
   private readonly pickerController: WebDevicePickerController;
-  private readonly removeSimulationListener: () => void;
+  private readonly removeSimulationListener?: () => void;
   private readonly deviceSelectionApi: WebDevelopmentPreviewDeviceSelectionApi;
   private readonly previousDeviceSelectionApi?: WebDevelopmentPreviewDeviceSelectionApi;
   private disposed = false;
@@ -42,6 +43,7 @@ export class WebDevelopmentPreviewController {
     sceneDiv: HTMLDivElement,
     applyUnframedLayout: () => void,
     private readonly navigation: WebDevelopmentPreviewNavigationAdapter = defaultNavigationAdapter,
+    private readonly simulationBridge?: WebDeviceSimulationBridge,
   ) {
     const previewGlobals = globalThis as WebDevelopmentPreviewGlobals;
     this.previousDeviceSelectionApi = previewGlobals.__hosannaWebDeviceSelection;
@@ -50,7 +52,6 @@ export class WebDevelopmentPreviewController {
     };
     previewGlobals.__hosannaWebDeviceSelection = this.deviceSelectionApi;
     this.chromeController = new WebDeviceChromeController(sceneDiv, applyUnframedLayout);
-    this.simulationBridge = new WebDeviceSimulationBridge();
     this.pickerController = new WebDevicePickerController(sceneDiv, {
       navigateToDevice: (deviceId) => this.navigateToDevice(deviceId),
       getChromeState: () => ({
@@ -58,13 +59,13 @@ export class WebDevelopmentPreviewController {
         visible: this.chromeController.getRuntimeVisibility(),
       }),
       toggleChromeVisibility: () => {
-        this.chromeController.toggleRuntimeVisibility();
+        simulatorFrame(getCurrentWebLaunchParams(), this.chromeController.toggleRuntimeVisibility());
         this.refresh();
       },
-      capabilitySettings: this.simulationBridge.capabilitySettingsActions,
+      capabilitySettings: this.simulationBridge?.capabilitySettingsActions,
     });
-    this.removeSimulationListener = this.simulationBridge.addSnapshotListener(() => {
-        this.pickerController.refresh();
+    this.removeSimulationListener = this.simulationBridge?.addSnapshotListener(() => {
+      this.pickerController.refresh();
     });
     this.chromeController.setPresentationListener((presentation) => {
       const pickerPresentation: WebDevicePickerPresentation = presentation.layout
@@ -72,7 +73,8 @@ export class WebDevelopmentPreviewController {
         : { visible: presentation.visible };
       this.pickerController.setChromePresentation(pickerPresentation);
     });
-
+    const visible = simulatorFrame(getCurrentWebLaunchParams());
+    if (visible !== undefined) this.chromeController.setRuntimeVisibility(visible);
   }
 
   refresh(): void {
@@ -89,9 +91,9 @@ export class WebDevelopmentPreviewController {
     }
     this.disposed = true;
     this.chromeController.setPresentationListener(undefined);
-    this.removeSimulationListener();
+    this.removeSimulationListener?.();
     this.pickerController.dispose();
-    this.simulationBridge.dispose();
+    this.simulationBridge?.dispose();
     this.chromeController.dispose();
     const previewGlobals = globalThis as WebDevelopmentPreviewGlobals;
     if (previewGlobals.__hosannaWebDeviceSelection === this.deviceSelectionApi) {
@@ -107,8 +109,6 @@ export class WebDevelopmentPreviewController {
     const destination = buildWebDevicePresetSelectionUrl(this.navigation.getHref(), deviceId);
     this.navigation.navigate(destination);
   }
-
-
 }
 
 const defaultNavigationAdapter: WebDevelopmentPreviewNavigationAdapter = {
@@ -119,3 +119,12 @@ const defaultNavigationAdapter: WebDevelopmentPreviewNavigationAdapter = {
     window.location.assign(href);
   },
 };
+
+// Generated channels own their own services and SceneGraph stage. Share the
+// development toolbar and frame, without creating a JavaScript app container.
+export function mountSimulator(stage: HTMLDivElement, unframed: () => void): WebDevelopmentPreviewController {
+  const params = new URLSearchParams(location.search);
+  applyWebDevicePresetToParams(params);
+  setCurrentWebLaunchSearch(params);
+  return new WebDevelopmentPreviewController(stage, unframed);
+}

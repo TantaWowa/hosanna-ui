@@ -6,6 +6,13 @@ import { loadStaticConfig } from '../run/hsconfig-static-assets';
 
 export class PreviewInputError extends Error {}
 
+export interface Script {
+  path: string;
+  source: string;
+  url?: string;
+  original?: string;
+}
+
 export interface PreviewInput {
   kind: 'staged' | 'generated BrightScript' | 'BrighterScript' | 'Roku project' | 'ZIP' | 'BrightScript' | 'JavaScript';
   path: string;

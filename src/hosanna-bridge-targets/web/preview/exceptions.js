@@ -47,7 +47,7 @@ function backtrace(error) {
     }
   }
   for (const line of errorDetails(error).frames.split('\n')) {
-    const match = /\b(http:\/\/127\.0\.0\.1:\d+\/app\.js):(\d+):(\d+)\)?$/.exec(line);
+    const match = /\b(https?:\/\/[^()\s?#]+\/app\.js):(\d+):(\d+)\)?$/.exec(line);
     if (match?.[1] !== import.meta.url) continue;
     const row = index.lines[match[2]];
     // Scene callbacks and Task resumptions start a fresh BrightScript stack.

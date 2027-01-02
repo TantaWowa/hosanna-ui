@@ -50,3 +50,10 @@ it('leaves anonymous functions unnamed without borrowing the outer name', async 
   expect(result).toContain('at pkg:/source/demo.brs:2:9');
   expect(result).not.toContain('Demo');
 });
+
+it('resolves only the active HST simulator snapshot on the current loopback host', async () => {
+  const script = 'http://localhost:5130/__hosanna-preview/current/app.js';
+  const hit = frame.replace(bundle, script);
+  const text = await runtimeDiagnostic('bad', hit + '\n' + hit.replace('current', 'stale'), script, map.toString(), scopes);
+  expect(text.match(/pkg:\/source\/demo\.brs:2:9/g)).toHaveLength(1);
+});
