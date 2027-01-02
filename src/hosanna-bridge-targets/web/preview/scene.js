@@ -28,7 +28,7 @@ import { WebSGMaskGroup } from '../sg/WebSGMaskGroup';
 import { WebSGContentNode } from '../sg/WebSGContentNode';
 import { WebNodeFieldObserverManager } from '../sg/WebNodeFieldObserverManager';
 import { motionTypes, motionClock } from './motion.js';
-import { WebSGZoomRowList } from './zoomRowList';
+import { WebSGZoomRowList } from '../sg/WebSGZoomRowList';
 import { bindZoomRows } from './zoomRows.js';
 import { WebSGTimeGrid, guideDefaults } from './timeGrid';
 import { WebSGButton, WebSGButtonGroup, WebSGChoiceList } from './choices';
@@ -877,12 +877,13 @@ export function sceneGraph(
       const active = focus.current?.delegate ?? focus.current;
       for (let target = focus.requested ? active : nodes.get(scene); target; target = target.parent) {
         let handled = false;
-        if (pressed && target.view instanceof WebSGCollection) {
+        if (pressed && (target.view instanceof WebSGCollection || target.view instanceof WebSGZoomRowList)) {
           // Standalone grids pass OK to the component after selection. A panel
           // already advances on itemSelected, so do not advance its PanelSet twice.
           handled = target.view.handleKey(action, true);
           if (action === 'OK') {
-            if (!(target.view instanceof WebSGChoiceList)) handled = handled && target.panelControl;
+            if (target.view instanceof WebSGCollection && !(target.view instanceof WebSGChoiceList))
+              handled = handled && target.panelControl;
           } else if (handled) held.set(event.key, target.view);
         } else if (pressed) {
           handled = target.view.handleKey?.(action);
