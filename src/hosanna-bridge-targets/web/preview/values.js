@@ -16,13 +16,15 @@ import {
 } from './operators.js';
 import {
   associativeType,
-  boxType,
+  explicitBox,
+  newBox,
   callType,
   declaredType,
   eventType,
   fieldType,
   memberType,
   memberTypes,
+  nodeHandle,
   numberString,
   numericType,
   primitiveType,
@@ -95,6 +97,12 @@ function fromData(x) {
   for (const k in x) set(o, k, fromData(x[k]));
   return o;
 }
+export function clearRecord(o) {
+  const tags = memberTypes(o);
+  if (tags) for (const k in tags) delete tags[k];
+  for (const k in o) delete o[k];
+  names.delete(o);
+}
 function keys(o) {
   const map = names.get(o);
   return Object.keys(o)
@@ -150,12 +158,7 @@ function method(o, key, ...args) {
       }
     case 'clear':
       if (isList(o)) o.length = 0;
-      else {
-        const tags = memberTypes(o);
-        if (tags) for (const k in tags) delete tags[k];
-        for (const k in o) delete o[k];
-        names.delete(o);
-      }
+      else clearRecord(o);
       return;
     case 'append':
       if (isList(o)) {
@@ -288,6 +291,13 @@ export function runtime(createobject, readasciifile, matchfiles) {
     declaredType,
     invoke,
     readMethod,
+    moveCall(fn, receiver, bindings, ...pairs) {
+      return invokePairs(this, fn, receiver, pairs, bindings);
+    },
+    withOwners(pair, bindings) {
+      pair[2] = bindings;
+      return pair;
+    },
     frame: value => (value instanceof Frame ? value : undefined),
     finish(frame, declared, value, tag) {
       if (frame) frame.result = declaredType(declared, value, tag);
@@ -456,34 +466,89 @@ class Frame {
 // Only imported by --debug. A statement needs the same parameter frame as
 // invoke(), but discards the return tag. Leave native calls lazy so they
 // cannot run before the user's breakpoint on the call.
-export function prepareCall(runtime, fn, pairs) {
+export function prepareCall(runtime, fn, pairs, bindings) {
   if (!fn?.brs) return runtime.invoke(fn, undefined, ...pairs);
   const args = pairs.map(pair => pair[0]);
   args.length = fn.length;
-  return fn(...args, new Frame(pairs));
+  const frame = new Frame(pairs);
+  if (bindings) frame.bindings = bindings;
+  return fn(...args, frame);
 }
 
-function* invoke(fn, receiver, ...pairs) {
+function invoke(fn, receiver, ...pairs) {
+  return invokePairs(this, fn, receiver, pairs);
+}
+
+function* invokePairs(runtime, fn, receiver, pairs, bindings) {
   const args = pairs.map(pair => pair[0]);
   if (fn?.brs) {
     const frame = new Frame(pairs);
+    if (bindings) frame.bindings = bindings;
     args.length = fn.length;
     const value = yield* fn.apply(receiver, [...args, frame]);
     return [value, frame.result];
   }
-  const value = yield* this.result(fn.apply(receiver, args));
-  if (fn === this.box) return [value, boxType(value, pairs[0][1])];
-  if (fn === this.formatjson || fn === this.left || fn === this.str) return [value, textResult];
-  if (fn === this.getinterface && value !== undefined) return [value, args[1]];
+  const value = yield* runtime.result(fn.apply(receiver, args));
+  if (fn === runtime.box) return [value, newBox(value, pairs[0][1])];
+  if (fn === runtime.formatjson || fn === runtime.left || fn === runtime.str) return [value, textResult];
+  if (fn === runtime.getinterface && value !== undefined) return [value, args[1]];
   return [value];
 }
 
-function* readMethod([owner, tag], key, ...pairs) {
+// Follow data containers, never the SceneGraph behind a node. Stop at the
+// moved AA on both walks: another variable holding the AA itself is emptied
+// too. Repeated references to one nested object count only once.
+function externalReferences(source, bindings) {
+  if (type(source) !== 'roAssociativeArray') return 0;
+  function collect(pending, root) {
+    const found = new Set([source]);
+    function children(value) {
+      const tags = memberTypes(value);
+      for (const key of Object.keys(value)) {
+        pending.push(value[key]);
+        if (explicitBox(tags?.[key])) found.add(tags[key]);
+      }
+    }
+    if (root) children(root);
+    while (pending.length) {
+      const value = pending.pop();
+      if (!value || typeof value !== 'object' || found.has(value)) continue;
+      if (explicitBox(value)) {
+        found.add(value);
+        continue;
+      }
+      const kind = type(value);
+      if (kind !== 'roSGNode' && kind !== 'roAssociativeArray' && kind !== 'roArray') continue;
+      found.add(value);
+      if (kind !== 'roSGNode') children(value);
+    }
+    found.delete(source);
+    return found;
+  }
+  const nested = collect([], source);
+  if (!nested.size) return 0;
+  const roots = [];
+  while (bindings) {
+    const [frame, read] = bindings;
+    roots.push(...read());
+    bindings = frame?.bindings;
+  }
+  const outside = collect(roots);
+  let count = 0;
+  for (const value of nested) if (outside.has(value)) count++;
+  return count;
+}
+
+function* readMethod([owner, tag, bindings], key, ...pairs) {
   const name = norm(owner, key);
   if (name === 'callfunc' && owner[callType]) return owner[callType](...pairs);
-  if (Object.hasOwn(owner, name) && owner[name]?.brs) return yield* this.invoke(owner[name], owner, ...pairs);
+  if (Object.hasOwn(owner, name) && owner[name]?.brs) return yield* invokePairs(this, owner[name], owner, pairs, bindings);
   if (name === 'tostr' && !pairs.length && typeof owner === 'number') return [numberString(owner, tag), textResult];
   const args = pairs.map(pair => pair[0]);
+  if (name === 'issameobject' && owner[ro] === 'roUtils' && explicitBox(pairs[0]?.[1]))
+    return [pairs[0][1] === pairs[1]?.[1]];
+  if (name === 'moveintofield' && bindings && owner[ro] === 'roSGNode')
+    args[2] = externalReferences(args[1], bindings);
   if (name === 'setfield' && owner[ro] === 'roSGNode') args[2] = pairs[1]?.[1];
   if (name === 'lookupci' && !Object.hasOwn(owner, name)) return this.readField(owner, args[0].toLowerCase(), true);
   if (name === 'addreplace' && !Object.hasOwn(owner, name)) return [this.set(owner, ...args, pairs[1]?.[1])];
@@ -545,6 +610,13 @@ function* readMethod([owner, tag], key, ...pairs) {
     }
   }
   const result = yield* this.result(this.method(owner, name, ...args));
+  if (result && typeof result === 'object' && owner[ro] === 'roSGNode') {
+    if (name === 'getchildren') return [result.map(nodeHandle)];
+    if (name === 'findnode' || name === 'getchild' || name === 'getparent' || name === 'getscene')
+      return [nodeHandle(result)];
+  }
+  if (name === 'deepcopy' && owner[ro] === 'roUtils' && primitiveType(result))
+    return [result, newBox(result, result === undefined ? undefined : pairs[0][1])];
   if (name === 'tostr') return [result, textResult];
   if (name === 'getfield' && owner[fieldType]) return [result, owner[fieldType](norm(owner, args[0]), result)];
   if (name === 'getdata') return [result, owner[eventType]];

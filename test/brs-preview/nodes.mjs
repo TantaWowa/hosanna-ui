@@ -289,6 +289,103 @@ export async function checkNodes(sceneCheck) {
       },
     }
   );
+  // The same container may be held by a caller, a detached function or m.
+  // These counts come from an Ultra 4850X running Roku OS 16.0.4.
+  await sceneCheck(
+    'field-transfers',
+    '<Plain id="plain"/><Mover id="work"/><Label id="status"/>',
+    `sub init()
+      plain = m.top.findNode("plain")
+      w = m.top.findNode("work")
+      if plain.callFunc("checkOwner") <> 20 or w.callFunc("checkOwner") <> 1 then throw "shared owner"
+      if plain.callFunc("checkOwner") <> 20 then throw "wrong function table"
+      if w.callFunc("exercise", 23) <> 2 then throw "boxed callFunc parameter"
+      u = createObject("roUtils")
+      if u.isSameObject(4, 4) or u.isSameObject(invalid, invalid) then throw "primitive identity"
+      boxed = box(4)
+      clone = u.deepCopy(boxed)
+      if type(clone) <> "roInt" or u.isSameObject(clone, boxed) or not u.isSameObject(boxed, boxed) then throw "box identity"
+      if type(u.deepCopy("ok")) <> "roString" or type(u.deepCopy(false)) <> "roBoolean" then throw "box type"
+      if type(u.deepCopy(createObject("roDateTime"))) <> "roInvalid" then throw "unsupported object"
+      label = m.top.findNode("status")
+      w.addField("data", "assocarray", false)
+      w.addField("list", "array", false)
+      w.list = [label, label]
+      a = w.list
+      if u.isSameObject(a[0], a[1]) or not a[0].isSameNode(a[1]) then throw "array handles"
+      b = u.deepCopy([label, label])
+      if not u.isSameObject(b[0], b[1]) or u.isSameObject(b[0], label) then throw "deep copy handles"
+      ref = {first:label, second:label}
+      if not w.setRef("data", ref) then throw "setRef"
+      if not u.isSameObject(w.getRef("DATA"), ref) or w.moveFromField("data") <> invalid then throw "reference lost"
+      aa = w.data
+      if not u.isSameObject(aa.first, aa.second) or u.isSameObject(aa.first, label) then throw "AA handles"
+      w.data = ref
+      if w.canGetRef("data") then throw "ordinary overwrite"
+      w.data.first.text = "transfers checked"
+    end sub`,
+    async page => page.getByText('transfers checked').waitFor(),
+    {
+      files: {
+        'components/Plain.xml': strToU8(`<component name="Plain" extends="Group">
+          <interface><function name="checkOwner"/></interface>
+          <script uri="pkg:/source/Reader.brs"/>
+          <script><![CDATA[
+            function transfer(n, data)
+              return 20
+            end function
+          ]]></script>
+        </component>`),
+        'components/Mover.xml': strToU8(`<component name="Mover" extends="Group">
+          <interface>
+            <function name="exercise"/><function name="checkOwner"/>
+            <field id="bag" type="assocarray"/>
+          </interface>
+          <script uri="pkg:/source/Reader.brs"/><script uri="Transfer.brs"/>
+        </component>`),
+        'source/Reader.brs': strToU8(`function checkOwner()
+          m.trace = ""
+          held = {value: 1}
+          return route(m.top, {value: held})
+        end function
+        function exercise(seed)
+          if type(seed) <> "roInt" then throw "seed type"
+          m.trace = ""
+          held = { value: 3 }
+          payload = { first: held, second: held }
+          if route(m.top, payload) <> 1 or payload.count() <> 0 then throw "two callers"
+          if m.trace <> "nfa" then throw "operand order"
+          detached = transfer
+          if detached(m.top, { value: held }) <> 1 then throw "detached"
+          m.alias = held
+          held = invalid
+          callbacks = { send: transfer, trace: "" }
+          key = "send"
+          if callbacks[key](m.top, { value: m.alias }) <> 1 or callbacks.trace <> "sent" then throw "callback receiver"
+          payload = { value: m.alias }
+          m.alias = invalid
+          if callbacks.send(m.top, payload) <> 0 then throw "dropped"
+          x = box(3)
+          if transfer(m.top, { nested: [x] }) <> 1 then throw "boxed"
+          a = 3
+          if transfer(m.top, { nested: [a] }) <> 0 then throw "scalar"
+          held = { value: seed }
+          return transfer(m.top, { nested: held })
+        end function
+        function route(n, payload)
+          return transfer(n, payload)
+        end function`),
+        'components/Transfer.brs': strToU8(`function transfer(n, payload)
+          if m.top = invalid then m.trace = "sent"
+          return mark("n", n).moveIntoField(mark("f", "bag"), mark("a", payload))
+        end function
+        function mark(key, value)
+          m.trace += key
+          return value
+        end function`),
+      },
+    }
+  );
   await sceneCheck(
     'row-replacement',
     '<RowList id="rows" itemSize="[160,80]" rowItemSize="[[80,50]]" showRowLabel="[true]" numRows="1"/>',

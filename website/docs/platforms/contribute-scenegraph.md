@@ -502,6 +502,32 @@ The reference simulator returned `invalid` for the parent in all three
 XML title callbacks. Check child counts under a Group to avoid counting
 the Ultra's default Scene background Poster.
 
+### Check node identity and references
+
+Use the checkout from [Replay a probe](#replay-a-probe). These two packages
+have device results in their READMEs. Run the focused tests directly.
+
+```bash
+BRS_ENGINE_CHECKOUT="$reference" node --test \
+  --test-name-pattern='node-container-copy|clone-and-setref' "$suite/nodes.node-test.mjs"
+node test/brs-preview/run.mjs
+```
+
+Compare all 108 S1–S12 observations and the 39 C1–C7 observations in
+each of Main and render, in order. The 3810X on OS 15.3 recorded the
+render values in the second run. The 4850X on OS 16.0.4 at 1080p supplied
+the full Main refusal sequence. A caught exception can leave a completion
+message even when half the checks never ran.
+
+Keep storage and reference replacement in the browser’s shared virtual
+fields. The BrightScript binding owns script handles, thread checks and
+live variable ownership. On the Ultra, moving a record empties every
+alias of that record. Each distinct nested object still held elsewhere
+counts once. In a helper call, look at the caller’s locals and receiver
+as well. Test both import orders when two components share the caller but
+supply different helpers. A JavaScript call cannot enumerate unrelated
+lexical variables, so check the count in BrightScript.
+
 ### Check numeric fields
 
 Run the same packages in both previews. The first command checks the

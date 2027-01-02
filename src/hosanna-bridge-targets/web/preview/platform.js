@@ -12,10 +12,11 @@ import {
   WebRoFont,
 } from './draw.js';
 import { packageAssets } from './packageAssets.js';
+import { copyField } from './nodeValues.js';
 import { sceneGraph } from './scene.js';
 import { waitForSplash } from './splash.js';
 import { bitmapSet, controlEventCodes } from './sprites.js';
-import { aa, runtime, ro } from './values.js';
+import { aa, runtime, ro, type } from './values.js';
 const noop = () => {},
   yes = () => true,
   no = () => false;
@@ -195,6 +196,17 @@ export async function platform(canvas, { components, libraries, debug, timing },
         return Object.create(null);
       case 'roarray':
         return [];
+      case 'routils':
+        return obj({
+          [ro]: 'roUtils',
+          issameobject: (left, right) => typeof left === 'object' && left === right,
+          deepcopy(value) {
+            if (typeof value === 'function') return;
+            if (value && typeof value === 'object' && !['roArray', 'roAssociativeArray', 'roSGNode'].includes(type(value)))
+              return;
+            return copyField(value);
+          },
+        });
       case 'rodatetime':
         return dateTime();
       case 'rotimespan': {
