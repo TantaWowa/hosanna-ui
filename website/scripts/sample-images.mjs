@@ -207,3 +207,21 @@ export function verifyResults(snapshot) {
     }
   }
 }
+
+// A change is comparable only under the same plan. External originals and
+// mapped controls may share names but never share a measured package.
+export function verifyHistory(previous, current) {
+  assert.notEqual(previous.head, current.head, 'Distinct benchmark builds required');
+  for (const key of ['revision', 'tolerances', 'calibration', 'perceptual'])
+    assert.deepEqual(previous[key], current[key], 'Comparison rule changed: ' + key);
+  function plan({ id, mode, keys, path, sha, cases }) {
+    return { id, mode, keys, path, sha, resolutions: cases.map(c => c.resolution) };
+  }
+  assert.deepEqual(previous.rows.map(plan), current.rows.map(plan), 'Unmatched original plan');
+  for (const snapshot of [previous, current]) {
+    assert.match(snapshot.head, /^[a-f0-9]{40}$/);
+    assert.match(snapshot.digest, /^[a-f0-9]{64}$/);
+    assert.match(snapshot.strictDigest, /^[a-f0-9]{64}$/);
+    verifyResults(snapshot);
+  }
+}

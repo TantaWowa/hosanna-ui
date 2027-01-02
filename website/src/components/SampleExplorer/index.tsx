@@ -2,16 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import Link from '@docusaurus/Link';
 import { useHistory, useLocation } from '@docusaurus/router';
 import measurements from '../SampleScorecard/measurements.json';
-import observations from '../SampleScorecard/observations.json';
 import gallery from './gallery.json';
-import { controls, methodFrom, originals } from '../SampleScorecard/results';
+import { current, findBenchmark, methodFrom } from '../SampleScorecard/results';
 import { Measurements } from './Measurements';
 import styles from './styles.module.css';
 import { Movie, Stills } from './Media';
 
 const views = { side: 'Side by side', wipe: 'Wipe', overlay: 'Opacity', difference: 'Difference', video: 'Video' };
 const movies = new Set(gallery.filter(entry => entry.video).map(entry => entry.id));
-const rows = originals;
 const scorecard = '/docs/platforms/platforms-roku-sample-scorecard';
 
 export default function Explorer() {
@@ -23,17 +21,18 @@ export default function Explorer() {
   const [failed, setFailed] = useState<string>();
   const player = useRef<HTMLVideoElement>(null);
   const method = methodFrom(params);
+  const head = params.get('head');
+  const build = findBenchmark(head) ?? current;
+  const { samples: rows, controls } = build;
   const matches = rows.filter(
     ({ id }) => (!films || movies.has(id)) && id.toLowerCase().includes(query.toLowerCase().trim())
   );
   const selected = params.get('sample');
   const row = rows.find(r => r.id === selected) ?? rows[0];
-  const observation = observations.samples[row.id as keyof typeof observations.samples];
   const resolution =
     row.cases.find(c => c.resolution === params.get('resolution'))?.resolution ?? row.cases[0].resolution;
   const captures = gallery.filter(entry => entry.id === row.id && entry.resolution === resolution);
-  const head = params.get('head');
-  const entry = head ? captures.find(c => c.head === head) : captures[0];
+  const entry = captures.find(c => c.head === (head || current.head));
   const view = Object.keys(views).find(key => key === params.get('view')) ?? 'side';
   const video = view === 'video';
   const keys = ['Start', ...row.keys];
@@ -44,7 +43,7 @@ export default function Explorer() {
   const requested = Number(params.get('region'));
   const number = regions?.[requested - 1] ? requested : 1;
   const outline = params.has('region') && params.get('outline') !== 'off';
-  const matched = entry?.head === measurements.head && entry.sha === proof.sha;
+  const matched = entry?.head === proof.head && entry.sha === proof.sha;
   const rect = matched && outline ? regions?.[number - 1]?.rect : undefined;
   const asset = video ? entry?.video : entry?.stills;
   const unavailable = asset && asset === failed;
@@ -64,7 +63,7 @@ export default function Explorer() {
 
   function select(id: string) {
     if (!id) return;
-    change({ sample: id, step: 0, resolution: '', head: '', region: '', outline: '' });
+    change({ sample: id, step: 0, resolution: '', head: build.head, region: '', outline: '' });
   }
 
   function go(i: number) {
@@ -94,7 +93,7 @@ export default function Explorer() {
     permalink.set('region', String(number));
     if (!outline) permalink.set('outline', 'off');
   }
-  if (entry) permalink.set('head', entry.head);
+  permalink.set('head', entry?.head ?? head ?? build.head);
   if (view !== 'side' && !video) permalink.set('pair', left + right);
   if (view === 'wipe' || view === 'overlay') permalink.set('amount', String(amount));
   const original = entry?.variant === 'original';
@@ -105,11 +104,11 @@ export default function Explorer() {
       <div className={styles.line}>
         <div>
           <div className={styles.eyebrow}>
-            Roku comparisons · {rows.length} samples · {movies.size} videos
+            Roku comparisons · {rows.length} samples · {movies.size} with video
           </div>
           <h1>{row.id}</h1>
           <div className={styles.links}>
-            <Link to={scorecard + '?metric=' + method + '#' + row.id}>Sample scorecard</Link>
+            <Link to={scorecard + '?metric=' + method + '&head=' + build.head + '#' + row.id}>Sample scorecard</Link>
             <a href={pathname + '?' + permalink}>Link to this view</a>
           </div>
         </div>
@@ -162,7 +161,7 @@ export default function Explorer() {
             <select
               aria-label='Resolution'
               value={resolution}
-              onChange={e => change({ resolution: e.target.value, head: '' })}
+              onChange={e => change({ resolution: e.target.value, head: build.head })}
             >
               {row.cases.map(c => (
                 <option key={c.resolution} value={c.resolution}>
@@ -174,10 +173,19 @@ export default function Explorer() {
           {entry && <strong>{original ? 'Original ZIP' : 'Offline control'}</strong>}
           {resolution === 'hd' ? '1280 × 720' : '1920 × 1080'}
           {captures.length > 1 && (
-            <select aria-label='Hosanna build' value={entry?.head} onChange={e => change({ head: e.target.value })}>
+            <select
+              aria-label='Hosanna build'
+              value={entry?.head ?? ''}
+              onChange={e => change({ head: e.target.value })}
+            >
+              {!entry && (
+                <option disabled value=''>
+                  No matching build
+                </option>
+              )}
               {captures.map(c => (
                 <option key={c.head} value={c.head}>
-                  {c.head.slice(0, 10)}
+                  {findBenchmark(c.head)?.date ?? 'Other replay'} · {c.head.slice(0, 10)}
                 </option>
               ))}
             </select>
@@ -210,7 +218,9 @@ export default function Explorer() {
       {!entry ? (
         <p role='status'>
           No verified recording for this sample, resolution and build.
-          {captures.length > 0 && <button onClick={() => change({ head: '' })}>Show available build</button>}
+          {captures.length > 0 && (
+            <button onClick={() => change({ head: captures[0].head })}>Show available build</button>
+          )}
         </p>
       ) : unavailable ? (
         <p role='alert'>
@@ -254,15 +264,17 @@ export default function Explorer() {
           </div>
         )}
         <div>
-          <h2>Scored original · {measurements.head.slice(0, 10)}</h2>
-          <p>{observation.note}</p>
+          <h2>
+            {proof === row ? 'Scored original' : 'Offline control'} · {build.date} · {build.head.slice(0, 10)}
+          </h2>
+          <p>{row.note}</p>
         </div>
       </aside>
       <details className={styles.details}>
         <summary>Capture details and source</summary>
         <p>
-          Recorded January 1, 2027 UTC on a Roku Ultra 4850X · OS 16.0.4 · 1080p display. Both previews ran in Microsoft
-          Edge. The reference used brs-engine 2.7.4 and brs-scenegraph 0.7.4.
+          {matched ? build.date + ', 2027 UTC · ' : ''}Roku Ultra 4850X · OS 16.0.4 · 1080p display. Both previews ran
+          in Microsoft Edge. The reference used brs-engine 2.7.4 and brs-scenegraph 0.7.4.
         </p>
         {entry && (
           <div>

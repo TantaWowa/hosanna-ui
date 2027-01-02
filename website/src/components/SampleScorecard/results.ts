@@ -1,4 +1,7 @@
 import measurements from './measurements.json';
+import observations from './observations.json';
+import baseline from './baseline.json';
+import history from './baseline-observations.json';
 import gallery from '../SampleExplorer/gallery.json';
 
 export const methods = { strict: 'Strict', calibrated: 'Calibrated', perceptual: 'Perceptual' };
@@ -22,11 +25,37 @@ type Image = Record<Method, string> & {
   launchTiming?: { basis: string; status: string };
 };
 type Row = (typeof measurements.rows)[number];
-export type Sample = Omit<Row, 'cases'> & {
+type Input = Omit<Row, 'cases'> & {
   cases: (Omit<Row['cases'][number], 'images'> & { images: Record<Target, Image> })[];
 };
-export const originals: Sample[] = measurements.rows;
-export const controls: Sample[] = measurements.controls;
+export type Sample = Input & { head: string };
+type Notes = { samples: Record<string, { note: string; checkpoint: number }>; sheets?: string[] };
+
+function benchmark(data: { head: string; rows: Input[]; controls: Input[] }, notes: Notes, date: string) {
+  const { head } = data;
+  return {
+    date,
+    head,
+    samples: data.rows.map((row, index) => ({
+      ...row,
+      ...notes.samples[row.id],
+      index,
+      head,
+      sheet: notes.sheets?.[Math.floor(index / 8)],
+    })),
+    controls: data.controls.map(row => ({ ...row, head })),
+  };
+}
+
+export const current = benchmark(measurements, observations, 'January 2');
+export const previous = benchmark(baseline, history, 'January 1');
+export const benchmarks = [current, previous];
+export type Benchmark = typeof current;
+export type Original = Benchmark['samples'][number];
+
+export function findBenchmark(head: string | null) {
+  return benchmarks.find(build => build.head === head);
+}
 
 export function methodFrom(params: URLSearchParams): Method {
   return keys(methods).find(key => key === params.get('metric')) ?? 'strict';
@@ -38,17 +67,12 @@ export function scores(row: Sample, method: Method) {
 
 export function recording(row: Sample, resolution: string) {
   return gallery.find(
-    entry =>
-      entry.id === row.id &&
-      entry.resolution === resolution &&
-      entry.sha === row.sha &&
-      entry.head === measurements.head
+    entry => entry.id === row.id && entry.resolution === resolution && entry.sha === row.sha && entry.head === row.head
   );
 }
 
 export function evidenceLink(row: Sample, resolution: string, step: number, method: Method, view = 'side') {
   const params = new URLSearchParams({ sample: row.id, resolution, step: String(step), metric: method, view });
-  const entry = recording(row, resolution);
-  if (entry) params.set('head', entry.head);
+  params.set('head', row.head);
   return '/roku-comparisons?' + params;
 }

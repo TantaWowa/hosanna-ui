@@ -2,14 +2,69 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import {
+  compareRuns,
   firstDifference,
   formatReading,
   imageChange,
   regionStatus,
 } from '../src/components/SampleScorecard/outcomes.mjs';
-import { verifyResults } from './sample-images.mjs';
+import { verifyHistory, verifyResults } from './sample-images.mjs';
 
 const data = JSON.parse(readFileSync(new URL('../src/components/SampleScorecard/measurements.json', import.meta.url)));
+const previous = JSON.parse(readFileSync(new URL('../src/components/SampleScorecard/baseline.json', import.meta.url)));
+
+test('compare the same package and metric without counting new evidence as a fix', () => {
+  const row = (id, status) => ({ id, perceptual: { hosanna: { pixels: status } } });
+  const before = [row('gain', 'mismatch'), row('loss', 'pass'), row('gap', 'unmeasured'), row('same', 'mismatch')];
+  const after = [row('gap', 'pass'), row('loss', 'mismatch'), row('same', 'mismatch'), row('gain', 'pass')];
+  assert.deepEqual(compareRuns(before, after, 'perceptual', 'hosanna', 'pixels'), {
+    from: 1,
+    to: 2,
+    gain: 1,
+    loss: 1,
+    tie: 1,
+    unavailable: 1,
+  });
+});
+
+test('keep the same 64 original inputs, checks and image thresholds across builds', () => {
+  verifyHistory(previous, data);
+  for (const mutate of [
+    next => {
+      next.head = previous.head;
+    },
+    next => {
+      next.rows[0].sha = '0'.repeat(64);
+    },
+    next => {
+      next.rows[0].keys.reverse();
+    },
+    next => {
+      next.tolerances.maxChangedFractionPerRegion = 0.04;
+    },
+    next => {
+      next.perceptual.minWindow = 0.2;
+    },
+    next => {
+      next.controls[0].sha = next.rows[0].sha;
+    },
+  ]) {
+    const next = structuredClone(data);
+    mutate(next);
+    assert.throws(() => verifyHistory(previous, next), assert.AssertionError);
+  }
+  for (const group of ['rows', 'controls']) {
+    for (const method of ['strict', 'calibrated', 'perceptual']) {
+      for (const target of ['hosanna', 'engine']) {
+        for (const check of ['pixels', 'visual', 'behavior', 'combined']) {
+          const { gain, loss, tie, unavailable } = compareRuns(previous[group], data[group], method, target, check);
+          assert.equal(gain + loss + tie + unavailable, group === 'rows' ? 64 : 15);
+        }
+      }
+    }
+  }
+});
+
 const perfect = {
   rect: [10, 10, 100, 100],
   changed: 0,
