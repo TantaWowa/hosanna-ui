@@ -113,7 +113,7 @@ const definitions = [
   ['ParallelAnimation', 'AnimationBase', 'motion'],
   ['SequentialAnimation', 'AnimationBase', 'motion'],
   ['Timer', 'Node', 'motion'],
-  ['ColorFieldInterpolator', 'Node', 'motion'],
+  ['ColorFieldInterpolator', 'Node', 'WebSGColorFieldInterpolator'],
   ['FloatFieldInterpolator', 'Node', 'motion'],
   ['FloatArrayFieldInterpolator', 'BaseFieldInterpolator'],
   ['Vector2DFieldInterpolator', 'Node', 'motion'],

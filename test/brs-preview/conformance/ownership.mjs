@@ -303,6 +303,7 @@ await withBridgePair(channel(), async ({ build, browser, jsServer, channelServer
       'TargetGroup',
       'TargetList',
       'TargetSet',
+      'ColorFieldInterpolator',
       'Rectangle',
       'Poster',
       'Task',
