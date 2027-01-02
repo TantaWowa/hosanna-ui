@@ -120,13 +120,10 @@ export async function previewFiles(
       url: standalone ? pathToFileURL(input).href : staged?.workspace.get(path),
       source: strFromU8(data),
     }));
-  // SceneGraph fields and component interfaces carry numeric type metadata.
-  // Plain roScreen scripts need only direct JS values in their frame loops.
-  const sceneGraph =
-    Object.keys(files).some(path => /^components\/.*\.xml$/i.test(path)) ||
-    scripts.some(script => /\broSG(Node|Screen)\b/i.test(script.source));
+  // Type and operator rules belong to BrightScript. They don't depend on
+  // whether a channel happens to open an roScreen or a SceneGraph screen.
   const sourceMap = js ? undefined : new PreviewSourceMap(debug);
-  const compiler = new PreviewCompiler(files.manifest && strFromU8(files.manifest), sceneGraph, sourceMap);
+  const compiler = new PreviewCompiler(files.manifest && strFromU8(files.manifest), true, sourceMap);
   const program = compiler.bind(scripts);
   const components = compileComponents(files, compiler, undefined, staged?.workspace, project?.originalXml);
   const { pack, libraries } = previewAssets(files, resources);

@@ -163,8 +163,8 @@ preview tree serve separate interfaces. `draw.js` extends BridgeMessagePort
 with `WebRoMessagePort` for wait and poll scheduling. `start.js` extends
 BaseSceneLayer with `ScriptLayer` for screen drawing. `sprites.js` handles
 sprites. Leave those adapters, `scripts.js` receivers, Task scope and
-resumption, `values.js`, `valueTypes.js` and `diagnostics.js` independent of
-the native node registry.
+resumption, `values.js`, `valueTypes.js`, `operators.js` and `diagnostics.js`
+independent of the native node registry.
 
 ## Measured baseline
 
@@ -207,5 +207,5 @@ on the same machine and build when changing imports.
 | Entry | How to repeat | Observed |
 | --- | --- | --- |
 | Hosanna JS app | Serve the rig's normal Vite entry on loopback at 1920×1080. Open five fresh Edge contexts against one server with the optional debugger disconnected. Time navigation to `hosanna:app-ready`. After settling, collect 150 `requestAnimationFrame` timestamps during Down, Down, Up, Up, pressing for 60 ms with 450 ms gaps. Toggle Auto Open Last Screen twice. | Ready in 2055–3125 ms, median 2322 ms. Each run had 149 intervals with median 16.7 ms and p95 16.7–16.8 ms. Input latency requires a separate measurement. 1,261 distinct Vite script paths including 60 under `web/sg`. No `web/preview` or BrightScript compiler browser requests. |
-| Paired check | Run `ownership.mjs`. Count distinct JS script paths and inspect `previewFiles().inputs` for the generated ZIP. | JS requested 509 script paths. The BrightScript bundle had 156 esbuild inputs, including shared helpers and no Hosanna views or CollectionView. Vite requests and esbuild inputs use different units. |
+| Paired check | Run `ownership.mjs`. Count distinct JS script paths and inspect `previewFiles().inputs` for the generated ZIP. | JS requested 509 script paths. The BrightScript bundle had 156 esbuild inputs, including shared helpers and no Hosanna views or CollectionView. Replaying after the language changes at `2e7aced` added one input, `operators.js`. Vite requests and esbuild inputs use different units. |
 | Plain `.js` | Trace `previewFiles` with `NODE_V8_COVERAGE` set to a temporary directory. Serve a script exporting `main(args, canvas)` that paints a rectangle and displays `args.id`. Inspect the server's compiler function counts and the browser network log. | Browser loaded only `/app.js` and painted the expected RGBA (35, 91, 209, 255). Bundle inputs were the script and the generated entry. Server loaded BrighterScript, constructed PreviewCompiler and called `bind([])` once. `compileFile` ran zero times. |

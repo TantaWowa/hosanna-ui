@@ -453,6 +453,55 @@ render script and its function observers produce 33 records, the message
 port produces four and the Task produces 14. These groups can interleave.
 Sorting or dropping duplicates can hide a missed or repeated notification.
 
+### Check BrightScript expressions
+
+After bootstrapping the tools, run `node test/brs-preview/run.mjs` from
+the repository root. The cases in `test/brs-preview/values.mjs` run in
+standalone BrightScript, an `roScreen` script and a SceneGraph component
+with and without debugging. JavaScript inputs still go through the
+ordinary JavaScript preview. Keep the comparison and type rules in the
+BrightScript bindings. A virtual node supplies the field value and type.
+
+For a Watch check, pause in the original script after the test setup.
+Use the same selected frame for the expression, `Type(value)` and
+`Type(value, 3)`. Keep the error outcome separate from a returned
+`invalid`. The following examples come from a Roku Ultra 4850X on
+OS 16.0.4. Here `word` is `"UP"`, `bag` is
+`{word:word, countValue:21, empty:invalid}`, `items` is `[word, invalid]`
+and `exact` is a case-sensitive associative array containing only the
+spelling `"FLAG"` for that key.
+
+| Expression | Value | Type | Type with version 3 |
+| --- | --- | --- | --- |
+| `wOrD` | `"UP"` | String | String |
+| `word + word` | `"UPUP"` | String | roString |
+| `bag.WORD` | `"UP"` | roString | String |
+| `bag.countValue` | 21 | roInteger | Integer |
+| `box(21)` | 21 | roInt | roInt |
+| `bag.empty` or `items[2]` | invalid | Invalid | Invalid |
+| `items[1]` | invalid | roInvalid | Invalid |
+| `box(invalid)` | invalid | roInvalid | roInvalid |
+| `exact.flag` or `exact.lookupCI("flag")` | `"present"` | roString | String |
+| `exact["flag"]` | invalid | Invalid | Invalid |
+| `9007199254740993& - 9007199254740992&` | 1 | LongInteger | LongInteger |
+| `16777216.0 + 1.0 = 16777216.0` | true | Boolean | Boolean |
+| `word[1]`, `"7" = 7` or `3 / 0` | caught error | — | — |
+
+The [two-package comparison](./scenegraph-coverage.md#brightscript-expressions)
+used `lane=East%20Bay&day=07&intent=inspect` with no keys or network
+access. Match the SHA-256 of each input before replaying a local copy.
+
+- `BoxedValues.zip` used `72b8098ebb5fb940fc565f7478e30700d1608f15e57bbac21eef4aa36219869f`.
+- `FrameValues.zip` used `f619e4be375a6edfae7128df1c40e9b7f17ae09c243e0ebfa39db995ff8e18a9`.
+
+Start `hst preview /path/to/FrameValues.zip --debug` and open the debug
+URL with the launch arguments. At `pkg:/components/runprobe.brs` line
+81, `runChecks` has arguments `score = 7` and `armed = true`. Inspect
+`m.privateName`, `m.global.role` and `roster[1].label` for `"owner"`,
+`"host"` and `"right"`. Resume and check all 21 records through the
+completion marker. A debugger frame inspection verifies the values
+available to Watch. Test BrightScript expression parsing separately.
+
 ### Check Task messages and cancellation
 
 Use the same pinned checkout. The Task tests read the app files from Git.

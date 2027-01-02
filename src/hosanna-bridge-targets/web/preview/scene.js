@@ -35,8 +35,8 @@ import { WebSGButton, WebSGButtonGroup, WebSGChoiceList } from './choices';
 import { WebSGEntry, WebPreviewTextEditBox } from './entry';
 import { WebPreviewDialog } from './dialog';
 import { rectMethods, layout } from './geometry.js';
-import { aa, ro, type as valueType } from './values.js';
-import { callResult, callType, fieldType } from './valueTypes.js';
+import { aa, ro } from './values.js';
+import { callResult, callType } from './valueTypes.js';
 import { baseView, nodeType } from './nodeTypes.js';
 import { nodeObservers, observerLifetime } from './nodeObservers.js';
 import { nodeChildren } from './nodeChildren.js';
@@ -288,9 +288,6 @@ export function sceneGraph(
   function node(name, attributes = {}, parent, children = [], clone) {
     const type = name.toLowerCase();
     const scope = aa({ global });
-    Object.defineProperty(scope, fieldType, {
-      value: (_, value) => (valueType(value) === 'Integer' ? 'roInteger' : undefined),
-    });
     const bindSpace = (receiver, job) =>
       componentSpace(components, type, { ...environment, global: receiver, getglobalaa: () => receiver }, job);
     const definition = components[type];

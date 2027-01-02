@@ -16,6 +16,7 @@ import { checkEntries } from './entry.mjs';
 import { checkChoices } from './choices.mjs';
 import { checkFocus } from './focus.mjs';
 import { checkTasks } from './tasks.mjs';
+import { checkValues } from './values.mjs';
 import { checkNodes } from './nodes.mjs';
 import { checkLibraries } from './libraries.mjs';
 import { checkGrids } from './grids.mjs';
@@ -137,7 +138,7 @@ function sceneCheck(
   children,
   script,
   verify,
-  { initialFocus = '', controlClock = false, files = {}, resources, main = source } = {}
+  { initialFocus = '', controlClock = false, files = {}, resources, main = source, debug = false } = {}
 ) {
   return check(
     name + '.zip',
@@ -151,7 +152,8 @@ function sceneCheck(
     }),
     verify,
     controlClock,
-    resources
+    resources,
+    debug
   );
 }
 
@@ -164,6 +166,7 @@ try {
   await checkTasks(check, sceneCheck);
   await checkFocus(sceneCheck);
   await checkChoices(sceneCheck);
+  await checkValues(sceneCheck, check);
   await checkNodes(sceneCheck);
   await checkGrids(sceneCheck);
   await checkPackageAssets(sceneCheck);
