@@ -7,6 +7,44 @@ export async function checkGrids(sceneCheck) {
   await checkSpecializedGrids(sceneCheck);
   for (const kind of ['MarkupGrid', 'MarkupList', 'RowList']) await checkReturn(sceneCheck, kind);
 
+  // Ultra 4850X, Roku OS 16.0.4, HD. Empty and cleared lists have
+  // different extents. The sentinel must never enter the parent's union.
+  await sceneCheck(
+    'label-list-bounds',
+    `<Group id="container" translation="[363,75]" scale="[1.5,1.5]">
+       <LabelList id="list" translation="[37,57]" scale="[1.25,0.75]"/>
+       <Rectangle translation="[13,17]" width="113" height="23"/>
+     </Group>
+     <Label id="status"/>`,
+    `sub init()
+      list = m.top.findNode("list")
+      group = m.top.findNode("container")
+      r = list.sceneBoundingRect()
+      if type(r.x) <> "Float" or r.x - 2147483648.0# <> 0 or r.width <> 0 then throw "empty list"
+      if group.localBoundingRect().width <> 113 then throw "empty list enlarged its parent"
+      data = createObject("roSGNode", "ContentNode")
+      data.createChildren(4, "ContentNode")
+      list.content = data
+      r = list.localBoundingRect()
+      if r.x <> -24 or r.y <> -6 or r.width <> 388 or r.height <> 228 then throw "local outsets"
+      r = list.boundingRect()
+      if r.x <> 7 or r.y <> 52.5 or r.width <> 485 or r.height <> 171 then throw "parent transform"
+      if list.ancestorBoundingRect(group).x <> r.x then throw "direct ancestor"
+      if type(list.subBoundingRect("item1").width) <> "Float" then throw "slot member"
+      list.content = createObject("roSGNode", "ContentNode")
+      r = list.sceneBoundingRect()
+      if r.x <> 373.5 or r.y <> 153.75 or r.width <> 727.5 or r.height <> 256.5 then throw "cleared scene"
+      group.scale = [1,1]
+      list.scale = [1,1]
+      if list.sceneBoundingRect().height <> 228 then throw "retained stale transform"
+      list.content = data
+      list.vertFocusAnimationStyle = "floatingFocus"
+      if list.boundingRect().height <> 204 then throw "floating wrap divider"
+      m.top.findNode("status").text = "List measured"
+    end sub`,
+    page => page.getByText('List measured').waitFor()
+  );
+
   await sceneCheck(
     'grid-coordinates',
     `<Group id="outer" translation="[100,50]">

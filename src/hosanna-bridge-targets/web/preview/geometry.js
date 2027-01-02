@@ -1,6 +1,6 @@
 import { WebSGCollection } from '../sg/WebSGCollection';
 import { WebSGLabel } from '../sg/WebSGLabel';
-import { extent, transform } from '../sg/WebSGBounds';
+import { extent, toAncestor, transform } from '../sg/WebSGBounds';
 import { setType } from './valueTypes.js';
 
 // Group children can overflow. Collection cells are an implementation
@@ -34,60 +34,42 @@ export function bounds(view, local = false) {
   return extent(rects, local ? undefined : transform(view));
 }
 
-// Subparts start in the grid's space, whole nodes in their parent's.
-// Apply each intervening transform exactly once, stopping before ancestor.
 export function rectMethods(state, nodes) {
   const { view } = state;
-  if (view instanceof WebSGCollection) {
-    const owner = handle => nodes.get(handle)?.view;
-    const scene = () => owner(state.top.getscene());
-    // The numeric values stay in the virtual node. BrightScript sees
-    // Float members even when the coordinates happen to be whole numbers.
-    const rect = value => {
-      for (const key of Object.keys(value)) setType(value, key, 'Float');
-      return value;
-    };
-    return {
-      boundingrect: () => rect(view.boundingRect()),
-      localboundingrect: () => rect(view.localBoundingRect()),
-      sceneboundingrect: () => rect(view.sceneBoundingRect(scene())),
-      ancestorboundingrect: ancestor => rect(view.ancestorBoundingRect(owner(ancestor))),
-      subboundingrect: part => rect(view.subBoundingRect(part)),
-      localsubboundingrect: part => rect(view.localSubBoundingRect(part)),
-      scenesubboundingrect: part => rect(view.sceneSubBoundingRect(part, scene())),
-      ancestorsubboundingrect: (part, ancestor) => rect(view.ancestorSubBoundingRect(part, owner(ancestor))),
-    };
-  }
+  const collection = view instanceof WebSGCollection;
   function relative(part, ancestor, scene = false) {
     const sub = part !== undefined;
+    const target = nodes.get(scene ? state.top.getscene() : ancestor)?.view;
     let rect;
     if (scene && !sub && state.rowItem && state.parent) {
       const item = state.rowItem;
       const { local, ...frame } = state.parent.view.itemFrame(item.row, item.column);
       if (local) return frame;
       rect = frame;
+    } else if (collection) {
+      if (scene) return sub ? view.sceneSubBoundingRect(part, target) : view.sceneBoundingRect(target);
+      return sub ? view.ancestorSubBoundingRect(part, target) : view.ancestorBoundingRect(target);
     } else rect = sub ? view.subBoundingRect(part) : bounds(view);
-    let current = sub ? state : state.parent;
-    const target = nodes.get(ancestor);
-    if (!scene && (!target || target === state)) return rect;
-    let matrix;
-    while (current && (scene ? !current.isScene : current !== target)) {
-      const step = transform(current.view);
-      matrix = matrix ? step.multiply(matrix) : step;
-      current = current.parent;
-    }
-    if (!matrix || (!scene && !current)) return rect;
-    return extent([rect], matrix);
+    if (!scene && (!target || target === view)) return rect;
+    // Subparts start in the node's space, whole nodes in their parent's.
+    return toAncestor(rect, sub ? view : state.parent?.view, target);
+  }
+
+  // The Ultra reports Float members for collection bounds even when
+  // the coordinates happen to be whole numbers.
+  function result(rect) {
+    if (collection) for (const key of Object.keys(rect)) setType(rect, key, 'Float');
+    return rect;
   }
   return {
-    boundingrect: () => bounds(view),
-    localboundingrect: () => bounds(view, true),
-    sceneboundingrect: () => relative(undefined, undefined, true),
-    ancestorboundingrect: ancestor => relative(undefined, ancestor),
-    subboundingrect: part => view.subBoundingRect(part),
-    localsubboundingrect: part => view.localSubBoundingRect(part),
-    scenesubboundingrect: part => relative(part, undefined, true),
-    ancestorsubboundingrect: (part, ancestor) => relative(part, ancestor),
+    boundingrect: () => result(bounds(view)),
+    localboundingrect: () => result(bounds(view, true)),
+    sceneboundingrect: () => result(relative(undefined, undefined, true)),
+    ancestorboundingrect: ancestor => result(relative(undefined, ancestor)),
+    subboundingrect: part => result(view.subBoundingRect(part)),
+    localsubboundingrect: part => result(view.localSubBoundingRect(part)),
+    scenesubboundingrect: part => result(relative(part, undefined, true)),
+    ancestorsubboundingrect: (part, ancestor) => result(relative(part, ancestor)),
   };
 }
 
