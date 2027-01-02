@@ -311,6 +311,34 @@ equivalent of `set-port-invalid-probe` uses a packaged text response and
 a repeating timer. The original requests device information over ECP and
 is deliberately excluded. Texture manager and store ports are untested.
 
+### Check scoped ports and member lookup
+
+Run `node test/brs-preview/run.mjs` after building Tools. The self-contained
+`member-queries` and `scoped-port-snapshots` cases in `nodes.mjs` cover the
+method and event checks. `tasks.mjs` exercises a port moved from init,
+a stopped run and fresh registration on restart. Check deliveries directly.
+The Ultra returns true even when a scoped removal matches no subscription.
+
+For a hardware comparison, use the same offline HD package on all targets.
+The 4850X on OS 16.0.4 used a 1080p display. The seven queries in
+`ScopedMember` return `ifSGNodeField` for both spellings of
+`observeFieldScopedEx` and for `observeFieldScoped`, `ifSGNodeFocus` for
+`setFocus`, and `Invalid` for `getTitle`, `text` and `notThere`. Check for
+one `Ready` event with ID `status` and height 210, then an empty queue
+after removing the observer and setting `Done`. For two owners, change
+the requested name array after registration and the source fields before
+draining. Each event keeps the original list and its own metadata snapshot.
+
+For `MemberKinds`, count each query on Node and Label separately. Of the
+95 per type, Hosanna recognized 66, agreed on 15 absent names and left
+14 device methods unavailable. These are `getFieldType`, `removeField`,
+`signalBeacon`, `threadInfo`, `queueFields`, `getHttpAgent`, `setHttpAgent`,
+`clear`, `delete`, `getSubtype`, `addHeader`, `setHeaders`,
+`setCertificatesFile` and `initClientCertificates`. Add discovery only
+alongside callable bindings. Roku reports `update` on `ifSGNodeChildren`
+and `signalBeacon` and `threadInfo` on `ifSGNodeDict`. The reference
+engine reports `ifSGNodeField` for those three on each node.
+
 ### Replay inputs
 
 Use `launch` for URI parameters and `steps` for input after a log marker.

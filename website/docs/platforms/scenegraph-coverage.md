@@ -500,6 +500,37 @@ independent OS threads, debugger rendezvous timing or large-string limits.
 In `SimpleTask`, both Edge previews advance every two seconds. At 720p the
 Hosanna counter is heavier and about two pixels lower than on the Ultra.
 
+### Discover a method and observe a field
+
+Use `FindMemberFunction` to check availability, then call the method on
+the node. The query ignores case. A regular field such as `text`, a
+JavaScript host name or an unsupported method returns `invalid`.
+
+```brightscript
+port = CreateObject("roMessagePort")
+if FindMemberFunction(view, "observeFieldScopedEx") <> invalid
+    if view.observeFieldScopedEx("text", port, ["id", "height"])
+        view.text = "Ready"
+        view.unobserveFieldScoped("text")
+        event = port.getMessage()
+        if event <> invalid then print event.getData(), event.getInfo().id
+    end if
+end if
+```
+
+Use the **same spelling** when removing a scoped observer. On the Ultra
+4850X with OS 16.0.4, registering `TeXt` and removing `text` returned
+`true` and still delivered the next event. Exact removal leaves queued
+events and other components' subscriptions intact. Each event records the
+requested fields at delivery. Stopping a Task removes its run's observers.
+
+The HD `ScopedMember` probe matched all 12 log lines on both Edge
+previews. Across 95 queries each on Node and Label, Hosanna matched
+162 of 190 Roku results and brs-engine 2.7.4 matched 184. Hosanna
+returns `invalid` for 14 unavailable methods per node, including
+`signalBeacon` and `getHttpAgent`. The returned interface is for
+discovery. Calling methods through that handle remains unsupported.
+
 ## Provide offline responses
 
 Packaged `pkg:/` images load directly. Older samples also use external
