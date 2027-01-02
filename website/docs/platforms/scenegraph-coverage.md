@@ -1278,6 +1278,41 @@ differ in the timing or presence of individual item and row focus callbacks.
 The RowList checks stop before ZoomRowList. These totals exclude exact
 frame timing and glyph shapes.
 
+#### Default RowList posters
+
+A RowList without an item component stretches the whole image to the
+cell. A portrait image in a square cell gets wider, and a circle becomes
+an oval. To keep the original proportions, use a custom item with a
+Poster and set its `loadDisplayMode` to `scaleToFit` or `scaleToZoom`.
+
+Compare the AdvancedRowList HD control
+[before](/roku-comparisons?sample=AdvancedRowList&head=a460b1c5c84571f700965fca2214521fbbe1ac03&view=video)
+and [after](/roku-comparisons?sample=AdvancedRowList&head=b9e6c332cfff4eed2eab2ca69999f083beca0589&view=video).
+On the first row, look at the top of the yellow arc in tile 01. The same
+local feed and artwork ran in Edge 159 and on an Ultra 4850X with Roku
+OS 16.0.4. We reused the Ultra stills for control ZIP `0bacdaeea5`.
+Each column counts pixels that differed from Roku over seven checkpoints.
+
+| Preview | Poster area | Menu | Share of 3,729,600 foreground pixels |
+| --- | ---: | ---: | ---: |
+| Hosanna `a460b1c5` | 1,010,443 | 44,132 | 28.28% |
+| Hosanna `b9e6c332` | 157,969 | 44,132 | 5.42% |
+| brs-engine 2.7.4 | 309,517 | 46,472 | 9.54% |
+
+Both previews matched all 12 logged messages through selection of item 1
+in row 1. Both still exceeded the strict 2% limit in at least one region
+at every checkpoint. The original ZIP `4113b77f94` ran in both previews
+with offline responses. Its external feed prevents an offline device run,
+so its [scorecard](./roku-sample-scorecard.md) result stays unmeasured.
+
+A separate test marked all four edges of portrait, square and landscape
+images. The Ultra, brs-engine and the new Hosanna build retained 168 of
+168 marks across 42 fully visible cells. The previous Hosanna build kept
+98. Both Hosanna builds clipped the next tile at the list edge like Roku
+on all 14 rows. The reference let it extend beyond the edge. After OK
+replaced the content, Roku focused item 3 in row 0. Both previews focused
+item 0 in row 0. Hosanna also repeated the initial focus callback.
+
 #### Moving focus outlines
 
 Press Right to see the outline glide between tiles, then Down to see tiles
