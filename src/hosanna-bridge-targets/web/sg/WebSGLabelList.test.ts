@@ -79,6 +79,77 @@ describe('LabelList typography and feedback', () => {
     }
   });
 
+  it.each([720, 1080])('blends crossing titles and clips one wrap without changing the %ip SG tree', height => {
+    const globals = GetGlobalAA() as Record<string, unknown>;
+    const previous = globals.__hs_design_height;
+    globals.__hs_design_height = height;
+    vi.useFakeTimers();
+    const list = new WebSGLabelList();
+    try {
+      list.render();
+      const data = new WebSGContentNode();
+      for (const title of ['A', 'B', 'C', 'D']) {
+        const row = new WebSGContentNode();
+        row.title = title;
+        data.appendChild(row);
+      }
+      list.content = data;
+      list.setFocus(true);
+      const divider = list.div!.querySelector<HTMLElement>('.hs-list-divider')!;
+      const copy = () => list.div!.querySelector<HTMLElement>('[aria-hidden=true]');
+      const titles = list.children as WebSGMeasuredLabel[];
+      const [first, second] = titles;
+      expect(divider.hidden).toBe(true);
+      list.handleKey('down');
+      expect(first.color).toBe(list.focusedColor);
+      vi.advanceTimersByTime(32);
+      expect(first.font).toBe(list.focusedFont);
+      expect(second.font).toBe(list.font);
+      expect(first.color).toContain('color-mix');
+      expect(second.color).toContain('color-mix');
+      expect(divider.hidden).toBe(false);
+      expect(copy()?.textContent).toBe('A');
+      expect(copy()?.style.clipPath).toContain('inset');
+      expect(list.children).toHaveLength(4);
+      vi.advanceTimersByTime(16);
+      expect(second.font).toBe(list.focusedFont);
+      expect(first.font).toBe(list.font);
+      list.handleKey('up');
+      vi.advanceTimersByTime(240);
+      expect(list.itemFocused).toBe(0);
+      expect(first.color).toBe(list.focusedColor);
+      expect(second.color).toBe(list.color);
+      expect(copy()).toBeNull();
+      expect(divider.hidden).toBe(true);
+
+      // Ultra 4850X, OS 16.0.4. From item 1, a held Down reaches
+      // the middle of the 3 -> 0 divider by 720 ms and row 2 by 1.2 s.
+      list.jump(1);
+      list.handleKey('down', true);
+      vi.advanceTimersByTime(720);
+      expect(list.currFocusRow).toBeCloseTo(3.54, 1);
+      vi.advanceTimersByTime(480);
+      expect(list.currFocusRow).toBeCloseTo(2, 1);
+      vi.advanceTimersByTime(100);
+      list.releaseKey('down');
+      vi.advanceTimersByTime(132);
+      expect(list.itemFocused).toBe(3);
+      expect(list.scrollingStatus).toBe(false);
+      expect(copy()).toBeNull();
+
+      list.handleKey('down');
+      vi.advanceTimersByTime(48);
+      expect(copy()?.textContent).toBe('D');
+      list.content = undefined;
+      expect(copy()).toBeNull();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      list.unmount();
+      vi.useRealTimers();
+      globals.__hs_design_height = previous;
+    }
+  });
+
   it('leaves shaping to the browser for complex text and packaged fonts', () => {
     const item = new WebSGMeasuredLabel();
     item.listItem = true;

@@ -124,8 +124,6 @@ function inspectConstructors(requests) {
 // Use the real JS registry and the same item factory boundary as the XML
 // host. A held step can change the item under selection before it lands.
 async function checkTargetList(page) {
-  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
   const control = await page.evaluateHandle(() => {
     const list = CreateObject('roSGNode', 'TargetList');
     const set = CreateObject('roSGNode', 'TargetSet');
@@ -181,6 +179,27 @@ async function checkTargetList(page) {
   await control.dispose();
 }
 
+// With four rows on a fixed highlight, the first title crosses both
+// viewport edges at once. Check actual ink as well as the settled events.
+async function checkMovingTitle(page) {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
+  await page.keyboard.press('ArrowDown');
+  // On the 40 ms frame a 48 px row has travelled about 25 px.
+  await page.clock.runFor(40);
+  const frame = await decodeStill(await page.screenshot(), view.width, view.height);
+  const ink = (top, height, test) => inkBounds(frame, view.width, [446, top, 340, height], test);
+  assert.ok(ink(246, 13, (r, g, b) => Math.max(r, g, b) < 110).count > 120, 'Clipped outgoing title');
+  assert.ok(ink(284, 12, (r, g, b) => Math.max(r, g, b) < 180).count > 60, 'Incoming title fades in');
+  assert.equal(ink(246, 50, (r, g, b) => Math.max(r, g, b) < 25).count, 0, 'Neither title is solid black');
+  assert.ok(ink(456, 6, (r, g, b) => Math.min(r, g, b) > 180).count > 20, 'Wrapped title enters below');
+  assert.equal(ink(462, 22, (r, g, b) => Math.min(r, g, b) > 180).count, 0, 'Wrapped title is clipped');
+  await page.clock.runFor(56);
+  await page.keyboard.press('ArrowUp');
+  await page.clock.runFor(240);
+  return frame;
+}
+
 async function exercise(browser, server, js) {
   return withBridgePage(browser, server, js, view, async (page, origin, scripts) => {
     const events = [],
@@ -215,6 +234,7 @@ async function exercise(browser, server, js) {
       assert.deepEqual(focus.bounds, [426, 244, 806, 296], 'Ultra HD highlight after boundingRect() centering');
       frames.push(rgb);
     }
+    frames.push(await checkMovingTitle(page));
     if (js) await checkTargetList(page);
     // Console delivery and keyboard dispatch use different protocol messages.
     await Promise.all([
@@ -234,6 +254,8 @@ async function exercise(browser, server, js) {
       'itemFocused|2',
       'itemSelected|2',
       'itemUnfocused|2',
+      'itemFocused|1',
+      'itemUnfocused|1',
       'itemFocused|1',
     ]);
     if (js) {
@@ -315,5 +337,5 @@ await withBridgePair(channel(), async ({ build, browser, jsServer, channelServer
   assert.equal(brs.nodes.get('ArrayGrid'), 'invalid');
   assert.equal(brs.nodes.get('InfoPane'), 'InfoLabel');
   assert.ok(brs.base.has('DynamicPinPad'));
-  console.log('Matched 5 LabelList frames and 8 shared field notifications in Edge', browser.version());
+  console.log('Matched 5 settled LabelList frames, 1 moving frame and 10 shared field notifications in Edge', browser.version());
 });

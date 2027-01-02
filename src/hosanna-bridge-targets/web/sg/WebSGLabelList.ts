@@ -5,6 +5,7 @@ import { getWebDesignHeightFromGlobalAa } from '../lib/web-design-resolution';
 import { WebSGCollection, type CollectionCell, type CollectionRow } from './WebSGCollection';
 import type { WebSGContentNode } from './WebSGContentNode';
 import { getResolvableFont, WebSGFont } from './WebSGFont';
+import type { WebSGGroup } from './WebSGGroup';
 import { WebSGMeasuredLabel } from './WebSGMeasuredLabel';
 import { hdScene } from './fontMetrics';
 import './WebSGLabelList.css';
@@ -27,6 +28,7 @@ export class WebSGLabelList extends WebSGCollection {
   private data?: WebSGContentNode;
   private titles: WebSGMeasuredLabel[] = [];
   private clearedBounds?: I2DRectangle;
+  private wrapped?: WebSGMeasuredLabel;
 
   constructor() {
     super('labellist');
@@ -110,9 +112,10 @@ export class WebSGLabelList extends WebSGCollection {
     if (item.listItem && hdScene()) row.classList.add('hs-hd-list-title');
     return {
       view: item,
-      focus: active => {
+      focus: (active, _rowActive, distance) => {
         const font = active ? this.focused : this.regular;
-        const color = active ? this.focusedColor : this.color;
+        const color =
+          distance !== undefined && height ? this.titleColor(distance / height) : active ? this.focusedColor : this.color;
         if (item.font !== font) item.font = font;
         if (item.color !== color) item.color = color;
         if (item.horizAlign !== this.textHorizAlign) item.horizAlign = this.textHorizAlign;
@@ -120,6 +123,55 @@ export class WebSGLabelList extends WebSGCollection {
         if (row.dataset.focused !== String(active)) row.dataset.focused = String(active);
       },
     };
+  }
+
+  // Ultra 4850X HD: both titles are gray near the crossing. The face
+  // changes at the midpoint, but the tint tracks distance from the bar,
+  // including the additional space taken up by the wrap divider.
+  private titleColor(distance: number) {
+    const mix = 2 * (distance - 1 / 3);
+    if (mix <= 0) return this.focusedColor;
+    if (mix >= 1) return this.color;
+    return `color-mix(in srgb, ${this.color} ${mix * 100}%, ${this.focusedColor})`;
+  }
+
+  // When the whole list fits, the same row can cross both edges at once.
+  // Paint a regular title below the divider without adding another SG child.
+  protected override paintWrappedTitle(first?: WebSGGroup, span = 0) {
+    if (!(first instanceof WebSGMeasuredLabel)) {
+      this.wrapped?.unmount();
+      this.wrapped = undefined;
+      return;
+    }
+    const [x, y] = first.translation;
+    if (!this.wrapped) {
+      const copy = new WebSGMeasuredLabel();
+      copy.listItem = true;
+      copy.mount();
+      copy.div!.setAttribute('aria-hidden', 'true');
+      this.div!.append(copy.div!);
+      this.wrapped = copy;
+    }
+    const copy = this.wrapped;
+    if (copy.font !== this.regular) copy.font = this.regular;
+    if (copy.color !== this.color) copy.color = this.color;
+    if (copy.horizAlign !== this.textHorizAlign) copy.horizAlign = this.textHorizAlign;
+    if (copy.text !== first.text || copy.width !== first.width || copy.height !== first.height) {
+      copy.update({
+        text: first.text,
+        width: first.width,
+        height: first.height,
+        ellipsisText: '',
+        vertAlign: SGVerticalAlignment.Center,
+      });
+    }
+    copy.translation = [x, y + span];
+    copy.div!.style.clipPath = `inset(0 0 ${this.toCssPx(Math.max(0, copy.height + y))}px)`;
+  }
+
+  override cancelMotion() {
+    super.cancelMotion();
+    this.paintWrappedTitle();
   }
 
   protected decorateRow(_row: HTMLElement, _index: number, _font: WebSGFont) {}
