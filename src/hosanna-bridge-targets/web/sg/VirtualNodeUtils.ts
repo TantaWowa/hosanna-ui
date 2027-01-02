@@ -71,14 +71,14 @@ const definitions = [
   ['MiniKeyboard', 'Group', 'WebSGEntry'],
   ['PinPad', 'Group', 'WebSGEntry'],
   ['TextEditBox', 'PaletteGroup', 'WebSGTextEditBox'],
-  ['VoiceTextEditBox', 'TextEditBox', 'WebSGVoiceTextEditBox', { base: true }],
-  ['DynamicKeyGrid', 'PaletteGroup'],
+  ['VoiceTextEditBox', 'TextEditBox', 'WebSGVoiceEntry'],
+  ['DynamicKeyGrid', 'PaletteGroup', 'WebSGDynamicKeyGrid'],
   ['DynamicKeyboardBase', 'PaletteGroup', undefined, { base: true }],
-  ['DynamicCustomKeyboard', 'DynamicKeyboardBase', undefined, { base: true }],
-  ['DynamicKeyboard', 'DynamicKeyboardBase', 'WebSGDynamicKeyboard', { base: true }],
-  ['DynamicMiniKeyboard', 'DynamicKeyboardBase', 'WebSGDynamicMiniKeyboard', { base: true }],
-  ['DynamicPinPad', 'DynamicKeyboardBase', undefined, { base: true }],
-  ['ParentalControlPinPad', 'SceneGraph::RenderableNode', undefined, { base: true }],
+  ['DynamicCustomKeyboard', 'DynamicKeyboardBase', 'WebSGDynamicEntry'],
+  ['DynamicKeyboard', 'DynamicKeyboardBase', 'WebSGDynamicEntry'],
+  ['DynamicMiniKeyboard', 'DynamicKeyboardBase', 'WebSGDynamicEntry'],
+  ['DynamicPinPad', 'DynamicKeyboardBase', 'WebSGDynamicEntry'],
+  ['ParentalControlPinPad', 'SceneGraph::RenderableNode', 'WebSGParentalControlPinPad'],
 
   ['DialogBase', 'Group'],
   ['Dialog', 'DialogBase', 'WebSGDialog'],
@@ -162,6 +162,9 @@ export function isSGSubtype(
     const spec = component?.(key);
     if (!spec && key === 'infopane') key = 'infolabel';
     const declared = spec?.name.toLowerCase() ?? key;
+    // These Roku input nodes inherit Group without its legacy RenderableNode alias.
+    if (expected === 'renderablenode' && !spec &&
+        (key === 'dynamickeyboardbase' || key === 'dynamickeygrid' || key === 'voicetexteditbox')) return false;
     if (declared === expected || (key === 'group' && expected === 'renderablenode')) return true;
     key = (spec?.base ?? nativeTypes.get(key)?.parent ?? '').toLowerCase();
   }

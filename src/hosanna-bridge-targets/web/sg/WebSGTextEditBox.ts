@@ -31,6 +31,7 @@ export class WebSGTextEditBox extends WebSGGroup implements ISGNTextEditBox {
   protected _inputElement: HTMLInputElement | HTMLTextAreaElement | null = null;
   protected _cursorElement: HTMLDivElement | null = null;
   private _releasingInput = false;
+  protected useBrowserEditor = true;
 
   override get _subType(): string {
     return 'TextEditBox';
@@ -39,6 +40,7 @@ export class WebSGTextEditBox extends WebSGGroup implements ISGNTextEditBox {
   override render(): void {
     if (this._releasingInput) return;
     super.render();
+    if (!this.useBrowserEditor) return;
     const input = this._inputElement;
     const needsTextarea = this.multiline && !this.secureMode;
     const wasFocused = input === document.activeElement;
