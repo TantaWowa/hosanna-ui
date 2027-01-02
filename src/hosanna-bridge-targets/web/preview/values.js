@@ -28,6 +28,7 @@ import {
   primitiveType,
   setType,
   storedType,
+  str,
   typeName,
   textResult,
 } from './valueTypes.js';
@@ -410,7 +411,7 @@ export function runtime(createobject, readasciifile, matchfiles) {
     lcase: s => s.toLowerCase(),
     ucase: s => s.toUpperCase(),
     stri: x => (x >= 0 ? ' ' : '') + Math.trunc(x),
-    str: x => (x >= 0 ? ' ' : '') + x,
+    str,
     val: (s, base) => (base ? parseInt(s, base) || 0 : parseFloat(s) || 0),
     parsejson: s => {
       try {
@@ -472,7 +473,7 @@ function* invoke(fn, receiver, ...pairs) {
   }
   const value = yield* this.result(fn.apply(receiver, args));
   if (fn === this.box) return [value, boxType(value, pairs[0][1])];
-  if (fn === this.formatjson || fn === this.left) return [value, textResult];
+  if (fn === this.formatjson || fn === this.left || fn === this.str) return [value, textResult];
   if (fn === this.getinterface && value !== undefined) return [value, args[1]];
   return [value];
 }
